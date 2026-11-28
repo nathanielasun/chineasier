@@ -23,6 +23,7 @@ planning pass that produces an architecture file in this folder.
 | Intended use | Personal, with options kept open: every data row and picture records its source and licence. |
 | First slice | Current HSK levels 1 and 2 (500 words, 371 characters) plus the simpler characters and parts they are built from. |
 | Pictures | ARASAAC pictograms first; gaps filled by emoji-style drawings, photos or locally generated images. All reviewed. |
+| Writing as evidence | Stroke and writing analysis feeds confidence, at the level of the character, each part, and each stroke. |
 
 ## Working defaults
 
@@ -108,17 +109,17 @@ else. Module files refer to it rather than restating it.
 ## Modules and what each architecture file must settle
 
 ### 1. Knowledge graph and content pipeline
-- **Nodes:** component, character, word, concept, domain, and (reserved) grammar pattern.
-- **Edges:** built-from, sound-hint (shares a sound-carrying component), means-near,
-  used-in, belongs-to-domain.
-- **Stable IDs** (`char:好`, `word:你好`) so progress survives a content rebuild.
-- **Candidate sources, licences to verify:** Make Me a Hanzi (stroke paths, decomposition,
-  character origin type), Unihan (readings, variants), CC-CEDICT (words, readings, English for
-  internal linking and technical terms), HSK 3.0 lists and a frequency list (ordering),
-  Wikidata (concepts, hierarchy, technical terms), a local embedding model (semantic
-  neighbours and map positions).
-- **Images:** an open pictogram set first (ARASAAC, OpenMoji, Mulberry are candidates), with
-  local image generation to fill gaps and a review step for every image.
+- **Nodes and edges:** as named in file 00. Characters, bound parts, words, concepts,
+  domains, and (reserved) grammar patterns.
+- **Stable IDs** (`char:好`, `word:你好:ni3hao3`) so progress survives a content rebuild.
+- **Sources:** Make Me a Hanzi (strokes, structure), Unihan (readings, radicals), CC-CEDICT
+  (words), the 2025 HSK syllabus (tier membership), Chinese Open Wordnet (concepts and
+  hierarchy), word vectors (closeness of meaning). Wikidata supplies identifiers and photo
+  links only.
+- **Tier 1:** the 500 words and 371 characters of HSK levels 1 and 2, plus the characters
+  and parts those characters are built from, one level down.
+- **Images:** ARASAAC pictograms first, then emoji-style drawings, photos, and locally
+  generated images, with a review step for every image.
 - **Open question:** how function words and abstract everyday words get meaning without
   English. Needs authored scenes and contrast pairs; deferred, node type reserved.
 
@@ -145,6 +146,9 @@ File 02 must settle:
 - The profile lifecycle (create, switch, duplicate, archive, export, import, delete), first
   run with no profile, and how simulated profiles are generated for testing.
 - Partial restarts inside a profile, such as relearning one domain, without deleting history.
+- How handwriting analysis moves confidence: part scores, stroke-order errors and hesitation
+  as separate kinds of evidence, and whether writing from memory counts toward recognition.
+- How strictly a building block must be known before the character that contains it.
 - The exact rule for spreading evidence along edges, with a worked example.
 - The frontier as a query, its ranking formula, and how chosen branches weight it.
 - How a session is composed: review versus new material, and length.
@@ -163,6 +167,8 @@ File 02 must settle:
 
 File 03 must settle:
 - The touch capture path on macOS, and the fallback for a mouse or another system.
+- The analysis reported for every attempt, per character, per part and per stroke, to the
+  outline in file 00 section 5.1.
 - The trace file format and sampling rate.
 - How user strokes are matched to reference strokes, the thresholds, and the tolerance for
   size and position on the pad.
@@ -271,7 +277,7 @@ Each architecture file names its fallback in case its test fails.
 ## Build order
 
 0. Scaffold: Tauri 2 + SvelteKit, Rust workspace, two uv Python packages.
-1. Graph and pipeline, on a first slice (about 150 components, 300 characters, 500 words).
+1. Graph and pipeline, for tier 1 (500 words, 371 characters, and their building blocks).
 2. Learner model and attempt log.
 3. Lesson engine with listening and sight recognition: first complete learning loop.
 4. Writing pad.
@@ -286,7 +292,7 @@ Each architecture file names its fallback in case its test fails.
 | File | State |
 |---|---|
 | [00-contracts.md](00-contracts.md) | Drafted, awaiting review |
-| [01-knowledge-graph.md](01-knowledge-graph.md) | Drafted, awaiting review |
+| [01-knowledge-graph.md](01-knowledge-graph.md) | Revision 2 after outside review, awaiting review |
 | 02-learner-model.md | Not started |
 | 03-writing-pad.md | Not started |
 | 04-character-input.md | Not started |
