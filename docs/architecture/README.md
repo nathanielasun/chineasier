@@ -19,6 +19,10 @@ planning pass that produces an architecture file in this folder.
 | Typing | Build characters from known components first. Pinyin arrives later as a speed tool. |
 | English | Never for everyday vocabulary. Shown for technical terms. |
 | Recording | Every stroke trace and voice recording is kept, so scoring can be re-run as it improves. |
+| Learners | Each learner is a profile: one self-contained folder of state. Starting over creates a new profile and keeps the old one. |
+| Intended use | Personal, with options kept open: every data row and picture records its source and licence. |
+| First slice | Current HSK levels 1 and 2 (500 words, 371 characters) plus the simpler characters and parts they are built from. |
+| Pictures | ARASAAC pictograms first; gaps filled by emoji-style drawings, photos or locally generated images. All reviewed. |
 
 ## Working defaults
 
@@ -37,7 +41,7 @@ Svelte 5 UI ── lesson screens · writing pad · knowledge map
      │  Tauri commands and events
 Rust core ──── graph queries · learner model · scheduler · stroke scoring
      │         audio in/out · raw trackpad capture
-     ├── SQLite: content.db (read-only, built by pipeline) + user.db (progress, attempt log)
+     ├── SQLite: content.db (read-only, built by pipeline) + one user.db per learner profile
      └── local pipe ── Python speech service (scoring; port to Rust once stable)
 
 Python pipeline (run offline) ── open datasets → content.db, audio clips, images, stroke data
@@ -138,6 +142,9 @@ File 01 must settle:
 
 File 02 must settle:
 - The `user.db` schema.
+- The profile lifecycle (create, switch, duplicate, archive, export, import, delete), first
+  run with no profile, and how simulated profiles are generated for testing.
+- Partial restarts inside a profile, such as relearning one domain, without deleting history.
 - The exact rule for spreading evidence along edges, with a worked example.
 - The frontier as a query, its ranking formula, and how chosen branches weight it.
 - How a session is composed: review versus new material, and length.
@@ -279,7 +286,7 @@ Each architecture file names its fallback in case its test fails.
 | File | State |
 |---|---|
 | [00-contracts.md](00-contracts.md) | Drafted, awaiting review |
-| 01-knowledge-graph.md | Research under way |
+| [01-knowledge-graph.md](01-knowledge-graph.md) | Drafted, awaiting review |
 | 02-learner-model.md | Not started |
 | 03-writing-pad.md | Not started |
 | 04-character-input.md | Not started |
