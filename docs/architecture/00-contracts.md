@@ -11,15 +11,26 @@ redefine anything below. Changes to this file are listed in the change log at th
 | Node | One learnable or organising item in the knowledge graph. Has a kind and an ID. |
 | Edge | A typed, directed link between two nodes. |
 | Skill | One direction of knowing a node, such as hearing it and knowing what it means. |
-| Memory state | What the learner model holds for one node and one skill. |
-| Attempt | One answer by the user to one exercise. |
+| Skill family | Reading, writing or oral: the three groups of skills the map can show separately. |
+| Memory | The chance, right now, that the learner would get a node and skill right. Fades with time. |
+| Fluency | How fast and cleanly the learner produces a right answer. Fades with disuse and has no finish line. |
+| Confidence | Memory and fluency combined into the one value the map shows. |
+| Question | One prompt put to the learner. It allows up to three tries. |
+| Attempt | One try at one question. |
 | Capture | The raw recording of an attempt: a stroke trace or an audio file. |
 | Scorer | Code that turns a capture or response into a score. |
-| Confidence | Predicted chance, right now, that the user would get a node and skill right. |
-| Frontier | Nodes the user has not learned whose building blocks they already know. |
+| Direct evidence | An answer to a question about the node itself. |
+| Indirect evidence | Evidence about a node drawn from an answer about a different node or skill. Weaker, and kept separate. |
+| Guess chance | The chance of getting an exercise right without knowing the answer. Declared per exercise type. |
+| Known | A node and skill for which the combined chance that every correct answer was a guess is below one percent, with correct answers on two different days. |
+| Unsettled | Introduced or provisionally passed, but not yet known and stable. |
+| Cold check | A question about a node the learner has not been taught, to find out whether they know it already. |
+| Loop | A short lesson: a few related items introduced, then about eight questions. |
+| Frontier | Nodes the learner has not met whose building blocks they already know. |
+| Phrase | A short piece of Mandarin used as practice material. Not a node; it has no memory of its own. |
 | Content version | Identifier of one build of the content database and media. |
 | Tier | A numbered slice of content. Tier 1 is the first slice built and taught. |
-| Ready | A node has everything needed to teach it. Only ready nodes are offered for study (file 01). |
+| Ready | A node has everything needed to teach it. Only ready nodes are offered by the program (file 01). |
 | Building block | A character or part that is in the build only because a syllabus character is built from it. |
 | Profile | One learner's complete state, held in one self-contained folder. |
 | Calibration | A measurement of one learner's voice range, used to score tone. |
@@ -33,15 +44,20 @@ redefine anything below. Changes to this file are listed in the change log at th
 | `char` | A written character that stands alone in modern use. Form only: strokes and parts. | `char:好` |
 | `comp` | A written part that appears only inside characters. | `comp:氵` |
 | `word` | A unit of sound and meaning, written with one or more characters. | `word:你好:ni3hao3` |
+| `sound` | One spoken syllable with its tone. | `sound:hao3` |
 | `concept` | A meaning, independent of any word. Carries the pictures. | `concept:c000017` |
+| `pattern` | A grammar pattern, such as a question formed with 吗. | `pattern:g0012` |
 | `domain` | A subject area that groups concepts. | `domain:food` |
-| `pattern` | A grammar pattern. Reserved; not built in the first version. | `pattern:…` |
 
 Form and sound are deliberately separate. `char:好` is the shape. `word:好:hao3` is the
 spoken word "good" that happens to be written with that one shape. This keeps characters with
 several readings simple: `char:长` is one shape used by two words, `word:长:chang2` (long)
 and `word:长:zhang3` (to grow). The map may draw a character and its one-character word as a
 single item; that is a display choice for file 08.
+
+Phrases are not nodes. A phrase is material that exercises the words and the pattern inside
+it; the learner is meant to learn the pattern, not the sentence. Phrases have IDs of the form
+`phrase:p000123` so that attempts can name the one that was shown.
 
 ### 2.2 ID grammar
 
@@ -52,19 +68,20 @@ An ID is `kind:key`, UTF-8, normalised to NFC.
 | `char` | The character itself (simplified form) | One codepoint. |
 | `comp` | The part itself if Unicode encodes it, otherwise a registry code such as `x0042` | Where one shape has a radical-block codepoint and an ordinary one, the ordinary one is used. |
 | `word` | `written:reading` | Reading is the dictionary (citation) reading: lowercase pinyin, tone digits 1 to 5 (5 is neutral), `v` for ü, no spaces. |
+| `sound` | One syllable in the same notation | `sound:nv3`, `sound:de5`. |
 | `concept` | Registry code such as `c000017` | Opaque. Links to outside identifiers live in the content database. |
+| `pattern` | Registry code such as `g0012` | Opaque. The syllabus number it came from lives in the content database. |
 | `domain` | Lowercase ASCII slug, dots for nesting | `domain:physics.plasma` |
-| `pattern` | Lowercase ASCII slug | Reserved. |
 
 Rules:
 
 - An ID, once published in any content version, is never reused for a different thing and
   never renumbered. A removed node's ID is retired.
-- Registry codes (`comp` without a codepoint, every `concept`) are issued by a registry file
-  that is kept in git, so rebuilding content on another machine issues the same IDs.
-- The reading inside a `word` ID is an internal key. It is never shown to the user before the
-  pinyin unit unlocks.
-- Tone changes that happen in connected speech are not part of the ID. `word:你好:ni3hao3`
+- Registry codes are issued by registry files kept in git, so rebuilding content on another
+  machine uses the same IDs.
+- Readings inside IDs are internal keys. They are never shown to the user before the pinyin
+  unit unlocks. A sound is presented by its audio and pitch shape, never by its spelling.
+- Tone changes that happen in connected speech are not part of an ID. `word:你好:ni3hao3`
   keeps both third tones in its ID even though the first is spoken as a second tone.
 
 ## 3. Edges
@@ -78,6 +95,8 @@ to the general.
 | `form_of` | `comp` → `char` | The part is a reduced form of this character (氵 of 水). |
 | `variant_of` | `char` → `char` | Traditional or alternate form of a simplified character. |
 | `spelled_with` | `word` → `char` | The word is written with this character. Ordered. |
+| `said_with` | `word` → `sound` | The word is said with this syllable. Ordered. |
+| `uses` | `pattern` → `word` | The pattern turns on this word (吗, 的, 了). |
 | `means` | `word`, `char` or `comp` → `concept` | The word expresses the concept. From a character or part, it is the meaning that piece hints at inside other characters. |
 | `kind_of` | `concept` → `concept` | Dog is a kind of animal. |
 | `near` | `concept` ↔ `concept` | Close in meaning. Symmetric, weighted. |
@@ -87,21 +106,26 @@ to the general.
 A part that carries a character's sound is a `built_from` edge with its role set to sound,
 not a separate edge type. Edge attributes (order, role, weight) are defined in file 01.
 
-**Prerequisites** are not stored. They are `built_from` and `spelled_with` read from whole to
-part: a word needs its characters, a character needs its parts. These edges state structure.
-How strictly a part must be known before the whole is studied is the learner model's rule
-(file 02).
+**Containment.** `built_from`, `spelled_with`, `said_with` and `uses` say that one node
+contains another. They serve two purposes:
+
+- **Prerequisites.** A word needs its characters and sounds, a character needs its parts, a
+  pattern needs its words. These edges state structure. They do not lock anything: the
+  learner may attempt any node, and how containment shapes what the program proposes is the
+  learner model's rule (file 02).
+- **Indirect evidence.** An answer about a whole says something about its parts, and the
+  reverse (section 5.5).
 
 ## 4. Skills
 
 Six skills, with these exact names everywhere (database, Rust, TypeScript, Python).
 
-| Skill | Given | The user produces |
+| Skill | Given | The learner produces |
 |---|---|---|
-| `listen` | The sound | The meaning (chooses the picture) |
+| `listen` | The sound | The meaning, or for a `sound` node, which sound it is |
 | `read` | The written form | The meaning |
 | `read_aloud` | The written form | The sound (speaks) |
-| `speak` | The meaning (a picture) | The sound (speaks) |
+| `speak` | The meaning, or a sound to repeat | The sound (speaks) |
 | `write` | The meaning or the sound | The written form, by hand |
 | `assemble` | The meaning or the sound | The written form, from parts |
 
@@ -112,7 +136,9 @@ Which skills are tracked for which kind of node:
 | `word` | `listen`, `read`, `read_aloud`, `speak`, `write` |
 | `char` | `write`; `assemble` when it splits fully into parts; `read` when it carries a hint and has no one-character word |
 | `comp` | `write` when it can be written alone; `read` when it carries a hint |
-| `concept`, `domain`, `pattern` | None. Their confidence is rolled up from the nodes beneath them. |
+| `sound` | `listen` (telling it apart from close sounds), `speak` (producing it) |
+| `pattern` | `listen`, `read` (understanding a phrase that uses it) |
+| `concept`, `domain` | None. Their confidence is rolled up from the nodes beneath them. |
 
 The principle: form skills live on the character, meaning and sound skills live on the word.
 Two cases follow from it, so that one piece of knowledge is never tracked twice:
@@ -126,25 +152,103 @@ Two cases follow from it, so that one piece of knowledge is never tracked twice:
 
 File 01 states which of these conditions hold for each node.
 
-## 5. Scores and grades
+**Skill families**, used wherever confidence is shown by kind of ability:
 
-- A **score** is a number from 0 to 1 produced by a scorer. 1 is a perfect answer. A scorer
-  may also return part scores (per character, per stroke, per syllable).
-- A **grade** is one of `again`, `hard`, `good`, `easy`. `again` means the user did not know
-  it; the other three mean they did, with decreasing effort.
-- Scorers produce scores. The lesson engine turns a score, the response time and any hints
-  used into a grade (rules in file 07). The learner model consumes grades (file 02).
+| Family | Skills |
+|---|---|
+| Reading | `read`, `read_aloud` |
+| Writing | `write`, `assemble` |
+| Oral | `listen`, `speak` |
+
+## 5. Evidence
+
+The program infers what the learner knows from how they interact. It never asks them to rate
+themselves.
+
+### 5.1 Scores and correctness
+
+- A **score** is a number from 0 to 1 produced by a scorer. A scorer may also return part
+  scores (per character, per part, per stroke, per syllable).
+- An attempt is **correct** when its score reaches the pass mark its exercise type declares
+  (file 07). "Don't know" is a response in its own right and is never correct.
 
 **Scoring rule.** Every scorer is a pure function of the capture or response, the expected
 answer, the scorer's version and, for speech, the learner's calibration in force at the time.
 Given the same inputs it returns the same result. Any saved attempt can therefore be scored
 again later by a newer scorer.
 
-### 5.1 Handwriting as evidence
+### 5.2 Known and confident
 
-A handwritten answer says much more than right or wrong, and the learner model uses all of
-it as evidence of confidence. The handwriting scorer's `detail` therefore has a fixed outline
-(exact fields in file 03):
+Two different things are measured for every node and skill:
+
+- **Memory**: will the learner get it right. Decided by correctness alone.
+- **Fluency**: how fast and cleanly they get it right. Decided by time, pauses, undone or
+  rewritten strokes, changes of mind and repeated tries.
+
+A correct answer shows the learner knows the item. A quick, clean correct answer shows they
+are confident in it. A fast wrong answer shows neither. A correct character that took a
+minute to write is known and not confident. Both measures, and how they combine into
+confidence, are defined in file 02.
+
+### 5.3 Questions and tries
+
+A question allows up to three tries. Each try is its own attempt record, sharing a
+`question_id`.
+
+- Only the first try decides whether the answer counted as known.
+- Later tries are immediate relearning. They are recorded and counted as corrections.
+- After the third wrong try the answer is shown; for writing, as an outline to trace.
+
+### 5.4 Guess chance
+
+Every exercise type declares the chance of getting it right by guessing (file 07). A node and
+skill become known only when the product of the guess chances of its correct first tries,
+counted since the last wrong one, falls below 0.01, and those correct tries fall on at least
+two different days.
+
+Writing and speaking have a guess chance near zero. Recognition exercises must earn the same
+standing: a wide field of pictures, matching several items at once, or a repeat on a later
+day. No exercise in the program may leave a learner credited with knowledge on a one-in-four
+chance.
+
+### 5.5 Direct and indirect evidence
+
+Direct evidence is an answer about the node itself. Indirect evidence reaches a node from an
+answer about something else:
+
+- from a whole to its parts, when the whole was answered correctly;
+- from a part to the wholes that contain it, when the part was answered wrongly;
+- from writing to recognition of the same item, never the reverse;
+- along the structural path between a far item the learner keeps passing and the items they
+  already know.
+
+Indirect evidence is weaker than direct evidence, is stored apart from it, and is overridden
+by it. It never enters the direct review history that the memory engine is fitted to.
+Closeness of meaning carries no evidence; it only makes a neighbour worth checking sooner.
+Weights and rules are in file 02.
+
+### 5.6 Passive signals
+
+Every attempt carries the raw signals of the interaction, gathered without asking the
+learner anything and without delaying their next action. Analysis happens after the answer
+is submitted.
+
+| Signal | Meaning |
+|---|---|
+| `first_action_ms` | Time from the prompt to the first stroke, sound or selection. |
+| `total_ms` | Time from the prompt to submission. |
+| `pauses` | Count and total length of gaps longer than the exercise's pause threshold. |
+| `changes` | Changes of mind before submitting: a selection replaced, a part swapped. |
+| `undos` | Strokes or parts removed. |
+| `restarts` | Times the whole answer was cleared and begun again. |
+| `replays` | Times the prompt audio or animation was played again. |
+
+Each exercise type states which signals it produces (file 07).
+
+### 5.7 Handwriting as evidence
+
+A handwritten answer says much more than right or wrong. The handwriting scorer's `detail`
+therefore has a fixed outline (exact fields in file 03):
 
 - **Per character:** the score, strokes expected and strokes written, the time from prompt
   to first contact, and the total time.
@@ -154,30 +258,31 @@ it as evidence of confidence. The handwriting scorer's `detail` therefore has a 
 - **Per stroke:** which reference stroke it matched, whether its order and direction were
   right, a shape score, and the pause before it.
 
-A long pause before the first stroke, a wrong stroke order, and a weak part are different
-kinds of evidence. How each moves confidence, and whether writing a character from memory
-also counts toward recognising it, is decided in file 02.
-
 ## 6. Attempt record
 
-One row per answer, written once and never changed.
+One row per try, written once and never changed.
 
 | Field | Type | Meaning |
 |---|---|---|
 | `attempt_id` | text | Time-sortable unique ID (UUID version 7). |
+| `question_id` | text | Shared by all tries at one question. |
+| `try` | integer | 1, 2 or 3. |
 | `session_id` | text | The study session it belongs to. |
+| `loop_id` | text or null | The loop it belongs to, if any. |
+| `context` | text | `loop`, `review`, `cold`, `diagnosis`, or `free` (the learner opened the item themselves). |
 | `started_at` | integer | When the prompt was shown. UTC milliseconds since 1970. |
-| `answered_at` | integer | When the answer was complete. |
+| `answered_at` | integer | When the answer was submitted. |
 | `node_id` | text | The node being tested. |
 | `skill` | text | One of the six skills. |
 | `exercise` | text | Exercise type, from the catalogue in file 07. |
-| `prompt` | JSON | Exactly what was shown or played: clips, voices, images, choices offered. |
-| `response` | JSON or null | The answer when it is not a capture: option chosen, parts placed. |
+| `guess_chance` | real | The exercise's guess chance as presented (it depends on the number of choices shown). |
+| `prompt` | JSON | Exactly what was shown or played: clips, voices, images, choices offered, phrase ID. |
+| `response` | JSON or null | The answer when it is not a capture: option chosen, parts placed, or "don't know". |
 | `capture_kind` | text or null | `strokes`, `audio`, or null. |
 | `capture_path` | text or null | Path of the capture file, relative to the captures folder. |
-| `hints` | integer | Count of helps used: audio replays, outlines shown. |
+| `signals` | JSON | The passive signals of section 5.6. |
 | `score` | real or null | Null when no scorer could run. |
-| `grade` | text or null | Null when unscored. |
+| `correct` | integer or null | 1 or 0 against the exercise's pass mark. Null when unscored. |
 | `scorer` | text or null | Name of the scorer. |
 | `scorer_version` | text or null | Its version. |
 | `detail` | JSON or null | The scorer's full output. |
@@ -187,12 +292,18 @@ One row per answer, written once and never changed.
 No record carries a profile ID. A record belongs to the profile whose folder it sits in
 (section 8.1).
 
+The attempt record holds what happened. What it means for memory, fluency and confidence is
+worked out by the learner model and can be worked out again from the same records under
+newer rules.
+
 Three companion records:
 
-- **Attempt parts.** `attempt_id`, `node_id`, `skill`, `score`. Credit to nodes other than the
-  target: each character when a word was handwritten, and each part of a character.
-- **Rescores.** `attempt_id`, `scorer`, `scorer_version`, `score`, `detail`, `scored_at`.
-  Appended when an old attempt is scored again. The original row stays as it was.
+- **Attempt parts.** `attempt_id`, `node_id`, `skill`, `score`. What the scorer reported
+  about nodes other than the target: each character when a word was handwritten, each part
+  of a character, each syllable of a spoken word.
+- **Rescores.** `attempt_id`, `scorer`, `scorer_version`, `score`, `correct`, `detail`,
+  `scored_at`. Appended when an old attempt is scored again. The original row stays as it
+  was.
 - **Calibrations.** `calibration_id`, `measured_at`, the input device, and the measured voice
   range (fields in file 06). A new row each time the learner recalibrates; never edited.
 
@@ -222,6 +333,8 @@ File `{attempt_id}.strokes.json`:
 - `force` runs from 0 to 1, or is null if the device does not report it.
 - One stroke is one continuous contact. Points are stored at the rate the device delivers
   them, with no smoothing or resampling.
+- Strokes the learner removed stay in the file, marked as removed, so that undone work can
+  be analysed.
 
 ### 7.2 Audio
 
@@ -250,7 +363,7 @@ content/content.db          read-only; replaced whole when content is rebuilt
 content/media/              audio clips and images
 profiles/{profile_id}/
     profile.json            identity: ID, name, kind, dates, origin
-    user.db                 memory states, attempts, calibrations, preferences
+    user.db                 attempts, calibrations, preferences, and the state derived from them
     captures/               stroke traces and recordings, in year/month folders
 settings.json               this installation: devices, window, last active profile
 ```
@@ -262,8 +375,8 @@ Rules:
   dataset. It is rebuilt, never migrated.
 - `user.db` has a schema version and moves forward by migrations. It refers to nodes by ID
   only, never by row number in `content.db`.
-- Media files are found through an asset table in `content.db` that maps a node to its files.
-  No code builds a file path from a node ID.
+- Media files are found through an asset table in `content.db` that maps a node, sound or
+  phrase to its files. No code builds a file path from an ID.
 
 ### 8.1 Profiles
 
@@ -275,9 +388,9 @@ profile can exist.
 | Belongs to the profile | Belongs to the installation |
 |---|---|
 | Attempts and captures | Content database and media |
-| Memory states | Microphone and trackpad selection |
+| Memory, fluency and confidence | Microphone and trackpad selection |
 | Voice calibrations | Window layout |
-| Chosen branches and domains, unlocked units | Which profile was last active |
+| Destinations, unlocked units | Which profile was last active |
 | Lesson preferences | |
 
 `profile.json` holds `format`, `profile_id`, `name`, `kind`, `created_at`, `archived_at` and
@@ -297,8 +410,9 @@ Rules:
 - There is no erase-in-place. Starting over means archiving the profile and creating a new
   one. Delete is a separate action that needs explicit confirmation.
 - One profile is active at a time.
-- A profile's lasting record is its attempts, captures, calibrations and preferences. Memory
-  states are derived from that record and can be rebuilt by replaying it (file 02).
+- A profile's lasting record is its attempts, captures, calibrations, preferences and the
+  learner's own choices. Memory, fluency and confidence are derived from that record and can
+  be rebuilt by replaying it (file 02).
 - Profiles are not merged. A duplicate and its original diverge from the moment of copying.
 - Profiles are a separation of learning state, not a security boundary. Anyone using the same
   system account can read every profile.
@@ -319,6 +433,8 @@ Ownership:
 - The UI never opens a database or a media file directly; it asks the Rust core.
 - The speech service holds no state between requests beyond loaded models. It knows nothing
   about profiles: the calibration values it needs arrive inside each request.
+- The lesson engine (file 07) runs exercises and records attempts. The learner model (file
+  02) interprets them. No other module decides what an answer means.
 
 Errors crossing any boundary have the shape `{ code, message, detail }`, where `code` is a
 stable string of the form `module.reason`.
@@ -331,6 +447,7 @@ stable string of the form `module.reason`.
 | `content.db` schema | Integer | Any table or column change. |
 | `user.db` schema | Integer | Any change; each comes with a migration. |
 | Scorer version | `major.minor` | Any change that could alter a score for the same input. |
+| Rules version | Integer | Any change to how the learner model interprets attempts, so that replay would give a different state. |
 | Capture format | Integer in the file | Any change to the file layout. |
 
 ## 11. Text, time and units
@@ -341,7 +458,28 @@ stable string of the form `module.reason`.
 - Times are UTC milliseconds since 1970, stored as integers. Durations are milliseconds.
 - Lengths on the device are millimetres. Positions on the pad are 0 to 1.
 
-## 12. The shared example
+## 12. Interface principles
+
+These bind every screen (files 07 and 08).
+
+- **Immersion over coursework.** Controls are symbols wherever a symbol will do. Once the
+  learner knows the Mandarin for a control (不, 再, 好), the control may show the Mandarin
+  instead. English appears only in settings, error messages and the glosses of technical
+  terms.
+- **No English for everyday vocabulary.** Meaning is carried by pictures, sound and
+  structure. Memory aids are pictures and structure only. Where a part carries no real
+  meaning the program says so with a "shape only" mark; it does not invent a story.
+- **Nothing gamified.** No timers, streaks, points or numeric grades are shown.
+- **Confidence is a colour.** One continuous scale from red to green that also runs from dark
+  to light, so it stays readable with red-green colour-vision deficiency. After an answer
+  the item's colour visibly moves from where it was to where it is. A four-step adjective
+  scale per skill may appear in an item's detail view, never during a lesson.
+- **Nothing is mandatory or locked.** The program proposes; the learner chooses. Any item may
+  be attempted at any time.
+- **Nothing unannounced.** A lesson the program composes never contains a character, word,
+  sound or pattern that has not been introduced, except the items it is introducing.
+
+## 13. The shared example
 
 Every module file traces this example through its own design.
 
@@ -352,34 +490,49 @@ char:你 ─built_from→ comp:亻   (first part)
         ─built_from→ char:尔   (second part, a building block)
 comp:亻 ─form_of→ char:人
 
-word:好:hao3      ─spelled_with→ char:好            ─means→ concept (good)
-word:你好:ni3hao3 ─spelled_with→ char:你, char:好   ─means→ concept (greeting)
+word:好:hao3      ─spelled_with→ char:好           ─said_with→ sound:hao3
+                  ─means→ concept (good)
+word:你好:ni3hao3 ─spelled_with→ char:你, char:好  ─said_with→ sound:ni3, sound:hao3
+                  ─means→ concept (greeting)
 
 char:女 hints at concept (woman)
 char:子 hints at concept (child)
+
+pattern (question with 吗) ─uses→ word:吗:ma5
+phrase 你好吗 exercises that pattern and word:你好:ni3hao3
 ```
 
 女 and 子 get their meaning through a one-character word where the build has one, and
 otherwise through a hint on the character itself.
 
-A user hears a clip of 你好 and handwrites both characters. That is one attempt on
-`word:你好:ni3hao3` for the skill `write`, with one stroke trace, and two attempt parts: one
-crediting `write` on `char:你` and one crediting `write` on `char:好`.
+A learner hears a clip of 你好 and handwrites both characters. That is one question about
+`word:你好:ni3hao3` for the skill `write`, with one stroke trace per try, and attempt parts
+crediting `write` on `char:你`, `char:好` and each of their parts.
 
-## 13. Change log
+## 14. Change log
 
-- First draft. Compared with the overview, media is now addressed through an asset table
-  rather than by folders named after node IDs, because node IDs contain characters that are
-  awkward in file names.
-- Terms "tier" and "ready" added, defined by file 01 and used by files 02, 07 and 08.
+- First draft. Compared with the overview, media is addressed through an asset table rather
+  than by folders named after node IDs, because node IDs contain characters that are awkward
+  in file names.
+- Terms "tier" and "ready" added, defined by file 01.
 - After the review of file 01: `means` may start from a character; `read` is tracked on a
   character or part only when it carries a hint, and `write` on a part only when it can be
   written alone; prerequisites are stated to be structure, not a teaching order; the content
   version became a hash of the inputs; the shared example no longer assumes one-character
-  words for 女 and 子 and now shows 你's parts.
-- Handwriting analysis recorded as evidence for confidence (section 5.1), with attempt parts
-  extended to the parts of a character.
-- Learner profiles added. The single `user/` folder became `profiles/{profile_id}/`, each a
-  self-contained copy of the single-user layout (section 8.1). Voice calibration became a
-  recorded input to scoring, with `calibration_id` on the attempt record, so that spoken
-  attempts stay re-scorable and one person's voice range is never applied to another's.
+  words for 女 and 子 and shows 你's parts.
+- Handwriting analysis recorded as evidence for confidence, with attempt parts extended to
+  the parts of a character.
+- Learner profiles added. The single `user/` folder became `profiles/{profile_id}/`. Voice
+  calibration became a recorded input to scoring, with `calibration_id` on the attempt.
+- After the design rounds for file 02:
+  - `sound` nodes and the `said_with` edge added. `pattern` is no longer reserved and gains
+    the `uses` edge. Phrases defined as material with IDs, not nodes.
+  - Skill families defined. Skills extended to sounds and patterns.
+  - Section 5 rewritten as "Evidence": correctness, memory and fluency as separate measures,
+    questions with up to three tries, guess chance and the one-percent rule, direct and
+    indirect evidence, passive signals.
+  - Attempt record: `question_id`, `try`, `loop_id`, `context`, `guess_chance`, `signals` and
+    `correct` added; `hints` folded into `signals`; `grade` removed, because grading is now
+    the learner model's interpretation and not part of the record.
+  - Removed strokes are kept in the stroke trace.
+  - Rules version added. Interface principles added as section 12.
