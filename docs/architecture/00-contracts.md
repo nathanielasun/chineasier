@@ -1,0 +1,282 @@
+# 00 Shared contracts
+
+Names and formats that more than one module depends on. They are defined here and only here.
+A module file may narrow a contract (add columns, add an exercise type) but may not rename or
+redefine anything below. Changes to this file are listed in the change log at the end.
+
+## 1. Terms
+
+| Term | Meaning |
+|---|---|
+| Node | One learnable or organising item in the knowledge graph. Has a kind and an ID. |
+| Edge | A typed, directed link between two nodes. |
+| Skill | One direction of knowing a node, such as hearing it and knowing what it means. |
+| Memory state | What the learner model holds for one node and one skill. |
+| Attempt | One answer by the user to one exercise. |
+| Capture | The raw recording of an attempt: a stroke trace or an audio file. |
+| Scorer | Code that turns a capture or response into a score. |
+| Confidence | Predicted chance, right now, that the user would get a node and skill right. |
+| Frontier | Nodes the user has not learned whose building blocks they already know. |
+| Content version | Identifier of one build of the content database and media. |
+
+## 2. Nodes
+
+### 2.1 Kinds
+
+| Kind | What it is | Example |
+|---|---|---|
+| `char` | A written character that stands alone in modern use. Form only: strokes and parts. | `char:好` |
+| `comp` | A written part that appears only inside characters. | `comp:氵` |
+| `word` | A unit of sound and meaning, written with one or more characters. | `word:你好:ni3hao3` |
+| `concept` | A meaning, independent of any word. Carries the pictures. | `concept:c000017` |
+| `domain` | A subject area that groups concepts. | `domain:food` |
+| `pattern` | A grammar pattern. Reserved; not built in the first version. | `pattern:…` |
+
+Form and sound are deliberately separate. `char:好` is the shape. `word:好:hao3` is the
+spoken word "good" that happens to be written with that one shape. This keeps characters with
+several readings simple: `char:长` is one shape used by two words, `word:长:chang2` (long)
+and `word:长:zhang3` (to grow). The map may draw a character and its one-character word as a
+single item; that is a display choice for file 08.
+
+### 2.2 ID grammar
+
+An ID is `kind:key`, UTF-8, normalised to NFC.
+
+| Kind | Key | Notes |
+|---|---|---|
+| `char` | The character itself (simplified form) | One codepoint. |
+| `comp` | The part itself if Unicode encodes it, otherwise a registry code such as `x0042` | |
+| `word` | `written:reading` | Reading is the dictionary (citation) reading: lowercase pinyin, tone digits 1 to 5 (5 is neutral), `v` for ü, no spaces. |
+| `concept` | Registry code such as `c000017` | Opaque. Links to outside identifiers live in the content database. |
+| `domain` | Lowercase ASCII slug, dots for nesting | `domain:physics.plasma` |
+| `pattern` | Lowercase ASCII slug | Reserved. |
+
+Rules:
+
+- An ID, once published in any content version, is never reused for a different thing and
+  never renumbered. A removed node's ID is retired.
+- Registry codes (`comp` without a codepoint, every `concept`) are issued by a registry file
+  that is kept in git, so rebuilding content on another machine issues the same IDs.
+- The reading inside a `word` ID is an internal key. It is never shown to the user before the
+  pinyin unit unlocks.
+- Tone changes that happen in connected speech are not part of the ID. `word:你好:ni3hao3`
+  keeps both third tones in its ID even though the first is spoken as a second tone.
+
+## 3. Edges
+
+Edges point from the whole to the part, from the sign to the meaning, and from the specific
+to the general.
+
+| Edge | From → to | Meaning |
+|---|---|---|
+| `built_from` | `char` → `char` or `comp` | The character contains this part. Ordered. |
+| `form_of` | `comp` → `char` | The part is a reduced form of this character (氵 of 水). |
+| `variant_of` | `char` → `char` | Traditional or alternate form of a simplified character. |
+| `spelled_with` | `word` → `char` | The word is written with this character. Ordered. |
+| `means` | `word` or `comp` → `concept` | The word expresses the concept; for a part, the meaning it hints at. |
+| `kind_of` | `concept` → `concept` | Dog is a kind of animal. |
+| `near` | `concept` ↔ `concept` | Close in meaning. Symmetric, weighted. |
+| `in_domain` | `concept` → `domain` | The concept belongs to the subject area. |
+| `sub_domain` | `domain` → `domain` | Nesting of subject areas. |
+
+A part that carries a character's sound is a `built_from` edge with its role set to sound,
+not a separate edge type. Edge attributes (order, role, weight) are defined in file 01.
+
+**Prerequisites** are not stored. They are `built_from` and `spelled_with` read from whole to
+part: a word needs its characters, a character needs its parts.
+
+## 4. Skills
+
+Six skills, with these exact names everywhere (database, Rust, TypeScript, Python).
+
+| Skill | Given | The user produces |
+|---|---|---|
+| `listen` | The sound | The meaning (chooses the picture) |
+| `read` | The written form | The meaning |
+| `read_aloud` | The written form | The sound (speaks) |
+| `speak` | The meaning (a picture) | The sound (speaks) |
+| `write` | The meaning or the sound | The written form, by hand |
+| `assemble` | The meaning or the sound | The written form, from parts |
+
+Which skills are tracked for which kind of node:
+
+| Kind | Tracked skills |
+|---|---|
+| `word` | `listen`, `read`, `read_aloud`, `speak`, `write` |
+| `char` | `write`, `assemble` |
+| `comp` | `read`, `write` |
+| `concept`, `domain`, `pattern` | None. Their confidence is rolled up from the nodes beneath them. |
+
+`write` on a word means recalling which characters spell it. The quality of each character's
+strokes is credited to that character's own `write`. For a word of one character the two are
+the same knowledge, so only the character's `write` is tracked.
+
+## 5. Scores and grades
+
+- A **score** is a number from 0 to 1 produced by a scorer. 1 is a perfect answer. A scorer
+  may also return part scores (per character, per stroke, per syllable).
+- A **grade** is one of `again`, `hard`, `good`, `easy`. `again` means the user did not know
+  it; the other three mean they did, with decreasing effort.
+- Scorers produce scores. The lesson engine turns a score, the response time and any hints
+  used into a grade (rules in file 07). The learner model consumes grades (file 02).
+
+**Scoring rule.** Every scorer is a pure function of the capture or response, the expected
+answer, and the scorer's version. Given the same three inputs it returns the same result. Any
+saved attempt can therefore be scored again later by a newer scorer.
+
+## 6. Attempt record
+
+One row per answer, written once and never changed.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `attempt_id` | text | Time-sortable unique ID (UUID version 7). |
+| `session_id` | text | The study session it belongs to. |
+| `started_at` | integer | When the prompt was shown. UTC milliseconds since 1970. |
+| `answered_at` | integer | When the answer was complete. |
+| `node_id` | text | The node being tested. |
+| `skill` | text | One of the six skills. |
+| `exercise` | text | Exercise type, from the catalogue in file 07. |
+| `prompt` | JSON | Exactly what was shown or played: clips, voices, images, choices offered. |
+| `response` | JSON or null | The answer when it is not a capture: option chosen, parts placed. |
+| `capture_kind` | text or null | `strokes`, `audio`, or null. |
+| `capture_path` | text or null | Path of the capture file, relative to the captures folder. |
+| `hints` | integer | Count of helps used: audio replays, outlines shown. |
+| `score` | real or null | Null when no scorer could run. |
+| `grade` | text or null | Null when unscored. |
+| `scorer` | text or null | Name of the scorer. |
+| `scorer_version` | text or null | Its version. |
+| `detail` | JSON or null | The scorer's full output. |
+| `content_version` | text | The content build in use. |
+
+Two companion records:
+
+- **Attempt parts.** `attempt_id`, `node_id`, `skill`, `score`. Credit to nodes other than the
+  target, such as each character when a word was handwritten.
+- **Rescores.** `attempt_id`, `scorer`, `scorer_version`, `score`, `detail`, `scored_at`.
+  Appended when an old attempt is scored again. The original row stays as it was.
+
+## 7. Captures
+
+Captures are saved before scoring, unprocessed, and kept whether or not scoring succeeds.
+
+### 7.1 Stroke trace
+
+File `{attempt_id}.strokes.json`:
+
+```json
+{
+  "format": 1,
+  "device": { "kind": "trackpad", "source": "appkit-touch", "width_mm": 120.0, "height_mm": 81.0 },
+  "strokes": [
+    { "points": [[0.412, 0.233, 0, 0.31], [0.415, 0.241, 8, 0.36]] }
+  ]
+}
+```
+
+- A point is `[x, y, t, force]`.
+- `x` and `y` run from 0 to 1 across the pad, origin at the top left, `y` increasing
+  downward. The two axes are normalised separately, so the device size is recorded to recover
+  true proportions.
+- `t` is milliseconds since the first contact of the attempt.
+- `force` runs from 0 to 1, or is null if the device does not report it.
+- One stroke is one continuous contact. Points are stored at the rate the device delivers
+  them, with no smoothing or resampling.
+
+### 7.2 Audio
+
+File `{attempt_id}.flac`: one channel, lossless, at the microphone's own sample rate, with no
+noise reduction or automatic gain applied. Scorers resample as they need.
+
+### 7.3 Reference coordinates
+
+Reference strokes in the content database use the same convention as traces: 0 to 1, top-left
+origin, `y` down, inside the character's square box. The pipeline converts source data to this
+form once (file 01).
+
+## 8. Storage
+
+Development (inside the repo, ignored by git):
+
+```
+data/sources/        downloaded datasets, untouched
+data/build/          content.db and media/, one content version
+```
+
+Installed app (the system's per-app data folder):
+
+```
+content/content.db   read-only; replaced whole when content is rebuilt
+content/media/       audio clips and images
+user/user.db         progress, memory states, attempts
+user/captures/       stroke traces and recordings, in year/month folders
+```
+
+Rules:
+
+- `user/` is everything worth backing up. `content/` can be deleted and rebuilt.
+- `content.db` records its content version, schema version and the version of each source
+  dataset. It is rebuilt, never migrated.
+- `user.db` has a schema version and moves forward by migrations. It refers to nodes by ID
+  only, never by row number in `content.db`.
+- Media files are found through an asset table in `content.db` that maps a node to its files.
+  No code builds a file path from a node ID.
+
+## 9. Process boundaries
+
+| Boundary | Mechanism | Rules |
+|---|---|---|
+| UI ↔ Rust core | Tauri commands (ask and answer) and events (pushed updates) | Commands are named `module_verb`, events `module:event`. Types are defined once in Rust and generated for the UI. |
+| Rust core ↔ speech service | A child process started by the Rust core; one JSON message per line on standard input and output | Audio is passed by file path. Logs go to standard error. The service reports its scorer names and versions on start. |
+| Pipeline → app | Files only | The app never runs pipeline code and never writes inside `content/`. |
+
+Ownership:
+
+- The Rust core is the only writer of `user.db` and the captures folder.
+- The UI never opens a database or a media file directly; it asks the Rust core.
+- The speech service holds no state between requests beyond loaded models.
+
+Errors crossing any boundary have the shape `{ code, message, detail }`, where `code` is a
+stable string of the form `module.reason`.
+
+## 10. Versions
+
+| Thing | Form | Bumped when |
+|---|---|---|
+| Content version | Build date plus a short hash | Every pipeline build. |
+| `content.db` schema | Integer | Any table or column change. |
+| `user.db` schema | Integer | Any change; each comes with a migration. |
+| Scorer version | `major.minor` | Any change that could alter a score for the same input. |
+| Capture format | Integer in the file | Any change to the file layout. |
+
+## 11. Text, time and units
+
+- Text is UTF-8 in NFC. Characters are compared by codepoint.
+- Readings stored as data fields use the same notation as IDs but with a space between
+  syllables: `ni3 hao3`.
+- Times are UTC milliseconds since 1970, stored as integers. Durations are milliseconds.
+- Lengths on the device are millimetres. Positions on the pad are 0 to 1.
+
+## 12. The shared example
+
+Every module file traces this example through its own design.
+
+```
+char:好 ─built_from→ char:女   (first part)
+        ─built_from→ char:子   (second part)
+
+word:好:hao3      ─spelled_with→ char:好            ─means→ concept (good)
+word:你好:ni3hao3 ─spelled_with→ char:你, char:好   ─means→ concept (greeting)
+word:女:nv3       ─spelled_with→ char:女            ─means→ concept (woman)
+word:子:zi3       ─spelled_with→ char:子            ─means→ concept (child)
+```
+
+A user hears a clip of 你好 and handwrites both characters. That is one attempt on
+`word:你好:ni3hao3` for the skill `write`, with one stroke trace, and two attempt parts: one
+crediting `write` on `char:你` and one crediting `write` on `char:好`.
+
+## 13. Change log
+
+- First draft. Compared with the overview, media is now addressed through an asset table
+  rather than by folders named after node IDs, because node IDs contain characters that are
+  awkward in file names.
