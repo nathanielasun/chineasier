@@ -20,6 +20,7 @@ redefine anything below. Changes to this file are listed in the change log at th
 | Content version | Identifier of one build of the content database and media. |
 | Tier | A numbered slice of content. Tier 1 is the first slice built and taught. |
 | Ready | A node has everything needed to teach it. Only ready nodes are offered for study (file 01). |
+| Building block | A character or part that is in the build only because a syllabus character is built from it. |
 | Profile | One learner's complete state, held in one self-contained folder. |
 | Calibration | A measurement of one learner's voice range, used to score tone. |
 
@@ -49,7 +50,7 @@ An ID is `kind:key`, UTF-8, normalised to NFC.
 | Kind | Key | Notes |
 |---|---|---|
 | `char` | The character itself (simplified form) | One codepoint. |
-| `comp` | The part itself if Unicode encodes it, otherwise a registry code such as `x0042` | |
+| `comp` | The part itself if Unicode encodes it, otherwise a registry code such as `x0042` | Where one shape has a radical-block codepoint and an ordinary one, the ordinary one is used. |
 | `word` | `written:reading` | Reading is the dictionary (citation) reading: lowercase pinyin, tone digits 1 to 5 (5 is neutral), `v` for ü, no spaces. |
 | `concept` | Registry code such as `c000017` | Opaque. Links to outside identifiers live in the content database. |
 | `domain` | Lowercase ASCII slug, dots for nesting | `domain:physics.plasma` |
@@ -77,7 +78,7 @@ to the general.
 | `form_of` | `comp` → `char` | The part is a reduced form of this character (氵 of 水). |
 | `variant_of` | `char` → `char` | Traditional or alternate form of a simplified character. |
 | `spelled_with` | `word` → `char` | The word is written with this character. Ordered. |
-| `means` | `word` or `comp` → `concept` | The word expresses the concept; for a part, the meaning it hints at. |
+| `means` | `word`, `char` or `comp` → `concept` | The word expresses the concept. From a character or part, it is the meaning that piece hints at inside other characters. |
 | `kind_of` | `concept` → `concept` | Dog is a kind of animal. |
 | `near` | `concept` ↔ `concept` | Close in meaning. Symmetric, weighted. |
 | `in_domain` | `concept` → `domain` | The concept belongs to the subject area. |
@@ -87,7 +88,9 @@ A part that carries a character's sound is a `built_from` edge with its role set
 not a separate edge type. Edge attributes (order, role, weight) are defined in file 01.
 
 **Prerequisites** are not stored. They are `built_from` and `spelled_with` read from whole to
-part: a word needs its characters, a character needs its parts.
+part: a word needs its characters, a character needs its parts. These edges state structure.
+How strictly a part must be known before the whole is studied is the learner model's rule
+(file 02).
 
 ## 4. Skills
 
@@ -107,13 +110,21 @@ Which skills are tracked for which kind of node:
 | Kind | Tracked skills |
 |---|---|
 | `word` | `listen`, `read`, `read_aloud`, `speak`, `write` |
-| `char` | `write`, `assemble` |
-| `comp` | `read`, `write` |
+| `char` | `write`; `assemble` when it splits fully into parts; `read` when it carries a hint and has no one-character word |
+| `comp` | `write` when it can be written alone; `read` when it carries a hint |
 | `concept`, `domain`, `pattern` | None. Their confidence is rolled up from the nodes beneath them. |
 
-`write` on a word means recalling which characters spell it. The quality of each character's
-strokes is credited to that character's own `write`. For a word of one character the two are
-the same knowledge, so only the character's `write` is tracked.
+The principle: form skills live on the character, meaning and sound skills live on the word.
+Two cases follow from it, so that one piece of knowledge is never tracked twice:
+
+- `write` on a word means recalling which characters spell it. The quality of each
+  character's strokes is credited to that character's own `write`. For a word of one
+  character the two are the same knowledge, so only the character's `write` is tracked.
+- `read` on a character or part means seeing it and knowing the meaning it hints at. When
+  the character has a one-character word in the build, that is the word's `read`, and the
+  character's is not tracked.
+
+File 01 states which of these conditions hold for each node.
 
 ## 5. Scores and grades
 
@@ -128,6 +139,24 @@ the same knowledge, so only the character's `write` is tracked.
 answer, the scorer's version and, for speech, the learner's calibration in force at the time.
 Given the same inputs it returns the same result. Any saved attempt can therefore be scored
 again later by a newer scorer.
+
+### 5.1 Handwriting as evidence
+
+A handwritten answer says much more than right or wrong, and the learner model uses all of
+it as evidence of confidence. The handwriting scorer's `detail` therefore has a fixed outline
+(exact fields in file 03):
+
+- **Per character:** the score, strokes expected and strokes written, the time from prompt
+  to first contact, and the total time.
+- **Per part:** a score for each part of the character, keyed by the part's path in file 01.
+  This is what lets one handwritten character credit or debit each of its parts separately,
+  as attempt parts.
+- **Per stroke:** which reference stroke it matched, whether its order and direction were
+  right, a shape score, and the pause before it.
+
+A long pause before the first stroke, a wrong stroke order, and a weak part are different
+kinds of evidence. How each moves confidence, and whether writing a character from memory
+also counts toward recognising it, is decided in file 02.
 
 ## 6. Attempt record
 
@@ -161,7 +190,7 @@ No record carries a profile ID. A record belongs to the profile whose folder it 
 Three companion records:
 
 - **Attempt parts.** `attempt_id`, `node_id`, `skill`, `score`. Credit to nodes other than the
-  target, such as each character when a word was handwritten.
+  target: each character when a word was handwritten, and each part of a character.
 - **Rescores.** `attempt_id`, `scorer`, `scorer_version`, `score`, `detail`, `scored_at`.
   Appended when an old attempt is scored again. The original row stays as it was.
 - **Calibrations.** `calibration_id`, `measured_at`, the input device, and the measured voice
@@ -298,7 +327,7 @@ stable string of the form `module.reason`.
 
 | Thing | Form | Bumped when |
 |---|---|---|
-| Content version | Build date plus a short hash | Every pipeline build. |
+| Content version | Short hash of the build's inputs | Any change to sources, registries, curation or pipeline. The same inputs give the same version. |
 | `content.db` schema | Integer | Any table or column change. |
 | `user.db` schema | Integer | Any change; each comes with a migration. |
 | Scorer version | `major.minor` | Any change that could alter a score for the same input. |
@@ -319,12 +348,19 @@ Every module file traces this example through its own design.
 ```
 char:好 ─built_from→ char:女   (first part)
         ─built_from→ char:子   (second part)
+char:你 ─built_from→ comp:亻   (first part)
+        ─built_from→ char:尔   (second part, a building block)
+comp:亻 ─form_of→ char:人
 
 word:好:hao3      ─spelled_with→ char:好            ─means→ concept (good)
 word:你好:ni3hao3 ─spelled_with→ char:你, char:好   ─means→ concept (greeting)
-word:女:nv3       ─spelled_with→ char:女            ─means→ concept (woman)
-word:子:zi3       ─spelled_with→ char:子            ─means→ concept (child)
+
+char:女 hints at concept (woman)
+char:子 hints at concept (child)
 ```
+
+女 and 子 get their meaning through a one-character word where the build has one, and
+otherwise through a hint on the character itself.
 
 A user hears a clip of 你好 and handwrites both characters. That is one attempt on
 `word:你好:ni3hao3` for the skill `write`, with one stroke trace, and two attempt parts: one
@@ -336,6 +372,13 @@ crediting `write` on `char:你` and one crediting `write` on `char:好`.
   rather than by folders named after node IDs, because node IDs contain characters that are
   awkward in file names.
 - Terms "tier" and "ready" added, defined by file 01 and used by files 02, 07 and 08.
+- After the review of file 01: `means` may start from a character; `read` is tracked on a
+  character or part only when it carries a hint, and `write` on a part only when it can be
+  written alone; prerequisites are stated to be structure, not a teaching order; the content
+  version became a hash of the inputs; the shared example no longer assumes one-character
+  words for 女 and 子 and now shows 你's parts.
+- Handwriting analysis recorded as evidence for confidence (section 5.1), with attempt parts
+  extended to the parts of a character.
 - Learner profiles added. The single `user/` folder became `profiles/{profile_id}/`, each a
   self-contained copy of the single-user layout (section 8.1). Voice calibration became a
   recorded input to scoring, with `calibration_id` on the attempt record, so that spoken
