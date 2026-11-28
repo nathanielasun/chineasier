@@ -9,8 +9,9 @@ Decisions taken for this module:
 | Topic | Decision |
 |---|---|
 | Intended use | Personal, with options kept open: every picture and every data row records its source and licence so a source can be removed later. |
-| First slice | The current HSK syllabus levels 1 and 2 (500 words, 371 characters) plus every simpler character and part they are built from. Called tier 1. |
+| First slice | The current HSK syllabus levels 1 and 2 (500 words, 371 characters) plus the simpler characters and parts those characters are built from. Called tier 1. |
 | Picture gaps | Emoji-style drawings, photos and locally generated images may all fill gaps. Every picture is reviewed before use. |
+| Writing as evidence | Stroke and writing analysis feeds confidence, so reference strokes carry what part-level and stroke-level analysis needs. |
 
 ## 1. Purpose and boundaries
 
@@ -19,8 +20,8 @@ Decisions taken for this module:
 - Downloading the source datasets once and archiving them with checksums.
 - The Python pipeline that turns sources and hand decisions into one content build.
 - The schema of `content.db` and the layout of `content/media/`.
-- The registries that issue stable IDs, and the curation files that hold hand decisions.
-- The review tools for choosing meanings and pictures.
+- The registries that hold stable IDs, and the curation files that hold hand decisions.
+- The review tools for choosing meanings, pictures and formations.
 - The Rust `graph` crate: the only code in the app that reads `content.db`.
 
 **Leaves to others**
@@ -28,82 +29,97 @@ Decisions taken for this module:
 - Which voices and clips exist (file 05). This module provides the asset table they go into.
 - Map positions (file 08). This module provides the table and the build hook.
 - Technical vocabulary sources (file 09). They add nodes through the same schema.
-- Teaching order, scheduling and confidence (files 02 and 07). This module supplies the facts
-  they order by: structure, frequency, syllabus level, stroke count.
+- Teaching order, scheduling, confidence, and how strictly a building block must be known
+  before the character that contains it (files 02 and 07). This module states structure; it
+  does not set a curriculum.
+- Scoring of handwriting (file 03). This module supplies the reference strokes it scores
+  against.
 - Scenes for words that cannot be pictured (reserved `pattern` nodes, designed with file 07).
 
 ## 2. Data it owns
 
 ### 2.1 Sources
 
-| ID | Source | Used for | Licence |
+| ID | Source | Contributes | Licence of the data |
 |---|---|---|---|
-| `mmah-dict` | Make Me a Hanzi `dictionary.txt` | Decomposition, stroke-to-part mapping, formation type | LGPL v3 or later |
+| `mmah-dict` | Make Me a Hanzi `dictionary.txt` | Structure descriptions, stroke-to-part mapping, first guess at formation | LGPL v3 or later |
 | `mmah-graphics` | Make Me a Hanzi `graphics.txt` | Stroke outlines and centre lines | Arphic Public License |
-| `unihan` | Unihan 18.0 | Stroke counts, radicals, readings, traditional variants | Unicode License V3 |
-| `chise-ids` | CHISE IDS | Cross-check of decomposition | GPL v2 or later |
-| `cedict` | CC-CEDICT | Words, readings, internal English gloss | CC BY-SA 4.0 |
-| `hsk` | `ofou/hsk` mirror of the 2025 syllabus | Tier membership, syllabus levels | Repackaging MIT; the official lists state no licence |
+| `unihan` | Unihan 18.0 | Character readings, radicals, stroke-count check, traditional forms | Unicode License V3 |
+| `ucd` | Unicode Character Database | Mapping from radical-block codepoints to ordinary ones | Unicode License V3 |
+| `cedict` | CC-CEDICT | Words, word readings, internal English gloss | CC BY-SA 4.0 |
+| `hsk` | 2025 syllabus lists, read from the `ofou/hsk` mirror | Tier membership, syllabus levels | None stated for the official lists. The mirror's MIT line covers its packaging only. |
 | `wordfreq` | `wordfreq` 3.1.1 data | Word frequency | CC BY-SA 4.0 |
-| `subtlex` | SUBTLEX-CH | Character frequency; check on word frequency | No formal licence; free for research |
+| `subtlex` | SUBTLEX-CH | Character frequency rank | No formal licence; free for research |
 | `cow` | Chinese Open Wordnet 1.1 | Concepts and the kind-of hierarchy | WordNet-style permissive |
 | `cili` | CILI mapping files | Bridge between WordNet 3.0 and 3.1 identifiers | To confirm at fetch |
 | `fasttext` | fastText `cc.zh.300.vec` | Closeness of meaning | CC BY-SA 3.0 |
 | `arasaac` | ARASAAC pictograms | Pictures, first choice | CC BY-NC-SA 4.0 |
 | `openmoji`, `noto-emoji` | OpenMoji 17, Noto Emoji | Pictures, emoji-style | CC BY-SA 4.0; Apache 2.0 |
-| `cldr` | Unicode CLDR Chinese annotations | Finding emoji by Chinese keyword | Unicode License V3 |
+| `cldr` | Unicode CLDR Chinese annotations | Finding emoji by Chinese keyword (no rows of its own) | Unicode License V3 |
 | `wikidata`, `commons` | Wikidata, Wikimedia Commons | Identifiers and photo links; photos | CC0; per file |
-| `generated` | Local image model | Pictures made on this machine | Recorded per image with model, prompt and seed |
+| `generated` | Local image model | Pictures made on this machine | Own work; model, prompt and seed recorded |
 | `curated` | Hand decisions in this repo | Corrections and choices | See 2.3 |
+
+Used only to cross-check, contributing no rows: CHISE IDS (structure, GPL v2 or later).
+
+Not used: Make Me a Hanzi's own readings (some are toneless), Wikidata's Chinese labels as
+vocabulary, Jun Da's character list, cjk-decomp, ConceptNet, OpenHowNet.
 
 `pipeline/sources.lock.toml`, kept in git, pins each source: address, version or date,
 checksum, licence, and date retrieved. Downloads land in `data/sources/{id}/{version}/` and
 are never fetched again unless the lock changes. Several sources degraded or went offline
 during research, so the archive is the working copy.
 
-Not used: Wikidata's Chinese labels as vocabulary (they are unreliable as learner words),
-Jun Da's character list (research and teaching terms only, dated 2004), cjk-decomp
-(unmaintained, numbered intermediate parts), ConceptNet and OpenHowNet (stale or unreachable).
-
 ### 2.2 Licence handling
 
-The sources cannot be merged into one redistributable file. The build is for use on this
-machine, and it is built so a clean subset can be cut later:
+The sources carry terms that cannot be merged under one licence. The build is for use on this
+machine. It records enough to cut a different build later, and it never claims more than a
+person has checked.
 
 - Every table row that comes from a source carries its `source_id`.
 - Every picture carries source, source reference, licence and attribution text.
-- `meta.redistributable` is 0 whenever a build contains non-commercial or mixed share-alike
-  material. Nothing in the app offers to export `content.db`.
-- `build --exclude-licence nc` produces a build without non-commercial material and reports
-  which concepts lose their only picture.
+- `meta.licences` lists every source that contributed rows, with its licence and row count.
+- `meta.redistributable` is 1 only when `pipeline/licences.toml` records a person's review
+  approving exactly the set of sources in the build. That file starts empty, so the flag
+  starts at 0 and stays there until a review is done. Nothing in the app offers to export
+  `content.db`.
+- `build --exclude-source ID` (repeatable) builds without a source and reports what loses
+  readiness. Excluding a source that others depend on, such as the stroke data, stops the
+  build with an explanation.
 
 ### 2.3 Registries and curation files (kept in git)
 
-Tab-separated text, one decision per line, so changes read clearly in a diff.
+Tab-separated text, one decision per line, so changes read clearly in a diff. The pipeline
+reads these files and `build` never writes them.
 
-| File | Holds |
-|---|---|
-| `pipeline/registry/concepts.tsv` | Concept code, anchor (an interlingual index ID or `local`), internal English label. Append-only. |
-| `pipeline/registry/components.tsv` | Codes for parts Unicode does not encode. Append-only. |
-| `pipeline/curation/readings.tsv` | Which dictionary reading a tier word uses when there are several. |
-| `pipeline/curation/components.tsv` | Parts forced in or out, the character each is a form of, the meaning each hints at. |
-| `pipeline/curation/formation.tsv` | Checked formation type and the role of each part, with the basis for the decision. |
-| `pipeline/curation/senses.tsv` | Which concept or concepts each word means, in order. |
-| `pipeline/curation/pictures.tsv` | Approved, ranked and rejected pictures per concept. |
+| File | Columns | Holds |
+|---|---|---|
+| `registry/concepts.tsv` | `code`, `anchor`, `label_en`, `status`, `replaced_by` | Concept codes. Rows are never deleted or renumbered. A mistaken code is set to `retired`, optionally naming its replacement. |
+| `registry/components.tsv` | `code`, `description`, `status` | Codes for parts Unicode does not encode. Same rules. |
+| `curation/words.tsv` | `written`, `reading`, `gloss_en`, `origin`, `basis` | Words the dictionary lacks, and building-block words deliberately added. |
+| `curation/readings.tsv` | `written`, `reading`, `basis` | Which dictionary reading a syllabus word uses when matching fails. |
+| `curation/components.tsv` | `piece`, `action`, `form_of`, `hint`, `writable`, `basis` | Parts forced in or out, characters forced whole or split, the character a part is a reduced form of, the concept a part hints at. |
+| `curation/formation.tsv` | `char`, `formation`, `roles`, `basis`, `checked_on` | Checked formation type and the role of each part. |
+| `curation/senses.tsv` | `word`, `concept`, `rank`, `basis` | Which concepts each word means, in order. |
+| `curation/pictures.tsv` | `concept`, `decision`, `source`, `source_ref`, `rank` | `approve`, `reject`, or `unpicturable` (source columns empty). |
+| `curation/hierarchy_stop.tsv` | `anchor` | Over-general ancestors to leave out of the hierarchy. |
+| `curation/generated/` | image files plus `index.tsv` (`file`, `model`, `model_version`, `prompt`, `seed`, `settings`) | Generated images, kept because they cannot be fetched again. |
+| `config.toml` | | Named parameters, such as `near_k` and `near_floor`. |
 
-Rows transcribed from a share-alike source (for example a formation taken from a
-share-alike wiki) go in a sibling folder `pipeline/curation/sharealike/` with its own licence
-note, so the MIT-licensed part of the repo stays clean.
+All paths are under `pipeline/`. Rows transcribed from a share-alike source go in
+`curation/sharealike/` with its own licence note, so the MIT-licensed part of the repo stays
+clean.
 
 ### 2.4 `content.db` schema
 
-Schema version 1. Types are SQLite types. Every table except `meta`, `node`, `gap` and
-`layout` also has a `source_id` column, omitted below for space.
+Schema version 1. Types are SQLite types. Tables marked † also have a `source_id` column.
 
-**`meta`**: `key`, `value`. Keys: `content_version`, `schema_version`, `built_at`,
-`redistributable`, `licences`.
+**`meta`**: `key`, `value`. Keys: `content_version`, `schema_version`, `pipeline_version`,
+`licences`, `redistributable`. No timestamps: the time of a build goes in
+`data/build/build.json`, beside the database, so the database depends only on its inputs.
 
-**`source`**: `source_id`, `name`, `version`, `licence`, `url`, `retrieved_at`, `sha256`.
+**`source`**: `source_id`, `name`, `version`, `licence`, `url`, `retrieved_on`, `sha256`.
+All copied from the lock file.
 
 **`node`**: one row for every node of every kind.
 
@@ -111,39 +127,53 @@ Schema version 1. Types are SQLite types. Every table except `meta`, `node`, `ga
 |---|---|---|
 | `node_id` | text, key | ID as defined in file 00. |
 | `kind` | text | `char`, `comp`, `word`, `concept`, `domain`, `pattern`. |
-| `tier` | integer or null | 1 for the first slice. Later slices take higher numbers. |
-| `ready` | integer | 1 when everything needed to teach the node is present (section 4.7). |
+| `tier` | integer | 1 for the first slice. |
+| `origin` | text | Why the node is in the build (below). |
+| `ready` | integer or null | 1 when the node can be taught (section 4.7). Null where readiness does not apply. |
 
-**`char`**
+| `origin` | Applies to | Meaning |
+|---|---|---|
+| `syllabus` | word, char | On the syllabus lists for this tier. |
+| `block` | char, comp, word | A building block: present because a syllabus character is built from it, or added on purpose through `words.tsv`. |
+| `meaning` | concept | A built word means it. |
+| `hint` | concept | Only a part hints at it. |
+| `hierarchy` | concept | An ancestor kept to give the concepts structure. Never taught, no picture. |
 
-| Column | Type | Meaning |
+Where a node qualifies in two ways, the earlier row in this table wins.
+
+**`char`** †
+
+| Column | Type | Source and rule |
 |---|---|---|
 | `node_id` | text, key | |
-| `strokes` | integer | Number of strokes in the stored stroke data. |
-| `radical` | text | Dictionary radical. |
-| `ids` | text or null | Full structure description, such as `⿰女子`. Null for a character with no parts. |
-| `layout` | text or null | The outermost arrangement: `⿰` side by side, `⿱` stacked, and so on. |
-| `formation` | text | `picture`, `combined_meaning`, `meaning_sound`, `other`, `unknown`. |
-| `formation_checked` | integer | 1 when a person has verified formation and part roles. |
-| `fully_parted` | integer | 1 when every stroke belongs to a part that is a node. |
-| `reading` | text | Customary reading, such as `hao3`. Data only; sound skills live on words. |
-| `readings` | JSON | All readings. |
+| `strokes` | integer | Number of strokes in the stroke source, because that is what handwriting is scored against. A different Unihan count is reported, not treated as an error. |
+| `radical` | text | Unihan `kRSUnicode`, first value. |
+| `ids` | text or null | Structure description from the stroke source, such as `⿰女子`. |
+| `layout` | text or null | Outermost arrangement of `ids`. Null when the character is not split. |
+| `formation` | text | `picture`, `combined_meaning`, `meaning_sound`, `other`, `unknown`. First guess from the stroke source; final value from `formation.tsv`. |
+| `formation_checked` | integer | 1 when `formation.tsv` has a row for it. |
+| `fully_parted` | integer | 1 when every stroke belongs to a part (section 4.3). |
+| `reading` | text | Unihan `kMandarin`, first value, in the notation of file 00. Data only; sound skills live on words. |
+| `readings` | JSON | `kMandarin` values, then any further `kHanyuPinyin` values in the order given. |
+| `traditional` | JSON | Unihan traditional forms. Data only (section 4.3). |
 | `hsk_read`, `hsk_write` | integer or null | Syllabus level at which recognition and handwriting are required. |
-| `freq_rank` | integer or null | Rank by frequency in film subtitles. |
+| `freq_rank` | integer or null | Rank in SUBTLEX-CH's character list. |
 
-**`comp`**: `node_id`, `strokes`, `exemplar` (the character its strokes were cut from, or
-null if it has stroke data of its own).
+**`comp`** †: `node_id`, `strokes`, `exemplar` (the character its strokes were cut from),
+`writable` (1 when its strokes stand cleanly on their own).
 
-**`stroke`**: reference strokes for characters and parts.
+**`stroke`** †: reference strokes for characters and parts. This is the reference for all
+handwriting analysis.
 
 | Column | Type | Meaning |
 |---|---|---|
-| `node_id`, `idx` | text, integer; key | Owner and stroke order, starting at 0. |
+| `node_id`, `idx` | text, integer; key | Owner and position in stroke order, from 0. |
 | `outline` | text | SVG path of the stroke's shape, in 0 to 1 coordinates. |
-| `median` | JSON | Centre line as `[[x, y], …]`, in writing direction. |
-| `part_path` | text or null | Which part the stroke belongs to, matching `edge.path`. |
+| `median` | JSON | Centre line as `[[x, y], …]`, listed in the direction the stroke is written. |
+| `length` | real | Length of the centre line, in box widths. |
+| `part_path` | text or null | The part the stroke belongs to, equal to one `edge.path` of the owner. Null for a loose stroke. |
 
-**`word`**
+**`word`** †
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -153,37 +183,38 @@ null if it has stroke data of its own).
 | `spoken_reading` | text or null | Reading after tone changes. Filled by the step defined in file 05. |
 | `bound` | integer | 1 if not normally said on its own. |
 | `hsk_level` | integer or null | |
-| `zipf` | real or null | Frequency on the Zipf scale. |
+| `zipf` | real or null | Frequency on the Zipf scale, from `wordfreq`. |
 | `gloss_en` | text | Internal English gloss. |
 | `technical` | integer | 1 for technical terms, the only words whose English may be shown. |
 
-**`concept`**: `node_id`, `ili` (interlingual index ID), `wn30`, `wn31` (WordNet
-identifiers, the second used to match pictures), `wikidata`, `pos`, `label_en` (internal),
-`picturable` (`yes`, `no`, `unset`).
+**`concept`** †: `node_id`, `ili` (interlingual index ID, or null for a local concept),
+`wn30`, `wn31` (WordNet identifiers; the second matches pictures), `wikidata`, `pos`,
+`label_en` (internal), `picturable` (`yes`, `no`, `unset`).
 
-**`domain`**: `node_id`, `label_en`. Extended by file 09.
+**`domain`**: `node_id`, `name` (interface text, shown to the user). Extended by file 09.
 
-**`edge`**
+**`edge`** †
 
 | Column | Type | Meaning |
 |---|---|---|
 | `kind` | text | Edge name from file 00. |
-| `from_id`, `to_id` | text | Node IDs. |
-| `ord` | integer or null | Order: part order for `built_from`, position for `spelled_with`, sense rank for `means`. |
+| `from_id`, `to_id` | text | Node IDs. Both must exist in `node`. |
+| `ord` | integer or null | Part order for `built_from`, position for `spelled_with`, sense rank for `means`. |
 | `path` | text or null | `built_from` only. Position in the structure tree: `0`, `1`, `1.0`. |
 | `role` | text or null | `built_from`: `meaning`, `sound`, `picture`, `shape`, `unknown`. `means`: `sense` or `hint`. |
-| `sound_match` | text or null | For a sound part: `exact`, `syllable`, `rhyme`, `initial`, `none`. |
+| `sound_match` | text or null | For a `sound` part: `exact`, `syllable`, `rhyme`, `initial`, `none` (section 4.3). |
 | `weight` | real or null | `near` only: closeness from 0 to 1. |
 | `checked` | integer | 1 when verified by a person. |
 
 Indexed on (`from_id`, `kind`) and (`to_id`, `kind`). A `near` pair is stored once, with the
 smaller ID in `from_id`.
 
-**`asset`**: approved media only.
+**`asset`** †: approved media only.
 
 | Column | Type | Meaning |
 |---|---|---|
-| `asset_id` | text, key | First 16 hex digits of the file's SHA-256. |
+| `asset_id` | text, key | First 16 hex digits of `sha256`. The build stops if two different files share them. |
+| `sha256` | text | Full hash of the stored file. |
 | `node_id` | text | The node it illustrates or voices. |
 | `role` | text | `picture` (on a concept), `clip` (on a word, file 05), `origin_form` (on a character, reserved). |
 | `path` | text | Relative to `content/media/`: `ab/abcdef0123456789.webp`. |
@@ -193,11 +224,17 @@ smaller ID in `from_id`.
 | `rank` | integer | 0 is the first choice. |
 | `source_ref` | text | The source's own identifier for the item. |
 | `licence`, `attribution` | text | Shown on a credits screen. |
+| `detail` | JSON or null | For a generated image: model, model version, prompt, seed, settings. For a photo: author and source page. |
 
 **`layout`**: `node_id`, `x`, `y`. Reserved for file 08.
 
-**`gap`**: `node_id`, `need`. One row per thing a node still lacks: `strokes`, `parts`,
-`formation_check`, `concept`, `picture`, `clip`, `scene`.
+**`gap`**: why a node is not ready.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `node_id` | text | The node that is not ready. |
+| `need` | text | `strokes`, `parts`, `formation_check`, `concept`, `picture`, `scene`, `clip`, or `blocked`. |
+| `via` | text or null | For `blocked`: the node it is waiting on. |
 
 ## 3. Interfaces
 
@@ -208,9 +245,10 @@ Run with `uv run pipeline <command>` from `pipeline/`.
 | Command | Does |
 |---|---|
 | `fetch` | Downloads anything in the lock file not yet archived; verifies checksums. |
-| `build` | Runs every stage and writes `data/build/content.db`, `media/` and a build report. |
-| `review senses` / `review pictures` / `review formation` | Opens a local review page; saves decisions to the curation files. |
-| `report` | Prints counts, gaps and licences for the last build. |
+| `review senses` / `review pictures` / `review formation` | Opens a local review page; saves decisions to the curation files and adds any concept codes those decisions need. |
+| `registry sync` | Adds codes for concepts the current inputs need and the registry lacks (hierarchy ancestors), in a fixed order. |
+| `build` | Runs every stage and writes `data/build/content.db`, `media/` and `build.json`. Reads the registry and curation files; never writes them. |
+| `report` | Prints counts, gaps, licences and disagreements between sources for the last build. |
 | `install` | Copies a build into the app's `content/` folder. |
 
 Other modules add stages through named hooks: `clips` (file 05), `layout` (file 08),
@@ -223,17 +261,23 @@ defines.
 |---|---|
 | `open(path)` | A graph, or an error if the file is missing or its schema version is not understood. |
 | `content_version()` | The build identifier. |
-| `node(id)` | Kind, tier, ready flag and the kind's own fields. |
+| `node(id)` | Kind, tier, origin, ready flag and the kind's own fields. |
 | `parts(id)` | A character's parts in order, each with path, role and sound match. |
 | `wholes(id)` | Characters that contain this character or part. |
+| `hint(id)` | The concept a part suggests: its own hint, or failing that the first meaning of its one-character word if one is built. |
 | `spelling(word)` / `words_using(char)` | Characters of a word; words written with a character. |
 | `meanings(word)` / `words_for(concept)` | Concepts in sense order; words that express a concept. |
 | `near(concept, k)` / `kinds(concept)` | Closest concepts with weights; broader concepts. |
-| `prerequisites(id)` | Everything the node is built from, all the way down, simplest first. |
-| `dependents(id)` | Everything built on the node, all the way up. |
+| `prerequisites(id)` | Every node reachable through `spelled_with` and `built_from`, ordered as below. |
+| `dependents(id)` | Every node that reaches this one the same way. |
 | `strokes(id)` | Reference strokes in order. |
 | `assets(id, role)` | Approved media in rank order. |
+| `gaps(id)` | Why a node is not ready. |
 | `tier_nodes(n)` | All nodes in a tier. |
+
+**Order of `prerequisites`.** A node always comes after everything it is built from. Among
+nodes with no such relation, the one with the shorter longest chain beneath it comes first,
+then the one with fewer strokes, then the smaller ID. This is a total order.
 
 Links are loaded into memory when the graph opens; row details are read on demand.
 
@@ -242,9 +286,9 @@ Links are loaded into memory when the graph opens; row details are read on deman
 `graph_get_node`, `graph_get_parts`, `graph_get_strokes`, `graph_get_assets`,
 `graph_get_neighbourhood` (a node with its links, for the map).
 
-Rule: the Rust core removes `gloss_en` and `label_en` from anything sent to the UI unless the
-word is marked `technical`. The no-English rule is enforced at this boundary, not left to
-each screen.
+Rule: the Rust core never sends `concept.label_en` to the UI, and sends `word.gloss_en` only
+when the word is marked `technical`. `domain.name` is interface text and is sent. The
+no-English rule is enforced at this boundary, not left to each screen.
 
 ## 4. Internal design
 
@@ -258,73 +302,127 @@ fetch → parse → select → link → curate → assets → emit → check
   meaning, normalised in form (NFC, readings in the notation of file 00).
 - **select**: tier membership (4.2).
 - **link**: nodes and edges (4.3 to 4.5).
-- **curate**: applies the curation files; whatever still needs a decision goes to a review
-  queue and to the `gap` table.
+- **curate**: applies the curation files; whatever still needs a decision becomes a gap.
 - **assets**: collects approved pictures, then runs the hooks.
-- **emit**: writes `content.db` and media in a fixed order so the same inputs give the same
-  file.
-- **check**: the integrity checks in section 8.
+- **emit**: writes `content.db` and media.
+- **check**: the checks in section 8.
 
 Each stage reads only the output of earlier stages and can be rerun alone.
 
+**Same inputs, same build.** `content_version` is the first 12 hex digits of a hash over the
+lock file, the registries, the curation files, `config.toml` and the pipeline's version. The
+build also computes a **content digest**: a hash over every table written out in a fixed
+order (tables by name, rows by key, one fixed text form per value) plus the sorted list of
+media hashes. The digest is stored in `build.json`. Two builds are the same when their
+digests match; the database file's raw bytes are not compared.
+
 ### 4.2 Choosing tier 1
 
-1. Take the 500 words of syllabus levels 1 and 2.
-2. Match each to its dictionary entry. Where the dictionary has several readings, the
-   syllabus reading chooses; otherwise `readings.tsv` does.
-3. Collect every character in those words, plus the 371 recognition characters.
-4. Add each character's parts, and their parts, until nothing new appears. Characters added
-   this way are building blocks.
-5. Give every building-block character its one-character word (customary reading) when the
-   dictionary has one, so that it has a sound and a meaning to teach.
-6. Add the concepts those words mean.
+1. **Syllabus words.** The 500 words of levels 1 and 2. Each is matched to exactly one
+   dictionary entry: the one whose reading equals the syllabus reading. Other readings of
+   the same written form are not built. A failed match is settled by `readings.tsv`; a word
+   the dictionary lacks is supplied by `words.tsv`.
+2. **Syllabus characters.** Every character in those words, plus the 371 recognition
+   characters. The two sets should be equal; any difference is reported.
+3. **Building blocks.** The parts of each syllabus character, found by the rule in 4.3, plus
+   the character each reduced-form part is a form of (人 for 亻). Building blocks are form
+   only: they get strokes, and a meaning hint if curation gives one. They do not get a word,
+   a clip or a picture of their own.
+4. **Deliberate additions.** A building-block word enters only through a line in
+   `words.tsv`, for example a part whose sound is worth teaching because many characters
+   borrow it.
+5. **Concepts.** The meanings of built words (`meaning`), the hints of parts (`hint`), and
+   the ancestors kept by 4.5 (`hierarchy`).
 
-Everything collected gets `tier = 1`. The first build contains tier 1 only.
+Everything selected gets `tier = 1`. Tier 1 therefore has exactly 500 `syllabus` words, plus
+only those `block` words that `words.tsv` names.
 
 ### 4.3 Characters, parts and where decomposition stops
 
-The structure description is a tree. `⿰女子` has two branches; others nest. The rule for
-turning it into `built_from` edges:
+A structure description is a tree: `⿰女子` has two branches; others nest. Decomposition is
+decided by structure and by curation. The formation field plays no part in it, because that
+field is unaudited.
 
-1. Walk the tree from the top. A branch becomes a part if it is **a character in the build**
-   or **an approved part**.
-2. A branch that is neither is opened and its own branches are tried, one level at a time.
-3. A non-character piece becomes an approved part when it recurs in at least two characters
-   of the build, or when `components.tsv` forces it in. It gets a `comp` node, a `form_of`
-   edge when it is a reduced character (氵 of 水), and a `means` hint when it has one.
-4. A piece that never qualifies is left as loose strokes of the parent. The parent gets
-   `fully_parted = 0` and is not offered for assembly (file 04), only for handwriting.
-5. A character whose description is a single piece, or whose formation is `picture`, has no
-   parts. That is where the graph bottoms out.
+**A character is not split** when any of these holds:
 
-Each edge records its `path` in the tree. The source also says, stroke by stroke, which
-branch each stroke belongs to; that becomes `stroke.part_path`, so the writing pad and the
-assembly exercise can light up one part of a character.
+- It has no structure description, or the description is a single piece.
+- Its outermost arrangement is overlaid (`⿻`), where the pieces cross and cannot be written
+  or placed as separate chunks. This covers 子 (`⿻了一`) and 小 (`⿻亅八`).
+- `components.tsv` marks it `whole`.
 
-Where Unicode has both a radical-block codepoint and an ordinary one for the same part, the
-ordinary one is the ID.
+**Splitting a syllabus character.** Walk the tree from the top. For each branch:
 
-**Roles.** The source's formation data sets the first guess: in a meaning-plus-sound
-character the two parts get `meaning` and `sound`; in a combined-meaning character every part
-gets `meaning`. All tier-1 characters are then checked by a person against a second source,
-because the first source has been frozen since 2018 and was never audited. Until checked,
-`formation_checked` is 0 and the lesson engine must not present the formation as fact.
+1. A branch of one stroke is never a part. Its stroke stays loose.
+2. A branch that is a character with stroke data becomes a part. If it is not a syllabus
+   character it is a building block.
+3. A branch that is not a character becomes a part if it is approved: it occurs as a direct
+   piece in at least two syllabus characters, or `components.tsv` forces it in. It gets a
+   `comp` node, and a `form_of` edge when it is a reduced character (亻 of 人, 氵 of 水).
+4. A branch that is an unencoded cluster is opened, and rules 1 to 4 apply to its branches.
+5. Anything left is loose strokes of the character.
 
-**Sound match** is computed, not curated: the part's customary reading is compared with the
-whole's.
+**Splitting a building block.** A building block is split only into nodes that already exist.
+If every piece of it (ignoring one-stroke pieces) is already in the build, the edges are
+added; otherwise it stays whole in this tier. Building blocks never add nodes, so
+decomposition goes exactly one level below the syllabus and cannot pull in a chain of
+obscure characters. The result does not depend on the order characters are processed in.
 
-**Coordinates.** Source strokes use a 1024 grid with `y` pointing up. Conversion to the form
-in file 00: `x' = x / 1024`, `y' = (900 − y) / 1024`.
+**Edges and strokes.** Each `built_from` edge records its `path` in the tree. The stroke
+source gives, per stroke, a path into the same tree; a stroke's `part_path` is the longest
+leading portion of that path that equals one of the character's edge paths, or null.
+`fully_parted` is 1 when no stroke is null. A character with loose strokes is taught and
+handwritten normally; it is only left out of assembly exercises (file 04).
 
-**Strokes for parts.** A part with no stroke data of its own takes the strokes that belong to
-it in one exemplar character, rescaled to fill its own box.
+**Part IDs.** Some parts have two codepoints for the same shape: one in the radical blocks
+(U+2E80 to U+2FDF) and one among the ordinary ideographs. The ordinary one is the ID, using
+the Unicode mapping between them. This does not merge a reduced form with its full
+character: 亻 and 人 are different shapes and stay different nodes, joined by `form_of`.
+
+**Traditional forms.** Stored in `char.traditional` as data. No node and no `variant_of`
+edge is built for them until a later tier chooses to teach traditional forms.
+
+**Formation and roles.** The stroke source's formation data gives the first guess: in a
+meaning-plus-sound character the two parts get `meaning` and `sound`; in a combined-meaning
+character every part gets `meaning`. `formation.tsv` gives the final value. Every syllabus
+character is checked by a person against a second source. Until then `formation_checked` is
+0 and the character has a `formation_check` gap.
+
+**Sound match** is computed for parts with the role `sound`. The reading of a part is
+`char.reading` if it is a character, or the reading of its `form_of` character if it is a
+reduced form. A part with neither has no reading and cannot hold the role `sound`. The
+part's reading is compared with the whole's `char.reading`:
+
+| Value | Initial | Final | Tone |
+|---|---|---|---|
+| `exact` | same | same | same |
+| `syllable` | same | same | different |
+| `rhyme` | different | same | any |
+| `initial` | same | different | any |
+| `none` | different | different | any |
+
+**Coordinates.** Source strokes sit in a box whose upper-left corner is (0, 900) and whose
+lower-right corner is (1024, −124), with `y` pointing up. Negative `y` is normal. Conversion
+to the form in file 00, applied to every coordinate without clamping:
+`x' = x / 1024`, `y' = (900 − y) / 1024`.
+
+**Strokes for parts.** A `comp` takes the strokes that belong to it in one exemplar: the
+syllabus character with the smallest codepoint in which all of the part's strokes are
+mapped. They are moved and scaled, keeping proportions, to fill the part's own box. A part
+whose cut is unusable is marked `writable = 0` in `components.tsv`.
+
+**What this gives handwriting analysis.** For every character: stroke order (`idx`), stroke
+direction (order of `median` points), stroke length, and the part each stroke belongs to.
+Part membership is what lets one handwritten character produce separate evidence about each
+of its parts (file 00, section 5.1). A basic stroke type per stroke (horizontal, hook, dot)
+is not in the sources; if file 03 needs it, it is added there as a computed column.
 
 ### 4.4 Words
 
-A `word` node per dictionary entry in scope, with `spelled_with` edges in order. Dictionary
-notation is converted once: `u:` becomes `v`, capitals are lowered, tone 5 is neutral. Words
-the dictionary splits by reading stay split: 东西 `dong1 xi1` (east and west) and 东西
-`dong1 xi5` (thing) are two nodes.
+One `word` node per selected dictionary entry, with `spelled_with` edges in order.
+Dictionary notation is converted once: `u:` becomes `v`, capitals are lowered, tone 5 is
+neutral. The ID keeps readings apart, so 东西 `dong1 xi1` (east and west) and 东西
+`dong1 xi5` (thing) would be two nodes. Which of them exist in a build is decided by
+selection alone: only the reading the syllabus lists.
 
 ### 4.5 Concepts and meanings
 
@@ -332,73 +430,124 @@ the dictionary splits by reading stay split: 东西 `dong1 xi1` (east and west) 
 2. Candidates are ranked: agreement between the dictionary gloss and the concept's English
    names, matching part of speech, and whether a pictogram exists for it.
 3. The `review senses` page shows the word with its candidates and their pictures. The
-   reviewer picks the primary meaning and any secondary ones, or creates a `local` concept
+   reviewer picks the primary meaning and any secondary ones, or creates a local concept
    when none fits (particles, some pronouns).
-4. The registry issues a code the first time a concept is used.
-5. `kind_of` edges come from the wordnet's hierarchy, kept only between concepts in the build
-   and their nearest shared ancestors.
-6. `near` edges: each concept's vector is the average of the word vectors of its words in the
-   build; the eight closest concepts above a similarity floor are kept.
+4. **Codes are issued only when a decision is saved.** The review page adds the code to the
+   registry as it writes `senses.tsv`. `build` issues none and stops if a decision refers to
+   a concept without an active code.
+5. **Hierarchy.** An ancestor is kept when it is the lowest shared ancestor of at least one
+   pair of built concepts and is not in `hierarchy_stop.tsv`. Each concept gets a `kind_of`
+   edge to its nearest kept ancestor on each line of descent. Kept ancestors are concept
+   nodes with origin `hierarchy`: internal label from the wordnet, no picture, never taught.
+   `registry sync` gives them codes.
+6. **Closeness.** A concept's vector is the average of the unit word vectors of its built
+   words. For each `meaning` concept, the `near_k` closest others at or above `near_floor`
+   are kept. Starting values are 8 and 0.40, both in `config.toml`, to be tuned by the
+   spot-check in section 7. A concept with no vector, or none close enough, has no `near`
+   edges and is listed in the report.
 
 Limit accepted for now: confidence is tracked per word, not per sense. A word's secondary
 meanings are linked in the graph but not separately tested.
 
 ### 4.6 Pictures
 
-For each concept not marked unpicturable, candidates are gathered in this order:
+For each concept with origin `meaning` or `hint` that is not marked unpicturable, candidates
+are gathered in this order:
 
 1. ARASAAC pictograms, matched by WordNet identifier, then by Chinese keyword.
 2. Emoji-style drawings, matched through Chinese keyword annotations.
 3. Photos, through the concept's Wikidata item.
 4. A locally generated image, made only on request from the review page, in the pictogram
-   style, when nothing above fits.
+   style, when nothing above fits. The file and its model, prompt and seed are saved under
+   `curation/generated/`.
 
 `review pictures` shows all candidates for a concept side by side. The reviewer approves up
-to three in rank order, rejects the rest, or marks the concept unpicturable. Several pictures
-per concept are welcome for the same reason as several voices: the learner should attach the
+to three in rank order, rejects the rest, or records `unpicturable`. Several pictures per
+concept are welcome for the same reason as several voices: the learner should attach the
 word to the idea, not to one drawing.
 
-Approved files are copied into media under their content hash. Vector files stay vector;
-others are converted to WebP with the longer side at most 1024 pixels.
+Approved files are copied into media under their hash. Vector files stay vector; others are
+converted to WebP with the longer side at most 1024 pixels.
 
-A concept marked unpicturable is not a failure of the picture search. Its words need a scene
-or contrast to carry meaning, which is the reserved `pattern` work. They get a `scene` gap.
+An unpicturable concept is not a failed picture search. Its words need a scene or contrast
+to carry meaning, which is the reserved `pattern` work.
 
 ### 4.7 Ready
 
-A node is ready when nothing in `gap` names it:
+Readiness applies to `char`, `comp`, `word`, and concepts with origin `meaning`. For
+everything else `ready` is null.
 
-| Kind | Ready when |
+**Own gaps**
+
+| Kind | Gap | Raised when |
+|---|---|---|
+| `comp` | `strokes` | It has no stroke data at all. |
+| `char` | `strokes` | It has no stroke data. |
+| `char` | `parts` | Two sources disagree about its structure and no curation line settles it. |
+| `char` (syllabus) | `formation_check` | No person has verified its formation. |
+| `word` | `concept` | No primary meaning has been chosen. |
+| `word` | `clip` | It has no approved clip. |
+| `concept` | `picture` | It is picturable and has no approved picture. |
+| `concept` | `scene` | It is unpicturable and no scene exists for it. |
+
+Loose strokes are not a gap.
+
+**Inherited gaps.** A node also gets a `blocked` row naming each node it waits on:
+
+- A character waits on each of its parts.
+- A word waits on each of its characters and on its primary concept.
+
+A part's hint concept never blocks anything.
+
+**Rule.** `ready = 1` exactly when the node has no row in `gap`. Because blockage is written
+as a row, the gap list alone explains every node that is not ready.
+
+**At run time.** When the graph opens it checks that each asset file exists. A node that has
+lost its only picture or only clip gets the matching gap in memory, and the inheritance rule
+above is applied again in memory. `node(id).ready` and `gaps(id)` report that result. The
+stored flags are not rewritten.
+
+**Which skills apply.** Readiness says a node can be taught at all. These facts say which of
+the skills in file 00 apply to it:
+
+| Skill | Applies when |
 |---|---|
-| `comp` | Has strokes. |
-| `char` | Has strokes; all parts resolved and ready; formation checked. |
-| `word` | All its characters ready; a primary concept chosen; that concept has an approved picture; at least one approved clip. |
-
-Only ready nodes are offered for study. The build report lists every gap, so "how much of
-tier 1 can be taught today" is a number, not a guess.
+| `write` on a part | `comp.writable = 1`. Always for characters. |
+| `assemble` on a character | `fully_parted = 1` and it has at least two parts. |
+| `read` on a character or part | It has its own hint and no one-character word is built for it. |
 
 ### 4.8 The shared example
 
-- **Source rows.** The stroke source describes 好 as `⿰女子`, formation combined meaning
-  ("a woman with a son"), six strokes, the first three mapped to branch 0 and the last three
-  to branch 1. The dictionary has 好 `hao3` (good) and 好 `hao4` (to be fond of), and 你好
-  `ni3 hao3`. The syllabus lists 好 and 你好 at level 1.
-- **Select.** 你好 and 好 are tier-1 words. Their characters 你 and 好 join. 好 brings in 女
-  and 子 as building blocks; 你 (`⿰亻尔`) brings in the part 亻 and the character 尔.
-  女 and 子 get one-character words `word:女:nv3` and `word:子:zi3`. `word:好:hao4` is not in
-  tier 1 and is not built.
+- **Source rows.** The stroke source describes 好 as `⿰女子`, six strokes, the first three
+  mapped to branch 0 and the last three to branch 1, with a first-guess formation of combined
+  meaning. It gives 女 no structure and 子 an overlaid one. The dictionary has 好 `hao3`
+  (good) and 好 `hao4` (to be fond of), and 你好 `ni3 hao3`.
+- **Select.** 你好 and 好 are syllabus words, so `word:你好:ni3hao3` and `word:好:hao3` are
+  built with origin `syllabus`. `word:好:hao4` is not built. Their characters 你 and 好 are
+  syllabus characters.
+- **Split.** 好 splits into 女 and 子. Neither is split further: 女 has no structure and 子
+  is overlaid. 你 (`⿰亻尔`) splits into the part 亻, approved because it also occurs in 他,
+  and the character 尔, a building block. 亻 brings in `char:人` through `form_of`. Whether
+  尔 is itself split depends on whether all its pieces are already nodes; the report says.
+  尔 gets no word, clip or picture.
 - **Link.** `char:好` gets `layout ⿰`, `fully_parted 1`, and two `built_from` edges: to
-  `char:女` (`ord 0`, `path 0`, role `meaning`) and to `char:子` (`ord 1`, `path 1`, role
-  `meaning`). Its six strokes get `part_path` 0, 0, 0, 1, 1, 1. `comp:亻` gets a `form_of`
-  edge to `char:人` and strokes cut from 你.
-- **Curate.** The reviewer confirms the formation of 好, picks the concept "good" for
-  `word:好:hao3` and "greeting" for `word:你好:ni3hao3`; the registry issues their codes.
+  `char:女` (`ord 0`, `path 0`) and to `char:子` (`ord 1`, `path 1`). Its six strokes get
+  `part_path` 0, 0, 0, 1, 1, 1. `comp:亻` gets strokes cut from its exemplar.
+- **Curate.** The reviewer confirms the formation of 好 and sets both roles to `meaning`.
+  女 and 子 each need a meaning for that to be shown: through their own word if the syllabus
+  lists one, otherwise through a hint line in `components.tsv`. The reviewer picks the
+  concept "good" for `word:好:hao3` and "greeting" for `word:你好:ni3hao3`; saving those
+  decisions adds their codes to the registry.
 - **Pictures.** The concept "good" finds a pictogram through its WordNet identifier; the
-  reviewer approves it; it is stored with its licence and attribution.
-- **Ready.** `char:好` is ready once 女 and 子 are. `word:你好:ni3hao3` shows a `clip` gap
-  until file 05's step has produced and checked its audio.
-- **Read side.** `prerequisites(word:你好:ni3hao3)` returns 亻, 尔, 女, 子, 你, 好, simplest
-  first.
+  reviewer approves it; it is stored with its licence, attribution and full hash.
+- **Ready.** `char:好` is ready once 女 and 子 are and its formation is checked.
+  `word:你好:ni3hao3` has a `clip` gap until file 05's step has produced its audio, and a
+  `blocked` row for any of its characters still waiting.
+- **Read side.** `prerequisites(word:你好:ni3hao3)` contains 你, 好, 亻, 尔, 女 and 子, each
+  after everything it is built from, with no one-stroke node and no word in the list.
+- **Writing evidence.** When the learner handwrites 好, the stroke-to-part mapping lets the
+  scorer report one score for the 女 strokes and one for the 子 strokes, which the learner
+  model can credit to `char:女` and `char:子`.
 
 ## 5. Technology choices
 
@@ -419,26 +568,33 @@ the project is scaffolded; neither changes this design.
 | Case | What happens |
 |---|---|
 | A source is missing or its checksum differs | `fetch` and `build` stop and name the source. Nothing is half-built. |
-| A tier word is not in the dictionary | Listed in the report; fixed by a line in `readings.tsv` or a curated entry. |
-| A character has no stroke data | `strokes` gap; the character and its words are not ready. |
-| Two sources disagree on a character's structure | Goes to `review formation`; the stroke source wins meanwhile because its strokes are what scoring uses. |
-| A stroke is mapped to no part | Left as a loose stroke; `fully_parted = 0`. |
-| A concept has no acceptable picture | `picture` gap, or `scene` gap if marked unpicturable. |
+| A syllabus word matches no dictionary reading | Reported; settled by a line in `readings.tsv`. |
+| A syllabus word is not in the dictionary | Reported; supplied by a line in `words.tsv`. |
+| A character has no stroke data | `strokes` gap. A piece with no stroke data cannot become a part and stays as loose strokes. |
+| Two sources disagree on a character's structure | `parts` gap until a line in `components.tsv` settles it. |
+| A stroke is mapped to no part | Loose stroke; `fully_parted = 0`. Not a gap. |
+| A decision refers to a concept with no active code | `build` stops and names it. |
+| A concept has no acceptable picture | `picture` gap, or `scene` gap if recorded as unpicturable. |
+| Two different media files share the first 16 hex digits of their hash | `build` stops. |
 | The app finds no `content.db`, or one with an unknown schema version | A full-screen message says content must be rebuilt and gives the command. No lesson starts. |
-| A media file named in `asset` is missing | The node is treated as not ready for this run and the miss is logged. |
+| A media file named in `asset` is missing | The node gets a gap for this run and so do the nodes waiting on it; the miss is logged. |
 | A profile refers to a node that the content no longer has | History is kept; the node is hidden from study and from the map. |
 
 ## 7. Untested assumptions
 
 | Assumption | Test that settles it | If it fails |
 |---|---|---|
-| The stroke-to-part mapping is complete for tier-1 characters | Count unmapped strokes; view a contact sheet with parts coloured | Map by hand for the failures |
-| Bound parts can be cut cleanly from an exemplar | Render every cut part | Draw from a second exemplar, or mark the part as not handwritable alone |
-| The second formation source can be downloaded in bulk | Try the published dump | Check the roughly 450 characters by hand on its website, or use Wiktionary's templates |
+| The stroke-to-part mapping is complete for syllabus characters | Count loose strokes; view a contact sheet with parts coloured | Map by hand for the failures |
+| The structure rule gives sensible parts without help from formation data | Read the full list of splits for tier 1 | Add `whole` or forced-split lines in `components.tsv` |
+| Bound parts can be cut cleanly from an exemplar | Render every cut part | Mark the part `writable = 0` |
+| Building-block characters all have stroke data | Count in the report | They stay loose strokes |
+| The Unicode mapping from radical-block codepoints gives same-shape ordinary ones | Inspect the mapping for the parts in tier 1 | Curate the few exceptions |
+| Most syllabus words match a dictionary reading automatically | Match rate in the report | More lines in `readings.tsv` |
+| The second formation source can be downloaded in bulk | Try the published dump | Check by hand on its website, or use Wiktionary's templates |
 | ARASAAC allows fetching candidates in bulk | Read its terms at fetch time | Fetch only what the reviewer opens, slowly, and cache |
-| The wordnet covers most tier-1 words | Coverage count in the report | More `local` concepts, created by hand |
+| The wordnet covers most tier-1 words | Coverage count in the report | More local concepts, created by hand |
 | The 3.0 to 3.1 bridge joins concepts to pictograms | Join rate in the report | Match by Chinese keyword only |
-| Word vectors give sensible neighbours | Read the eight neighbours of 50 concepts | Switch to the sentence model |
+| Word vectors give sensible neighbours at the starting floor | Read the neighbours of 50 concepts | Tune `near_floor`, or switch to the sentence model |
 | An image model runs acceptably on an M1 with 16 GB | Feasibility test after the architecture is accepted | Drop generation; rely on the other three sources |
 | The syllabus mirror matches the official lists | Spot-check 50 rows against the official query system | Correct from the official PDF |
 | Ancient character forms for picture-like characters are openly available | Not yet researched | The picture-to-character morph in file 07 uses the modern strokes only |
@@ -447,31 +603,82 @@ the project is scaffolded; neither changes this design.
 
 1. **Lock and fetch.** Every source has a checksum; a second `fetch` with the network off
    succeeds.
-2. **Parsers.** Row counts match the published ones: 9,574 characters in each stroke-source
-   file; dictionary and Unihan counts within a small tolerance of the research figures.
-3. **Tier selection.** Exactly 500 tier words; all 371 recognition characters present; the
-   report lists the building blocks added.
-4. **Characters, parts, strokes.** Every tier character has strokes with all coordinates in
-   0 to 1. 好 has parts 女 at path 0 and 子 at path 1, and its strokes map 0, 0, 0, 1, 1, 1.
-   No `built_from` edge points at a missing node.
-5. **Words.** Every tier word resolves to characters and a reading. 你好 reads `ni3 hao3`.
-   东西 yields two nodes.
-6. **Concepts.** Every tier word has a primary concept or a `concept` gap. Rebuilding from a
-   clean checkout issues the same concept codes.
-7. **Pictures.** Every approved picture has licence and attribution. The report gives the
-   share of picturable tier-1 concepts with at least one picture.
-8. **Closeness and hierarchy.** Every concept with a vector has neighbours; the spot-check in
-   section 7 passes.
-9. **Emit and check.** No dangling edges; every ID is well-formed under file 00; every asset
-   file exists and matches its hash; two builds from the same inputs are byte-identical.
-10. **Rust read side.** The crate opens the build, and `prerequisites` for 你好 returns
-    亻, 尔, 女, 子, 你, 好 in that order.
+2. **Parsers.** 9,574 characters in each stroke-source file; dictionary and Unihan counts
+   within a small tolerance of the research figures.
+3. **Tier selection.**
+   - Exactly 500 words have origin `syllabus`.
+   - Every word with origin `block` traces to a line in `words.tsv`.
+   - All 371 recognition characters are present; the difference between them and the
+     characters of the 500 words is reported.
+   - No word exists for a reading the syllabus does not list: `word:好:hao3` exists and
+     `word:好:hao4` does not.
+4. **Characters, parts, strokes.**
+   - Every character has strokes. No coordinate was clamped; any outside −0.02 to 1.02 is
+     reported.
+   - 好 has parts 女 at path 0 and 子 at path 1, and its strokes map 0, 0, 0, 1, 1, 1.
+   - 女 and 子 have no parts. No part anywhere has only one stroke.
+   - Every `built_from` and `form_of` edge points at an existing node; `comp:亻` points at
+     `char:人`.
+   - No building block added a node. No `variant_of` edge exists.
+5. **Words.** Every word resolves to characters and exactly one reading. 你好 reads
+   `ni3 hao3`.
+6. **Concepts.** Every syllabus word has a primary concept or a `concept` gap. `build`
+   leaves the registry untouched, and every code it uses is active there.
+7. **Pictures.** Every asset has licence, attribution and a full hash that matches its file.
+   Every generated picture has model, prompt and seed. The report gives the share of
+   picturable tier-1 concepts with at least one picture.
+8. **Closeness and hierarchy.** Every `near` edge is at or above the floor and no concept
+   has more than `near_k`. Concepts with none are listed. Every `hierarchy` concept has no
+   asset and null `ready`.
+9. **Readiness, emit and check.**
+   - `ready = 1` exactly when a node has no `gap` row, for every kind readiness applies to.
+   - Every word that is not ready has a row saying why, its own or `blocked` with `via`.
+   - Every ID is well-formed under file 00.
+   - `meta.redistributable` is 0 unless `licences.toml` approves the exact source set.
+   - Two builds from the same inputs have the same `content_version` and content digest.
+10. **Rust read side.** For every node in tier 1, `prerequisites` returns exactly the nodes
+    reachable through `spelled_with` and `built_from`, each after its own prerequisites, in
+    the order defined in 3.2. For 你好 the result includes 你, 好, 亻, 尔, 女 and 子.
 
 ## 9. Carried forward
 
 - Words that cannot be pictured (particles such as 的, 了, 吗 are in level 1) stay not ready
   until scene-based teaching exists. File 07 has to decide how soon that is needed.
+- A building block is structure, not a lesson. Whether one is practised alone before the
+  character that contains it, or only inside it, is for files 02 and 07.
+- A part's sound can only be used as a hint if the learner has some way to know it. A
+  building block has no clip unless `words.tsv` adds its word. File 07 decides when that is
+  worth doing.
 - The official syllabus asks for no handwriting at level 1 and 100 characters at level 2.
   This program weights handwriting earlier than that; `hsk_write` is stored for reference,
   and files 02 and 07 decide the actual order.
 - Before any distribution, the licence mix in section 2 needs a proper review.
+
+## 10. Change log
+
+**Revision 2**, after an outside review of the first draft.
+
+- Tier 1 words are exactly the 500 syllabus words. Building blocks no longer get a word,
+  clip and picture automatically; a block word enters only through `words.tsv`.
+- Decomposition stops by structure (no description, single piece, overlaid) and curation,
+  not by the unaudited formation field. Building blocks never add nodes. One-stroke pieces
+  are never parts.
+- `form_of` targets join the build. Traditional forms are data only; no `variant_of` edges
+  in tier 1.
+- Readiness is written out per kind, blockage is recorded as `gap` rows with `via`, loose
+  strokes are not a gap, and a missing media file is handled at run time.
+- `node.origin`, `comp.writable`, `stroke.length`, `char.traditional`, `asset.sha256`,
+  `asset.detail` and `gap.via` added. `domain.label_en` became `domain.name`.
+- Winning sources named for character readings, radical and stroke count. Sound match
+  defined, including for reduced-form parts.
+- Concept codes are issued only on a saved decision or by `registry sync`; codes can be
+  retired. `words.tsv`, `hierarchy_stop.tsv`, `config.toml` and `curation/generated/` added.
+- Hierarchy ancestors and the closeness floor defined.
+- `content_version` is a hash of the inputs; build time moved out of the database; builds
+  are compared by content digest.
+- `meta.redistributable` now depends on a recorded review. `--exclude-licence` became
+  `--exclude-source`.
+- The part-ID rule now says it concerns duplicate codepoints of one shape only.
+- Stroke box corners stated; no clamping.
+- Acceptance checks 3, 4, 5, 8, 9 and 10 rewritten to match the build rules.
+- Reference strokes documented as the basis for handwriting analysis.
