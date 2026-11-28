@@ -24,6 +24,12 @@ planning pass that produces an architecture file in this folder.
 | First slice | Current HSK levels 1 and 2 (500 words, 371 characters) plus the simpler characters and parts they are built from. |
 | Pictures | ARASAAC pictograms first; gaps filled by emoji-style drawings, photos or locally generated images. All reviewed. |
 | Writing as evidence | Stroke and writing analysis feeds confidence, at the level of the character, each part, and each stroke. |
+| Known and confident | Getting it right shows you know it; getting it right fast and cleanly shows confidence. Both are tracked, inferred passively, never self-rated. |
+| No assumed knowledge | Nobody is asked what they know. Cold checks find each learner's edge, and no item counts as known on a guess. |
+| Not a gated course | The program proposes; the learner chooses. Nothing is mandatory or locked, and anything may be attempted. |
+| Building from the known | The program's own lessons never contain anything unintroduced. Each loop has a budget of unfamiliar elements. |
+| Immersion | Symbols for controls, Mandarin once known, no timers, streaks or numeric grades. Confidence is a colour. |
+| Who curates | The learner judges only picture clarity and clip quality. Meanings and phrases come from sources that agree, or wait for a Mandarin speaker. |
 
 ## Working defaults
 
@@ -102,15 +108,16 @@ Template for every module file:
 
 ### Shared contracts
 
-Node IDs, edge names, the six skills, grades, the attempt record, capture formats, storage
+Node IDs, edge names, the six skills, the rules of evidence, the attempt record, capture
+formats, the interface principles, storage
 layout and process boundaries are defined in [00-contracts.md](00-contracts.md) and nowhere
 else. Module files refer to it rather than restating it.
 
 ## Modules and what each architecture file must settle
 
 ### 1. Knowledge graph and content pipeline
-- **Nodes and edges:** as named in file 00. Characters, bound parts, words, concepts,
-  domains, and (reserved) grammar patterns.
+- **Nodes and edges:** as named in file 00. Characters, bound parts, words, sounds,
+  concepts, grammar patterns and domains. Phrases are practice material, not nodes.
 - **Stable IDs** (`char:好`, `word:你好:ni3hao3`) so progress survives a content rebuild.
 - **Sources:** Make Me a Hanzi (strokes, structure), Unihan (readings, radicals), CC-CEDICT
   (words), the 2025 HSK syllabus (tier membership), Chinese Open Wordnet (concepts and
@@ -120,8 +127,8 @@ else. Module files refer to it rather than restating it.
   and parts those characters are built from, one level down.
 - **Images:** ARASAAC pictograms first, then emoji-style drawings, photos, and locally
   generated images, with a review step for every image.
-- **Open question:** how function words and abstract everyday words get meaning without
-  English. Needs authored scenes and contrast pairs; deferred, node type reserved.
+- **Grammar words** get their meaning from patterns and from contrasts between two phrases
+  that differ only in that word, using the syllabus's own example phrases.
 
 File 01 must settle:
 - The `content.db` schema table by table.
@@ -131,15 +138,20 @@ File 01 must settle:
 - The image sourcing and review workflow, and what a concept without an image falls back to.
 
 ### 2. Learner model and scheduler
-- One memory state per node per skill: hear→meaning, see→meaning, see→say, meaning→say,
-  meaning→write, assemble.
-- Spaced-repetition memory model (FSRS, via its Rust implementation) gives each a recall
-  probability that decays over time. That probability is the "confidence" the map shows.
-- Evidence spreads along edges: getting 好 right is weak evidence for 女 and 子; a shaky
-  component lowers predicted confidence in everything built on it.
-- **Frontier:** unknown nodes whose building blocks are already known, ranked by usefulness
-  and by the branches the user has chosen to pursue.
-- Append-only attempt log with raw stroke and audio data attached.
+Designed in full in [02-learner-model.md](02-learner-model.md). In outline:
+
+- Two measures per node and skill: memory (a spaced-repetition engine, FSRS) and fluency
+  (speed and cleanliness against the learner's own best pace). Together they give the
+  confidence the map shows.
+- Everything is inferred from interaction. Only the first of up to three tries counts as
+  knowing, and an item is known only when guessing is ruled out.
+- Indirect evidence spreads along structure, weaker than direct answers and kept apart:
+  writing 好 well credits 女 and 子; a failed part debits what is built on it.
+- No assumed knowledge. Cold checks find the learner's edge per skill family.
+- Each loop has an allowance of unfamiliar shapes, sounds and meanings, sized by recent
+  recall. The default path picks the most useful cluster per unfamiliar element.
+- The program proposes and never requires. Review is open-ended and optional.
+- Each learner is a profile folder; all derived state can be rebuilt from its record.
 
 File 02 must settle:
 - The `user.db` schema.
@@ -203,6 +215,7 @@ File 05 must settle:
 - The automatic tone check and its pass threshold.
 - Coverage of syllables, words and sentences, and characters with several readings.
 - Playback behaviour: repeats, slowed versions, voice rotation.
+- Clips for single sounds and for phrases, as well as for words.
 
 ### 6. Pronunciation scoring
 - **Tone first:** pitch track of the user's syllable, normalised to their own range (measured
@@ -222,6 +235,8 @@ File 06 must settle:
   lesson does when it is unavailable.
 - The model for sound-level scoring and its memory cost on 16 GB.
 - The path for moving scoring into Rust.
+- A score per syllable of a spoken word, and which sound was produced when the wrong one
+  was, so that tone and consonant mix-ups can be recorded.
 
 ### 7. Lesson engine
 - Introduction order per node: sound with picture → character with its origin → compounds
@@ -236,7 +251,15 @@ File 07 must settle:
   character with a sound hint.
 - The session flow, including interruption and resume.
 - The screen inventory and visual direction.
-- How exercise results map onto the learner model's grades.
+- For every exercise type: its pass mark, its guess chance, the passive signals it produces
+  and the unit time it reports (files 00 and 02).
+- Recognition exercises that rule out guessing: wide picture fields and matching.
+- The two kinds of loop: focused building-block loops with speaking and writing, and lighter
+  phrase loops with picture strips and contrasts.
+- The opening cold checks, the "don't know" control, retries, and the single follow-up after
+  a wrong answer.
+- Symbols for controls, their replacement by Mandarin once known, and feedback with no
+  numbers: the colour shift and the weak part.
 
 ### 8. Knowledge map
 - Stable layout computed once from semantic similarity, so the map has fixed geography.
@@ -252,6 +275,10 @@ File 08 must settle:
 - The visual encoding of confidence, frontier and chosen branches.
 - Interactions: choosing a branch, inspecting a node, starting study from the map.
 - The renderer, confirmed against the expected node count on this machine.
+- View modes for reading, writing and oral confidence, and a combined view.
+- The colour scale (red to green, dark to light), and distinct looks for inferred items and
+  items not yet met.
+- Attempting any item from the map, setting a destination, and showing the route to it.
 
 ### 9. Technical vocabulary
 - Domains as subgraphs layered on the everyday graph, from Wikidata, CC-CEDICT and field
@@ -264,6 +291,8 @@ File 09 must settle:
 - How a term attaches to the everyday graph through its characters and parent concepts.
 - What the user must already know before a term is offered.
 - The rule for showing English.
+- Cold checks on entering a field the learner may partly know, where English may stand in as
+  the meaning side.
 
 ## Feasibility tests (run only after the architecture is approved)
 
@@ -279,21 +308,21 @@ Each architecture file names its fallback in case its test fails.
 0. Scaffold: Tauri 2 + SvelteKit, Rust workspace, two uv Python packages.
 1. Graph and pipeline, for tier 1 (500 words, 371 characters, and their building blocks).
 2. Learner model and attempt log.
-3. Lesson engine with listening and sight recognition: first complete learning loop.
+3. Lesson engine: building-block loops first, then phrase loops.
 4. Writing pad.
 5. Knowledge map.
 6. Reference audio quality pass and tone scoring.
 7. Component assembly.
 8. Technical vocabulary.
-9. Pinyin unit; sentences and grammar patterns.
+9. Pinyin unit.
 
 ## Status
 
 | File | State |
 |---|---|
-| [00-contracts.md](00-contracts.md) | Drafted, awaiting review |
-| [01-knowledge-graph.md](01-knowledge-graph.md) | Revision 2 after outside review, awaiting review |
-| 02-learner-model.md | Not started |
+| [00-contracts.md](00-contracts.md) | Revised after the file 02 design rounds, awaiting review |
+| [01-knowledge-graph.md](01-knowledge-graph.md) | Revision 3 (revision 2 approved), awaiting review |
+| [02-learner-model.md](02-learner-model.md) | Drafted, awaiting review |
 | 03-writing-pad.md | Not started |
 | 04-character-input.md | Not started |
 | 05-reference-audio.md | Not started |
