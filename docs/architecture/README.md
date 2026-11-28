@@ -1,0 +1,315 @@
+# chineasier: architecture and module roadmap
+
+## Context
+
+chineasier teaches Mandarin from zero through sound, pictures and characters, organised as a
+knowledge graph rather than a word list. English is the interface language only; everyday
+vocabulary is never glossed in English. This document fixes the overall architecture and
+splits the work into nine modules. Before any code is written, each module gets its own
+planning pass that produces an architecture file in this folder.
+
+## Decisions settled
+
+| Topic | Decision |
+|---|---|
+| Interface | Svelte 5 inside Tauri 2. No React. |
+| Backend | Rust for the app core; Python for content preparation and speech scoring. |
+| Network | Fully local. No hosted services at any stage, including content preparation. |
+| Writing | Trackpad handwriting is a primary skill, on a cursor-free pad that maps the trackpad 1:1. |
+| Typing | Build characters from known components first. Pinyin arrives later as a speed tool. |
+| English | Never for everyday vocabulary. Shown for technical terms. |
+| Recording | Every stroke trace and voice recording is kept, so scoring can be re-run as it improves. |
+
+## Working defaults
+
+- Simplified characters and mainland pronunciation; traditional forms stored as linked variants.
+- "Fully local" still allows one-time downloads of open datasets and model weights.
+- macOS on this laptop (M1, 16 GB) is the only target for now. 16 GB limits model size.
+- Built data stays out of git. Several source datasets carry share-alike or non-commercial
+  licences that do not fit the repo's MIT licence, so the pipeline rebuilds them locally.
+- Pinyin exists inside the data from day one (dictionary keys, tone lookup) but is hidden in
+  the interface until the pinyin unit unlocks.
+
+## Architecture
+
+```
+Svelte 5 UI ── lesson screens · writing pad · knowledge map
+     │  Tauri commands and events
+Rust core ──── graph queries · learner model · scheduler · stroke scoring
+     │         audio in/out · raw trackpad capture
+     ├── SQLite: content.db (read-only, built by pipeline) + user.db (progress, attempt log)
+     └── local pipe ── Python speech service (scoring; port to Rust once stable)
+
+Python pipeline (run offline) ── open datasets → content.db, audio clips, images, stroke data
+```
+
+Proposed layout:
+
+```
+app/          SvelteKit (static, Svelte 5) UI
+src-tauri/    Tauri shell and commands
+crates/       graph, learner, ink (stroke scoring), trackpad (macOS touch capture)
+pipeline/     Python + uv: dataset import, graph build, audio and image preparation
+speech/       Python + uv: pronunciation scoring service
+data/         gitignored build output
+docs/architecture/   00-contracts.md plus 01 to 09, one file per module
+```
+
+Python targets 3.15 (installed). The speech package drops to 3.14 only if its ML
+dependencies have no 3.15 builds yet; check when scaffolding.
+
+## Sub-planning: one architecture file per module
+
+The architecture phase produces documents only: no application code, no scaffolding and no
+feasibility tests until the full set of files is accepted.
+
+Files, written in this order:
+
+```
+00-contracts.md             shared names and formats every module relies on
+01-knowledge-graph.md       05-reference-audio.md        08-knowledge-map.md
+02-learner-model.md         06-pronunciation-scoring.md  09-technical-vocabulary.md
+03-writing-pad.md           07-lesson-engine.md
+04-character-input.md
+```
+
+Each module gets its own pass:
+
+1. **Research.** Check every technology and dataset candidate against its current
+   documentation and licence. Record what was confirmed and what is still an untested
+   assumption.
+2. **Decisions.** Ask you the choices that are yours, before writing.
+3. **Write** the file to the template below.
+4. **Report** what the file decided and anything it changed in an earlier file, then pause for
+   review before the next module.
+
+Template for every module file:
+
+1. Purpose and boundaries: what the module owns and what it leaves to others.
+2. Data it owns: tables, file formats, field by field.
+3. Interfaces: what it exposes and what it calls, with names and shapes.
+4. Internal design: parts, algorithms, state and flow, traced through one shared example
+   (好, built from 女 and 子, and the word 你好) so the nine files can be read end to end.
+5. Technology choices: each with the evidence checked and the fallback if it fails.
+6. Failure cases and what the user sees.
+7. Untested assumptions and the test that would settle each.
+8. Build steps in order, each with its acceptance check.
+
+### Shared contracts
+
+Node IDs, edge names, the six skills, grades, the attempt record, capture formats, storage
+layout and process boundaries are defined in [00-contracts.md](00-contracts.md) and nowhere
+else. Module files refer to it rather than restating it.
+
+## Modules and what each architecture file must settle
+
+### 1. Knowledge graph and content pipeline
+- **Nodes:** component, character, word, concept, domain, and (reserved) grammar pattern.
+- **Edges:** built-from, sound-hint (shares a sound-carrying component), means-near,
+  used-in, belongs-to-domain.
+- **Stable IDs** (`char:好`, `word:你好`) so progress survives a content rebuild.
+- **Candidate sources, licences to verify:** Make Me a Hanzi (stroke paths, decomposition,
+  character origin type), Unihan (readings, variants), CC-CEDICT (words, readings, English for
+  internal linking and technical terms), HSK 3.0 lists and a frequency list (ordering),
+  Wikidata (concepts, hierarchy, technical terms), a local embedding model (semantic
+  neighbours and map positions).
+- **Images:** an open pictogram set first (ARASAAC, OpenMoji, Mulberry are candidates), with
+  local image generation to fill gaps and a review step for every image.
+- **Open question:** how function words and abstract everyday words get meaning without
+  English. Needs authored scenes and contrast pairs; deferred, node type reserved.
+
+File 01 must settle:
+- The `content.db` schema table by table.
+- Which dataset supplies each field, its licence, and the rule when sources disagree.
+- Where decomposition stops: what counts as a component worth teaching versus a stroke fragment.
+- The selection rule for the first slice of characters and words.
+- The image sourcing and review workflow, and what a concept without an image falls back to.
+
+### 2. Learner model and scheduler
+- One memory state per node per skill: hear→meaning, see→meaning, see→say, meaning→say,
+  meaning→write, assemble.
+- Spaced-repetition memory model (FSRS, via its Rust implementation) gives each a recall
+  probability that decays over time. That probability is the "confidence" the map shows.
+- Evidence spreads along edges: getting 好 right is weak evidence for 女 and 子; a shaky
+  component lowers predicted confidence in everything built on it.
+- **Frontier:** unknown nodes whose building blocks are already known, ranked by usefulness
+  and by the branches the user has chosen to pursue.
+- Append-only attempt log with raw stroke and audio data attached.
+
+File 02 must settle:
+- The `user.db` schema.
+- The exact rule for spreading evidence along edges, with a worked example.
+- The frontier as a query, its ranking formula, and how chosen branches weight it.
+- How a session is composed: review versus new material, and length.
+- How confidence is rolled up for a region or domain on the map.
+
+### 3. Writing pad
+- Blank pad, no cursor. The trackpad surface maps 1:1 onto the pad; finger contact is pen
+  down, lifting is pen up, so no click-drag. Pad aspect ratio matches the trackpad.
+- Keyboard handles everything else while writing (submit, undo stroke, leave).
+- Press force varies ink width if the trackpad reports it.
+- **macOS approach:** a small Rust plugin reads absolute finger positions from AppKit touch
+  events and hides and detaches the cursor while the pad is active.
+- **Scoring (Rust, replayable on saved traces):** stroke count, order, direction, shape and
+  proportion against reference strokes. Three levels: trace over an outline, stroke-by-stroke
+  feedback, blank recall scored at the end.
+
+File 03 must settle:
+- The touch capture path on macOS, and the fallback for a mouse or another system.
+- The trace file format and sampling rate.
+- How user strokes are matched to reference strokes, the thresholds, and the tolerance for
+  size and position on the pad.
+- What feedback looks like at each of the three levels.
+- The keyboard controls, including how the user leaves the pad.
+
+### 4. Component assembly, then pinyin
+- User picks a layout (left-right, top-bottom, enclosing) and fills each slot from a palette
+  of known components plus distractors. Driven directly by built-from edges.
+- New complex characters are introduced as combinations of concepts already learned.
+- Pinyin unit unlocks later: an in-app candidate bar backed by the graph, taught by attaching
+  spellings to sounds the user already knows.
+
+File 04 must settle:
+- The set of layout shapes offered to the user.
+- How the palette and its distractors are chosen.
+- Characters that do not split cleanly, and components that change form (氵 for 水).
+- What unlocks the pinyin unit and how it is taught.
+
+### 5. Reference audio
+- All clips generated or sourced ahead of time by the pipeline, never at lesson time.
+- Open human recordings for single syllables where available; a local speech model for words
+  and sentences (candidates: Kokoro, MeloTTS, CosyVoice, Piper), chosen by listening test on
+  this machine. macOS built-in Mandarin voices as a fallback.
+- Every clip is checked automatically: its measured pitch contour must match the dictionary
+  tone, and failures go to manual review. Characters with several readings are the main trap.
+- At least two voices so the user learns the word, not one speaker.
+
+File 05 must settle:
+- The voices and model chosen, with the listening-test criteria.
+- File format, naming by node ID, and loudness levelling.
+- The automatic tone check and its pass threshold.
+- Coverage of syllables, words and sentences, and characters with several readings.
+- Playback behaviour: repeats, slowed versions, voice rotation.
+
+### 6. Pronunciation scoring
+- **Tone first:** pitch track of the user's syllable, normalised to their own range (measured
+  once at onboarding), compared with the expected tone shape and the reference clips.
+- **Feedback without phonetics:** the user's pitch curve drawn over the reference curve.
+- **Individual sounds later:** align the recording to the expected sounds with a local
+  Mandarin acoustic model and score each one. Speech recognition is only a sanity check,
+  because it silently corrects learner errors.
+- Tone changes in context (two third tones together, 一 and 不) are computed in the pipeline
+  so scoring expects what a native speaker actually says.
+- Narrow interface: `score(recording, expected) → tone scores, pitch curve, sound scores`.
+
+File 06 must settle:
+- The pitch tracking method and the speaker calibration procedure.
+- The tone decision rule and score scale, including third tone and neutral tone.
+- The speech service lifecycle: how Rust starts it, message format, timeouts, and what the
+  lesson does when it is unavailable.
+- The model for sound-level scoring and its memory cost on 16 GB.
+- The path for moving scoring into Rust.
+
+### 7. Lesson engine
+- Introduction order per node: sound with picture → character with its origin → compounds
+  built from it. Pictographic characters (日, 月, 山, 木) open with picture-to-character morphs.
+- Exercise types map one-to-one onto the skills in module 2, so every answer updates one
+  memory state.
+- Visual identity gets its own design pass when this module is planned.
+
+File 07 must settle:
+- The exercise catalogue: prompt, answer method and skill updated for each type.
+- The introduction script, step by step, for a pictographic character, a compound, and a
+  character with a sound hint.
+- The session flow, including interruption and resume.
+- The screen inventory and visual direction.
+- How exercise results map onto the learner model's grades.
+
+### 8. Knowledge map
+- Stable layout computed once from semantic similarity, so the map has fixed geography.
+- Known territory is lit, shaded by confidence; the frontier shows as dim outlines at the
+  edge; selecting a region adds that branch to study.
+- Zoom levels: domains → words → characters → components. A second view shows one
+  character's build tree.
+- Candidate renderer: Sigma.js with graphology (WebGL, framework-neutral).
+
+File 08 must settle:
+- How the layout is computed, and how new nodes are placed without moving old ones.
+- What is drawn at each zoom level and how many nodes each level may show.
+- The visual encoding of confidence, frontier and chosen branches.
+- Interactions: choosing a branch, inspecting a node, starting study from the map.
+- The renderer, confirmed against the expected node count on this machine.
+
+### 9. Technical vocabulary
+- Domains as subgraphs layered on the everyday graph, from Wikidata, CC-CEDICT and field
+  glossaries.
+- Each term shown as built from known characters (电 + 脑), with its English equivalent.
+- Which fields come first is decided when this module is planned.
+
+File 09 must settle:
+- The source for each field and the filter for term quality.
+- How a term attaches to the everyday graph through its characters and parent concepts.
+- What the user must already know before a term is offered.
+- The rule for showing English.
+
+## Feasibility tests (run only after the architecture is approved)
+
+Each architecture file names its fallback in case its test fails.
+
+1. Absolute trackpad capture inside a Tauri window, with the cursor hidden. Decides module 3.
+2. Local speech model quality and tone accuracy for Mandarin on an M1 with 16 GB.
+3. Tone scoring accuracy on a beginner's voice, measured on your own recordings.
+4. Picture coverage: share of the first 500 concepts with a usable open pictogram.
+
+## Build order
+
+0. Scaffold: Tauri 2 + SvelteKit, Rust workspace, two uv Python packages.
+1. Graph and pipeline, on a first slice (about 150 components, 300 characters, 500 words).
+2. Learner model and attempt log.
+3. Lesson engine with listening and sight recognition: first complete learning loop.
+4. Writing pad.
+5. Knowledge map.
+6. Reference audio quality pass and tone scoring.
+7. Component assembly.
+8. Technical vocabulary.
+9. Pinyin unit; sentences and grammar patterns.
+
+## Status
+
+| File | State |
+|---|---|
+| [00-contracts.md](00-contracts.md) | Drafted, awaiting review |
+| 01-knowledge-graph.md | Research under way |
+| 02-learner-model.md | Not started |
+| 03-writing-pad.md | Not started |
+| 04-character-input.md | Not started |
+| 05-reference-audio.md | Not started |
+| 06-pronunciation-scoring.md | Not started |
+| 07-lesson-engine.md | Not started |
+| 08-knowledge-map.md | Not started |
+| 09-technical-vocabulary.md | Not started |
+
+Code starts only after the full set is accepted.
+
+## How the architecture files will be checked
+
+- Every interface named in one file appears with the same name and shape in the file on the
+  other side of it.
+- Shared names (IDs, skills, attempt record) are defined only in file 00 and referenced
+  elsewhere.
+- The 好 / 你好 example can be followed from dataset import through to a scored attempt and a
+  changed map without a gap between files.
+- Each technology choice cites what was checked, or is listed as an untested assumption.
+
+## How each module will be verified
+
+- **Graph:** every character in the first slice resolves to components, a reading, a clip and
+  an image; a report lists gaps.
+- **Learner model:** replaying a recorded attempt log reproduces the same confidences and
+  frontier.
+- **Writing pad:** saved traces of correct and deliberately wrong characters score as expected.
+- **Audio:** automated tone check passes on all shipped clips; flagged clips reviewed by ear.
+- **Pronunciation:** scoring separates reference clips of each tone from the other three, then
+  is checked against your own labelled recordings.
+- **Map:** confidence shown matches the learner model for sampled nodes; selecting a frontier
+  region changes the next study queue.
