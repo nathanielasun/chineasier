@@ -28,8 +28,11 @@ planning pass that produces an architecture file in this folder.
 | No assumed knowledge | Nobody is asked what they know. Cold checks find each learner's edge, and no item counts as known on a guess. |
 | Not a gated course | The program proposes; the learner chooses. Nothing is mandatory or locked, and anything may be attempted. |
 | Building from the known | The program's own lessons never contain anything unintroduced. Each loop has a budget of unfamiliar elements. |
+| Words lead | A loop teaches words, or one grammar pattern. A word brings the characters, parts and sounds it needs. A piece with no sound and no meaning is shown inside its character and never asked alone. |
+| Strength, not days | What comes next depends on how strongly and fluently an item is recalled, never on days waited. |
+| Stroke order | Part of writing a character correctly. Introduced with every character, and corrected even when the finished shape looks right. |
 | Immersion | Symbols for controls, Mandarin once known, no timers, streaks or numeric grades. Confidence is a colour. |
-| Who curates | The learner judges only picture clarity and clip quality. Meanings and phrases come from sources that agree, or wait for a Mandarin speaker. |
+| Who curates | The learner judges whether a picture clearly shows its concept, named in English, and whether a clip is clean. English appears in review only, never in a lesson. Meanings, hints and phrases come from sources that agree, or wait for a Mandarin speaker. |
 
 ## Working defaults
 
@@ -143,13 +146,18 @@ Designed in full in [02-learner-model.md](02-learner-model.md). In outline:
 - Two measures per node and skill: memory (a spaced-repetition engine, FSRS) and fluency
   (speed and cleanliness against the learner's own best pace). Together they give the
   confidence the map shows.
-- Everything is inferred from interaction. Only the first of up to three tries counts as
-  knowing, and an item is known only when guessing is ruled out.
-- Indirect evidence spreads along structure, weaker than direct answers and kept apart:
-  writing 好 well credits 女 and 子; a failed part debits what is built on it.
-- No assumed knowledge. Cold checks find the learner's edge per skill family.
+- Everything is inferred from interaction. Only the first of up to three tries counts, and
+  an item counts only when guessing is ruled out.
+- Being met is a fact about a node; proved, known and firm are standings of a node and
+  skill. Firm, meaning proved and confident now, is what the program builds on. Nothing
+  waits on a count of days.
+- A character written inside a word is a direct answer for that character. Indirect
+  evidence spreads along structure, weaker and kept apart: each part of 好 moves by its own
+  score; a failed part debits what is built on it.
+- No assumed knowledge. Cold checks walk a fixed ladder to find the learner's edge per skill
+  family. Position never marks anything as probably known.
 - Each loop has an allowance of unfamiliar shapes, sounds and meanings, sized by recent
-  recall. The default path picks the most useful cluster per unfamiliar element.
+  recall. The default path picks the most useful words per unfamiliar element.
 - The program proposes and never requires. Review is open-ended and optional.
 - Each learner is a profile folder; all derived state can be rebuilt from its record.
 
@@ -180,7 +188,11 @@ File 02 must settle:
 File 03 must settle:
 - The touch capture path on macOS, and the fallback for a mouse or another system.
 - The analysis reported for every attempt, per character, per part and per stroke, to the
-  outline in file 00 section 5.1.
+  outline in file 00 section 5.7.
+- How strictly stroke order and direction count toward a correct answer, and how an order
+  error is reported apart from a shape error.
+- The thinking and working time of each character written inside a word, so that each can
+  count as an answer of its own (file 02).
 - The trace file format and sampling rate.
 - How user strokes are matched to reference strokes, the thresholds, and the tolerance for
   size and position on the pad.
@@ -216,6 +228,8 @@ File 05 must settle:
 - Coverage of syllables, words and sentences, and characters with several readings.
 - Playback behaviour: repeats, slowed versions, voice rotation.
 - Clips for single sounds and for phrases, as well as for words.
+- Where generated clips are kept, so that a rebuild reuses them and the content version
+  changes only when a clip really changes (file 01).
 
 ### 6. Pronunciation scoring
 - **Tone first:** pitch track of the user's syllable, normalised to their own range (measured
@@ -237,12 +251,14 @@ File 06 must settle:
 - The path for moving scoring into Rust.
 - A score per syllable of a spoken word, and which sound was produced when the wrong one
   was, so that tone and consonant mix-ups can be recorded.
+- Which other sayings of a tone change are accepted where speakers vary, and a revision of
+  file 01's lists of easily confused consonants and endings.
 
 ### 7. Lesson engine
 - Introduction order per node: sound with picture → character with its origin → compounds
   built from it. Pictographic characters (日, 月, 山, 木) open with picture-to-character morphs.
-- Exercise types map one-to-one onto the skills in module 2, so every answer updates one
-  memory state.
+- Every exercise type tests one named skill. A handwritten word also gives a direct result
+  for each of its characters.
 - Visual identity gets its own design pass when this module is planned.
 
 File 07 must settle:
@@ -252,7 +268,13 @@ File 07 must settle:
 - The session flow, including interruption and resume.
 - The screen inventory and visual direction.
 - For every exercise type: its pass mark, its guess chance, the passive signals it produces
-  and the unit time it reports (files 00 and 02).
+  and the unit of work it declares, with the starting pace for each skill (files 00 and 02).
+- How stroke order is introduced with every new character and part, and how an order error
+  is corrected.
+- How a shape-only piece and a grammar word are presented, including the mark that a
+  meaning comes later, and a way to check a grammar word's form without the microphone.
+- How an item opens with a cold check when the program expects part of it is known already.
+- The control for marking a picture or clip as seeming wrong.
 - Recognition exercises that rule out guessing: wide picture fields and matching.
 - The two kinds of loop: focused building-block loops with speaking and writing, and lighter
   phrase loops with picture strips and contrasts.
@@ -279,6 +301,7 @@ File 08 must settle:
 - The colour scale (red to green, dark to light), and distinct looks for inferred items and
   items not yet met.
 - Attempting any item from the map, setting a destination, and showing the route to it.
+- How a shape-only piece is drawn, and the frontier as file 02 supplies it.
 
 ### 9. Technical vocabulary
 - Domains as subgraphs layered on the everyday graph, from Wikidata, CC-CEDICT and field
@@ -320,9 +343,9 @@ Each architecture file names its fallback in case its test fails.
 
 | File | State |
 |---|---|
-| [00-contracts.md](00-contracts.md) | Being corrected after two outside reviews; evidence and status terms wait on open questions |
-| [01-knowledge-graph.md](01-knowledge-graph.md) | Revision 4 (corrections after two outside reviews); pattern readiness and picture review still open |
-| [02-learner-model.md](02-learner-model.md) | First draft, reviewed; revision 2 waits on open questions |
+| [00-contracts.md](00-contracts.md) | Revised after two outside reviews and a fifth round of questions, awaiting review |
+| [01-knowledge-graph.md](01-knowledge-graph.md) | Revision 5, awaiting review |
+| [02-learner-model.md](02-learner-model.md) | Revision 2, awaiting review |
 | 03-writing-pad.md | Not started |
 | 04-character-input.md | Not started |
 | 05-reference-audio.md | Not started |
