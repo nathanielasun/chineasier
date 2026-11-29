@@ -49,6 +49,7 @@ Decisions taken for this module:
 |---|---|---|---|
 | `mmah-dict` | Make Me a Hanzi `dictionary.txt` | Structure descriptions, stroke-to-part mapping, first guess at formation | LGPL v3 or later |
 | `mmah-graphics` | Make Me a Hanzi `graphics.txt` | Stroke outlines and centre lines | Arphic Public License |
+| `animcjk` | animCJK `graphicsZhHans.txt` | Check of stroke order and centre lines; replacement strokes where the first source is wrong | Arphic Public License for the graphics; LGPL for the rest |
 | `unihan` | Unihan 18.0 | Character readings, radicals, stroke-count check, traditional forms | Unicode License V3 |
 | `ucd` | Unicode Character Database | Mapping from radical-block codepoints to ordinary ones | Unicode License V3 |
 | `cedict` | CC-CEDICT | Words, word readings, internal English gloss | CC BY-SA 4.0 |
@@ -66,7 +67,9 @@ Decisions taken for this module:
 | `generated` | Local image model | Pictures made on this machine | Own work; model, prompt and seed recorded |
 | `curated` | Hand decisions in this repo | Corrections and choices | See 2.3 |
 
-Used only to cross-check, contributing no rows: CHISE IDS (structure, GPL v2 or later).
+Used only to cross-check, contributing no rows: CHISE IDS (structure, GPL v2 or later), and
+the cnchar stroke-order dictionary (stroke count, basic stroke type and number of turns;
+MIT, but its provenance is undocumented, which is why it only checks).
 
 Not used: Make Me a Hanzi's own readings (some are toneless), Wikidata's Chinese labels as
 vocabulary, Jun Da's character list, cjk-decomp, ConceptNet, OpenHowNet.
@@ -109,6 +112,7 @@ reads these files and `build` never writes them.
 | `curation/tone_changes.tsv` | `item`, `spoken_reading`, `basis`, `verified_by` | Words and phrases whose spoken tones the rules of section 4.8 get wrong. A Mandarin speaker's corrections. |
 | `curation/components.tsv` | `piece`, `action`, `split`, `form_of`, `writable`, `basis` | Parts forced in or out, characters forced whole or split (a forced split names its parts and the strokes of each), the character a part is a reduced form of. |
 | `curation/hints.tsv` | `piece`, `concept`, `basis`, `verified_by` | The concept a character or part hints at inside other characters (section 4.5). |
+| `curation/strokes.tsv` | `char`, `decision`, `order`, `basis`, `verified_by` | Which source's strokes a character uses (`mmah`, `animcjk`) or a corrected order given by hand (section 4.3). |
 | `curation/formation.tsv` | `char`, `formation`, `roles`, `basis`, `verified_by` | Verified formation type and the role of each part. |
 | `curation/senses.tsv` | `word`, `concept`, `rank`, `basis`, `verified_by` | Which concepts each word means, in order. |
 | `curation/phrases.tsv` | `phrase`, `decision`, `basis`, `verified_by` | Phrases accepted or rejected, and why. |
@@ -134,6 +138,7 @@ in a lesson.
 | The same, for a concept English cannot name well enough to judge by | A Mandarin speaker, after the learner marks it `refer` | Their name |
 | What does this word mean? What formed this character? What does this part hint at? Is this phrase sound? | A resolver, accepting only where independent sources agree (sections 4.3, 4.5, 4.9) | `auto` |
 | The same, where sources do not agree | A Mandarin speaker, on a separate review page | Their name |
+| Which of two stroke orders is right? | A resolver where the sources agree. Otherwise anyone, by comparing the two with the official stroke-order table: it is a matter of matching pictures, not of knowing Mandarin. | `auto`, or their name |
 | Anything unresolved | Nobody. The item has a gap and is not taught. | |
 
 A local language model may flag an automatically accepted row as suspect, which sends it
@@ -200,6 +205,8 @@ handwriting analysis.
 | `outline` | text | SVG path of the stroke's shape, in 0 to 1 coordinates. |
 | `median` | JSON | Centre line as `[[x, y], …]`, listed in the direction the stroke is written. |
 | `length` | real | Length of the centre line, in box widths. |
+| `kind` | text | Basic stroke type: horizontal, vertical, left-falling, right-falling, dot, rising, or a named turning stroke. Computed from the centre line (section 4.3). |
+| `turns` | integer | Number of turns in the stroke. Lets the handwriting scorer tell a hooked stroke from a plain one. |
 | `part_path` | text or null | The part the stroke belongs to, equal to one `edge.path` of the owner. Null for a loose stroke. |
 
 **`word`** †
@@ -304,7 +311,8 @@ Run with `uv run pipeline <command>` from `pipeline/`.
 | Command | Does |
 |---|---|
 | `fetch` | Downloads anything in the lock file not yet archived; verifies checksums. |
-| `resolve senses` / `resolve formation` / `resolve hints` / `resolve phrases` | Automatic. Accepts what independent sources agree on, writes those rows to the curation files with `verified_by = auto`, and adds any registry codes they need. |
+| `resolve strokes` / `resolve senses` / `resolve formation` / `resolve hints` / `resolve phrases` | Automatic. Accepts what independent sources agree on, writes those rows to the curation files with `verified_by = auto`, and adds any registry codes they need. |
+| `review strokes` | Shows the two candidate stroke orders for a character side by side, animated, for comparison with the official table. Saves which is right. |
 | `review pictures` | The learner's page. Shows the candidate pictures for one concept under its English name, with no Mandarin. Saves which are approved, rejected or referred. |
 | `review senses` / `review formation` / `review hints` / `review phrases` | For a Mandarin speaker only. Shows what the resolvers could not settle. |
 | `flags FILE` | Reads the marks a learner made in lessons on pictures or clips that seemed wrong (exported by file 02) and puts those items back on the review pages. |
@@ -508,10 +516,34 @@ mapped. They are moved and scaled, keeping proportions, to fill the part's own b
 whose cut is unusable is marked `writable = 0` in `components.tsv`.
 
 **What this gives handwriting analysis.** For every character: stroke order (`idx`), stroke
-direction (order of `median` points), stroke length, and the part each stroke belongs to.
-Part membership is what lets one handwritten character produce separate evidence about each
-of its parts (file 00, section 5.1). A basic stroke type per stroke (horizontal, hook, dot)
-is not in the sources; if file 03 needs it, it is added there as a computed column.
+direction (order of `median` points), stroke length, basic type, number of turns, and the
+part each stroke belongs to. Part membership is what lets one handwritten character produce
+separate evidence about each of its parts (file 00, section 5.7).
+
+**Checking the stroke data.** Handwriting is judged strictly on stroke order, so a wrong
+reference fails a learner who wrote the character correctly. The stroke source has known
+faults: open reports of wrong order in several characters, and of centre lines that stray
+outside their outlines. `resolve strokes` therefore checks every character in the build:
+
+1. Each centre line lies inside its own outline.
+2. The number of strokes equals the count in animCJK and in the cnchar dictionary.
+3. The order of strokes equals animCJK's, matching strokes between the two by their
+   outlines.
+
+- Where all three hold, the character is accepted as it stands.
+- Where the two stroke sources differ and cnchar's sequence of stroke types agrees with one
+  of them, that one is used.
+- Otherwise the character has a `strokes` gap until a line in `strokes.tsv` settles it. That
+  line can come from anyone who compares the two candidates with the official stroke-order
+  table for the mainland standard.
+- A centre line that fails check 1 is replaced by animCJK's if that one passes.
+
+When the corrected order is used, each stroke keeps its part: strokes are matched between
+the sources by outline, so `part_path` follows the stroke and not its position.
+
+`kind` and `turns` are computed from each centre line: the direction of each straight run,
+and the number of sharp changes between runs. They are compared with cnchar's types, and
+disagreements are listed in the report. cnchar itself contributes no rows.
 
 **Lookalikes.** Two kinds of pair go into `lookalike`, both computed:
 
@@ -620,7 +652,7 @@ the same rule through their own `ready` column and their own rows in `gap`.
 | Kind | Gap | Raised when |
 |---|---|---|
 | `comp` | `strokes` | It has no stroke data at all. |
-| `char` | `strokes` | It has no stroke data. |
+| `char` | `strokes` | It has no stroke data, or the sources disagree about its stroke order or count and no curation line settles it. |
 | `char` | `parts` | Two sources disagree about its structure and no curation line settles it. |
 | `word` | `concept` | No meaning has been accepted, by agreement of sources or by a Mandarin speaker. |
 | `word` | `pattern` | Its meaning is unpicturable and no pattern uses it. Understanding a grammar word is tracked on a pattern, so it needs one. |
@@ -833,6 +865,8 @@ the project is scaffolded; neither changes this design.
 | A syllabus word is not in the dictionary | Reported; supplied by a line in `words.tsv`. |
 | A character has no stroke data | `strokes` gap. A piece with no stroke data cannot become a part and stays as loose strokes. |
 | Two sources disagree on a character's structure | `parts` gap until a line in `components.tsv` settles it. |
+| The stroke sources disagree on a character's stroke order or count, and the third does not settle it | `strokes` gap until a line in `strokes.tsv` settles it. |
+| A centre line lies outside its outline in both stroke sources | `strokes` gap; listed in the report. |
 | A stroke is mapped to no part | Loose stroke; `fully_parted = 0`. Not a gap. |
 | A decision refers to a concept with no active code | `build` stops and names it. |
 | A concept has no acceptable picture | `picture` gap on the concept; its words are blocked. |
@@ -855,6 +889,9 @@ the project is scaffolded; neither changes this design.
 | Assumption | Test that settles it | If it fails |
 |---|---|---|
 | The stroke-to-part mapping is complete for syllabus characters | Count loose strokes; view a contact sheet with parts coloured | Map by hand for the failures |
+| The three-way check catches the stroke-order faults in tier 1, and few characters are left unsettled | Count of disagreements and of `strokes` gaps, in the report | Settle them from the official table; they are expected to be few |
+| Strokes can be matched between the two stroke sources by outline | Share matched, in the report | Match by centre line; settle the rest by hand |
+| Basic stroke type can be computed from a centre line | Agreement with cnchar's types, in the report | Use cnchar's types where the stroke counts agree |
 | The structure rule gives sensible parts without help from formation data | Read the full list of splits for tier 1 | Add `whole` or forced-split lines in `components.tsv` |
 | Bound parts can be cut cleanly from an exemplar | Render every cut part | Mark the part `writable = 0` |
 | Building-block characters all have stroke data | Count in the report | They stay loose strokes |
@@ -901,6 +938,12 @@ the project is scaffolded; neither changes this design.
    - Every `built_from` and `form_of` edge points at an existing node; `comp:亻` points at
      `char:人`.
    - No building block added a node. No `variant_of` edge exists.
+   - Every ready character has passed the stroke check or has a line in `strokes.tsv`. Every
+     centre line lies inside its outline. 肠, which the first source orders wrongly, either
+     uses the corrected order or has a `strokes` gap. Where a corrected order is used, each
+     stroke's `part_path` is unchanged.
+   - Every stroke has a `kind` and a `turns` value; disagreements with the checking source
+     are listed.
 5. **Words.** Every word resolves to characters and exactly one reading. 你好 reads
    `ni3 hao3`.
 6. **Concepts.** Every syllabus word has a primary concept or a `concept` gap. Every
@@ -1042,3 +1085,11 @@ the project is scaffolded; neither changes this design.
   `components.tsv`. The report ranks shape-only pieces by use.
 - A grammar word needs a pattern that uses it; a contrast alone is not enough. Which skills
   a grammar word has, and which pieces can be asked on their own, are stated in 4.7.
+
+**Revision 6**, after the research for file 03.
+
+- The stroke data is checked against two other sources, because handwriting is judged
+  strictly on stroke order and the first source has known faults. `animcjk` added as a
+  source and cnchar as a check; `resolve strokes`, `review strokes` and `strokes.tsv` added;
+  the `strokes` gap now also covers an unsettled disagreement.
+- `stroke.kind` and `stroke.turns` added, computed from the centre line.
