@@ -15,7 +15,8 @@ planning pass that produces an architecture file in this folder.
 | Interface | Svelte 5 inside Tauri 2. No React. |
 | Backend | Rust for the app core; Python for content preparation and speech scoring. |
 | Network | Fully local. No hosted services at any stage, including content preparation. |
-| Writing | Trackpad handwriting is a primary skill, on a cursor-free pad that maps the trackpad 1:1. |
+| Writing | Trackpad handwriting is a primary skill, on a cursor-free pad that maps the trackpad 1:1. One character at a time; either Shift marks it done. |
+| Handwriting judged | Stroke order, direction and count strictly; the shape of each stroke firmly; placement loosely; size and position not at all. A grade says how close the character is to an acceptable read. Force shapes the ink and is never scored. |
 | Typing | Build characters from known components first. Pinyin arrives later as a speed tool. |
 | English | Never for everyday vocabulary. Shown for technical terms. |
 | Recording | Every stroke trace and voice recording is kept, so scoring can be re-run as it improves. |
@@ -175,15 +176,22 @@ File 02 must settle:
 - How confidence is rolled up for a region or domain on the map.
 
 ### 3. Writing pad
+Designed in full in [03-writing-pad.md](03-writing-pad.md). In outline:
+
 - Blank pad, no cursor. The trackpad surface maps 1:1 onto the pad; finger contact is pen
-  down, lifting is pen up, so no click-drag. Pad aspect ratio matches the trackpad.
-- Keyboard handles everything else while writing (submit, undo stroke, leave).
-- Press force varies ink width if the trackpad reports it.
-- **macOS approach:** a small Rust plugin reads absolute finger positions from AppKit touch
-  events and hides and detaches the cursor while the pad is active.
-- **Scoring (Rust, replayable on saved traces):** stroke count, order, direction, shape and
-  proportion against reference strokes. Three levels: trace over an outline, stroke-by-stroke
-  feedback, blank recall scored at the end.
+  down, lifting is pen up, so no click-drag. The pad takes its proportions from the
+  trackpad, and one character at a time is written in its largest centred square.
+- A click on the pad or a tap of Shift starts write mode; Escape leaves it. The keyboard
+  does everything else, with a key on each side for either hand: Shift for done, Delete or
+  `Z` to remove a stroke, `/` or `Q` for "don't know". A key card shows the keys.
+- Ink width follows force and, inversely, speed. Force is never scored.
+- **macOS approach:** a native layer above the web view reads absolute finger positions
+  from Apple's documented touch events, with the cursor parked, frozen and hidden. The
+  private multitouch framework is a switchable fallback.
+- **Scoring (Rust, replayable on saved traces):** written strokes are assigned to reference
+  strokes as a set, and order is read off the assignment, so order errors are reported
+  apart from shape errors. Each character also gets a grade for how close it is to an
+  acceptable read. Three modes: trace, guided and recall; only recall is an answer.
 
 File 03 must settle:
 - The touch capture path on macOS, and the fallback for a mouse or another system.
@@ -321,10 +329,14 @@ File 09 must settle:
 
 Each architecture file names its fallback in case its test fails.
 
-1. Absolute trackpad capture inside a Tauri window, with the cursor hidden. Decides module 3.
+1. Absolute trackpad capture inside a Tauri window, with the cursor parked, frozen and
+   hidden: both capture paths logged side by side, the sample rate, the pressure value at
+   writing force, ink latency, and recovery after sleep or a crash. Decides module 3.
 2. Local speech model quality and tone accuracy for Mandarin on an M1 with 16 GB.
 3. Tone scoring accuracy on a beginner's voice, measured on your own recordings.
 4. Picture coverage: share of the first 500 concepts with a usable open pictogram.
+5. Handwriting thresholds: a labelled set of your own finger-written characters, scored to
+   set the scorer's starting values.
 
 ## Build order
 
@@ -343,10 +355,10 @@ Each architecture file names its fallback in case its test fails.
 
 | File | State |
 |---|---|
-| [00-contracts.md](00-contracts.md) | Revised after two outside reviews and a fifth round of questions, awaiting review |
-| [01-knowledge-graph.md](01-knowledge-graph.md) | Revision 5, awaiting review |
-| [02-learner-model.md](02-learner-model.md) | Revision 2, awaiting review |
-| 03-writing-pad.md | Not started |
+| [00-contracts.md](00-contracts.md) | Accepted for now; small additions after file 03 |
+| [01-knowledge-graph.md](01-knowledge-graph.md) | Revision 5 accepted for now; revision 6 (stroke-data check) awaiting review |
+| [02-learner-model.md](02-learner-model.md) | Revision 2 accepted for now; revision 3 (small changes after file 03) awaiting review |
+| [03-writing-pad.md](03-writing-pad.md) | Drafted, awaiting review |
 | 04-character-input.md | Not started |
 | 05-reference-audio.md | Not started |
 | 06-pronunciation-scoring.md | Not started |
