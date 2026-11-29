@@ -22,11 +22,17 @@ redefine anything below. Changes to this file are listed in the change log at th
 | Direct evidence | An answer to a question about the node itself. |
 | Indirect evidence | Evidence about a node drawn from an answer about a different node or skill. Weaker, and kept separate. |
 | Guess chance | The chance of getting an exercise right without knowing the answer. Declared per exercise type. |
-| Known | A node and skill for which the combined chance that every correct answer was a guess is below one percent, with correct answers on two different days. |
-| Unsettled | Introduced or provisionally passed, but not yet known and stable. |
+| Session | One sitting. A new one starts when a profile is opened, and after a break (file 02). |
+| Met | A node the learner has been taught, or has proved without being taught. A fact about the node, not about any one skill (file 02). |
+| Proved | A node and skill whose current run of correct answers could not all be guesses: their combined guess chance is below one percent. |
+| Known | A node and skill proved by a run of correct answers that reached across two sessions. Earned once and kept. |
+| Firm | Proved, and confident right now. What the program consults before building on an item. Fades as memory and fluency fade. |
+| Unsettled | A met node with a practised skill that is not firm. |
 | Cold check | A question about a node the learner has not been taught, to find out whether they know it already. |
 | Loop | A short lesson: a few related items introduced, then about eight questions. |
-| Frontier | Nodes the learner has not met whose building blocks they already know. |
+| Item | One word or one pattern taught in a loop, together with whatever it brings: the characters, parts and sounds it needs that the learner has not met. |
+| Shape only | A character or part with no sound and no meaning to prompt it. Introduced inside the character that contains it and never asked on its own. |
+| Frontier | The unmet words and patterns closest to what the learner has met: those that would bring the fewest unfamiliar elements (file 02). |
 | Phrase | A short piece of Mandarin used as practice material. Not a node; it has no memory of its own. |
 | Content version | Identifier of one build of the content database and media. |
 | Tier | A numbered slice of content. Tier 1 is the first slice built and taught. |
@@ -138,7 +144,7 @@ Which skills are tracked for which kind of node:
 
 | Kind | Tracked skills |
 |---|---|
-| `word` | `listen`, `read`, `read_aloud`, `speak`, `write` |
+| `word` | `listen`, `read`, `read_aloud`, `speak`, `write`. A grammar word: `read_aloud` and `write` only. |
 | `char` | `write`; `assemble` when it splits fully into parts; `read` when it carries a hint and has no one-character word |
 | `comp` | `write` when it can be written alone; `read` when it carries a hint |
 | `sound` | `listen` (telling it apart from close sounds), `speak` (producing it) |
@@ -154,6 +160,16 @@ Two cases follow from it, so that one piece of knowledge is never tracked twice:
 - `read` on a character or part means seeing it and knowing the meaning it hints at. When
   the character has a one-character word in the build, that is the word's `read`, and the
   character's is not tracked.
+
+**Grammar words.** A word whose meaning cannot be pictured (吗, 的, 了) has no meaning skill
+of its own. Its form is tracked on the word: reading it aloud, and writing it. Understanding
+it is the `listen` and `read` of the patterns that use it.
+
+**Asked on its own.** A skill can be put as a question only when something can prompt it: a
+meaning or a sound. A character or part with no one-character word and no hint has neither,
+and is **shape only**. It is introduced inside the character that contains it and never asked
+on its own. Its `write` is still tracked, from what the learner does when they write the
+things that contain it (section 5.5).
 
 File 01 states which of these conditions hold for each node.
 
@@ -204,33 +220,52 @@ A question allows up to three tries. Each try is its own attempt record, sharing
 - Later tries are immediate relearning. They are recorded and counted as corrections.
 - After the third wrong try the answer is shown; for writing, as an outline to trace.
 
-### 5.4 Guess chance
+### 5.4 Guess chance: proved, known and firm
 
-Every exercise type declares the chance of getting it right by guessing (file 07). A node and
-skill become known only when the product of the guess chances of its correct first tries,
-counted since the last wrong one, falls below 0.01, and those correct tries fall on at least
-two different days.
+Every exercise type declares the chance of getting it right by guessing (file 07).
+
+- A node and skill are **proved** when the product of the guess chances of its correct first
+  tries, counted since the last wrong one, falls below 0.01.
+- They become **known** when a proving run of correct answers reaches across at least two
+  sessions, so that the item has been recalled after a break and not only echoed. Known is
+  earned once: a later wrong answer lowers memory and ends the proof without undoing it.
+- They are **firm** while proved and confident (file 02). Firm is what the program consults
+  before it builds on an item.
+
+No standing counts days. What the program offers next depends on how strongly and how
+fluently an item is recalled, so a learner who takes something in at once is not made to
+wait.
 
 Writing and speaking have a guess chance near zero. Recognition exercises must earn the same
-standing: a wide field of pictures, matching several items at once, or a repeat on a later
-day. No exercise in the program may leave a learner credited with knowledge on a one-in-four
-chance.
+standing: a wide field of pictures, matching several items at once, or a repeat. No exercise
+in the program may leave a learner credited with knowledge on a one-in-four chance.
 
 ### 5.5 Direct and indirect evidence
 
-Direct evidence is an answer about the node itself. Indirect evidence reaches a node from an
-answer about something else:
+Direct evidence is an answer about the node itself. One case extends it: a character
+handwritten or assembled in full inside a word was produced from memory as itself, so it
+counts as a direct answer for that character as well as part of the answer for the word.
 
-- from a whole to its parts, when the whole was answered correctly;
-- from a part to the wholes that contain it, when the part was answered wrongly;
-- from writing to recognition of the same item, never the reverse;
-- along the structural path between a far item the learner keeps passing and the items they
-  already know.
+Indirect evidence reaches a node from an answer about something else:
+
+- **From a whole to its parts.** Where the scorer reports a score for each part, each part
+  moves by its own score, up or down, whether or not the whole passed. Where it does not, a
+  correct whole credits its parts, and a wrong whole takes a little back only from parts
+  whose standing rests on inference alone.
+- **From a part to the wholes that need it**, when the part was answered wrongly.
+- **From producing to recognising** the same item: writing to reading, speaking to hearing.
+  Never the reverse.
+- **By repetition.** A learner who keeps passing an item they were never taught builds up
+  credit on what it is built from. This is the only way a node comes to be marked as
+  probably known.
+
+For these rules a phrase counts as a whole of its words: an answer given through a phrase
+says something about the other words in it.
 
 Indirect evidence is weaker than direct evidence, is stored apart from it, and is overridden
-by it. It never enters the direct review history that the memory engine is fitted to.
-Closeness of meaning carries no evidence; it only makes a neighbour worth checking sooner.
-Weights and rules are in file 02.
+by it. It never enters the direct review history that the memory engine is fitted to. It
+follows structure only. Closeness of meaning and position on any list carry no evidence;
+they only make an item worth checking sooner. Weights and rules are in file 02.
 
 ### 5.6 Passive signals
 
@@ -240,8 +275,10 @@ is submitted.
 
 | Signal | Meaning |
 |---|---|
-| `first_action_ms` | Time from the prompt to the first stroke, sound or selection. |
-| `total_ms` | Time from the prompt to submission. |
+| `prompt_ms` | Length of the prompt's first presentation: how long the clip or animation ran. Zero for a still prompt. |
+| `first_action_ms` | Time from the start of the prompt to the first stroke, sound or selection. |
+| `active_ms` | Time from that first action to the last one: the last lift, the last part placed, the end of speech. |
+| `total_ms` | Time from the start of the prompt to submission. |
 | `pauses` | Count and total length of gaps longer than the exercise's pause threshold. |
 | `changes` | Changes of mind before submitting: a selection replaced, a part swapped. |
 | `undos` | Strokes or parts removed. |
@@ -255,13 +292,20 @@ Each exercise type states which signals it produces (file 07).
 A handwritten answer says much more than right or wrong. The handwriting scorer's `detail`
 therefore has a fixed outline (exact fields in file 03):
 
-- **Per character:** the score, strokes expected and strokes written, the time from prompt
-  to first contact, and the total time.
+- **Per character:** the score, whether it passed, strokes expected and strokes written, the
+  time before its first contact, and the time from that contact to its last lift.
 - **Per part:** a score for each part of the character, keyed by the part's path in file 01.
   This is what lets one handwritten character credit or debit each of its parts separately,
   as attempt parts.
 - **Per stroke:** which reference stroke it matched, whether its order and direction were
   right, a shape score, and the pause before it.
+
+**Stroke order is part of being right.** A character whose finished shape is correct but
+whose strokes were written in the wrong order or direction is not a correct answer. The
+scorer reports order errors apart from shape errors, so that the correction can show the
+order instead of the shape. Every new character and part is introduced with its stroke
+order. File 03 sets how much tolerance there is; file 07 sets how order is introduced and
+corrected.
 
 ## 6. Attempt record
 
@@ -303,9 +347,13 @@ newer rules.
 
 Three companion records:
 
-- **Attempt parts.** `attempt_id`, `node_id`, `skill`, `score`. What the scorer reported
-  about nodes other than the target: each character when a word was handwritten, each part
-  of a character, each syllable of a spoken word.
+- **Attempt parts.** `attempt_id`, `node_id`, `skill`, `score`, `correct`, `whole`,
+  `signals`. What the scorer reported about nodes other than the target: each character when
+  a word was handwritten, each part of a character, each syllable of a spoken word. `whole`
+  is 1 when the learner produced that node in full as part of the answer, which is the case
+  for a character handwritten or assembled inside a word. Such a part carries its own
+  correctness and timing and counts as a direct answer for its node. Every other part has
+  `whole` 0 and gives indirect evidence only (section 5.5).
 - **Rescores.** `attempt_id`, `scorer`, `scorer_version`, `score`, `correct`, `detail`,
   `scored_at`. Appended when an old attempt is scored again. The original row stays as it
   was.
@@ -415,9 +463,10 @@ Rules:
 - There is no erase-in-place. Starting over means archiving the profile and creating a new
   one. Delete is a separate action that needs explicit confirmation.
 - One profile is active at a time.
-- A profile's lasting record is its attempts, captures, calibrations, preferences and the
-  learner's own choices. Memory, fluency and confidence are derived from that record and can
-  be rebuilt by replaying it (file 02).
+- A profile's lasting record is its sessions and loops, attempts, captures, calibrations,
+  and events: the learner's own choices, preference changes included, and the program's
+  teaching acts. It is append-only. What has been met, and memory, fluency and confidence,
+  are derived from that record and can be rebuilt by replaying it (file 02).
 - Profiles are not merged. A duplicate and its original diverge from the moment of copying.
 - Profiles are a separation of learning state, not a security boundary. Anyone using the same
   system account can read every profile.
@@ -473,7 +522,9 @@ These bind every screen (files 07 and 08).
   terms.
 - **No English for everyday vocabulary.** Meaning is carried by pictures, sound and
   structure. Memory aids are pictures and structure only. Where a part carries no real
-  meaning the program says so with a "shape only" mark; it does not invent a story.
+  meaning the program says so with a "shape only" mark; it does not invent a story. The
+  content review tools are not lessons: the picture review names each concept in English
+  for the person curating, and shows no Mandarin beside it (file 01).
 - **Nothing gamified.** No timers, streaks, points or numeric grades are shown.
 - **Confidence is a colour.** One continuous scale from red to green that also runs from dark
   to light, so it stays readable with red-green colour-vision deficiency. After an answer
@@ -515,8 +566,9 @@ In 你好 two third tones meet, so the first syllable is spoken with a second to
 ID keeps the dictionary reading; its `said_with` edge points at the sound actually said.
 
 A learner hears a clip of 你好 and handwrites both characters. That is one question about
-`word:你好:ni3hao3` for the skill `write`, with one stroke trace per try, and attempt parts
-crediting `write` on `char:你`, `char:好` and each of their parts.
+`word:你好:ni3hao3` for the skill `write`, with one stroke trace per try. Its attempt parts
+are `write` on `char:你` and `char:好`, marked `whole` and so direct answers in their own
+right, and `write` on each of their parts.
 
 ## 14. Change log
 
@@ -545,9 +597,21 @@ crediting `write` on `char:你`, `char:好` and each of their parts.
     the learner model's interpretation and not part of the record.
   - Removed strokes are kept in the stroke trace.
   - Rules version added. Interface principles added as section 12.
-- After two outside reviews of files 00 to 02, first part (the evidence and status terms
-  follow once the open questions are answered):
+- After two outside reviews of files 00 to 02 and a fifth round of questions:
   - "What a node needs" defined as one relation over five edges, `form_of` included, used by
     every walk of the structure.
   - `said_with` points at the sound actually said.
   - The content version is a hash of what was built, not of the inputs.
+  - Terms added: session, met, proved, firm, item, shape only. Known no longer counts days:
+    it needs a proving run across two sessions and is kept once earned. Unsettled and
+    frontier redefined.
+  - Grammar words track form on the word and understanding on the pattern. Shape-only
+    pieces are never asked on their own.
+  - Section 5.5 rewritten: a character produced in full inside a word is direct evidence;
+    part scores move parts whether or not the whole passed; a phrase counts as a whole of
+    its words; position and closeness of meaning carry no evidence.
+  - Stroke order is part of a correct handwritten answer.
+  - Signals `prompt_ms` and `active_ms` added. Attempt parts gained `correct`, `whole` and
+    `signals`.
+  - The lasting record is append-only and includes sessions, loops and events.
+  - The picture review may name a concept in English; lessons still never do.
