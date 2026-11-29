@@ -103,7 +103,7 @@ Rebuilt from the lasting record by replay (section 4.15). Safe to delete.
 | `fluency` | `node_id`, `skill` | The item's pace record, `last_at`, count of observations, count of fluent ones. |
 | `indirect` | `node_id`, `skill` | Accumulated indirect credit from −1 to 1, `updated_at`. |
 | `mixup` | `node_a`, `node_b`, `skill` | Count and last time the learner gave one for the other. |
-| `baseline` | `skill` | The learner's fluent thinking time and fluent working rate, and how many answers they rest on. |
+| `baseline` | `skill`, `device` | The learner's fluent thinking time and fluent working rate, and how many answers they rest on. For `write` and `assemble`, one per kind of input device. |
 | `allowance` | `kind` | Current allowance for shapes, sounds and meanings, and the smoothed recall behind each. |
 | `edge` | `family`, `scope` | Where the edge search stands: furthest pass, nearest failure, checks used (4.11). |
 | `prior` | `family`, `scope` | Running estimate of how likely an unmet item is to be known already. |
@@ -216,7 +216,9 @@ Struggle is measured on correct answers only, from the passive signals:
 - **Pace ratio**: the time taken divided by the time expected at the learner's own fluent
   pace for that skill (4.6). Hesitation of any kind lengthens it.
 - **Marks**: changes of mind, undone strokes or parts, replays, and restarts (a restart
-  counts double). Pauses are not marks. They are already in the time.
+  counts double). Pauses are not marks. They are already in the time. For handwriting, a
+  character that passes with a grade below `neat_mark` counts one mark: acceptable but
+  rough is not clean.
 
 | Grade | Rule |
 |---|---|
@@ -224,11 +226,15 @@ Struggle is measured on correct answers only, from the passive signals:
 | `good` | Pace ratio at most `good_pace` and at most `good_marks` marks. |
 | `hard` | Any other correct answer. Slow and correct lands here. |
 
-Two limits:
+Limits and exceptions:
 
 - In the loop that introduces an item, a first try is graded at most `good`. An answer given
   moments after seeing the item is partly echo.
 - Signals never turn a correct answer into `again`, and never rescue a wrong one.
+- An interrupted answer (file 00 section 5.6) keeps its correctness and loses its timing. If
+  correct it is graded `good` and gives no fluency observation.
+- An attempt with the context `practice`, such as a traced or guided character, is stored
+  and never interpreted.
 
 ### 4.3 Memory engine
 
@@ -364,7 +370,9 @@ end of the previous character, working time from its first contact to its last l
   fluent working rate. Each is the fast end of their own recent performance: the
   `fluent_percentile` point over their last `fluent_window` correct first tries on items
   that were already proved. Until there are `fluent_min` such answers, the built-in
-  `start_pace` for the skill is used and blended out as answers arrive.
+  `start_pace` for the skill is used and blended out as answers arrive. For handwriting and
+  assembly it is kept separately for each kind of input device, since a mouse and a
+  trackpad are not equally fast.
 - **Expected time** for an answer is the fluent thinking time plus the fluent working rate
   times the answer's units of work.
 - **Pace ratio** is the time taken divided by the expected time.
@@ -409,7 +417,7 @@ A part score is turned into a signed strength, `2 × score − 1`.
 | Any whole, with no part scores | Parts that have only inferred standing | Wrong | −0.15 |
 | A character or part, `write` | Every character and word that needs it, `write` | Wrong | −0.3, reduced by `indirect_hop` for each further step up |
 | A sound, `listen` or `speak` | Each word said with it, same skill | Wrong | −0.2 |
-| A word or character, `write` | The same word, `read` | Correct | 0.3 |
+| A word or character, `write` | The same word, `read` | Correct, or wrong only in stroke order, direction or count: the shape was still recalled | 0.3 |
 | A word, `speak` | The same word, `listen` | Correct | 0.2 |
 
 A character written inside a word is not in this table. It is a direct answer (4.2).
@@ -760,6 +768,7 @@ applies the current value of each to the whole record.
 | `firm_floor` | 0.7 | 4.4 |
 | `inferred_min` | 0.3 | 4.4, 4.7 |
 | `easy_pace`, `good_pace`, `good_marks` | 1.2, 2.5, 2 | 4.2 |
+| `neat_mark` | 0.8 | 4.2 |
 | `mark_penalty` | 0.25 | 4.6 |
 | `fluency_smoothing` | 0.4 | 4.6 |
 | `fluent_percentile`, `fluent_window`, `fluent_min` | 20, 200, 30 | 4.6 |
@@ -947,10 +956,10 @@ Exact function names in these crates are confirmed when the project is scaffolde
 
 ## 9. Carried forward
 
-- **File 03**: how strictly stroke order and direction count toward a correct answer, and
-  how an order error is reported apart from a shape error; per-character thinking and
-  working time for characters written inside a word; precise definitions of undone stroke
-  and restart; per-part scores in the outline of file 00 section 5.7.
+- **File 03**, now written, settles: how strictly stroke order and direction count and how
+  an order error is reported apart from a shape error; the thinking and working time of
+  each character written inside a word; the definitions of pause, undone stroke, restart
+  and interruption; per-part scores; and the handwriting grade.
 - **File 05**: clips for sounds and for phrases, as well as words.
 - **File 06**: per-syllable scores for spoken words, and which of two sounds was produced
   when the wrong one was, so that tone and consonant mix-ups can be recorded.
@@ -1013,3 +1022,11 @@ Exact function names in these crates are confirmed when the project is scaffolde
   added. The list of graph calls is complete.
 - "Region" is a tier or a domain. "Pattern group" is the syllabus's own category.
 - Simulated learners start with an empty record.
+
+**Revision 3**, small changes after file 03.
+
+- The fluent pace for handwriting and assembly is kept per kind of input device.
+- An interrupted answer keeps its correctness and gives no fluency observation.
+- A handwritten character that passes with a low grade counts one mark (`neat_mark`).
+- A handwritten answer wrong only in order, direction or count still credits reading.
+- Attempts with the context `practice` are stored and never interpreted.
