@@ -25,6 +25,7 @@ Decisions taken for this module:
 - The schema of `content.db` and the layout of `content/media/`.
 - The registries that hold stable IDs, and the curation files that hold hand decisions.
 - Sound nodes, grammar pattern nodes, and the phrases that exercise them.
+- How each word and phrase is actually said once tone changes are applied.
 - The automatic resolvers for meanings, formations and phrases, and the review tools.
 - The Rust `graph` crate: the only code in the app that reads `content.db`.
 
@@ -103,16 +104,18 @@ reads these files and `build` never writes them.
 | `registry/components.tsv` | `code`, `description`, `status` | Codes for parts Unicode does not encode. Same rules. |
 | `registry/patterns.tsv` | `code`, `syllabus_number`, `status` | Codes for grammar patterns. Same rules. |
 | `registry/phrases.tsv` | `code`, `source`, `text`, `status` | Codes for phrases. Same rules. |
-| `curation/words.tsv` | `written`, `reading`, `gloss_en`, `origin`, `basis` | Words the dictionary lacks, and building-block words deliberately added. |
+| `curation/words.tsv` | `written`, `reading`, `gloss_en`, `bound`, `origin`, `basis` | Words the dictionary lacks, and building-block words deliberately added. |
 | `curation/readings.tsv` | `written`, `reading`, `basis` | Which dictionary reading a syllabus word uses when matching fails. |
-| `curation/components.tsv` | `piece`, `action`, `form_of`, `hint`, `writable`, `basis` | Parts forced in or out, characters forced whole or split, the character a part is a reduced form of, the concept a part hints at. |
+| `curation/tone_changes.tsv` | `item`, `spoken_reading`, `basis`, `verified_by` | Words and phrases whose spoken tones the rules of section 4.8 get wrong. A Mandarin speaker's corrections. |
+| `curation/components.tsv` | `piece`, `action`, `split`, `form_of`, `hint`, `writable`, `basis` | Parts forced in or out, characters forced whole or split (a forced split names its parts and the strokes of each), the character a part is a reduced form of, the concept a part hints at. |
 | `curation/formation.tsv` | `char`, `formation`, `roles`, `basis`, `verified_by` | Verified formation type and the role of each part. |
 | `curation/senses.tsv` | `word`, `concept`, `rank`, `basis`, `verified_by` | Which concepts each word means, in order. |
 | `curation/phrases.tsv` | `phrase`, `decision`, `basis`, `verified_by` | Phrases accepted or rejected, and why. |
 | `curation/pictures.tsv` | `concept`, `decision`, `source`, `source_ref`, `rank` | `approve`, `reject`, or `unpicturable` (source columns empty). |
 | `curation/hierarchy_stop.tsv` | `anchor` | Over-general ancestors to leave out of the hierarchy. |
 | `curation/generated/` | image files plus `index.tsv` (`file`, `model`, `model_version`, `prompt`, `seed`, `settings`) | Generated images, kept because they cannot be fetched again. |
-| `config.toml` | | Named parameters, such as `near_k` and `near_floor`. |
+| `config.toml` | | Named parameters, such as `near_k`, `near_floor` and `lookalike_max`. |
+| `phonology.toml` | | How a syllable is split, and which opening consonants and endings are easily confused (section 4.8). |
 
 All paths are under `pipeline/`. Rows transcribed from a share-alike source go in
 `curation/sharealike/` with its own licence note, so the MIT-licensed part of the repo stays
@@ -201,8 +204,8 @@ handwriting analysis.
 | `node_id` | text, key | |
 | `written` | text | Simplified form. |
 | `reading` | text | Dictionary reading with spaces: `ni3 hao3`. |
-| `spoken_reading` | text or null | Reading after tone changes. Filled by the step defined in file 05. |
-| `bound` | integer | 1 if not normally said on its own. |
+| `spoken_reading` | text | Reading as actually said, after tone changes (section 4.8). Equal to `reading` when none applies. |
+| `bound` | integer | 1 if not normally said on its own. 0 for every syllabus word, since the syllabus lists it as a word; for a word added through `words.tsv`, that line's `bound` value. |
 | `hsk_level` | integer or null | |
 | `zipf` | real or null | Frequency on the Zipf scale, from `wordfreq`. |
 | `gloss_en` | text | Internal English gloss. |
@@ -231,13 +234,17 @@ last three are the syllabus's own Mandarin headings and statement of the pattern
 | `hsk_level` | integer or null | |
 | `source_ref` | text | The source's own identifier for it. |
 | `licence`, `attribution` | text | |
-| `ready` | integer | 1 when every word in it is ready and it has a clip. |
+| `ready` | integer | 1 exactly when the phrase has no row in `gap` (section 4.7). |
 
 **`phrase_item`**: `phrase_id`, `ord`, `node_id`, `is_pattern_word`. The words of the phrase
 in order, with the pattern's own word marked.
 
 **`contrast`**: `phrase_a`, `phrase_b`, `node_id`. Two phrases that differ only by the named
 word, for teaching a grammar word by contrast.
+
+**`lookalike`**: `char_a`, `char_b`, `basis` (`parts` or `strokes`), `score`. Pairs of
+characters easily taken for one another (section 4.3). Computed, never curated. A pair is
+stored once, with the smaller ID in `char_a`.
 
 **`edge`** †
 
@@ -249,7 +256,7 @@ word, for teaching a grammar word by contrast.
 | `path` | text or null | `built_from` only. Position in the structure tree: `0`, `1`, `1.0`. |
 | `role` | text or null | `built_from`: `meaning`, `sound`, `picture`, `shape`, `unknown`. `means`: `sense` or `hint`. |
 | `sound_match` | text or null | For a `sound` part: `exact`, `syllable`, `rhyme`, `initial`, `none` (section 4.3). |
-| `spoken_as` | text or null | `said_with` only. The sound actually said when a tone change applies. |
+| `cited_as` | text or null | `said_with` only. The dictionary syllable, where a tone change makes the sound actually said differ from it. |
 | `weight` | real or null | `near` only: closeness from 0 to 1. |
 | `checked` | integer | 1 when verified by a person. |
 
@@ -275,12 +282,12 @@ smaller ID in `from_id`.
 
 **`layout`**: `node_id`, `x`, `y`. Reserved for file 08.
 
-**`gap`**: why a node is not ready.
+**`gap`**: why a node or phrase is not ready.
 
 | Column | Type | Meaning |
 |---|---|---|
-| `node_id` | text | The node that is not ready. |
-| `need` | text | `strokes`, `parts`, `concept`, `picture`, `pattern`, `phrases`, `clip`, or `blocked`. |
+| `owner_id` | text | The node or phrase that is not ready. |
+| `need` | text | `strokes`, `parts`, `concept`, `picture`, `pattern`, `phrases`, `clip`, `tones`, or `blocked`. |
 | `via` | text or null | For `blocked`: the node it is waiting on. |
 
 ## 3. Interfaces
@@ -317,21 +324,28 @@ defines.
 | `spelling(word)` / `words_using(char)` | Characters of a word; words written with a character. |
 | `meanings(word)` / `words_for(concept)` | Concepts in sense order; words that express a concept. |
 | `near(concept, k)` / `kinds(concept)` | Closest concepts with weights; broader concepts. |
-| `prerequisites(id)` | Every node reachable through `spelled_with` and `built_from`, ordered as below. |
-| `dependents(id)` | Every node that reaches this one the same way. |
+| `prerequisites(id)` | Every node this one needs (file 00 section 3), directly or through other nodes, ordered as below. |
+| `dependents(id)` | Every node that needs this one, directly or through other nodes. |
 | `strokes(id)` | Reference strokes in order. |
 | `assets(id, role)` | Approved media in rank order. |
-| `gaps(id)` | Why a node is not ready. |
-| `sounds(word)` / `words_said_with(sound)` | Sounds of a word in order, with any tone change; words that use a sound. |
-| `close_sounds(sound)` | Sounds one step away: same syllable with another tone, or the same rest-of-syllable and tone with an easily confused opening consonant. Computed, not stored. |
+| `gaps(id)` | Why a node or phrase is not ready. |
+| `sounds(word)` / `words_said_with(sound)` | Sounds of a word in order, as actually said, each with its dictionary syllable where a tone change applies; words said with a sound. |
+| `close_sounds(sound)` | Sounds one step away: the same syllable with another tone; the same rest of syllable and tone with an easily confused opening consonant; or the same opening consonant and tone with an easily confused ending. Computed, not stored. |
+| `lookalikes(char)` | Characters easily taken for this one, closest first (section 4.3). |
 | `phrases_for(node)` | Ready phrases that contain a word or show a pattern. |
 | `phrase(id)` | A phrase with its words in order. |
 | `contrasts(word)` | Phrase pairs that differ only by that word. |
 | `tier_nodes(n)` | All nodes in a tier. |
 
-**Order of `prerequisites`.** A node always comes after everything it is built from. Among
-nodes with no such relation, the one with the shorter longest chain beneath it comes first,
-then the one with fewer strokes, then the smaller ID. This is a total order.
+**One relation for every walk.** `prerequisites` and `dependents` follow exactly the five
+edges that file 00 section 3 names as what a node needs: `built_from`, `spelled_with`,
+`said_with`, `uses` and `form_of`. No module walks the structure any other way, so a route,
+a count of what something unlocks and a list of prerequisites always agree.
+
+**Order of `prerequisites`.** A node always comes after everything it needs. Among nodes
+with no such relation, the one with the shorter longest chain beneath it comes first, then
+the one with fewer strokes (a node without strokes counts as having none), then the smaller
+ID. This is a total order. The relation has no cycles; `build` stops if it finds one.
 
 Links are loaded into memory when the graph opens; row details are read on demand.
 
@@ -355,7 +369,8 @@ fetch → parse → select → link → curate → assets → emit → check
 - **parse**: each source into its own staging tables in `data/work/stage.db`, unchanged in
   meaning, normalised in form (NFC, readings in the notation of file 00).
 - **select**: tier membership (4.2).
-- **link**: nodes and edges (4.3 to 4.5).
+- **link**: nodes and edges (4.3 to 4.5), and how each word and phrase is actually said
+  (4.8).
 - **curate**: applies the curation files; whatever still needs a decision becomes a gap.
 - **assets**: collects approved pictures, then runs the hooks.
 - **emit**: writes `content.db` and media.
@@ -363,12 +378,19 @@ fetch → parse → select → link → curate → assets → emit → check
 
 Each stage reads only the output of earlier stages and can be rerun alone.
 
-**Same inputs, same build.** `content_version` is the first 12 hex digits of a hash over the
-lock file, the registries, the curation files, `config.toml` and the pipeline's version. The
-build also computes a **content digest**: a hash over every table written out in a fixed
-order (tables by name, rows by key, one fixed text form per value) plus the sorted list of
-media hashes. The digest is stored in `build.json`. Two builds are the same when their
-digests match; the database file's raw bytes are not compared.
+**What a version names.** The build computes a **content digest**: a hash over every table
+written out in a fixed order (tables by name, rows by key, one fixed text form per value,
+leaving out the `meta` row that holds the version itself) plus the sorted list of media
+hashes. `content_version` is the first 12 hex digits of that digest. It names what was
+built, not what it was built from: two builds with the same version have the same tables and
+the same media, and replacing a single clip or picture changes it. The database file's raw
+bytes are not compared.
+
+**Same inputs, same build.** `build.json` also records an **inputs hash** over the lock
+file, the registries, the curation files, `config.toml`, `phonology.toml` and the pipeline's
+version. The stages this file owns are deterministic. A hook whose output cannot be
+reproduced exactly, such as speech generation, keeps what it made and reuses it on the next
+build, as generated pictures are kept. The same inputs hash then gives the same version.
 
 ### 4.2 Choosing tier 1
 
@@ -390,7 +412,7 @@ digests match; the database file's raw bytes are not compared.
    borrow it.
 5. **Concepts.** The meanings of built words (`meaning`), the hints of parts (`hint`), and
    the ancestors kept by 4.5 (`hierarchy`).
-6. **Sounds.** Every syllable, with its tone, that a built word is said with (4.8).
+6. **Sounds.** Every syllable, with its tone, that a built word is actually said with (4.8).
 7. **Patterns.** The 148 grammar points of levels 1 and 2 (4.9).
 8. **Phrases.** The example lines of those grammar points that are made up entirely of built
    words (4.9).
@@ -404,12 +426,16 @@ A structure description is a tree: `⿰女子` has two branches; others nest. De
 decided by structure and by curation. The formation field plays no part in it, because that
 field is unaudited.
 
-**A character is not split** when any of these holds:
+**Curation is read first.** A `whole` line in `components.tsv` keeps a character unsplit
+whatever its description says. A `split` line splits it whatever the rules below say. The
+line names the parts and the strokes that belong to each, so it also works for a character
+the stroke source describes as overlaid or does not describe at all.
+
+**Without a curation line, a character is not split** when either of these holds:
 
 - It has no structure description, or the description is a single piece.
 - Its outermost arrangement is overlaid (`⿻`), where the pieces cross and cannot be written
   or placed as separate chunks. This covers 子 (`⿻了一`) and 小 (`⿻亅八`).
-- `components.tsv` marks it `whole`.
 
 **Splitting a syllabus character.** Walk the tree from the top. For each branch:
 
@@ -432,7 +458,8 @@ obscure characters. The result does not depend on the order characters are proce
 source gives, per stroke, a path into the same tree; a stroke's `part_path` is the longest
 leading portion of that path that equals one of the character's edge paths, or null.
 `fully_parted` is 1 when no stroke is null. A character with loose strokes is taught and
-handwritten normally; it is only left out of assembly exercises (file 04).
+handwritten normally; it is only left out of assembly exercises (file 04). For a character
+split by a curation line, the paths and the stroke assignment come from the line itself.
 
 **Part IDs.** Some parts have two codepoints for the same shape: one in the radical blocks
 (U+2E80 to U+2FDF) and one among the ordinary ideographs. The ordinary one is the ID, using
@@ -479,6 +506,17 @@ direction (order of `median` points), stroke length, and the part each stroke be
 Part membership is what lets one handwritten character produce separate evidence about each
 of its parts (file 00, section 5.1). A basic stroke type per stroke (horizontal, hook, dot)
 is not in the sources; if file 03 needs it, it is added there as a computed column.
+
+**Lookalikes.** Two kinds of pair go into `lookalike`, both computed:
+
+- `parts`: two characters with the same arrangement that differ in exactly one part (他 and
+  她; 请 and 清). The score is the share of strokes they have in common.
+- `strokes`: two characters with the same number of strokes whose centre lines, compared
+  stroke by stroke in writing order after resampling, lie within `lookalike_max` of each
+  other on average (土 and 士; 己 and 已). The score falls as the distance grows.
+
+Lookalikes are for contrasts and wrong-answer choices. They carry no evidence about what a
+learner knows.
 
 ### 4.4 Words
 
@@ -546,7 +584,8 @@ their meaning is carried by patterns and contrasts (4.9).
 ### 4.7 Ready
 
 Readiness applies to `char`, `comp`, `word`, `sound`, `pattern`, and picturable concepts with
-origin `meaning`. For everything else `ready` is null. Phrases carry their own `ready` flag.
+origin `meaning`. For everything else `ready` is null. Phrases are not nodes, but they follow
+the same rule through their own `ready` column and their own rows in `gap`.
 
 **Own gaps**
 
@@ -558,9 +597,12 @@ origin `meaning`. For everything else `ready` is null. Phrases carry their own `
 | `word` | `concept` | No meaning has been accepted, by agreement of sources or by a Mandarin speaker. |
 | `word` | `pattern` | Its meaning is unpicturable and no pattern uses it and no contrast contains it. |
 | `word` | `clip` | It has no approved clip. |
+| `word` | `tones` | The tone-change rules and their cross-check disagree on how it is said, and no curation line settles it (section 4.8). |
 | `sound` | `clip` | It has no approved clip of the syllable said alone. |
 | `concept` | `picture` | It is picturable and has no approved picture. |
 | `pattern` | `phrases` | It has fewer than three ready phrases. |
+| phrase | `clip` | It has no approved clip. |
+| phrase | `tones` | As for a word. |
 
 Loose strokes are not a gap.
 
@@ -574,13 +616,14 @@ Loose strokes are not a gap.
 
 A part's hint concept never blocks anything.
 
-**Rule.** `ready = 1` exactly when the node has no row in `gap`. Because blockage is written
-as a row, the gap list alone explains every node that is not ready.
+**Rule.** `ready = 1` exactly when the node or phrase has no row in `gap`. Because blockage
+is written as a row, the gap list alone explains everything that is not ready.
 
-**At run time.** When the graph opens it checks that each asset file exists. A node that has
-lost its only picture or only clip gets the matching gap in memory, and the inheritance rule
-above is applied again in memory. `node(id).ready` and `gaps(id)` report that result. The
-stored flags are not rewritten.
+**At run time.** When the graph opens it checks that each asset file exists. A node or
+phrase that has lost its only picture or only clip gets the matching gap in memory.
+Inheritance is then applied again in memory, and each pattern's ready phrases are counted
+again, so a pattern can lose readiness for the run. `node(id).ready`, `gaps(id)`,
+`phrases_for` and `phrase` all report that result. The stored flags are not rewritten.
 
 **Which skills apply.** Readiness says a node can be taught at all. These facts say which of
 the skills in file 00 apply to it:
@@ -591,19 +634,65 @@ the skills in file 00 apply to it:
 | `assemble` on a character | `fully_parted = 1` and it has at least two parts. |
 | `read` on a character or part | It has its own hint and no one-character word is built for it. |
 
-### 4.8 Sounds
+### 4.8 Sounds and tone changes
 
-One `sound` node for every syllable-with-tone that appears in the reading of a built word,
-and for any further one that appears only in a `spoken_reading`.
+**Tone changes have one owner.** The `link` stage works out how each built word and each
+accepted phrase is actually said, with one function, and writes the result everywhere it is
+needed in the same step: `spoken_reading` on the word or phrase, the target of each
+`said_with` edge, and `cited_as` on an edge whose syllable changed. These cannot disagree,
+and no later stage or hook writes any of them. Files 05 and 06 only read them.
 
-- Each is split into opening consonant, rest of syllable and tone, using the fixed inventory
-  of Mandarin syllables.
-- Each built word gets `said_with` edges in order. Where a tone change applies, `spoken_as`
-  names the sound actually said: in 你好 the first edge points at `sound:ni3` and is spoken
-  as `sound:ni2`.
-- Each sound needs a clip of the syllable said alone (file 05).
-- Which sounds are close to which is computed from the three fields, using a fixed list of
-  easily confused opening consonants. Nothing is curated.
+The function applies, in this order:
+
+1. The dictionary's own neutral tones, which are already part of `reading`.
+2. A third tone directly before another third tone is said as a second tone. In a run of
+   three or more, the rule is applied inside each word first and then between words, from
+   the left.
+3. 不 before a fourth tone is said with a second tone. 一 before a fourth tone is said with
+   a second tone and before any other tone with a fourth; it keeps its first tone when it
+   ends a word or is read out as a number.
+4. Lines in `curation/tone_changes.tsv`, which replace the result for a named word or
+   phrase.
+
+**Cross-check.** The rule for 一 cannot be applied by pattern alone (in 一月 it is read out
+as a number). So the result is compared with an independent tone-change tool. Where the two
+agree, the result stands. Where they differ, the word or phrase gets a `tones` gap until a
+line in `tone_changes.tsv` settles it. This is the same rule as for meanings: accepted
+automatically only where independent sources agree.
+
+Which other sayings a scorer should also accept, where speakers vary, is for file 06.
+
+**Sound nodes.** One `sound` node for every syllable-with-tone that a built word is actually
+said with. In 你好 two third tones meet, so the word's first `said_with` edge points at
+`sound:ni2` and records `ni3` in `cited_as`. `sound:ni3` exists only if some built word is
+said with it, as 你 on its own is. A change that arises only between the words of a phrase
+is recorded in the phrase's `spoken_reading` and creates no node.
+
+Each sound needs a clip of the syllable said alone (file 05).
+
+**Splitting a syllable.** `pipeline/phonology.toml`, kept in git, holds the rules:
+
+- **Opening consonants.** `zh`, `ch` and `sh` are tried first, then
+  `b p m f d t n l g k h j q x r z c s`. A syllable that starts with none of them, which
+  includes every syllable spelled with `y` or `w`, has no opening consonant.
+- **Rest of syllable.** Stored in one normalised spelling, so that the same sound is always
+  written the same way. Spellings with `y` and `w` are rewritten to their `i`, `u` and `v`
+  forms (`ye` to `ie`, `wo` to `uo`, `yue` to `ve`). `u` after `j`, `q` or `x` is `v`. The
+  vowel of `zhi chi shi ri zi ci si` is kept apart from the `i` of `ji qi xi`. The shortened
+  spellings `iu`, `ui` and `un` are written out in full. The complete table of rewrites is
+  in the file.
+- A reading that does not split under these rules stops the build.
+
+**Close sounds** are computed from the three fields and two lists in the same file. Nothing
+is curated per sound. Starting lists, to be revised by the research for file 06:
+
+- Easily confused opening consonants: `b`/`p`, `d`/`t`, `g`/`k`, `j`/`q`, `zh`/`ch`,
+  `z`/`c` (with and without a puff of air); `zh`/`z`, `ch`/`c`, `sh`/`s` (tongue curled or
+  flat); `n`/`l`, `l`/`r`, `f`/`h`.
+- Easily confused endings: `an`/`ang`, `en`/`eng`, `in`/`ing`.
+
+Pairs that never occur before the same rest of syllable, such as `zh` and `j`, need a
+different comparison and are left to file 06.
 
 Sounds give the learner model a way to know which sounds have been met, and to notice that a
 learner confuses two tones or two consonants across many words.
@@ -661,8 +750,10 @@ phrase's words, leaving a marked gap where a grammar word stands.
   own word if the syllabus lists one, otherwise through a hint line in `components.tsv`.
   `resolve senses` accepts "good" for `word:好:hao3` if two sources agree, for example the
   wordnet and a pictogram keyed to 好, and adds its code to the registry.
-- **Sounds.** `sound:ni3` and `sound:hao3` are built. `word:你好:ni3hao3` is said with both,
-  the first spoken as `sound:ni2`.
+- **Sounds.** `word:好:hao3` is said with `sound:hao3`. `word:你好:ni3hao3` is said with
+  `sound:ni2` and `sound:hao3`: two third tones meet, so the first is said as a second tone,
+  and that edge records `ni3` as its dictionary syllable. `sound:ni3` is built as well,
+  because 你 on its own is a syllabus word said with it.
 - **Pattern and phrase.** The grammar point for questions with 吗 becomes a pattern that
   `uses` `word:吗:ma5`. Its example 你好吗 splits one way only, into 你好 and 吗, and is
   accepted. With 你好 it forms a contrast on 吗.
@@ -672,8 +763,10 @@ phrase's words, leaving a marked gap where a grammar word stands.
 - **Ready.** `char:好` is ready once 女 and 子 are.
   `word:你好:ni3hao3` has a `clip` gap until file 05's step has produced its audio, and a
   `blocked` row for any of its characters still waiting.
-- **Read side.** `prerequisites(word:你好:ni3hao3)` contains 你, 好, 亻, 尔, 女 and 子, each
-  after everything it is built from, with no one-stroke node and no word in the list.
+- **Read side.** `prerequisites(word:你好:ni3hao3)` contains the characters 你, 好, 尔, 女, 子
+  and 人, the part 亻, and the sounds `sound:ni2` and `sound:hao3`. 人 is there because 亻
+  is a form of it. Each comes after everything it needs, with no one-stroke node and no word
+  in the list.
 - **Writing evidence.** When the learner handwrites 好, the stroke-to-part mapping lets the
   scorer report one score for the 女 strokes and one for the 子 strokes, which the learner
   model can credit to `char:女` and `char:子`.
@@ -709,7 +802,10 @@ the project is scaffolded; neither changes this design.
 | A grammar word has no pattern and no contrast | `pattern` gap on the word. |
 | Two different media files share the first 16 hex digits of their hash | `build` stops. |
 | The app finds no `content.db`, or one with an unknown schema version | A full-screen message says content must be rebuilt and gives the command. No lesson starts. |
-| A media file named in `asset` is missing | The node gets a gap for this run and so do the nodes waiting on it; the miss is logged. |
+| A media file named in `asset` is missing | The node or phrase gets a gap for this run, and so does whatever waits on it, including a pattern left with too few ready phrases. The miss is logged. |
+| The tone-change rules and the cross-check disagree | `tones` gap on the word or phrase until a line in `tone_changes.tsv` settles it. |
+| A curation line forces a split and names strokes the character does not have | `build` stops and names the line. |
+| The needs relation contains a cycle | `build` stops and prints the cycle. |
 | A profile refers to a node that the content no longer has | History is kept; the node is hidden from study and from the map. |
 
 ## 7. Untested assumptions
@@ -735,6 +831,9 @@ the project is scaffolded; neither changes this design.
 | Contrast pairs exist for the common grammar words | Count per word, in the report | Teach from the pattern's phrases alone |
 | A segmentation tool with builds for this machine is available offline | Scaffold | Rely on conditions 1 and 2 only |
 | Ancient character forms for picture-like characters are openly available | Not yet researched | The picture-to-character morph in file 07 uses the modern strokes only |
+| Three rules and an exceptions file give the spoken tones of tier-1 words and phrases | Share of items where the rules and the cross-check agree, in the report | More lines in `tone_changes.tsv`, from a Mandarin speaker |
+| An independent tone-change tool is available offline for the cross-check | Scaffold | The rules stand alone, and every item they change is listed for a Mandarin speaker |
+| Part differences and stroke distance pick out the characters a learner really confuses | Read the 50 closest pairs; later, compare with learners' own mix-ups | Tune `lookalike_max`, or drop the `strokes` basis |
 
 ## 8. Build steps and acceptance checks
 
@@ -770,17 +869,30 @@ the project is scaffolded; neither changes this design.
    has more than `near_k`. Concepts with none are listed. Every `hierarchy` concept has no
    asset and null `ready`.
 9. **Readiness, emit and check.**
-   - `ready = 1` exactly when a node has no `gap` row, for every kind readiness applies to.
+   - `ready = 1` exactly when a node or phrase has no `gap` row, for every kind readiness
+     applies to.
    - Every word that is not ready has a row saying why, its own or `blocked` with `via`.
    - Every ID is well-formed under file 00.
    - `meta.redistributable` is 0 unless `licences.toml` approves the exact source set.
-   - Two builds from the same inputs have the same `content_version` and content digest.
-10. **Rust read side.** For every node in tier 1, `prerequisites` returns exactly the nodes
-    reachable through `spelled_with` and `built_from`, each after its own prerequisites, in
-    the order defined in 3.2. For 你好 the result includes 你, 好, 亻, 尔, 女 and 子.
+   - Two builds from the same inputs, reusing the same kept clips and generated pictures,
+     have the same `content_version`. Replacing one clip changes it.
+10. **Rust read side.**
+    - For every node in tier 1, `prerequisites` returns exactly the nodes it needs under
+      file 00 section 3, through all five edges, each after its own prerequisites, in the
+      order defined in 3.2.
+    - For 你好 the result includes 你, 好, 亻, 尔, 女, 子, 人, `sound:ni2` and `sound:hao3`.
+    - `dependents(char:人)` includes `comp:亻` and every character built from it.
+    - The relation has no cycle.
+    - Removing a phrase's clip file makes `phrases_for` stop returning it and lowers its
+      pattern's count of ready phrases for that run.
 11. **Sounds, patterns and phrases.**
-    - Every syllable of every built word has a `sound` node and a `said_with` edge. 你好
-      points at `sound:ni3` and `sound:hao3`, the first spoken as `sound:ni2`.
+    - Every syllable of every built word, as actually said, has a `sound` node and a
+      `said_with` edge. 你好 points at `sound:ni2` and `sound:hao3`, and the first edge
+      records `ni3`. On every word, `spoken_reading` equals the syllables its edges point at.
+    - Every word or phrase on which the tone-change rules and the cross-check differ has a
+      `tones` gap or a line in `tone_changes.tsv`.
+    - A `split` line for an overlaid character is applied. Every `lookalike` pair is two
+      built characters; 他 and 她 are a pair.
     - Every accepted phrase consists only of built words and has exactly one way of being
       split into them. 你好吗 is accepted and linked to its pattern.
     - Every `contrast` pair differs by exactly one word.
@@ -801,6 +913,10 @@ the project is scaffolded; neither changes this design.
   This program weights handwriting earlier than that; `hsk_write` is stored for reference,
   and files 02 and 07 decide the actual order.
 - Before any distribution, the licence mix in section 2 needs a proper review.
+- File 05 keeps the clips it generates and reuses them on a rebuild, so the content version
+  changes only when a clip really changes.
+- File 06 decides which other sayings of a tone change a scorer accepts, and revises the
+  lists of easily confused consonants and endings.
 
 ## 10. Change log
 
@@ -843,3 +959,22 @@ the project is scaffolded; neither changes this design.
   through patterns.
 - `asset.node_id` became `asset.owner_id`, since clips may belong to phrases.
 - The syllabus parsing rule for compound level labels and sense numbers added.
+
+**Revision 4**, corrections after two outside reviews of files 00 to 02. The pattern
+readiness bar and the picture review are still open questions and are unchanged here.
+
+- `prerequisites` and `dependents` follow all five edges that file 00 names as what a node
+  needs, including `said_with`, `uses` and `form_of`. Before, they followed two.
+- A `said_with` edge points at the sound actually said. `spoken_as` became `cited_as`, which
+  holds the dictionary syllable.
+- Tone changes are computed in one place, the `link` stage, for words and phrases, with
+  stated rules, an exceptions file and a cross-check. `spoken_reading` is no longer filled by
+  file 05. A `tones` gap added.
+- Phrases have rows in `gap` (`gap.node_id` became `owner_id`), and the run-time check for
+  missing media covers them and the patterns that count them.
+- A curation `split` line overrides the overlay rule.
+- `content_version` is the short form of the content digest, so it changes whenever a clip
+  or picture does. The hash of the inputs is recorded separately.
+- `word.bound` has a source. The syllable split and the lists of easily confused consonants
+  and endings are written out, in `phonology.toml`.
+- `lookalike` table and `lookalikes` call added.
