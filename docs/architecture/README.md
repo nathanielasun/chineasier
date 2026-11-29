@@ -320,9 +320,9 @@ Each architecture file names its fallback in case its test fails.
 
 | File | State |
 |---|---|
-| [00-contracts.md](00-contracts.md) | Revised after the file 02 design rounds, awaiting review |
-| [01-knowledge-graph.md](01-knowledge-graph.md) | Revision 3 (revision 2 approved), awaiting review |
-| [02-learner-model.md](02-learner-model.md) | Drafted, awaiting review |
+| [00-contracts.md](00-contracts.md) | Being corrected after two outside reviews; evidence and status terms wait on open questions |
+| [01-knowledge-graph.md](01-knowledge-graph.md) | Revision 4 (corrections after two outside reviews); pattern readiness and picture review still open |
+| [02-learner-model.md](02-learner-model.md) | First draft, reviewed; revision 2 waits on open questions |
 | 03-writing-pad.md | Not started |
 | 04-character-input.md | Not started |
 | 05-reference-audio.md | Not started |
