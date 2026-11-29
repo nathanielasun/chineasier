@@ -12,7 +12,7 @@ Decisions taken for this module:
 | First slice | The current HSK syllabus levels 1 and 2 (500 words, 371 characters) plus the simpler characters and parts those characters are built from. Called tier 1. |
 | Picture gaps | Emoji-style drawings, photos and locally generated images may all fill gaps. Every picture is reviewed before use. |
 | Writing as evidence | Stroke and writing analysis feeds confidence, so reference strokes carry what part-level and stroke-level analysis needs. |
-| Who curates | The curator is also the learner. They judge only what needs no Mandarin: whether a picture is clear and a clip is clean. Meanings, formations and phrases come from authoritative sources with automatic cross-checks, or wait for a Mandarin speaker. |
+| Who curates | The curator is also the learner. They judge what needs no Mandarin: whether a picture clearly shows its concept, with the concept named in English, and whether a clip is clean. Meanings, formations, hints and phrases come from authoritative sources with automatic cross-checks, or wait for a Mandarin speaker. English appears in review only, never in a lesson. |
 | Sounds | Each spoken syllable with its tone is a node, linked from the words said with it. |
 | Patterns and phrases | Grammar patterns are nodes. Phrases are practice material taken first from the syllabus's own examples. |
 
@@ -107,11 +107,12 @@ reads these files and `build` never writes them.
 | `curation/words.tsv` | `written`, `reading`, `gloss_en`, `bound`, `origin`, `basis` | Words the dictionary lacks, and building-block words deliberately added. |
 | `curation/readings.tsv` | `written`, `reading`, `basis` | Which dictionary reading a syllabus word uses when matching fails. |
 | `curation/tone_changes.tsv` | `item`, `spoken_reading`, `basis`, `verified_by` | Words and phrases whose spoken tones the rules of section 4.8 get wrong. A Mandarin speaker's corrections. |
-| `curation/components.tsv` | `piece`, `action`, `split`, `form_of`, `hint`, `writable`, `basis` | Parts forced in or out, characters forced whole or split (a forced split names its parts and the strokes of each), the character a part is a reduced form of, the concept a part hints at. |
+| `curation/components.tsv` | `piece`, `action`, `split`, `form_of`, `writable`, `basis` | Parts forced in or out, characters forced whole or split (a forced split names its parts and the strokes of each), the character a part is a reduced form of. |
+| `curation/hints.tsv` | `piece`, `concept`, `basis`, `verified_by` | The concept a character or part hints at inside other characters (section 4.5). |
 | `curation/formation.tsv` | `char`, `formation`, `roles`, `basis`, `verified_by` | Verified formation type and the role of each part. |
 | `curation/senses.tsv` | `word`, `concept`, `rank`, `basis`, `verified_by` | Which concepts each word means, in order. |
 | `curation/phrases.tsv` | `phrase`, `decision`, `basis`, `verified_by` | Phrases accepted or rejected, and why. |
-| `curation/pictures.tsv` | `concept`, `decision`, `source`, `source_ref`, `rank` | `approve`, `reject`, or `unpicturable` (source columns empty). |
+| `curation/pictures.tsv` | `concept`, `decision`, `source`, `source_ref`, `rank` | `approve`, `reject`, `unpicturable`, or `refer` for a concept English cannot name well enough to judge (source columns empty for the last two). |
 | `curation/hierarchy_stop.tsv` | `anchor` | Over-general ancestors to leave out of the hierarchy. |
 | `curation/generated/` | image files plus `index.tsv` (`file`, `model`, `model_version`, `prompt`, `seed`, `settings`) | Generated images, kept because they cannot be fetched again. |
 | `config.toml` | | Named parameters, such as `near_k`, `near_floor` and `lookalike_max`. |
@@ -122,13 +123,17 @@ All paths are under `pipeline/`. Rows transcribed from a share-alike source go i
 clean.
 
 **Who decides what.** The person curating is the person learning. They cannot yet judge
-Mandarin, and a review that shows them English glosses would undo what the lessons do.
+Mandarin. English is their own language, so review may use it: seeing the English name of a
+concept while approving its picture is review work, not learning. The picture page shows no
+Mandarin, so it never pairs a Mandarin word with an English one. English still never appears
+in a lesson.
 
 | Decision | Made by | `verified_by` |
 |---|---|---|
-| Is this picture clear? Is this clip clean? | The learner, on a page that shows no words and no glosses | Not recorded; the decision is the row |
-| What does this word mean? What formed this character? Is this phrase sound? | A resolver, accepting only where independent sources agree (sections 4.3, 4.5, 4.9) | `auto` |
-| The same, where sources do not agree | A Mandarin speaker, on a separate review page that does show English | Their name |
+| Does this picture clearly show this concept, named in English? Is this clip clean? | The learner | Not recorded; the decision is the row |
+| The same, for a concept English cannot name well enough to judge by | A Mandarin speaker, after the learner marks it `refer` | Their name |
+| What does this word mean? What formed this character? What does this part hint at? Is this phrase sound? | A resolver, accepting only where independent sources agree (sections 4.3, 4.5, 4.9) | `auto` |
+| The same, where sources do not agree | A Mandarin speaker, on a separate review page | Their name |
 | Anything unresolved | Nobody. The item has a gap and is not taught. | |
 
 A local language model may flag an automatically accepted row as suspect, which sends it
@@ -299,9 +304,10 @@ Run with `uv run pipeline <command>` from `pipeline/`.
 | Command | Does |
 |---|---|
 | `fetch` | Downloads anything in the lock file not yet archived; verifies checksums. |
-| `resolve senses` / `resolve formation` / `resolve phrases` | Automatic. Accepts what independent sources agree on, writes those rows to the curation files with `verified_by = auto`, and adds any registry codes they need. |
-| `review pictures` | The learner's page. Shows pictures only, with no words or glosses; saves which are clear. |
-| `review senses` / `review formation` / `review phrases` | For a Mandarin speaker only. Shows what the resolvers could not settle, with English. |
+| `resolve senses` / `resolve formation` / `resolve hints` / `resolve phrases` | Automatic. Accepts what independent sources agree on, writes those rows to the curation files with `verified_by = auto`, and adds any registry codes they need. |
+| `review pictures` | The learner's page. Shows the candidate pictures for one concept under its English name, with no Mandarin. Saves which are approved, rejected or referred. |
+| `review senses` / `review formation` / `review hints` / `review phrases` | For a Mandarin speaker only. Shows what the resolvers could not settle. |
+| `flags FILE` | Reads the marks a learner made in lessons on pictures or clips that seemed wrong (exported by file 02) and puts those items back on the review pages. |
 | `registry sync` | Adds codes for concepts the current inputs need and the registry lacks (hierarchy ancestors), in a fixed order. |
 | `build` | Runs every stage and writes `data/build/content.db`, `media/` and `build.json`. Reads the registry and curation files; never writes them. |
 | `report` | Prints counts, gaps, licences and disagreements between sources for the last build. |
@@ -320,7 +326,7 @@ defines.
 | `node(id)` | Kind, tier, origin, ready flag and the kind's own fields. |
 | `parts(id)` | A character's parts in order, each with path, role and sound match. |
 | `wholes(id)` | Characters that contain this character or part. |
-| `hint(id)` | The concept a part suggests: its own hint, or failing that the first meaning of its one-character word if one is built. |
+| `hint(id)` | The concept a character or part suggests: its own hint; failing that, the first meaning of its one-character word if one is built; for a reduced part, the hint of the character it is a form of. Nothing, for a shape-only piece. |
 | `spelling(word)` / `words_using(char)` | Characters of a word; words written with a character. |
 | `meanings(word)` / `words_for(concept)` | Concepts in sense order; words that express a concept. |
 | `near(concept, k)` / `kinds(concept)` | Closest concepts with weights; broader concepts. |
@@ -405,7 +411,7 @@ build, as generated pictures are kept. The same inputs hash then gives the same 
    characters. The two sets should be equal; any difference is reported.
 3. **Building blocks.** The parts of each syllabus character, found by the rule in 4.3, plus
    the character each reduced-form part is a form of (人 for 亻). Building blocks are form
-   only: they get strokes, and a meaning hint if curation gives one. They do not get a word,
+   only: they get strokes, and a meaning hint where the sources agree on one (4.5). They do not get a word,
    a clip or a picture of their own.
 4. **Deliberate additions.** A building-block word enters only through a line in
    `words.tsv`, for example a part whose sound is worth teaching because many characters
@@ -557,6 +563,22 @@ selection alone: only the reading the syllabus lists.
 Limit accepted for now: confidence is tracked per word, not per sense. A word's secondary
 meanings are linked in the graph but not separately tested.
 
+**Hints for characters and parts.** Before a piece is left as shape only, it is checked for
+a meaning worth teaching. This applies to every part, and to every character that has no
+one-character word in the build.
+
+- `resolve hints` looks in the sources that describe single characters: the stroke source's
+  own definition and formation notes, Unihan's definition, the dictionary's entry for the
+  character, and the wordnet.
+- It accepts a concept as the piece's hint when at least two of them agree on it, and writes
+  the row to `hints.tsv`.
+- A reduced part takes the hint of the character it is a form of.
+- A piece with no accepted hint is **shape only** (file 00 section 4). The lessons introduce
+  it inside the character that contains it and never ask it alone.
+
+The report lists every shape-only piece with the number of syllabus characters that contain
+it, most used first, so that a Mandarin speaker can look first at the ones that matter most.
+
 ### 4.6 Pictures
 
 For each concept with origin `meaning` or `hint` that is not marked unpicturable, candidates
@@ -569,11 +591,17 @@ are gathered in this order:
    style, when nothing above fits. The file and its model, prompt and seed are saved under
    `curation/generated/`.
 
-Candidates are tied to their concept by the sources' own identifiers, not by the reviewer.
-`review pictures` shows the candidates for one concept side by side with no word and no
-gloss. The learner judges only clarity: they approve up to three in rank order and reject
-the rest. Several pictures per concept are welcome for the same reason as several voices:
-the learner should attach the word to the idea, not to one drawing.
+Candidates are tied to their concept by the sources' own identifiers. `review pictures`
+shows the candidates for one concept side by side under the concept's English name, with no
+Mandarin. The learner judges two things: does the picture show that concept, and is it
+clear. They approve up to three in rank order and reject the rest, including any that shows
+something else. Where the English name is not enough to judge by, because the idea has no
+good English equivalent, they mark the concept `refer` and it waits for a Mandarin speaker.
+Several pictures per concept are welcome for the same reason as several voices: the learner
+should attach the word to the idea, not to one drawing.
+
+A picture that passes review and still seems wrong in a lesson can be marked there (file
+02). `flags` reads those marks and puts the concepts back on the review page.
 
 Approved files are copied into media under their hash. Vector files stay vector; others are
 converted to WebP with the longer side at most 1024 pixels.
@@ -595,12 +623,12 @@ the same rule through their own `ready` column and their own rows in `gap`.
 | `char` | `strokes` | It has no stroke data. |
 | `char` | `parts` | Two sources disagree about its structure and no curation line settles it. |
 | `word` | `concept` | No meaning has been accepted, by agreement of sources or by a Mandarin speaker. |
-| `word` | `pattern` | Its meaning is unpicturable and no pattern uses it and no contrast contains it. |
+| `word` | `pattern` | Its meaning is unpicturable and no pattern uses it. Understanding a grammar word is tracked on a pattern, so it needs one. |
 | `word` | `clip` | It has no approved clip. |
 | `word` | `tones` | The tone-change rules and their cross-check disagree on how it is said, and no curation line settles it (section 4.8). |
 | `sound` | `clip` | It has no approved clip of the syllable said alone. |
 | `concept` | `picture` | It is picturable and has no approved picture. |
-| `pattern` | `phrases` | It has fewer than three ready phrases. |
+| `pattern` | `phrases` | It has no ready phrase. |
 | phrase | `clip` | It has no approved clip. |
 | phrase | `tones` | As for a word. |
 
@@ -611,8 +639,8 @@ Loose strokes are not a gap.
 - A character waits on each of its parts.
 - A word waits on each of its characters, each of its sounds, and its primary concept if
   that concept is picturable.
-- A phrase waits on each of its words. A pattern waits on nothing but its phrase count, so a
-  grammar word and the pattern that teaches it never wait on each other.
+- A phrase waits on each of its words. A pattern waits on nothing but having a ready phrase,
+  so a grammar word and the pattern that teaches it never wait on each other.
 
 A part's hint concept never blocks anything.
 
@@ -633,6 +661,8 @@ the skills in file 00 apply to it:
 | `write` on a part | `comp.writable = 1`. Always for characters. |
 | `assemble` on a character | `fully_parted = 1` and it has at least two parts. |
 | `read` on a character or part | It has its own hint and no one-character word is built for it. |
+| `listen`, `read` and `speak` on a word | Its primary concept is picturable. A grammar word has `read_aloud` and `write` only. |
+| Being asked on its own | A character or part with a one-character word or a hint. Any other is shape only. |
 
 ### 4.8 Sounds and tone changes
 
@@ -714,6 +744,13 @@ A candidate that fails is recorded as rejected with the reason. Research measure
 example lines for these levels, of which 333 can be covered by the 500 words; conditions 2
 and 3 will remove some of those.
 
+**Thin patterns.** That is about two phrases for each of the 148 patterns, so most cannot
+have three, and at least 37 could not even if the examples were spread evenly. A pattern is
+therefore ready with one ready phrase. A pattern with fewer than three is **thin**: it is
+taught with what it has, the report lists it with its count, and the learner model does not
+count it as known until it has been answered through two different phrases (file 02). More
+phrases for thin patterns are the first thing to ask a Mandarin speaker for.
+
 The official examples need no judgement from the curator and each is tied to a named
 pattern, which is why they come first. Tatoeba sentences are a later top-up under the same
 three conditions, restricted to short sentences written by native speakers, and only after a
@@ -747,7 +784,8 @@ phrase's words, leaving a marked gap where a grammar word stands.
 - **Resolve.** If the second source agrees that 好 is a combined-meaning character,
   `resolve formation` records it and sets both roles to `meaning`; otherwise 好 is taught by
   structure alone. 女 and 子 each need a meaning for the roles to be shown: through their
-  own word if the syllabus lists one, otherwise through a hint line in `components.tsv`.
+  own word if the syllabus lists one, otherwise through a hint in `hints.tsv`, which
+  `resolve hints` writes where two sources agree.
   `resolve senses` accepts "good" for `word:好:hao3` if two sources agree, for example the
   wordnet and a pictogram keyed to 好, and adds its code to the registry.
 - **Sounds.** `word:好:hao3` is said with `sound:hao3`. `word:你好:ni3hao3` is said with
@@ -758,8 +796,9 @@ phrase's words, leaving a marked gap where a grammar word stands.
   `uses` `word:吗:ma5`. Its example 你好吗 splits one way only, into 你好 and 吗, and is
   accepted. With 你好 it forms a contrast on 吗.
 - **Pictures.** The concept "good" finds a pictogram through its WordNet identifier. The
-  learner sees the picture with no word beside it, judges it clear, and approves it. It is
-  stored with its licence, attribution and full hash.
+  learner sees it under the concept's English name, with no Mandarin beside it, judges that
+  it shows the concept clearly, and approves it. It is stored with its licence, attribution
+  and full hash.
 - **Ready.** `char:好` is ready once 女 and 子 are.
   `word:你好:ni3hao3` has a `clip` gap until file 05's step has produced its audio, and a
   `blocked` row for any of its characters still waiting.
@@ -799,10 +838,13 @@ the project is scaffolded; neither changes this design.
 | A concept has no acceptable picture | `picture` gap on the concept; its words are blocked. |
 | Sources do not agree on a word's meaning | `concept` gap. The word waits for a Mandarin speaker. |
 | An example phrase can be split in more than one way | Rejected, with the reason recorded. |
-| A grammar word has no pattern and no contrast | `pattern` gap on the word. |
+| A grammar word is used by no pattern | `pattern` gap on the word. |
+| A picture shows something other than its concept | The learner rejects it in review, where the concept is named in English. One that slips through can be marked in a lesson and comes back to review. |
+| A concept has no good English name to judge a picture by | Marked `refer`. `picture` gap until a Mandarin speaker decides. |
+| A pattern has no example that survives the splitting conditions | `phrases` gap until a Mandarin speaker supplies one. |
 | Two different media files share the first 16 hex digits of their hash | `build` stops. |
 | The app finds no `content.db`, or one with an unknown schema version | A full-screen message says content must be rebuilt and gives the command. No lesson starts. |
-| A media file named in `asset` is missing | The node or phrase gets a gap for this run, and so does whatever waits on it, including a pattern left with too few ready phrases. The miss is logged. |
+| A media file named in `asset` is missing | The node or phrase gets a gap for this run, and so does whatever waits on it, including a pattern left with no ready phrase. The miss is logged. |
 | The tone-change rules and the cross-check disagree | `tones` gap on the word or phrase until a line in `tone_changes.tsv` settles it. |
 | A curation line forces a split and names strokes the character does not have | `build` stops and names the line. |
 | The needs relation contains a cycle | `build` stops and prints the cycle. |
@@ -827,7 +869,9 @@ the project is scaffolded; neither changes this design.
 | The syllabus mirror matches the official lists | Spot-check 50 rows against the official query system | Correct from the official PDF |
 | Two-source agreement settles the meaning of most tier-1 words | Share accepted, in the report | The rest wait for a Mandarin speaker; tier 1 is taught in part until then |
 | Two-source agreement is rarely wrong | A Mandarin speaker samples 50 accepted rows | Require three sources, or review all |
-| Enough official examples survive the three splitting conditions to give each pattern three phrases | Count per pattern, in the report | Top up from Tatoeba sooner |
+| Most patterns keep at least one official example after the three splitting conditions | Count per pattern, in the report | The pattern waits for an example from a Mandarin speaker |
+| Two sources agree on a hint for most pieces that carry a meaning | Share of pieces with a hint, and the list of shape-only pieces by use, in the report | A Mandarin speaker reviews the most used shape-only pieces |
+| A concept's English name is enough to judge its picture by | Share of concepts marked `refer` | Those wait for a Mandarin speaker |
 | Contrast pairs exist for the common grammar words | Count per word, in the report | Teach from the pattern's phrases alone |
 | A segmentation tool with builds for this machine is available offline | Scaffold | Rely on conditions 1 and 2 only |
 | Ancient character forms for picture-like characters are openly available | Not yet researched | The picture-to-character morph in file 07 uses the modern strokes only |
@@ -896,7 +940,12 @@ the project is scaffolded; neither changes this design.
     - Every accepted phrase consists only of built words and has exactly one way of being
       split into them. 你好吗 is accepted and linked to its pattern.
     - Every `contrast` pair differs by exactly one word.
-    - The `review pictures` page contains no Mandarin and no English text about the concept.
+    - The `review pictures` page names each concept in English and contains no Mandarin.
+    - Every ready pattern has at least one ready phrase. Thin patterns are listed in the
+      report with their counts.
+    - Every hint row names at least two agreeing sources or a reviewer. Every shape-only
+      piece is listed in the report. No grammar word is ready without a pattern that uses
+      it.
 
 ## 9. Carried forward
 
@@ -904,8 +953,11 @@ the project is scaffolded; neither changes this design.
   defines how a contrast and a picture strip are presented.
 - How much of tier 1 can be taught before a Mandarin speaker is involved depends on how
   often the sources agree. The first build's report gives that number.
-- A building block is structure, not a lesson. Whether one is practised alone before the
-  character that contains it, or only inside it, is for files 02 and 07.
+- A building block is structure, not a lesson. File 02 settles how it is handled: a piece
+  with no sound and no meaning is introduced inside the character that contains it and is
+  never asked on its own. File 07 presents it.
+- Stroke order matters. This file supplies it, as `stroke.idx` and the direction of each
+  centre line. File 03 scores it, and file 07 introduces and corrects it.
 - A part's sound can only be used as a hint if the learner has some way to know it. A
   building block has no clip unless `words.tsv` adds its word. File 07 decides when that is
   worth doing.
@@ -960,8 +1012,7 @@ the project is scaffolded; neither changes this design.
 - `asset.node_id` became `asset.owner_id`, since clips may belong to phrases.
 - The syllabus parsing rule for compound level labels and sense numbers added.
 
-**Revision 4**, corrections after two outside reviews of files 00 to 02. The pattern
-readiness bar and the picture review are still open questions and are unchanged here.
+**Revision 4**, corrections after two outside reviews of files 00 to 02.
 
 - `prerequisites` and `dependents` follow all five edges that file 00 names as what a node
   needs, including `said_with`, `uses` and `form_of`. Before, they followed two.
@@ -978,3 +1029,16 @@ readiness bar and the picture review are still open questions and are unchanged 
 - `word.bound` has a source. The syllable split and the lists of easily confused consonants
   and endings are written out, in `phonology.toml`.
 - `lookalike` table and `lookalikes` call added.
+
+**Revision 5**, after the fifth round of questions.
+
+- A pattern is ready with one ready phrase. One with fewer than three is thin: taught,
+  listed in the report, and not counted as known through a single phrase.
+- The picture review names each concept in English, so the learner can reject a clear
+  picture of the wrong thing. It shows no Mandarin. A concept English cannot name well
+  enough is marked `refer`. Marks made in lessons come back through `flags`.
+- Pieces are checked for a meaning before being left as shape only: `resolve hints`, under
+  the same two-source rule, with its results in `hints.tsv`. The `hint` column left
+  `components.tsv`. The report ranks shape-only pieces by use.
+- A grammar word needs a pattern that uses it; a contrast alone is not enough. Which skills
+  a grammar word has, and which pieces can be asked on their own, are stated in 4.7.
