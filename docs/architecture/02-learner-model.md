@@ -9,21 +9,26 @@ The program behaves like a patient native speaker: it listens to what the learne
 with, never assumes knowledge, never locks anything, and builds each new thing from what is
 already known.
 
-Decisions taken for this module, over four rounds of questions:
+Decisions taken for this module, over four rounds of questions and a fifth after two outside
+reviews of the first draft:
 
 | Topic | Decision |
 |---|---|
 | Two measures | Memory (will you get it right) and fluency (how fast and cleanly). Correctness decides known; speed and cleanliness decide confident. Fluency fades with disuse and has no finish line. |
 | Passive | Everything is inferred from interaction. The learner is never asked to rate themselves. |
 | Tries | Up to three tries per question. Only the first decides whether it counted as known. |
-| Guessing | An item is known only when the chance its correct answers were all guesses is under one percent. |
-| Indirect evidence | Kept separate from direct answers and weaker. Wholes credit parts, failed parts debit wholes, writing credits recognition, and a far item passed repeatedly credits the structural path back to known items. Closeness of meaning gives no credit. |
-| No assumed knowledge | No question about prior knowledge. Cold checks find the learner's edge, per skill family and per domain. |
+| Guessing | An item counts only when the chance its correct answers were all guesses is under one percent. |
+| Strength, not days | What the program offers next depends on how strongly an item is recalled and how fluently, never on a number of days waited. A learner who takes something in at once moves on at once. |
+| Words lead | A loop teaches words, or one pattern. A word brings whatever it needs that the learner has not met: characters, their parts, sounds. Those are never lessons on their own. |
+| Shape-only pieces | A piece with no sound and no meaning is introduced inside the character that contains it and is never asked on its own. |
+| Grammar words | Form first, in an ordinary loop. Use second, in the phrase loop for a pattern. Understanding is tracked on the pattern. |
+| Handwriting | A character written inside a word counts as a direct answer for that character. Each part of a character moves by its own score. Stroke order is part of being right. |
+| Indirect evidence | Kept separate from direct answers and weaker. Wholes credit parts, failed parts debit wholes, producing credits recognising, and repeated passes light the structure beneath an item. Closeness of meaning gives no credit. |
+| No assumed knowledge | No question about prior knowledge. Cold checks find the learner's edge, per skill family and per tier or domain. Position alone never marks anything as probably known. |
 | Budget | Each loop may contain a limited number of unfamiliar elements, sized by recent recall of the same kind and by how much is still unsettled. |
-| Default path | Automatic: most useful cluster per unfamiliar element; neglected items rise in priority; basic characters first, outward to colloquial Mandarin. |
-| Steering | The learner sets a destination and the program routes through what is missing. |
+| Default path | Automatic: most useful words per unfamiliar element; neglected items rise in priority; basic characters first, outward to colloquial Mandarin. |
+| Steering | The learner sets destinations and the program routes through what is missing. |
 | Not gated | Nothing is mandatory or locked. The learner can always ask for new material, skip review, or attempt any item. |
-| Loops | Building-block loops are focused and include writing and speaking. Phrase loops are lighter, use only known characters, and add one new word or one new pattern. |
 | Review | Open-ended and optional: due items, then mix-up contrasts, speed practice and cold checks ahead. |
 
 ## 1. Purpose and boundaries
@@ -33,20 +38,23 @@ Decisions taken for this module, over four rounds of questions:
 - Profiles: creating, switching, duplicating, archiving, exporting, importing and deleting
   the per-learner folder, and the schema of `user.db`.
 - Storing attempts, their companions and the learner's own choices.
-- Interpreting attempts: what counted as known, the grade given to the memory engine, the
-  fluency observation, indirect evidence, mix-ups.
-- Memory, fluency and confidence for every node and skill, and their roll-ups.
-- What to propose next: the budget, the default path, routes to destinations, cold checks,
-  the review stream.
+- Interpreting attempts: what counted, the grade given to the memory engine, the fluency
+  observation, indirect evidence, mix-ups.
+- What has been met, and memory, fluency and confidence for every node and skill, with their
+  roll-ups.
+- What to propose next: the allowance, the default path, routes to destinations, cold
+  checks, the review stream.
 - Rebuilding all derived state by replay, refitting the memory engine to the learner, and
   simulated learners for testing.
 
 **Leaves to others**
 
-- Running an exercise, its pass mark, its guess chance and which signals it produces (file
-  07). The lesson engine asks this module *what* to practise and decides *how*.
+- Running an exercise, its pass mark, its guess chance, its unit of work and which signals
+  it produces (file 07). The lesson engine asks this module *what* to practise and decides
+  *how*.
 - How a loop is presented and in what order its steps run (file 07).
-- Scoring of handwriting and speech (files 03 and 06).
+- Scoring of handwriting and speech, including how strictly stroke order counts (files 03
+  and 06).
 - How confidence is drawn (file 08). This module supplies the values.
 - Structure, readiness and usefulness inputs such as frequency (file 01).
 
@@ -57,56 +65,53 @@ kinds of table.
 
 ### 2.1 The lasting record
 
-Written once. Never changed, never rebuilt.
+Append-only. A row is added once and never edited or removed. Every row in every lasting
+table takes the next number from one counter, `seq`, so the whole record has a single order.
 
 | Table | Holds |
 |---|---|
 | `meta` | `schema_version`, `profile_id`, `created_at`. |
-| `session` | `session_id`, `started_at`, `ended_at`, `content_version`, `app_version`. |
-| `loop` | `loop_id`, `session_id`, `kind` (`block` or `phrase`), `started_at`, `ended_at`, `asked_by` (`program` or `learner`), the allowances in force and the cost charged. |
+| `session` | `session_id`, `started_at`, `content_version`, `app_version`. Written when the session starts. |
+| `loop` | `loop_id`, `session_id`, `kind` (`block` or `phrase`), `started_at`, `asked_by` (`program` or `learner`), the items and what each brought, the allowances in force and the cost charged. Written when the loop starts. |
 | `attempt`, `attempt_part`, `rescore`, `calibration` | As defined in file 00 section 6. |
 | `event` | `event_id`, `at`, `kind`, `node_id`, `data`. The learner's choices and the program's teaching acts (below). |
-| `params` | `params_id`, `family`, `engine`, `values`, `adopted_at`, `basis`. Each set of memory-engine parameters ever in force. |
-| `preference` | `key`, `value`. Current lesson preferences. Each change is also an `event`. |
+| `params` | `params_id`, `family`, `engine`, `values`, `fitted_at`, `basis`. Every set of memory-engine parameters ever fitted. |
+
+A new session starts when a profile is opened, and after `session_gap` without an answer.
 
 Event kinds:
 
 | Kind | Meaning |
 |---|---|
 | `introduced` | A node was taught in a loop. This is exposure, not an answer. |
+| `loop_ended` | A loop finished, or was left unfinished. |
 | `destination_set`, `destination_cleared` | The learner chose or dropped a destination. |
-| `restart` | The learner asked to start over on a set of nodes and skills (section 4.15). |
-| `params_adopted` | A new parameter set came into force. |
+| `restart` | The learner asked to start over on a set of nodes and skills (section 4.16). |
+| `restart_cancelled` | The learner took a named restart back. |
+| `params_adopted` | A fitted parameter set came into force. |
 | `preference_changed` | A setting changed. |
+| `flagged` | The learner marked a picture or clip as seeming wrong (section 4.13). |
 
 ### 2.2 Derived state
 
-Rebuilt from the lasting record by replay (section 4.14). Safe to delete.
+Rebuilt from the lasting record by replay (section 4.15). Safe to delete.
 
 | Table | Key | Holds |
 |---|---|---|
-| `state` | `node_id`, `skill` | `status`, the memory engine's three state values, `last_direct_at`, `direct_count`, `lapses`, `guess_left`, `first_correct_day`, `params_id`. |
-| `fluency` | `node_id`, `skill` | Smoothed unit time, `last_at`, count of observations, count of fluent ones. |
+| `exposure` | `node_id` | Whether the node is met, and whether by being taught or by being shown (4.5). |
+| `state` | `node_id`, `skill` | `status`, the memory engine's three state values, `last_direct_at`, `direct_count`, `lapses`, `guess_left`, the sessions the current run of correct answers spans, `known_at`, `params_id`. |
+| `fluency` | `node_id`, `skill` | The item's pace record, `last_at`, count of observations, count of fluent ones. |
 | `indirect` | `node_id`, `skill` | Accumulated indirect credit from −1 to 1, `updated_at`. |
 | `mixup` | `node_a`, `node_b`, `skill` | Count and last time the learner gave one for the other. |
-| `baseline` | `skill` | The learner's fluent pace for that skill, and how many observations it rests on. |
+| `baseline` | `skill` | The learner's fluent thinking time and fluent working rate, and how many answers they rest on. |
 | `allowance` | `kind` | Current allowance for shapes, sounds and meanings, and the smoothed recall behind each. |
-| `prior` | `family`, `region` | Running estimate of how likely an unmet item is to be known already. |
-| `eligible` | `node_id` | The loop count at which a node first became a candidate, for the ageing rule. |
-| `replay` | | `rules_version`, last attempt and event applied. |
+| `edge` | `family`, `scope` | Where the edge search stands: furthest pass, nearest failure, checks used (4.11). |
+| `prior` | `family`, `scope` | Running estimate of how likely an unmet item is to be known already. |
+| `eligible` | `node_id` | The loop count at which a word or pattern first became a candidate, for the ageing rule. |
+| `preference` | `key` | Current value of each setting the learner has changed. |
+| `replay` | | Rules version, content version, parameter sets in force, the last `seq` applied, and whether the last rebuild completed. |
 
-Status of a node and skill:
-
-| Status | Meaning |
-|---|---|
-| `unmet` | Never taught, never passed. |
-| `inferred` | Probably known, from indirect evidence only. Awaiting a direct check. |
-| `introduced` | Taught in a loop; not yet shown to be known. |
-| `provisional` | Passed without being taught, or passed with too much room for a guess. |
-| `known` | Meets the rule in file 00 section 5.4. |
-
-A node and skill are **unsettled** when the status is `introduced` or `provisional`, or when
-it is `known` with memory stability under `settle_days`.
+A **scope** is a tier (`tier:1`) or a domain.
 
 ## 3. Interfaces
 
@@ -120,28 +125,39 @@ it is `known` with memory stability under `settle_days`.
 
 | Command | Returns |
 |---|---|
-| `learner_propose()` | What could come next: a loop and a review batch, one of them marked as suggested, each with a reason code. Never an empty answer and never a refusal. |
-| `learner_request_loop(kind?)` | A loop's items, in teaching order, with the cost charged. Always returns a loop. |
-| `learner_review_next(n)` | The next `n` things to practise as (node, skill, purpose), and whether the stream has passed from due items into extra practice. |
+| `learner_propose()` | What could come next: a loop and a review batch, one of them marked as suggested, each with a reason code. On a new profile the suggestion is the opening checks. The loop is absent only when nothing is left to teach, with the reason `all_met`. |
+| `learner_request_loop(kind?)` | A loop: its items in teaching order, what each brings, which of those to teach and which to check first, and the cost charged. If the kind asked for cannot be built, the other kind with a reason. Empty, with `all_met`, only when nothing is left to teach. |
+| `learner_review_next(n)` | The next `n` things to practise as (node, skill, purpose), and whether the stream has passed from due items into extra practice. Empty only when nothing has been met. |
 | `learner_cold_check(node, skill?)` | A cold check for any node the learner opens. |
-| `learner_record_attempt(attempt)` | Stores the attempt, updates state, and returns the item's confidence before and after, plus a follow-up if one is warranted. |
-| `learner_mark_introduced(nodes, loop)` | Records that the loop has taught these nodes. |
-| `learner_confusables(node, skill, n)` | Items the learner has mixed up with this one, then lookalikes and sound-alikes from the graph, for use as contrasts and distractors. |
-| `learner_set_destination(node)` / `learner_clear_destination()` | The route and what is missing on it. |
-| `learner_confidence(node)` | Per skill: status, memory, fluency, confidence, and the adjective step. |
-| `learner_confidence_map(view, nodes)` | One value per node for a view: `reading`, `writing`, `oral` or `combined`. |
-| `learner_rollup(node)` | For a concept, domain, pattern group, tier, or a tone or consonant across sounds: the share met and the average confidence of what is met. |
+| `learner_record_attempt(attempt, parts)` | Stores the attempt and its parts, updates state, and returns the item's confidence before and after, plus a follow-up if one is warranted. |
+| `learner_mark_introduced(loop, nodes)` | Records that the loop has taught these nodes. |
+| `learner_end_loop(loop, completed)` | Records the end of a loop. |
+| `learner_confusables(node, skill, n)` | Items the learner has mixed up with this one, then the graph's lookalikes and close sounds, for use as contrasts and wrong-answer choices. |
+| `learner_set_destination(node)` | The route to it and what is missing on it. |
+| `learner_clear_destination(node)` / `learner_destinations()` | Drops one destination; lists those active. |
+| `learner_restart(nodes, skills)` / `learner_cancel_restart(event)` | Starts over on part of the graph; takes a restart back. |
+| `learner_flag(node, asset)` | Records that a picture or clip seemed wrong. Changes nothing else. |
+| `learner_confidence(node)` | Whether the node is met, and per skill: status, memory, fluency, confidence, whether it is firm, and the adjective step. |
+| `learner_confidence_map(view, nodes)` | One value per node for a view: `reading`, `writing`, `oral` or `combined`, with a mark on shape-only pieces. |
+| `learner_rollup(target)` | The share met and the average confidence of what is met, for one target (4.8). |
+| `learner_frontier(max_cost)` | The unmet words and patterns closest to what the learner has met, each with its cost, for the map. |
 | `learner_unsettled()` | What is still unsettled, for the program to show when a loop is small. |
 
 ### 3.3 What this module calls
 
-The `graph` crate (file 01): `prerequisites`, `dependents`, `parts`, `spelling`, `wholes`,
-`tier_nodes`, `node` (for readiness, frequency, stroke lengths), `near`.
+The `graph` crate (file 01): `node`, `prerequisites`, `dependents`, `parts`, `wholes`,
+`spelling`, `words_using`, `sounds`, `words_said_with`, `close_sounds`, `lookalikes`, `hint`,
+`meanings`, `words_for`, `kinds`, `near`, `phrases_for`, `phrase`, `contrasts`,
+`tier_nodes`.
+
+Every walk of the structure goes through `prerequisites` and `dependents`, which follow what
+a node needs as file 00 section 3 defines it. `near` is used only to order cold checks.
 
 ### 3.4 Developer tools
 
-`learner replay` (rebuild derived state), `learner simulate` (section 4.17), `learner refit`
-(force a refit, section 4.3).
+`learner replay` (rebuild derived state), `learner simulate` (section 4.18), `learner refit`
+(force a refit, section 4.3), `learner flags` (export the learner's `flagged` events as a
+file the pipeline's review pages read).
 
 ## 4. Internal design
 
@@ -150,27 +166,38 @@ The `graph` crate (file 01): `prerequisites`, `dependents`, `parts`, `spelling`,
 ```
 attempts and events (lasting record)
    → interpretation (4.2)
-   → memory engine (4.3)        → known status (4.4)
-   → fluency (4.5)
-   → indirect evidence (4.6)
-   → confidence and roll-ups (4.7)
-   → what to propose: allowance (4.8), path (4.9), cold checks (4.10),
-     proposals and review (4.11), follow-ups (4.12), destinations (4.13)
+   → memory engine (4.3)        → proved, known, firm (4.4)
+   → what has been met (4.5)
+   → fluency (4.6)
+   → indirect evidence (4.7)
+   → confidence and roll-ups (4.8)
+   → what to propose: allowance (4.9), path and loops (4.10), cold checks (4.11),
+     proposals and review (4.12), follow-ups (4.13), destinations (4.14)
 ```
 
 Each layer reads only the ones above it. Everything below the first line is derived.
 
-Every number below marked as a setting is a named starting value in section 4.18, to be tuned
+Every number below marked as a setting is a named starting value in section 4.19, to be tuned
 against simulated learners and then against real use.
 
 ### 4.2 Interpreting an attempt
 
-Only the first try at a question is evidence of knowing. Tries two and three are recorded as
+Only the first try at a question is evidence. Tries two and three are recorded as
 corrections and change nothing in memory; the lesson engine asks a failed item again later in
 the same loop, and that later question's first try is new evidence.
 
-The memory engine accepts one of four grades: `again` (not known), and `hard`, `good` or
-`easy` (known, with decreasing effort). Grades are internal and never shown.
+**One question can give several direct results.** The first is about the node the question
+names. Others come from attempt parts marked `whole` in file 00 section 6: a node the
+learner produced in full as part of the answer. The case that matters is a character
+handwritten or assembled inside a word. Each such character gets its own first try for that
+skill, judged by its own score and timed by its own strokes. Without this, a character that
+only ever appears inside longer words could never become known for writing.
+
+Parts not marked `whole` (a part inside a character, a syllable inside a spoken word) give
+indirect evidence only (4.7).
+
+The memory engine accepts one of four grades: `again` (not right), and `hard`, `good` or
+`easy` (right, with decreasing effort). Grades are internal and never shown.
 
 For a first try:
 
@@ -180,12 +207,16 @@ For a first try:
 | Correct | `hard`, `good` or `easy`, by struggle | One observation. |
 | Unscored (no scorer could run) | None | None. The attempt is kept for later scoring. |
 
+For handwriting, correct includes stroke order and direction. A character with the right
+shape written in the wrong order is not a correct answer (file 00 section 5.7; file 03 sets
+the tolerance). It is recorded as an order error, so the correction shows the order.
+
 Struggle is measured on correct answers only, from the passive signals:
 
 - **Pace ratio**: the time taken divided by the time expected at the learner's own fluent
-  pace for that skill (section 4.5).
-- **Marks**: pauses, changes of mind, undone strokes or parts, replays, and restarts
-  (a restart counts double).
+  pace for that skill (4.6). Hesitation of any kind lengthens it.
+- **Marks**: changes of mind, undone strokes or parts, replays, and restarts (a restart
+  counts double). Pauses are not marks. They are already in the time.
 
 | Grade | Rule |
 |---|---|
@@ -203,10 +234,13 @@ Two limits:
 
 One memory state per node and skill, run by FSRS through the `fsrs` Rust crate.
 
-- **Input**: first tries only, as a grade and the time since the previous first try, in
+- **Input**: direct first tries only, as a grade and the time since the previous one, in
   fractional days so that repeats inside one session are modelled.
 - **Memory now** is the engine's recall probability for the state at the present moment.
-- **Due** is the moment memory, adjusted by indirect evidence (4.6), falls to
+  This is the only thing taken from the engine. The program does not use the engine's own
+  next-review dates.
+- **Due** is a test made at the present moment, not a stored date: a node and skill with
+  direct history is due when its memory, adjusted by indirect evidence (4.7), is at or below
   `target_retention`.
 - **Version**: the 21-parameter form (FSRS-6) to begin with. It is the one with confirmed
   fitting tools, and the crate runs it and the newer 34-parameter form from the same code.
@@ -218,55 +252,128 @@ One memory state per node and skill, run by FSRS through the `fsrs` Rust crate.
   background task fits new parameters on the older four fifths of that history and compares
   them with the current set on the newest fifth. The new set is adopted only if it predicts
   those answers better. Adoption is an event, followed by a replay.
+- **One set at a time.** The newest adopted set for a family is applied to that family's
+  whole history. Earlier sets stay in `params` as a record, and so that an adoption can be
+  reversed by adopting an earlier one again.
 
 Indirect evidence never enters the engine. Feeding it guesses about parts would corrupt the
 history it is fitted to.
 
-### 4.4 Known status
+### 4.4 Proved, known and firm
+
+Three standings, all per node and skill. None of them counts days.
 
 `guess_left` starts at 1. Each correct first try multiplies it by the attempt's
 `guess_chance`. A wrong first try resets it to 1.
 
-A node and skill become `known` when `guess_left` is under `known_guess_limit` and correct
-first tries have fallen on at least two different days.
+- **Proved**: `guess_left` is under `known_guess_limit`. The current run of correct answers
+  cannot have been guesses. One clean handwritten answer proves an item; recognition needs
+  two passes on a wide field, or a matching exercise and a repeat.
+- **Known**: the item was proved by a run of correct answers that spanned at least two
+  sessions. It has been recalled after a break, not only echoed. Known is earned once and
+  kept: a later wrong answer lowers memory and ends the proof, and does not undo it. A
+  pattern must also have been answered through two different phrases, so that a sentence
+  learned by heart does not pass for a pattern.
+- **Firm**: proved, and confidence (4.8) is at least `firm_floor` right now. Firm is about
+  the present. An item answered quickly and cleanly is firm at once; one answered slowly is
+  not; one left unpractised stops being firm as its memory and fluency fade.
 
-| Event | Status change |
+What each is for:
+
+| Standing | Used for |
 |---|---|
-| Taught in a loop | `unmet` or `inferred` → `introduced` |
-| Correct cold check | `unmet` or `inferred` → `provisional` |
-| Indirect inference (4.6, 4.10) | `unmet` → `inferred` |
-| Rule above met | → `known` |
-| Wrong first try while `provisional` or `inferred` | → `unmet`, flagged for teaching |
-| Wrong first try while `known` | Stays `known`; memory lapses, so it is unsettled again |
+| Proved | Counting a node as met without teaching it (4.5). Which answers set the learner's fluent pace (4.6). |
+| Known | The status shown in an item's detail view. Nothing is withheld for lack of it. |
+| Firm | Which words a phrase may use (4.10). How much is unsettled (4.9). |
 
-Consequences worth stating:
+Status, stored per node and skill:
 
-- One clean handwritten or spoken answer is nearly guess-proof, but it still needs a second
-  day. Being able to reproduce something a minute after seeing it is not knowing it.
-- Recognition has to work for its standing: two passes on a twelve-picture field, or one
-  matching exercise and a later repeat.
-- Each skill is separate. Reading a character well says nothing about its `write` status.
-
-### 4.5 Fluency
-
-Each skill has one **unit time**, so that all its exercises measure the same thing:
-
-| Skill | Unit time |
+| Status | Meaning |
 |---|---|
-| `write` | Seconds from first contact to last lift, per unit of reference stroke length (file 01). |
-| `assemble` | Seconds per part placed. |
-| `speak`, `read_aloud` | Time from prompt to the start of speech. |
-| `listen`, `read` | Time from prompt to commitment, per item answered. |
+| `none` | No direct first try in force, and too little indirect credit to say anything. |
+| `inferred` | No direct first try in force, and indirect credit of at least `inferred_min`. Probably known; awaiting a direct check. |
+| `learning` | At least one direct first try in force, and not yet known. |
+| `known` | As defined above. |
 
-- **An observation** is the unit time of a correct first try, lengthened by
-  `mark_penalty` for each mark, so that a hesitant answer counts as slower than its clock.
-- **An item's fluency record** is a running average of its observations, weighted toward
-  recent ones (`fluency_smoothing`).
-- **The learner's fluent pace** for a skill is the fast end of their own recent performance:
-  the `fluent_percentile` point of unit times over their last `fluent_window` correct first
-  tries on known items. Until there are `fluent_min` such answers, a built-in starting pace
-  is used and blended out.
-- **Fluency** is the fluent pace divided by the item's record, capped at 1.
+"In force" means since the last restart that names the node and skill (4.16).
+
+| Event | Change |
+|---|---|
+| First direct first try, right or wrong | `none` or `inferred` → `learning` |
+| A proving run spans two sessions | → `known` |
+| Wrong first try | `guess_left` resets. Status stays where it is. The item is not proved, and so not firm, until it is proved again. |
+| Indirect credit crosses `inferred_min`, with no direct try in force | `none` ↔ `inferred` |
+| Restart | → `none` |
+
+A node is **unsettled** when it is a word, character, sound or pattern with at least one
+practised skill that is not firm.
+
+Each skill is separate. Reading a word well says nothing about writing it.
+
+### 4.5 What has been met
+
+Being met is a fact about a node, not about a skill. It answers one question: would this be
+unfamiliar if it appeared in a lesson?
+
+A node is **met** when either of these holds:
+
+- **Taught.** It has an `introduced` event in force. The lesson engine names every node a
+  loop actually presented.
+- **Shown.** The learner has proved it without being taught. A proved skill meets its own
+  node and, with it, what the answer necessarily involved:
+
+  | Proving | Also meets |
+  |---|---|
+  | A word, for `read` or `read_aloud` | Its characters |
+  | A word or character, for `write` or `assemble` | Its characters and every part beneath them |
+  | A word, for `listen`, `speak` or `read_aloud` | Its sounds |
+
+A concept is met when a met word means it, or a met character or part hints at it.
+
+Being shown lasts only while a proof or a known status supports it. If a learner passes a
+word cold and later fails it before anything about it is known, the node is unmet again and
+becomes a candidate for teaching. Being taught is not undone by a wrong answer.
+
+A single pass on a recognition exercise does not meet anything. It is not yet proof.
+
+### 4.6 Fluency
+
+Every answer is timed in two parts, from the signals in file 00 section 5.6:
+
+- **Thinking time**: from the end of the prompt to the first stroke, sound or selection.
+- **Working time**: from that first action to the last one.
+
+Thinking time is counted because a minute of hesitation before a single stroke is exactly
+what fluency is meant to see.
+
+Each exercise type declares its **unit of work** (file 07): reference stroke length for
+handwriting (file 01), parts placed for assembly, and none for an answer given in one
+action. For spoken answers only thinking time counts; speaking slowly is not a fault.
+
+| Skill | Timed as |
+|---|---|
+| `write` | Thinking time, plus working time per unit of reference stroke length |
+| `assemble` | Thinking time, plus working time per part placed |
+| `speak`, `read_aloud` | Thinking time: prompt to the start of speech |
+| `listen`, `read` | Thinking time: prompt to commitment |
+
+A character written inside a word is timed by its own strokes: thinking time runs from the
+end of the previous character, working time from its first contact to its last lift.
+
+- **The learner's fluent pace** for a skill is two numbers: a fluent thinking time and a
+  fluent working rate. Each is the fast end of their own recent performance: the
+  `fluent_percentile` point over their last `fluent_window` correct first tries on items
+  that were already proved. Until there are `fluent_min` such answers, the built-in
+  `start_pace` for the skill is used and blended out as answers arrive.
+- **Expected time** for an answer is the fluent thinking time plus the fluent working rate
+  times the answer's units of work.
+- **Pace ratio** is the time taken divided by the expected time.
+- **An observation** is the pace ratio of a correct first try, lengthened by `mark_penalty`
+  for each mark.
+- **An item's pace record** is a running average of its observations, weighted toward recent
+  ones (`fluency_smoothing`).
+- **A fluent answer** is one graded `easy`.
+- **Fluency** is one divided by the item's record, capped at 1.
 
 Three properties follow, each one asked for:
 
@@ -279,41 +386,48 @@ Three properties follow, each one asked for:
   Something written fluently many times fades slowly; something written fluently once
   fades fast.
 
-### 4.6 Indirect evidence
+### 4.7 Indirect evidence
 
-Each node and skill has one accumulator from −1 to 1. It decays toward zero with a half-life
-of `indirect_half_life`. A direct first try on the same node and skill sets it to zero:
-direct evidence replaces inference.
+Each node and skill has one accumulator of credit from −1 to 1.
 
-Starting weights. A part score is turned into a signed strength, `2 × score − 1`.
+- Evidence of weight `w` moves credit `x` part of the way to the end it points at: for
+  `w > 0`, `x` becomes `x + w × (1 − x)`; for `w < 0`, `x + w × (1 + x)`.
+- Credit decays toward zero with a half-life of `indirect_half_life`. Fading is the one
+  place time is counted, because forgetting happens in time.
+- A direct first try on the same node and skill sets it to zero: direct evidence replaces
+  inference.
+
+A part score is turned into a signed strength, `2 × score − 1`.
 
 | From an answer about | To | When | Weight |
 |---|---|---|---|
-| A word, `write` | Each of its characters, `write` | Always | 0.7 × strength of that character's score |
-| A character, `write` | Each of its parts, `write` | Always | 0.5 × strength of that part's score |
-| A word, `speak` or `read_aloud` | Each of its sounds, `speak` | Always | 0.5 × strength of that syllable's score |
+| A character, `write`, alone or inside a word | Each of its parts, `write` | The scorer reports part scores | 0.5 × strength of that part's score, whether or not the character passed |
+| The same | Each of its parts, `write` | No part scores; character correct | 0.3 |
+| A word, `speak` or `read_aloud` | Each of its sounds, `speak` | Syllable scores reported | 0.5 × strength of that syllable's score |
 | A word, `listen` | Each of its sounds, `listen` | Correct | 0.3 |
-| A phrase question | The other words in the phrase, same skill | Correct | 0.2 |
-| A character or part, `write` | Each character containing it, `write` | Wrong | −0.3 |
-| A sound, `listen` | Each word said with it, `listen` | Wrong | −0.2 |
+| A question asked through a phrase | Each other word in the phrase, same skill | Correct | 0.2 |
+| Any whole, with no part scores | Parts that have only inferred standing | Wrong | −0.15 |
+| A character or part, `write` | Every character and word that needs it, `write` | Wrong | −0.3, reduced by `indirect_hop` for each further step up |
+| A sound, `listen` or `speak` | Each word said with it, same skill | Wrong | −0.2 |
 | A word or character, `write` | The same word, `read` | Correct | 0.3 |
 | A word, `speak` | The same word, `listen` | Correct | 0.2 |
 
-Nothing flows from recognition to production. The research on handwriting is mixed and
+A character written inside a word is not in this table. It is a direct answer (4.2).
+
+Nothing flows from recognising to producing. The research on handwriting is mixed and
 supports only a modest gain to recognition from writing.
 
-**The inferred path.** When the learner has passed an item they were never taught, with a
-grade of `good` or better, on `inferred_passes` different days, every node it is built from
-that is still `unmet` becomes `inferred`, with credit of `inferred_credit` reduced by
-`inferred_hop` for each further step down the structure. A later failure on the far item, or
-a direct failure on any of those nodes, removes it. Inferred nodes are not taught; they are
-checked directly at low priority.
+**Probably known.** A learner who keeps passing an item they were never taught builds up
+credit on what it is built from, pass by pass, through the rows above. When a node and
+skill with no direct history reaches `inferred_min`, its status is `inferred`. A later
+failure takes the credit back. This is the only way anything comes to be marked as probably
+known: through structure, never through position on a list or closeness of meaning.
 
 **Closeness of meaning** carries no credit. A close neighbour of something known is only
 moved earlier in the queue of cold checks.
 
-**How credit is used.** It adjusts memory for display and for due times, never the engine's
-state. With memory `p` and credit `x`:
+**How credit is used.** It adjusts memory for display and for the due test, never the
+engine's state. With memory `p` and credit `x`:
 
 - `x ≥ 0`: adjusted memory is `p + indirect_gain × x × (1 − p)`
 - `x < 0`: adjusted memory is `p × (1 + indirect_gain × x)`
@@ -321,29 +435,40 @@ state. With memory `p` and credit `x`:
 A node with no direct history has `p = 0`, so inference alone can never show more than
 `indirect_gain` of full memory.
 
-### 4.7 Confidence and roll-ups
+### 4.8 Confidence and roll-ups
 
 **Per node and skill.** With adjusted memory `m` and fluency `f`:
 
 `confidence = m × (fluency_floor + (1 − fluency_floor) × f)`
 
 A perfectly remembered item produced very slowly shows `fluency_floor` of full confidence.
-Before any fluency observation exists, `f` is taken as one half. An `unmet` node has no
-confidence; it is reported as not yet met.
+Before any fluency observation exists, `f` is taken as one half. A skill with status `none`
+has no confidence.
 
 **Per node and family** (the map's view modes): the average over the family's skills that
-apply to the node, counting a skill not yet met as zero once the node itself has been met.
-`combined` is the average of the three families.
+are tracked for the node, counting a skill not yet practised as zero once the node is met.
+`combined` is the average of the three families. An unmet node is reported as not yet met.
 
-**Roll-ups** for a concept, domain, pattern group, tier, or a tone or consonant across
-sounds return two numbers: the share of member nodes met, and the average confidence of
-those met. Coverage and strength are kept apart so that a small, strong region and a large,
-weak one do not look alike.
+**Shape-only pieces** have no skill that is ever asked directly (file 00 section 4). What is
+known about one is its indirect credit for `write`. The value is returned with a mark, and
+file 08 decides how such a piece is drawn.
 
-**Adjective steps** for the detail view, per skill: `new` (introduced or provisional), then
-`shaky`, `steady`, `fluent` by confidence, split at `step_shaky` and `step_fluent`.
+**Roll-ups** return two numbers: the share of member nodes met, and the average confidence
+of those met. Coverage and strength are kept apart so that a small, strong region and a
+large, weak one do not look alike. The targets:
 
-### 4.8 The allowance
+| Target | Members |
+|---|---|
+| A concept | The words that mean it or any narrower concept |
+| A domain | The words of its concepts, sub-domains included |
+| A pattern category | The patterns that share one value of file 01's `pattern.category` |
+| A tier | Its words and patterns |
+| A tone, an opening consonant, or a rest of syllable | The sounds that have it |
+
+**Adjective steps** for the detail view, per skill: `new` (status `learning`), then `shaky`,
+`steady`, `fluent` by confidence once known, split at `step_shaky` and `step_fluent`.
+
+### 4.9 The allowance
 
 Every loop has an allowance of unfamiliar elements in three kinds.
 
@@ -353,18 +478,21 @@ Every loop has an allowance of unfamiliar elements in three kinds.
 | Sounds | A sound not yet met | The oral family |
 | Meanings | A concept or pattern not yet met | The reading family |
 
-- **Cost of an item**: the unmet shapes, sounds and meanings it brings, counting everything
-  it is built from. An `inferred` element costs half. Every item costs at least one meaning.
-- **Recall** for a kind is a smoothed share (`recall_smoothing`) of correct first tries on
-  items of that family introduced in the last `recall_days`.
-- **Adjustment**, once per completed loop: recall above `recall_high` raises that kind's
-  allowance by one; below `recall_low` lowers it by one; in between it holds. Each kind
-  stays within its floor and ceiling.
-- **Unsettled pressure**: all three allowances are scaled down as unsettled items approach
-  `unsettled_max`, but never below their floors.
+- **Cost of an item**: the unmet nodes it brings (4.10), counted by kind. A node the program
+  expects is known already, and will check before teaching (4.11), costs half. An item can
+  cost nothing in a kind: a shape-only piece brings no sound and no meaning, and a grammar
+  word brings no meaning.
+- **Recall** for a kind is a smoothed share (`recall_smoothing`) of correct first tries,
+  outside the introducing loop, on the `recall_items` nodes of that family most recently
+  taught.
+- **Adjustment**, once per loop that ends completed: recall above `recall_high` raises that
+  kind's allowance by one; below `recall_low` lowers it by one; in between it holds. Each
+  kind stays within its floor and ceiling.
+- **Unsettled pressure**: all three allowances are scaled down as the number of unsettled
+  nodes approaches `unsettled_max`, but never below their floors.
 
-Starting allowances are 3 shapes, 3 sounds and 3 meanings: three wholly new characters.
-Floors are 1, 1 and 2, and ceilings 5 each, giving the agreed range of 4 to 15 in total.
+Starting allowances are 3 shapes, 3 sounds and 3 meanings. Floors are 1, 1 and 2, and
+ceilings 5 each, giving the agreed range of 4 to 15 in total.
 
 How this answers the three failure modes found when the idea was pressure-tested:
 
@@ -372,101 +500,161 @@ How this answers the three failure modes found when the idea was pressure-tested
 - Smoothing, single steps and hard limits keep a bad day or a lucky streak from spiralling.
 - A new learner starts from fixed values, not from data that does not exist yet.
 
-A loop the learner asks for is always granted. When pressure is high it is a floor-sized
-loop, and `learner_unsettled` says why.
+A loop the learner asks for is always granted while anything is left to teach. When pressure
+is high it is a floor-sized loop, and `learner_unsettled` says why.
 
-### 4.9 The default path
+### 4.10 The default path and the two kinds of loop
 
-**Candidates** are ready nodes with status `unmet` in the open tiers, whose cost fits the
-allowance.
+**An item** is one word or one pattern. Characters, parts, sounds and concepts are never
+items.
+
+**What an item brings** is every node it needs (file 00 section 3) that is unmet, plus its
+concept if that is unmet. For 你 that is the character, its parts 亻 and 尔, the sound, and
+the meaning.
+
+**Candidates** are ready words and patterns in the open tiers that are unmet, or that are
+met but still need something unmet. The second case is the learner who knows a word by ear
+and not its characters. A candidate must also fit the allowance.
 
 **Usefulness** of a candidate is the sum of:
 
-- **Own value**: how common it is (file 01's frequency fields).
-- **Unlock value**: for each unmet node built on it, that node's own value divided by the
-  number of things that node still lacks. 人 scores highly because it completes many
-  characters.
-- **Ageing**: `age_gain` for every loop since the node first became a candidate without
-  being chosen. This term has no ceiling, so no node can be neglected for ever.
+- **Own value**: how common the word is (file 01's frequency fields). For a pattern, the own
+  value of the commonest word it uses, or `pattern_value` if it uses none.
+- **Unlock value**: for each other candidate that needs a node this one would bring, that
+  candidate's own value divided by the number of unmet nodes it still needs. 人 scores
+  highly because 亻 is a form of it, so every character built on 亻 needs it.
+- **Ageing**: `age_gain` for every loop since it first became a candidate without being
+  chosen. This term has no ceiling, so nothing can be neglected for ever.
 - **Route bonus**: `route_bonus` if it lies on the route to a destination.
 
-**Building a loop.** Take the candidate with the most usefulness per unit of cost. Add what
-relates to it while the allowance lasts, up to five items: first anything it is built from
-that is still unmet, then other candidates sharing a part or sound with it, then a word
-spelled entirely with characters that will be known by the end of the loop. Items are
-returned parts first, so each is built from what came before.
+Candidates are ranked by usefulness divided by one plus cost.
 
-**Kinds of loop.**
+**A building-block loop** teaches words together with everything they bring.
 
-- A **building-block loop** is built as above from characters, their one-character words and
-  their sounds.
-- A **phrase loop** is built from phrases in which every character has reading confidence of
-  at least `phrase_read_floor`, and which bring exactly one unmet thing: a word spelled only
-  with known characters, or a pattern. A phrase loop takes one pattern or up to three such
-  words, with three to five phrases for each. A character never arrives through a phrase.
+1. Take the best-ranked word.
+2. For each character it brings that has a one-character word of its own, ready and unmet,
+   put that word ahead of it, if the allowance lasts.
+3. Add further candidates that share a brought part or sound with what is already in the
+   loop, best first, while the allowance lasts.
+4. Stop at five items.
+
+Items are returned so that each comes after every item whose character it uses. Within an
+item, parts come before the characters built from them.
+
+What each kind of node gets inside an item:
+
+| Brought node | How it is introduced |
+|---|---|
+| A character with a one-character word or a hint | Its shape, stroke order, and the meaning it carries. Written and practised. |
+| A shape-only character or part | Shown, highlighted inside the character that contains it, traced once in stroke order, marked "shape only". Never asked on its own. It costs one shape and nothing else. |
+| A reduced part (亻) | Shown as a form of its full character (人), which must be met first or come earlier in the same loop. |
+| A sound | Heard and repeated. |
+| A grammar word | Its shape and sound, with a mark that its meaning comes with a pattern. Its `read_aloud` and its character's `write` are practised. |
+
+**A phrase loop** teaches use. It introduces no character.
+
+- It takes one ready, unmet pattern whose own grammar words are met, or no new pattern at
+  all.
+- It uses up to five ready phrases, of that pattern or, when it brings no new pattern, of
+  patterns already met. In each, every word other than the new thing must be firm for
+  reading: `read` is firm, or for a grammar word, `read_aloud` on the word or `write` on its
+  characters is firm.
+- Each phrase brings at most one new thing: the pattern, or a new word spelled only with met
+  characters. A loop takes at most `phrase_new_words` such words. Their unmet sounds and
+  meanings are charged to the allowance like any others.
+- A pattern with fewer than three ready phrases is thin (file 01). It is taught with what it
+  has.
 
 The program proposes whichever kind offers more usefulness per unit of cost. Ageing applies
-to patterns and words as it does to characters, so neither kind starves the other.
+to patterns and words alike, so neither kind starves the other.
 
-**Tiers.** Candidates come from the next tier only when every ready node of the current one
-has been met. A destination is the exception: nodes on its route may come from any tier, and
-take up to `destination_share` of each allowance.
+**Tiers.** Candidates come from the next tier only when every ready word and pattern of the
+current one is met. A destination is the exception: nodes on its route may come from any
+tier, and take up to `destination_share` of each allowance.
 
-### 4.10 Cold checks and finding the edge
+### 4.11 Cold checks and finding the edge
 
 Nothing is assumed, and nobody is asked what they know.
 
-**Opening.** A new profile begins with one cold check in each skill family at a shallow
-point on the default path. A beginner answers "don't know" three times and the first loop
-starts. Each pass sends the next check in that family further along, doubling the distance;
-each failure halves it back. The search stops in a family when the gap between the furthest
-pass and the nearest failure is under `edge_bracket` items, or after `edge_max_checks`.
+**The ladder.** For each skill family and scope there is one fixed list: the ready words of
+the scope that can be checked cold, commonest first, ties broken by ID. It depends on the
+content alone, so "further along" has a meaning. The check is `listen` for the oral family,
+`read` for reading and `write` for writing.
 
-- Items before the furthest pass become `inferred`. Each is still checked directly later.
-- Items between pass and failure get a cold check before any teaching.
-- Items beyond the failure are taught.
+**The search**, per family:
+
+1. Check rung 1.
+2. After a pass, check the rung at double the position: 2, 4, 8, and so on.
+3. A failure with no pass before it ends the search. The edge is zero.
+4. After a failure that follows a pass, check halfway between the furthest pass and the
+   nearest failure, and repeat.
+5. Stop when those two are fewer than `edge_bracket` rungs apart, when the top of the ladder
+   is passed, or after `edge_max_checks`. The edge is the furthest pass.
+
+A beginner answers "don't know" once in each family, three answers in all, and the first
+loop starts. The search is not a test to sit through: it can be left at any point, what it
+has found stands, and it resumes in the review stream.
+
+**What the edge changes.** Words at or below it are not marked as probably known and get no
+credit. They stay unmet. They are expected to be known, which has two effects:
+
+- They are queued for cold checks in the review stream, commonest first.
+- When one comes up as a loop item, the side of it that the family covers is marked `check`
+  instead of `teach`. The lesson opens with a cold check of that side and teaches it only
+  if the check fails.
+
+One check covers one side of a word:
+
+| Check | Covers |
+|---|---|
+| `listen` | The word by ear, its sounds, its meaning |
+| `read` | The word by sight, its characters, its meaning |
+| `write` | Its characters and their parts |
+
+**During study.** For each family and scope the model keeps a running estimate of how likely
+an unmet item above the edge is to be known already. A cold check passed moves it up and
+one failed moves it down (`prior_smoothing`). An item the learner breezes through, with
+every first try in its introducing loop correct and none graded `hard`, counts as
+`breeze_weight` of a pass. While the estimate is under `prior_skip`, new items are taught
+directly; above it, they are marked `check` as well. A learner who absorbs material quickly
+is thereby moved along faster without anyone declaring a level.
 
 The same search runs whenever the learner enters a technical domain or sets a destination in
 unfamiliar territory.
 
-**During study.** For each skill family and region the model keeps a running estimate of how
-likely an unmet item is to be known already, updated by every cold check and by loops the
-learner breezes through. While it is under `prior_skip`, new items are taught directly;
-above it, each is offered as a cold check first. A learner who absorbs material quickly is
-thereby moved along faster without anyone declaring a level.
-
 **Attempt anything.** `learner_cold_check` works on any node. A pass counts like any other. A
-failure returns the route through what the node is built from.
+failure returns the route through what the node needs.
 
-Cold checks obey the guess rule like everything else, and a cold pass is `provisional` until
-the second day.
+Cold checks obey the guess rule like everything else. One recognition pass proves nothing.
 
-### 4.11 Proposals and the review stream
+### 4.12 Proposals and the review stream
 
-`learner_propose` always returns both a loop and a review batch. It marks review as the
-suggestion when at least `due_suggest` items are due or unsettled pressure is high, and a
-loop otherwise. The suggestion is only a default.
+`learner_propose` returns a loop and a review batch. It marks review as the suggestion when
+at least `due_suggest` items are due or unsettled pressure is high, and a loop otherwise.
+On a new profile it suggests the opening checks. The suggestion is only a default.
 
 The review stream, in order:
 
 1. **Due**: lowest adjusted memory first.
 2. **Mix-ups**: pairs from the `mixup` table, as direct contrasts.
-3. **Speed**: known items with low fluency.
-4. **Ahead**: cold checks of `inferred` items, then of unmet items the prior says may be
-   known.
+3. **Speed**: proved items with low fluency.
+4. **Ahead**: cold checks of words at or below an edge, then of `inferred` items.
 
-Skills are interleaved, and a node is not repeated within `repeat_gap` questions. The stream
-reports the moment it passes from section 1 into the rest, so the interface can show that
-nothing is owed. It never ends on its own and it is never required.
+Skills are interleaved, and a node is not repeated within `repeat_gap` questions. When fewer
+nodes are available than that allows, the gap shrinks to fit. The stream reports the moment
+it passes from section 1 into the rest, so the interface can show that nothing is owed. It
+goes on for as long as the learner wants and anything has been met, and it is never
+required.
 
-### 4.12 Follow-ups after a wrong answer
+### 4.13 Follow-ups after a wrong answer
 
 When a first try is wrong, `learner_record_attempt` may return one follow-up that isolates
 the cause. At most one per failure, so it reads as a natural next question.
 
 | Failure | Follow-up |
 |---|---|
-| A word, `write`, with one weak part | That character or part alone. |
+| A word, `write`, with one weak character or part | That character or part alone, if it can be asked alone; otherwise the character that contains it. |
+| A character written with the right shape in the wrong stroke order | The order shown again, then the same character once more. |
 | A word, `listen` or `speak`, with one weak syllable | That sound, against its closest neighbour by tone or consonant. |
 | A recognition question answered with a specific wrong item | The right and wrong items side by side. |
 | A phrase question | The pattern in a simpler phrase, or the one word that was new. |
@@ -474,30 +662,51 @@ the cause. At most one per failure, so it reads as a natural next question.
 A specific wrong answer also adds to the `mixup` table. Follow-up attempts are ordinary
 attempts with the context `diagnosis`.
 
-### 4.13 Destinations
+**Flags.** Separately from any answer, the learner can mark a picture or clip as seeming
+wrong. `learner_flag` records a `flagged` event and changes nothing about their progress.
+`learner flags` exports these so the pipeline can put those items back in front of a
+reviewer (file 01).
 
-A destination is any node. Its route is everything it is built from, in the order of file
-01's `prerequisites`; for a pattern, also its words; for a technical term, also the
-characters of its field's most common terms (file 09). Nodes already known are dropped.
+### 4.14 Destinations
+
+A destination is any node. Several may be active; they share `destination_share`.
+
+| Destination | Route |
+|---|---|
+| A word or pattern | The unmet nodes it needs, in the order of file 01's `prerequisites`, then itself. |
+| A character, part or sound | The commonest ready word that needs it, then as for a word. |
+| A concept | Its words. |
+| A domain | The words of its concepts, commonest first, up to `route_max`; for a technical field, as file 09 defines. |
+
 `learner_set_destination` returns the route and its cost, so the learner can see how far
-away it is. Several destinations may be active; they share `destination_share`.
+away it is.
 
-### 4.14 Replay
+### 4.15 Replay
 
 All derived state is a deterministic function of the lasting record, the content, the rules
-version and the parameter sets. Replay applies events and attempts in time order.
+version, the parameter sets in force and the current settings. Replay reads the whole
+record in `seq` order:
 
-It runs when the rules version changes, when a parameter set is adopted, when attempts are
-rescored, when content changes, or on request. If `user.db`'s derived tables are missing or
-stale at open, they are rebuilt before the profile is used.
+- sessions and loops, with their `loop_ended` events, which drive the allowance;
+- attempts with their parts, each taken at its latest score: where an attempt has rescore
+  rows, the newest replaces the original score and correctness;
+- every other event.
 
-### 4.15 Starting over on part of the graph
+In normal use each new row is applied as it is written, and the `replay` marker's last `seq`
+moves with it in the same transaction. A full rebuild runs when the rules version or the
+content version changes, when a parameter set is adopted, when a rescore row is added, when
+the marker and the record disagree, or on request. A rebuild writes to fresh tables and
+swaps them in at the end, so an interrupted one leaves the old state marked incomplete and
+is simply run again.
 
-A `restart` event names nodes and skills. Replay treats them as `unmet` from that moment and
-ignores earlier evidence for them. Nothing is deleted, and removing the event restores the
-old state.
+### 4.16 Starting over on part of the graph
 
-### 4.16 Profile lifecycle
+A `restart` event names nodes and skills. From that moment replay ignores earlier evidence
+for them: their status is `none`, and any `introduced` event for those nodes no longer
+counts. Nothing is deleted. A `restart_cancelled` event naming the restart restores the old
+state.
+
+### 4.17 Profile lifecycle
 
 | Operation | What happens |
 |---|---|
@@ -510,10 +719,12 @@ old state.
 | Delete | After explicit confirmation, the folder is removed. |
 | Guest | A profile of kind `guest` is created and removed when the guest session ends. Any left behind by a crash are removed at the next start. |
 
-A capture is written to disk before its attempt row. The row is written in one transaction
-with its attempt parts.
+**Captures come first.** A capture is written to disk before its attempt is scored or
+stored. If it cannot be written, for any reason, nothing is recorded: no attempt and no
+evidence. The learner is told that recording has stopped, and exercises that need a capture
+pause until it works. The attempt row and its parts are written in one transaction.
 
-### 4.17 Simulated learners
+### 4.18 Simulated learners
 
 Tuning the settings on a real learner would take months, so the model is first exercised
 against profiles of kind `simulated`.
@@ -525,74 +736,102 @@ against profiles of kind `simulated`.
 - **Behaviour**: guesses succeed at each exercise's declared chance; response time is drawn
   from a spread whose centre shortens as hidden strength grows; a share of answers are
   attention lapses.
-- **Starting points**: zero; strong oral and no reading or writing; a general level with
-  one technical field already known.
+- **Starting points** set the hidden strengths only: zero; strong oral and no reading or
+  writing; a general level with one technical field already strong. The program's own record
+  for a simulated learner always starts empty. Everything it comes to believe, it has to
+  find out through generated attempts.
 - **Interface**: a simulated learner uses the same commands as the app, so the whole chain
   is exercised.
 - **Measured**: true retention at a later test, questions per item learned, whether the
   allowance settles or oscillates, the longest any item waited as a candidate, how fast the
   edge is found, and how well shown confidence matches hidden strength.
 
-### 4.18 Settings and starting values
+### 4.19 Settings and starting values
 
-Kept in one place in code and overridable per profile. All are starting values.
+Kept in one place in code and overridable per profile. All are starting values. Replay
+applies the current value of each to the whole record.
 
 | Setting | Start | Used in |
 |---|---|---|
+| `session_gap` | 30 minutes | 2.1 |
 | `target_retention` | 0.90 | 4.3 |
 | `refit_min_reviews`, `refit_days` | 1000, 30 | 4.3 |
 | `known_guess_limit` | 0.01 | 4.4 |
-| `settle_days` | 4 | 2.2 |
+| `firm_floor` | 0.7 | 4.4 |
+| `inferred_min` | 0.3 | 4.4, 4.7 |
 | `easy_pace`, `good_pace`, `good_marks` | 1.2, 2.5, 2 | 4.2 |
-| `mark_penalty` | 0.25 | 4.5 |
-| `fluency_smoothing` | 0.4 | 4.5 |
-| `fluent_percentile`, `fluent_window`, `fluent_min` | 20, 200, 30 | 4.5 |
-| `fluency_base_days` | 30 | 4.5 |
-| `indirect_half_life` | 30 days | 4.6 |
-| `indirect_gain` | 0.5 | 4.6 |
-| `inferred_passes`, `inferred_credit`, `inferred_hop` | 2, 0.6, 0.8 | 4.6 |
-| `fluency_floor` | 0.5 | 4.7 |
-| `step_shaky`, `step_fluent` | 0.5, 0.8 | 4.7 |
-| Allowances: start, floor, ceiling | 3/3/3, 1/1/2, 5/5/5 | 4.8 |
-| `recall_low`, `recall_high`, `recall_smoothing`, `recall_days` | 0.80, 0.90, 0.2, 14 | 4.8 |
-| `unsettled_max` | 40 | 4.8 |
-| `age_gain`, `route_bonus` | To be set in simulation | 4.9 |
-| `phrase_read_floor` | 0.6 | 4.9 |
-| `destination_share` | 0.4 | 4.9 |
-| `edge_bracket`, `edge_max_checks` | 20, 12 | 4.10 |
-| `prior_skip` | 0.1 | 4.10 |
-| `due_suggest`, `repeat_gap` | 10, 5 | 4.11 |
+| `mark_penalty` | 0.25 | 4.6 |
+| `fluency_smoothing` | 0.4 | 4.6 |
+| `fluent_percentile`, `fluent_window`, `fluent_min` | 20, 200, 30 | 4.6 |
+| `start_pace`, per skill | Set in file 07 from the first recorded traces | 4.6 |
+| `fluency_base_days` | 30 | 4.6 |
+| `indirect_half_life` | 30 days | 4.7 |
+| `indirect_gain`, `indirect_hop` | 0.5, 0.5 | 4.7 |
+| `fluency_floor` | 0.5 | 4.8 |
+| `step_shaky`, `step_fluent` | 0.5, 0.8 | 4.8 |
+| Allowances: start, floor, ceiling | 3/3/3, 1/1/2, 5/5/5 | 4.9 |
+| `recall_low`, `recall_high`, `recall_smoothing`, `recall_items` | 0.80, 0.90, 0.2, 30 | 4.9 |
+| `unsettled_max` | 40 | 4.9 |
+| `age_gain`, `route_bonus`, `pattern_value` | To be set in simulation | 4.10 |
+| `phrase_new_words` | 3 | 4.10 |
+| `destination_share`, `route_max` | 0.4, 50 | 4.10, 4.14 |
+| `edge_bracket`, `edge_max_checks` | 20, 16 | 4.11 |
+| `prior_skip`, `prior_smoothing`, `breeze_weight` | 0.1, 0.2, 0.5 | 4.11 |
+| `due_suggest`, `repeat_gap` | 10, 5 | 4.12 |
 
-### 4.19 The shared example
+The three settings measured in days are rates of fading and a limit on how often a
+background task runs. None of them makes the learner wait.
 
-- **First run.** A profile is created silently. Three cold checks, one per family, are each
-  answered "don't know". The search stops at zero.
-- **First loop.** The best candidate per unit of cost in tier 1 pulls in what relates to it.
-  Suppose the loop is 女, 子 and 好. Cost: three shapes; the sounds of the words among them;
-  the meanings woman, child and good. That fits 3/3/3. Items come back parts first: 女, 子,
-  then 好.
-- **Teaching.** The lesson engine introduces each, has the learner say and write it, and
-  records `introduced` for each node. First tries in this loop are graded at most `good`.
+### 4.20 The shared example
+
+Suppose the build has a one-character word for 女 and none for 子, and that 子 carries the
+hint "child".
+
+- **First run.** A profile is created silently. The opening checks are rung 1 of each
+  family's ladder. Each is answered "don't know". All three edges are zero.
+- **First loop.** Suppose the best-ranked word is 好. It brings `char:好`, `char:女`,
+  `char:子`, `sound:hao3` and the meaning good. 女 has a word of its own, which goes ahead
+  and brings `sound:nv3` and the meaning woman. 子 has none, so it arrives inside 好's item
+  with its hint. Cost: three shapes, two sounds, three meanings. That fits 3/3/3. The loop
+  is two items: 女, then 好.
+- **Teaching.** The lesson engine introduces each node, showing stroke order, has the
+  learner say and write the words, and records `introduced` for every node it presented.
+  First tries in this loop are graded at most `good`.
 - **A handwritten answer.** Later in the loop the learner hears 好 and writes it. First try,
-  correct, but with a long pause before the fourth stroke and one undone stroke. Grade:
-  `hard` or `good` depending on pace. The memory state for `char:好`, `write` is created.
-  `guess_left` drops to almost zero, but the status stays `introduced` until a correct answer
-  on a second day.
-- **Indirect evidence.** The scorer's part scores are high for the 女 strokes and low for
-  the 子 strokes. `char:女`, `write` gains credit; `char:子`, `write` loses some. The answer
-  also gives `word:好:hao3`, `read` a little credit.
-- **Follow-up.** Had the answer been wrong with 子 as the weak part, the follow-up would be
-  子 alone.
-- **Next day.** `char:好`, `write` is due early because the grade was not `easy`. A clean,
-  quick answer makes it `known`, gives a fluency observation near the learner's fluent pace,
-  and the item's colour moves toward green. It stays unsettled until its stability passes
-  `settle_days`.
-- **Phrase loop.** Once 你, 好 and 吗 are read with confidence, the phrase 你好吗 becomes
-  eligible as the one new thing "question with 吗". It costs one meaning.
-- **A learner who is not at zero.** They pass the oral check, and the search runs outward
-  through the oral family until it brackets their edge. Words before it become `inferred`
-  for `listen`. Their `write` checks fail at once, so writing starts from zero while
-  listening is only verified.
+  correct, strokes in order, but with a long pause before the fourth stroke and one undone
+  stroke. The pause lengthens the pace ratio; the undone stroke is one mark. Grade: `hard`
+  or `good` depending on pace. The memory state for `char:好`, `write` is created and the
+  item is proved at once. If the answer was quick enough for confidence to reach
+  `firm_floor`, it is also firm at once. It is `learning`, not `known`, until a proving run
+  reaches into a second session.
+- **Indirect evidence.** The scorer's part scores are 0.9 for the 女 strokes and 0.4 for the
+  子 strokes. `char:女`, `write` gains 0.5 × 0.8; `char:子`, `write` loses 0.5 × 0.2, even
+  though 好 passed. The answer also gives `word:好:hao3`, `read` credit of 0.3.
+- **Stroke order.** Had the shape been right with two strokes in the wrong order, the answer
+  would not have been correct, and the follow-up would show the order and ask for 好 again.
+- **Next session.** A clean, quick 好 makes `char:好`, `write` known, gives a fluency
+  observation near the learner's fluent pace, and the item's colour moves toward green.
+- **你 and its shape-only part.** When 你 is taught it brings 亻, 尔 and `sound:ni3`. 亻 is
+  shown as a form of 人, which is met already or comes first. 尔 is traced once inside 你
+  and marked "shape only". It is never asked alone; part scores from writing 你 are all the
+  program learns about it.
+- **A character inside a word.** Hearing 你好 and writing both characters is one question
+  about `word:你好:ni3hao3`, `write`, and also a direct first try for `char:你`, `write` and
+  for `char:好`, `write`, each judged and timed by its own strokes. The word brings
+  `sound:ni2`, the sound 你 takes before a third tone, if the learner has not met it.
+- **A grammar word.** 吗 is taught in a building-block loop: its shape, its parts, its sound,
+  and a mark that its meaning comes with a pattern. It costs no meaning.
+- **Phrase loop.** Once the form of 吗 is firm and 你好 is firm for reading, the pattern "question with
+  吗" is eligible through the phrase 你好吗. It costs one meaning. If the learner took in
+  你好 quickly and cleanly, that can be the same sitting. If 你好吗 is the pattern's only
+  ready phrase, the pattern is thin: it is taught, and cannot become known until a second
+  phrase exists.
+- **A learner who is not at zero.** They pass rung 1 of the oral ladder, then rungs 2, 4, 8,
+  16 and 32, and fail rung 64. Checks between 32 and 64 bracket the edge. Words below it
+  stay unmet and are queued for cold checks. Their `write` check fails at rung 1, so the
+  writing edge is zero. When 你好 comes up as a loop item, its oral side is marked `check`
+  and its shapes `teach`: one `listen` question, and if it passes, the lesson teaches only
+  the characters.
 
 ## 5. Technology choices
 
@@ -613,28 +852,33 @@ Exact function names in these crates are confirmed when the project is scaffolde
 |---|---|
 | `user.db` is missing or unreadable | The profile is listed as damaged and is not opened. Captures are untouched. The learner can import an export. |
 | A migration fails | The pre-migration backup is restored and the profile stays on the old schema, unopened, with an error. |
-| Derived tables are stale or missing | Rebuilt by replay before use. |
-| A capture cannot be written | The attempt is recorded with no capture and marked so. It can never be rescored. |
-| No scorer can run (speech service down) | The attempt is stored unscored. No evidence is drawn. The skill stays unverified until it is scored later. |
+| Derived tables are stale, missing or marked incomplete | Rebuilt by replay before use. |
+| A capture cannot be written, including when the disk is full | Nothing is recorded for that answer. The learner is told, and exercises that need a capture pause. Nothing is half-written. |
+| The database cannot be written | The answer is refused with an error before the question is marked answered. A capture already written is kept and logged. |
+| No scorer can run (speech service down) | The attempt is stored unscored, with its capture. No evidence is drawn until it is scored later. |
 | The clock moves backwards | Elapsed times are floored at zero and the session is flagged. |
-| Content changes under a profile | State for retired nodes is kept and hidden. New nodes start `unmet`. Replay runs. |
+| Content changes under a profile | State for retired nodes is kept and hidden. New nodes start unmet. Replay runs. |
 | A refit predicts worse than the current parameters | It is discarded. Nothing changes. |
-| The allowance cannot fit any candidate | The cheapest candidate is offered alone. A loop is never refused. |
+| The allowance cannot fit any candidate | The cheapest candidate is offered alone. |
+| A phrase loop is asked for and none can be built | A building-block loop is returned, with the reason. |
+| Everything ready has been met | No loop is offered, with the reason `all_met`. Review and cold checks continue. |
 | A guest session ends abnormally | The guest folder is removed at the next start. |
-| The disk is full | The attempt is refused with an error before the question is marked answered. Nothing is half-written. |
 
 ## 7. Untested assumptions
 
 | Assumption | Test that settles it | If it fails |
 |---|---|---|
 | The indirect weights help more than they mislead | Simulated learners with part dependence, with and without indirect evidence | Lower the weights, or drop a flow entirely |
+| A character written inside a word is as good a sign of knowing it as one written alone | Simulated, then real: compare recall of characters first proved inside words with those proved alone | Count it at a reduced weight |
 | The allowance rule settles instead of oscillating | Allowance traces from simulated learners at three ability levels | Wider recall band or slower smoothing |
-| The fluency model (own fast end as the bar, doubling time for fade) matches real behaviour | Real traces once they exist | Refit its two settings; the stored record does not change |
+| `firm_floor` separates words that hold up inside a phrase from words that do not | Failure rate of known-word positions in phrase questions, by confidence at the time | Move the floor |
+| A run of correct answers across two sessions is a fair sign of recall after a break | Recall at a later test for items known by that rule | Require a longer run, or a minimum memory fade between the answers |
+| The fluency model (own fast end as the bar, thinking plus working time, doubling time for fade) matches real behaviour | Real traces once they exist | Refit its settings; the stored record does not change |
 | Default engine parameters are tolerable for writing and speaking, which differ from flashcards | Calibration of predicted against simulated, then real, recall per family | Earlier refit, or hand-set starting parameters per family |
 | One thousand reviews per family is enough to refit | The held-out comparison itself decides each time | The refit is simply not adopted |
-| The edge search finds a real edge on a path that is not a simple difficulty order | Simulated learners with uneven prior knowledge | More checks, or search per region instead of per family |
-| Response time on a trackpad is steady enough to separate `easy` from `good` | Spread of the learner's own times on known items | Widen the bands, or use marks only |
-| A wide picture field is practical on screen with clear pictures | File 07's design | Rely on matching exercises and second-day repeats |
+| A ladder ordered by commonness has a usable edge | Simulated learners with uneven prior knowledge | More checks, or ladders per domain |
+| Response time on a trackpad is steady enough to separate `easy` from `good` | Spread of the learner's own times on proved items | Widen the bands, or use marks only |
+| A wide picture field is practical on screen with clear pictures | File 07's design | Rely on matching exercises and repeats |
 | The crate's interface is as reported (fractional days, both parameter forms, built-in fitting) | Scaffold | The fallback in section 5 |
 
 ## 8. Build steps and acceptance checks
@@ -642,56 +886,130 @@ Exact function names in these crates are confirmed when the project is scaffolde
 1. **Profile store.** Create, duplicate, export and import. An exported and re-imported
    profile replays to identical derived state. A guest folder left behind is removed at
    start. A failed migration leaves the original intact.
-2. **Lasting record.** Attempts, parts, events. A second write to the same attempt is
-   rejected. A capture exists on disk before its row does.
+2. **Lasting record.** No lasting row is ever updated or deleted; a second write to the same
+   attempt is rejected. `seq` has no gaps or repeats. A capture exists on disk before its
+   row does, and when the capture cannot be written no row appears.
 3. **Replay.** Replaying the same record twice gives identical derived tables. Deleting the
-   derived tables and reopening restores them.
+   derived tables and reopening restores them. State built row by row equals state built by
+   a full rebuild. Adding a rescore row triggers a rebuild that uses the new score. A
+   rebuild stopped halfway is detected and run again. A restart followed by its cancellation
+   gives the state from before the restart.
 4. **Interpretation and memory.** A wrong fast answer gives `again`. A slow correct answer
    gives `hard`. Only first tries reach the engine. A first try in the introducing loop is
-   never `easy`.
-5. **Known status.** Two correct answers on a four-choice exercise do not make an item
-   known; two on a twelve-picture field on different days do. One clean handwritten answer
-   does not, until the second day. A wrong answer resets `guess_left`.
-6. **Fluency.** As a simulated learner speeds up, their fluent pace moves and the fluency of
-   an unpractised item falls. Fluency of an idle item decays, more slowly for one with many
-   fluent answers.
-7. **Indirect evidence.** Writing 好 with a strong 女 and weak 子 raises credit on one and
-   lowers it on the other. A direct answer on a node zeroes its credit. No indirect evidence
-   appears in the history used for fitting. Passing a far item twice marks its unmet parts
-   `inferred`; failing it afterwards removes that.
-8. **Confidence.** A perfectly remembered, very slow item shows `fluency_floor`. The three
-   family views differ for a learner with strong listening and no writing. Roll-ups return
-   coverage and strength separately.
-9. **Allowance and path, on simulated learners.** The allowance stays within its limits and
-   settles. No candidate waits beyond a bound set from `age_gain`. Every ready tier-1 node
-   is met before tier-2 candidates appear, except on a destination route. No loop contains
-   an element that is neither known, inferred, nor being introduced.
-10. **Phrase loops.** No phrase is offered with an unmet character. Each brings exactly one
-    unmet word or pattern.
-11. **Cold checks.** A zero-knowledge learner reaches the first loop after three answers. A
+   never `easy`. A pause changes the pace ratio and is not counted as a mark. A right shape
+   in the wrong stroke order is not correct.
+5. **Characters inside words.** Writing 你好 gives one first try for the word and one each
+   for 你 and 好. A character that appears only inside two-character words can become known
+   for writing.
+6. **Proved, known, firm.** Two correct answers on a four-choice exercise prove nothing; two
+   on a twelve-picture field do. One clean handwritten answer proves an item and, if quick,
+   makes it firm in the same session; it becomes known only when the run reaches a second
+   session. A wrong answer on a known item leaves it known, not proved and not firm. A
+   pattern answered through one phrase only never becomes known.
+7. **Met.** A taught node is met. A word proved for `listen` meets its sounds and not its
+   characters. One recognition pass meets nothing. A word passed cold and then failed is
+   unmet again. A concept is met when a met word means it. No concept, character, part or
+   sound is ever returned as a loop item.
+8. **Fluency.** A minute of hesitation before the first stroke lowers fluency. As a
+   simulated learner speeds up, their fluent pace moves and the fluency of an unpractised
+   item falls. Fluency of an idle item decays, more slowly for one with many fluent answers.
+9. **Indirect evidence.** Writing a correct 好 with a strong 女 and weak 子 raises credit on
+   one and lowers it on the other. A failed 女 lowers 好 and, less, 你好. A direct answer on
+   a node zeroes its credit. No indirect evidence appears in the history used for fitting.
+   Repeated cold passes on a word by ear bring its sounds to `inferred`; a later failure
+   lowers them again.
+10. **Confidence.** A perfectly remembered, very slow item shows `fluency_floor`. The three
+    family views differ for a learner with strong listening and no writing. Roll-ups return
+    coverage and strength separately, for each kind of target in 4.8.
+11. **Allowance and path, on simulated learners.** The allowance stays within its limits and
+    settles. No candidate waits beyond a bound set from `age_gain`. Every ready tier-1 word
+    and pattern is met before tier-2 candidates appear, except on a destination route. No
+    loop contains a node that is neither met nor being introduced in it. A shape-only piece
+    costs one shape and nothing else. 人 gains unlock value from characters built on 亻. The
+    route to 你好 includes `sound:ni2`.
+12. **Loops.** A building-block loop has at most five items, each a word. 尔 arrives inside
+    你 and is never the target of a question. 吗 is taught with no meaning cost. No phrase is
+    offered that contains an unmet character, or a word that is not firm for reading other
+    than its one new thing. A learner who answers a loop quickly and cleanly can be offered
+    a phrase using its words in the same session.
+13. **Cold checks.** A zero-knowledge learner reaches the first loop after three answers. A
     learner with strong oral knowledge has the oral edge bracketed within
-    `edge_max_checks`, and is taught writing from zero.
-12. **Proposals and review.** `learner_propose` and `learner_request_loop` always return
-    something. The review stream reports the boundary between due and extra. A learner who
-    never reviews is never blocked, and their loops shrink to the floor.
-13. **Refit.** A parameter set that predicts the newest fifth worse is not adopted. Adoption
-    triggers a replay.
+    `edge_max_checks`, sees no word marked `inferred` because of its position, and is taught
+    writing from zero while the oral side of each item is checked, not taught.
+14. **Proposals and review.** `learner_propose` returns a loop whenever a ready word or
+    pattern is unmet, and `all_met` when none is. A request for a phrase loop that cannot be
+    built returns the other kind with a reason. The review stream reports the boundary
+    between due and extra, and works with three met nodes. A learner who never reviews is
+    never blocked, and their loops shrink to the floor. Several destinations can be set and
+    cleared one at a time.
+15. **Refit.** A parameter set that predicts the newest fifth worse is not adopted. Adoption
+    triggers a replay that applies the new set to the whole history.
 
 ## 9. Carried forward
 
-- **File 03**: precise definitions of pause, undone stroke and restart for handwriting, and
-  per-part scores in the outline of file 00 section 5.7.
+- **File 03**: how strictly stroke order and direction count toward a correct answer, and
+  how an order error is reported apart from a shape error; per-character thinking and
+  working time for characters written inside a word; precise definitions of undone stroke
+  and restart; per-part scores in the outline of file 00 section 5.7.
 - **File 05**: clips for sounds and for phrases, as well as words.
 - **File 06**: per-syllable scores for spoken words, and which of two sounds was produced
   when the wrong one was, so that tone and consonant mix-ups can be recorded.
-- **File 07**: the exercise catalogue with pass mark, guess chance, signals and unit time for
-  each type; wide picture fields and matching exercises; the opening cold checks; symbols and
-  Mandarin labels for controls; presentation of follow-ups, picture strips and contrasts.
+- **File 07**:
+  - the exercise catalogue with pass mark, guess chance, signals and unit of work for each
+    type, and the `start_pace` values;
+  - how stroke order is introduced with each new character and part, and how an order error
+    is corrected;
+  - how a shape-only piece and a grammar word are presented, including the mark that a
+    meaning comes later;
+  - a way to check a grammar word's form without the microphone;
+  - how an item opens with a cold check of a side marked `check`;
+  - wide picture fields and matching exercises; the opening checks; symbols and Mandarin
+    labels for controls; follow-ups, picture strips and contrasts;
+  - the control for marking a picture or clip as seeming wrong.
 - **File 08**: the three family views and the combined one; a distinct look for `inferred`
-  and for not yet met; attempting any node from the map; setting destinations and showing
+  and for not yet met; how a shape-only piece is drawn; the frontier from
+  `learner_frontier`; attempting any node from the map; setting destinations and showing
   routes.
 - **File 09**: cold checks on entering a field, where English may serve as the meaning side.
 
 ## 10. Change log
 
 - First draft, written after four rounds of design questions and two research passes.
+
+**Revision 2**, after two outside reviews and a fifth round of questions.
+
+- Being met is now a fact about a node, defined in 4.5, apart from the status of each skill.
+  Statuses are `none`, `inferred`, `learning` and `known`.
+- Words and patterns are the only loop items. A word brings its characters, parts and
+  sounds. Concepts are never candidates and no longer hold a tier closed.
+- Shape-only pieces are introduced inside the character that contains them and never asked
+  alone. An item no longer costs "at least one meaning".
+- Grammar words are taught form first; understanding is tracked on the pattern. The phrase
+  that teaches 吗 no longer waits on 吗 being understood.
+- Nothing waits on a count of days. "Settled" and its four-day threshold are gone. Phrase
+  eligibility and unsettled pressure use firm: proved, and confident now. Known needs a run
+  across two sessions, not two days, and withholds nothing.
+- A character written inside a word is a direct answer for that character.
+- Part scores move parts whether or not the whole passed, as the worked example always did.
+  The separate "inferred path" rule is gone: repeated passes build the same credit through
+  the ordinary rows. A failed part now lowers words as well as characters. A phrase counts
+  as a whole of its words.
+- Stroke order is part of a correct handwritten answer, with its own follow-up.
+- Fluency counts thinking time before the first action, which the first draft did not see.
+  Pauses are counted once, as time. The starting pace is a setting, and a fluent answer is
+  defined.
+- Due is a test made now. The engine's own review dates are not used.
+- The edge search walks a fixed ladder, and the beginner's three answers are a case of it.
+  Words below an edge are checked first, not marked as probably known.
+- The lasting record is append-only with one sequence. Loop ends, restart cancellations and
+  preference changes are events; current preferences are derived. Replay reads rescores and
+  loop ends, applies the newest parameter set to the whole history, and survives
+  interruption.
+- A capture that cannot be written means nothing is recorded; the two conflicting rules are
+  gone.
+- Commands: destinations are cleared one at a time; a loop request and a proposal say
+  plainly when they cannot deliver; `learner_end_loop`, `learner_restart`,
+  `learner_cancel_restart`, `learner_flag`, `learner_destinations` and `learner_frontier`
+  added. The list of graph calls is complete.
+- "Region" is a tier or a domain. "Pattern group" is the syllabus's own category.
+- Simulated learners start with an empty record.
