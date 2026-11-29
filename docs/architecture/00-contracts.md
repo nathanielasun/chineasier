@@ -95,7 +95,7 @@ to the general.
 | `form_of` | `comp` → `char` | The part is a reduced form of this character (氵 of 水). |
 | `variant_of` | `char` → `char` | Traditional or alternate form of a simplified character. |
 | `spelled_with` | `word` → `char` | The word is written with this character. Ordered. |
-| `said_with` | `word` → `sound` | The word is said with this syllable. Ordered. |
+| `said_with` | `word` → `sound` | The word is said with this syllable, as actually spoken after any tone change. Ordered. |
 | `uses` | `pattern` → `word` | The pattern turns on this word (吗, 的, 了). |
 | `means` | `word`, `char` or `comp` → `concept` | The word expresses the concept. From a character or part, it is the meaning that piece hints at inside other characters. |
 | `kind_of` | `concept` → `concept` | Dog is a kind of animal. |
@@ -106,15 +106,20 @@ to the general.
 A part that carries a character's sound is a `built_from` edge with its role set to sound,
 not a separate edge type. Edge attributes (order, role, weight) are defined in file 01.
 
-**Containment.** `built_from`, `spelled_with`, `said_with` and `uses` say that one node
-contains another. They serve two purposes:
+**What a node needs.** `built_from`, `spelled_with`, `said_with` and `uses` say that one
+node contains another. `form_of` says that a reduced part is understood through its full
+character. A node **needs** every node it reaches through these five edges, directly or
+through other nodes. Every module that walks the structure uses exactly this relation,
+through file 01's `prerequisites` and `dependents`. It serves two purposes:
 
-- **Prerequisites.** A word needs its characters and sounds, a character needs its parts, a
-  pattern needs its words. These edges state structure. They do not lock anything: the
-  learner may attempt any node, and how containment shapes what the program proposes is the
-  learner model's rule (file 02).
+- **Prerequisites.** A word needs its characters and the sounds it is actually said with, a
+  character needs its parts, a reduced part needs its full character, a pattern needs its
+  words. These edges state structure. They do not lock anything: the learner may attempt any
+  node, and how the relation shapes what the program proposes is the learner model's rule
+  (file 02).
 - **Indirect evidence.** An answer about a whole says something about its parts, and the
-  reverse (section 5.5).
+  reverse (section 5.5). Evidence follows the four containment edges only, never `form_of`:
+  writing 亻 well says little about writing 人.
 
 ## 4. Skills
 
@@ -443,7 +448,7 @@ stable string of the form `module.reason`.
 
 | Thing | Form | Bumped when |
 |---|---|---|
-| Content version | Short hash of the build's inputs | Any change to sources, registries, curation or pipeline. The same inputs give the same version. |
+| Content version | Short hash of what was built: every table and every media file | Any change to the built content, including one replaced clip or picture. The hash of the build's inputs is recorded separately (file 01). |
 | `content.db` schema | Integer | Any table or column change. |
 | `user.db` schema | Integer | Any change; each comes with a migration. |
 | Scorer version | `major.minor` | Any change that could alter a score for the same input. |
@@ -492,8 +497,9 @@ comp:亻 ─form_of→ char:人
 
 word:好:hao3      ─spelled_with→ char:好           ─said_with→ sound:hao3
                   ─means→ concept (good)
-word:你好:ni3hao3 ─spelled_with→ char:你, char:好  ─said_with→ sound:ni3, sound:hao3
+word:你好:ni3hao3 ─spelled_with→ char:你, char:好  ─said_with→ sound:ni2, sound:hao3
                   ─means→ concept (greeting)
+word:你:ni3       ─spelled_with→ char:你           ─said_with→ sound:ni3
 
 char:女 hints at concept (woman)
 char:子 hints at concept (child)
@@ -504,6 +510,9 @@ phrase 你好吗 exercises that pattern and word:你好:ni3hao3
 
 女 and 子 get their meaning through a one-character word where the build has one, and
 otherwise through a hint on the character itself.
+
+In 你好 two third tones meet, so the first syllable is spoken with a second tone. The word's
+ID keeps the dictionary reading; its `said_with` edge points at the sound actually said.
 
 A learner hears a clip of 你好 and handwrites both characters. That is one question about
 `word:你好:ni3hao3` for the skill `write`, with one stroke trace per try, and attempt parts
@@ -536,3 +545,9 @@ crediting `write` on `char:你`, `char:好` and each of their parts.
     the learner model's interpretation and not part of the record.
   - Removed strokes are kept in the stroke trace.
   - Rules version added. Interface principles added as section 12.
+- After two outside reviews of files 00 to 02, first part (the evidence and status terms
+  follow once the open questions are answered):
+  - "What a node needs" defined as one relation over five edges, `form_of` included, used by
+    every walk of the structure.
+  - `said_with` points at the sound actually said.
+  - The content version is a hash of what was built, not of the inputs.
