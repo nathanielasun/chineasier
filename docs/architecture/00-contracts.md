@@ -284,6 +284,7 @@ is submitted.
 | `undos` | Strokes or parts removed. |
 | `restarts` | Times the whole answer was cleared and begun again. |
 | `replays` | Times the prompt audio or animation was played again. |
+| `interruptions` | Times the answer was suspended and resumed: the pad lost focus, or a help card was opened. Count and total length. The timing of an interrupted answer is not used. |
 
 Each exercise type states which signals it produces (file 07).
 
@@ -299,6 +300,12 @@ therefore has a fixed outline (exact fields in file 03):
   as attempt parts.
 - **Per stroke:** which reference stroke it matched, whether its order and direction were
   right, a shape score, and the pause before it.
+
+**The handwriting grade.** The score of a handwritten character says how close it is to an
+acceptable read: the shape of its strokes, how they sit together, and how clearly it is the
+intended character and not a lookalike. Order, direction and stroke count are judged
+apart from the grade, and strictly. The scorer names the kind of each error: order,
+direction, count, shape, or misread. Force is never judged; it shapes the ink only.
 
 **Stroke order is part of being right.** A character whose finished shape is correct but
 whose strokes were written in the wrong order or direction is not a correct answer. The
@@ -318,7 +325,7 @@ One row per try, written once and never changed.
 | `try` | integer | 1, 2 or 3. |
 | `session_id` | text | The study session it belongs to. |
 | `loop_id` | text or null | The loop it belongs to, if any. |
-| `context` | text | `loop`, `review`, `cold`, `diagnosis`, or `free` (the learner opened the item themselves). |
+| `context` | text | `loop`, `review`, `cold`, `diagnosis`, `free` (the learner opened the item themselves), or `practice` (a guided or traced step: recorded, never evidence). |
 | `started_at` | integer | When the prompt was shown. UTC milliseconds since 1970. |
 | `answered_at` | integer | When the answer was submitted. |
 | `node_id` | text | The node being tested. |
@@ -371,19 +378,25 @@ File `{attempt_id}.strokes.json`:
 ```json
 {
   "format": 1,
-  "device": { "kind": "trackpad", "source": "appkit-touch", "width_mm": 120.0, "height_mm": 81.0 },
+  "device": { "kind": "trackpad", "source": "appkit-touch", "width_mm": 132.0, "height_mm": 82.0 },
   "strokes": [
-    { "points": [[0.412, 0.233, 0, 0.31], [0.415, 0.241, 8, 0.36]] }
+    { "char": 0, "removed_at": null, "points": [[0.412, 0.233, 0, 0.31], [0.415, 0.241, 8, 0.36]] }
   ]
 }
 ```
 
+File 03 defines the remaining fields: the mode, the writing square, the list of characters,
+and the events between strokes.
+
 - A point is `[x, y, t, force]`.
+- A stroke names the character it belongs to, because a word is written one character at a
+  time on the same pad.
 - `x` and `y` run from 0 to 1 across the pad, origin at the top left, `y` increasing
   downward. The two axes are normalised separately, so the device size is recorded to recover
   true proportions.
 - `t` is milliseconds since the first contact of the attempt.
-- `force` runs from 0 to 1, or is null if the device does not report it.
+- `force` runs from 0 to 1, or is null if the device does not report it. It is recorded for
+  drawing the ink. No scorer reads it.
 - One stroke is one continuous contact. Points are stored at the rate the device delivers
   them, with no smoothing or resampling.
 - Strokes the learner removed stay in the file, marked as removed, so that undone work can
@@ -615,3 +628,6 @@ right, and `write` on each of their parts.
     `signals`.
   - The lasting record is append-only and includes sessions, loops and events.
   - The picture review may name a concept in English; lessons still never do.
+- After file 03: the handwriting grade and the kinds of handwriting error stated; force is
+  for ink only; the `interruptions` signal and the `practice` context added; a stroke in a
+  trace names its character and when it was removed.
