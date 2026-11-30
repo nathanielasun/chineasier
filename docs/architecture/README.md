@@ -18,7 +18,7 @@ planning pass that produces an architecture file in this folder.
 | Writing | Trackpad handwriting is a primary skill, on a cursor-free pad that maps the trackpad 1:1. One character at a time; either Shift marks it done. |
 | Handwriting judged | Stroke order, direction and count strictly; the shape of each stroke firmly; placement loosely; size and position not at all. A grade says how close the character is to an acceptable read. Force shapes the ink and is never scored. |
 | Typing | Build characters from their pieces first, choosing tiles with the trackpad. Building counts only as building, never as handwriting. |
-| Pinyin | Kept out of the way until it is needed in practice. The program never proposes it on its default path. Once the learner turns it on, a word's spelling appears only when that word has high oral confidence. Tones are chosen by shape, not typed as digits. |
+| Pinyin | Kept out of the way until it is needed in practice. The program never proposes it on its default path. Once the learner turns it on, a word's spelling appears only when that word has high oral confidence, or, for a grammar word, when a pattern that uses it does. Tones are chosen by shape, not typed as digits. |
 | English | Never for everyday vocabulary. Shown for technical terms. |
 | Recording | Every stroke trace and voice recording is kept, so scoring can be re-run as it improves. |
 | Learners | Each learner is a profile: one self-contained folder of state. Starting over creates a new profile and keeps the old one. |
@@ -29,12 +29,14 @@ planning pass that produces an architecture file in this folder.
 | Known and confident | Getting it right shows you know it; getting it right fast and cleanly shows confidence. Both are tracked, inferred passively, never self-rated. |
 | No assumed knowledge | Nobody is asked what they know. Cold checks find each learner's edge, and no item counts as known on a guess. |
 | Not a gated course | The program proposes; the learner chooses. Nothing is mandatory or locked, and anything may be attempted. |
-| Building from the known | The program's own lessons never contain anything unintroduced. Each loop has a budget of unfamiliar elements. |
+| Building from the known | The program's own lessons never contain anything the learner has not met, apart from what they are introducing. Each loop has a budget of unfamiliar elements. |
 | Words lead | A loop teaches words, or one grammar pattern. A word brings the characters, parts and sounds it needs. A piece with no sound and no meaning is shown inside its character and never asked alone. |
 | Strength, not days | What comes next depends on how strongly and fluently an item is recalled, never on days waited. |
 | Stroke order | Part of writing a character correctly. Introduced with every character, and corrected even when the finished shape looks right. |
 | Immersion | Symbols for controls, Mandarin once known, no timers, streaks or numeric grades. Confidence is a colour. |
 | Who curates | The learner judges whether a picture clearly shows its concept, named in English, and whether a clip is clean. English appears in review only, never in a lesson. Meanings, hints and phrases come from sources that agree, or wait for a Mandarin speaker. |
+| Voices | A human recording introduces single sounds and one generated voice introduces words and phrases. Other voices join an item once the learner is firm on it by ear. Two automatic checks, pitch and recognition, decide whether a clip is right. |
+| Pace | Words and phrases are recorded at a careful pace and a natural one. The program chooses by how well the learner knows the item by ear: careful while it is new, natural once it is firm. No control in a lesson sets the pace; a setting does. A second replay of a natural clip plays the careful one, unless that is switched off. |
 
 ## Working defaults
 
@@ -68,7 +70,7 @@ src-tauri/    Tauri shell and commands
 crates/       graph, learner, ink (stroke scoring), trackpad (macOS touch capture)
 pipeline/     Python + uv: dataset import, graph build, audio and image preparation
 speech/       Python + uv: pronunciation scoring service
-data/         gitignored build output
+data/         gitignored: downloaded sources, the clip store, and build output
 docs/architecture/   00-contracts.md plus 01 to 09, one file per module
 ```
 
@@ -190,7 +192,9 @@ Designed in full in [03-writing-pad.md](03-writing-pad.md). In outline:
 - Ink width follows force and, inversely, speed. Force is never scored.
 - **macOS approach:** a native layer above the web view reads absolute finger positions
   from Apple's documented touch events, with the cursor parked, frozen and hidden. The
-  private multitouch framework is a switchable fallback.
+  private multitouch framework is a switchable fallback for capture, and the planned
+  source of force for the ink: the documented path gives none below a click. If that
+  reader is absent or fails, the ink follows speed and nothing else changes.
 - **Scoring (Rust, replayable on saved traces):** written strokes are assigned to reference
   strokes as a set, and order is read off the assignment, so order errors are reported
   apart from shape errors. Each character also gets a grade for how close it is to an
@@ -220,7 +224,8 @@ Designed in full in [04-character-input.md](04-character-input.md). In outline:
 - A built character is evidence for the building skill alone. A squeezed form in place of
   its full character, or the reverse, is its own milder error.
 - **Pinyin** is a tool, off until the learner wants it. A word's spelling is shown only
-  once the word has high oral confidence. Spelling is taught by ear through known words,
+  once the word has high oral confidence, or for a grammar word once a pattern that uses
+  it does. Spelling is taught by ear through known words,
   with contrasts between Mandarin sounds for the spellings that mislead, and no comparison
   with English.
 - An in-app candidate bar behaves like a real input method. Tones are chosen by cycling
@@ -233,14 +238,24 @@ File 04 must settle:
 - What unlocks the pinyin unit and how it is taught.
 
 ### 5. Reference audio
-- All clips generated or sourced ahead of time by the pipeline, never at lesson time.
-- Open human recordings for single syllables where available; a local speech model for words
-  and sentences (candidates: Kokoro, MeloTTS, CosyVoice, Piper), chosen by listening test on
-  this machine. macOS built-in Mandarin voices as a fallback.
-- Every clip is checked automatically: its measured pitch contour must match the tone as
-  said, after any tone change (file 01), and failures go to manual review. Characters with
-  several readings are the main trap.
-- At least two voices so the user learns the word, not one speaker.
+Designed in full in [05-reference-audio.md](05-reference-audio.md). In outline:
+
+- All clips are made or collected ahead of time by the pipeline, never at lesson time, and
+  kept in a store that outlives any one build.
+- An open human recording introduces single sounds. One generated voice introduces words
+  and phrases. It is chosen in a hands-on test by the share of its clips that pass the
+  checks. Other voices, generated and human, join an item once the learner is firm on it
+  by ear.
+- A generator is given pinyin as said, never characters, so a character with several
+  readings cannot be misread and tone changes are dictated.
+- Two automatic checks must both pass: pitch, syllable by syllable, against the tone as
+  said, and recognition of the consonants and vowels. The learner judges only whether a
+  clip is clean. A Mandarin speaker can overrule either way.
+- A neutral-tone syllable is never played alone. It is heard in two-syllable frames, one
+  after each of the four tones.
+- Two paces, careful and natural, chosen by the learner's standing by ear. The careful one
+  is the voice speaking slower, never a stretched recording. A replay repeats the clip; a
+  second replay of a natural clip plays the careful one.
 
 File 05 must settle:
 - The voices and model chosen, with the listening-test criteria.
@@ -248,7 +263,7 @@ File 05 must settle:
   addressed through the asset table; no file path is built from a node ID (file 00).
 - The automatic tone check and its pass threshold.
 - Coverage of syllables, words and sentences, and characters with several readings.
-- Playback behaviour: repeats, slowed versions, voice rotation.
+- Playback behaviour: repeats, the two paces, voice rotation.
 - Clips for single sounds and for phrases, as well as for words.
 - Where generated clips are kept, so that a rebuild reuses them and the content version
   changes only when a clip really changes (file 01).
@@ -352,8 +367,13 @@ Each architecture file names its fallback in case its test fails.
 
 1. Absolute trackpad capture inside a Tauri window, with the cursor parked, frozen and
    hidden: both capture paths logged side by side, the sample rate, the pressure value at
-   writing force, ink latency, and recovery after sleep or a crash. Decides module 3.
-2. Local speech model quality and tone accuracy for Mandarin on an M1 with 16 GB.
+   writing force, ink latency, and recovery after sleep or a crash. Its first measurement
+   is the private framework's pressure during light, moving strokes, which decides whether
+   the ink can follow force. Decides module 3.
+2. Local speech models for Mandarin on an M1 with 16 GB: each candidate voice run over
+   everything tier 1 needs, at both paces, and the share of its clips that pass the pitch
+   and recognition checks. Also fits the tone bands on recorded syllables whose tones are
+   known, and measures playback timing. Decides the generated voice (file 05).
 3. Tone scoring accuracy on a beginner's voice, measured on your own recordings.
 4. Picture coverage: share of the first 500 concepts with a usable open pictogram.
 5. Handwriting thresholds: a labelled set of your own finger-written characters, scored to
@@ -363,8 +383,9 @@ Each architecture file names its fallback in case its test fails.
 
 0. Scaffold: Tauri 2 + SvelteKit, Rust workspace, two uv Python packages.
 1. Graph and pipeline, for tier 1 (500 words, 372 characters, and their shared parts),
-   with a first set of checked clips in one voice. A word, sound or phrase with no clip is
-   not ready, so nothing after this step can run without them.
+   with a first set of checked clips: recorded syllables for the sounds, and one generated
+   voice for frames and for words and phrases at the careful pace. A word, sound or phrase with no such
+   clip is not ready, so nothing after this step can run without them.
 2. Learner model and attempt log.
 3. Lesson engine: building-block loops first, then phrase loops. At this step only
    recognition is checked. A grammar word's form is taught and not yet tested, which the
@@ -372,7 +393,7 @@ Each architecture file names its fallback in case its test fails.
    arrives with step 4.
 4. Writing pad.
 5. Knowledge map.
-6. Reference audio second pass: further voices and slowed versions. Tone scoring.
+6. Reference audio second pass: the natural pace and further voices. Tone scoring.
 7. Building characters from pieces.
 8. Technical vocabulary.
 9. The pinyin tool.
@@ -382,12 +403,12 @@ Each architecture file names its fallback in case its test fails.
 | File | State |
 |---|---|
 | [00-contracts.md](00-contracts.md) | Accepted for now; corrected after the consistency audit and its follow-up check, awaiting review |
-| [01-knowledge-graph.md](01-knowledge-graph.md) | Revision 7 accepted for now; revisions 8 (consistency audit) and 9 (follow-up check) awaiting review |
-| [02-learner-model.md](02-learner-model.md) | Revision 4 accepted for now; revisions 5 (consistency audit) and 6 (follow-up check) awaiting review |
-| [03-writing-pad.md](03-writing-pad.md) | Accepted for now; corrected after the consistency audit and its follow-up check, awaiting review |
+| [01-knowledge-graph.md](01-knowledge-graph.md) | Revision 7 accepted for now; revisions 8 (consistency audit), 9 (follow-up check) and 10 (after file 05) awaiting review |
+| [02-learner-model.md](02-learner-model.md) | Revision 4 accepted for now; revisions 5 (consistency audit), 6 (follow-up check) and 7 (after file 05) awaiting review |
+| [03-writing-pad.md](03-writing-pad.md) | Accepted for now; corrected after the consistency audit and its follow-up check, and extended with a force reader for the ink; awaiting review |
 | [04-character-input.md](04-character-input.md) | Accepted for now; corrected after the consistency audit and its follow-up check, awaiting review |
 | [01-04-consistency-check.md](01-04-consistency-check.md) | Outside audit of files 00 to 04. Its 22 points and the 8 follow-up points (C1 to C8) are addressed in the files above. |
-| 05-reference-audio.md | Not started |
+| [05-reference-audio.md](05-reference-audio.md) | First draft, awaiting review |
 | 06-pronunciation-scoring.md | Not started |
 | 07-lesson-engine.md | Not started |
 | 08-knowledge-map.md | Not started |
@@ -407,13 +428,15 @@ Code starts only after the full set is accepted.
 
 ## How each module will be verified
 
-- **Graph:** every tier-1 word resolves to its characters, a reading, its sounds, a clip, and
+- **Graph:** every tier-1 word resolves to its characters, a reading, its sounds, a clip
+  or its sound's frames, and
   either a meaning with a picture or a pattern that teaches it; every character resolves to
   checked strokes and to its parts and one-off pieces. A report lists every gap and why.
 - **Learner model:** replaying a recorded attempt log reproduces the same confidences and
   frontier.
 - **Writing pad:** saved traces of correct and deliberately wrong characters score as expected.
-- **Audio:** automated tone check passes on all shipped clips; flagged clips reviewed by ear.
+- **Audio:** every clip in a build passed both automatic checks or carries a Mandarin
+  speaker's decision, and was heard through by the learner; flagged clips return to review.
 - **Pronunciation:** scoring separates reference clips of each tone from the other three, then
   is checked against your own labelled recordings.
 - **Map:** confidence shown matches the learner model for sampled nodes; selecting a frontier
