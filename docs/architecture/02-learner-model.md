@@ -154,7 +154,7 @@ A **scope** is a tier (`tier:1`) or a domain.
 ### 3.3 What this module calls
 
 The `graph` crate (file 01): `content_version`, `tiers`, `narrower`, `concepts_in`,
-`full_form`, `node`, `prerequisites`, `dependents`, `parts`, `wholes`, `strokes`,
+`full_form`, `node`, `prerequisites`, `dependents`, `parts`, `wholes`, `strokes`, `frames`,
 `spelling`, `words_using`, `sounds`, `words_said_with`, `close_sounds`, `lookalikes`, `hint`,
 `meanings`, `words_for`, `kinds`, `near`, `phrases_for`, `phrase`, `contrasts`,
 `tier_nodes`.
@@ -379,7 +379,8 @@ A single pass on a recognition exercise does not meet anything. It is not yet pr
 does not say the learner has ever been shown how to write it: a character met through
 reading has not. So for every character and part the model also keeps whether its stroke
 order has been introduced. It has when a loop traced it, which the lesson engine reports
-as it names the node, or when the learner has proved `write` on it.
+as it names the node, or when the learner has proved `write` on it or on a character that
+contains it: they wrote it, in order, without being shown.
 
 - A character or part still without its stroke order is traced the first time an item
   teaches its writing, whatever else is known of it.
@@ -389,7 +390,8 @@ as it names the node, or when the learner has proved `write` on it.
   even when nothing it needs is unmet.
 
 This is how file 00's rule is kept, that every character and part is introduced with its
-stroke order before it is ever asked for.
+stroke order before a lesson asks for it. A cold check asks without teaching, and a
+character proved by one has shown its stroke order.
 
 ### 4.6 Fluency
 
@@ -638,6 +640,12 @@ these concepts where they are unmet:
   character). 脑 brings the meaning flesh for its 月, even for a learner who met 月 long
   ago as moon.
 
+One item can bring a sound it does not need. A one-syllable word said in the neutral tone,
+such as 的 or 吗, cannot be said alone. It is heard in a frame, after a carrier syllable
+(file 05). When the learner has met none of the carriers of its sound's frames, the first
+frame's carrier is brought with the word and charged as one sound. File 01's `frames`
+gives the carriers.
+
 All of these count toward the cost. For 你 that is the character, its part 亻, the
 character 人 that 亻 is a form of, the sound, the meaning of 你, and the meaning that 人
 carries, unless the word 人 has gone ahead and been met. Its other piece, 尔, is a one-off
@@ -649,8 +657,14 @@ met and still have something to teach:
 - a node they need is unmet, as for the learner who knows a word by ear and not its
   characters; or
 - a character they are spelled with has never had its stroke order introduced (4.5), as
-  for the learner who can read a word and has never written it. Such a word may cost
-  nothing, since nothing in it is unfamiliar.
+  for the learner who can read a word and has never written it; or
+- the word was met only by being shown, and one of its three sides, by ear, by sight or
+  in writing (4.11), has been neither taught nor proved. A word known by ear whose
+  characters happen to have been taught with other words has still never been read.
+
+A word of the last two kinds may cost nothing, since nothing in it is unfamiliar. Its item
+teaches the sides not yet proved and keeps the rest. Once taught, it is a candidate no
+longer.
 
 A candidate must also fit the allowance.
 
@@ -1133,7 +1147,10 @@ Exact function names in these crates are confirmed when the project is scaffolde
    taught. A character met through reading and then named in a phrase loop still has no
    stroke order on record: the word it spells stays a candidate, and the first item that
    teaches its writing traces it. A word proved by sight and by ear, needing nothing
-   unmet, is still offered so that its writing is taught.
+   unmet, is still offered so that its writing is taught. A word proved by ear whose
+   characters were all taught with other words is still offered so that reading it is
+   taught. A part is not traced again when the learner has proved `write` on a character
+   that contains it.
 8. **Fluency.** A minute of hesitation before the first stroke lowers fluency. As a
    simulated learner speeds up, their fluent pace moves and the fluency of an unpractised
    item falls. Fluency of an idle item decays, more slowly for one with many fluent answers.
@@ -1183,6 +1200,8 @@ Exact function names in these crates are confirmed when the project is scaffolde
       written into the gap of 你好吗, and the answer is a direct one for `char:吗`, `write`.
     - A learner who answers a loop quickly and cleanly can be offered a phrase using its
       words in the same session.
+    - 的 taught before the learner has met any carrier of its sound's frames is charged
+      one sound for the first frame's carrier. Taught after, it is not.
 13. **Cold checks.** A zero-knowledge learner reaches the first loop after three answers. A
     learner with strong oral knowledge has the oral edge bracketed within
     `edge_max_checks`, sees no word marked `inferred` because of its position, and is taught
@@ -1206,7 +1225,9 @@ Exact function names in these crates are confirmed when the project is scaffolde
   an order error is reported apart from a shape error; the thinking and working time of
   each character written inside a word; the definitions of pause, undone stroke, restart
   and interruption; per-part scores; and the handwriting grade.
-- **File 05**: clips for sounds and for phrases, as well as words.
+- **File 05**, now written, supplies clips for sounds and for phrases as well as words. It
+  reads `listen` firmness from this file to choose a clip's pace and voice, and keeps its
+  four audio settings as preferences here.
 - **File 06**: per-syllable scores for spoken words, and which of two sounds was produced
   when the wrong one was, so that tone and consonant mix-ups can be recorded.
 - **File 07**:
@@ -1385,3 +1406,16 @@ Further corrections in the same revision, from an independent read of those fixe
   rescore` runs are listed among the calls. Proving by matching is worded the same in 4.4
   and 4.11. Acceptance check 14 counts a word that still has something to teach.
 - Carried to file 07: what becomes of the questions of an unfinished loop.
+
+**Revision 7**, after file 05.
+
+- A one-syllable word said in the neutral tone may bring the carrier sound of the frame it
+  is heard in, charged as one sound, when none of its frames' carriers is met. `frames`
+  added to the graph calls.
+- Nothing else changes: the pace and the voice of a clip do not alter what an answer is
+  evidence of. They are recorded in the attempt's prompt.
+- After an independent read: a word met only by being shown stays a candidate until each
+  of its sides is taught or proved, so a word known by ear is still taught to be read even
+  when its characters came with other words. A part's stroke order counts as shown when a
+  character containing it was proved for `write`. The stroke-order rule names its one
+  exception, the cold check.
