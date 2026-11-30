@@ -9,7 +9,7 @@ Decisions taken for this module:
 | Topic | Decision |
 |---|---|
 | Intended use | Personal, with options kept open: every picture and every data row records its source and licence so a source can be removed later. |
-| First slice | The current HSK syllabus levels 1 and 2 (500 words, 371 characters) plus the simpler characters and parts those characters are built from. Called tier 1. |
+| First slice | The current HSK syllabus levels 1 and 2 (500 words; 372 characters once the word list and the character list are combined) plus the parts that at least two of those characters share. Called tier 1. |
 | Picture gaps | Emoji-style drawings, photos and locally generated images may all fill gaps. Every picture is reviewed before use. |
 | Writing as evidence | Stroke and writing analysis feeds confidence, so reference strokes carry what part-level and stroke-level analysis needs. |
 | Who curates | The curator is also the learner. They judge what needs no Mandarin: whether a picture clearly shows its concept, with the concept named in English, and whether a clip is clean. Meanings, formations, hints and phrases come from authoritative sources with automatic cross-checks, or wait for a Mandarin speaker. English appears in review only, never in a lesson. |
@@ -168,7 +168,7 @@ All copied from the lock file.
 | `origin` | Applies to | Meaning |
 |---|---|---|
 | `syllabus` | word, char, pattern, sound | On the syllabus lists for this tier, or a sound of a word that is. |
-| `block` | char, comp, word | A building block: present because a syllabus character is built from it, or added on purpose through `words.tsv`. |
+| `block` | char, comp, word | A building block: present because at least two syllabus characters are built from it, or added on purpose through `components.tsv` or `words.tsv`. |
 | `meaning` | concept | A built word means it. |
 | `hint` | concept | Only a part hints at it. |
 | `hierarchy` | concept | An ancestor kept to give the concepts structure. Never taught, no picture. |
@@ -184,6 +184,7 @@ Where a node qualifies in two ways, the earlier row in this table wins.
 | `radical` | text | Unihan `kRSUnicode`, first value. |
 | `ids` | text or null | Structure description from the stroke source, such as `⿰女子`. |
 | `layout` | text or null | Outermost arrangement of `ids`. Null when the character is not split. |
+| `slots` | text or null | The arrangement with a slot for each tracked part or one-off piece, paths in place of pieces (section 4.3). Null when the character is not split. |
 | `formation` | text | `picture`, `combined_meaning`, `meaning_sound`, `other`, `unknown`. First guess from the stroke source; final value from `formation.tsv`. |
 | `formation_checked` | integer | 1 when `formation.tsv` has a row for it. |
 | `fully_parted` | integer | 1 when every stroke belongs to a part (section 4.3). |
@@ -194,7 +195,14 @@ Where a node qualifies in two ways, the earlier row in this table wins.
 | `freq_rank` | integer or null | Rank in SUBTLEX-CH's character list. |
 
 **`comp`** †: `node_id`, `strokes`, `exemplar` (the character its strokes were cut from),
-`writable` (1 when its strokes stand cleanly on their own).
+`writable` (1 when its strokes stand cleanly on their own), `full_form` (the character it
+is a squeezed form of, as data, when that character is not in the tier and so no `form_of`
+edge exists).
+
+**`piece`** †: one-off pieces. `char_id`, `path`, `glyph` (the symbol the stroke source
+names), `strokes` (how many). A one-off piece is not a node. Its ID, where one is needed, is
+`piece:` followed by its character and its path, as in `piece:你:1`. Its strokes are the
+rows of `stroke` under its character with that `part_path`.
 
 **`stroke`** †: reference strokes for characters and parts. This is the reference for all
 handwriting analysis.
@@ -207,7 +215,7 @@ handwriting analysis.
 | `length` | real | Length of the centre line, in box widths. |
 | `kind` | text | Basic stroke type: horizontal, vertical, left-falling, right-falling, dot, rising, or a named turning stroke. Computed from the centre line (section 4.3). |
 | `turns` | integer | Number of turns in the stroke. Lets the handwriting scorer tell a hooked stroke from a plain one. |
-| `part_path` | text or null | The part the stroke belongs to, equal to one `edge.path` of the owner. Null for a loose stroke. |
+| `part_path` | text or null | The piece the stroke belongs to: the path of one of the owner's tracked parts or one-off pieces. Null for a loose stroke. |
 
 **`word`** †
 
@@ -254,9 +262,9 @@ in order, with the pattern's own word marked.
 **`contrast`**: `phrase_a`, `phrase_b`, `node_id`. Two phrases that differ only by the named
 word, for teaching a grammar word by contrast.
 
-**`lookalike`**: `char_a`, `char_b`, `basis` (`parts` or `strokes`), `score`. Pairs of
-characters easily taken for one another (section 4.3). Computed, never curated. A pair is
-stored once, with the smaller ID in `char_a`.
+**`lookalike`**: `a`, `b`, `basis` (`parts` or `strokes`), `score`. Pairs of characters or
+parts easily taken for one another (section 4.3). Computed, never curated. A pair is stored
+once, with the smaller ID in `a`.
 
 **`edge`** †
 
@@ -332,7 +340,9 @@ defines.
 | `open(path)` | A graph, or an error if the file is missing or its schema version is not understood. |
 | `content_version()` | The build identifier. |
 | `node(id)` | Kind, tier, origin, ready flag and the kind's own fields. |
-| `parts(id)` | A character's parts in order, each with path, role and sound match. |
+| `parts(id)` | A character's tracked parts in order, each with path, role and sound match. |
+| `pieces(id)` | A character's one-off pieces, each with path, glyph and strokes. |
+| `slots(id)` | A character's arrangement with its slots, and for each slot the tracked part or one-off piece that fills it and where it sits in the box. |
 | `wholes(id)` | Characters that contain this character or part. |
 | `hint(id)` | The concept a character or part suggests: its own hint; failing that, the first meaning of its one-character word if one is built; for a reduced part, the hint of the character it is a form of. Nothing, for a shape-only piece. |
 | `spelling(word)` / `words_using(char)` | Characters of a word; words written with a character. |
@@ -345,7 +355,8 @@ defines.
 | `gaps(id)` | Why a node or phrase is not ready. |
 | `sounds(word)` / `words_said_with(sound)` | Sounds of a word in order, as actually said, each with its dictionary syllable where a tone change applies; words said with a sound. |
 | `close_sounds(sound)` | Sounds one step away: the same syllable with another tone; the same rest of syllable and tone with an easily confused opening consonant; or the same opening consonant and tone with an easily confused ending. Computed, not stored. |
-| `lookalikes(char)` | Characters easily taken for this one, closest first (section 4.3). |
+| `lookalikes(id)` | Characters or parts easily taken for this one, closest first (section 4.3). |
+| `pinyin(word)` | The word's written pinyin with tone marks, syllable by syllable: the dictionary tones, not the tones as said. |
 | `phrases_for(node)` | Ready phrases that contain a word or show a pattern. |
 | `phrase(id)` | A phrase with its words in order. |
 | `contrasts(word)` | Phrase pairs that differ only by that word. |
@@ -371,6 +382,10 @@ Links are loaded into memory when the graph opens; row details are read on deman
 Rule: the Rust core never sends `concept.label_en` to the UI, and sends `word.gloss_en` only
 when the word is marked `technical`. `domain.name` is interface text and is sent. The
 no-English rule is enforced at this boundary, not left to each screen.
+
+The same boundary keeps spellings back. No reading, and no result of `pinyin`, is sent to
+the UI for a word unless file 04's rule allows it: the learner has turned the pinyin tool
+on, and the word's spelling has been shown or may now be shown.
 
 ## 4. Internal design
 
@@ -416,11 +431,15 @@ build, as generated pictures are kept. The same inputs hash then gives the same 
    syllabus reading. Other readings of the same written form are not built. A failed match
    is settled by `readings.tsv`; a word the dictionary lacks is supplied by `words.tsv`.
 2. **Syllabus characters.** Every character in those words, plus the 371 recognition
-   characters. The two sets should be equal; any difference is reported.
-3. **Building blocks.** The parts of each syllabus character, found by the rule in 4.3, plus
-   the character each reduced-form part is a form of (人 for 亻). Building blocks are form
-   only: they get strokes, and a meaning hint where the sources agree on one (4.5). They do not get a word,
-   a clip or a picture of their own.
+   characters. Any difference between the two sets is reported. Measured on the mirror, each
+   has 371 and they differ by one each way: 饺 comes from a level 1 word, and 留 is a level
+   2 character with no level 1 or 2 word. Tier 1 therefore has 372 syllabus characters.
+3. **Building blocks.** The tracked parts of the syllabus characters that are not syllabus
+   characters themselves, found by the rule in 4.3: pieces that at least two syllabus
+   characters share. Building blocks are form only: they get strokes, and a meaning hint
+   where the sources agree on one (4.5). They do not get a word, a clip or a picture of
+   their own. A piece used by only one syllabus character is a one-off piece and gets no
+   node at all.
 4. **Deliberate additions.** A building-block word enters only through a line in
    `words.tsv`, for example a part whose sound is worth teaching because many characters
    borrow it.
@@ -453,14 +472,48 @@ the stroke source describes as overlaid or does not describe at all.
 
 **Splitting a syllabus character.** Walk the tree from the top. For each branch:
 
-1. A branch of one stroke is never a part. Its stroke stays loose.
-2. A branch that is a character with stroke data becomes a part. If it is not a syllabus
-   character it is a building block.
-3. A branch that is not a character becomes a part if it is approved: it occurs as a direct
-   piece in at least two syllabus characters, or `components.tsv` forces it in. It gets a
-   `comp` node, and a `form_of` edge when it is a reduced character (亻 of 人, 氵 of 水).
-4. A branch that is an unencoded cluster is opened, and rules 1 to 4 apply to its branches.
-5. Anything left is loose strokes of the character.
+1. A branch of one stroke is never a piece. Its stroke stays loose.
+2. A branch that is a nested cluster is opened, and these rules apply to its branches.
+3. A branch whose strokes in this character do not number the same as the piece it names
+   is not that piece: the strokes have been fused or cut short. They stay loose unless a
+   curation line says otherwise. Nine tier-1 characters have such a branch.
+4. Any other branch is a piece. It is a **tracked part**, with a node, when any of these
+   holds:
+   - it is a syllabus character of this tier;
+   - it occurs as a direct piece in at least two syllabus characters of this tier;
+   - `components.tsv` forces it in.
+5. A piece that is not tracked is a **one-off piece**. It has no node, no edge and no state
+   in any learner's record. It is listed in the `piece` table under its character, keeps
+   its strokes there, and is shown and used only with that character (files 02 and 04).
+6. Anything left is loose strokes of the character.
+
+The first draft of this rule tested whether a branch "is a character with stroke data". On
+the real data that test never separates anything: every symbol the stroke source uses in a
+description has an entry of its own, reduced forms such as 亻 included. Measured on tier 1,
+the 268 characters that can be built from pieces use 246 distinct pieces. Under the rule
+above 138 of them are tracked parts (54 syllabus characters and 84 shared pieces) and 108
+are one-off pieces. 168 characters are built entirely from tracked parts, 92 have one
+one-off piece and 8 have two. A one-off piece that turns up in a second character in a
+later tier becomes a tracked part then.
+
+**Character or part.** A tracked part that is not a syllabus character gets a `char` node
+when it stands alone in modern use, taken to mean that it appears in the character
+frequency list. Otherwise it gets a `comp` node.
+
+**Squeezed forms.** Some parts are a character reduced to fit: 亻 is 人, 氵 is 水.
+
+- A `form_of` edge is built only when the full character is itself a syllabus character of
+  this tier. Then the part needs it (file 00 section 3), and the learner meets the full
+  character first.
+- Where the full character is not in the tier, as for 辶, 纟 and 艹, no edge is built and no
+  character is brought in. `comp.full_form` records the full character as data, and the
+  part takes its meaning hint in its own right.
+- The full character of a part is accepted automatically where two fields of Unihan agree:
+  its semantic-variant field, and its radical index read through the radical table. Other
+  cases need a line in `components.tsv`.
+- One shape can stand for two different things: 阝 on the left and on the right of a
+  character, and 月 as moon and as flesh. Where the part is its host character's indexing
+  radical, the host's radical index tells them apart; otherwise a curation line does.
 
 **Splitting a building block.** A building block is split only into nodes that already exist.
 If every piece of it (ignoring one-stroke pieces) is already in the build, the edges are
@@ -468,12 +521,21 @@ added; otherwise it stays whole in this tier. Building blocks never add nodes, s
 decomposition goes exactly one level below the syllabus and cannot pull in a chain of
 obscure characters. The result does not depend on the order characters are processed in.
 
-**Edges and strokes.** Each `built_from` edge records its `path` in the tree. The stroke
-source gives, per stroke, a path into the same tree; a stroke's `part_path` is the longest
-leading portion of that path that equals one of the character's edge paths, or null.
-`fully_parted` is 1 when no stroke is null. A character with loose strokes is taught and
-handwritten normally; it is only left out of assembly exercises (file 04). For a character
-split by a curation line, the paths and the stroke assignment come from the line itself.
+**Edges, pieces and strokes.** Each `built_from` edge, and each row of `piece`, records its
+`path` in the tree. The stroke source gives, per stroke, a path into the same tree; a
+stroke's `part_path` is the longest leading portion of that path that equals the path of one
+of the character's tracked parts or one-off pieces, or null. `fully_parted` is 1 when no
+stroke is null. A character with loose strokes is taught and handwritten normally; it is
+only left out of building exercises (file 04). For a character split by a curation line,
+the paths and the stroke assignment come from the line itself.
+
+**Slots.** `char.slots` is the character's arrangement with a slot for each tracked part or
+one-off piece, written as a structure description with paths in place of pieces: `⿰[0][1]`
+for 好, `⿰[0]⿱[1.0][1.1]` for a character with one piece beside two stacked. A stack inside
+a stack is written as one taller stack, and likewise side by side, so two descriptions of
+the same arrangement come out the same. Measured on tier 1, five arrangements cover 91% of
+the characters that can be built, and seventeen characters have a slot that is itself
+divided.
 
 **Part IDs.** Some parts have two codepoints for the same shape: one in the radical blocks
 (U+2E80 to U+2FDF) and one among the ordinary ideographs. The ordinary one is the ID, using
@@ -549,9 +611,11 @@ disagreements are listed in the report. cnchar itself contributes no rows.
 
 - `parts`: two characters with the same arrangement that differ in exactly one part (他 and
   她; 请 and 清). The score is the share of strokes they have in common.
-- `strokes`: two characters with the same number of strokes whose centre lines, compared
-  stroke by stroke in writing order after resampling, lie within `lookalike_max` of each
-  other on average (土 and 士; 己 and 已). The score falls as the distance grows.
+- `strokes`: two characters or parts whose stroke counts differ by at most one and whose
+  centre lines, compared stroke by stroke in writing order after resampling, lie within
+  `lookalike_max` of each other on average (土 and 士; 己 and 已; 礻 and 衤). Where the
+  counts differ, the extra stroke that fits worst is left out of the comparison. The score
+  falls as the distance grows.
 
 Lookalikes are for contrasts and wrong-answer choices. They carry no evidence about what a
 learner knows.
@@ -691,7 +755,7 @@ the skills in file 00 apply to it:
 | Skill | Applies when |
 |---|---|
 | `write` on a part | `comp.writable = 1`. Always for characters. |
-| `assemble` on a character | `fully_parted = 1` and it has at least two parts. |
+| `assemble` on a character | `fully_parted = 1` and it has at least two slots, counting tracked parts and one-off pieces together. |
 | `read` on a character or part | It has its own hint and no one-character word is built for it. |
 | `listen`, `read` and `speak` on a word | Its primary concept is picturable. A grammar word has `read_aloud` and `write` only. |
 | Being asked on its own | A character or part with a one-character word or a hint. Any other is shape only. |
@@ -756,6 +820,14 @@ is curated per sound. Starting lists, to be revised by the research for file 06:
 Pairs that never occur before the same rest of syllable, such as `zh` and `j`, need a
 different comparison and are left to file 06.
 
+**Written pinyin.** `pinyin(word)` turns a reading into pinyin with tone marks. It uses the
+dictionary tones of `reading`, never `spoken_reading`: 你好 is written with two third tones.
+`v` in a stored reading stands for ü only where the dots are written (`nv3`, `lv4`); after
+`j`, `q`, `x` and `y` the stored letter is `u`, as the spelling is.
+
+**Misleading spellings.** `phonology.toml` also holds the list of spellings that mislead,
+each with the contrast that teaches it. File 04 defines the list and uses it.
+
 Sounds give the learner model a way to know which sounds have been met, and to notice that a
 learner confuses two tones or two consonants across many words.
 
@@ -805,14 +877,17 @@ phrase's words, leaving a marked gap where a grammar word stands.
 - **Select.** 你好 and 好 are syllabus words, so `word:你好:ni3hao3` and `word:好:hao3` are
   built with origin `syllabus`. `word:好:hao4` is not built. Their characters 你 and 好 are
   syllabus characters.
-- **Split.** 好 splits into 女 and 子. Neither is split further: 女 has no structure and 子
-  is overlaid. 你 (`⿰亻尔`) splits into the part 亻, approved because it also occurs in 他,
-  and the character 尔, a building block. 亻 brings in `char:人` through `form_of`. Whether
-  尔 is itself split depends on whether all its pieces are already nodes; the report says.
-  尔 gets no word, clip or picture.
-- **Link.** `char:好` gets `layout ⿰`, `fully_parted 1`, and two `built_from` edges: to
-  `char:女` (`ord 0`, `path 0`) and to `char:子` (`ord 1`, `path 1`). Its six strokes get
-  `part_path` 0, 0, 0, 1, 1, 1. `comp:亻` gets strokes cut from its exemplar.
+- **Split.** 好 splits into 女 and 子, both syllabus characters and so tracked parts.
+  Neither is split further: 女 has no structure and 子 is overlaid. 你 (`⿰亻尔`) has two
+  pieces. 亻 is shared with 他, 们, 什 and others, so it is a tracked part; it is not in the
+  frequency list, so it is a `comp`; and because 人 is a syllabus character, it gets a
+  `form_of` edge to `char:人`. 尔 appears in no other tier-1 character and is not one
+  itself, so it is a one-off piece: a row in `piece` under 你, with no node.
+- **Link.** `char:好` gets `layout ⿰`, `slots ⿰[0][1]`, `fully_parted 1`, and two
+  `built_from` edges: to `char:女` (`ord 0`, `path 0`) and to `char:子` (`ord 1`, `path 1`).
+  Its six strokes get `part_path` 0, 0, 0, 1, 1, 1. `char:你` gets one `built_from` edge, to
+  `comp:亻` at path 0, and one `piece` row at path 1; its strokes are all assigned, so it is
+  fully parted too. `comp:亻` gets strokes cut from its exemplar.
 - **Resolve.** If the second source agrees that 好 is a combined-meaning character,
   `resolve formation` records it and sets both roles to `meaning`; otherwise 好 is taught by
   structure alone. 女 and 子 each need a meaning for the roles to be shown: through their
@@ -834,10 +909,11 @@ phrase's words, leaving a marked gap where a grammar word stands.
 - **Ready.** `char:好` is ready once 女 and 子 are.
   `word:你好:ni3hao3` has a `clip` gap until file 05's step has produced its audio, and a
   `blocked` row for any of its characters still waiting.
-- **Read side.** `prerequisites(word:你好:ni3hao3)` contains the characters 你, 好, 尔, 女, 子
-  and 人, the part 亻, and the sounds `sound:ni2` and `sound:hao3`. 人 is there because 亻
-  is a form of it. Each comes after everything it needs, with no one-stroke node and no word
-  in the list.
+- **Read side.** `prerequisites(word:你好:ni3hao3)` contains the characters 你, 好, 女, 子 and
+  人, the part 亻, and the sounds `sound:ni2` and `sound:hao3`. 人 is there because 亻 is a
+  form of it. 尔 is not there: a one-off piece is not a node. Each comes after everything it
+  needs, with no one-stroke node and no word in the list. `pieces(char:你)` returns 尔 at
+  path 1.
 - **Writing evidence.** When the learner handwrites 好, the stroke-to-part mapping lets the
   scorer report one score for the 女 strokes and one for the 子 strokes, which the learner
   model can credit to `char:女` and `char:子`.
@@ -868,6 +944,9 @@ the project is scaffolded; neither changes this design.
 | The stroke sources disagree on a character's stroke order or count, and the third does not settle it | `strokes` gap until a line in `strokes.tsv` settles it. |
 | A centre line lies outside its outline in both stroke sources | `strokes` gap; listed in the report. |
 | A stroke is mapped to no part | Loose stroke; `fully_parted = 0`. Not a gap. |
+| A named piece has a different number of strokes inside the character than on its own | It is not treated as that piece. Its strokes stay loose, and the case is listed in the report. |
+| Two characters come out with the same pieces in the same slots | `build` stops and names them. A curation line settles which description is wrong. |
+| A squeezed form's full character is not in the tier | No `form_of` edge and no extra character. The part stands on its own. |
 | A decision refers to a concept with no active code | `build` stops and names it. |
 | A concept has no acceptable picture | `picture` gap on the concept; its words are blocked. |
 | Sources do not agree on a word's meaning | `concept` gap. The word waits for a Mandarin speaker. |
@@ -892,7 +971,9 @@ the project is scaffolded; neither changes this design.
 | The three-way check catches the stroke-order faults in tier 1, and few characters are left unsettled | Count of disagreements and of `strokes` gaps, in the report | Settle them from the official table; they are expected to be few |
 | Strokes can be matched between the two stroke sources by outline | Share matched, in the report | Match by centre line; settle the rest by hand |
 | Basic stroke type can be computed from a centre line | Agreement with cnchar's types, in the report | Use cnchar's types where the stroke counts agree |
-| The structure rule gives sensible parts without help from formation data | Read the full list of splits for tier 1 | Add `whole` or forced-split lines in `components.tsv` |
+| The structure rule gives sensible parts without help from formation data | Read the full list of splits for tier 1. The measurement already found doubtful ones: 同 as 凡 and 口, 真 as 直 and 几, 我 described the same as 找. | Add `whole` or forced-split lines in `components.tsv` |
+| Treating one-off pieces as untracked loses nothing a learner needs | Handwriting part scores on characters with a one-off piece (file 04) | Force the common ones in through `components.tsv` |
+| The character frequency list separates stand-alone characters from parts well enough | Read the list of `comp` and `char` building blocks | Curate the exceptions |
 | Bound parts can be cut cleanly from an exemplar | Render every cut part | Mark the part `writable = 0` |
 | Building-block characters all have stroke data | Count in the report | They stay loose strokes |
 | The Unicode mapping from radical-block codepoints gives same-shape ordinary ones | Inspect the mapping for the parts in tier 1 | Curate the few exceptions |
@@ -926,7 +1007,7 @@ the project is scaffolded; neither changes this design.
    - Exactly 500 words have origin `syllabus`, including those with compound level labels
      and sense numbers. Exactly 148 patterns exist.
    - Every word with origin `block` traces to a line in `words.tsv`.
-   - All 371 recognition characters are present; the difference between them and the
+   - All 371 recognition characters are present, 372 syllabus characters in all; the difference between them and the
      characters of the 500 words is reported.
    - No word exists for a reading the syllabus does not list: `word:好:hao3` exists and
      `word:好:hao4` does not.
@@ -938,6 +1019,14 @@ the project is scaffolded; neither changes this design.
    - Every `built_from` and `form_of` edge points at an existing node; `comp:亻` points at
      `char:人`.
    - No building block added a node. No `variant_of` edge exists.
+   - Every tracked part that is not a syllabus character occurs in at least two syllabus
+     characters or is named in `components.tsv`. No one-off piece has a node. Every stroke
+     of a fully parted character belongs to a tracked part or a one-off piece.
+   - Every `form_of` edge points at a syllabus character. 辶 has none and has a `full_form`.
+   - No piece's strokes inside a character differ in number from the piece's own, unless a
+     curation line allows it.
+   - Two characters never have the same slots filled with the same pieces; 我 and 找, which
+     the stroke source describes alike, are told apart by a curation line.
    - Every ready character has passed the stroke check or has a line in `strokes.tsv`. Every
      centre line lies inside its outline. 肠, which the first source orders wrongly, either
      uses the corrected order or has a `strokes` gap. Where a corrected order is used, each
@@ -967,7 +1056,8 @@ the project is scaffolded; neither changes this design.
     - For every node in tier 1, `prerequisites` returns exactly the nodes it needs under
       file 00 section 3, through all five edges, each after its own prerequisites, in the
       order defined in 3.2.
-    - For 你好 the result includes 你, 好, 亻, 尔, 女, 子, 人, `sound:ni2` and `sound:hao3`.
+    - For 你好 the result is 你, 好, 亻, 女, 子, 人, `sound:ni2` and `sound:hao3`. It does not
+      contain 尔, which `pieces(char:你)` returns.
     - `dependents(char:人)` includes `comp:亻` and every character built from it.
     - The relation has no cycle.
     - Removing a phrase's clip file makes `phrases_for` stop returning it and lowers its
@@ -1093,3 +1183,21 @@ the project is scaffolded; neither changes this design.
   source and cnchar as a check; `resolve strokes`, `review strokes` and `strokes.tsv` added;
   the `strokes` gap now also covers an unsettled disagreement.
 - `stroke.kind` and `stroke.turns` added, computed from the centre line.
+
+**Revision 7**, after the measurement and research for file 04.
+
+- The splitting rule is corrected. Its test for "a character with stroke data" never
+  separated anything on the real data. A piece is now a tracked part only when it is a
+  syllabus character or at least two syllabus characters share it. Any other is a one-off
+  piece: no node, a row in the new `piece` table, used only with its character.
+- A named piece whose strokes are fused or cut short inside a character is not treated as
+  that piece.
+- `char` or `comp` for a building block is decided by the character frequency list.
+- A `form_of` edge is built only to a syllabus character, so a squeezed form no longer
+  brings in an obscure full character. `comp.full_form` keeps the link as data.
+- `char.slots`, and the calls `pieces`, `slots` and `pinyin`, added. Lookalikes now cover
+  parts and stroke counts that differ by one.
+- Tier 1 has 372 syllabus characters, not 371.
+- Spellings are held back at the UI boundary under file 04's rule. The list of misleading
+  spellings joins `phonology.toml`.
+- The shared example: 尔 is a one-off piece of 你, not a node.
