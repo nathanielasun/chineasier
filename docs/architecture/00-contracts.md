@@ -75,7 +75,7 @@ An ID is `kind:key`, UTF-8, normalised to NFC.
 | `char` | The character itself (simplified form) | One codepoint. |
 | `comp` | The part itself if Unicode encodes it, otherwise a registry code such as `x0042` | Where one shape has a radical-block codepoint and an ordinary one, the ordinary one is used. |
 | `word` | `written:reading` | Reading is the dictionary (citation) reading: lowercase pinyin, tone digits 1 to 5 (5 is neutral), no spaces. `v` stands for ü only where the dots are written (`nv3`, `lv4`); after `j`, `q`, `x`, `y` the letter is `u`. |
-| `sound` | One syllable in the same notation | `sound:nv3`, `sound:de5`. |
+| `sound` | One syllable in the same notation | `sound:nv3`, `sound:de5`. A syllable with the `r` ending is one sound: `sound:nar3`. |
 | `concept` | Registry code such as `c000017` | Opaque. Links to outside identifiers live in the content database. |
 | `pattern` | Registry code such as `g0012` | Opaque. The syllabus number it came from lives in the content database. |
 | `domain` | Lowercase ASCII slug, dots for nesting | `domain:physics.plasma` |
@@ -104,7 +104,7 @@ to the general.
 | `variant_of` | `char` → `char` | Traditional or alternate form of a simplified character. |
 | `spelled_with` | `word` → `char` | The word is written with this character. Ordered. |
 | `said_with` | `word` → `sound` | The word is said with this syllable, as actually spoken after any tone change. Ordered. |
-| `uses` | `pattern` → `word` | The pattern turns on this word (吗, 的, 了). |
+| `uses` | `pattern` → `word` | The pattern turns on this word. It may be a grammar word (吗, 的, 了) or an ordinary one (是, 想); the edge does not decide which. |
 | `means` | `word`, `char` or `comp` → `concept` | The word expresses the concept. From a character or part, it is the meaning that piece hints at inside other characters. |
 | `kind_of` | `concept` → `concept` | Dog is a kind of animal. |
 | `near` | `concept` ↔ `concept` | Close in meaning. Symmetric, weighted. |
@@ -148,7 +148,7 @@ Which skills are tracked for which kind of node:
 
 | Kind | Tracked skills |
 |---|---|
-| `word` | `listen`, `read`, `read_aloud`, `speak`, `write`. A grammar word: `read_aloud` and `write` only. |
+| `word` | `listen`, `read`, `read_aloud`, `speak`, and `write` when it has more than one character. A grammar word: `read_aloud`, and `write` under the same condition. |
 | `char` | `write`; `assemble` when it splits fully into parts; `read` when it carries a hint and has no one-character word |
 | `comp` | `write` when it can be written alone; `read` when it carries a hint |
 | `sound` | `listen` (telling it apart from close sounds), `speak` (producing it), and `spell` once the pinyin tool is on |
@@ -165,9 +165,20 @@ Two cases follow from it, so that one piece of knowledge is never tracked twice:
   the character has a one-character word in the build, that is the word's `read`, and the
   character's is not tracked.
 
-**Grammar words.** A word whose meaning cannot be pictured (吗, 的, 了) has no meaning skill
-of its own. Its form is tracked on the word: reading it aloud, and writing it. Understanding
-it is the `listen` and `read` of the patterns that use it.
+**Grammar words.** A grammar word is a particle (吗, 的, 了), or a word a pattern uses for
+which no picture will do (file 01). It has no meaning skill of its own. Reading it aloud is
+tracked on the word. Writing it follows the rule above: on its character when it has one
+character, as nearly all do, and on the word otherwise. Understanding it is the `listen`
+and `read` of the patterns that use it. A word is not a grammar word merely because a
+pattern names it.
+
+**A prompt must point at one answer.** A question that asks for a character to be written
+or built has to identify that character. A picture does so for a word with a meaning. A
+sound alone does not when another word the learner has met shares it, and never does for a
+grammar word: 的, 得 and 地 sound the same. A grammar word is therefore asked from memory
+only inside a phrase. A squeezed form whose full character is in the tier shares that
+character's meaning, so nothing can prompt it apart, and it is asked only inside a
+character.
 
 **Asked on its own.** A skill can be put as a question only when something can prompt it: a
 meaning or a sound. A character or part with no one-character word and no hint has neither,
@@ -289,7 +300,7 @@ is submitted.
 |---|---|
 | `prompt_ms` | Length of the prompt's first presentation: how long the clip or animation ran. Zero for a still prompt. |
 | `first_action_ms` | Time from the start of the prompt to the first stroke, sound or selection. |
-| `active_ms` | Time from that first action to the last one: the last lift, the last part placed, the end of speech. |
+| `active_ms` | Time from that first action to the last one: the last lift, the last part placed, the end of speech. For an answer given in several parts, such as a word written one character at a time, the sum of each part's active time. |
 | `total_ms` | Time from the start of the prompt to submission. |
 | `pauses` | Count and total length of gaps longer than the exercise's pause threshold. |
 | `changes` | Changes of mind before submitting: a selection replaced, a part swapped. |
@@ -344,7 +355,7 @@ One row per try, written once and never changed.
 | `skill` | text | One of the skills of section 4. |
 | `exercise` | text | Exercise type, from the catalogue in file 07. |
 | `guess_chance` | real | The exercise's guess chance as presented (it depends on the number of choices shown). |
-| `prompt` | JSON | Exactly what was shown or played: clips, voices, images, choices offered, phrase ID. |
+| `prompt` | JSON | Exactly what was shown or played: clips, voices, images, choices offered, phrase ID. When the node is a character standing for a one-character word, the word that was asked for. |
 | `response` | JSON or null | The answer when it is not a capture: option chosen, parts placed, or "don't know". |
 | `capture_kind` | text or null | `strokes`, `audio`, or null. |
 | `capture_path` | text or null | Path of the capture file, relative to the captures folder. |
@@ -376,6 +387,10 @@ Three companion records:
 - **Rescores.** `attempt_id`, `scorer`, `scorer_version`, `score`, `correct`, `detail`,
   `scored_at`. Appended when an old attempt is scored again. The original row stays as it
   was.
+- **Rescore parts** (`rescore_part`). The same fields as attempt parts, tied to one rescore. A rescore
+  carries its own full set of parts, which stand in place of the attempt's original parts
+  from then on. Without them a rescored handwritten word would keep its characters' old
+  scores, and a spoken answer scored late could never gain its syllables.
 - **Calibrations.** `calibration_id`, `measured_at`, the input device, and the measured voice
   range (fields in file 06). A new row each time the learner recalibrates; never edited.
 
@@ -647,6 +662,11 @@ right, and `write` on each of their parts.
 - After file 03: the handwriting grade and the kinds of handwriting error stated; force is
   for ink only; the `interruptions` signal and the `practice` context added; a stroke in a
   trace names its character and when it was removed.
+- After a consistency audit of files 00 to 04: a word tracks `write` only when it has more
+  than one character, grammar words included; what makes a grammar word restated, and
+  being named by a pattern is not it; the rule that a prompt must point at one answer
+  added; rescore parts added; a word's active time is the sum of its characters'; the
+  prompt records the word asked for; a syllable with the `r` ending is one sound.
 - After file 04: the tool skill `spell` added, on sounds only; a built character is
   evidence for `assemble` alone and a word is built one character per question, so only a
   handwritten character inside a word is a direct answer of its own; one-off pieces defined;
