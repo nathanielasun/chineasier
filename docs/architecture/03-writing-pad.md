@@ -93,7 +93,7 @@ and one attempt part for each character of a word and each part of each characte
 
 | Level | Fields |
 |---|---|
-| Whole answer | `scorer`, `scorer_version`, `params_version`. |
+| Whole answer | `scorer`, `scorer_version`, `params_version`, and the `content_version` of the reference it was scored against. |
 | Per character | `node`, `score` (the handwriting grade), `correct`, `errors` (kinds, below), `read_as`, `strokes_expected`, `strokes_written`, `thinking_ms`, `working_ms`, the fitted frame (scale and offset), and lists of `missing`, `extra`, `joined`, `broken` and `noise` strokes. |
 | Per part | `path`, `node`, `score`. For a one-off piece `node` is its `piece:` name; it is scored and shown in feedback like any part, and produces no attempt part, since it has no node. |
 | Per stroke | `written` (its index as written), `reference` (the stroke it matched), `order_ok`, `direction` (`forward`, `reversed`, `unclear`), `shape` (0 to 1), `accepted`, `offset` (how far it sits from its place), `pause_before_ms`, `merged` (it was joined from an accidental lift). |
@@ -355,13 +355,29 @@ from them.
 
 **Checking one stroke** (`check_stroke`). The expected stroke is the next one in order. The
 written stroke is accepted when its direction and shape match (4.8, step 5) and it sits
-roughly where it should. In trace mode "where it should" is the outline. In guided mode the
-frame starts as the writing square itself, and position is judged loosely against it. The
-frame is refitted to the accepted strokes only once they span at least `frame_min_extent`
-of the square in both directions. A first stroke that is a dot or a single flat line says
-nothing about the size of the character, and fitting the frame to it would put every later
-stroke in the wrong place. A stroke that fits a later stroke better than
-the expected one is refused as out of order, and the verdict says so.
+roughly where it should. In trace mode "where it should" is the outline. In guided mode
+there is no outline, so the frame is found as the learner writes:
+
+- **The first stroke** is judged on direction and shape alone. Where it lands is where the
+  character is. The frame, which starts at the size of the writing square, is moved to put
+  that stroke on its reference. It is not yet scaled.
+- **Later strokes** are also judged, loosely, on position against the frame.
+- **The frame is scaled** once the accepted strokes can set a scale (4.8, step 2): there
+  are at least two of them, and together they span at least `frame_min_extent` of the
+  square in their larger direction. From then on it is refitted after every accepted
+  stroke.
+- **Length is judged only once the frame is scaled.** Before that the size of the writing
+  is not known, and a stroke of a small character would be refused as too short. A
+  character of one stroke is the exception, as in recall: its frame is never scaled, and
+  its one stroke is judged for length at the size it was written.
+
+A first stroke that is a dot or a single line says nothing reliable about the size of the
+character, and scaling the frame to it would put every later stroke in the wrong place.
+The test is on the larger direction because many characters are flat or narrow. 二 has
+little height and 月 little width, and neither should be kept from fitting for that.
+
+A stroke that fits a later stroke better than the expected one is refused as out of order,
+and the verdict says so.
 
 ### 4.8 Scoring a recalled character
 
@@ -379,24 +395,51 @@ part it belongs to come from file 01.
 - Convert pad coordinates to millimetres with the device size, so that the two axes are on
   the same scale, then to box units.
 - Drop repeated points.
-- Set aside any contact shorter than `noise_length` as noise. It is reported, not scored.
+- Set aside as a tap any contact that travels less than `tap_length` on the pad. This is a
+  physical measure, in millimetres: a finger that touched and did not move. It is not a
+  share of the square, because a dot in a character written small is short on the pad and
+  is still a stroke. A tap is listed with the noise and not scored. Short stray marks are
+  dealt with in step 2, once the size of the writing is known.
 - **Merge an accidental lift.** Two contacts become one stroke when the second begins within
-  `lift_gap_ms` of the first ending, within `lift_gap_dist`, heading the same way to within
-  `lift_gap_angle`. The stroke is flagged `merged` and nothing is held against it.
+  `lift_gap_ms` of the first ending, within `lift_gap_dist` on the pad, heading the same
+  way to within `lift_gap_angle`. The distance is physical too: a finger that skips does
+  so by millimetres, whatever the size of the writing. The stroke is flagged `merged` and
+  nothing is held against it.
 - Resample to `resample_n` points and smooth lightly with a filter that looks both ways.
 - Find the turns in the stroke.
 
 **Step 2. Fit the frame.** Size and position on the pad are not judged, so the written
 character is moved and scaled to lie over the reference: one scale for both axes and a
-shift, taken from the bounding box of all the ink. After the first assignment the fit is
-redone by least squares over the matched points, and the assignment is run once more. Two
-passes, always.
+shift. The scale is the larger span of the reference's bounding box divided by the larger
+span of the ink's, so a flat character is sized by its width and a narrow one by its
+height.
 
-The ink has to say something about size before it is rescaled. When it spans less than
-`frame_min_extent` of the square in either direction, as a character of one stroke always
-does, the scale is taken from the writing square and only the position is fitted. A stroke
-of 一 must then be at least `length_floor` of the square long. Otherwise any short scratch
-would be stretched into a perfect 一.
+- **Stray marks are kept out of the box.** The ink's box is measured twice: over every
+  stroke, and then again without any stroke shorter than `noise_length` of the first box's
+  larger span. A stray mark beside the character then cannot stretch the box. A dot is
+  about three times that long and stays in.
+- **Two passes, always.** After the first assignment, a written stroke that matched
+  nothing and is shorter than `noise_length` in the fitted frame is set aside as noise.
+  The fit is then redone by least squares over the matched points, and the assignment is
+  run once more without the noise. Noise takes no part in anything after this: not the
+  count, not the reading against lookalikes, not the grade. A short stroke that matched a
+  reference stroke, such as a dot, is never noise.
+
+The ink has to be able to set a scale before it is rescaled. Two cases are tested first,
+in this order.
+
+1. **Ink whose larger span is under `frame_min_extent` of the square.** That is smaller
+   than a fingertip can draw with any control. It is not scored stroke by stroke. The
+   answer is wrong, as a `shape` error on the whole character, with a grade of 0 and no
+   part scores, and the correction shows the character at full size.
+2. **A character of one stroke.** Any single line can be stretched to match another. The
+   frame therefore keeps the scale of the writing square, and only its position is
+   fitted. A stroke of 一 is compared at the size it was written, and the length check of
+   step 5 does the rest: a scratch shorter than `length_min` of the reference's length is
+   refused. Stretched to fit, the same scratch would have been a perfect 一.
+
+Neither case looks at the smaller span. A character written at half size anywhere on the
+pad is fitted like any other, however flat or narrow it is.
 
 **Step 3. Assign strokes.** A table of costs is built, written stroke against reference
 stroke. A cost combines the average distance between matching points, the greatest
@@ -419,14 +462,16 @@ of the cost as written and the cost reversed.
   strokes end to end, and two written strokes against one reference stroke.
 
 **Step 4. Count.** Unmatched reference strokes are `missing`. Unmatched written strokes are
-`extra`. Any missing, extra, joined or unmerged broken stroke is a `count` error.
+`extra`. Strokes set aside as noise in step 2 are neither: they are reported and not held
+against the answer. Any missing, extra, joined or unmerged broken stroke is a `count`
+error.
 
 **Step 5. Judge each matched stroke.**
 
 | Check | Passes when | Strictness |
 |---|---|---|
 | Direction | The cost as written is lower than the cost reversed. A stroke shorter than `dot_length` has no clear direction and always passes. | Strict |
-| Length | In the fitted frame, before the stroke is scaled on its own: its length is between `length_min` and `length_max` times the reference. This is what tells 土 from 士, where only the relative lengths differ. | Firm |
+| Length | In the fitted frame, before the stroke is scaled on its own: its length is between `length_min` and `length_max` times the reference. This refuses a stroke far too short or too long for its place. The band is too wide to tell 土 from 士, where only the relative lengths differ; step 7 does that. | Firm |
 | Shape | After centring and scaling the single stroke: its separation from the reference is at most `shape_max`, trying a few small rotations; each segment's angle is within `angle_first` or `angle_later`; and it has the expected number of turns. | Firm |
 | Placement | Its offset from its place in the fitted frame, used for the grade only, up to `place_max`. | Loose |
 
@@ -444,8 +489,9 @@ written. The order is right when those numbers only rise.
 
 A reversed stroke is a `direction` error.
 
-**Step 7. Does it read as the right character?** The same strokes are compared, without
-regard to order, against the target and against each of the target's lookalikes (file 01).
+**Step 7. Does it read as the right character?** The same strokes, noise left out, are
+compared, without regard to order, against the target and against each of the target's
+lookalikes (file 01).
 If a lookalike fits better than the target by `read_margin`, the character is `misread`,
 `read_as` names what it reads as, and the learner model records a mix-up. This is the direct
 form of "would someone read this as what was meant".
@@ -519,7 +565,7 @@ was wrong, by kind, on the learner's own ink:
 | Correct | The ink settles. The handwriting grade affects only how file 07 chooses to show quality. |
 | `order` or `direction` | Their own strokes replayed up to the first one out of place, which is marked. Then the right order, stroke by stroke. |
 | `count` | A missing stroke appears faintly in its place. An extra stroke is marked. A join is marked at the point where the lift should have been. |
-| `shape` | The weak strokes are picked out, with the reference stroke laid over each. |
+| `shape` | The weak strokes are picked out, with the reference stroke laid over each. Where the whole character was too small to judge, no stroke is picked out: the character is shown at full size over the ink. |
 | `misread` | The character it reads as, beside the one that was asked. |
 
 When several kinds apply, the first in this order is shown: `misread`, `count`, `order` or
@@ -538,10 +584,11 @@ been tested on real traces.
 | `brush_min`, `brush_max` | Set in file 07 | 4.6 | Visual design |
 | `brush_fast`, `brush_smoothing` | 300 mm/s, 0.5 | 4.6 | Own guess |
 | `resample_n` | 32 | 4.8 | Surveyed tools use 22, 30 and 64 |
-| `noise_length` | 1/32 | 4.8 | Inkstone |
-| `lift_gap_ms`, `lift_gap_dist`, `lift_gap_angle` | 120 ms, 0.03, 30° | 4.8 | Research agent's guess; no published source |
+| `tap_length` | 1 mm | 4.8 | Own guess: above the drift of a finger that is not moving, and under the shortest dot of the smallest character still fitted, which is about 1.6 mm on this pad |
+| `noise_length` | 1/32 | 4.8 | Inkstone. A share of the character, never of the pad: of the ink's larger span when its box is measured, and of the fitted frame when unmatched strokes are set aside |
+| `lift_gap_ms`, `lift_gap_dist`, `lift_gap_angle` | 120 ms, 2.5 mm, 30° | 4.8 | Research agent's guess; no published source. The distance is on the pad, as `tap_length` is; 2.5 mm is what the earlier 0.03 of the square came to |
 | `place_max` | 0.35 | 4.8 | Own guess, looser than Hanzi Writer's 0.24 |
-| `frame_min_extent`, `length_floor` | 0.3, 0.25 | 4.7, 4.8 | Own guess |
+| `frame_min_extent` | 0.2 | 4.7, 4.8 | Own guess. Measured on the ink's larger span. It must stay under half the larger span of the smallest reference character, so that half-size writing is always fitted. Check 6 tests this against the data. |
 | `order_tiebreak`, `miss_cost` | To be set on real traces | 4.8 | |
 | `dot_length` | 0.06 | 4.8 | Research agent's guess |
 | `shape_max` | 0.4 | 4.8 | Hanzi Writer |
@@ -627,6 +674,7 @@ been tested on real traces.
 | Keys handled by the pad do not sound the system alert, and are read by position on any keyboard layout | Same test, with a second layout active | Detect keys in the native layer |
 | Thresholds made for a visible canvas work for a finger that lands unseen | Score a labelled set of the learner's own traces | Refit the thresholds; all are settings |
 | The lift-merge values tell an accidental lift from two strokes | The same labelled set | Tune, or drop merging |
+| A short mark that matches nothing is a stray, and one that matches a dot is a dot | The same labelled set, with the learner's real stray marks | Tune `noise_length`; require a stray to lie outside the character |
 | The order tie-break stops false order errors on parallel strokes (三) without hiding real ones | Synthetic and real traces of such characters | Tune; compare timing as a second signal |
 | The frame fit survives a missing or badly misplaced stroke | Synthetic traces with one stroke removed or moved | Fit the frame without the worst-fitting stroke |
 | Comparing against lookalikes is enough to say what a character reads as | Real misreadings as they occur | Add on-device text recognition |
@@ -653,7 +701,20 @@ been tested on real traces.
    Changing force changes no score.
 6. **Scorer on synthetic traces**, made by sampling the reference centre lines.
    - Unchanged: correct, grade near 1.
-   - Half size and moved to a corner: the same result.
+   - Half size and moved to a corner: the same result, for a flat character (二), a
+     narrow one (月) and one with a short dot (六) as well as a square one. No dot is lost
+     as noise at half size.
+   - For every tier-1 reference character, half its larger span is above
+     `frame_min_extent`.
+   - 一 at half size: correct. 一 at a third of its reference length: wrong, on length.
+   - A whole character written smaller than `frame_min_extent`: wrong with `shape`, a
+     grade of 0 and no part scores, and not stretched to fit.
+   - A stray mark shorter than `noise_length` that matches no stroke, placed inside the
+     character and then outside it: listed as noise both times, and the answer is still
+     correct. A short mark on 大 where 太 has its dot is noise, and 大 still reads as 大.
+     A contact that did not move: a tap, not a stroke.
+   - For every tier-1 reference character at the smallest size still fitted, its shortest
+     stroke is longer than `tap_length`. Any that is not is listed.
    - Two strokes swapped in time: fails with `order` only; every shape score unchanged.
    - One stroke reversed: fails with `direction` only. A reversed dot passes.
    - Two strokes joined in one contact: fails with `count`.
@@ -667,8 +728,11 @@ been tested on real traces.
 9. **Words.** 你好 gives one result for the word, two characters marked `whole`, each with
    its own thinking and working time.
 10. **Modes.** In guided mode a stroke that belongs later is refused as out of order, and
-    after two misses the stroke is drawn. Trace and guided steps are saved with the context
-    `practice` and change nothing in the learner model.
+    after two misses the stroke is drawn. A half-size 月 written in a corner is followed:
+    the frame refits after its second stroke, and the third is accepted where it was
+    written. A first stroke that is a dot places the frame and does not scale it. No
+    stroke is refused for its length before the frame is scaled. Trace and guided steps
+    are saved with the context `practice` and change nothing in the learner model.
 11. **Interruptions.** Losing focus mid-answer pauses, keeps the strokes, and the finished
     answer carries the interruption.
 12. **Real traces.** After the hands-on test, a labelled set of the learner's own traces is
@@ -695,6 +759,9 @@ been tested on real traces.
 ## 10. Change log
 
 - First draft, after two research passes and one round of eleven questions.
+- After file 04: the key card opens with the `` ` `` key, because Tab chooses a tone when
+  typing. Keys are read by position, and an untested assumption about the system alert
+  sound is recorded.
 - After a consistency audit of files 00 to 04:
   - Force is now expected to be absent when writing without a click; three known traps in
     the cursor calls are written down; the start-up cursor restore, which could do nothing,
@@ -705,6 +772,29 @@ been tested on real traces.
   - A character's thinking time starts when the previous one was marked done, as file 02
     says, and a word's working time is the sum of its characters'.
   - One-off pieces are scored and shown but produce no attempt part; `pieces` is called.
-- After file 04: the key card opens with the `` ` `` key, because Tab chooses a tone when
-  typing. Keys are read by position, and an untested assumption about the system alert
-  sound is recorded.
+- After the follow-up check on that audit (point C4) and an independent read of the fixes:
+  - Whether ink can set a scale is judged on its larger span, not on both. As written
+    before, a flat or narrow character at half size, such as 二 or 月, was left unscaled
+    and failed, and guided mode never refitted to one. A one-stroke character keeps its
+    own rule.
+  - `frame_min_extent` starts at 0.2, down from 0.3, so that half-size writing of a small
+    character is still fitted.
+  - In guided mode the first stroke fixes where the character is. Before, a first stroke
+    was judged for position against the whole square, which refused a character begun in
+    a corner. Length is not judged there until the frame is scaled.
+  - Noise is no longer a share of the pad taken before the frame is fitted, which threw
+    away the dots of small writing. A contact that did not move is a tap (`tap_length`,
+    in millimetres). A short mark is noise only if it matches no stroke once the frame is
+    fitted. It is then left out of the count, the reading against lookalikes and the
+    grade, and it is kept out of the box the first fit is made from.
+  - The distance for merging an accidental lift is a distance on the pad, in millimetres,
+    for the same reason.
+  - Ink too small to judge fails by an explicit rule, as a `shape` error with its own line
+    in the feedback, instead of being left to fail on length, which it did not always do.
+    That test comes before the one-stroke rule.
+  - A one-stroke character is judged for length in guided mode as well.
+  - A result's detail names the content version of its reference.
+  - `length_floor` is gone. Once a one-stroke character is compared unscaled, the
+    ordinary length check already refuses a short scratch.
+  - The length check is no longer said to tell 土 from 士. Its band is too wide for that,
+    and the comparison with lookalikes does it.
