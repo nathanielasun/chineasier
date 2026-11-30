@@ -352,12 +352,14 @@ Each architecture file names its fallback in case its test fails.
 ## Build order
 
 0. Scaffold: Tauri 2 + SvelteKit, Rust workspace, two uv Python packages.
-1. Graph and pipeline, for tier 1 (500 words, 372 characters, and their shared parts).
+1. Graph and pipeline, for tier 1 (500 words, 372 characters, and their shared parts),
+   with a first set of checked clips in one voice. A word, sound or phrase with no clip is
+   not ready, so nothing after this step can run without them.
 2. Learner model and attempt log.
 3. Lesson engine: building-block loops first, then phrase loops.
 4. Writing pad.
 5. Knowledge map.
-6. Reference audio quality pass and tone scoring.
+6. Reference audio second pass: further voices and slowed versions. Tone scoring.
 7. Building characters from pieces.
 8. Technical vocabulary.
 9. The pinyin tool.
@@ -366,11 +368,12 @@ Each architecture file names its fallback in case its test fails.
 
 | File | State |
 |---|---|
-| [00-contracts.md](00-contracts.md) | Accepted for now; additions after file 04 awaiting review |
-| [01-knowledge-graph.md](01-knowledge-graph.md) | Revision 6 accepted for now; revision 7 (corrected splitting rule, one-off pieces) awaiting review |
-| [02-learner-model.md](02-learner-model.md) | Revision 3 accepted for now; revision 4 (small changes after file 04) awaiting review |
-| [03-writing-pad.md](03-writing-pad.md) | Accepted for now; key card key changed after file 04 |
-| [04-character-input.md](04-character-input.md) | Drafted, awaiting review |
+| [00-contracts.md](00-contracts.md) | Accepted for now; corrected after the consistency audit, awaiting review |
+| [01-knowledge-graph.md](01-knowledge-graph.md) | Revision 7 accepted for now; revision 8 (consistency audit) awaiting review |
+| [02-learner-model.md](02-learner-model.md) | Revision 4 accepted for now; revision 5 (consistency audit) awaiting review |
+| [03-writing-pad.md](03-writing-pad.md) | Accepted for now; corrected after the consistency audit, awaiting review |
+| [04-character-input.md](04-character-input.md) | Accepted for now; corrected after the consistency audit, awaiting review |
+| [01-04-consistency-check.md](01-04-consistency-check.md) | Outside audit of files 00 to 04. All 22 points addressed in the files above. |
 | 05-reference-audio.md | Not started |
 | 06-pronunciation-scoring.md | Not started |
 | 07-lesson-engine.md | Not started |
@@ -391,8 +394,9 @@ Code starts only after the full set is accepted.
 
 ## How each module will be verified
 
-- **Graph:** every character in the first slice resolves to components, a reading, a clip and
-  an image; a report lists gaps.
+- **Graph:** every tier-1 word resolves to its characters, a reading, its sounds, a clip, and
+  either a meaning with a picture or a pattern that teaches it; every character resolves to
+  checked strokes and to its parts and one-off pieces. A report lists every gap and why.
 - **Learner model:** replaying a recorded attempt log reproduces the same confidences and
   frontier.
 - **Writing pad:** saved traces of correct and deliberately wrong characters score as expected.
