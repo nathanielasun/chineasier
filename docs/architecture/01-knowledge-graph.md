@@ -111,7 +111,7 @@ reads these files and `build` never writes them.
 | `curation/readings.tsv` | `written`, `reading`, `basis` | Which dictionary reading a syllabus word uses when matching fails. |
 | `curation/tone_changes.tsv` | `item`, `spoken_reading`, `basis`, `verified_by` | Words and phrases whose spoken tones the rules of section 4.8 get wrong. A Mandarin speaker's corrections. |
 | `curation/components.tsv` | `piece`, `action`, `split`, `form_of`, `writable`, `basis` | Parts forced in or out, characters forced whole or split (a forced split names its parts and the strokes of each), the character a part is a reduced form of. |
-| `curation/hints.tsv` | `piece`, `concept`, `basis`, `verified_by` | The concept a character or part hints at inside other characters (section 4.5). |
+| `curation/hints.tsv` | `piece`, `host`, `path`, `concept`, `basis`, `verified_by` | The concept a character or part hints at inside other characters (section 4.5). With `host` and `path` empty, the piece's own hint. With them filled, the hint it carries in that one character at that position, where that differs (section 4.3); `concept` may then be `none`. |
 | `curation/strokes.tsv` | `char`, `decision`, `order`, `basis`, `verified_by` | Which source's strokes a character uses (`mmah`, `animcjk`) or a corrected order given by hand (section 4.3). |
 | `curation/formation.tsv` | `char`, `formation`, `roles`, `basis`, `verified_by` | Verified formation type and the role of each part. |
 | `curation/senses.tsv` | `word`, `concept`, `rank`, `basis`, `verified_by` | Which concepts each word means, in order. |
@@ -195,9 +195,9 @@ Where a node qualifies in two ways, the earlier row in this table wins.
 | `freq_rank` | integer or null | Rank in SUBTLEX-CH's character list. |
 
 **`comp`** †: `node_id`, `strokes`, `exemplar` (the character its strokes were cut from),
-`writable` (1 when its strokes stand cleanly on their own), `full_form` (the character it
-is a squeezed form of, as data, when that character is not in the tier and so no `form_of`
-edge exists).
+`writable` (1 when its strokes stand cleanly on their own), `full_form` (JSON: the
+character it is a squeezed form of, as data, when that character is not in the tier and so
+no `form_of` edge exists; two characters for a shape that stands for two, as 阝 does).
 
 **`piece`** †: one-off pieces. `char_id`, `path`, `glyph` (the symbol the stroke source
 names), `strokes` (how many). A one-off piece is not a node. Its ID, where one is needed, is
@@ -223,8 +223,8 @@ handwriting analysis.
 |---|---|---|
 | `node_id` | text, key | |
 | `written` | text | Simplified form. |
-| `reading` | text | Dictionary reading with spaces: `ni3 hao3`. |
-| `spoken_reading` | text | Reading as actually said, after tone changes (section 4.8). Equal to `reading` when none applies. |
+| `reading` | text | Dictionary reading with spaces: `ni3 hao3`. For a word with the `r` ending the dictionary lists the `r` apart, `na3 r5`, and this field keeps it so (section 4.8). |
+| `spoken_reading` | text | Reading as actually said, after tone changes and with any `r` ending joined to its syllable (section 4.8). Equal to `reading` when neither applies. |
 | `spoken_alt` | JSON | Other correct sayings, where a run of third tones can be grouped more than one way. Usually empty. |
 | `bound` | integer | 1 if not normally said on its own. 0 for every syllabus word, since the syllabus lists it as a word; for a word added through `words.tsv`, that line's `bound` value. |
 | `hsk_level` | integer or null | |
@@ -273,10 +273,10 @@ once, with the smaller ID in `a`.
 |---|---|---|
 | `kind` | text | Edge name from file 00. |
 | `from_id`, `to_id` | text | Node IDs. Both must exist in `node`. |
-| `ord` | integer or null | Part order for `built_from`, position for `spelled_with`, sense rank for `means`. |
+| `ord` | integer or null | Part order for `built_from`, position for `spelled_with` and for `said_with`, sense rank for `means`. |
 | `path` | text or null | `built_from` only. Position in the structure tree: `0`, `1`, `1.0`. |
 | `role` | text or null | `built_from`: `meaning`, `sound`, `picture`, `shape`, `unknown`. `means`: `sense` or `hint`. |
-| `hint` | text or null | `built_from` only. The concept this piece hints at in this character, where that differs from the piece's own hint (月 as flesh in 脑). |
+| `hint` | text or null | `built_from` only. Null in the usual case: the piece's general hint applies, the one `hint` returns. A concept ID where the piece hints at something else in this character (月 as flesh in 脑). `none` where it hints at nothing here (section 4.3). |
 | `sound_match` | text or null | For a `sound` part: `exact`, `syllable`, `rhyme`, `initial`, `none` (section 4.3). |
 | `cited_as` | text or null | `said_with` only. The dictionary syllable, where a tone change makes the sound actually said differ from it. |
 | `weight` | real or null | `near` only: closeness from 0 to 1. |
@@ -342,16 +342,16 @@ defines.
 | `open(path)` | A graph, or an error if the file is missing or its schema version is not understood. |
 | `content_version()` | The build identifier. |
 | `node(id)` | Kind, tier, origin, ready flag and the kind's own fields. |
-| `parts(id)` | A character's tracked parts in order, each with path, role and sound match. |
+| `parts(id)` | A character's tracked parts in order, each with path, role, sound match, and the hint it carries in this character: the link's own where it has one, otherwise the part's `hint`, or nothing where the link says `none`. |
 | `pieces(id)` | A character's one-off pieces, each with path, glyph and strokes. |
 | `slots(id)` | A character's arrangement with its slots, and for each slot the tracked part or one-off piece that fills it and where it sits in the box. |
 | `wholes(id)` | Characters that contain this character or part. |
-| `hint(id)` | The concept a character or part suggests: its own hint; failing that, the first meaning of its one-character word if one is built; for a reduced part, the hint of the character it is a form of. Nothing, for a shape-only piece. |
+| `hint(id)` | The concept a character or part suggests in general: the first meaning of its one-character word where one is built; otherwise its own hint; for a reduced part, the hint of the character it is a form of. Nothing, for a shape-only piece. What a part hints at inside one particular character comes from `parts`. |
 | `spelling(word)` / `words_using(char)` | Characters of a word; words written with a character. |
 | `meanings(word)` / `words_for(concept)` | Concepts in sense order; words that express a concept. |
 | `near(concept, k)` / `kinds(concept)` / `narrower(concept)` | Closest concepts with weights; broader concepts; narrower concepts, all the way down. |
 | `domains_of(concept)` / `concepts_in(domain)` | The domains a concept belongs to; the concepts of a domain, its sub-domains included. |
-| `full_form(part)` / `squeezed_forms(char)` | The character a squeezed form stands for, whether or not that character is in the tier; the squeezed forms of a character. |
+| `full_form(part)` / `squeezed_forms(char)` | The character a squeezed form stands for, whether or not that character is in the tier, or both characters where one shape stands for two; the squeezed forms of a character. |
 | `prerequisites(id)` | Every node this one needs (file 00 section 3), directly or through other nodes, ordered as below. |
 | `dependents(id)` | Every node that needs this one, directly or through other nodes. |
 | `strokes(id)` | Reference strokes in order. |
@@ -360,16 +360,19 @@ defines.
 | `sounds(word)` / `words_said_with(sound)` | Sounds of a word in order, as actually said, each with its dictionary syllable where a tone change applies; words said with a sound. |
 | `close_sounds(sound)` | Sounds one step away: the same syllable with another tone; the same rest of syllable and tone with an easily confused opening consonant; or the same opening consonant and tone with an easily confused ending. Computed, not stored. |
 | `lookalikes(id)` | Characters or parts easily taken for this one, closest first (section 4.3). |
-| `pinyin(word)` | The word's written pinyin with tone marks, syllable by syllable: the dictionary tones, not the tones as said. |
+| `pinyin(word)` | The word's written pinyin with tone marks, syllable by syllable: the dictionary tones, not the tones as said. A syllable with the `r` ending is written as one, `nǎr`, as pinyin writes it. |
 | `phrases_for(node)` | Ready phrases that contain a word or show a pattern. |
-| `phrase(id)` | A phrase with its words in order. |
+| `phrase(id)` | A phrase with its words in order, the pattern it shows, and how it is said: `reading`, `spoken_reading` and `spoken_alt`. |
 | `contrasts(word)` | Phrase pairs that differ only by that word. |
 | `tiers()` / `tier_nodes(n)` | The tiers present in the build; all nodes in a tier. |
 
-**One relation for every walk.** `prerequisites` and `dependents` follow exactly the five
-edges that file 00 section 3 names as what a node needs: `built_from`, `spelled_with`,
-`said_with`, `uses` and `form_of`. No module walks the structure any other way, so a route,
-a count of what something unlocks and a list of prerequisites always agree.
+**One relation for what a node needs.** `prerequisites` and `dependents` follow exactly the
+five edges that file 00 section 3 names as what a node needs: `built_from`,
+`spelled_with`, `said_with`, `uses` and `form_of`. No module asks what a node needs in any
+other way, so a route, a count of what something unlocks and a list of prerequisites
+always agree. The spread of evidence is a different walk. It follows containment only and
+never `form_of` (file 00 section 5.5), through `parts`, `wholes`, `spelling`,
+`words_using`, `sounds` and `words_said_with`.
 
 **Order of `prerequisites`.** A node always comes after everything it needs. Among nodes
 with no such relation, the one with the shorter longest chain beneath it comes first, then
@@ -389,7 +392,8 @@ no-English rule is enforced at this boundary, not left to each screen.
 
 The same boundary keeps spellings back. No reading, and no result of `pinyin`, is sent to
 the UI for a word unless file 04's rule allows it: the learner has turned the pinyin tool
-on, and the word's spelling has been shown or may now be shown.
+on, and the word's spelling has been shown or may now be shown. A phrase's readings, which
+`phrase` returns for the speech scorer, are never sent to the UI at all.
 
 ## 4. Internal design
 
@@ -520,9 +524,28 @@ frequency list. Otherwise it gets a `comp` node.
 - One shape can stand for two different things: 阝 on the left of a character and on the
   right, and 月 as moon and as flesh. It is still one node, because it is one shape to
   recognise and to write. What differs is the meaning it hints at in each character, and
-  that is recorded on the `built_from` edge as `edge.hint`. Where the piece is its host
-  character's indexing radical, the host's radical index says which meaning applies;
-  otherwise a curation line does.
+  that is recorded on the `built_from` edge as `edge.hint`, settled in this order:
+  1. A line in `hints.tsv` that names the host character and the position decides. It may
+     give a concept, or `none` for a piece that hints at nothing there.
+  2. Failing that, where the piece is its host character's indexing radical, and the host
+     is indexed under a different radical from the one the piece is when it stands alone,
+     the edge takes the meaning of the radical the host is indexed under. 脑 is indexed
+     under 肉, flesh, though the piece is written 月, so its 月 hints at flesh. 阝 on its
+     own is no single radical, so it hints at a mound in a character indexed under 阜 and
+     at a town in one indexed under 邑. The test compares radicals, which the index
+     gives. It does not compare meanings, which may not have been accepted yet.
+     - Where the sources agree on a meaning for that radical (4.5), `resolve hints` writes
+       the row with that concept.
+     - Where they do not, it writes `none`, with the radical index as its basis. That
+       accepts no meaning. It withholds one, on the index's word that the piece is not
+       what it looks like here. The lesson then shows the piece there as shape, which is
+       better than showing the wrong meaning, and a Mandarin speaker can replace the row.
+  3. Otherwise the edge is left empty and the piece's general hint applies: the one `hint`
+     returns, which for a character with a word of its own is that word's meaning. This is
+     the usual case, and it is right for 月 in 明.
+
+  `parts` returns the hint in force for each part of a character, so nothing outside this
+  file has to apply these rules.
 
 **Splitting a building block.** A building block is split only into nodes that already exist.
 If every piece of it (ignoring one-stroke pieces) is already in the build, the edges are
@@ -681,8 +704,9 @@ Limit accepted for now: confidence is tracked per word, not per sense. A word's 
 meanings are linked in the graph but not separately tested.
 
 **Hints for characters and parts.** Before a piece is left as shape only, it is checked for
-a meaning worth teaching. This applies to every part, and to every character that has no
-one-character word in the build.
+a meaning worth teaching. This applies to every `comp`, and to every character that has no
+one-character word in the build. A character with a word of its own takes its meaning from
+that word, and gets no hint row.
 
 - `resolve hints` looks in the sources that describe single characters: the stroke source's
   own definition and formation notes, Unihan's definition, the dictionary's entry for the
@@ -690,8 +714,14 @@ one-character word in the build.
 - It accepts a concept as the piece's hint when at least two of them agree on it, and writes
   the row to `hints.tsv`.
 - A reduced part takes the hint of the character it is a form of.
-- A piece with no accepted hint is **shape only** (file 00 section 4). The lessons introduce
-  it inside the character that contains it and never ask it alone.
+- Where a piece means something else inside one character (4.3), the row names that
+  character and the position. The meaning of the host's radical is looked up in the same
+  sources, under the radical's own character, and accepted under the same rule.
+- A piece with no accepted hint of its own is **shape only** (file 00 section 4). The
+  lessons introduce it inside the character that contains it and never ask it alone. A
+  piece whose only hints belong to particular characters, as 阝 may turn out to be, is
+  shape only taken alone and still shows a meaning inside each character that gives it
+  one.
 
 The report lists every shape-only piece with the number of syllabus characters that contain
 it, most used first, so that a Mandarin speaker can look first at the ones that matter most.
@@ -769,10 +799,12 @@ Loose strokes are not a gap.
 - A phrase waits on each of its words.
 - A pattern waits on each word it uses, and on having a ready phrase.
 
-These are the same five links that `prerequisites` follows, so nothing that is ready can
-need something that is not. A grammar word does not wait on a pattern being ready, only on
-a pattern using it, so a grammar word and the pattern that teaches it still cannot wait on
-each other.
+The waits between nodes in this list run along the same five links that `prerequisites`
+follows, so nothing that is ready can need something that is not. Three waits are added
+to them: a word on its concept's picture, a pattern on having a ready phrase, and a
+phrase, which is not a node, on its words. A
+grammar word does not wait on a pattern being ready, only on a pattern using it, so a
+grammar word and the pattern that teaches it still cannot wait on each other.
 
 A part's hint concept never blocks anything.
 
@@ -792,7 +824,7 @@ the skills in file 00 apply to it:
 |---|---|
 | `write` on a part | `comp.writable = 1`. Always for characters. |
 | `assemble` on a character | `fully_parted = 1` and it has at least two slots, counting tracked parts and one-off pieces together. |
-| `read` on a character or part | It has its own hint and no one-character word is built for it. |
+| `read` on a character or part | It has its own hint and no one-character word is built for it. A squeezed form whose full character is in the tier has that character's hint, not one of its own, and tracks no `read`. |
 | `listen`, `read` and `speak` on a word | Its primary concept is picturable. A grammar word has `read_aloud`, and `write` under the usual rule: on the word if it has several characters, on its character if it has one. |
 | Being asked on its own | A character or part with a one-character word or a hint of its own. A squeezed form whose full character is in the tier shares that character's meaning, so nothing can prompt it apart from the full character; it is asked only inside a character. Any other piece is shape only. |
 
@@ -874,6 +906,11 @@ different comparison and are left to file 06.
 dictionary tones of `reading`, never `spoken_reading`: 你好 is written with two third tones.
 `v` in a stored reading stands for ü only where the dots are written (`nv3`, `lv4`); after
 `j`, `q`, `x` and `y` the stored letter is `u`, as the spelling is.
+
+The `r` ending is the one place where written pinyin does not follow `reading` syllable for
+syllable. The dictionary lists the `r` apart (`na3 r5`); pinyin writes it joined to the
+syllable before (`nǎr`), and so does `pinyin`. The written form of 哪儿 is therefore the
+written form of its one sound, `sound:nar3`, and file 04 can match the two.
 
 **Misleading spellings.** `phonology.toml` also holds the list of spellings that mislead,
 each with the contrast that teaches it. File 04 defines the list and uses it.
@@ -1116,6 +1153,12 @@ the project is scaffolded; neither changes this design.
     - For 你好 the result is 你, 好, 亻, 女, 子, 人, `sound:ni2` and `sound:hao3`. It does not
       contain 尔, which `pieces(char:你)` returns.
     - `dependents(char:人)` includes `comp:亻` and every character built from it.
+    - `parts` returns, for each part, the hint in force in that character: for 月 in 脑 the
+      meaning of 脑's radical, and for 月 in 明 what `hint` returns for 月. A link marked
+      `none` returns no hint. Every `hints.tsv` row that names a host names a real
+      `built_from` link of that host.
+    - `pinyin` writes 哪儿 as one syllable, `nǎr`, and 你好 with two third tones.
+    - `phrase` returns `spoken_reading` and `spoken_alt` with the phrase's words.
     - The relation has no cycle.
     - Removing a phrase's clip file makes `phrases_for` stop returning it and lowers its
       pattern's count of ready phrases for that run.
@@ -1126,7 +1169,7 @@ the project is scaffolded; neither changes this design.
     - Every word or phrase on which the tone-change rules and the cross-check differ has a
       `tones` gap or a line in `tone_changes.tsv`.
     - A `split` line for an overlaid character is applied. Every `lookalike` pair is two
-      built characters; 他 and 她 are a pair.
+      built characters or parts; 他 and 她 are a pair.
     - Every accepted phrase consists only of built words, and no alternative split of it
       crosses a boundary of its longest-match split. 你好吗 is accepted, as 你好 and 吗, and
       linked to its pattern.
@@ -1134,9 +1177,10 @@ the project is scaffolded; neither changes this design.
     - The `review pictures` page names each concept in English and contains no Mandarin.
     - Every ready pattern has at least one ready phrase. Thin patterns are listed in the
       report with their counts.
-    - Every hint row names at least two agreeing sources or a reviewer. Every shape-only
-      piece is listed in the report. No grammar word is ready without a pattern that uses
-      it.
+    - Every hint row that names a concept names at least two agreeing sources or a
+      reviewer. A row that says `none` names the radical index it rests on, or a reviewer.
+      Every shape-only piece is listed in the report. No grammar word is ready without a
+      pattern that uses it.
 
 ## 9. Carried forward
 
@@ -1277,3 +1321,32 @@ the project is scaffolded; neither changes this design.
 - A squeezed form whose full character is in the tier is not asked on its own.
 - Calls added: `narrower`, `domains_of`, `concepts_in`, `full_form`, `squeezed_forms`,
   `tiers`.
+
+**Revision 9**, after the follow-up check on that audit (points C1 to C8).
+
+- The hint a part carries inside one character, added in revision 8, could not be curated
+  or read. `hints.tsv` gains `host` and `path`; the order in which a link's hint is settled
+  is written out, with `none` for a piece that hints at nothing there; and `parts` returns
+  the hint in force for each part.
+- `pinyin` writes a syllable with the `r` ending joined, `nǎr`, so that a word's written
+  form matches the written form of its sound.
+- `phrase` returns how the phrase is said, for the speech scorer. A phrase's readings are
+  never sent to the UI.
+
+Further corrections in the same revision, from an independent read of those fixes:
+
+- Whether a link takes its host's radical meaning is decided by comparing radicals, not
+  meanings. A `none` row written by the resolver names the radical index as its basis,
+  and acceptance check 11 allows for it.
+- `spoken_reading` differs from `reading` for a word with the `r` ending, and its row now
+  says so.
+- `hint` gives a character's word meaning first and its own hint otherwise, as file 00
+  says. Hint rows are made for every `comp` and for characters without a word of their
+  own. What a link falls back on is called the piece's general hint, since a character
+  with a word has no hint row of its own.
+- `edge.ord` also orders `said_with`. The needs relation is said to be the one way of
+  asking what a node needs; the spread of evidence is named as a separate walk.
+- A squeezed form whose full character is in the tier tracks no `read`.
+- `comp.full_form` can hold two characters, for a shape that stands for two.
+- Lookalike pairs may be parts. The sentence on inherited gaps no longer calls a word's
+  wait on its picture one of the five links.
