@@ -38,7 +38,8 @@ planning pass that produces an architecture file in this folder.
 
 ## Working defaults
 
-- Simplified characters and mainland pronunciation; traditional forms stored as linked variants.
+- Simplified characters and mainland pronunciation. Traditional forms are kept as data, and
+  become linked variants only when a later tier chooses to teach them (file 01).
 - "Fully local" still allows one-time downloads of open datasets and model weights.
 - macOS on this laptop (M1, 16 GB) is the only target for now. 16 GB limits model size.
 - Built data stays out of git. Several source datasets carry share-alike or non-commercial
@@ -236,13 +237,15 @@ File 04 must settle:
 - Open human recordings for single syllables where available; a local speech model for words
   and sentences (candidates: Kokoro, MeloTTS, CosyVoice, Piper), chosen by listening test on
   this machine. macOS built-in Mandarin voices as a fallback.
-- Every clip is checked automatically: its measured pitch contour must match the dictionary
-  tone, and failures go to manual review. Characters with several readings are the main trap.
+- Every clip is checked automatically: its measured pitch contour must match the tone as
+  said, after any tone change (file 01), and failures go to manual review. Characters with
+  several readings are the main trap.
 - At least two voices so the user learns the word, not one speaker.
 
 File 05 must settle:
 - The voices and model chosen, with the listening-test criteria.
-- File format, naming by node ID, and loudness levelling.
+- File format, how a clip is tied to its node or phrase, and loudness levelling. Media is
+  addressed through the asset table; no file path is built from a node ID (file 00).
 - The automatic tone check and its pass threshold.
 - Coverage of syllables, words and sentences, and characters with several readings.
 - Playback behaviour: repeats, slowed versions, voice rotation.
@@ -291,7 +294,13 @@ File 07 must settle:
 - How stroke order is introduced with every new character and part, and how an order error
   is corrected.
 - How a shape-only piece and a grammar word are presented, including the mark that a
-  meaning comes later, and a way to check a grammar word's form without the microphone.
+  meaning comes later.
+- The phrase exercise that leaves a grammar word out for the learner to write or build:
+  the one check of a grammar word's form that needs no microphone. Also what a read-aloud
+  step becomes when the microphone is not in use: practice that is never interpreted.
+- How a node the learner met by proving it appears inside a new item: named, and taught
+  only in what they have not proved, so a character they have read and never written
+  still gets its stroke order. How a phrase loop presents a word again as a refresher.
 - How an item opens with a cold check when the program expects part of it is known already.
 - The control for marking a picture or clip as seeming wrong.
 - Recognition exercises that rule out guessing: wide picture fields and matching.
@@ -320,7 +329,8 @@ File 08 must settle:
 - The colour scale (red to green, dark to light), and distinct looks for inferred items and
   items not yet met.
 - Attempting any item from the map, setting a destination, and showing the route to it.
-- How a shape-only piece is drawn, and the frontier as file 02 supplies it.
+- How a node known by inference alone is drawn, whether a shape-only piece or a squeezed
+  form such as 亻, and the frontier as file 02 supplies it.
 
 ### 9. Technical vocabulary
 - Domains as subgraphs layered on the everyday graph, from Wikidata, CC-CEDICT and field
@@ -356,7 +366,10 @@ Each architecture file names its fallback in case its test fails.
    with a first set of checked clips in one voice. A word, sound or phrase with no clip is
    not ready, so nothing after this step can run without them.
 2. Learner model and attempt log.
-3. Lesson engine: building-block loops first, then phrase loops.
+3. Lesson engine: building-block loops first, then phrase loops. At this step only
+   recognition is checked. A grammar word's form is taught and not yet tested, which the
+   phrase-loop rules allow for (file 02): its first test is written, inside a phrase, and
+   arrives with step 4.
 4. Writing pad.
 5. Knowledge map.
 6. Reference audio second pass: further voices and slowed versions. Tone scoring.
@@ -368,12 +381,12 @@ Each architecture file names its fallback in case its test fails.
 
 | File | State |
 |---|---|
-| [00-contracts.md](00-contracts.md) | Accepted for now; corrected after the consistency audit, awaiting review |
-| [01-knowledge-graph.md](01-knowledge-graph.md) | Revision 7 accepted for now; revision 8 (consistency audit) awaiting review |
-| [02-learner-model.md](02-learner-model.md) | Revision 4 accepted for now; revision 5 (consistency audit) awaiting review |
-| [03-writing-pad.md](03-writing-pad.md) | Accepted for now; corrected after the consistency audit, awaiting review |
-| [04-character-input.md](04-character-input.md) | Accepted for now; corrected after the consistency audit, awaiting review |
-| [01-04-consistency-check.md](01-04-consistency-check.md) | Outside audit of files 00 to 04. All 22 points addressed in the files above. |
+| [00-contracts.md](00-contracts.md) | Accepted for now; corrected after the consistency audit and its follow-up check, awaiting review |
+| [01-knowledge-graph.md](01-knowledge-graph.md) | Revision 7 accepted for now; revisions 8 (consistency audit) and 9 (follow-up check) awaiting review |
+| [02-learner-model.md](02-learner-model.md) | Revision 4 accepted for now; revisions 5 (consistency audit) and 6 (follow-up check) awaiting review |
+| [03-writing-pad.md](03-writing-pad.md) | Accepted for now; corrected after the consistency audit and its follow-up check, awaiting review |
+| [04-character-input.md](04-character-input.md) | Accepted for now; corrected after the consistency audit and its follow-up check, awaiting review |
+| [01-04-consistency-check.md](01-04-consistency-check.md) | Outside audit of files 00 to 04. Its 22 points and the 8 follow-up points (C1 to C8) are addressed in the files above. |
 | 05-reference-audio.md | Not started |
 | 06-pronunciation-scoring.md | Not started |
 | 07-lesson-engine.md | Not started |
