@@ -30,11 +30,15 @@ redefine anything below. Changes to this file are listed in the change log at th
 | Unsettled | A met node with a practised skill that is not firm. |
 | Cold check | A question about a node the learner has not been taught, to find out whether they know it already. |
 | Loop | A short lesson: a few related items introduced, then about eight questions. |
-| Item | One word or one pattern taught in a loop, together with whatever it brings: the characters, parts and sounds it needs that the learner has not met. |
+| Item | One word or one pattern taught in a loop, together with whatever it brings: the characters, parts and sounds it needs that the learner has not met. A word that can only be heard in a frame may also bring the frame's first syllable (file 05). |
 | Shape only | A character or part with no sound and no meaning to prompt it. Introduced inside the character that contains it and never asked on its own. |
 | One-off piece | A piece of a character that no other character of the tier shares and that is not a syllabus character itself. Not a node: it comes with its character, costs nothing and is tracked nowhere (file 01). |
 | Frontier | The unmet words and patterns closest to what the learner has met: those that would bring the fewest unfamiliar elements (file 02). |
 | Phrase | A short piece of Mandarin used as practice material. Not a node; it has no memory of its own. |
+| Clip | One reference recording of a sound, a word or a phrase, made or collected ahead of time and checked before use (file 05). |
+| Voice | One speaker, human or generated, with a stable ID. Every clip belongs to one voice. |
+| Pace (of a clip) | How fast a clip is spoken: `careful`, `natural`, or `single` for a sound, which has one recording. Not the learner's own fluent pace, which is file 02's. |
+| Frame (for a neutral tone) | A two-syllable clip that carries a neutral-tone syllable after a syllable in one of the four tones. A neutral-tone syllable is never played alone. Not the fitted frame of a handwritten character, which is file 03's. |
 | Content version | Identifier of one build of the content database and media. |
 | Tier | A numbered slice of content. Tier 1 is the first slice built and taught. |
 | Ready | A node has everything needed to teach it. Only ready nodes are offered by the program (file 01). |
@@ -314,7 +318,7 @@ is submitted.
 | `changes` | Changes of mind before submitting: a selection replaced by another. Handwriting and building do not produce it; there a change of mind is an undo. |
 | `undos` | Strokes or parts removed. |
 | `restarts` | Times the whole answer was cleared and begun again. |
-| `replays` | Times the prompt audio or animation was played again. |
+| `replays` | Times the prompt audio or animation was played again. Each replay counts once, whichever recording it played (file 05). |
 | `interruptions` | Times the answer was suspended and resumed: the pad lost focus, or a help card was opened. Count and total length. The timing of an interrupted answer is not used. |
 
 Each exercise type states which signals it produces (file 07).
@@ -342,9 +346,11 @@ direction, count, shape, or misread. Force is never judged; it shapes the ink on
 whose strokes were written in the wrong order or direction is not a correct answer. The
 scorer reports order errors apart from shape errors, so that the correction can show the
 order instead of the shape. Every new character and part is introduced with its stroke
-order before it is ever asked for. File 02 keeps a record of this for each, because a
-character can be met by reading without ever having been written. File 03 sets how much
-tolerance there is; file 07 sets how order is introduced and corrected.
+order before a lesson asks for it. A cold check is the one question that asks without
+teaching, and a character proved that way has shown its stroke order. File 02 keeps a
+record of this for each character and part, because one can be met by reading without
+ever having been written. File 03 sets how much tolerance there is; file 07 sets how order
+is introduced and corrected.
 
 ## 6. Attempt record
 
@@ -364,7 +370,7 @@ One row per try, written once and never changed.
 | `skill` | text | One of the skills of section 4. |
 | `exercise` | text | Exercise type, from the catalogue in file 07. |
 | `guess_chance` | real | The exercise's guess chance as presented (it depends on the number of choices shown). |
-| `prompt` | JSON | Exactly what was shown or played: clips, voices, images, choices offered, phrase ID. When the node is a character standing for a one-character word, the word that was asked for. |
+| `prompt` | JSON | Exactly what was shown or played: images, choices offered, phrase ID, and every clip played, in order, each by its asset ID with the time it started. The voice and the pace follow from the asset (file 05). When the node is a character standing for a one-character word, the word that was asked for. |
 | `response` | JSON or null | The answer when it is not a capture: option chosen, parts placed, or "don't know". |
 | `capture_kind` | text or null | `strokes`, `audio`, or null. |
 | `capture_path` | text or null | Path of the capture file, relative to the captures folder. |
@@ -420,15 +426,17 @@ File `{attempt_id}.strokes.json`:
 ```json
 {
   "format": 1,
-  "device": { "kind": "trackpad", "source": "appkit-touch", "width_mm": 132.0, "height_mm": 82.0 },
+  "device": { "kind": "trackpad", "source": "appkit-touch", "width_mm": 132.0, "height_mm": 82.0,
+              "force_source": "multitouch-private" },
   "strokes": [
     { "char": 0, "removed_at": null, "points": [[0.412, 0.233, 0, 0.31], [0.415, 0.241, 8, 0.36]] }
   ]
 }
 ```
 
-File 03 defines the remaining fields: the mode, the writing square, the list of characters,
-and the events between strokes.
+File 03 defines the remaining fields: the mode, the rest of the device's description, the
+writing square, the list of characters, a flag on a stroke that was cut off, and the
+events between strokes.
 
 - A point is `[x, y, t, force]`.
 - A stroke names the character it belongs to, because a word is written one character at a
@@ -437,10 +445,12 @@ and the events between strokes.
   downward. The two axes are normalised separately, so the device size is recorded to recover
   true proportions.
 - `t` is milliseconds since the first contact of the attempt.
-- `force` runs from 0 to 1, or is null if the device does not report it. It is recorded for
-  drawing the ink. No scorer reads it.
+- `force` is null if nothing reports it. Otherwise it is the reading divided by a constant
+  the trace records, so ordinary writing runs from 0 to 1 and a harder press may pass 1.
+  It is recorded for drawing the ink, which caps it. No scorer reads it.
 - One stroke is one continuous contact. Points are stored at the rate the device delivers
-  them, with no smoothing or resampling.
+  them, with no smoothing or resampling. Force is the one value that is not the device's
+  own: it may be matched in from a second reader (file 03).
 - Strokes the learner removed stay in the file, marked as removed, so that undone work can
   be analysed.
 
@@ -461,6 +471,7 @@ Development (inside the repo, ignored by git):
 
 ```
 data/sources/        downloaded datasets, untouched
+data/clips/          reference clips made or collected, kept across builds (file 05)
 data/build/          content.db and media/, one content version
 ```
 
@@ -478,7 +489,11 @@ settings.json               this installation: devices, window, last active prof
 
 Rules:
 
-- `profiles/` is everything worth backing up. `content/` can be deleted and rebuilt.
+- In the installed app, `profiles/` is everything worth backing up. `content/` can be
+  deleted and rebuilt.
+- On the development side, `data/sources/` and `data/clips/` are worth backing up as well:
+  several sources have gone offline, and a clip cannot be made again exactly. Only
+  `data/build/` can simply be rebuilt.
 - `content.db` records its content version, schema version and the version of each source
   dataset. It is rebuilt, never migrated.
 - `user.db` has a schema version and moves forward by migrations. It refers to nodes by ID
@@ -532,6 +547,7 @@ Rules:
 |---|---|---|
 | UI ↔ Rust core | Tauri commands (ask and answer) and events (pushed updates) | Commands are named `module_verb`, events `module:event`. Types are defined once in Rust and generated for the UI. |
 | Rust core ↔ speech service | A child process started by the Rust core; one JSON message per line on standard input and output | Audio is passed by file path. Logs go to standard error. The service reports its scorer names and versions on start. |
+| Media → UI | A URL scheme of the app's own, answered by the Rust core: `media://{asset_id}` | The web view asks for media by asset ID and never holds a file path. |
 | Pipeline → app | Files only | The app never runs pipeline code and never writes inside `content/`. |
 
 Ownership:
@@ -702,3 +718,12 @@ right, and `write` on each of their parts.
   unannounced" speaks of what the learner has met, not of what was introduced; a grammar
   word's spelling follows a pattern that uses it; stroke order is introduced before a
   character is asked for, and file 02 keeps the record.
+- After file 05: the terms clip, voice, pace and frame added; an attempt's prompt lists
+  every clip played, by asset ID and start time; a replay counts once whichever recording
+  it played; `data/clips/` added to the storage layout; media reaches the web view on the
+  app's own URL scheme, by asset ID. After an independent read of that file: the two new
+  terms say what they are not; what is worth backing up on the development side is
+  stated; stroke order is introduced before a lesson asks for a character, a cold check
+  being the exception.
+- After reading TrackWeight for file 03: a point's force may come from a second reader,
+  and is stored as the reading over a recorded constant, uncapped.
