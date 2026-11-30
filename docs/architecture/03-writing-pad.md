@@ -95,7 +95,7 @@ and one attempt part for each character of a word and each part of each characte
 |---|---|
 | Whole answer | `scorer`, `scorer_version`, `params_version`. |
 | Per character | `node`, `score` (the handwriting grade), `correct`, `errors` (kinds, below), `read_as`, `strokes_expected`, `strokes_written`, `thinking_ms`, `working_ms`, the fitted frame (scale and offset), and lists of `missing`, `extra`, `joined`, `broken` and `noise` strokes. |
-| Per part | `path`, `node`, `score`. |
+| Per part | `path`, `node`, `score`. For a one-off piece `node` is its `piece:` name; it is scored and shown in feedback like any part, and produces no attempt part, since it has no node. |
 | Per stroke | `written` (its index as written), `reference` (the stroke it matched), `order_ok`, `direction` (`forward`, `reversed`, `unclear`), `shape` (0 to 1), `accepted`, `offset` (how far it sits from its place), `pause_before_ms`, `merged` (it was joined from an accidental lift). |
 
 Error kinds, kept apart so that the correction can address the right thing:
@@ -151,7 +151,7 @@ old attempt is a call to `score` with newer parameters.
 
 ### 3.3 What this module calls
 
-The `graph` crate (file 01): `strokes`, `parts`, `lookalikes`. Nothing in the learner model.
+The `graph` crate (file 01): `strokes`, `parts`, `pieces`, `lookalikes`. Nothing in the learner model.
 The lesson engine carries a result from `ink_score` to `learner_record_attempt`.
 
 ### 3.4 Order of work for one answer
@@ -182,6 +182,16 @@ therefore not enough. On entering write mode the pad:
 2. detaches it from the trackpad, so it stays there;
 3. hides it.
 
+Three traps in these calls are known in advance:
+
+- The call that moves the cursor measures from the top left of the main screen, while
+  AppKit measures from the bottom left. The pad converts between them.
+- After moving the cursor the system ignores input for a quarter of a second unless told
+  not to. The pad sets that interval to zero.
+- Hiding is counted: two hides need two shows. Escape and loss of focus can arrive
+  together, so entering and leaving go through one guarded switch that can only be on or
+  off.
+
 On leaving, the three are undone in reverse. Tauri's own cursor-position call re-attaches
 the cursor as a side effect, so the pad calls the system directly and never uses it.
 
@@ -200,15 +210,18 @@ can never both draw.
 Time is the event's own timestamp, re-based to the attempt's first contact.
 
 **Force.** The documented path reports no force per finger. It reports one pressure value
-for the whole pad. While exactly one finger is down, that value is that finger's, and the
-pad copies it onto each point. Whether it responds at the light pressure of writing, below
-the click, is not known. If it does not, `force` is null and the ink falls back to speed
-alone (4.6).
+for the whole pad, and that value is expected to exist only once the pad has been pressed
+down to a click. A finger writing lightly, with no click, is therefore expected to give no
+force at all. The pad reads pressure only from the events that carry it, records `force` as
+null otherwise, and the ink then follows speed alone (4.6). If the hands-on test finds
+pressure below the click after all, it is used. Real force while writing lightly needs the
+private framework.
 
 **Leaving write mode.** Write mode ends on Escape, when the app or window loses focus, when
 the machine sleeps, when the writing step ends, or when anything fails. In every case the
-cursor is restored first. A guard restores it if the pad's code fails, and the app restores
-it once at start-up in case an earlier run ended badly.
+cursor is restored first. A guard restores it if the pad's code fails. A hidden cursor
+belongs to the process that hid it, so it is expected to come back by itself when the app
+exits or crashes; nothing done at the next start-up could restore it.
 
 **System gestures.** macOS gives an app no documented way to switch off system gestures.
 One finger writing does not trigger them. An accidental second finger can. The pad asks for
@@ -342,9 +355,12 @@ from them.
 
 **Checking one stroke** (`check_stroke`). The expected stroke is the next one in order. The
 written stroke is accepted when its direction and shape match (4.8, step 5) and it sits
-roughly where it should. In trace mode "where it should" is the outline. In guided mode it
-is judged against the frame fitted to the strokes accepted so far; the first stroke has no
-frame, so only its shape and direction count. A stroke that fits a later stroke better than
+roughly where it should. In trace mode "where it should" is the outline. In guided mode the
+frame starts as the writing square itself, and position is judged loosely against it. The
+frame is refitted to the accepted strokes only once they span at least `frame_min_extent`
+of the square in both directions. A first stroke that is a dot or a single flat line says
+nothing about the size of the character, and fitting the frame to it would put every later
+stroke in the wrong place. A stroke that fits a later stroke better than
 the expected one is refused as out of order, and the verdict says so.
 
 ### 4.8 Scoring a recalled character
@@ -376,6 +392,12 @@ shift, taken from the bounding box of all the ink. After the first assignment th
 redone by least squares over the matched points, and the assignment is run once more. Two
 passes, always.
 
+The ink has to say something about size before it is rescaled. When it spans less than
+`frame_min_extent` of the square in either direction, as a character of one stroke always
+does, the scale is taken from the writing square and only the position is fitted. A stroke
+of 一 must then be at least `length_floor` of the square long. Otherwise any short scratch
+would be stretched into a perfect 一.
+
 **Step 3. Assign strokes.** A table of costs is built, written stroke against reference
 stroke. A cost combines the average distance between matching points, the greatest
 separation along the two lines, and the difference in length. Each cell holds the smaller
@@ -384,10 +406,15 @@ of the cost as written and the cost reversed.
 - A small extra cost for distance in sequence (`order_tiebreak`) makes parallel strokes that
   could go either way resolve to "in order".
 - Dummy rows and columns at `miss_cost` let a missing or extra stroke fall out of the
-  solution instead of forcing a bad match.
-- A pair farther apart than `place_max` cannot be matched at all: a stroke on the wrong side
-  of the character is not that stroke.
-- The cheapest complete assignment is found exactly.
+  solution instead of forcing a bad match. Leaving one written stroke and one reference
+  stroke unmatched costs two of these, so `miss_cost` is set at half the highest cost a
+  true match may have.
+- A pair farther apart than `place_max` cannot be matched: a stroke on the wrong side of
+  the character is not that stroke. Such a pair is given a large fixed cost, well above two
+  `miss_cost`. It is not given the largest number the machine can hold, which would
+  overflow when costs are added.
+- The table is square, with as many rows and columns as written and reference strokes
+  together, and the cheapest complete assignment is found exactly.
 - Joined and broken strokes are then tested: one written stroke against two reference
   strokes end to end, and two written strokes against one reference stroke.
 
@@ -399,7 +426,8 @@ of the cost as written and the cost reversed.
 | Check | Passes when | Strictness |
 |---|---|---|
 | Direction | The cost as written is lower than the cost reversed. A stroke shorter than `dot_length` has no clear direction and always passes. | Strict |
-| Shape | After centring and scaling the single stroke: its separation from the reference is at most `shape_max`, trying a few small rotations; its length is between `length_min` and `length_max` times the reference; each segment's angle is within `angle_first` or `angle_later`; and it has the expected number of turns. | Firm |
+| Length | In the fitted frame, before the stroke is scaled on its own: its length is between `length_min` and `length_max` times the reference. This is what tells 土 from 士, where only the relative lengths differ. | Firm |
+| Shape | After centring and scaling the single stroke: its separation from the reference is at most `shape_max`, trying a few small rotations; each segment's angle is within `angle_first` or `angle_later`; and it has the expected number of turns. | Firm |
 | Placement | Its offset from its place in the fitted frame, used for the grade only, up to `place_max`. | Loose |
 
 Each stroke gets a `shape` score: 1 for a perfect match, 0.5 at the threshold of
@@ -461,7 +489,7 @@ The pad produces the signals of file 00 section 5.6 for a handwritten answer.
 | Signal | Definition for handwriting |
 |---|---|
 | `first_action_ms` | From the start of the prompt to the first contact. |
-| `active_ms` | From the first contact to the last lift, less any interruptions. |
+| `active_ms` | For one character, from the first contact to the last lift, less any interruptions. For a word, the sum of its characters' working times; the gaps between characters are not working time. |
 | `pauses` | A gap longer than `pause_ms` between one stroke's lift and the next contact, or a stall inside a stroke: slower than `stall_speed` for longer than `stall_ms`. Count and total length. |
 | `undos` | Strokes removed with the remove key. One per stroke. |
 | `restarts` | Uses of clear while at least one stroke was on the pad. |
@@ -475,8 +503,9 @@ trusted: the learner model takes its correctness and draws no fluency observatio
 (file 02).
 
 **Timing each character of a word.** Thinking time for the first character runs from the end
-of the prompt to its first contact; for a later character, from the previous character's
-last lift. Working time runs from a character's first contact to its last lift. Both are in
+of the prompt to its first contact; for a later character, from the moment the previous
+character was marked done. Working time runs from a character's first contact to its last
+lift. The time between a character's last lift and its being marked done is neither. Both are in
 `detail` and on the character's attempt part, so each character can count as an answer of
 its own.
 
@@ -512,6 +541,7 @@ been tested on real traces.
 | `noise_length` | 1/32 | 4.8 | Inkstone |
 | `lift_gap_ms`, `lift_gap_dist`, `lift_gap_angle` | 120 ms, 0.03, 30° | 4.8 | Research agent's guess; no published source |
 | `place_max` | 0.35 | 4.8 | Own guess, looser than Hanzi Writer's 0.24 |
+| `frame_min_extent`, `length_floor` | 0.3, 0.25 | 4.7, 4.8 | Own guess |
 | `order_tiebreak`, `miss_cost` | To be set on real traces | 4.8 | |
 | `dot_length` | 0.06 | 4.8 | Research agent's guess |
 | `shape_max` | 0.4 | 4.8 | Hanzi Writer |
@@ -574,7 +604,7 @@ been tested on real traces.
 | Touches stop arriving, as one report describes after sleep | Sleep ends write mode. Re-entering it rebuilds the layer. |
 | A touch never ends | A touch with no update for `stale_touch_ms` is ended when the next contact begins, and its stroke is marked `cut`. |
 | The app loses focus, or a system gesture fires, while writing | Write mode ends, the cursor returns, strokes are kept, and the answer is marked interrupted. |
-| The app crashes with the cursor hidden | The guard restores it where it can. The system is expected to restore it when the process ends, which is untested; the app restores it again at its next start. |
+| The app crashes with the cursor hidden | The guard restores it where it can. The system is expected to restore it when the process ends, since the hiding belongs to the process. Untested. |
 | A second finger or a palm touches the pad | Ignored and noted. |
 | A touch arrives from a different device mid-answer | Ignored until the answer ends. |
 | The learner leaves the pad and never returns | The step ends when the lesson moves on. Whatever was written is saved as an unfinished trace and no attempt is recorded. |
@@ -589,7 +619,7 @@ been tested on real traces.
 |---|---|---|
 | Touches reach a native layer above the web view in a Tauri window while the cursor is parked, frozen and hidden, and still do after sleep and after switching apps | Hands-on test 1 | The private framework, or mouse drag |
 | The trackpad delivers points fast enough to keep small hooks, and at a steady rate | Log the rate in the same test | Lower `resample_n`; lighter smoothing |
-| The pad-level pressure value responds at writing pressure | Same test | Ink width from speed alone; the private framework if true force is wanted |
+| The pad-level pressure value is absent below a click, as an outside review reports | Same test | If it is present after all, use it. If absent: ink width from speed alone, or the private framework if true force is wanted |
 | The cursor comes back after a crash | Kill the app in write mode | A small watchdog process |
 | One-finger writing rarely triggers a system gesture | Count interruptions over a week of use | Suggest turning the gestures off in System Settings |
 | Ink through a channel to a canvas keeps up with the finger | Measure in the same test | Live ink in the native layer |
@@ -665,6 +695,16 @@ been tested on real traces.
 ## 10. Change log
 
 - First draft, after two research passes and one round of eleven questions.
+- After a consistency audit of files 00 to 04:
+  - Force is now expected to be absent when writing without a click; three known traps in
+    the cursor calls are written down; the start-up cursor restore, which could do nothing,
+    is gone.
+  - Guided mode and one-stroke characters no longer fit the frame to ink that says nothing
+    about size. Stroke length is checked in the character's frame, where it means
+    something. The assignment table's size and its cost for a forbidden pair are stated.
+  - A character's thinking time starts when the previous one was marked done, as file 02
+    says, and a word's working time is the sum of its characters'.
+  - One-off pieces are scored and shown but produce no attempt part; `pieces` is called.
 - After file 04: the key card opens with the `` ` `` key, because Tab chooses a tone when
   typing. Keys are read by position, and an untested assumption about the system alert
   sound is recorded.
