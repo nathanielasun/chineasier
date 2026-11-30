@@ -87,7 +87,7 @@ Event kinds:
 
 | Kind | Meaning |
 |---|---|
-| `introduced` | A node was taught in a loop. This is exposure, not an answer. |
+| `introduced` | A node was taught in a loop. This is exposure, not an answer. For a character or part, `data` says whether its stroke order was traced (4.5). |
 | `loop_ended` | A loop finished, or was left unfinished. |
 | `destination_set`, `destination_cleared` | The learner chose or dropped a destination. |
 | `restart` | The learner asked to start over on a set of nodes and skills (section 4.16). |
@@ -103,7 +103,7 @@ Rebuilt from the lasting record by replay (section 4.15). Safe to delete.
 
 | Table | Key | Holds |
 |---|---|---|
-| `exposure` | `node_id` | Whether the node is met, and whether by being taught or by being shown (4.5). |
+| `exposure` | `node_id` | Whether the node is met, and whether by being taught or by being shown, with the skill it was shown through. For a character or part, whether its stroke order has been introduced (4.5). |
 | `state` | `node_id`, `skill` | `status`, the memory engine's three state values, `last_direct_at`, `direct_count`, `lapses`, `guess_left`, the sessions the current run of correct answers spans, `known_at`, `params_id`. |
 | `fluency` | `node_id`, `skill` | The item's pace record, `last_at`, count of observations, count of fluent ones. |
 | `indirect` | `node_id`, `skill` | Accumulated indirect credit from −1 to 1, `updated_at`. |
@@ -131,11 +131,12 @@ A **scope** is a tier (`tier:1`) or a domain.
 | Command | Returns |
 |---|---|
 | `learner_propose()` | What could come next: a loop and a review batch, one of them marked as suggested, each with a reason code. On a new profile the suggestion is the opening checks. The loop is absent only when nothing is left to teach, with the reason `all_met`. |
-| `learner_request_loop(kind?)` | A loop: its items in teaching order, what each brings, which of those to teach and which to check first, and the cost charged. If the kind asked for cannot be built, the other kind with a reason. Empty, with `all_met`, only when nothing is left to teach. |
+| `learner_request_loop(kind?)` | A loop: its items in teaching order, what each brings, which of those to teach and which to check first, which needed nodes are met only by being shown (`keep`), each with the skill it was shown through, so that only what the learner has not proved of it is taught, any words a phrase loop presents again as refreshers, and the cost charged. If the kind asked for cannot be built, the other kind with a reason. Empty, with `all_met`, only when nothing is left to teach. |
 | `learner_review_next(n)` | The next `n` things to practise as (node, skill, purpose), and whether the stream has passed from due items into extra practice. Empty only when nothing has been met. |
-| `learner_cold_check(node, skill?)` | A cold check for any node the learner opens. |
+| `learner_cold_check(node, skill?)` | A cold check for any node the learner opens. For a node that is never asked on its own, a check of the commonest ready character or word that contains it. |
 | `learner_record_attempt(attempt, parts)` | Stores the attempt and its parts, updates state, and returns the item's confidence before and after, plus a follow-up if one is warranted. |
-| `learner_mark_introduced(loop, nodes)` | Records that the loop has taught these nodes. |
+| `learner_record_rescore(attempt_id, result, parts)` | Appends a rescore and its parts for an attempt already stored: one stored unscored and scored later, or one scored again by a newer scorer. Starts the rebuild of 4.15. |
+| `learner_mark_introduced(loop, nodes)` | Records that the loop has taught these nodes, and for each character or part whether its stroke order was traced. |
 | `learner_end_loop(loop, completed)` | Records the end of a loop. |
 | `learner_confusables(node, skill, n)` | Items the learner has mixed up with this one, then the graph's lookalikes and close sounds, for use as contrasts and wrong-answer choices. |
 | `learner_set_destination(node)` | The route to it and what is missing on it. |
@@ -143,8 +144,8 @@ A **scope** is a tier (`tier:1`) or a domain.
 | `learner_restart(nodes, skills)` / `learner_cancel_restart(event)` | Starts over on part of the graph; takes a restart back. |
 | `learner_flag(node, asset)` | Records that a picture or clip seemed wrong. Changes nothing else. |
 | `learner_mark_spelled(words)` | Records that these words' spellings have been shown. |
-| `learner_confidence(node)` | Whether the node is met, whether its spelling has been shown, and per skill: status, memory, fluency, confidence, whether it is firm, and the adjective step. |
-| `learner_confidence_map(view, nodes)` | One value per node for a view: `reading`, `writing`, `oral` or `combined`, with a mark on shape-only pieces. |
+| `learner_confidence(node)` | Whether the node is met, and how: taught, or shown through which skill. Whether its stroke order has been introduced and whether its spelling has been shown. Per skill: status, memory, fluency, confidence, whether it is firm, and the adjective step. A value that rests on inference alone carries a mark (4.8). |
+| `learner_confidence_map(view, nodes)` | One value per node for a view: `reading`, `writing`, `oral` or `combined`, with the same mark on a node whose value rests on inference alone. |
 | `learner_rollup(target)` | The share met and the average confidence of what is met, for one target (4.8). |
 | `learner_frontier(max_cost)` | The unmet words and patterns closest to what the learner has met, each with its cost, for the map. |
 | `learner_unsettled()` | What is still unsettled, for the program to show when a loop is small. |
@@ -153,19 +154,28 @@ A **scope** is a tier (`tier:1`) or a domain.
 ### 3.3 What this module calls
 
 The `graph` crate (file 01): `content_version`, `tiers`, `narrower`, `concepts_in`,
-`full_form`, `node`, `prerequisites`, `dependents`, `parts`, `wholes`,
+`full_form`, `node`, `prerequisites`, `dependents`, `parts`, `wholes`, `strokes`,
 `spelling`, `words_using`, `sounds`, `words_said_with`, `close_sounds`, `lookalikes`, `hint`,
 `meanings`, `words_for`, `kinds`, `near`, `phrases_for`, `phrase`, `contrasts`,
 `tier_nodes`.
 
-Every walk of the structure goes through `prerequisites` and `dependents`, which follow what
-a node needs as file 00 section 3 defines it. `near` is used only to order cold checks.
+Every walk of what a node needs goes through `prerequisites` and `dependents`, which follow
+that relation as file 00 section 3 defines it. The spread of evidence is the one walk that
+does not: it follows containment only, never `form_of`, and so uses `parts`, `wholes`,
+`spelling`, `words_using`, `sounds` and `words_said_with`. `strokes` gives the reference
+stroke length that handwriting is timed against (4.6). `near` is used only to order cold
+checks.
+
+The developer tool `learner rescore` (3.4) also calls the scorers themselves: `ink_score`
+(file 03), `build_score` and `spell_score` (file 04), and the speech scorer (file 06).
+Nothing else in this module scores an answer.
 
 ### 3.4 Developer tools
 
 `learner replay` (rebuild derived state), `learner simulate` (section 4.18), `learner refit`
 (force a refit, section 4.3), `learner flags` (export the learner's `flagged` events as a
-file the pipeline's review pages read).
+file the pipeline's review pages read), `learner rescore` (run the current scorers over
+saved captures and append a rescore for each attempt whose result changes).
 
 ## 4. Internal design
 
@@ -286,7 +296,7 @@ Three standings, all per node and skill. None of them counts days.
 
 - **Proved**: `guess_left` is under `known_guess_limit`. The current run of correct answers
   cannot have been guesses. One clean handwritten answer proves an item; recognition needs
-  two passes on a wide field, or a matching exercise and a repeat.
+  two passes on a wide field, or one matching exercise with enough items to do the same.
 - **Known**: the item was proved by a run of correct answers that spanned at least two
   sessions. It has been recalled after a break, not only echoed. Known is earned once and
   kept: a later wrong answer lowers memory and ends the proof, and does not undo it. A
@@ -309,7 +319,7 @@ Status, stored per node and skill:
 | Status | Meaning |
 |---|---|
 | `none` | No direct first try in force, and too little indirect credit to say anything. |
-| `inferred` | No direct first try in force, and indirect credit of at least `inferred_min`. Probably known; awaiting a direct check. |
+| `inferred` | No direct first try in force, and indirect credit of at least `inferred_min`. Probably known. Where a question can reach the node it awaits a direct check. Where none ever can (4.8), this is as far as its status goes. |
 | `learning` | At least one direct first try in force, and not yet known. |
 | `known` | As defined above. |
 
@@ -337,9 +347,14 @@ unfamiliar if it appeared in a lesson?
 A node is **met** when either of these holds:
 
 - **Taught.** It has an `introduced` event in force. The lesson engine names every node a
-  loop actually presented. Teaching an item presents everything the item needs, including
-  nodes that were already met by being shown, so those become taught as well. A taught item
-  can therefore never be left resting on something that later goes back to unmet.
+  loop actually presented. An item is shown whole, so everything it needs is in front of
+  the learner, and the lesson engine names all of it. A needed node that was already met by
+  being shown is not taught again in what the learner has proved of it. It appears in its
+  place inside the item, is named with the rest, and so becomes taught as well. What was
+  not proved is still taught: a character shown only through reading or building has been
+  recognised and never written, so it gets its stroke order, traced, when the item's
+  writing is taught. A taught item can therefore never be left resting on something that
+  later goes back to unmet.
 - **Shown.** The learner has proved it without being taught. A proved skill meets its own
   node and, with it, what the answer necessarily involved:
 
@@ -349,13 +364,32 @@ A node is **met** when either of these holds:
   | A word or character, for `write` or `assemble` | Its characters and every part beneath them |
   | A word, for `listen`, `speak` or `read_aloud` | Its sounds |
 
-A concept is met when a met word means it, or a met character or part hints at it.
+A concept is met when a met word means it, when a met character or part hints at it, or
+when a part hints at it inside a met character. The last case is its own because file 01
+records, on the link, the meaning a part carries in one character where that differs from
+its usual one: 月 is flesh in 脑 and moon elsewhere.
 
 Being shown lasts only while a proof or a known status supports it. If a learner passes a
 word cold and later fails it before anything about it is known, the node is unmet again and
 becomes a candidate for teaching. Being taught is not undone by a wrong answer.
 
 A single pass on a recognition exercise does not meet anything. It is not yet proof.
+
+**Stroke order is its own fact.** Being met says a character would not be unfamiliar. It
+does not say the learner has ever been shown how to write it: a character met through
+reading has not. So for every character and part the model also keeps whether its stroke
+order has been introduced. It has when a loop traced it, which the lesson engine reports
+as it names the node, or when the learner has proved `write` on it.
+
+- A character or part still without its stroke order is traced the first time an item
+  teaches its writing, whatever else is known of it.
+- Naming a character in a loop that teaches no writing, such as a phrase loop, does not
+  count as introducing its stroke order.
+- A word spelled with such a character stays a candidate (4.10), so its writing is taught
+  even when nothing it needs is unmet.
+
+This is how file 00's rule is kept, that every character and part is introduced with its
+stroke order before it is ever asked for.
 
 ### 4.6 Fluency
 
@@ -439,23 +473,36 @@ A part score is turned into a signed strength, `2 × score − 1`.
 | The same | Each of its parts, `write` | No part scores; character correct | 0.3 |
 | A word, `speak` or `read_aloud` | Each of its sounds, `speak` | Syllable scores reported | 0.5 × strength of that syllable's score |
 | A word, `listen` | Each of its sounds, `listen` | Correct | 0.3 |
-| A question asked through a phrase | Each other word in the phrase, same skill | Correct | 0.2 |
+| A `listen` or `read` question asked through a phrase | Each other word in the phrase, same skill | Correct | 0.2 |
 | Any whole, with no part scores | Parts that have only inferred standing | Wrong | −0.15 |
-| A character or part, `write` | Every character and word that needs it, `write` | Wrong | −0.3, reduced by `indirect_hop` for each further step up |
+| A character or part, `write` | Every character and word that contains it, `write` | Wrong | −0.3, reduced by `indirect_hop` for each further step up |
 | A sound, `listen` or `speak` | Each word said with it, same skill | Wrong | −0.2 |
 | A question answered by handwriting | `read` of the node that was asked for: the word the prompt named, or the character's own `read` where it was asked by its hint | Correct, or wrong only in stroke order, direction or count: the shape was still recalled | 0.3 |
 | A word, `speak` | The same word, `listen` | Correct | 0.2 |
 
-A character written inside a word is not in this table. It is a direct answer (4.2).
+A character written inside a word is not in this table. It is a direct answer (4.2). So is
+a grammar word written into the gap of a phrase, and the words shown around that gap earn
+nothing from it: they were given, not recalled.
+
+Every row follows containment: a character contains its parts, a word its characters and
+its sounds. None follows `form_of` (file 00 section 3). A failed 人 lowers the words and
+characters written with 人. It does not lower 亻, or anything built on 亻.
 
 Nothing flows from recognising to producing. The research on handwriting is mixed and
 supports only a modest gain to recognition from writing.
 
-**Probably known.** A learner who keeps passing an item they were never taught builds up
-credit on what it is built from, pass by pass, through the rows above. When a node and
-skill with no direct history reaches `inferred_min`, its status is `inferred`. A later
-failure takes the credit back. This is the only way anything comes to be marked as probably
-known: through structure, never through position on a list or closeness of meaning.
+**Probably known.** Credit builds up on a node from answers about the things that contain
+it, through the rows above: on the sounds of a word a learner keeps passing without having
+been taught it, and on a part each time a character containing it is written. When a node
+and skill with no direct history reaches `inferred_min`, its status is `inferred`. A later
+failure takes the credit back.
+
+- **One pass is not enough.** The limit is set above what one recognition answer can give:
+  one pass by ear gives 0.3, two give 0.51. A single pass may be a guess, and never marks
+  anything as probably known. Only a produced answer scored above 0.95, a handwritten part
+  or a spoken syllable, reaches the limit at once, and that cannot be a guess.
+- **Structure only.** This is the only way anything comes to be marked as probably known:
+  through structure, never through position on a list or closeness of meaning.
 
 **Closeness of meaning** carries no credit. A close neighbour of something known is only
 moved earlier in the queue of cold checks.
@@ -467,7 +514,8 @@ engine's state. With memory `p` and credit `x`:
 - `x < 0`: adjusted memory is `p × (1 + indirect_gain × x)`
 
 A node with no direct history has `p = 0`, so inference alone can never show more than
-`indirect_gain` of full memory.
+`indirect_gain` of full memory. The one exception is a node that no question reaches,
+whose value is the credit itself (4.8).
 
 ### 4.8 Confidence and roll-ups
 
@@ -484,17 +532,43 @@ are tracked for the node, counting a skill not yet practised as zero once the no
 An unmet node is reported as not yet met.
 
 - **A family that does not apply.** Many nodes track no skill in some family: a sound has
-  none for reading or writing, a pattern none for writing, a one-character word none for
-  writing. Such a family has no value for that node. It is not zero.
+  none for reading or writing, and a pattern none for writing. Such a family has no value
+  for that node. It is not zero. A one-character word tracks no writing skill either, but
+  its writing is not without a value: it borrows one, as the next point says.
 - **Borrowed values.** A one-character word takes its writing value from its character. A
-  character takes its reading and oral values from its one-character words, averaged where
-  it has more than one. So 好 the word and 好 the character show the same three values.
+  character takes its reading and oral values from those of its one-character words that
+  are met, averaged where more than one is. An unmet word lends nothing, so 长 is not
+  pulled down by a second word, read differently, that the learner has not reached. A
+  character with no met word of its own has no reading or oral value. So 好 the word and 好
+  the character show the same three values.
+- **A one-character word met by ear alone.** Its character is still unmet, so there is
+  nothing to borrow. Its writing value is zero, as it is for a longer word met by ear: the
+  word is met and its written form is not.
 - **`combined`** is the average of the families that have a value for the node.
+
 `spell` belongs to no family and enters none of these values.
 
-**Shape-only pieces** have no skill that is ever asked directly (file 00 section 4). What is
-known about one is its indirect credit for `write`. The value is returned with a mark, and
-file 08 decides how such a piece is drawn.
+**Nodes known by inference alone.** Some nodes are never asked on their own (file 00
+section 4): a shape-only piece, and a squeezed form whose full character is in the tier,
+such as 亻 or 氵. A shape-only character that some word is spelled with still gets direct
+answers, each time that word is handwritten or built. The rest are reached by no question
+at all. All that is ever known about one of them comes from the part scores of the
+characters that contain it, as indirect credit for `write`.
+
+- **Its writing value is that credit itself**, never taken as less than zero. The credit is
+  not passed through the formulas above. Those discount inference against a direct answer
+  still to come, and with none ever coming they would hold such a node under four tenths
+  of full confidence for good. `assemble` does not enter the value: no question reaches
+  that skill on such a node either, and counting it as zero would halve the figure.
+- **It has no other value.** Such a node tracks no `read` (file 00 section 4), so the
+  reading family does not apply to it and `combined` is its writing value. A part whose
+  `write` is not tracked at all, because it cannot be written alone (file 01), has no
+  value in any view.
+- **The value carries a mark** saying that it rests on inference. File 08 decides how such
+  a node is drawn.
+- **Its status is `none` or `inferred` and goes no further.** It is never queued for a cold
+  check (4.12). It has no practised skill, so it is never unsettled, and nothing waits on
+  it.
 
 **Roll-ups** return two numbers: the share of member nodes met, and the average confidence
 of those met. Coverage and strength are kept apart so that a small, strong region and a
@@ -554,15 +628,31 @@ is high it is a floor-sized loop, and `learner_unsettled` says why.
 **An item** is one word or one pattern. Characters, parts, sounds and concepts are never
 items.
 
-**What an item brings** is every node it needs (file 00 section 3) that is unmet, plus its
-own concept and the concepts its brought characters and parts hint at, where those are
-unmet. All of these count toward the cost. For 你 that is the character, its part 亻, the character 人 that
-亻 is a form of, the sound, and the meaning. Its other piece, 尔, is a one-off piece: no
-other tier-1 character has it, so it is not a node. It simply comes with 你.
+**What an item brings** is every node it needs (file 00 section 3) that is unmet, plus
+these concepts where they are unmet:
+
+- its own;
+- those its brought characters and parts hint at;
+- those a part hints at inside a brought character, where that differs from what the part
+  hints at elsewhere (file 01's `parts` gives the hint in force for each part of a
+  character). 脑 brings the meaning flesh for its 月, even for a learner who met 月 long
+  ago as moon.
+
+All of these count toward the cost. For 你 that is the character, its part 亻, the
+character 人 that 亻 is a form of, the sound, the meaning of 你, and the meaning that 人
+carries, unless the word 人 has gone ahead and been met. Its other piece, 尔, is a one-off
+piece: no other tier-1 character has it, so it is not a node. It simply comes with 你.
 
 **Candidates** are ready words and patterns in the open tiers that are unmet, or that are
-met but still need something unmet. The second case is the learner who knows a word by ear
-and not its characters. A candidate must also fit the allowance.
+met and still have something to teach:
+
+- a node they need is unmet, as for the learner who knows a word by ear and not its
+  characters; or
+- a character they are spelled with has never had its stroke order introduced (4.5), as
+  for the learner who can read a word and has never written it. Such a word may cost
+  nothing, since nothing in it is unfamiliar.
+
+A candidate must also fit the allowance.
 
 **Usefulness** of a candidate is the sum of:
 
@@ -593,29 +683,59 @@ What each kind of node gets inside an item:
 
 | Brought node | How it is introduced |
 |---|---|
-| A character with a one-character word or a hint | Its shape, stroke order, and the meaning it carries. Written and practised. |
-| A shape-only character or part | Shown, highlighted inside the character that contains it, traced once in stroke order, marked "shape only". Never asked on its own. It costs one shape and nothing else. |
+| A character or part with a one-character word or a hint of its own | Its shape, stroke order, and the meaning it carries. Written and practised. |
+| A shape-only character or part | Shown, highlighted inside the character that contains it, traced once in stroke order, marked "shape only". Never asked on its own. It costs one shape and nothing else. Where the character's link gives the piece a meaning there (file 01), that meaning is shown in place of the mark, and is charged with the character. |
 | A one-off piece | Not brought as a node. It is shown as part of its character, in stroke order, and nothing more is made of it. |
-| A reduced part (亻) | Shown as a form of its full character (人), which must be met first or come earlier in the same loop. |
+| A squeezed form whose full character is in the tier (亻) | Shown as a form of that character (人), which must be met first or come earlier in the same loop, and traced once in stroke order. Never asked on its own: it shares the full character's meaning, so no prompt could tell the two apart. What is known of it comes from the characters written with it (4.8). |
 | A sound | Heard and repeated. |
-| A grammar word | Its shape and sound, with a mark that its meaning comes with a pattern. Its `read_aloud` is practised and its character is traced. Writing it from memory is asked only later, inside a phrase, because its sound alone does not say which character is meant (的, 得 and 地 sound the same). |
-| A squeezed form whose full character is in the tier | Shown as a form of that character. Never asked on its own: it shares the full character's meaning, so no prompt could tell the two apart. |
+| A grammar word | Its shape and sound, with a mark that its meaning comes with a pattern. Its `read_aloud` is practised and its character is traced. Writing it from memory is asked only later, inside a phrase, because its sound alone does not say which character is meant (的, 得 and 地 sound the same). Without the microphone nothing about it is checked before its first phrase. It is met, and that is all its pattern asks of it. |
+
+**Needed and already shown.** A node the item needs that is met only by being shown is
+marked `keep`, with the skill it was shown through. It is not brought and costs nothing.
+
+- What the learner proved of it is not introduced again.
+- What they did not prove still is. A character or part shown through `read`, `read_aloud`
+  or `assemble` has been recognised and never written. It gets its stroke order, traced,
+  when the item's writing side is `teach`. Only one shown through `write` skips that.
+- Either way it is named with the rest when the item is taught, and so becomes taught
+  (4.5). Becoming taught does not settle its stroke order. That is recorded apart, and a
+  character named in a loop that taught no writing is still traced by the first item that
+  does.
 
 **A phrase loop** teaches use. It introduces no character.
 
-- It takes one ready, unmet pattern whose own grammar words are met, or no new pattern at
-  all.
-- It uses up to five ready phrases, of that pattern or, when it brings no new pattern, of
-  patterns already met. In each, every word other than the new thing must be firm for
-  reading: `read` is firm, or for a grammar word, `read_aloud` on the word or `write` on its
-  characters is firm.
-- **Refreshers.** When an unmet pattern has no phrase whose other words are all firm, the
-  loop is still built. It takes the phrase with the fewest words that are not firm and
-  opens by presenting those words again, as an introduction would. A learner who never
-  reviews is therefore never left with nothing new on offer.
-- Each phrase brings at most one new thing: the pattern, or a new word spelled only with met
-  characters. A loop takes at most `phrase_new_words` such words. Their unmet sounds and
-  meanings are charged to the allowance like any others.
+- **The pattern.** It takes one ready, unmet pattern that needs nothing unmet, or no new
+  pattern at all. A pattern needs every word it `uses`, grammar word or ordinary, and
+  through them their characters and sounds (file 00 section 3). While any of those is
+  unmet the pattern waits. The missing word is a candidate for a building-block loop, and
+  gains unlock value from the pattern.
+- **The phrases.** It uses up to five ready phrases, of that pattern or, when it brings no
+  new pattern, of patterns already met. In each, every word other than the new thing must
+  need nothing unmet and be firm for reading: `read` is firm, or for a grammar word,
+  `read_aloud` on the word or `write` on its characters is firm. The first condition is
+  not implied by the second. A word proved by sight alone can be firm for reading while
+  its sounds are still unmet, and a phrase must not contain a word whose own sounds the
+  learner has never met. A tone that changes only where two words meet is not a sound of
+  either word and has no node (file 01), so it bars nothing.
+- **The pattern's own grammar words need only be met.** Before its first phrase, the form
+  of a grammar word can be checked only by reading it aloud, which takes the microphone.
+  Writing it from memory can be asked only inside a phrase (file 00 section 4), so it
+  cannot be required before one. Inside the loop the phrase is given with the grammar word
+  left out, and the learner writes or builds it. That is the check of its form that needs
+  no microphone, and it is a direct answer for the character.
+- **Refreshers.** When an unmet pattern has no phrase that passes both conditions, the
+  loop is still built. Among the phrases in which every word is met, along with everything
+  the word needs, it takes the one with the fewest words that are not firm, and opens by
+  presenting those words again, as an introduction would. Nothing in a refresher is new,
+  so the loop still introduces no character. A learner who never reviews is therefore
+  never left with nothing new on offer. Where every phrase of the pattern contains a word
+  that is unmet, or that still needs something unmet, the pattern waits for the phrase
+  that lacks the fewest such words, the smaller ID breaking a tie. Those words are
+  candidates for a building-block loop.
+- **One new thing.** Each phrase brings at most one new thing: the pattern, or a new word
+  whose characters are met along with everything those characters need. Such a word brings
+  only its sounds and its meaning, which are charged to the allowance like any others. A
+  loop takes at most `phrase_new_words` such words.
 - A pattern with fewer than three ready phrases is thin (file 01). It is taught with what it
   has.
 
@@ -623,8 +743,14 @@ The program proposes whichever kind offers more usefulness per unit of cost. Age
 to patterns and words alike, so neither kind starves the other.
 
 **Tiers.** Candidates come from the next tier only when every ready word and pattern of the
-current one is met. A destination is the exception: nodes on its route may come from any
-tier, and take up to `destination_share` of each allowance.
+current one is met. There are two exceptions.
+
+- **A destination.** Nodes on its route may come from any tier, and take up to
+  `destination_share` of each allowance.
+- **A word a pattern is waiting for.** When an unmet pattern of the current tier waits on a
+  word, because it uses the word or because the phrase it is waiting for contains it, that
+  word is a candidate whatever its tier. Without this a pattern could wait on a word from a
+  tier that the pattern itself keeps closed.
 
 ### 4.11 Cold checks and finding the edge
 
@@ -657,8 +783,9 @@ credit. They stay unmet. They are expected to be known, which has two effects:
   instead of `teach`. The lesson opens with a cold check of that side and teaches it only
   if the check fails. The check runs until the side is proved under the guess rule or a
   question is failed. For handwriting that is one answer. For a recognition side it is two
-  passes on a wide field, or one matching exercise, because a single recognition pass
-  proves nothing and would leave the side unmet and the item coming back.
+  passes on a wide field, or one matching exercise with enough items to do the same,
+  because a single recognition pass proves nothing and would leave the side unmet and the
+  item coming back.
 
 One check covers one side of a word:
 
@@ -667,6 +794,10 @@ One check covers one side of a word:
 | `listen` | The word by ear, its sounds, its meaning |
 | `read` | The word by sight, its characters, its meaning |
 | `write` | Its characters and their parts |
+
+A grammar word is never on a ladder and never marked `check`. No cold check can ask for it
+outside a phrase (file 00 section 4). It is taught, and without the microphone its first
+check comes inside a phrase.
 
 **During study.** For each family and scope the model keeps a running estimate of how likely
 an unmet item above the edge is to be known already. A cold check passed moves it up and
@@ -680,7 +811,11 @@ The same search runs whenever the learner enters a technical domain or sets a de
 unfamiliar territory.
 
 **Attempt anything.** `learner_cold_check` works on any node. A pass counts like any other. A
-failure returns the route through what the node needs.
+failure returns the route through what the node needs. A node that is never asked on its
+own is checked through the commonest ready character or word that contains it. The answer
+is recorded about that whole, and the node moves by its own part score. A grammar word is
+checked through a ready phrase of a pattern that uses it, with the word left out for the
+learner to write.
 
 Cold checks obey the guess rule like everything else. One recognition pass proves nothing.
 
@@ -693,9 +828,14 @@ On a new profile it suggests the opening checks. The suggestion is only a defaul
 The review stream, in order:
 
 1. **Due**: lowest adjusted memory first.
-2. **Mix-ups**: pairs from the `mixup` table, as direct contrasts.
+2. **Mix-ups**: pairs from the `mixup` table, as direct contrasts. Where one of a pair is
+   never asked on its own, as with 亻 taken for 人, the contrast is put through a character
+   that contains it.
 3. **Speed**: proved items with low fluency.
-4. **Ahead**: cold checks of words at or below an edge, then of `inferred` items.
+4. **Ahead**: cold checks of words at or below an edge, then of `inferred` items that a
+   question can reach. A character that is never asked on its own is checked through a
+   word spelled with it. A node that no question reaches (4.8) is left out: its `inferred`
+   status is final, and nothing is owed on it.
 
 Due `spell` items join section 1 only while the pinyin tool is on.
 
@@ -721,8 +861,10 @@ the cause. At most one per failure, so it reads as a natural next question.
 | A built character with the right part in the wrong form | The full character narrowing into its squeezed form. |
 | A misspelled sound, where what was typed is another real sound | The two sounds heard and spelled side by side. |
 
-A specific wrong answer also adds to the `mixup` table. Follow-up attempts are ordinary
-attempts with the context `diagnosis`.
+A specific wrong answer also adds to the `mixup` table, unless either of the two is a
+one-off piece. Such a piece has no node: no state is kept for one, and the `mixup` table
+never names one (file 04). Follow-up attempts are ordinary attempts with the context
+`diagnosis`.
 
 **Flags.** Separately from any answer, the learner can mark a picture or clip as seeming
 wrong. `learner_flag` records a `flagged` event and changes nothing about their progress.
@@ -751,8 +893,9 @@ record in `seq` order:
 
 - sessions and loops, with their `loop_ended` events, which drive the allowance;
 - attempts with their parts, each taken at its latest score: where an attempt has rescore
-  rows, the newest replaces the original score and correctness, and that rescore's
-  `rescore_part` rows replace the attempt's original parts;
+  rows, the newest by `seq` replaces the original score and correctness, and the
+  `rescore_part` rows that carry its `rescore_id` replace the attempt's original parts.
+  Parts of an earlier rescore of the same attempt are ignored;
 - every other event.
 
 In normal use each new row is applied as it is written, and the `replay` marker's last `seq`
@@ -822,7 +965,7 @@ applies the current value of each to the whole record.
 | `refit_min_reviews`, `refit_days` | 1000, 30 | 4.3 |
 | `known_guess_limit` | 0.01 | 4.4 |
 | `firm_floor` | 0.7 | 4.4 |
-| `inferred_min` | 0.3 | 4.4, 4.7 |
+| `inferred_min` | 0.45 | 4.4, 4.7 |
 | `easy_pace`, `good_pace`, `good_marks` | 1.2, 2.5, 2 | 4.2 |
 | `neat_mark` | 0.8 | 4.2 |
 | `mark_penalty` | 0.25 | 4.6 |
@@ -886,11 +1029,14 @@ hint "child".
   `sound:ni2`, the sound 你 takes before a third tone, if the learner has not met it.
 - **A grammar word.** 吗 is taught in a building-block loop: its shape, its parts, its sound,
   and a mark that its meaning comes with a pattern. It costs no meaning.
-- **Phrase loop.** Once the form of 吗 is firm and 你好 is firm for reading, the pattern "question with
-  吗" is eligible through the phrase 你好吗. It costs one meaning. If the learner took in
-  你好 quickly and cleanly, that can be the same sitting. If 你好吗 is the pattern's only
-  ready phrase, the pattern is thin: it is taught, and cannot become known until a second
-  phrase exists.
+- **Phrase loop.** Once 吗 is met and 你好 is firm for reading, the pattern "question with
+  吗" is eligible through the phrase 你好吗. 吗 is the pattern's own grammar word, so being
+  met is enough: without the microphone nothing could have checked its form before a
+  phrase. The pattern costs one meaning. If the learner took in 你好 quickly and cleanly,
+  that can be the same sitting. In the loop they hear 你好吗, see 你好 with a gap after it,
+  and write 吗. That is a direct first try for `char:吗`, `write`. If 你好吗 is the
+  pattern's only ready phrase, the pattern is thin: it is taught, and cannot become known
+  until a second phrase exists.
 - **A learner who is not at zero.** They pass rung 1 of the oral ladder, then rungs 2, 4, 8,
   16 and 32, and fail rung 64. Checks between 32 and 64 bracket the edge. Words below it
   stay unmet and are queued for cold checks. Their `write` check fails at rung 1, so the
@@ -928,7 +1074,9 @@ Exact function names in these crates are confirmed when the project is scaffolde
 | A refit predicts worse than the current parameters | It is discarded. Nothing changes. |
 | The allowance cannot fit any candidate | The cheapest candidate is offered alone. |
 | A phrase loop is asked for and no pattern or new word is available for one | A building-block loop is returned, with the reason. |
-| An unmet pattern has no phrase whose other words are all firm | The phrase loop is built with refreshers (4.10). It is not refused. |
+| An unmet pattern has no phrase whose other words all need nothing unmet and are firm for reading | Where some phrase has every word met, with all it needs, the phrase loop is built with refreshers (4.10). It is not refused. |
+| An unmet pattern still needs an unmet word, or every one of its phrases contains one | No phrase loop takes it yet. The words it is waiting for, those it uses and those of the phrase that lacks the fewest, are offered in a building-block loop, whatever their tier. |
+| The learner opens a node that is never asked on its own | The check is put through the commonest ready character or word that contains it. |
 | Everything ready has been met | No loop is offered, with the reason `all_met`. Review and cold checks continue. |
 | A guest session ends abnormally | The guest folder is removed at the next start. |
 
@@ -959,9 +1107,10 @@ Exact function names in these crates are confirmed when the project is scaffolde
    row does, and when the capture cannot be written no row appears.
 3. **Replay.** Replaying the same record twice gives identical derived tables. Deleting the
    derived tables and reopening restores them. State built row by row equals state built by
-   a full rebuild. Adding a rescore row triggers a rebuild that uses the new score. A
-   rebuild stopped halfway is detected and run again. A restart followed by its cancellation
-   gives the state from before the restart.
+   a full rebuild. Adding a rescore row triggers a rebuild that uses the new score. An
+   attempt rescored twice is read with the parts of its second rescore only. A rebuild
+   stopped halfway is detected and run again. A restart followed by its cancellation gives
+   the state from before the restart.
 4. **Interpretation and memory.** A wrong fast answer gives `again`. A slow correct answer
    gives `hard`. Only first tries reach the engine. A first try in the introducing loop is
    never `easy`. A pause changes the pace ratio and is not counted as a mark. A right shape
@@ -977,7 +1126,14 @@ Exact function names in these crates are confirmed when the project is scaffolde
 7. **Met.** A taught node is met. A word proved for `listen` meets its sounds and not its
    characters. One recognition pass meets nothing. A word passed cold and then failed is
    unmet again. A concept is met when a met word means it. No concept, character, part or
-   sound is ever returned as a loop item.
+   sound is ever returned as a loop item. A word taught on top of a character that was met
+   only by being shown makes that character taught, and the loop marks it `keep`. A
+   character shown through `write` is named and not introduced again. One shown only
+   through `read` is named and still traced in stroke order when the word's writing is
+   taught. A character met through reading and then named in a phrase loop still has no
+   stroke order on record: the word it spells stays a candidate, and the first item that
+   teaches its writing traces it. A word proved by sight and by ear, needing nothing
+   unmet, is still offered so that its writing is taught.
 8. **Fluency.** A minute of hesitation before the first stroke lowers fluency. As a
    simulated learner speeds up, their fluent pace moves and the fluency of an unpractised
    item falls. Fluency of an idle item decays, more slowly for one with many fluent answers.
@@ -988,19 +1144,45 @@ Exact function names in these crates are confirmed when the project is scaffolde
    lowers them again.
 10. **Confidence.** A perfectly remembered, very slow item shows `fluency_floor`. The three
     family views differ for a learner with strong listening and no writing. Roll-ups return
-    coverage and strength separately, for each kind of target in 4.8.
+    coverage and strength separately, for each kind of target in 4.8. A character borrows
+    reading and oral values only from its met one-character words. A one-character word met
+    by ear alone shows zero for writing. 亻, whose full character is in the tier, is never
+    the subject of a question: it is not queued for a cold check, and a mix-up of 亻 with
+    人 is practised through a character that contains it. Its writing value is its indirect
+    credit, returned with the mark, and passes one half once several characters containing
+    it have been written well. Its `combined` value equals its writing value.
 11. **Allowance and path, on simulated learners.** The allowance stays within its limits and
     settles. No candidate waits beyond a bound set from `age_gain`. Every ready tier-1 word
-    and pattern is met before tier-2 candidates appear, except on a destination route. No
-    loop contains a node that is neither met nor being introduced in it. A shape-only piece
-    costs one shape and nothing else. 人 gains unlock value from characters built on 亻. The
-    route to 你好 includes `sound:ni2`.
+    and pattern is met before tier-2 candidates appear, except on a destination route and
+    for a word that a tier-1 pattern is waiting for. No loop contains a node that is
+    neither met nor being introduced in it. A shape-only piece costs one shape and nothing
+    else; a meaning that a character's link gives it there is charged with the character.
+    人 gains unlock value from characters built on 亻. The route to 你好 includes
+    `sound:ni2`. A character whose part hints at something else there than elsewhere
+    charges that meaning, even when the part itself was met long before. With two phrases
+    that each lack a different tier-2 word, a tier-1 pattern waits for one of them, and
+    that phrase's missing word is offered while tier 2 is otherwise closed.
 12. **Loops.** A building-block loop has at most five items, each a word. 尔, a one-off
     piece of 你, costs nothing and has no state. A shape-only part arrives inside its
-    character and is never the target of a question. 吗 is taught with no meaning cost. No phrase is
-    offered that contains an unmet character, or a word that is not firm for reading other
-    than its one new thing. A learner who answers a loop quickly and cleanly can be offered
-    a phrase using its words in the same session.
+    character and is never the target of a question. 吗 is taught with no meaning cost.
+    - No phrase loop introduces a character, and none takes a pattern that still needs
+      something unmet: a pattern that uses 想 waits until 想 is met, and 想 is on offer in a
+      building-block loop meanwhile.
+    - No phrase is offered that contains an unmet character, or a word said with a sound
+      not yet met, apart from its one new word. A tone that changes only where two words
+      meet bars nothing: 我很好 is offered once its three words are. Apart from its one new
+      thing and its pattern's own grammar words, every word of an offered phrase is firm
+      for reading, unless the loop was built with refreshers, in which case it names the
+      words it presents again. A word proved by sight alone, with its sounds unmet, keeps
+      a phrase out until those sounds are met.
+    - With one phrase whose words are all firm but one of them proved by sight alone, and
+      another whose words are all fully met but one not firm, the loop is built from the
+      second, with that word as a refresher.
+    - The pattern for 吗 is offered to a learner who has never used the microphone, as soon
+      as 吗 is met and 你好 needs nothing unmet and is firm for reading. In that loop 吗 is
+      written into the gap of 你好吗, and the answer is a direct one for `char:吗`, `write`.
+    - A learner who answers a loop quickly and cleanly can be offered a phrase using its
+      words in the same session.
 13. **Cold checks.** A zero-knowledge learner reaches the first loop after three answers. A
     learner with strong oral knowledge has the oral edge bracketed within
     `edge_max_checks`, sees no word marked `inferred` because of its position, and is taught
@@ -1008,13 +1190,13 @@ Exact function names in these crates are confirmed when the project is scaffolde
     oral side passed its opening check does not come back as a candidate: its sounds are
     met.
 14. **Proposals and review.** `learner_propose` returns a loop whenever a ready word or
-    pattern is unmet, and `all_met` when none is. A request for a phrase loop that cannot be
-    built returns the other kind with a reason. The review stream reports the boundary
-    between due and extra, and works with three met nodes. A learner who never reviews is
-    never blocked, and their loops shrink to the floor. With every tier-1 word met, an
-    unmet pattern, and no firm words at all, a phrase loop is still returned, with
-    refreshers. Several destinations can be set and
-    cleared one at a time.
+    pattern is unmet or still has something to teach, and `all_met` when none is. A request
+    for a phrase loop that cannot be built returns the other kind with a reason. The review
+    stream reports the boundary between due and extra, and works with three met nodes. A
+    learner who never reviews is never blocked, and their loops shrink to the floor. With
+    every tier-1 word met, an unmet pattern, and no firm words at all, a phrase loop is
+    still returned, with refreshers. Several destinations can be set and cleared one at a
+    time.
 15. **Refit.** A parameter set that predicts the newest fifth worse is not adopted. Adoption
     triggers a replay that applies the new set to the whole history.
 
@@ -1034,15 +1216,24 @@ Exact function names in these crates are confirmed when the project is scaffolde
     is corrected;
   - how a shape-only piece and a grammar word are presented, including the mark that a
     meaning comes later;
-  - a way to check a grammar word's form without the microphone;
+  - the phrase exercise that leaves a grammar word out for the learner to write or build.
+    It is the one check of a grammar word's form that needs no microphone, and the only
+    way such a word is ever written from memory;
+  - what a read-aloud step becomes when the microphone is not in use: practice that is
+    recorded and never interpreted, so it is no second check;
+  - how a node marked `keep` appears inside its item: named, with its stroke order still
+    traced where the learner has never written it; and how a refresher is presented;
   - how an item opens with a cold check of a side marked `check`;
+  - what becomes of the questions of a loop that was left unfinished, so that a skill of a
+    taught node is not left unasked: this file queues only skills that have been asked at
+    least once;
   - wide picture fields and matching exercises; the opening checks; symbols and Mandarin
     labels for controls; follow-ups, picture strips and contrasts;
   - the control for marking a picture or clip as seeming wrong.
 - **File 08**: the three family views and the combined one; a distinct look for `inferred`
-  and for not yet met; how a shape-only piece is drawn; the frontier from
-  `learner_frontier`; attempting any node from the map; setting destinations and showing
-  routes.
+  and for not yet met; how a node known by inference alone is drawn, whether a shape-only
+  piece or a squeezed form such as 亻; the frontier from `learner_frontier`; attempting any
+  node from the map; setting destinations and showing routes.
 - **File 09**: cold checks on entering a field, where English may serve as the meaning side.
 
 ## 10. Change log
@@ -1129,3 +1320,68 @@ Exact function names in these crates are confirmed when the project is scaffolde
   character is in the tier is never asked on its own.
 - A full rebuild also runs when a model setting changes and when a restart is made or
   cancelled. Preference commands added; the list of graph calls completed.
+
+**Revision 6**, after the follow-up check on that audit (points C1 to C8).
+
+- A phrase loop takes a pattern only when everything the pattern needs is met. As written
+  before, it looked at the pattern's grammar words alone, and a pattern that uses an
+  ordinary word such as 想 could have brought an unmet character into a loop that
+  introduces none.
+- The pattern's own grammar words need only be met, not firm. Their form cannot be checked
+  before a phrase without the microphone. Inside the loop the grammar word is written into
+  a gap in the phrase, which is a direct answer for its character.
+- Refreshers are drawn only from phrases whose words are all met. A word that an unmet
+  pattern is waiting for is a candidate whatever its tier, so a pattern can never wait on
+  a tier that it is itself holding closed.
+- Nodes that no question reaches, shape-only pieces and squeezed forms whose full character
+  is in the tier, show their indirect credit as their writing value, with a mark. They are
+  never queued for a cold check. Before, a squeezed form such as 亻 was held under four
+  tenths of full confidence for good and queued for a check that could not be asked.
+- A cold check of a node that is never asked on its own is put through a whole that
+  contains it.
+- An item brings, and is charged for, the meaning a part carries inside a brought
+  character where file 01 records one on the link. A concept is met in the same way.
+- A needed node already met by being shown is marked `keep`: named when the item is
+  taught, and taught only in what the learner has not proved of it. A character they have
+  read and never written still gets its stroke order.
+- A character borrows reading and oral values only from its met one-character words. A
+  one-character word met by ear alone shows zero for writing.
+- No mix-up is recorded when either side is a one-off piece. Credit through a phrase is
+  limited to `listen` and `read` questions.
+- Replay matches rescore parts to their rescore by `rescore_id`.
+  `learner_record_rescore` and the `learner rescore` tool added: nothing wrote a rescore
+  before.
+- Acceptance check 12 no longer contradicts the refresher rule.
+
+Further corrections in the same revision, from an independent read of those fixes:
+
+- A word in a phrase must need nothing unmet as well as being firm for reading, so that a
+  word proved by sight alone cannot bring an unintroduced sound into a phrase. A phrase's
+  one new word may bring only its sounds and its meaning.
+- The tier exception covers the words of the phrase a pattern is waiting for. As first
+  written it covered only a word found in every phrase, which two phrases lacking
+  different words would have defeated.
+- Failed parts lower what contains them, not what needs them: evidence never follows
+  `form_of`. A failed 人 no longer lowers characters built on 亻.
+- `inferred_min` starts at 0.45, up from 0.3, which a single pass by ear reached.
+- A grammar word is never on a ladder and never marked `check`; a cold check of one goes
+  through a phrase. A mix-up involving a node that is never asked on its own is practised
+  through a character that contains it.
+- A shape-only piece that has a meaning inside one character shows that meaning there,
+  charged with the character. The table of brought nodes lists squeezed forms once.
+- The statement that inference never shows more than half of full memory now names its
+  exception. A one-character word is no longer listed as having no writing value. A node
+  known by inference alone has no value but its writing value.
+- Whether a character's stroke order has been introduced is kept as its own fact. A
+  character met through reading is traced by the first item that teaches its writing,
+  even if a phrase loop named it in between, and a word spelled with one stays a
+  candidate. Before, a word proved by sight and by ear was never offered again, and its
+  writing was never taught.
+- The refresher rule is triggered when no phrase passes both conditions, not only when
+  none has all its words firm.
+- A phrase is barred by a word whose own sounds are unmet, not by a tone that changes
+  where two words meet.
+- `learner_confidence` says how a node was met. `strokes` and the scorers that `learner
+  rescore` runs are listed among the calls. Proving by matching is worded the same in 4.4
+  and 4.11. Acceptance check 14 counts a word that still has something to teach.
+- Carried to file 07: what becomes of the questions of an unfinished loop.
