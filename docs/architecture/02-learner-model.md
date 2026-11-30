@@ -70,14 +70,18 @@ table takes the next number from one counter, `seq`, so the whole record has a s
 
 | Table | Holds |
 |---|---|
-| `meta` | `schema_version`, `profile_id`, `created_at`. |
 | `session` | `session_id`, `started_at`, `content_version`, `app_version`. Written when the session starts. |
 | `loop` | `loop_id`, `session_id`, `kind` (`block` or `phrase`), `started_at`, `asked_by` (`program` or `learner`), the items and what each brought, the allowances in force and the cost charged. Written when the loop starts. |
-| `attempt`, `attempt_part`, `rescore`, `calibration` | As defined in file 00 section 6. |
+| `attempt`, `attempt_part`, `rescore`, `rescore_part`, `calibration` | As defined in file 00 section 6. |
 | `event` | `event_id`, `at`, `kind`, `node_id`, `data`. The learner's choices and the program's teaching acts (below). |
 | `params` | `params_id`, `family`, `engine`, `values`, `fitted_at`, `basis`. Every set of memory-engine parameters ever fitted. |
 
 A new session starts when a profile is opened, and after `session_gap` without an answer.
+
+`user.db` holds nothing that identifies the profile and nothing that is edited in place. The
+profile's ID and creation date live in `profile.json` (file 00 section 8.1), so duplicating
+or importing a profile changes no row. The schema version is SQLite's own version number
+for the file, which the migration tool keeps.
 
 Event kinds:
 
@@ -144,10 +148,12 @@ A **scope** is a tier (`tier:1`) or a domain.
 | `learner_rollup(target)` | The share met and the average confidence of what is met, for one target (4.8). |
 | `learner_frontier(max_cost)` | The unmet words and patterns closest to what the learner has met, each with its cost, for the map. |
 | `learner_unsettled()` | What is still unsettled, for the program to show when a loop is small. |
+| `learner_preference_get(key)` / `learner_preference_set(key, value)` | Reads a setting; changes one, recording the change as an event. This is how any module asks whether the pinyin tool is on. |
 
 ### 3.3 What this module calls
 
-The `graph` crate (file 01): `node`, `prerequisites`, `dependents`, `parts`, `wholes`,
+The `graph` crate (file 01): `content_version`, `tiers`, `narrower`, `concepts_in`,
+`full_form`, `node`, `prerequisites`, `dependents`, `parts`, `wholes`,
 `spelling`, `words_using`, `sounds`, `words_said_with`, `close_sounds`, `lookalikes`, `hint`,
 `meanings`, `words_for`, `kinds`, `near`, `phrases_for`, `phrase`, `contrasts`,
 `tier_nodes`.
@@ -244,17 +250,20 @@ Limits and exceptions:
 One memory state per node and skill, run by FSRS through the `fsrs` Rust crate.
 
 - **Input**: direct first tries only, as a grade and the time since the previous one, in
-  fractional days so that repeats inside one session are modelled.
+  fractional days so that repeats inside one session are modelled. The crate's call that
+  takes whole days is not used.
 - **Memory now** is the engine's recall probability for the state at the present moment.
   This is the only thing taken from the engine. The program does not use the engine's own
   next-review dates.
-- **Due** is a test made at the present moment, not a stored date: a node and skill with
-  direct history is due when its memory, adjusted by indirect evidence (4.7), is at or below
-  `target_retention`.
-- **Version**: the 21-parameter form (FSRS-6) to begin with. It is the one with confirmed
-  fitting tools, and the crate runs it and the newer 34-parameter form from the same code.
-  All three state values the crate uses are stored, so moving to the newer form is a change
-  of parameter set followed by a replay.
+- **Due** is a test made at the present moment, not a stored date: a skill with direct
+  history, on a node that is met, is due when its memory, adjusted by indirect evidence
+  (4.7), is at or below `target_retention`. A node that has gone back to unmet is taught
+  again, not reviewed.
+- **Version**: the 34-parameter form (FSRS-7), which is also the crate's default. The
+  crate's source shows that the 21-parameter form rounds elapsed time to whole days, so a
+  repeat after two minutes and one after eleven hours look the same to it. The 34-parameter
+  form keeps fractions of a day and has a fast-fading component for exactly this. All three
+  state values it uses are stored.
 - **Parameter sets**: one per skill family. All start from the engine's defaults.
 - **Refitting to the learner** is automatic and silent. When a family has at least
   `refit_min_reviews` direct first tries, and no more often than every `refit_days`, a
@@ -314,7 +323,7 @@ Status, stored per node and skill:
 | Indirect credit crosses `inferred_min`, with no direct try in force | `none` ↔ `inferred` |
 | Restart | → `none` |
 
-A node is **unsettled** when it is a word, character, sound or pattern with at least one
+A node is **unsettled** when it is a met word, character, sound or pattern with at least one
 practised skill that is not firm. The tool skill `spell` (file 04) is left out of this
 count: struggling with pinyin never shrinks a lesson.
 
@@ -328,7 +337,9 @@ unfamiliar if it appeared in a lesson?
 A node is **met** when either of these holds:
 
 - **Taught.** It has an `introduced` event in force. The lesson engine names every node a
-  loop actually presented.
+  loop actually presented. Teaching an item presents everything the item needs, including
+  nodes that were already met by being shown, so those become taught as well. A taught item
+  can therefore never be left resting on something that later goes back to unmet.
 - **Shown.** The learner has proved it without being taught. A proved skill meets its own
   node and, with it, what the answer necessarily involved:
 
@@ -350,7 +361,9 @@ A single pass on a recognition exercise does not meet anything. It is not yet pr
 
 Every answer is timed in two parts, from the signals in file 00 section 5.6:
 
-- **Thinking time**: from the end of the prompt to the first stroke, sound or selection.
+- **Thinking time**: from the end of the prompt to the first stroke, sound or selection. An
+  answer begun before the prompt has finished would make this negative, so it is never
+  taken as less than `think_floor`.
 - **Working time**: from that first action to the last one.
 
 Thinking time is counted because a minute of hesitation before a single stroke is exactly
@@ -368,7 +381,11 @@ action. For spoken answers only thinking time counts; speaking slowly is not a f
 | `listen`, `read` | Thinking time: prompt to commitment |
 
 A character written inside a word is timed by its own strokes: thinking time runs from the
-end of the previous character, working time from its first contact to its last lift.
+moment the previous character was marked done, working time from its first contact to its
+last lift. The word as a whole is timed as the sum of its characters' thinking and working
+times, and its expected time allows one fluent thinking time for each character. The gap
+between a character's last lift and its being marked done is looking it over, and counts as
+neither.
 
 - **The learner's fluent pace** for a skill is two numbers: a fluent thinking time and a
   fluent working rate. Each is the fast end of their own recent performance: the
@@ -396,7 +413,12 @@ Three properties follow, each one asked for:
 - **It fades.** An item's record is lengthened by time unused: it doubles every
   `fluency_base_days` multiplied by one plus the number of fluent answers the item has had.
   Something written fluently many times fades slowly; something written fluently once
-  fades fast.
+  fades fast. The faded record is never taken as more than `pace_cap`. Without that limit
+  a year away would leave a record thousands of times too long, and no number of quick
+  answers afterwards could bring the item back to firm.
+
+The learner's fluent thinking time is likewise never taken as less than `think_floor`, so
+the expected time is never zero.
 
 ### 4.7 Indirect evidence
 
@@ -421,7 +443,7 @@ A part score is turned into a signed strength, `2 × score − 1`.
 | Any whole, with no part scores | Parts that have only inferred standing | Wrong | −0.15 |
 | A character or part, `write` | Every character and word that needs it, `write` | Wrong | −0.3, reduced by `indirect_hop` for each further step up |
 | A sound, `listen` or `speak` | Each word said with it, same skill | Wrong | −0.2 |
-| A word or character, `write` | The same word, `read` | Correct, or wrong only in stroke order, direction or count: the shape was still recalled | 0.3 |
+| A question answered by handwriting | `read` of the node that was asked for: the word the prompt named, or the character's own `read` where it was asked by its hint | Correct, or wrong only in stroke order, direction or count: the shape was still recalled | 0.3 |
 | A word, `speak` | The same word, `listen` | Correct | 0.2 |
 
 A character written inside a word is not in this table. It is a direct answer (4.2).
@@ -459,7 +481,15 @@ has no confidence.
 
 **Per node and family** (the map's view modes): the average over the family's skills that
 are tracked for the node, counting a skill not yet practised as zero once the node is met.
-`combined` is the average of the three families. An unmet node is reported as not yet met.
+An unmet node is reported as not yet met.
+
+- **A family that does not apply.** Many nodes track no skill in some family: a sound has
+  none for reading or writing, a pattern none for writing, a one-character word none for
+  writing. Such a family has no value for that node. It is not zero.
+- **Borrowed values.** A one-character word takes its writing value from its character. A
+  character takes its reading and oral values from its one-character words, averaged where
+  it has more than one. So 好 the word and 好 the character show the same three values.
+- **`combined`** is the average of the families that have a value for the node.
 `spell` belongs to no family and enters none of these values.
 
 **Shape-only pieces** have no skill that is ever asked directly (file 00 section 4). What is
@@ -498,10 +528,12 @@ Every loop has an allowance of unfamiliar elements in three kinds.
   it is part of what its character looks like, and the character's own cost covers it.
 - **Recall** for a kind is a smoothed share (`recall_smoothing`) of correct first tries,
   outside the introducing loop, on the `recall_items` nodes of that family most recently
-  taught.
-- **Adjustment**, once per loop that ends completed: recall above `recall_high` raises that
-  kind's allowance by one; below `recall_low` lowers it by one; in between it holds. Each
-  kind stays within its floor and ceiling.
+  met, whether taught or shown.
+- **Adjustment**, when a loop ends completed: recall above `recall_high` raises that kind's
+  allowance by one; below `recall_low` lowers it by one; in between it holds. Each kind
+  stays within its floor and ceiling. A kind is adjusted only if at least `recall_min_new`
+  such answers have arrived since it was last adjusted. Otherwise it holds, so an old
+  figure is never applied twice and a kind with no answers yet stays where it started.
 - **Unsettled pressure**: all three allowances are scaled down as the number of unsettled
   nodes approaches `unsettled_max`, but never below their floors.
 
@@ -523,7 +555,8 @@ is high it is a floor-sized loop, and `learner_unsettled` says why.
 items.
 
 **What an item brings** is every node it needs (file 00 section 3) that is unmet, plus its
-concept if that is unmet. For 你 that is the character, its part 亻, the character 人 that
+own concept and the concepts its brought characters and parts hint at, where those are
+unmet. All of these count toward the cost. For 你 that is the character, its part 亻, the character 人 that
 亻 is a form of, the sound, and the meaning. Its other piece, 尔, is a one-off piece: no
 other tier-1 character has it, so it is not a node. It simply comes with 你.
 
@@ -565,7 +598,8 @@ What each kind of node gets inside an item:
 | A one-off piece | Not brought as a node. It is shown as part of its character, in stroke order, and nothing more is made of it. |
 | A reduced part (亻) | Shown as a form of its full character (人), which must be met first or come earlier in the same loop. |
 | A sound | Heard and repeated. |
-| A grammar word | Its shape and sound, with a mark that its meaning comes with a pattern. Its `read_aloud` and its character's `write` are practised. |
+| A grammar word | Its shape and sound, with a mark that its meaning comes with a pattern. Its `read_aloud` is practised and its character is traced. Writing it from memory is asked only later, inside a phrase, because its sound alone does not say which character is meant (的, 得 and 地 sound the same). |
+| A squeezed form whose full character is in the tier | Shown as a form of that character. Never asked on its own: it shares the full character's meaning, so no prompt could tell the two apart. |
 
 **A phrase loop** teaches use. It introduces no character.
 
@@ -575,6 +609,10 @@ What each kind of node gets inside an item:
   patterns already met. In each, every word other than the new thing must be firm for
   reading: `read` is firm, or for a grammar word, `read_aloud` on the word or `write` on its
   characters is firm.
+- **Refreshers.** When an unmet pattern has no phrase whose other words are all firm, the
+  loop is still built. It takes the phrase with the fewest words that are not firm and
+  opens by presenting those words again, as an introduction would. A learner who never
+  reviews is therefore never left with nothing new on offer.
 - Each phrase brings at most one new thing: the pattern, or a new word spelled only with met
   characters. A loop takes at most `phrase_new_words` such words. Their unmet sounds and
   meanings are charged to the allowance like any others.
@@ -617,7 +655,10 @@ credit. They stay unmet. They are expected to be known, which has two effects:
 - They are queued for cold checks in the review stream, commonest first.
 - When one comes up as a loop item, the side of it that the family covers is marked `check`
   instead of `teach`. The lesson opens with a cold check of that side and teaches it only
-  if the check fails.
+  if the check fails. The check runs until the side is proved under the guess rule or a
+  question is failed. For handwriting that is one answer. For a recognition side it is two
+  passes on a wide field, or one matching exercise, because a single recognition pass
+  proves nothing and would leave the side unmet and the item coming back.
 
 One check covers one side of a word:
 
@@ -710,13 +751,15 @@ record in `seq` order:
 
 - sessions and loops, with their `loop_ended` events, which drive the allowance;
 - attempts with their parts, each taken at its latest score: where an attempt has rescore
-  rows, the newest replaces the original score and correctness;
+  rows, the newest replaces the original score and correctness, and that rescore's
+  `rescore_part` rows replace the attempt's original parts;
 - every other event.
 
 In normal use each new row is applied as it is written, and the `replay` marker's last `seq`
 moves with it in the same transaction. A full rebuild runs when the rules version or the
 content version changes, when a parameter set is adopted, when a rescore row is added, when
-the marker and the record disagree, or on request. A rebuild writes to fresh tables and
+a setting the model reads is changed, when a restart is made or cancelled, when the marker
+and the record disagree, or on request. A rebuild writes to fresh tables and
 swaps them in at the end, so an interrupted one leaves the old state marked incomplete and
 is simply run again.
 
@@ -787,12 +830,13 @@ applies the current value of each to the whole record.
 | `fluent_percentile`, `fluent_window`, `fluent_min` | 20, 200, 30 | 4.6 |
 | `start_pace`, per skill | Set in file 07 from the first recorded traces | 4.6 |
 | `fluency_base_days` | 30 | 4.6 |
+| `think_floor`, `pace_cap` | 150 ms, 4.0 | 4.6 |
 | `indirect_half_life` | 30 days | 4.7 |
 | `indirect_gain`, `indirect_hop` | 0.5, 0.5 | 4.7 |
 | `fluency_floor` | 0.5 | 4.8 |
 | `step_shaky`, `step_fluent` | 0.5, 0.8 | 4.8 |
 | Allowances: start, floor, ceiling | 3/3/3, 1/1/2, 5/5/5 | 4.9 |
-| `recall_low`, `recall_high`, `recall_smoothing`, `recall_items` | 0.80, 0.90, 0.2, 30 | 4.9 |
+| `recall_low`, `recall_high`, `recall_smoothing`, `recall_items`, `recall_min_new` | 0.80, 0.90, 0.2, 30, 5 | 4.9 |
 | `unsettled_max` | 40 | 4.9 |
 | `age_gain`, `route_bonus`, `pattern_value` | To be set in simulation | 4.10 |
 | `phrase_new_words` | 3 | 4.10 |
@@ -851,8 +895,9 @@ hint "child".
   16 and 32, and fail rung 64. Checks between 32 and 64 bracket the edge. Words below it
   stay unmet and are queued for cold checks. Their `write` check fails at rung 1, so the
   writing edge is zero. When 你好 comes up as a loop item, its oral side is marked `check`
-  and its shapes `teach`: one `listen` question, and if it passes, the lesson teaches only
-  the characters.
+  and its shapes `teach`: `listen` questions until the oral side is proved, here two on a
+  wide field of pictures. If both pass, the word and its sounds are met by being shown, and
+  the lesson teaches only the characters.
 
 ## 5. Technology choices
 
@@ -860,7 +905,8 @@ hint "child".
 |---|---|---|---|
 | `fsrs` crate 7.0.0 for the memory engine | Maintained reference implementation; BSD-3-Clause; no machine-learning framework since 7.0.0; runs both parameter forms; includes fitting | Research pass, crate pages | Implement the published formulas directly. The scheduler-only crate found is two versions behind. |
 | Engine state stored as plain columns | The crate's state type is not reported to support loading from storage directly | Research pass | None needed |
-| Fitting inside the Rust core, in the background | The crate ships its own fitting routine, so no Python is needed at run time | Research pass | Fit offline with the Python tools, which are confirmed for the 21-parameter form only |
+| The 34-parameter form of the engine | It keeps fractions of a day; the 21-parameter form rounds to whole days | Read in the crate's source for 7.0.0: the older form rounds elapsed time, the newer does not, and the newer is the default | The 21-parameter form, accepting that repeats within half a day look alike |
+| Fitting inside the Rust core, in the background | The crate ships its own fitting routine, so no Python is needed at run time | Research pass | Keep the default parameters. The Python fitting tools are confirmed for the 21-parameter form only, so they are no fallback here. |
 | `rusqlite` with bundled SQLite, plus `rusqlite_migration` | One file per profile; backup mechanism for duplicate; migrations keyed on the database's own version number | Research pass: versions 0.43 and 2.9, which must be pinned together | `VACUUM INTO` for copying |
 | UUID version 7 for IDs | Sortable by time, unique across profiles | `uuid` crate has a `v7` feature | None needed |
 | Tauri's per-app data folder | Standard location, one call | Research pass | None needed |
@@ -881,7 +927,8 @@ Exact function names in these crates are confirmed when the project is scaffolde
 | Content changes under a profile | State for retired nodes is kept and hidden. New nodes start unmet. Replay runs. |
 | A refit predicts worse than the current parameters | It is discarded. Nothing changes. |
 | The allowance cannot fit any candidate | The cheapest candidate is offered alone. |
-| A phrase loop is asked for and none can be built | A building-block loop is returned, with the reason. |
+| A phrase loop is asked for and no pattern or new word is available for one | A building-block loop is returned, with the reason. |
+| An unmet pattern has no phrase whose other words are all firm | The phrase loop is built with refreshers (4.10). It is not refused. |
 | Everything ready has been met | No loop is offered, with the reason `all_met`. Review and cold checks continue. |
 | A guest session ends abnormally | The guest folder is removed at the next start. |
 
@@ -900,7 +947,7 @@ Exact function names in these crates are confirmed when the project is scaffolde
 | A ladder ordered by commonness has a usable edge | Simulated learners with uneven prior knowledge | More checks, or ladders per domain |
 | Response time on a trackpad is steady enough to separate `easy` from `good` | Spread of the learner's own times on proved items | Widen the bands, or use marks only |
 | A wide picture field is practical on screen with clear pictures | File 07's design | Rely on matching exercises and repeats |
-| The crate's interface is as reported (fractional days, both parameter forms, built-in fitting) | Scaffold | The fallback in section 5 |
+| The crate's built-in fitting works for the 34-parameter form on a single learner's history | Scaffold | Keep the default parameters |
 
 ## 8. Build steps and acceptance checks
 
@@ -957,12 +1004,16 @@ Exact function names in these crates are confirmed when the project is scaffolde
 13. **Cold checks.** A zero-knowledge learner reaches the first loop after three answers. A
     learner with strong oral knowledge has the oral edge bracketed within
     `edge_max_checks`, sees no word marked `inferred` because of its position, and is taught
-    writing from zero while the oral side of each item is checked, not taught.
+    writing from zero while the oral side of each item is checked, not taught. An item whose
+    oral side passed its opening check does not come back as a candidate: its sounds are
+    met.
 14. **Proposals and review.** `learner_propose` returns a loop whenever a ready word or
     pattern is unmet, and `all_met` when none is. A request for a phrase loop that cannot be
     built returns the other kind with a reason. The review stream reports the boundary
     between due and extra, and works with three met nodes. A learner who never reviews is
-    never blocked, and their loops shrink to the floor. Several destinations can be set and
+    never blocked, and their loops shrink to the floor. With every tier-1 word met, an
+    unmet pattern, and no firm words at all, a phrase loop is still returned, with
+    refreshers. Several destinations can be set and
     cleared one at a time.
 15. **Refit.** A parameter set that predicts the newest fifth worse is not adopted. Adoption
     triggers a replay that applies the new set to the whole history.
@@ -1053,3 +1104,28 @@ Exact function names in these crates are confirmed when the project is scaffolde
   its due items appear in review only while the pinyin tool is on.
 - The `spelled` event and `learner_mark_spelled` added. Follow-ups added for building and
   spelling errors.
+
+**Revision 5**, after a consistency audit of files 00 to 04.
+
+- The engine starts on its 34-parameter form. The crate's source shows the 21-parameter
+  form rounds elapsed time to whole days.
+- `user.db` has no `meta` table: the profile's ID lives in `profile.json` and the schema
+  version is SQLite's own. `rescore_part` rows carry a rescore's parts.
+- Family values: a family with no tracked skill for a node has no value, not zero; a
+  one-character word and its character borrow each other's values; `combined` averages the
+  families that apply.
+- Credit from handwriting to reading goes to the node that was asked for.
+- An item's cost includes the meanings its brought characters and parts hint at, as the
+  worked example always counted.
+- An opening cold check runs until its side is proved, so a passed check leaves nothing
+  unmet behind it.
+- A phrase loop is built with refreshers when no phrase has all its other words firm. No
+  state remains in which something is unmet and nothing can be offered.
+- Teaching an item makes everything it needs taught, so a shown node cannot lapse beneath
+  a taught one. Due review and unsettled apply only to met nodes.
+- Recall is adjusted only on new answers, and counts shown nodes.
+- Thinking time has a floor and the faded pace record a cap.
+- A grammar word is written from memory only inside a phrase. A squeezed form whose full
+  character is in the tier is never asked on its own.
+- A full rebuild also runs when a model setting changes and when a restart is made or
+  cancelled. Preference commands added; the list of graph calls completed.
