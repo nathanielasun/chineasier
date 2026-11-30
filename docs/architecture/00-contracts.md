@@ -117,8 +117,9 @@ not a separate edge type. Edge attributes (order, role, weight) are defined in f
 **What a node needs.** `built_from`, `spelled_with`, `said_with` and `uses` say that one
 node contains another. `form_of` says that a reduced part is understood through its full
 character. A node **needs** every node it reaches through these five edges, directly or
-through other nodes. Every module that walks the structure uses exactly this relation,
-through file 01's `prerequisites` and `dependents`. It serves two purposes:
+through other nodes. Every module that asks what a node needs, or what needs it, uses
+exactly this relation, through file 01's `prerequisites` and `dependents`. The edges serve
+two purposes:
 
 - **Prerequisites.** A word needs its characters and the sounds it is actually said with, a
   character needs its parts, a reduced part needs its full character, a pattern needs its
@@ -127,7 +128,8 @@ through file 01's `prerequisites` and `dependents`. It serves two purposes:
   (file 02).
 - **Indirect evidence.** An answer about a whole says something about its parts, and the
   reverse (section 5.5). Evidence follows the four containment edges only, never `form_of`:
-  writing 亻 well says little about writing 人.
+  writing 亻 well says little about writing 人. It is the one walk that does not use the
+  needs relation, and it goes through file 01's containment calls instead.
 
 ## 4. Skills
 
@@ -149,8 +151,8 @@ Which skills are tracked for which kind of node:
 | Kind | Tracked skills |
 |---|---|
 | `word` | `listen`, `read`, `read_aloud`, `speak`, and `write` when it has more than one character. A grammar word: `read_aloud`, and `write` under the same condition. |
-| `char` | `write`; `assemble` when it splits fully into parts; `read` when it carries a hint and has no one-character word |
-| `comp` | `write` when it can be written alone; `read` when it carries a hint |
+| `char` | `write`; `assemble` when it splits fully into parts; `read` when it carries a hint of its own and has no one-character word |
+| `comp` | `write` when it can be written alone; `read` when it carries a hint of its own. A squeezed form whose full character is in the tier has only that character's hint, and tracks no `read`. |
 | `sound` | `listen` (telling it apart from close sounds), `speak` (producing it), and `spell` once the pinyin tool is on |
 | `pattern` | `listen`, `read` (understanding a phrase that uses it) |
 | `concept`, `domain` | None. Their confidence is rolled up from the nodes beneath them. |
@@ -176,15 +178,19 @@ pattern names it.
 or built has to identify that character. A picture does so for a word with a meaning. A
 sound alone does not when another word the learner has met shares it, and never does for a
 grammar word: 的, 得 and 地 sound the same. A grammar word is therefore asked from memory
-only inside a phrase. A squeezed form whose full character is in the tier shares that
+only inside a phrase: the phrase is given with the word left out, and the rest of it says
+which word is meant. A squeezed form whose full character is in the tier shares that
 character's meaning, so nothing can prompt it apart, and it is asked only inside a
 character.
 
 **Asked on its own.** A skill can be put as a question only when something can prompt it: a
 meaning or a sound. A character or part with no one-character word and no hint has neither,
 and is **shape only**. It is introduced inside the character that contains it and never asked
-on its own. Its `write` is still tracked, from what the learner does when they write the
-things that contain it (section 5.5).
+on its own. Its `write`, where the table above tracks one, is still followed, from what
+the learner does when they write the things that contain it (section 5.5). The same holds
+for a squeezed form whose full character is in the tier. Where no question reaches such a node at all, what is known of
+it rests on inference alone, and the learner model reports its value with a mark that says
+so (file 02).
 
 **The tool skill.** `spell` is kept apart from hearing so that a learner with a good ear who
 misspells a sound does not have their listening marked down. It is tracked on sounds only,
@@ -275,19 +281,21 @@ Indirect evidence reaches a node from an answer about something else:
   moves by its own score, up or down, whether or not the whole passed. Where it does not, a
   correct whole credits its parts, and a wrong whole takes a little back only from parts
   whose standing rests on inference alone.
-- **From a part to the wholes that need it**, when the part was answered wrongly.
+- **From a part to the wholes that contain it**, when the part was answered wrongly. This
+  follows containment, not `form_of`: a failed 人 says nothing about 亻 (section 3).
 - **From producing to recognising** the same item: writing to reading, speaking to hearing.
   Never the reverse.
 - **By repetition.** A learner who keeps passing an item they were never taught builds up
-  credit on what it is built from. This is the only way a node comes to be marked as
-  probably known.
+  credit on what it is built from, until those nodes are marked as probably known.
 
-For these rules a phrase counts as a whole of its words: an answer given through a phrase
-says something about the other words in it.
+For these rules a phrase counts as a whole of its words: an answer about understanding a
+phrase says something about the other words in it. Words that are only shown, around a gap
+the learner fills, earn nothing.
 
 Indirect evidence is weaker than direct evidence, is stored apart from it, and is overridden
 by it. It never enters the direct review history that the memory engine is fitted to. It
-follows structure only. Closeness of meaning and position on any list carry no evidence;
+follows structure only, and credit through structure is the only way a node comes to be
+marked as probably known. Closeness of meaning and position on any list carry no evidence;
 they only make an item worth checking sooner. Weights and rules are in file 02.
 
 ### 5.6 Passive signals
@@ -303,7 +311,7 @@ is submitted.
 | `active_ms` | Time from that first action to the last one: the last lift, the last part placed, the end of speech. For an answer given in several parts, such as a word written one character at a time, the sum of each part's active time. |
 | `total_ms` | Time from the start of the prompt to submission. |
 | `pauses` | Count and total length of gaps longer than the exercise's pause threshold. |
-| `changes` | Changes of mind before submitting: a selection replaced, a part swapped. |
+| `changes` | Changes of mind before submitting: a selection replaced by another. Handwriting and building do not produce it; there a change of mind is an undo. |
 | `undos` | Strokes or parts removed. |
 | `restarts` | Times the whole answer was cleared and begun again. |
 | `replays` | Times the prompt audio or animation was played again. |
@@ -334,8 +342,9 @@ direction, count, shape, or misread. Force is never judged; it shapes the ink on
 whose strokes were written in the wrong order or direction is not a correct answer. The
 scorer reports order errors apart from shape errors, so that the correction can show the
 order instead of the shape. Every new character and part is introduced with its stroke
-order. File 03 sets how much tolerance there is; file 07 sets how order is introduced and
-corrected.
+order before it is ever asked for. File 02 keeps a record of this for each, because a
+character can be met by reading without ever having been written. File 03 sets how much
+tolerance there is; file 07 sets how order is introduced and corrected.
 
 ## 6. Attempt record
 
@@ -375,7 +384,7 @@ The attempt record holds what happened. What it means for memory, fluency and co
 worked out by the learner model and can be worked out again from the same records under
 newer rules.
 
-Three companion records:
+Four companion records:
 
 - **Attempt parts.** `attempt_id`, `node_id`, `skill`, `score`, `correct`, `whole`,
   `signals`. What the scorer reported about nodes other than the target: each character when
@@ -384,13 +393,19 @@ Three companion records:
   for a character handwritten inside a word. Such a part carries its own
   correctness and timing and counts as a direct answer for its node. Every other part has
   `whole` 0 and gives indirect evidence only (section 5.5).
-- **Rescores.** `attempt_id`, `scorer`, `scorer_version`, `score`, `correct`, `detail`,
-  `scored_at`. Appended when an old attempt is scored again. The original row stays as it
-  was.
-- **Rescore parts** (`rescore_part`). The same fields as attempt parts, tied to one rescore. A rescore
-  carries its own full set of parts, which stand in place of the attempt's original parts
-  from then on. Without them a rescored handwritten word would keep its characters' old
-  scores, and a spoken answer scored late could never gain its syllables.
+- **Rescores** (`rescore`). `rescore_id`, `attempt_id`, `scorer`, `scorer_version`, `score`,
+  `correct`, `detail`, `content_version`, `scored_at`. Appended when an old attempt is
+  scored again. The original row stays as it was. `rescore_id` is a unique ID of the same
+  kind as an attempt's. `content_version` is the content build the rescore read its
+  reference from, which may be newer than the attempt's. An attempt may be rescored any
+  number of times, and the newest rescore is the one in force.
+- **Rescore parts** (`rescore_part`). `rescore_id`, `node_id`, `skill`, `score`, `correct`,
+  `whole`, `signals`: the fields of an attempt part, keyed to one rescore instead of to the
+  attempt. A rescore carries its own full set of parts, which stand in place of the
+  attempt's original parts and of any earlier rescore's. Without them a rescored
+  handwritten word would keep its characters' old scores, and a spoken answer scored late
+  could never gain its syllables. Without the key, two rescores of one attempt could not
+  be told apart.
 - **Calibrations.** `calibration_id`, `measured_at`, the input device, and the measured voice
   range (fields in file 06). A new row each time the learner recalibrates; never edited.
 
@@ -568,7 +583,8 @@ These bind every screen (files 07 and 08).
 - **Pinyin stays out of the way.** The program teaches sound by ear and never proposes
   pinyin on its default path. It is a tool the learner turns on when they have a practical
   use for it. Even then a word's spelling appears only once that word has high oral
-  confidence, and no sound is explained through an English one.
+  confidence, or, for a grammar word, once a pattern that uses it does (file 04). No sound
+  is explained through an English one.
 - **Nothing gamified.** No timers, streaks, points or numeric grades are shown.
 - **Confidence is a colour.** One continuous scale from red to green that also runs from dark
   to light, so it stays readable with red-green colour-vision deficiency. After an answer
@@ -577,7 +593,7 @@ These bind every screen (files 07 and 08).
 - **Nothing is mandatory or locked.** The program proposes; the learner chooses. Any item may
   be attempted at any time.
 - **Nothing unannounced.** A lesson the program composes never contains a character, word,
-  sound or pattern that has not been introduced, except the items it is introducing.
+  sound or pattern that the learner has not met, except the items it is introducing.
 
 ## 13. The shared example
 
@@ -662,13 +678,27 @@ right, and `write` on each of their parts.
 - After file 03: the handwriting grade and the kinds of handwriting error stated; force is
   for ink only; the `interruptions` signal and the `practice` context added; a stroke in a
   trace names its character and when it was removed.
-- After a consistency audit of files 00 to 04: a word tracks `write` only when it has more
-  than one character, grammar words included; what makes a grammar word restated, and
-  being named by a pattern is not it; the rule that a prompt must point at one answer
-  added; rescore parts added; a word's active time is the sum of its characters'; the
-  prompt records the word asked for; a syllable with the `r` ending is one sound.
 - After file 04: the tool skill `spell` added, on sounds only; a built character is
   evidence for `assemble` alone and a word is built one character per question, so only a
   handwritten character inside a word is a direct answer of its own; one-off pieces defined;
   the rule for showing a spelling restated, with a new interface principle; `v` for ü
   limited to where the dots are written; 尔 in the shared example is a one-off piece.
+- After a consistency audit of files 00 to 04: a word tracks `write` only when it has more
+  than one character, grammar words included; what makes a grammar word restated, and
+  being named by a pattern is not it; the rule that a prompt must point at one answer
+  added; rescore parts added; a word's active time is the sum of its characters'; the
+  prompt records the word asked for; a syllable with the `r` ending is one sound.
+- After the follow-up check on that audit (points C1 to C8) and an independent read of the
+  fixes: `rescore_id` added to rescores
+  and to rescore parts, so that two rescores of one attempt can be told apart; a grammar
+  word is asked from memory through a phrase given with the word left out; a node that no
+  question reaches is reported with a mark; credit through a phrase comes only from an
+  answer about understanding it; `read` is tracked on a character or part only for a hint
+  of its own, so a squeezed form with its full character's hint tracks none; `changes` is
+  a replaced selection only; "the only way a node is marked as probably known" now reads
+  as credit through structure, which is what file 02 does; a failed part lowers the
+  wholes that contain it, and the spread of evidence is named as the one walk that does
+  not use the needs relation; a rescore records its content version; "nothing
+  unannounced" speaks of what the learner has met, not of what was introduced; a grammar
+  word's spelling follows a pattern that uses it; stroke order is introduced before a
+  character is asked for, and file 02 keeps the record.
