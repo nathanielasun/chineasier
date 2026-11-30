@@ -102,7 +102,7 @@ Named values in one table (section 4.14).
 
 | Command | Does |
 |---|---|
-| `build_begin(attempt_id, char)` | Chooses the palette and returns it: eight tiles with the strokes to draw each. Returns the arrangement diagrams in their fixed places. Does not return the answer. |
+| `build_begin(question_id, char)` | Chooses the palette and returns it: eight tiles with the strokes to draw each. Returns the arrangement diagrams in their fixed places. Does not return the answer. |
 | `build_score(response, char)` | Score, correctness and detail for a built answer. A pure function. |
 | `build_reveal(char)` | The character's true arrangement, slots and pieces, for showing after an answer and for introducing a character. |
 
@@ -121,10 +121,11 @@ layer is the same; only what the interface does with a touch differs.
 
 ### 3.3 What this module calls
 
-- The `graph` crate (file 01): `parts`, `pieces`, `slots`, `strokes`, `lookalikes`, `hint`,
+- The `graph` crate (file 01): `node`, `tier_nodes`, `full_form`, `squeezed_forms`,
+  `parts`, `pieces`, `slots`, `strokes`, `lookalikes`, `hint`,
   `sounds`, `close_sounds`, `pinyin`.
 - The learner model (file 02): `learner_confusables`, `learner_confidence`,
-  `learner_mark_spelled`.
+  `learner_mark_spelled`, `learner_preference_get`.
 
 ## 4. Internal design
 
@@ -200,7 +201,10 @@ Rules:
 - Every tile is a character, part or one-off piece the learner has met. An unfamiliar shape
   never appears.
 - Tiles are placed in an order that does not depend on which are right. The order is fixed
-  for the question by its attempt ID, so a second try sees the same palette.
+  by the question's ID, which all of its tries share, so a second try sees the same
+  palette.
+- A tile stays on the palette after it is used and can be used again. 朋 is 月 twice, and
+  several tier-1 characters repeat a piece in this way.
 - A wrong tile that would make a different real character is allowed and is among the best
   to include. 女 beside 也 makes 她 where 他 was asked; choosing it is a real mistake about
   which character this is.
@@ -255,8 +259,8 @@ already built stay in view above the pad.
 When the arrangement is wrong the slots cannot be compared one for one. The pieces are then
 compared as a set, so the result still says which pieces the learner knew.
 
-**Guess chance.** With ten arrangements on offer and eight tiles, a two-piece character can
-be guessed once in 560 tries. The chance is declared on each attempt from what was actually
+**Guess chance.** With ten arrangements on offer and eight tiles, each usable more than
+once, a two-piece character can be guessed once in 640 tries. The chance is declared on each attempt from what was actually
 shown. One correct build therefore proves the item under file 00 section 5.4.
 
 **Signals.**
@@ -265,7 +269,7 @@ shown. One correct build therefore proves the item under file 00 section 5.4.
 |---|---|
 | `first_action_ms` | From the start of the prompt to the first touch. |
 | `active_ms` | From the first touch to the last choice. |
-| `changes` | A piece placed over another in a filled slot, or the arrangement chosen again. |
+| `changes` | Does not apply. Slots fill in order and a piece can only be taken back with the remove key, so a change of mind shows as an undone piece. |
 | `undos` | Pieces removed with the remove key. |
 | `restarts` | Uses of clear after at least one choice. |
 | `pauses` | Gaps longer than `pause_ms` between choices. |
@@ -280,7 +284,8 @@ The unit of work is one slot.
 - It gives no indirect credit to the pieces. Recognising a piece on a tile is not a skill
   the program tracks.
 - A specific wrong tile is recorded as a mix-up between the piece given and the piece
-  expected, which feeds later palettes.
+  expected, which feeds later palettes. Nothing is recorded when either of the two is a
+  one-off piece: a one-off piece has no node, and no learner's record ever mentions one.
 
 The one controlled study of this kind of exercise found that it improved knowledge of
 components straight away, did not improve recognition of meaning, and tested neither
@@ -322,10 +327,17 @@ something that typing would help with: search, or a field of technical vocabular
 Turning it on is the learner's act.
 
 **A spelling follows the ear, word by word.** With the tool on, a word's spelling may be
-shown when the word's oral confidence is at least `spell_floor`. Oral confidence is file
-02's value for the oral family, taken over the oral skills the learner actually practises.
-For a grammar word, which has no listening or speaking skill of its own, it is the
-confidence of reading it aloud.
+shown when the word has high oral confidence. This module's test for that is its own, and
+is not the oral value the map shows:
+
+- the word's `listen` is firm, with confidence of at least `spell_floor`; and
+- its `speak`, if the learner has ever practised it, is firm at the same level.
+
+A learner who does not use the microphone is judged on listening alone. The map's oral
+value counts an unpractised skill as zero (file 02), which is right for a picture of what
+has been practised and would be wrong here: it would keep spelling from such a learner for
+ever. For a grammar word, which has no listening or speaking skill of its own, the test is
+applied to reading it aloud.
 
 - A word below the floor has no spelling anywhere in the program: not in a lesson, not in
   its detail view, not in the candidate bar.
@@ -342,8 +354,11 @@ evidence for `write` or `assemble`, and gives no credit to reading.
 eligible, plays it, and lets its spelling appear syllable by syllable under the pitch shape
 the learner already knows. The tone marks are those shapes drawn small.
 
-**A few new things at a time.** The things to learn are the spellings of the opening
-consonants, the spellings of the rest of a syllable, and the tone marks. `spell_next` orders
+**A few new things at a time.** The things to learn are spellings as pinyin writes them:
+the letters a syllable begins with, `y` and `w` included; the letters of its rest, so `iu`
+and not the fuller form file 01 keeps for comparing sounds; and the tone marks. Everything
+in this module works from the written syllable. File 01's normalised fields are never
+shown, never typed and never used to decide what has been learned. `spell_next` orders
 eligible words so that each brings as few new spellings as possible, a word with exactly one
 new spelling first, and no session introduces more than `spell_new_max`.
 
@@ -391,11 +406,21 @@ on, belongs to no family, does not appear in the map's views, and does not count
 unsettled.
 
 **The exercise.** A syllable is played, said alone. The learner types its letters and gives
-its tone by cycling the pitch shapes, then confirms. It is asked only about a sound the
-learner is firm on by ear and whose spellings have all been shown.
+its tone by cycling the pitch shapes, then confirms. It is asked only about a sound that
+meets all three of these:
 
-**Scoring** (`spell.syllable`). The typed syllable is correct when its opening consonant,
-its rest and its tone all match. `ü` may be typed as `v`. The result says which of the three
+- the learner is firm on it by ear;
+- it appears, exactly as written, in a word whose spelling has been shown;
+- its spellings have all been shown.
+
+The second condition matters for tone changes. 你好 is said with `ní` and written `nǐ`.
+Unless some spelled word is actually written with `ní`, the learner is never asked to spell
+it.
+
+**Scoring** (`spell.syllable`). The typed letters must be exactly the syllable as pinyin
+writes it, and the tone must match. `liou` for `liu` is wrong, and so is `jv` for `ju`. `ü`
+may be typed as `v` only where pinyin writes the dots, in `nü` and `lü`. The result says
+whether the beginning, the rest or the tone
 was wrong, and, when what was typed is itself a real syllable, records a mix-up between the
 two sounds, which is how a trap from 4.10 comes back as a contrast.
 
@@ -417,7 +442,7 @@ elsewhere.
 | Space | Takes the highlighted candidate. |
 | `1` to `9` | Take a candidate by its position. |
 | Arrow keys | Move the highlight. `[` and `]` turn the page. |
-| Tab | Cycles the tone of the current syllable through the pitch shapes, narrowing the candidates. Shift with Tab goes back. Option with Tab does the same, as on macOS. |
+| Tab | Cycles the tone of the current syllable through the pitch shapes, narrowing the candidates. Shift with Tab goes back. Option with Tab goes forward exactly as Tab does, which is the key macOS uses for this. |
 | Delete | Removes the last letter. |
 | Escape | Clears what has been typed. |
 
@@ -439,10 +464,15 @@ elsewhere.
   source shows it does not when the focused element is not editable. The typing field is
   therefore a focusable element that is not a text field, and draws what has been typed
   itself. Read in source; not run.
-- **Which key was pressed.** Letters are read as the character the key produces, so a
-  different keyboard layout types what its keys say. Where that value is missing, because
-  an input method has taken it, the key's physical position is used. Keys that mean an
-  action by position (Shift, `Z`, `/`) are read by position.
+- **Which key was pressed.** In a typing context every key is read as the character it
+  produces, "don't know" included: it is whichever key types `/` on the learner's layout.
+  Reading it by position would make the letter `z` give up the question on a Dvorak
+  keyboard. Only on the writing pad and the palette, where no letters are typed, are the
+  action keys read by position.
+- **When an input method takes the keys anyway.** Some input methods mark key presses as
+  theirs even on an element that is not editable. The typing field then does not guess
+  letters from key positions. It stops, and a notice asks the learner to switch to a Latin
+  input source.
 - **Handled keys are consumed**, so that the web view neither moves focus on Tab nor sounds
   the system's alert for an unused key.
 
@@ -499,12 +529,12 @@ elsewhere.
 |---|---|
 | A character's pieces are not all met | It is not asked by building. Handwriting is used. |
 | Fewer than eight met pieces exist to fill a palette | The palette is smaller, the guess chance is declared from its real size, and the item may need a second right answer to be proved. |
-| Two characters have the same pieces in the same arrangement | The prompt must tell them apart by meaning. Where the data gives two characters one decomposition wrongly, as it does for 我 and 找, file 01 corrects it. |
+| Two characters have the same pieces in the same arrangement | Cannot reach a lesson: file 01's build stops on it until a curation line settles which description is wrong, as for 我 and 找. Two characters that differ in one piece, such as 他 and 她, are told apart by the prompt's meaning. |
 | The trackpad cannot be read | Tiles are chosen with the mouse. |
 | The learner lifts on the wrong tile | They remove it with the remove key. It counts as an undone piece. |
 | The pinyin tool is off | No spelling appears anywhere, and search works by browsing. |
 | A word's oral confidence falls after its spelling was shown | The spelling stays available. |
-| The system's input method intercepts keys after all | The typing field falls back to reading keys by position, and a notice suggests switching the input source. |
+| The system's input method intercepts keys after all | The typing field stops and a notice asks the learner to switch to a Latin input source. It does not guess letters from key positions. |
 | A typed syllable is not a real syllable | It is wrong, the result says which part did not match, and no mix-up is recorded. |
 | A learner still reads the letters with English values | The mix-up record shows it as repeated confusions on the trap sounds. The teaching plan in 4.10 is then revisited. |
 
@@ -580,3 +610,16 @@ elsewhere.
 ## 10. Change log
 
 - First draft, after two research passes and two rounds of questions.
+- After a consistency audit of files 00 to 04:
+  - The palette is fixed by the question's ID, which tries share; the attempt's ID differs
+    for each try. Tiles can be reused, for characters that repeat a piece, and the guess
+    chance is recomputed. `changes` does not apply to building. No mix-up is recorded for a
+    one-off piece.
+  - The test for showing a spelling is stated as this module's own: listening firm, and
+    speaking too if it is practised. It no longer cites a family value that works
+    differently.
+  - Spelling works from the written syllable only. A sound that exists only through a tone
+    change is not asked. Illegal spellings are wrong.
+  - In a typing context every key is read by the character it produces. Option with Tab
+    goes forward. When an input method takes the keys, the field stops instead of guessing.
+  - Two characters with identical pieces cannot reach a lesson; the build stops first.
