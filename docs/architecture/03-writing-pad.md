@@ -273,7 +273,7 @@ neither a right-handed nor a left-handed writer has to reach across.
 | Remove the last stroke | `Z` | Delete |
 | Clear and start the character again | Shift + `Z` | Shift + Delete |
 | "Don't know" | `Q` | `/` |
-| Show or hide the key card | Tab | Tab |
+| Show or hide the key card | `` ` `` | `` ` `` |
 | Leave the pad | Escape | Escape |
 
 - **A tap of Shift** means Shift pressed and released with no other key in between, within
@@ -284,7 +284,8 @@ neither a right-handed nor a left-handed writer has to reach across.
 - The keyboard stays with the web view throughout; the capture layer takes touches and
   mouse events only.
 
-**The key card.** The pad itself shows no key labels. Tab opens a small card that maps each
+**The key card.** The pad itself shows no key labels. The `` ` `` key, at the top left,
+opens a small card that maps each
 key to its action: as symbols at first, and as the Mandarin word once the learner knows it
 (file 00 section 12). Opening the card counts as an interruption, so reading it is not timed
 against the learner. Its look is for file 07.
@@ -593,6 +594,7 @@ been tested on real traces.
 | One-finger writing rarely triggers a system gesture | Count interruptions over a week of use | Suggest turning the gestures off in System Settings |
 | Ink through a channel to a canvas keeps up with the finger | Measure in the same test | Live ink in the native layer |
 | A tap of Shift is reported cleanly to the web view | Same test | Detect keys in the native layer |
+| Keys handled by the pad do not sound the system alert, and are read by position on any keyboard layout | Same test, with a second layout active | Detect keys in the native layer |
 | Thresholds made for a visible canvas work for a finger that lands unseen | Score a labelled set of the learner's own traces | Refit the thresholds; all are settings |
 | The lift-merge values tell an accidental lift from two strokes | The same labelled set | Tune, or drop merging |
 | The order tie-break stops false order errors on parallel strokes (三) without hiding real ones | Synthetic and real traces of such characters | Tune; compare timing as a second signal |
@@ -613,8 +615,9 @@ been tested on real traces.
    axes are correct for a pad that is not square: a circle drawn on the trackpad is a circle
    after conversion to millimetres.
 4. **Keys.** A tap of either Shift marks done. Shift with Delete clears and does not mark
-   done. A long hold of Shift does nothing. `Z` and Delete both remove a stroke. Tab opens
-   the key card and records an interruption. Escape leaves and restores the cursor.
+   done. A long hold of Shift does nothing. `Z` and Delete both remove a stroke. The `` ` ``
+   key opens the key card and records an interruption. Escape leaves and restores the
+   cursor. No key pressed on the pad makes the system's alert sound.
 5. **Ink.** At fixed force, a slow stroke is wider than a fast one. At fixed speed, a strong
    stroke is wider than a weak one. With no force reported, width varies with speed alone.
    Changing force changes no score.
@@ -650,8 +653,9 @@ been tested on real traces.
 - **File 02**: a fluent pace per kind of device; no fluency observation from an interrupted
   answer; a rough but acceptable character counts as a mark; an answer wrong only in order,
   direction or count still shows the shape was recalled. Done in revision 3 of that file.
-- **File 04**: assembling a character from parts uses the same keys where they apply, and
-  the same rule that a character built inside a word counts as an answer of its own.
+- **File 04**, now written: building a character from parts reads the trackpad through this
+  module's capture layer and uses the same keys where the action is the same. A word is
+  built as one question for each character.
 - **File 07**: when each mode is used; how stroke order is shown at introduction; the look
   of the pad, the ink and the key card, including `brush_min` and `brush_max`; how the
   handwriting grade is shown without a number; the pass mark for each handwriting exercise.
@@ -661,3 +665,6 @@ been tested on real traces.
 ## 10. Change log
 
 - First draft, after two research passes and one round of eleven questions.
+- After file 04: the key card opens with the `` ` `` key, because Tab chooses a tone when
+  typing. Keys are read by position, and an untested assumption about the system alert
+  sound is recorded.
