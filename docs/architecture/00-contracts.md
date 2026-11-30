@@ -32,6 +32,7 @@ redefine anything below. Changes to this file are listed in the change log at th
 | Loop | A short lesson: a few related items introduced, then about eight questions. |
 | Item | One word or one pattern taught in a loop, together with whatever it brings: the characters, parts and sounds it needs that the learner has not met. |
 | Shape only | A character or part with no sound and no meaning to prompt it. Introduced inside the character that contains it and never asked on its own. |
+| One-off piece | A piece of a character that no other character of the tier shares and that is not a syllabus character itself. Not a node: it comes with its character, costs nothing and is tracked nowhere (file 01). |
 | Frontier | The unmet words and patterns closest to what the learner has met: those that would bring the fewest unfamiliar elements (file 02). |
 | Phrase | A short piece of Mandarin used as practice material. Not a node; it has no memory of its own. |
 | Content version | Identifier of one build of the content database and media. |
@@ -73,7 +74,7 @@ An ID is `kind:key`, UTF-8, normalised to NFC.
 |---|---|---|
 | `char` | The character itself (simplified form) | One codepoint. |
 | `comp` | The part itself if Unicode encodes it, otherwise a registry code such as `x0042` | Where one shape has a radical-block codepoint and an ordinary one, the ordinary one is used. |
-| `word` | `written:reading` | Reading is the dictionary (citation) reading: lowercase pinyin, tone digits 1 to 5 (5 is neutral), `v` for ü, no spaces. |
+| `word` | `written:reading` | Reading is the dictionary (citation) reading: lowercase pinyin, tone digits 1 to 5 (5 is neutral), no spaces. `v` stands for ü only where the dots are written (`nv3`, `lv4`); after `j`, `q`, `x`, `y` the letter is `u`. |
 | `sound` | One syllable in the same notation | `sound:nv3`, `sound:de5`. |
 | `concept` | Registry code such as `c000017` | Opaque. Links to outside identifiers live in the content database. |
 | `pattern` | Registry code such as `g0012` | Opaque. The syllabus number it came from lives in the content database. |
@@ -85,8 +86,9 @@ Rules:
   never renumbered. A removed node's ID is retired.
 - Registry codes are issued by registry files kept in git, so rebuilding content on another
   machine uses the same IDs.
-- Readings inside IDs are internal keys. They are never shown to the user before the pinyin
-  unit unlocks. A sound is presented by its audio and pitch shape, never by its spelling.
+- Readings inside IDs are internal keys. They are never shown unless the learner has turned
+  the pinyin tool on, and then only for a word they already know well by ear (file 04).
+  Until then a sound is presented by its audio and pitch shape, never by its spelling.
 - Tone changes that happen in connected speech are not part of an ID. `word:你好:ni3hao3`
   keeps both third tones in its ID even though the first is spoken as a second tone.
 
@@ -129,7 +131,8 @@ through file 01's `prerequisites` and `dependents`. It serves two purposes:
 
 ## 4. Skills
 
-Six skills, with these exact names everywhere (database, Rust, TypeScript, Python).
+Seven skills, with these exact names everywhere (database, Rust, TypeScript, Python). Six
+describe knowing Mandarin. The seventh, `spell`, is a tool skill for pinyin.
 
 | Skill | Given | The learner produces |
 |---|---|---|
@@ -139,6 +142,7 @@ Six skills, with these exact names everywhere (database, Rust, TypeScript, Pytho
 | `speak` | The meaning, or a sound to repeat | The sound (speaks) |
 | `write` | The meaning or the sound | The written form, by hand |
 | `assemble` | The meaning or the sound | The written form, from parts |
+| `spell` | A sound | Its pinyin spelling, typed with its tone |
 
 Which skills are tracked for which kind of node:
 
@@ -147,7 +151,7 @@ Which skills are tracked for which kind of node:
 | `word` | `listen`, `read`, `read_aloud`, `speak`, `write`. A grammar word: `read_aloud` and `write` only. |
 | `char` | `write`; `assemble` when it splits fully into parts; `read` when it carries a hint and has no one-character word |
 | `comp` | `write` when it can be written alone; `read` when it carries a hint |
-| `sound` | `listen` (telling it apart from close sounds), `speak` (producing it) |
+| `sound` | `listen` (telling it apart from close sounds), `speak` (producing it), and `spell` once the pinyin tool is on |
 | `pattern` | `listen`, `read` (understanding a phrase that uses it) |
 | `concept`, `domain` | None. Their confidence is rolled up from the nodes beneath them. |
 
@@ -170,6 +174,14 @@ meaning or a sound. A character or part with no one-character word and no hint h
 and is **shape only**. It is introduced inside the character that contains it and never asked
 on its own. Its `write` is still tracked, from what the learner does when they write the
 things that contain it (section 5.5).
+
+**The tool skill.** `spell` is kept apart from hearing so that a learner with a good ear who
+misspells a sound does not have their listening marked down. It is tracked on sounds only,
+exists only once the learner has turned the pinyin tool on, belongs to no family, never
+appears on the map, and does not count toward what is unsettled (file 04).
+
+**Built answers.** `assemble` is tracked on characters, and a built character is evidence
+for `assemble` alone. A word is built as one question for each of its characters.
 
 File 01 states which of these conditions hold for each node.
 
@@ -243,7 +255,7 @@ in the program may leave a learner credited with knowledge on a one-in-four chan
 ### 5.5 Direct and indirect evidence
 
 Direct evidence is an answer about the node itself. One case extends it: a character
-handwritten or assembled in full inside a word was produced from memory as itself, so it
+handwritten in full inside a word was produced from memory as itself, so it
 counts as a direct answer for that character as well as part of the answer for the word.
 
 Indirect evidence reaches a node from an answer about something else:
@@ -329,7 +341,7 @@ One row per try, written once and never changed.
 | `started_at` | integer | When the prompt was shown. UTC milliseconds since 1970. |
 | `answered_at` | integer | When the answer was submitted. |
 | `node_id` | text | The node being tested. |
-| `skill` | text | One of the six skills. |
+| `skill` | text | One of the skills of section 4. |
 | `exercise` | text | Exercise type, from the catalogue in file 07. |
 | `guess_chance` | real | The exercise's guess chance as presented (it depends on the number of choices shown). |
 | `prompt` | JSON | Exactly what was shown or played: clips, voices, images, choices offered, phrase ID. |
@@ -358,7 +370,7 @@ Three companion records:
   `signals`. What the scorer reported about nodes other than the target: each character when
   a word was handwritten, each part of a character, each syllable of a spoken word. `whole`
   is 1 when the learner produced that node in full as part of the answer, which is the case
-  for a character handwritten or assembled inside a word. Such a part carries its own
+  for a character handwritten inside a word. Such a part carries its own
   correctness and timing and counts as a direct answer for its node. Every other part has
   `whole` 0 and gives indirect evidence only (section 5.5).
 - **Rescores.** `attempt_id`, `scorer`, `scorer_version`, `score`, `correct`, `detail`,
@@ -538,6 +550,10 @@ These bind every screen (files 07 and 08).
   meaning the program says so with a "shape only" mark; it does not invent a story. The
   content review tools are not lessons: the picture review names each concept in English
   for the person curating, and shows no Mandarin beside it (file 01).
+- **Pinyin stays out of the way.** The program teaches sound by ear and never proposes
+  pinyin on its default path. It is a tool the learner turns on when they have a practical
+  use for it. Even then a word's spelling appears only once that word has high oral
+  confidence, and no sound is explained through an English one.
 - **Nothing gamified.** No timers, streaks, points or numeric grades are shown.
 - **Confidence is a colour.** One continuous scale from red to green that also runs from dark
   to light, so it stays readable with red-green colour-vision deficiency. After an answer
@@ -555,8 +571,8 @@ Every module file traces this example through its own design.
 ```
 char:好 ─built_from→ char:女   (first part)
         ─built_from→ char:子   (second part)
-char:你 ─built_from→ comp:亻   (first part)
-        ─built_from→ char:尔   (second part, a building block)
+char:你 ─built_from→ comp:亻   (first piece, a tracked part)
+        its second piece, 尔, is a one-off piece: no node
 comp:亻 ─form_of→ char:人
 
 word:好:hao3      ─spelled_with→ char:好           ─said_with→ sound:hao3
@@ -631,3 +647,8 @@ right, and `write` on each of their parts.
 - After file 03: the handwriting grade and the kinds of handwriting error stated; force is
   for ink only; the `interruptions` signal and the `practice` context added; a stroke in a
   trace names its character and when it was removed.
+- After file 04: the tool skill `spell` added, on sounds only; a built character is
+  evidence for `assemble` alone and a word is built one character per question, so only a
+  handwritten character inside a word is a direct answer of its own; one-off pieces defined;
+  the rule for showing a spelling restated, with a new interface principle; `v` for ü
+  limited to where the dots are written; 尔 in the shared example is a one-off piece.
