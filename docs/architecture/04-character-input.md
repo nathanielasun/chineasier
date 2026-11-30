@@ -420,8 +420,10 @@ on, belongs to no family, does not appear in the map's views, and does not count
 unsettled.
 
 **The exercise.** A syllable is played, said alone. The learner types its letters and gives
-its tone by cycling the pitch shapes, then confirms. It is asked only about a sound that
-meets all three of these:
+its tone by cycling the pitch shapes, then confirms. A neutral-tone syllable is never said
+alone: it is played in a frame, after a carrier syllable the learner has met (file 05),
+and the learner spells the second syllable, with the neutral tone as its tone. A sound is
+asked only when it meets all three of these:
 
 - the learner is firm on it by ear;
 - it appears, exactly as written, in a word whose spelling has been shown;
@@ -458,7 +460,7 @@ elsewhere.
 | Space | Takes the highlighted candidate. |
 | `1` to `9` | Take a candidate by its position. |
 | Arrow keys | Move the highlight. `[` and `]` turn the page. |
-| Tab | Cycles the tone of the current syllable through the pitch shapes, narrowing the candidates. Shift with Tab goes back. Option with Tab goes forward exactly as Tab does, which is the key macOS uses for this. |
+| Tab | Cycles the tone of the current syllable through the pitch shapes, narrowing the candidates. The cycle has five places: the four shapes, and none, which is the neutral tone and is written with no mark. Shift with Tab goes back. Option with Tab goes forward exactly as Tab does, which is the key macOS uses for this. |
 | Delete | Removes the last letter. |
 | Escape | Clears what has been typed. |
 
@@ -666,3 +668,5 @@ elsewhere.
   - A one-off piece counts as met when its character was taught or proved by handwriting,
     not when it was only read. `dependents` added to the graph calls, for the patterns
     that use a grammar word.
+- After file 05: a neutral-tone sound is spelled from a frame, since it is never played
+  alone. The tone cycle has a fifth place, no mark, for the neutral tone.
