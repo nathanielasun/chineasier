@@ -116,7 +116,7 @@ reads these files and `build` never writes them.
 | `curation/formation.tsv` | `char`, `formation`, `roles`, `basis`, `verified_by` | Verified formation type and the role of each part. |
 | `curation/senses.tsv` | `word`, `concept`, `rank`, `basis`, `verified_by` | Which concepts each word means, in order. |
 | `curation/phrases.tsv` | `phrase`, `decision`, `basis`, `verified_by` | Phrases accepted or rejected, and why. |
-| `curation/pictures.tsv` | `concept`, `decision`, `source`, `source_ref`, `rank` | `approve`, `reject`, `unpicturable`, or `refer` for a concept English cannot name well enough to judge (source columns empty for the last two). |
+| `curation/pictures.tsv` | `concept`, `decision`, `source`, `source_ref`, `rank` | `approve`; `reject`; `unpicturable`, allowed only for a concept whose word a pattern uses (section 4.6); or `refer` for a concept English cannot name well enough to judge. Source columns are empty for the last two. |
 | `curation/hierarchy_stop.tsv` | `anchor` | Over-general ancestors to leave out of the hierarchy. |
 | `curation/generated/` | image files plus `index.tsv` (`file`, `model`, `model_version`, `prompt`, `seed`, `settings`) | Generated images, kept because they cannot be fetched again. |
 | `config.toml` | | Named parameters, such as `near_k`, `near_floor` and `lookalike_max`. |
@@ -225,6 +225,7 @@ handwriting analysis.
 | `written` | text | Simplified form. |
 | `reading` | text | Dictionary reading with spaces: `ni3 hao3`. |
 | `spoken_reading` | text | Reading as actually said, after tone changes (section 4.8). Equal to `reading` when none applies. |
+| `spoken_alt` | JSON | Other correct sayings, where a run of third tones can be grouped more than one way. Usually empty. |
 | `bound` | integer | 1 if not normally said on its own. 0 for every syllabus word, since the syllabus lists it as a word; for a word added through `words.tsv`, that line's `bound` value. |
 | `hsk_level` | integer or null | |
 | `zipf` | real or null | Frequency on the Zipf scale, from `wordfreq`. |
@@ -249,7 +250,7 @@ last three are the syllabus's own Mandarin headings and statement of the pattern
 |---|---|---|
 | `phrase_id` | text, key | `phrase:` plus a registry code. |
 | `text` | text | The phrase, simplified. |
-| `reading`, `spoken_reading` | text | As for words. |
+| `reading`, `spoken_reading`, `spoken_alt` | text, text, JSON | As for words. |
 | `pattern_id` | text or null | The pattern it was written to show. |
 | `hsk_level` | integer or null | |
 | `source_ref` | text | The source's own identifier for it. |
@@ -275,6 +276,7 @@ once, with the smaller ID in `a`.
 | `ord` | integer or null | Part order for `built_from`, position for `spelled_with`, sense rank for `means`. |
 | `path` | text or null | `built_from` only. Position in the structure tree: `0`, `1`, `1.0`. |
 | `role` | text or null | `built_from`: `meaning`, `sound`, `picture`, `shape`, `unknown`. `means`: `sense` or `hint`. |
+| `hint` | text or null | `built_from` only. The concept this piece hints at in this character, where that differs from the piece's own hint (月 as flesh in 脑). |
 | `sound_match` | text or null | For a `sound` part: `exact`, `syllable`, `rhyme`, `initial`, `none` (section 4.3). |
 | `cited_as` | text or null | `said_with` only. The dictionary syllable, where a tone change makes the sound actually said differ from it. |
 | `weight` | real or null | `near` only: closeness from 0 to 1. |
@@ -321,7 +323,7 @@ Run with `uv run pipeline <command>` from `pipeline/`.
 | `fetch` | Downloads anything in the lock file not yet archived; verifies checksums. |
 | `resolve strokes` / `resolve senses` / `resolve formation` / `resolve hints` / `resolve phrases` | Automatic. Accepts what independent sources agree on, writes those rows to the curation files with `verified_by = auto`, and adds any registry codes they need. |
 | `review strokes` | Shows the two candidate stroke orders for a character side by side, animated, for comparison with the official table. Saves which is right. |
-| `review pictures` | The learner's page. Shows the candidate pictures for one concept under its English name, with no Mandarin. Saves which are approved, rejected or referred. |
+| `review pictures` | The learner's page. Shows the candidate pictures for one concept under its English name, with no Mandarin. Saves which are approved, rejected or referred. Offers "no picture will do" only for a concept whose word a pattern uses. |
 | `review senses` / `review formation` / `review hints` / `review phrases` | For a Mandarin speaker only. Shows what the resolvers could not settle. |
 | `flags FILE` | Reads the marks a learner made in lessons on pictures or clips that seemed wrong (exported by file 02) and puts those items back on the review pages. |
 | `registry sync` | Adds codes for concepts the current inputs need and the registry lacks (hierarchy ancestors), in a fixed order. |
@@ -347,7 +349,9 @@ defines.
 | `hint(id)` | The concept a character or part suggests: its own hint; failing that, the first meaning of its one-character word if one is built; for a reduced part, the hint of the character it is a form of. Nothing, for a shape-only piece. |
 | `spelling(word)` / `words_using(char)` | Characters of a word; words written with a character. |
 | `meanings(word)` / `words_for(concept)` | Concepts in sense order; words that express a concept. |
-| `near(concept, k)` / `kinds(concept)` | Closest concepts with weights; broader concepts. |
+| `near(concept, k)` / `kinds(concept)` / `narrower(concept)` | Closest concepts with weights; broader concepts; narrower concepts, all the way down. |
+| `domains_of(concept)` / `concepts_in(domain)` | The domains a concept belongs to; the concepts of a domain, its sub-domains included. |
+| `full_form(part)` / `squeezed_forms(char)` | The character a squeezed form stands for, whether or not that character is in the tier; the squeezed forms of a character. |
 | `prerequisites(id)` | Every node this one needs (file 00 section 3), directly or through other nodes, ordered as below. |
 | `dependents(id)` | Every node that needs this one, directly or through other nodes. |
 | `strokes(id)` | Reference strokes in order. |
@@ -360,7 +364,7 @@ defines.
 | `phrases_for(node)` | Ready phrases that contain a word or show a pattern. |
 | `phrase(id)` | A phrase with its words in order. |
 | `contrasts(word)` | Phrase pairs that differ only by that word. |
-| `tier_nodes(n)` | All nodes in a tier. |
+| `tiers()` / `tier_nodes(n)` | The tiers present in the build; all nodes in a tier. |
 
 **One relation for every walk.** `prerequisites` and `dependents` follow exactly the five
 edges that file 00 section 3 names as what a node needs: `built_from`, `spelled_with`,
@@ -472,7 +476,9 @@ the stroke source describes as overlaid or does not describe at all.
 
 **Splitting a syllabus character.** Walk the tree from the top. For each branch:
 
-1. A branch of one stroke is never a piece. Its stroke stays loose.
+1. A branch of one stroke is never a piece. Neither is a branch the stroke source could not
+   name, which it writes as `？`. Their strokes stay loose, and a `？` in one character is
+   never treated as the same thing as a `？` in another.
 2. A branch that is a nested cluster is opened, and these rules apply to its branches.
 3. A branch whose strokes in this character do not number the same as the piece it names
    is not that piece: the strokes have been fused or cut short. They stay loose unless a
@@ -511,9 +517,12 @@ frequency list. Otherwise it gets a `comp` node.
 - The full character of a part is accepted automatically where two fields of Unihan agree:
   its semantic-variant field, and its radical index read through the radical table. Other
   cases need a line in `components.tsv`.
-- One shape can stand for two different things: 阝 on the left and on the right of a
-  character, and 月 as moon and as flesh. Where the part is its host character's indexing
-  radical, the host's radical index tells them apart; otherwise a curation line does.
+- One shape can stand for two different things: 阝 on the left of a character and on the
+  right, and 月 as moon and as flesh. It is still one node, because it is one shape to
+  recognise and to write. What differs is the meaning it hints at in each character, and
+  that is recorded on the `built_from` edge as `edge.hint`. Where the piece is its host
+  character's indexing radical, the host's radical index says which meaning applies;
+  otherwise a curation line does.
 
 **Splitting a building block.** A building block is split only into nodes that already exist.
 If every piece of it (ignoring one-stroke pieces) is already in the build, the edges are
@@ -540,7 +549,10 @@ divided.
 **Part IDs.** Some parts have two codepoints for the same shape: one in the radical blocks
 (U+2E80 to U+2FDF) and one among the ordinary ideographs. The ordinary one is the ID, using
 the Unicode mapping between them. This does not merge a reduced form with its full
-character: 亻 and 人 are different shapes and stay different nodes, joined by `form_of`.
+character: 亻 and 人 are different shapes and stay different nodes, joined by `form_of`. It
+does mean that two radical-block codepoints with one shape are one node: both kinds of 阝
+are `comp:阝`, and 月 as flesh is `char:月`. No two nodes ever look alike, so no palette can
+show two identical tiles.
 
 **Traditional forms.** Stored in `char.traditional` as data. No node and no `variant_of`
 edge is built for them until a later tier chooses to teach traditional forms.
@@ -637,11 +649,20 @@ selection alone: only the reading the syllabus lists.
    word's primary meaning only when at least two of these independent sources agree:
    - the wordnet lists the word under the concept;
    - a pictogram for the concept carries the word as its Chinese keyword;
-   - the dictionary's first gloss matches one of the concept's English names.
+   - one of the dictionary's glosses equals one of the concept's English names, after
+     surname, variant and classifier notes are set aside and a leading "to" is dropped.
+     The first gloss alone is too narrow a test: it is often a surname or a variant note.
 
    Anything less leaves the word with a `concept` gap until a Mandarin speaker decides on
-   the `review senses` page. A word that a pattern `uses`, or that the dictionary marks as a
-   particle, gets a local concept marked unpicturable instead.
+   the `review senses` page.
+
+   **Grammar words.** A particle (吗, 的, 了) gets a local concept marked unpicturable
+   instead, and is a grammar word: its meaning is its use, and patterns teach it. A word
+   counts as a particle when the dictionary describes it as one and the syllabus, where it
+   gives a part of speech, does not disagree. Being named by a pattern does not make a word
+   a grammar word. The syllabus's grammar points name many ordinary words (是, 有, 想, 去),
+   and those keep their meanings and their pictures. Section 4.6 gives the one other way a
+   word becomes a grammar word.
 4. **Codes are issued only when a decision is saved**, by a resolver or a review page as it
    writes `senses.tsv`. `build` issues none and stops if a decision refers to a concept
    without an active code.
@@ -702,8 +723,17 @@ A picture that passes review and still seems wrong in a lesson can be marked the
 Approved files are copied into media under their hash. Vector files stay vector; others are
 converted to WebP with the longer side at most 1024 pixels.
 
-An unpicturable concept is not a failed picture search. Its words are grammar words, and
-their meaning is carried by patterns and contrasts (4.9).
+**When no picture will do.** An unpicturable concept is not a failed picture search. Two
+cases are kept apart:
+
+- **A word that a pattern uses**, such as 不 or 很, can be handed to its patterns. The
+  learner marks its concept `unpicturable` in review. The word then becomes a grammar word:
+  taught form first, and understood through the pattern (4.9).
+- **A word that no pattern uses** cannot be marked that way, because nothing would then
+  carry its meaning. It keeps a `picture` gap until a picture is found: one generated on
+  request from the review page, or one a Mandarin speaker supplies. Abstract words such as
+  知道 and 意思 are in this group. The pictogram set, made for people who communicate
+  through symbols, covers many of them by convention.
 
 ### 4.7 Ready
 
@@ -735,8 +765,14 @@ Loose strokes are not a gap.
 - A character waits on each of its parts.
 - A word waits on each of its characters, each of its sounds, and its primary concept if
   that concept is picturable.
-- A phrase waits on each of its words. A pattern waits on nothing but having a ready phrase,
-  so a grammar word and the pattern that teaches it never wait on each other.
+- A reduced part waits on the character it is a form of, where a `form_of` edge exists.
+- A phrase waits on each of its words.
+- A pattern waits on each word it uses, and on having a ready phrase.
+
+These are the same five links that `prerequisites` follows, so nothing that is ready can
+need something that is not. A grammar word does not wait on a pattern being ready, only on
+a pattern using it, so a grammar word and the pattern that teaches it still cannot wait on
+each other.
 
 A part's hint concept never blocks anything.
 
@@ -757,8 +793,8 @@ the skills in file 00 apply to it:
 | `write` on a part | `comp.writable = 1`. Always for characters. |
 | `assemble` on a character | `fully_parted = 1` and it has at least two slots, counting tracked parts and one-off pieces together. |
 | `read` on a character or part | It has its own hint and no one-character word is built for it. |
-| `listen`, `read` and `speak` on a word | Its primary concept is picturable. A grammar word has `read_aloud` and `write` only. |
-| Being asked on its own | A character or part with a one-character word or a hint. Any other is shape only. |
+| `listen`, `read` and `speak` on a word | Its primary concept is picturable. A grammar word has `read_aloud`, and `write` under the usual rule: on the word if it has several characters, on its character if it has one. |
+| Being asked on its own | A character or part with a one-character word or a hint of its own. A squeezed form whose full character is in the tier shares that character's meaning, so nothing can prompt it apart from the full character; it is asked only inside a character. Any other piece is shape only. |
 
 ### 4.8 Sounds and tone changes
 
@@ -772,16 +808,22 @@ The function applies, in this order:
 
 1. The dictionary's own neutral tones, which are already part of `reading`.
 2. A third tone directly before another third tone is said as a second tone. In a run of
-   three or more, the rule is applied inside each word first and then between words, from
-   the left.
+   three or more the last but one always changes. Whether the earlier ones change depends
+   on how the phrase is grouped, and more than one saying is correct. `spoken_reading`
+   holds the saying that results from applying the rule inside each word first and then
+   between words; `spoken_alt` lists the other correct sayings.
 3. 不 before a fourth tone is said with a second tone. 一 before a fourth tone is said with
    a second tone and before any other tone with a fourth; it keeps its first tone when it
-   ends a word or is read out as a number.
+   ends a word or is read out as a number. A following syllable in the neutral tone counts
+   by the tone its character has on its own: 个 is a fourth tone underneath, so 一 in 一个
+   takes a second tone.
 4. Lines in `curation/tone_changes.tsv`, which replace the result for a named word or
    phrase.
 
 **Cross-check.** The rule for 一 cannot be applied by pattern alone (in 一月 it is read out
-as a number). So the result is compared with an independent tone-change tool. Where the two
+as a number). So the result is compared with an independent tone-change tool. The tool's
+answer counts as agreeing when it equals `spoken_reading` or any entry of `spoken_alt`.
+Where the two
 agree, the result stands. Where they differ, the word or phrase gets a `tones` gap until a
 line in `tone_changes.tsv` settles it. This is the same rule as for meanings: accepted
 automatically only where independent sources agree.
@@ -806,7 +848,15 @@ Each sound needs a clip of the syllable said alone (file 05).
   forms (`ye` to `ie`, `wo` to `uo`, `yue` to `ve`). `u` after `j`, `q` or `x` is `v`. The
   vowel of `zhi chi shi ri zi ci si` is kept apart from the `i` of `ji qi xi`. The shortened
   spellings `iu`, `ui` and `un` are written out in full. The complete table of rewrites is
-  in the file.
+  in the file. These normalised fields exist for comparing sounds. They are never used for
+  spelling: file 04 works from the letters of the sound's key, which is the syllable as
+  pinyin writes it.
+- **The `r` ending.** Words such as 这儿, 哪儿 and 一点儿 end in a syllable with `r` curled
+  onto it. The dictionary writes that `r` as if it were a syllable of its own (`na3 r5`).
+  It is not one. The `link` stage joins it to the syllable before: 哪儿 is written with two
+  characters and said with one sound, `sound:nar3`. `phonology.toml` lists the rests of
+  syllable that take the ending. The word's ID keeps the dictionary's reading. 儿 as a
+  full syllable, as in 儿子, is unaffected.
 - A reading that does not split under these rules stops the build.
 
 **Close sounds** are computed from the three fields and two lists in the same file. Nothing
@@ -841,8 +891,14 @@ syllabus's statement of the pattern names.
 `resolve phrases` accepts it when:
 
 1. it can be split, end to end, into built words, by longest match from the left;
-2. every other way of splitting it into built words gives the same words; and
+2. no other way of splitting it into built words puts a word across one of those
+   boundaries; and
 3. an independent word-segmentation tool splits it the same way.
+
+Dividing a longer word into shorter built words is not a different reading. 你好吗 is 你好
+and 吗, even though 你 and 好 are words too, and it is accepted. What condition 2 refuses is
+a phrase that reads as `AB` then `C` and equally as `A` then `BC`. The words recorded for a
+phrase are those of the longest match.
 
 A candidate that fails is recorded as rejected with the reason. Research measured 386
 example lines for these levels, of which 333 can be covered by the 500 words; conditions 2
@@ -900,7 +956,8 @@ phrase's words, leaving a marked gap where a grammar word stands.
   and that edge records `ni3` as its dictionary syllable. `sound:ni3` is built as well,
   because 你 on its own is a syllabus word said with it.
 - **Pattern and phrase.** The grammar point for questions with 吗 becomes a pattern that
-  `uses` `word:吗:ma5`. Its example 你好吗 splits one way only, into 你好 and 吗, and is
+  `uses` `word:吗:ma5`. Its example 你好吗 splits by longest match into 你好 and 吗. The only
+  other split, 你 then 好 then 吗, divides 你好 without crossing a boundary, so the phrase is
   accepted. With 你好 it forms a contrast on 吗.
 - **Pictures.** The concept "good" finds a pictogram through its WordNet identifier. The
   learner sees it under the concept's English name, with no Mandarin beside it, judges that
@@ -950,7 +1007,7 @@ the project is scaffolded; neither changes this design.
 | A decision refers to a concept with no active code | `build` stops and names it. |
 | A concept has no acceptable picture | `picture` gap on the concept; its words are blocked. |
 | Sources do not agree on a word's meaning | `concept` gap. The word waits for a Mandarin speaker. |
-| An example phrase can be split in more than one way | Rejected, with the reason recorded. |
+| An example phrase can be split in two ways whose word boundaries cross | Rejected, with the reason recorded. A split that only divides a longer word is not a conflict. |
 | A grammar word is used by no pattern | `pattern` gap on the word. |
 | A picture shows something other than its concept | The learner rejects it in review, where the concept is named in English. One that slips through can be marked in a lesson and comes back to review. |
 | A concept has no good English name to judge a picture by | Marked `refer`. `picture` gap until a Mandarin speaker decides. |
@@ -1070,8 +1127,9 @@ the project is scaffolded; neither changes this design.
       `tones` gap or a line in `tone_changes.tsv`.
     - A `split` line for an overlaid character is applied. Every `lookalike` pair is two
       built characters; 他 and 她 are a pair.
-    - Every accepted phrase consists only of built words and has exactly one way of being
-      split into them. 你好吗 is accepted and linked to its pattern.
+    - Every accepted phrase consists only of built words, and no alternative split of it
+      crosses a boundary of its longest-match split. 你好吗 is accepted, as 你好 and 吗, and
+      linked to its pattern.
     - Every `contrast` pair differs by exactly one word.
     - The `review pictures` page names each concept in English and contains no Mandarin.
     - Every ready pattern has at least one ready phrase. Thin patterns are listed in the
@@ -1201,3 +1259,21 @@ the project is scaffolded; neither changes this design.
 - Spellings are held back at the UI boundary under file 04's rule. The list of misleading
   spellings joins `phonology.toml`.
 - The shared example: 尔 is a one-off piece of 你, not a node.
+
+**Revision 8**, after a consistency audit of files 00 to 04.
+
+- Phrase condition 2 refuses only splits whose boundaries cross. As first written it
+  refused 你好吗, because 你 and 好 are also words.
+- A word named by a pattern is no longer made a grammar word. Particles are, and so is a
+  word a pattern uses whose concept the learner marks unpicturable. A word no pattern uses
+  cannot be marked that way and keeps a `picture` gap.
+- Sense matching uses any of the dictionary's glosses, cleaned, not the first alone.
+- Readiness is inherited along all five links, `form_of` and `uses` included.
+- One node per shape: both kinds of 阝, and 月 as flesh, are single nodes, with the
+  differing meaning on the edge (`edge.hint`).
+- `？` in a structure description is never a piece.
+- The `r` ending joins the syllable before it. `spoken_alt` holds other correct sayings of
+  a run of third tones, and 一 and 不 look through a neutral tone to the tone beneath.
+- A squeezed form whose full character is in the tier is not asked on its own.
+- Calls added: `narrower`, `domains_of`, `concepts_in`, `full_form`, `squeezed_forms`,
+  `tiers`.
