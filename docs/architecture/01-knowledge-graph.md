@@ -65,11 +65,17 @@ Decisions taken for this module:
 | `cldr` | Unicode CLDR Chinese annotations | Finding emoji by Chinese keyword (no rows of its own) | Unicode License V3 |
 | `wikidata`, `commons` | Wikidata, Wikimedia Commons | Identifiers and photo links; photos | CC0; per file |
 | `generated` | Local image model | Pictures made on this machine | Own work; model, prompt and seed recorded |
+| `audio-cmn` | The `audio-cmn` collection of recorded syllables | Clips of single sounds (file 05) | CC BY-SA |
+| `shtooka` | Shtooka Mandarin word collections | Clips of words in further voices (file 05) | CC BY-SA 3.0 US; CC BY 2.0 FR |
+| `voice-models` | Weights of the speech models chosen in file 05 | Generated clips | Each model's own; recorded per voice |
 | `curated` | Hand decisions in this repo | Corrections and choices | See 2.3 |
 
 Used only to cross-check, contributing no rows: CHISE IDS (structure, GPL v2 or later), and
 the cnchar stroke-order dictionary (stroke count, basic stroke type and number of turns;
-MIT, but its provenance is undocumented, which is why it only checks).
+MIT, but its provenance is undocumented, which is why it only checks). The speech
+recognisers and the aligner that check clips (file 05) are of this kind too: their models
+are pinned in the lock file, with licences confirmed at fetch, and nothing of theirs is
+built into content.
 
 Not used: Make Me a Hanzi's own readings (some are toneless), Wikidata's Chinese labels as
 vocabulary, Jun Da's character list, cjk-decomp, ConceptNet, OpenHowNet.
@@ -117,6 +123,8 @@ reads these files and `build` never writes them.
 | `curation/senses.tsv` | `word`, `concept`, `rank`, `basis`, `verified_by` | Which concepts each word means, in order. |
 | `curation/phrases.tsv` | `phrase`, `decision`, `basis`, `verified_by` | Phrases accepted or rejected, and why. |
 | `curation/pictures.tsv` | `concept`, `decision`, `source`, `source_ref`, `rank` | `approve`; `reject`; `unpicturable`, allowed only for a concept whose word a pattern uses (section 4.6); or `refer` for a concept English cannot name well enough to judge. Source columns are empty for the last two. |
+| `curation/clips.tsv` | `clip_id`, `decision`, `basis`, `verified_by` | The learner's verdict on whether a clip is clean, and a Mandarin speaker's on whether it is right. Defined in file 05. |
+| `voices.toml` | | The voices, human and generated, with their sources and licences. Defined in file 05. |
 | `curation/hierarchy_stop.tsv` | `anchor` | Over-general ancestors to leave out of the hierarchy. |
 | `curation/generated/` | image files plus `index.tsv` (`file`, `model`, `model_version`, `prompt`, `seed`, `settings`) | Generated images, kept because they cannot be fetched again. |
 | `config.toml` | | Named parameters, such as `near_k`, `near_floor` and `lookalike_max`. |
@@ -300,7 +308,10 @@ smaller ID in `from_id`.
 | `rank` | integer | 0 is the first choice. |
 | `source_ref` | text | The source's own identifier for the item. |
 | `licence`, `attribution` | text | Shown on a credits screen. |
-| `detail` | JSON or null | For a generated image: model, model version, prompt, seed, settings. For a photo: author and source page. |
+| `detail` | JSON or null | For a generated image: model, model version, prompt, seed, settings. For a photo: author and source page. For a clip: its pace, its frame if it is one, the syllables it says, where each falls, its pitch curve, and who approved it (file 05). |
+
+**`voice`**: one row for each voice that has clips in the build. Its columns are defined in
+file 05, whose `clips` hook writes it.
 
 **`layout`**: `node_id`, `x`, `y`. Reserved for file 08.
 
@@ -333,7 +344,9 @@ Run with `uv run pipeline <command>` from `pipeline/`.
 
 Other modules add stages through named hooks: `clips` (file 05), `layout` (file 08),
 `domains` (file 09). A hook reads the staging data and writes rows to tables this file
-defines.
+defines or lists. File 05 also adds commands of its own under `clips`, and a `review
+clips` page. Its hook only copies in clips that were made, checked and approved
+beforehand, so a build never runs a speech model.
 
 ### 3.2 Rust `graph` crate (used by the other crates)
 
@@ -355,7 +368,9 @@ defines.
 | `prerequisites(id)` | Every node this one needs (file 00 section 3), directly or through other nodes, ordered as below. |
 | `dependents(id)` | Every node that needs this one, directly or through other nodes. |
 | `strokes(id)` | Reference strokes in order. |
-| `assets(id, role)` | Approved media in rank order. |
+| `assets(id, role)` | Approved media in rank order. For clips, each with its voice and the fields of its `detail`. |
+| `voices()` | The voices in the build, with what each supplies and covers (file 05). |
+| `frames(sound)` | For a neutral-tone sound: its frames in the order of their carriers' tones, each with its carrier's sound ID and its clips (file 05). Empty for any other sound. |
 | `gaps(id)` | Why a node or phrase is not ready. |
 | `sounds(word)` / `words_said_with(sound)` | Sounds of a word in order, as actually said, each with its dictionary syllable where a tone change applies; words said with a sound. |
 | `close_sounds(sound)` | Sounds one step away: the same syllable with another tone; the same rest of syllable and tone with an easily confused opening consonant; or the same opening consonant and tone with an easily confused ending. Computed, not stored. |
@@ -393,7 +408,10 @@ no-English rule is enforced at this boundary, not left to each screen.
 The same boundary keeps spellings back. No reading, and no result of `pinyin`, is sent to
 the UI for a word unless file 04's rule allows it: the learner has turned the pinyin tool
 on, and the word's spelling has been shown or may now be shown. A phrase's readings, which
-`phrase` returns for the speech scorer, are never sent to the UI at all.
+`phrase` returns for the speech scorer, are never sent to the UI at all. Nor are the
+syllables a clip says, which `assets` returns in a clip's `detail`: they are a spelling
+too. `graph_get_assets` sends asset IDs and what the UI needs to show or play them, and
+never a file path.
 
 ## 4. Internal design
 
@@ -424,10 +442,12 @@ the same media, and replacing a single clip or picture changes it. The database 
 bytes are not compared.
 
 **Same inputs, same build.** `build.json` also records an **inputs hash** over the lock
-file, the registries, the curation files, `config.toml`, `phonology.toml` and the pipeline's
-version. The stages this file owns are deterministic. A hook whose output cannot be
-reproduced exactly, such as speech generation, keeps what it made and reuses it on the next
-build, as generated pictures are kept. The same inputs hash then gives the same version.
+file, the registries, the curation files, `config.toml`, `phonology.toml`, `voices.toml`,
+the index of the clip store and the pipeline's version. The stages this file owns are
+deterministic. Speech cannot be generated the same way twice, so it is not generated in a
+build at all: file 05 makes clips beforehand and keeps them in a store, and the build
+copies in the approved ones, as generated pictures are kept. The same inputs hash then
+gives the same version.
 
 ### 4.2 Choosing tier 1
 
@@ -780,12 +800,12 @@ the same rule through their own `ready` column and their own rows in `gap`.
 | `char` | `parts` | Two sources disagree about its structure and no curation line settles it. |
 | `word` | `concept` | No meaning has been accepted, by agreement of sources or by a Mandarin speaker. |
 | `word` | `pattern` | Its meaning is unpicturable and no pattern uses it. Understanding a grammar word is tracked on a pattern, so it needs one. |
-| `word` | `clip` | It has no approved clip. |
+| `word` | `clip` | It has no approved clip at the careful pace, the one an introduction uses (file 05). A one-syllable word said in the neutral tone needs no clip of its own: it is voiced through its sound's frames, and waits on that sound like any word. |
 | `word` | `tones` | The tone-change rules and their cross-check disagree on how it is said, and no curation line settles it (section 4.8). |
-| `sound` | `clip` | It has no approved clip of the syllable said alone. |
+| `sound` | `clip` | It has no approved clip of the syllable said alone. For a neutral-tone syllable, which is never said alone: it has no approved frame (file 05). |
 | `concept` | `picture` | It is picturable and has no approved picture. |
 | `pattern` | `phrases` | It has no ready phrase. |
-| phrase | `clip` | It has no approved clip. |
+| phrase | `clip` | It has no approved clip at the careful pace. |
 | phrase | `tones` | As for a word. |
 
 Loose strokes are not a gap.
@@ -812,7 +832,8 @@ A part's hint concept never blocks anything.
 is written as a row, the gap list alone explains everything that is not ready.
 
 **At run time.** When the graph opens it checks that each asset file exists. A node or
-phrase that has lost its only picture or only clip gets the matching gap in memory.
+phrase that has lost its only picture, or the last clip an introduction could use, gets
+the matching gap in memory.
 Inheritance is then applied again in memory, and each pattern's ready phrases are counted
 again, so a pattern can lose readiness for the run. `node(id).ready`, `gaps(id)`,
 `phrases_for` and `phrase` all report that result. The stored flags are not rewritten.
@@ -868,7 +889,9 @@ said with. In 你好 two third tones meet, so the word's first `said_with` edge 
 said with it, as 你 on its own is. A change that arises only between the words of a phrase
 is recorded in the phrase's `spoken_reading` and creates no node.
 
-Each sound needs a clip of the syllable said alone (file 05).
+Each sound needs a clip of the syllable said alone. A neutral-tone syllable is the
+exception: it is never said alone, and needs a frame instead, a two-syllable clip that
+carries it after another syllable (file 05).
 
 **Splitting a syllable.** `pipeline/phonology.toml`, kept in git, holds the rules:
 
@@ -1051,7 +1074,7 @@ the project is scaffolded; neither changes this design.
 | A pattern has no example that survives the splitting conditions | `phrases` gap until a Mandarin speaker supplies one. |
 | Two different media files share the first 16 hex digits of their hash | `build` stops. |
 | The app finds no `content.db`, or one with an unknown schema version | A full-screen message says content must be rebuilt and gives the command. No lesson starts. |
-| A media file named in `asset` is missing | The node or phrase gets a gap for this run, and so does whatever waits on it, including a pattern left with no ready phrase. The miss is logged. |
+| A media file named in `asset` is missing | The miss is logged. If it was the owner's only picture, or the last clip an introduction could use, the node or phrase gets a gap for this run, and so does whatever waits on it, including a pattern left with no ready phrase. |
 | The tone-change rules and the cross-check disagree | `tones` gap on the word or phrase until a line in `tone_changes.tsv` settles it. |
 | A curation line forces a split and names strokes the character does not have | `build` stops and names the line. |
 | The needs relation contains a cycle | `build` stops and prints the cycle. |
@@ -1160,8 +1183,9 @@ the project is scaffolded; neither changes this design.
     - `pinyin` writes 哪儿 as one syllable, `nǎr`, and 你好 with two third tones.
     - `phrase` returns `spoken_reading` and `spoken_alt` with the phrase's words.
     - The relation has no cycle.
-    - Removing a phrase's clip file makes `phrases_for` stop returning it and lowers its
-      pattern's count of ready phrases for that run.
+    - Removing a phrase's last careful clip file makes `phrases_for` stop returning it and
+      lowers its pattern's count of ready phrases for that run. Removing its natural clip
+      alone does neither.
 11. **Sounds, patterns and phrases.**
     - Every syllable of every built word, as actually said, has a `sound` node and a
       `said_with` edge. 你好 points at `sound:ni2` and `sound:hao3`, and the first edge
@@ -1200,8 +1224,8 @@ the project is scaffolded; neither changes this design.
   This program weights handwriting earlier than that; `hsk_write` is stored for reference,
   and files 02 and 07 decide the actual order.
 - Before any distribution, the licence mix in section 2 needs a proper review.
-- File 05 keeps the clips it generates and reuses them on a rebuild, so the content version
-  changes only when a clip really changes.
+- File 05, now written, keeps the clips it makes in a store outside the build and reuses
+  them on a rebuild, so the content version changes only when a clip really changes.
 - File 06 decides which other sayings of a tone change a scorer accepts, and revises the
   lists of easily confused consonants and endings.
 
@@ -1350,3 +1374,19 @@ Further corrections in the same revision, from an independent read of those fixe
 - `comp.full_form` can hold two characters, for a shape that stands for two.
 - Lookalike pairs may be parts. The sentence on inherited gaps no longer calls a word's
   wait on its picture one of the five links.
+
+**Revision 10**, after file 05.
+
+- A word or phrase needs a clip at the careful pace, the one an introduction uses. A
+  neutral-tone sound needs a frame, not a clip said alone. A one-syllable word said in the
+  neutral tone needs no clip of its own.
+- The `voice` table and the clip fields of `asset.detail` are listed; file 05 defines
+  them. Calls `voices` and `frames` added.
+- Sources added for recorded syllables, recorded words and the speech models. The models
+  that only check clips are named among the cross-checks. `clips.tsv` and `voices.toml`
+  listed.
+- A build never generates speech. Clips are made beforehand and kept in a store whose
+  index is part of the inputs hash.
+- The syllables a clip says are kept back at the UI boundary like any spelling, and no
+  file path is sent to the UI. Losing a media file at run time raises a gap only when it
+  was the last one an introduction could use.
