@@ -91,6 +91,7 @@ Event kinds:
 | `params_adopted` | A fitted parameter set came into force. |
 | `preference_changed` | A setting changed. |
 | `flagged` | The learner marked a picture or clip as seeming wrong (section 4.13). |
+| `spelled` | A word's pinyin spelling was shown for the first time (file 04). |
 
 ### 2.2 Derived state
 
@@ -137,7 +138,8 @@ A **scope** is a tier (`tier:1`) or a domain.
 | `learner_clear_destination(node)` / `learner_destinations()` | Drops one destination; lists those active. |
 | `learner_restart(nodes, skills)` / `learner_cancel_restart(event)` | Starts over on part of the graph; takes a restart back. |
 | `learner_flag(node, asset)` | Records that a picture or clip seemed wrong. Changes nothing else. |
-| `learner_confidence(node)` | Whether the node is met, and per skill: status, memory, fluency, confidence, whether it is firm, and the adjective step. |
+| `learner_mark_spelled(words)` | Records that these words' spellings have been shown. |
+| `learner_confidence(node)` | Whether the node is met, whether its spelling has been shown, and per skill: status, memory, fluency, confidence, whether it is firm, and the adjective step. |
 | `learner_confidence_map(view, nodes)` | One value per node for a view: `reading`, `writing`, `oral` or `combined`, with a mark on shape-only pieces. |
 | `learner_rollup(target)` | The share met and the average confidence of what is met, for one target (4.8). |
 | `learner_frontier(max_cost)` | The unmet words and patterns closest to what the learner has met, each with its cost, for the map. |
@@ -189,9 +191,10 @@ the same loop, and that later question's first try is new evidence.
 **One question can give several direct results.** The first is about the node the question
 names. Others come from attempt parts marked `whole` in file 00 section 6: a node the
 learner produced in full as part of the answer. The case that matters is a character
-handwritten or assembled inside a word. Each such character gets its own first try for that
-skill, judged by its own score and timed by its own strokes. Without this, a character that
-only ever appears inside longer words could never become known for writing.
+handwritten inside a word. Each such character gets its own first try for `write`, judged by
+its own score and timed by its own strokes. Without this, a character that only ever appears
+inside longer words could never become known for writing. Building from parts needs no such
+rule: a word is built as one question for each of its characters (file 04).
 
 Parts not marked `whole` (a part inside a character, a syllable inside a spoken word) give
 indirect evidence only (4.7).
@@ -312,7 +315,8 @@ Status, stored per node and skill:
 | Restart | → `none` |
 
 A node is **unsettled** when it is a word, character, sound or pattern with at least one
-practised skill that is not firm.
+practised skill that is not firm. The tool skill `spell` (file 04) is left out of this
+count: struggling with pinyin never shrinks a lesson.
 
 Each skill is separate. Reading a word well says nothing about writing it.
 
@@ -456,6 +460,7 @@ has no confidence.
 **Per node and family** (the map's view modes): the average over the family's skills that
 are tracked for the node, counting a skill not yet practised as zero once the node is met.
 `combined` is the average of the three families. An unmet node is reported as not yet met.
+`spell` belongs to no family and enters none of these values.
 
 **Shape-only pieces** have no skill that is ever asked directly (file 00 section 4). What is
 known about one is its indirect credit for `write`. The value is returned with a mark, and
@@ -489,7 +494,8 @@ Every loop has an allowance of unfamiliar elements in three kinds.
 - **Cost of an item**: the unmet nodes it brings (4.10), counted by kind. A node the program
   expects is known already, and will check before teaching (4.11), costs half. An item can
   cost nothing in a kind: a shape-only piece brings no sound and no meaning, and a grammar
-  word brings no meaning.
+  word brings no meaning. A one-off piece (file 01) costs nothing at all. It is not a node;
+  it is part of what its character looks like, and the character's own cost covers it.
 - **Recall** for a kind is a smoothed share (`recall_smoothing`) of correct first tries,
   outside the introducing loop, on the `recall_items` nodes of that family most recently
   taught.
@@ -517,8 +523,9 @@ is high it is a floor-sized loop, and `learner_unsettled` says why.
 items.
 
 **What an item brings** is every node it needs (file 00 section 3) that is unmet, plus its
-concept if that is unmet. For 你 that is the character, its parts 亻 and 尔, the sound, and
-the meaning.
+concept if that is unmet. For 你 that is the character, its part 亻, the character 人 that
+亻 is a form of, the sound, and the meaning. Its other piece, 尔, is a one-off piece: no
+other tier-1 character has it, so it is not a node. It simply comes with 你.
 
 **Candidates** are ready words and patterns in the open tiers that are unmet, or that are
 met but still need something unmet. The second case is the learner who knows a word by ear
@@ -555,6 +562,7 @@ What each kind of node gets inside an item:
 |---|---|
 | A character with a one-character word or a hint | Its shape, stroke order, and the meaning it carries. Written and practised. |
 | A shape-only character or part | Shown, highlighted inside the character that contains it, traced once in stroke order, marked "shape only". Never asked on its own. It costs one shape and nothing else. |
+| A one-off piece | Not brought as a node. It is shown as part of its character, in stroke order, and nothing more is made of it. |
 | A reduced part (亻) | Shown as a form of its full character (人), which must be met first or come earlier in the same loop. |
 | A sound | Heard and repeated. |
 | A grammar word | Its shape and sound, with a mark that its meaning comes with a pattern. Its `read_aloud` and its character's `write` are practised. |
@@ -648,6 +656,8 @@ The review stream, in order:
 3. **Speed**: proved items with low fluency.
 4. **Ahead**: cold checks of words at or below an edge, then of `inferred` items.
 
+Due `spell` items join section 1 only while the pinyin tool is on.
+
 Skills are interleaved, and a node is not repeated within `repeat_gap` questions. When fewer
 nodes are available than that allows, the gap shrinks to fit. The stream reports the moment
 it passes from section 1 into the rest, so the interface can show that nothing is owed. It
@@ -666,6 +676,9 @@ the cause. At most one per failure, so it reads as a natural next question.
 | A word, `listen` or `speak`, with one weak syllable | That sound, against its closest neighbour by tone or consonant. |
 | A recognition question answered with a specific wrong item | The right and wrong items side by side. |
 | A phrase question | The pattern in a simpler phrase, or the one word that was new. |
+| A built character with a wrong piece | The piece given beside the piece expected. |
+| A built character with the right part in the wrong form | The full character narrowing into its squeezed form. |
+| A misspelled sound, where what was typed is another real sound | The two sounds heard and spelled side by side. |
 
 A specific wrong answer also adds to the `mixup` table. Follow-up attempts are ordinary
 attempts with the context `diagnosis`.
@@ -820,10 +833,9 @@ hint "child".
   would not have been correct, and the follow-up would show the order and ask for 好 again.
 - **Next session.** A clean, quick 好 makes `char:好`, `write` known, gives a fluency
   observation near the learner's fluent pace, and the item's colour moves toward green.
-- **你 and its shape-only part.** When 你 is taught it brings 亻, 尔 and `sound:ni3`. 亻 is
-  shown as a form of 人, which is met already or comes first. 尔 is traced once inside 你
-  and marked "shape only". It is never asked alone; part scores from writing 你 are all the
-  program learns about it.
+- **你 and its pieces.** When 你 is taught it brings 亻 and `sound:ni3`. 亻 is shown as a
+  form of 人, which is met already or comes first. Its other piece, 尔, is a one-off piece:
+  it is shown as part of 你 and costs nothing. It has no node, no state and no questions.
 - **A character inside a word.** Hearing 你好 and writing both characters is one question
   about `word:你好:ni3hao3`, `write`, and also a direct first try for `char:你`, `write` and
   for `char:好`, `write`, each judged and timed by its own strokes. The word brings
@@ -936,8 +948,9 @@ Exact function names in these crates are confirmed when the project is scaffolde
     loop contains a node that is neither met nor being introduced in it. A shape-only piece
     costs one shape and nothing else. 人 gains unlock value from characters built on 亻. The
     route to 你好 includes `sound:ni2`.
-12. **Loops.** A building-block loop has at most five items, each a word. 尔 arrives inside
-    你 and is never the target of a question. 吗 is taught with no meaning cost. No phrase is
+12. **Loops.** A building-block loop has at most five items, each a word. 尔, a one-off
+    piece of 你, costs nothing and has no state. A shape-only part arrives inside its
+    character and is never the target of a question. 吗 is taught with no meaning cost. No phrase is
     offered that contains an unmet character, or a word that is not firm for reading other
     than its one new thing. A learner who answers a loop quickly and cleanly can be offered
     a phrase using its words in the same session.
@@ -1030,3 +1043,13 @@ Exact function names in these crates are confirmed when the project is scaffolde
 - A handwritten character that passes with a low grade counts one mark (`neat_mark`).
 - A handwritten answer wrong only in order, direction or count still credits reading.
 - Attempts with the context `practice` are stored and never interpreted.
+
+**Revision 4**, small changes after file 04.
+
+- A one-off piece is not a node and costs nothing. 尔 in the worked example is one.
+- A built word is one question for each character, so only a handwritten character inside a
+  word is a direct answer of its own. A built character gives no credit to anything else.
+- The tool skill `spell` is left out of the unsettled count and of every family value, and
+  its due items appear in review only while the pinyin tool is on.
+- The `spelled` event and `learner_mark_spelled` added. Follow-ups added for building and
+  spelling errors.
