@@ -19,7 +19,7 @@ Decisions taken for this module, after two research passes and two rounds of que
 | Squeezed forms | The slot takes the form written there. 水 where 氵 belongs is wrong, recorded as "right part, wrong form", with its own correction. |
 | One-off pieces | A piece that appears in only one tier-1 character is not tracked and costs nothing. It comes with its character and serves as a tile for it. |
 | What pinyin is for | A tool: finding a word, answering exactly which sound was heard, and later typing phrases. Typing never counts toward handwriting or building. |
-| When pinyin appears | Not until it is needed in practice. The program does not propose it on the default path. Once the learner turns it on, a word's spelling is shown only after that word has high oral confidence. |
+| When pinyin appears | Not until it is needed in practice. The program does not propose it on the default path. Once the learner turns it on, a word's spelling is shown only after that word has high oral confidence, or, for a grammar word, after a pattern that uses it does. |
 | Tones | Given by shape, not by digit: Tab cycles the pitch shapes. Tone digits are not typed anywhere. |
 | The candidate bar | Behaves like a real input method, so the habit transfers: letters, Space for the highlighted candidate, number keys by position. |
 | How spelling is taught | By ear, through words the learner already knows well. Misleading spellings are taught as contrasts between Mandarin sounds. Sounds are not explained through English. To be revisited if this misleads. |
@@ -66,7 +66,7 @@ A built character is not a capture. It is the attempt's `response`:
 |---|---|
 | `arrangement` | The arrangement as finally chosen, written as a structure with slot paths when it is nested. |
 | `slots` | What was placed in each slot at the end. |
-| `steps` | Every choice, removal and change in order, with its time since the first touch. This is where changes of mind are read from. |
+| `steps` | Every choice and removal in order, with its time since the first touch. This is where undone pieces and restarts are counted from. |
 | `palette` | The eight tiles offered, in the order shown. |
 | `arrangements_shown` | How many arrangement diagrams were on offer, for the guess chance. |
 
@@ -121,9 +121,10 @@ layer is the same; only what the interface does with a touch differs.
 
 ### 3.3 What this module calls
 
-- The `graph` crate (file 01): `node`, `tier_nodes`, `full_form`, `squeezed_forms`,
-  `parts`, `pieces`, `slots`, `strokes`, `lookalikes`, `hint`,
-  `sounds`, `close_sounds`, `pinyin`.
+- The `graph` crate (file 01): `node`, `tiers`, `tier_nodes`, `full_form`,
+  `squeezed_forms`, `parts`, `pieces`, `slots`, `strokes`, `lookalikes`, `hint`,
+  `sounds`, `close_sounds`, `pinyin`, and `dependents`, for the patterns that use a
+  grammar word (4.9).
 - The learner model (file 02): `learner_confusables`, `learner_confidence`,
   `learner_mark_spelled`, `learner_preference_get`.
 
@@ -143,8 +144,10 @@ It is not built when:
 
 A character is *asked* as a building question only when every one of its pieces has been
 met. A tracked part is met as file 02 defines. A one-off piece is met once its character has
-been taught. So an untaught character with a one-off piece is never checked cold by
-building; it is checked by handwriting.
+been taught, or proved by handwriting, which is something `learner_confidence` reports
+(file 02): it says how a node was met. A character the learner has only read does not
+qualify, since reading it shows nothing about its pieces. So such a character, when it has
+a one-off piece, is never checked cold by building; it is checked by handwriting.
 
 ### 4.2 Choosing the arrangement
 
@@ -284,8 +287,9 @@ The unit of work is one slot.
 - It gives no indirect credit to the pieces. Recognising a piece on a tile is not a skill
   the program tracks.
 - A specific wrong tile is recorded as a mix-up between the piece given and the piece
-  expected, which feeds later palettes. Nothing is recorded when either of the two is a
-  one-off piece: a one-off piece has no node, and no learner's record ever mentions one.
+  expected, which feeds later palettes. No mix-up is recorded when either of the two is a
+  one-off piece: a one-off piece has no node, no state is kept for one, and the mix-up
+  record never names one. The answer itself still names the tile that was placed.
 
 The one controlled study of this kind of exercise found that it improved knowledge of
 components straight away, did not improve recognition of meaning, and tested neither
@@ -336,8 +340,16 @@ is not the oral value the map shows:
 A learner who does not use the microphone is judged on listening alone. The map's oral
 value counts an unpractised skill as zero (file 02), which is right for a picture of what
 has been practised and would be wrong here: it would keep spelling from such a learner for
-ever. For a grammar word, which has no listening or speaking skill of its own, the test is
-applied to reading it aloud.
+ever.
+
+A grammar word has no listening or speaking skill of its own. Its ear is judged through
+the patterns that use it, where its understanding is tracked (file 00 section 4):
+
+- the `listen` of a pattern that uses it is firm, with confidence of at least
+  `spell_floor`; and
+- its own `read_aloud`, if the learner has ever practised it, is firm at the same level.
+
+So a learner without the microphone reaches a grammar word's spelling too.
 
 - A word below the floor has no spelling anywhere in the program: not in a lesson, not in
   its detail view, not in the candidate bar.
@@ -358,7 +370,9 @@ the learner already knows. The tone marks are those shapes drawn small.
 the letters a syllable begins with, `y` and `w` included; the letters of its rest, so `iu`
 and not the fuller form file 01 keeps for comparing sounds; and the tone marks. Everything
 in this module works from the written syllable. File 01's normalised fields are never
-shown, never typed and never used to decide what has been learned. `spell_next` orders
+shown, never typed and never used to decide what has been learned. A syllable with the `r`
+ending is one written syllable, `nǎr`, which is how file 01's `pinyin` gives it; the `r`
+is one more spelling to learn. `spell_next` orders
 eligible words so that each brings as few new spellings as possible, a word with exactly one
 new spelling first, and no session introduces more than `spell_new_max`.
 
@@ -419,7 +433,9 @@ it.
 
 **Scoring** (`spell.syllable`). The typed letters must be exactly the syllable as pinyin
 writes it, and the tone must match. `liou` for `liu` is wrong, and so is `jv` for `ju`. `ü`
-may be typed as `v` only where pinyin writes the dots, in `nü` and `lü`. The result says
+may be typed as `v` only where pinyin writes the dots, in `nü` and `lü`. A syllable with
+the `r` ending is typed as it is written, `nar`. Typing `naer` is a habit of the candidate
+bar (4.12) and is wrong here, where the question is how the syllable is written. The result says
 whether the beginning, the rest or the tone
 was wrong, and, when what was typed is itself a real syllable, records a mix-up between the
 two sounds, which is how a trap from 4.10 comes back as a contrast.
@@ -452,6 +468,10 @@ elsewhere.
 - Candidates are the words whose spelling has been shown and whose written pinyin begins
   with what has been typed, syllable by syllable. Commonest first. A word the learner has
   not been shown the spelling of does not appear.
+- A syllable with the `r` ending matches in two ways: as it is written (`nar` for 哪儿),
+  and with the `r` typed out as a syllable of its own (`naer`). Input methods take the
+  second, since 儿 on its own is typed `er`, and many take the first as well. The bar
+  takes both.
 - First-letter abbreviations are not supported.
 
 ### 4.13 Keys in a typing context
@@ -507,7 +527,8 @@ elsewhere.
 - **Pinyin.** Months in, the learner opens search and turns the tool on. 你好 has oral
   confidence of 0.9, so its spelling may be shown: `nǐ hǎo`, under the two pitch shapes.
   Because it is said with a second tone first, the short lesson on written tones runs. 吗,
-  met last week and still unsteady by ear, has no spelling anywhere yet.
+  met last week, has no spelling anywhere yet: the pattern that uses it is not yet firm by
+  ear.
 - **Spelling a sound.** A clip of `hǎo` said alone plays. The learner types `h`, `a`, `o`,
   presses Tab three times to reach the dipping shape, and confirms. `sound:hao3`, `spell`
   is proved. Their `listen` for it is untouched either way.
@@ -559,8 +580,9 @@ elsewhere.
    question. An arrangement unused by the content is blank. A three-stack described either
    way scores as right.
 2. **Palette.** Every tile is a met piece. The right pieces are always present. A palette
-   for 好 after a recorded mix-up of 了 for 子 contains 了. The same attempt ID gives the
-   same palette and order. Where both forms of a part are met, the other form appears.
+   for 好 after a recorded mix-up of 了 for 子 contains 了. The same question ID gives the
+   same palette and order on every try. Where both forms of a part are met, the other form
+   appears.
 3. **Choosing.** A touch lights a tile, sliding moves the light, lifting chooses. A second
    finger chooses nothing. The cursor is hidden throughout and returns on Escape.
 4. **Slots.** They fill in writing order. A nested character is completed by dividing a
@@ -569,13 +591,16 @@ elsewhere.
    wrong arrangement each give their own error. 水 for 氵 is `form`, not `part`. With a
    wrong arrangement the pieces are still compared.
 6. **Evidence.** A correct build changes `assemble` for the character and nothing else. A
-   two-character word produces two attempts. A specific wrong tile adds a mix-up.
+   two-character word produces two attempts. A specific wrong tile adds a mix-up, unless
+   either piece is a one-off piece.
 7. **One-off pieces.** 你 is built with 亻 and its one-off piece. That piece has no node, no
    state and no cost. A character with a one-off piece is not offered for building before
-   it has been taught.
+   it has been taught or proved by handwriting. One the learner has only read is not
+   offered.
 8. **Spelling gate.** With the tool off, no command returns a spelling. With it on,
    `spell_show` refuses a word under the floor and serves one above it. A word once shown
-   stays available after its confidence falls.
+   stays available after its confidence falls. A grammar word is served to a learner who
+   has never used the microphone, once a pattern that uses it is firm by ear.
 9. **Spelling lessons.** `spell_next` never brings more than `spell_new_max` new spellings.
    A contrast runs only between sounds firm by ear and already spelled. The lesson on
    written tones runs the first time a word with a tone change is spelled.
@@ -584,9 +609,12 @@ elsewhere.
     `spell` never appears in a family view or in the count of unsettled nodes.
 11. **Candidate bar.** `nih` offers 你好 once its spelling has been shown and not before.
     Space takes the highlighted candidate; `2` takes the second. Tab narrows by tone. A
-    digit is never read as a tone.
-12. **Keys.** With a Chinese input source active, letters still arrive. Tab does not move
-    focus. No alert sounds.
+    digit is never read as a tone. `nar` and `naer` both offer 哪儿. In the `spell`
+    exercise `nar` with the third tone is right for `sound:nar3`, and `naer` is wrong.
+12. **Keys.** With a Chinese input source active, either the letters arrive as typed or the
+    field stops with its notice. It never guesses letters from key positions. On a
+    Dvorak layout the key that types `/` gives "don't know" and the letter `z` types
+    itself. Tab does not move focus. No alert sounds.
 
 ## 9. Carried forward
 
@@ -623,3 +651,18 @@ elsewhere.
   - In a typing context every key is read by the character it produces. Option with Tab
     goes forward. When an input method takes the keys, the field stops instead of guessing.
   - Two characters with identical pieces cannot reach a lesson; the build stops first.
+- After the follow-up check on that audit (points C1, C7 and C8) and an independent read of
+  the fixes:
+  - Acceptance check 2 names the question ID, and check 12 allows the field to stop with
+    its notice. `steps` no longer claims to record changes of mind, which do not apply.
+  - A syllable with the `r` ending is one written syllable. The candidate bar takes `nar`
+    and `naer` for 哪儿; the `spell` exercise takes the written form only.
+  - `tiers` added to the graph calls.
+  - A grammar word's spelling follows the `listen` of a pattern that uses it. As written
+    before it followed reading aloud alone, which a learner without the microphone never
+    practises.
+  - "No record mentions a one-off piece" was too strong: a built answer names the tile
+    placed. What holds is that no state and no mix-up is kept for one.
+  - A one-off piece counts as met when its character was taught or proved by handwriting,
+    not when it was only read. `dependents` added to the graph calls, for the patterns
+    that use a grammar word.
