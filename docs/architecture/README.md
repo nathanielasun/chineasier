@@ -17,12 +17,13 @@ planning pass that produces an architecture file in this folder.
 | Network | Fully local. No hosted services at any stage, including content preparation. |
 | Writing | Trackpad handwriting is a primary skill, on a cursor-free pad that maps the trackpad 1:1. One character at a time; either Shift marks it done. |
 | Handwriting judged | Stroke order, direction and count strictly; the shape of each stroke firmly; placement loosely; size and position not at all. A grade says how close the character is to an acceptable read. Force shapes the ink and is never scored. |
-| Typing | Build characters from known components first. Pinyin arrives later as a speed tool. |
+| Typing | Build characters from their pieces first, choosing tiles with the trackpad. Building counts only as building, never as handwriting. |
+| Pinyin | Kept out of the way until it is needed in practice. The program never proposes it on its default path. Once the learner turns it on, a word's spelling appears only when that word has high oral confidence. Tones are chosen by shape, not typed as digits. |
 | English | Never for everyday vocabulary. Shown for technical terms. |
 | Recording | Every stroke trace and voice recording is kept, so scoring can be re-run as it improves. |
 | Learners | Each learner is a profile: one self-contained folder of state. Starting over creates a new profile and keeps the old one. |
 | Intended use | Personal, with options kept open: every data row and picture records its source and licence. |
-| First slice | Current HSK levels 1 and 2 (500 words, 371 characters) plus the simpler characters and parts they are built from. |
+| First slice | Current HSK levels 1 and 2 (500 words, 372 characters) plus the parts that at least two of those characters share. A piece only one character uses is not tracked. |
 | Pictures | ARASAAC pictograms first; gaps filled by emoji-style drawings, photos or locally generated images. All reviewed. |
 | Writing as evidence | Stroke and writing analysis feeds confidence, at the level of the character, each part, and each stroke. |
 | Known and confident | Getting it right shows you know it; getting it right fast and cleanly shows confidence. Both are tracked, inferred passively, never self-rated. |
@@ -43,7 +44,7 @@ planning pass that produces an architecture file in this folder.
 - Built data stays out of git. Several source datasets carry share-alike or non-commercial
   licences that do not fit the repo's MIT licence, so the pipeline rebuilds them locally.
 - Pinyin exists inside the data from day one (dictionary keys, tone lookup) but is hidden in
-  the interface until the pinyin unit unlocks.
+  the interface until the learner turns the pinyin tool on, and then word by word.
 
 ## Architecture
 
@@ -112,7 +113,7 @@ Template for every module file:
 
 ### Shared contracts
 
-Node IDs, edge names, the six skills, the rules of evidence, the attempt record, capture
+Node IDs, edge names, the skills, the rules of evidence, the attempt record, capture
 formats, the interface principles, storage
 layout and process boundaries are defined in [00-contracts.md](00-contracts.md) and nowhere
 else. Module files refer to it rather than restating it.
@@ -127,8 +128,9 @@ else. Module files refer to it rather than restating it.
   (words), the 2025 HSK syllabus (tier membership), Chinese Open Wordnet (concepts and
   hierarchy), word vectors (closeness of meaning). Wikidata supplies identifiers and photo
   links only.
-- **Tier 1:** the 500 words and 371 characters of HSK levels 1 and 2, plus the characters
-  and parts those characters are built from, one level down.
+- **Tier 1:** the 500 words and 372 characters of HSK levels 1 and 2, plus the parts that at
+  least two of those characters share, one level down. Measured: 138 tracked parts, and 108
+  one-off pieces that are not tracked.
 - **Images:** ARASAAC pictograms first, then emoji-style drawings, photos, and locally
   generated images, with a review step for every image.
 - **Grammar words** get their meaning from patterns and from contrasts between two phrases
@@ -208,11 +210,20 @@ File 03 must settle:
 - The keyboard controls, including how the user leaves the pad.
 
 ### 4. Component assembly, then pinyin
-- User picks a layout (left-right, top-bottom, enclosing) and fills each slot from a palette
-  of known components plus distractors. Driven directly by built-from edges.
-- New complex characters are introduced as combinations of concepts already learned.
-- Pinyin unit unlocks later: an in-app candidate bar backed by the graph, taught by attaching
-  spellings to sounds the user already knows.
+Designed in full in [04-character-input.md](04-character-input.md). In outline:
+
+- **Building.** The learner chooses an arrangement from a fixed set of diagrams, then fills
+  its slots in writing order from a palette of eight tiles: the right pieces and wrong ones
+  chosen to test real confusions. Tiles are chosen with the trackpad: touch, slide, lift.
+  268 of tier 1's 372 characters can be built.
+- A built character is evidence for the building skill alone. A squeezed form in place of
+  its full character, or the reverse, is its own milder error.
+- **Pinyin** is a tool, off until the learner wants it. A word's spelling is shown only
+  once the word has high oral confidence. Spelling is taught by ear through known words,
+  with contrasts between Mandarin sounds for the spellings that mislead, and no comparison
+  with English.
+- An in-app candidate bar behaves like a real input method. Tones are chosen by cycling
+  pitch shapes. Spelling a sound is tracked as its own tool skill, apart from hearing it.
 
 File 04 must settle:
 - The set of layout shapes offered to the user.
@@ -341,25 +352,25 @@ Each architecture file names its fallback in case its test fails.
 ## Build order
 
 0. Scaffold: Tauri 2 + SvelteKit, Rust workspace, two uv Python packages.
-1. Graph and pipeline, for tier 1 (500 words, 371 characters, and their building blocks).
+1. Graph and pipeline, for tier 1 (500 words, 372 characters, and their shared parts).
 2. Learner model and attempt log.
 3. Lesson engine: building-block loops first, then phrase loops.
 4. Writing pad.
 5. Knowledge map.
 6. Reference audio quality pass and tone scoring.
-7. Component assembly.
+7. Building characters from pieces.
 8. Technical vocabulary.
-9. Pinyin unit.
+9. The pinyin tool.
 
 ## Status
 
 | File | State |
 |---|---|
-| [00-contracts.md](00-contracts.md) | Accepted for now; small additions after file 03 |
-| [01-knowledge-graph.md](01-knowledge-graph.md) | Revision 5 accepted for now; revision 6 (stroke-data check) awaiting review |
-| [02-learner-model.md](02-learner-model.md) | Revision 2 accepted for now; revision 3 (small changes after file 03) awaiting review |
-| [03-writing-pad.md](03-writing-pad.md) | Drafted, awaiting review |
-| 04-character-input.md | Not started |
+| [00-contracts.md](00-contracts.md) | Accepted for now; additions after file 04 awaiting review |
+| [01-knowledge-graph.md](01-knowledge-graph.md) | Revision 6 accepted for now; revision 7 (corrected splitting rule, one-off pieces) awaiting review |
+| [02-learner-model.md](02-learner-model.md) | Revision 3 accepted for now; revision 4 (small changes after file 04) awaiting review |
+| [03-writing-pad.md](03-writing-pad.md) | Accepted for now; key card key changed after file 04 |
+| [04-character-input.md](04-character-input.md) | Drafted, awaiting review |
 | 05-reference-audio.md | Not started |
 | 06-pronunciation-scoring.md | Not started |
 | 07-lesson-engine.md | Not started |
