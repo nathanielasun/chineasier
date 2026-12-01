@@ -321,7 +321,7 @@ is submitted.
 | `restarts` | Times the whole answer was cleared and begun again. |
 | `replays` | Times the prompt audio or animation was played again. Each replay counts once, whichever recording it played (file 05). |
 | `interruptions` | Times the answer was suspended and resumed: the pad lost focus, or a help card was opened. Count and total length. The timing of an interrupted answer is not used. |
-| `retakes` | Times a spoken answer was recorded again because the recording could not be judged: too quiet, too noisy, cut off (file 06). A retake uses up no try. |
+| `retakes` | Times a spoken answer was recorded again because the recording could not be judged: too quiet, too noisy, cut off (file 06). A retake uses up no try, and file 02 counts no mark for it. |
 | `device` | What the answer was given with, when it was given by hand: `trackpad`, `mouse`, or `keys` for an answer typed or chosen from the keyboard. Null for a spoken answer. Handwriting and building are slower with a mouse, so file 02 keeps a pace for each of the two; it reads the signal for those skills only. A simulated attempt states it like any other. |
 
 Each exercise type states which signals it produces (file 07).
@@ -369,7 +369,12 @@ outline (exact fields in file 06):
 **Three verdicts.** A spoken answer is right, wrong, or one the scorer could not tell. It
 is wrong only when the scorer is confident. An answer it could not tell is stored with no
 score and is evidence of nothing; its recording is kept and may be scored again later. A
-syllable that could not be judged gives no attempt part.
+syllable that could not be judged gives no attempt part, and an answer the scorer could
+not tell gives none at all.
+
+**A recording is not an answer until it can be heard.** One that is too quiet, too noisy
+or cut off is recorded again, and uses up no try. If it still cannot be judged, the
+attempt is stored unscored.
 
 **One bar.** A tone is right when a listener would hear the tone intended, and its height
 in the learner's voice is part of that. The bar does not move with the learner's progress.
@@ -393,7 +398,7 @@ One row per try, written once and never changed.
 | `skill` | text | One of the skills of section 4. |
 | `exercise` | text | Exercise type, from the catalogue in file 07. |
 | `guess_chance` | real | The exercise's guess chance as presented (it depends on the number of choices shown). |
-| `prompt` | JSON | Exactly what was shown or played: images, choices offered, phrase ID, and every clip played, in order, each by its asset ID, its voice and its pace, with the time it started. The voice and the pace are written out because a later build may no longer hold the clip (file 05). When the node is a character standing for a one-character word, the word that was asked for. |
+| `prompt` | JSON | Exactly what was shown or played: images, choices offered, phrase ID, and every clip played, in order, each by its asset ID, its voice and its pace, with the time it started. The voice and the pace are written out because a later build may no longer hold the clip (file 05). For a spoken answer whose question played no clip, also the clip the answer is to be compared with, as `reference` (file 06). When the node is a character standing for a one-character word, the word that was asked for. |
 | `response` | JSON or null | The answer when it is not a capture: option chosen, parts placed, or "don't know". |
 | `capture_kind` | text or null | `strokes`, `audio`, or null. |
 | `capture_path` | text or null | Path of the capture file, relative to the captures folder. |
@@ -437,7 +442,8 @@ Four companion records:
   be told apart.
 - **Calibrations.** `calibration_id`, `measured_at`, the input device, the middle of the
   learner's voice and the ends of their pitch scale, and what those rest on (fields in file
-  06). A new row each time the scale is set again; never edited.
+  06). A new row each time the scale is set again, and one after each spoken answer until
+  it is first set, to carry what has been heard so far; never edited.
 
 ## 7. Captures
 
@@ -483,9 +489,12 @@ events between strokes.
 File `{attempt_id}.flac`: one channel, lossless, at the microphone's own sample rate, with no
 noise reduction or automatic gain applied. Scorers resample as they need.
 
-- The file holds everything from the microphone opening to its closing. Nothing is trimmed.
-- Its tags carry the capture format's number, the input device and the microphone mode the
-  system reported (file 06).
+- The file runs from a short lead before the start of speech to the moment the recording
+  closed. The wait before that, while the learner thinks, is not kept; its length is in
+  the attempt's signals.
+- Its tags carry what the sound cannot: the capture format's number, the input device, the
+  microphone mode the system reported, why the recording closed, and why it could not be
+  judged, if it could not (file 06).
 - A take that could not be judged and was recorded again is kept beside it, as
   `{attempt_id}.t1.flac` and so on.
 - A voice check is kept as `{calibration_id}.flac`.
@@ -515,7 +524,11 @@ profiles/{profile_id}/
     profile.json            identity: ID, name, kind, dates, origin
     user.db                 attempts, calibrations, preferences, and the state derived from them
     captures/               stroke traces and recordings, in year/month folders
-settings.json               this installation: devices, window, last active profile
+speech/
+    models/                 the speech service's model files (file 06)
+    proof.json              what its scorers were last shown to do
+settings.json               this installation: devices, window, last active profile, and
+                            the command that starts the speech service
 ```
 
 Rules:
@@ -577,7 +590,7 @@ Rules:
 | Boundary | Mechanism | Rules |
 |---|---|---|
 | UI ↔ Rust core | Tauri commands (ask and answer) and events (pushed updates) | Commands are named `module_verb`, events `module:event`. Types are defined once in Rust and generated for the UI. |
-| Rust core ↔ speech service | A child process started by the Rust core; one JSON message per line on standard input and output | Audio is passed by file path. Logs go to standard error. The service reports its scorer names and versions on start. |
+| Rust core ↔ speech service | A child process started by the Rust core; one JSON message per line on standard input and output. The pipeline starts the same program, the same way, for its checks of clips (files 05 and 06). | Audio is passed by file path. Logs go to standard error. The service reports its scorer names and versions on start. |
 | Media → UI | A URL scheme of the app's own, answered by the Rust core: `media://{asset_id}`, and `media://capture/{attempt_id}` for the learner's own recording | The web view asks for media by asset ID, or for a recording by its attempt, and never holds a file path. |
 | Pipeline → app | Files only | The app never runs pipeline code and never writes inside `content/`. |
 
@@ -767,4 +780,9 @@ right, and `write` on each of their parts.
   bar; a score is null when the speech scorer could not tell; the `retakes` signal; what a
   recording's file holds, and the names of takes set aside and of voice checks; a
   calibration measures the middle of a voice, not its range; the learner's own recording
-  is served on the app's URL scheme.
+  is served on the app's URL scheme. After an independent read of that file: an answer
+  the scorer could not tell has no parts; a recording that cannot be heard is no answer;
+  the file keeps a lead before speech and not the wait, and its tags say why it closed
+  and what was wrong with it; the prompt names the clip a spoken answer is compared with
+  when none was played; the `speech/` folder joins the storage layout; the pipeline starts
+  the speech service too.
