@@ -156,8 +156,8 @@ Which skills are tracked for which kind of node:
 | Kind | Tracked skills |
 |---|---|
 | `word` | `listen`, `read`, `read_aloud`, `speak`, and `write` when it has more than one character. A grammar word: `read_aloud`, and `write` under the same condition. |
-| `char` | `write`; `assemble` when it splits fully into parts; `read` when it carries a hint of its own and has no one-character word |
-| `comp` | `write` when it can be written alone; `read` when it carries a hint of its own. A squeezed form whose full character is in the tier has only that character's hint, and tracks no `read`. |
+| `char` | `write`; `assemble` when it splits fully into parts; `read` when it carries a hint of its own that has a picture, and has no one-character word |
+| `comp` | `write` when it can be written alone; `read` when it carries a hint of its own that has a picture. A squeezed form whose full character is in the tier has only that character's hint, and tracks no `read`. |
 | `sound` | `listen` (telling it apart from close sounds), `speak` (producing it), and `spell` once the pinyin tool is on |
 | `pattern` | `listen`, `read` (understanding a phrase that uses it) |
 | `concept`, `domain` | None. Their confidence is rolled up from the nodes beneath them. |
@@ -321,7 +321,7 @@ is submitted.
 | `restarts` | Times the whole answer was cleared and begun again. |
 | `replays` | Times the prompt audio or animation was played again. Each replay counts once, whichever recording it played (file 05). |
 | `interruptions` | Times the answer was suspended and resumed: the pad lost focus, or a help card was opened. Count and total length. The timing of an interrupted answer is not used. |
-| `retakes` | Times a spoken answer was recorded again because the recording could not be judged: too quiet, too noisy, cut off (file 06). A retake uses up no try, and file 02 counts no mark for it. |
+| `retakes` | Times a spoken answer was recorded again because the recording could not be judged: too quiet, too noisy, cut off (file 06). A retake uses up no try, and file 02 counts no mark for it. Like an interruption, it sets the answer's timing aside. |
 | `device` | What the answer was given with, when it was given by hand: `trackpad`, `mouse`, or `keys` for an answer typed or chosen from the keyboard. Null for a spoken answer. Handwriting and building are slower with a mouse, so file 02 keeps a pace for each of the two; it reads the signal for those skills only. A simulated attempt states it like any other. |
 
 Each exercise type states which signals it produces (file 07).
@@ -493,10 +493,11 @@ noise reduction or automatic gain applied. Scorers resample as they need.
   closed. The wait before that, while the learner thinks, is not kept; its length is in
   the attempt's signals.
 - Its tags carry what the sound cannot: the capture format's number, the input device, the
-  microphone mode the system reported, why the recording closed, and why it could not be
-  judged, if it could not (file 06).
-- A take that could not be judged and was recorded again is kept beside it, as
-  `{attempt_id}.t1.flac` and so on.
+  microphone mode the system reported, when the microphone opened, why the recording
+  closed, and why it could not be judged, if it could not (file 06).
+- A take that was set aside is kept beside it, as `{attempt_id}.t1.flac` and so on: one
+  that could not be judged and was recorded again, one broken off for a replay, or one
+  the learner left unfinished.
 - A voice check is kept as `{calibration_id}.flac`.
 
 ### 7.3 Reference coordinates
@@ -513,6 +514,7 @@ Development (inside the repo, ignored by git):
 data/sources/        downloaded datasets, untouched
 data/clips/          reference clips made or collected, kept across builds (file 05)
 data/build/          content.db and media/, one content version
+data/speech/         the speech service's models and proof (file 06)
 ```
 
 Installed app (the system's per-app data folder):
@@ -533,8 +535,8 @@ settings.json               this installation: devices, window, last active prof
 
 Rules:
 
-- In the installed app, `profiles/` is everything worth backing up. `content/` can be
-  deleted and rebuilt.
+- In the installed app, `profiles/` is everything worth backing up. `content/` and
+  `speech/` can be deleted and made again.
 - On the development side, `data/sources/` and `data/clips/` are worth backing up as well:
   several sources have gone offline, and a clip cannot be made again exactly. Only
   `data/build/` can simply be rebuilt.
@@ -591,7 +593,7 @@ Rules:
 |---|---|---|
 | UI ↔ Rust core | Tauri commands (ask and answer) and events (pushed updates) | Commands are named `module_verb`, events `module:event`. Types are defined once in Rust and generated for the UI. |
 | Rust core ↔ speech service | A child process started by the Rust core; one JSON message per line on standard input and output. The pipeline starts the same program, the same way, for its checks of clips (files 05 and 06). | Audio is passed by file path. Logs go to standard error. The service reports its scorer names and versions on start. |
-| Media → UI | A URL scheme of the app's own, answered by the Rust core: `media://{asset_id}`, and `media://capture/{attempt_id}` for the learner's own recording | The web view asks for media by asset ID, or for a recording by its attempt, and never holds a file path. |
+| Media → UI | A URL scheme of the app's own, answered by the Rust core: `media://localhost/asset/{asset_id}`, and `media://localhost/capture/{attempt_id}` for the learner's own recording | The web view asks for media by asset ID, or for a recording by its attempt, and never holds a file path. The answer carries the header that lets a page of another origin fetch it. |
 | Pipeline → app | Files only | The app never runs pipeline code and never writes inside `content/`. |
 
 Ownership:
@@ -785,4 +787,9 @@ right, and `write` on each of their parts.
   the file keeps a lead before speech and not the wait, and its tags say why it closed
   and what was wrong with it; the prompt names the clip a spoken answer is compared with
   when none was played; the `speech/` folder joins the storage layout; the pipeline starts
-  the speech service too.
+  the speech service too. After that reader's confirming pass and an outside audit of
+  files 05 and 06: media addresses take one form, with assets and recordings under
+  `media://localhost/`; the tags of a recording include when the microphone opened; a
+  take may be set aside for a replay or because the learner left; `data/speech/` on the
+  development side; a retake sets an answer's timing aside; a character or part is read
+  through its hint only when the hint has a picture.
