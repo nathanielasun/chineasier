@@ -124,6 +124,7 @@ reads these files and `build` never writes them.
 | `curation/senses.tsv` | `word`, `concept`, `rank`, `basis`, `verified_by` | Which concepts each word means, in order. |
 | `curation/phrases.tsv` | `phrase`, `decision`, `basis`, `verified_by` | Phrases accepted or rejected, and why. |
 | `curation/pictures.tsv` | `concept`, `decision`, `source`, `source_ref`, `rank` | `approve`; `reject`; `unpicturable`, allowed only for a concept whose word a pattern uses (section 4.6); or `refer` for a concept English cannot name well enough to judge. Source columns are empty for the last two. |
+| `curation/flags.tsv` | `kind` (`picture` or `clip`), `id`, `flagged_at` | Pictures and clips a learner marked in a lesson as seeming wrong, waiting to be looked at again. Written by `flags`. A line is removed when a decision on that item is saved after it. A flag changes nothing by itself: the item stays approved and in use. |
 | `curation/clips.tsv` | `clip_id`, `decision`, `basis`, `verified_by` | The learner's verdict on whether a clip is clean, and a Mandarin speaker's on whether it is right. Defined in file 05. |
 | `voices.toml` | | The voices, human and generated, with their sources and licences. Defined in file 05. |
 | `curation/hierarchy_stop.tsv` | `anchor` | Over-general ancestors to leave out of the hierarchy. |
@@ -337,7 +338,7 @@ Run with `uv run pipeline <command>` from `pipeline/`.
 | `review strokes` | Shows the two candidate stroke orders for a character side by side, animated, for comparison with the official table. Saves which is right. |
 | `review pictures` | The learner's page. Shows the candidate pictures for one concept under its English name, with no Mandarin. Saves which are approved, rejected or referred. Offers "no picture will do" only for a concept whose word a pattern uses. |
 | `review senses` / `review formation` / `review hints` / `review phrases` | For a Mandarin speaker only. Shows what the resolvers could not settle. |
-| `flags FILE` | Reads the marks a learner made in lessons on pictures or clips that seemed wrong (exported by file 02) and puts those items back on the review pages. |
+| `flags FILE` | Reads the marks a learner made in lessons on pictures or clips that seemed wrong (exported by file 02) and queues those items in `curation/flags.tsv`, from which the review pages show them again first. |
 | `registry sync` | Adds codes for concepts the current inputs need and the registry lacks (hierarchy ancestors), in a fixed order. |
 | `build` | Runs every stage and writes `data/build/content.db`, `media/` and `build.json`. Reads the registry and curation files; never writes them. |
 | `report` | Prints counts, gaps, licences and disagreements between sources for the last build. |
@@ -847,9 +848,9 @@ the skills in file 00 apply to it:
 |---|---|
 | `write` on a part | `comp.writable = 1`. Always for characters. |
 | `assemble` on a character | `fully_parted = 1` and it has at least two slots, counting tracked parts and one-off pieces together. |
-| `read` on a character or part | It has its own hint and no one-character word is built for it. A squeezed form whose full character is in the tier has that character's hint, not one of its own, and tracks no `read`. |
+| `read` on a character or part | It has its own hint, that hint's concept has an approved picture, and no one-character word is built for it. A squeezed form whose full character is in the tier has that character's hint, not one of its own, and tracks no `read`. |
 | `listen`, `read` and `speak` on a word | Its primary concept is picturable. A grammar word has `read_aloud`, and `write` under the usual rule: on the word if it has several characters, on its character if it has one. |
-| Being asked on its own | A character or part with a one-character word or a hint of its own. A squeezed form whose full character is in the tier shares that character's meaning, so nothing can prompt it apart from the full character; it is asked only inside a character. Any other piece is shape only. |
+| Being asked on its own | A character or part with a one-character word, or with a hint of its own whose concept has an approved picture. A hint with no picture gives a question nothing to show, so until it has one the piece is treated as shape only: taught inside its characters and not asked alone. A squeezed form whose full character is in the tier shares that character's meaning, so nothing can prompt it apart from the full character; it is asked only inside a character. Any other piece is shape only. |
 
 ### 4.8 Sounds and tone changes
 
@@ -1419,3 +1420,9 @@ Further corrections in the same revision, from an independent read of those fixe
 - File 06 accepts `spoken_reading` and `spoken_alt`, and no other saying.
 - The models the speech service loads are pinned in the lock file, like the models that
   check clips.
+- After an outside audit of files 05 and 06
+  ([05-06-consistency-check.md](05-06-consistency-check.md)): `curation/flags.tsv` holds
+  the pictures and clips flagged in lessons until someone decides on them, so that a flag
+  can wait without the item losing its approval. A character or part is asked on its own
+  through a hint only when that hint's concept has an approved picture; without one there
+  was nothing for the question to show.
