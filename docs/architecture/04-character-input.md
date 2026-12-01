@@ -73,6 +73,10 @@ A built character is not a capture. It is the attempt's `response`:
 A one-off piece has no node. It is named `piece:` followed by its character and its path, as
 file 01 defines.
 
+Whether the tiles were chosen with the trackpad or the mouse is not in the response. It is
+the attempt's `device` signal (file 00 section 5.6), which file 02 reads to keep a pace
+for each.
+
 ### 2.2 The result of scoring a built answer
 
 The scorer is `build.parts`. Its `detail`:
@@ -123,8 +127,8 @@ layer is the same; only what the interface does with a touch differs.
 
 - The `graph` crate (file 01): `node`, `tiers`, `tier_nodes`, `full_form`,
   `squeezed_forms`, `parts`, `pieces`, `slots`, `strokes`, `lookalikes`, `hint`,
-  `sounds`, `close_sounds`, `pinyin`, and `dependents`, for the patterns that use a
-  grammar word (4.9).
+  `sounds`, `close_sounds`, `pinyin`, and `meanings` and `dependents`, for whether a word
+  is a grammar word and which patterns use it (4.9).
 - The learner model (file 02): `learner_confusables`, `learner_confidence`,
   `learner_mark_spelled`, `learner_preference_get`.
 
@@ -277,6 +281,7 @@ shown. One correct build therefore proves the item under file 00 section 5.4.
 | `restarts` | Uses of clear after at least one choice. |
 | `pauses` | Gaps longer than `pause_ms` between choices. |
 | `interruptions` | As for the pad. |
+| `device` | `trackpad` or `mouse`, as the tiles were chosen. |
 
 The unit of work is one slot.
 
@@ -422,7 +427,9 @@ unsettled.
 **The exercise.** A syllable is played, said alone. The learner types its letters and gives
 its tone by cycling the pitch shapes, then confirms. A neutral-tone syllable is never said
 alone: it is played in a frame, after a carrier syllable the learner has met (file 05),
-and the learner spells the second syllable, with the neutral tone as its tone. A sound is
+and the learner spells the second syllable and leaves it with no mark, which is how the
+neutral tone is written. Such a sound is not asked while no carrier of its frames is met
+(file 02). A sound is
 asked only when it meets all three of these:
 
 - the learner is firm on it by ear;
@@ -438,9 +445,11 @@ writes it, and the tone must match. `liou` for `liu` is wrong, and so is `jv` fo
 may be typed as `v` only where pinyin writes the dots, in `nü` and `lü`. A syllable with
 the `r` ending is typed as it is written, `nar`. Typing `naer` is a habit of the candidate
 bar (4.12) and is wrong here, where the question is how the syllable is written. The result says
-whether the beginning, the rest or the tone
-was wrong, and, when what was typed is itself a real syllable, records a mix-up between the
-two sounds, which is how a trap from 4.10 comes back as a contrast.
+whether the beginning, the rest or the tone was wrong, and, when what was typed is itself
+a real syllable, records a mix-up between the two sounds, which is how a trap from 4.10
+comes back as a contrast. One answer records none: a toned sound left with no mark, where
+the tone may only have been forgotten (4.12). Its result names no other sound. A typed
+answer's `device` signal is `keys`.
 
 Guessing a syllable and its tone by chance is close to impossible, so one right answer
 proves the item.
@@ -460,11 +469,17 @@ elsewhere.
 | Space | Takes the highlighted candidate. |
 | `1` to `9` | Take a candidate by its position. |
 | Arrow keys | Move the highlight. `[` and `]` turn the page. |
-| Tab | Cycles the tone of the current syllable through the pitch shapes, narrowing the candidates. The cycle has five places: the four shapes, and none, which is the neutral tone and is written with no mark. Shift with Tab goes back. Option with Tab goes forward exactly as Tab does, which is the key macOS uses for this. |
+| Tab | Cycles the tone of the current syllable through the pitch shapes, narrowing the candidates. The cycle has five places: no mark, where it starts, and the four shapes. Shift with Tab goes back. Option with Tab goes forward exactly as Tab does, which is the key macOS uses for this. |
 | Delete | Removes the last letter. |
 | Escape | Clears what has been typed. |
 
-- Giving a tone is optional in the bar and required in the `spell` exercise.
+- No mark means different things in the two places it can be typed. In the bar it leaves
+  the tone open: words in every tone are offered, those said in the neutral tone among
+  them. In the `spell` exercise it is an answer: the neutral tone, which pinyin writes
+  with no mark.
+- So a tone is optional in the bar, and every `spell` answer carries one of the five. An
+  answer left with no mark to a sound that has a tone is wrong on its tone. It records
+  no mix-up, since the tone may only have been forgotten.
 - Tone digits are never typed. On real input methods the number keys choose a candidate, so
   a habit of typing `ni3` would pick the third candidate there.
 - Candidates are the words whose spelling has been shown and whose written pinyin begins
@@ -586,7 +601,9 @@ elsewhere.
    same palette and order on every try. Where both forms of a part are met, the other form
    appears.
 3. **Choosing.** A touch lights a tile, sliding moves the light, lifting chooses. A second
-   finger chooses nothing. The cursor is hidden throughout and returns on Escape.
+   finger chooses nothing. The cursor is hidden throughout and returns on Escape. A
+   character built by touch carries the `device` signal `trackpad`, one built by clicking
+   `mouse`, and a typed spelling `keys`.
 4. **Slots.** They fill in writing order. A nested character is completed by dividing a
    slot. A built character is not submitted until marked done.
 5. **Scoring.** The right answer scores 1. A wrong piece, a wrong form, swapped pieces and a
@@ -608,11 +625,15 @@ elsewhere.
    written tones runs the first time a word with a tone change is spelled.
 10. **The `spell` skill.** A misspelled syllable lowers `spell` for that sound and leaves
     `listen` unchanged. A wrong answer that is itself a real syllable records a mix-up.
-    `spell` never appears in a family view or in the count of unsettled nodes.
+    `spell` never appears in a family view or in the count of unsettled nodes. `ma` left
+    with no mark is right for the neutral sound of 吗, heard in a frame, and wrong for
+    `sound:ma1`, where it records no mix-up. The neutral sound is not asked while no
+    carrier of its frames is met.
 11. **Candidate bar.** `nih` offers 你好 once its spelling has been shown and not before.
-    Space takes the highlighted candidate; `2` takes the second. Tab narrows by tone. A
-    digit is never read as a tone. `nar` and `naer` both offer 哪儿. In the `spell`
-    exercise `nar` with the third tone is right for `sound:nar3`, and `naer` is wrong.
+    Space takes the highlighted candidate; `2` takes the second. Tab narrows by tone, and
+    with no mark words in every tone are offered. A digit is never read as a tone. `nar`
+    and `naer` both offer 哪儿. In the `spell` exercise `nar` with the third tone is right
+    for `sound:nar3`, and `naer` is wrong.
 12. **Keys.** With a Chinese input source active, either the letters arrive as typed or the
     field stops with its notice. It never guesses letters from key positions. On a
     Dvorak layout the key that types `/` gives "don't know" and the letter `z` types
@@ -670,3 +691,12 @@ elsewhere.
     that use a grammar word.
 - After file 05: a neutral-tone sound is spelled from a frame, since it is never played
   alone. The tone cycle has a fifth place, no mark, for the neutral tone.
+- After a second independent read, of files 00 to 05 together:
+  - No mark leaves the tone open in the bar and is the neutral tone in the `spell`
+    exercise. As first written the two could not be told apart. A toned sound left
+    unmarked is wrong on its tone and records no mix-up.
+  - A neutral-tone sound is not asked while no carrier of its frames is met. The `spell`
+    and bar checks cover the fifth place.
+  - `meanings` added to the graph calls, for telling a grammar word.
+  - The device a character was built with is the attempt's `device` signal. It is listed
+    among the signals and checked; a typed spelling carries `keys`.
