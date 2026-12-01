@@ -373,7 +373,7 @@ beforehand, so a build never runs a speech model.
 | `frames(sound)` | For a neutral-tone sound: its frames in the order of their carriers' tones, each with its carrier's sound ID and its clips (file 05). Empty for any other sound. |
 | `gaps(id)` | Why a node or phrase is not ready. |
 | `sounds(word)` / `words_said_with(sound)` | Sounds of a word in order, as actually said, each with its dictionary syllable where a tone change applies; words said with a sound. |
-| `close_sounds(sound)` | Sounds one step away: the same syllable with another tone; the same rest of syllable and tone with an easily confused opening consonant; or the same opening consonant and tone with an easily confused ending. Computed, not stored. |
+| `close_sounds(sound)` | Sounds one step away: the same syllable with another tone; the same rest of syllable and tone with an easily confused opening consonant; the same opening consonant and tone with an easily confused ending; or, for the three pairs of consonants made in different places of the mouth, the syllable with the other consonant and the matching rest (section 4.8). Computed, not stored. |
 | `lookalikes(id)` | Characters or parts easily taken for this one, closest first (section 4.3). |
 | `pinyin(word)` | The word's written pinyin with tone marks, syllable by syllable: the dictionary tones, not the tones as said. A syllable with the `r` ending is written as one, `nǎr`, as pinyin writes it. |
 | `phrases_for(node)` | Ready phrases that contain a word or show a pattern. |
@@ -882,7 +882,8 @@ agree, the result stands. Where they differ, the word or phrase gets a `tones` g
 line in `tone_changes.tsv` settles it. This is the same rule as for meanings: accepted
 automatically only where independent sources agree.
 
-Which other sayings a scorer should also accept, where speakers vary, is for file 06.
+File 06 accepts `spoken_reading` and each entry of `spoken_alt`, and no other saying in
+place of a tone change.
 
 **Sound nodes.** One `sound` node for every syllable-with-tone that a built word is actually
 said with. In 你好 two third tones meet, so the word's first `said_with` edge points at
@@ -915,16 +916,21 @@ carries it after another syllable (file 05).
   full syllable, as in 儿子, is unaffected.
 - A reading that does not split under these rules stops the build.
 
-**Close sounds** are computed from the three fields and two lists in the same file. Nothing
-is curated per sound. Starting lists, to be revised by the research for file 06:
+**Close sounds** are computed from the three fields and three lists in the same file.
+Nothing is curated per sound. The lists, as revised by the research for file 06:
 
 - Easily confused opening consonants: `b`/`p`, `d`/`t`, `g`/`k`, `j`/`q`, `zh`/`ch`,
   `z`/`c` (with and without a puff of air); `zh`/`z`, `ch`/`c`, `sh`/`s` (tongue curled or
   flat); `n`/`l`, `l`/`r`, `f`/`h`.
-- Easily confused endings: `an`/`ang`, `en`/`eng`, `in`/`ing`.
+- Easily confused endings: `an`/`ang`, `en`/`eng`, `in`/`ing`, and `u`/`v`, as in `lu` and
+  `lü`.
+- Consonants made in different places of the mouth: `zh`/`j`, `ch`/`q`, `sh`/`x`. These
+  are the pairs an English-speaking beginner mixes up most. They never stand before the
+  same rest of syllable, so the list carries a table of matching rests: `a` with `ia`, `u`
+  with `v`, `ang` with `iang`, and so on. `zha` is one step from `jia`, and `zhu` from
+  `ju`.
 
-Pairs that never occur before the same rest of syllable, such as `zh` and `j`, need a
-different comparison and are left to file 06.
+A close sound exists only where the matching syllable is itself a built sound.
 
 **Written pinyin.** `pinyin(word)` turns a reading into pinyin with tone marks. It uses the
 dictionary tones of `reading`, never `spoken_reading`: 你好 is written with two third tones.
@@ -1202,6 +1208,9 @@ the project is scaffolded; neither changes this design.
       crosses a boundary of its longest-match split. 你好吗 is accepted, as 你好 and 吗, and
       linked to its pattern.
     - Every `contrast` pair differs by exactly one word.
+    - Where both are built, `close_sounds(sound:zha4)` includes `sound:jia4`, and
+      `close_sounds(sound:lu4)` includes `sound:lv4`. No close sound is a sound that is
+      not built.
     - The `review pictures` page names each concept in English and contains no Mandarin.
     - Every ready pattern has at least one ready phrase. Thin patterns are listed in the
       report with their counts.
@@ -1230,8 +1239,8 @@ the project is scaffolded; neither changes this design.
 - Before any distribution, the licence mix in section 2 needs a proper review.
 - File 05, now written, keeps the clips it makes in a store outside the build and reuses
   them on a rebuild, so the content version changes only when a clip really changes.
-- File 06 decides which other sayings of a tone change a scorer accepts, and revises the
-  lists of easily confused consonants and endings.
+- File 06, now written, accepts `spoken_reading` and `spoken_alt` and nothing else, and has
+  revised the lists of close sounds (section 4.8).
 
 ## 10. Change log
 
@@ -1399,3 +1408,11 @@ Further corrections in the same revision, from an independent read of those fixe
   checked again. The read side's acceptance checks cover `voices` and `frames`. The image
   model's test is named as hands-on test 4. A clip counts towards readiness only when its
   voice is active, since a build leaves a retired voice out.
+
+**Revision 11**, after file 06.
+
+- The lists of close sounds gain the three pairs of consonants made in different places
+  of the mouth, compared across a table of matching rests, and the vowel pair `u` and `ü`.
+  The research for file 06 found them the commonest confusions of English-speaking
+  beginners. `close_sounds` returns them.
+- File 06 accepts `spoken_reading` and `spoken_alt`, and no other saying.
