@@ -92,7 +92,7 @@ data/clips/
   raw/ab/abcdef….wav       as generated, or as cut from the source, untouched
   store/ab/abcdef….flac    processed: one channel, trimmed, levelled
   index.sqlite             one row per clip
-  voices/{voice}.json      fixed once per voice, from its first full batch: pitch range and gain
+  voices/{voice}.json      fixed once per voice, from its first full batch: pitch range, median pitch and gain
 ```
 
 One row of the index:
@@ -204,7 +204,7 @@ Run with `uv run pipeline <command>`, like file 01's.
 | `review clips` | The learner's page (4.7). Plays a voice's opening examples, then its clips that are held to be right, one after another. Saves `clean` or `not_clean`. Flagged clips, and rejected clips of a group that stands out, are played again first. |
 | `review clips --speaker` | For a Mandarin speaker. Shows the clips approved on tone alone, the clips where a check failed or could not decide, and clips flagged in lessons, each with what it should say and what each check found. Saves `pass` or `wrong`. |
 | `clips trial VOICE` | Runs a voice marked `trial` over the whole list for the tier, checks it, and reports its pass rates. Adds nothing to a build (4.9). |
-| `clips report` | Coverage per voice and pace; pass rates per check, per tone and per kind of clip; how often each check passes a recording given a wrong reading (4.5, 4.6); measured syllables per second at each pace; the learner's rejections by voice and by group (4.7); the clips approved on tone alone (4.6); what still waits and why. |
+| `clips report` | Coverage per voice and pace; pass rates per check, per tone and per kind of clip; how often each check passes a recording given a wrong reading (4.5, 4.6); measured syllables per second at each pace; how far each voice's range reaches above and below its median, which file 06 sets the learner's scale by; the learner's rejections by voice and by group (4.7); the clips approved on tone alone (4.6); what still waits and why. |
 
 The `clips` hook that file 01's `build` runs writes a `voice` row for each active voice
 and the `asset` rows for its approved clips, and copies their files into media. It makes nothing and checks
@@ -390,12 +390,15 @@ This check asks whether each syllable was said with the tone it should have.
 | Tone as said | Passes when |
 |---|---|
 | First | The middle value is at least 3.5, and the range is at most 1.0. |
-| Second | It rises by at least 1.0 from its lowest point to its end. |
-| Third, said alone, at the end of a clip, or before a pause | Its lowest point is at most 1.5, or voicing breaks in the low middle, as a creaky third tone does. Before a pause inside a careful phrase it may instead pass as the row below. |
-| Third, before another syllable | Its middle value is at most 2.0. |
-| Fourth | Its peak is at least 3.5 and it falls by at least 2.0, or by at least 1.0 when another syllable follows. |
+| Second | It rises by at least 1.0 from its lowest point to its end, ends at 3.0 or above, and has its lowest point in the first half of the judged stretch. |
+| Third, said alone, at the end of a clip, or before a pause | Its lowest point is at most 1.5, or voicing breaks in the low middle, as a creaky third tone does; and it stays at or below 2.0 for at least `t3_low_share` of the judged stretch. A rise at the end is neither needed nor a fault. Before a pause inside a careful phrase it may instead pass as the row below. |
+| Third, before another syllable | Its middle value is at most 2.0. A fuller dip that passes the row above passes too. |
+| Fourth | Its peak is at least 3.5 and comes in the first half of the judged stretch, and it falls by at least 2.0, or by at least 1.0 when another syllable follows. |
 | Neutral | Not judged on pitch. Its pitch and its length against the syllable before are recorded, and a neutral syllable longer than the one before it is listed in the report. |
 
+- The table is shared with file 06, which holds a learner to the same bands. Where a
+  second tone ends and turns, how long a third stays low and where a fourth peaks were
+  added there, so that one tone does not pass as another (file 06 section 4.7).
 - The tones expected are those of `said`: the tones as said, after tone changes.
 - A clip passes when every judged syllable passes. It fails when any fails. It is `unsure`
   when any could not be measured.
@@ -428,21 +431,23 @@ the length of the clip.
   recogniser of a different design is asked. The clip passes when either hears exactly the
   expected syllables.
 - **A forced choice**, for a shorter clip or a single syllable, which is too short for
-  open recognition to be relied on. It is made syllable by syllable, on the spans of 4.5.
-  A keyword spotter scores each syllable against the one expected and against each sound
-  one step away from it: the same syllable with an easily confused consonant or ending,
-  from the lists in `phonology.toml`, or in another tone. Here tone does take part, as a
-  second look beside the first check. The clip passes when, for every syllable, the
-  expected one scores highest by `heard_margin`.
+  open recognition to be relied on. It is made syllable by syllable, on the spans of 4.5,
+  between the syllable expected and each sound one step away from it: the same syllable
+  with an easily confused consonant or ending, from the lists in `phonology.toml`, or in
+  another tone. Here tone does take part, as a second look beside the first check. The
+  clip passes when, for every syllable, the expected one wins. Where the tool gives a
+  score for each candidate, it must win by `heard_margin`.
 - A clip the recogniser could not process is `unsure`.
 - **Who makes the forced choice is one setting**, `forced_choice_by`, tried in this order
   in the scaffold. The first that works is kept: the one for which the recorded
   syllables' own labels win at least `forced_choice_min` of the time.
-  1. `spotter`: the keyword spotter.
-  2. `aligner`: the forced aligner, given the expected syllable and its near-misses as
-     alternative pronunciations of one word and asked which it aligns best.
-  3. `scorer`: file 06's scorer of single sounds. It has to tell close sounds apart in a
-     learner's speech, and can do the same for a clip.
+  1. `spotter`: the keyword spotter, given every candidate as a keyword. It reports
+     which one fired, and no score.
+  2. `aligner`: a forced aligner, given the candidates as alternative pronunciations of
+     one word. The one it chose is read off the sounds it aligned. It gives no score
+     either.
+  3. `scorer`: file 06's `choose`, which scores each candidate against the sound and so
+     gives a margin (file 06 section 4.9).
   4. `none`.
 - **With `none`, nothing waits for a Mandarin speaker.** A short clip then has no
   recognition check: its `heard_check` is `not_run`. It passes on the pitch check and the
@@ -692,8 +697,8 @@ Every value is a starting point. The checks' thresholds are fitted in hands-on t
 | `make_tries` | 3 | 4.3 | Own guess |
 | `pause_min_syllables`, `careful_pauses_max`, `careful_pause_ms` | 5, 2, 300 ms | 4.4 | Own guess. Studies used 450 ms to 3 s, between longer stretches than these phrases |
 | `tracker_agree`, `voiced_min`, `judge_from` | 1 semitone, 0.5, 0.3 | 4.5 | Own guess; the research pass says to judge the later part |
-| Tone bands | As in 4.5 | 4.5 | Research pass; to be fitted on the labelled human syllables |
-| `heard_min_ms`, `heard_margin` | 700 ms, to be set | 4.6 | Recognisers are unreliable under about 0.7 s |
+| Tone bands, `t3_low_share` | As in 4.5; 0.4 | 4.5 | Research pass; to be fitted on the labelled human recordings, from both sides |
+| `heard_min_ms`, `heard_margin` | 700 ms, to be set | 4.6 | Recognisers are unreliable under about 0.7 s. The margin applies only where the tool gives scores. |
 | `level_outlier` | 3 dB | 4.7 | Research pass |
 | `length_low`, `length_high` | 0.5, 2.0 | 4.7 | Own guess |
 | `forced_choice_by` | `spotter` | 4.6 | Set in the scaffold to the first of the four that works |
@@ -747,14 +752,14 @@ Every value is a starting point. The checks' thresholds are fitted in hands-on t
 | One isolated environment for each engine, run as a child process | Their Python versions conflict: Kokoro needs a version below 3.13, and the ONNX runtime had no 3.15 build | Research pass | A container for an engine that will not install |
 | A human syllable collection for single sounds | Real speech where it is easiest to find and matters most | Research pass: 1,707 syllable recordings under CC BY-SA, in a public mirror. How many speakers it holds is to be confirmed at fetch. | The generated voice's own syllable clips |
 | Shtooka word collections as extra voices | Open human recordings of the syllabus's own words | Research pass: collections of about 8,600 and 1,000 words. Their original hosts are offline; an archive and a mirror remain. | Generated extras only |
-| Two pitch trackers that must agree: Praat's method through `parselmouth`, and pYIN through `librosa` | One tracker's octave errors would pass as tones | Research pass. `parselmouth` is GPL v3. Nothing here is distributed, so that binds nothing today; it is recorded, as every licence is, and file 06 decides which tracker the app itself runs. | A third tracker as tie-break |
-| Recognition by toneless pinyin, with two recognisers and a keyword spotter for short clips | Recognisers are unreliable on tones and on very short clips | Research pass: Paraformer and SenseVoice models, and a keyword spotter that takes toned pinyin, all run through one ONNX toolkit. Not yet checked: that the aligner will choose among alternative pronunciations of one entry. | The aligner makes the forced choice, then file 06's scorer of single sounds. With neither, short clips pass on tone and the screens alone (4.6). |
+| Two pitch trackers that must agree, picked in the hands-on test from SwiftF0, pYIN and DIO. Praat's method, through `parselmouth`, is kept in the pipeline as a referee, in an environment of its own like each engine's. | One tracker's octave errors would pass as tones | Research pass for file 06: the one benchmark found, by SwiftF0's author, ranks it first and `librosa`'s pYIN last, so pYIN is no longer assumed. `parselmouth` is GPL v3 and wraps an older Praat. Nothing here is distributed, so the licence binds nothing today; it is recorded, as every licence is, and file 06 keeps it out of the app. | A third tracker as tie-break |
+| Recognition by toneless pinyin, with two recognisers and a keyword spotter for short clips | Recognisers are unreliable on tones and on very short clips | Research pass: Paraformer and SenseVoice models, and a keyword spotter that takes toned pinyin, all run through one ONNX toolkit. Research pass for file 06: used through that toolkit the spotter reports only which keyword fired, and the toolkit's aligner takes alternative pronunciations and lets the sound choose among them, also with no score. | The aligner makes the forced choice, then file 06's scorer of single sounds. With neither, short clips pass on tone and the screens alone (4.6). |
 | A forced aligner for human recordings of several syllables | Their syllable boundaries are not given | Research pass: Montreal Forced Aligner with its Mandarin model; installs through conda | Leave those clips unchecked and unbuilt; they are extras |
 | FLAC, one channel | Lossless, small, decoded everywhere. Opus was set aside: decoding problems in the web view and no decoder in the Rust audio stack. | Research pass | WAV |
 | Loudness measured per voice with a standard loudness meter | One gain per voice keeps the levels within a voice natural | Research pass | Per-clip peak levelling |
 | Playback through Web Audio in the web view | Sample-accurate scheduling and a known end time | Research pass. Timing in a Tauri web view is not yet measured. | Native playback from Rust through `cpal` |
 | Media served to the web view on the app's own URL scheme, by asset ID | The web view never holds a file path, as file 00 requires | Tauri documents custom URL schemes answered from Rust. Not run. | Hand the bytes of the file to the web view through a command |
-| The shared pitch tracker and tone bands live in the `speech/` package | Files 05 and 06 must judge a tone the same way | Design choice | None needed |
+| The shared pitch tracker and tone bands live in the `speech/` package, which the pipeline reaches by starting its service | Files 05 and 06 must judge a tone the same way, and that package needs an older Python than the pipeline's | Design choice; file 06 section 4.11 | None needed |
 
 Not used: the system's built-in Mandarin voice. It cannot be given a reading, only
 characters, which rule 1 of 4.9 excludes. Not relied on: the
@@ -796,7 +801,7 @@ obtains it, its six speakers become further voices for sounds.
 | The pitch check is still useful inside phrases | On recorded words of two or more syllables: the share that passes as said, and the share that passes with one tone changed (4.5). Agreement with a Mandarin speaker on a sample of phrases, if one is at hand. | In phrases, treat it as a flag for review and not a gate |
 | The recognisers hear correct short clips correctly | Pass rate on the human word recordings, which are known to be right | Lean on the forced choice; lower `heard_min_ms` |
 | A keyword spotter can run a forced choice between close sounds | Scaffold: the share of recorded syllables whose own label wins | The aligner makes the choice, then file 06's scorer, then nothing does (4.6) |
-| The aligner chooses between a syllable and its near-misses when they are given as alternative pronunciations | Read its documentation; then the scaffold, on the recorded syllables | File 06's scorer; then nothing does |
+| The aligner chooses between a syllable and its near-misses when they are given as alternative pronunciations | The scaffold, on the recorded syllables. Its documentation says it does, with no score for the choice. | File 06's scorer; then nothing does |
 | A generator handed its sounds one by one gets the consonants and vowels of a short clip right as often as those of a long one | Its pass rate at open recognition on its longer clips; beside it, where some tool can make the forced choice, its pass rate on short ones. A Mandarin speaker samples the `tone_only` clips, if one is at hand. | That voice supplies no short clips. Another voice does, or their owners keep the `clip` gap. |
 | Two recognisers passing a wrong clip is rare | The share of recorded words that pass against a reading with one syllable swapped (4.6). A Mandarin speaker samples approved clips, if one is at hand. | Require both to agree |
 | The aligner installs and runs on this machine | Scaffold | Human multi-syllable clips stay out |
@@ -926,7 +931,8 @@ obtains it, its six speakers become further voices for sounds.
   outside a question at which a clip plays.
 - **Hands-on test 2** now decides the generated voice by the rules of 4.9, fits the tone
   bands on the labelled recordings from both sides, and measures how often each check
-  passes a wrong reading. Playback timing is measured in the scaffold.
+  passes a wrong reading. It also picks the pair of trackers, and gives file 06 the width
+  of the learner's scale. Playback timing is measured in the scaffold.
 - **Tone Perfect** is released on request to its authors. A request would have to come
   from the learner. Nothing here depends on it.
 
@@ -995,3 +1001,15 @@ obtains it, its six speakers become further voices for sounds.
     can be trusted for its consonants and vowels: a person's label, or a generated voice
     whose longer clips pass open recognition. This is the one exception to both checks
     having to pass.
+- After file 06 and its research:
+  - Three additions to the tone bands, so that one tone does not pass as another: where a
+    second tone ends and turns, how long a third stays low, and where a fourth peaks. The
+    table is now shared with file 06.
+  - The trackers are picked by test. The one benchmark found ranks pYIN last, so it is no
+    longer assumed.
+  - The forced choice is reworded. Used through its toolkit, the keyword spotter names a
+    winner and gives no score, and so does the aligner. The margin applies only where a
+    tool gives scores, as file 06's `choose` does.
+  - Each voice's median pitch is kept beside its range, and the report gives how far the
+    range reaches each side of it. The pipeline reaches the shared tracking code through
+    the speech service, which runs on an older Python.
