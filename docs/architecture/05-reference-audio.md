@@ -14,15 +14,15 @@ Decisions taken for this module, over two rounds of questions and three research
 | Topic | Decision |
 |---|---|
 | Sources | A human recording where an openly licensed one passes the checks. Generated voices for full coverage. A non-commercial licence is acceptable and is recorded on every clip. |
-| Who decides a clip is right | Two automatic checks decide whether it says the right thing: pitch, syllable by syllable, and recognition. Both must pass. The learner judges only whether it is clean. A clip that fails waits, and a Mandarin speaker can overrule either way. |
+| Who decides a clip is right | Two automatic checks decide whether it says the right thing: pitch, syllable by syllable, and recognition. Both must pass. The learner judges only whether it is clean, which asks for no Mandarin. A clip that fails waits, and a Mandarin speaker can overrule either way. |
 | Sounds that cannot be said alone | A neutral-tone syllable is never played alone. Its reference is a set of two-syllable frames, one after each of the four tones. |
 | Who introduces | One open human recording introduces single sounds. One generated voice introduces words and phrases. Other voices join an item once the learner is firm on it by ear. |
 | Choosing the generated voice | In the hands-on test, by the share of clips that pass both checks, with open licences preferred. Shortlist: Piper and Kokoro to introduce. VoxCPM can only be an extra voice, because it cannot slow itself. |
-| Two paces | Each word and phrase is recorded at a careful pace and a natural one. Careful is the voice itself speaking slower, about 0.8 of natural, with a short pause between word groups in a phrase. It is not a stretched recording. A single sound has one clear recording. |
+| Two paces | Each word and phrase is recorded at a careful pace and a natural one. Careful is the voice itself speaking slower, about 0.8 of natural, with a short pause between word groups in a phrase. It is not a stretched recording. A sound said alone, and a frame, are recorded at one pace. |
 | What decides the pace | The item's standing by ear, as it is now: careful until the learner is firm on it by listening, natural while they are, careful again if it fades. |
 | Controls | No control in a lesson sets the pace. One setting chooses between following progress, always careful and always natural. |
-| Replays | The replay key repeats the same clip as often as wanted, and every replay is recorded. On the second replay of a natural clip in one question, the careful recording plays instead: the one case where a key leads to a slower clip, and the program's step, not a pace control. It is a setting, on by default. |
-| Voices in settings | A voice that covers nearly all of the course built so far can be chosen as the introducing voice. A second setting says how other voices join: as the learner gets stronger, never, or from the start. |
+| Replays | The replay key repeats the same clip as often as wanted, and every replay made while answering is recorded. On the second replay of a natural clip in one question, the careful recording plays instead: the one case where a key leads to a slower clip, and the program's step, not a pace control. It is a setting, on by default. |
+| Voices in settings | A voice that covers nearly all of the course built so far can be chosen as the introducing voice. A second setting says how other voices join: as the learner gets stronger, only where the introducing voice has no clip, or from the start. |
 
 ## 1. Purpose and boundaries
 
@@ -60,6 +60,7 @@ Decisions taken for this module, over two rounds of questions and three research
 | Field | Meaning |
 |---|---|
 | `id` | A short stable name, such as `syl-a` or `piper-chaowen`. It appears in `asset.voice` and in attempt prompts, and is never reused for another voice. |
+| `name` | What the settings and the credits call the voice. Interface text. |
 | `kind` | `human` or `generated`. |
 | `source` | For a human voice: the collection it comes from, a source in file 01's lock file, and the speaker within it. |
 | `engine`, `model`, `version` | For a generated voice: what makes it. The model's weights are a source in the lock file too. |
@@ -67,14 +68,14 @@ Decisions taken for this module, over two rounds of questions and three research
 | `supplies` | Which kinds of clip: `sound`, `frame`, `word`, `phrase`. |
 | `paces` | Which paces it can produce: `single`, `careful`, `natural`. |
 | `introduces` | `sound`, `word` (meaning words and phrases), or nothing. One voice is the default for each. |
-| `status` | `trial` (being evaluated, never built into content), `active` or `retired`. |
+| `status` | `trial` (being evaluated, never built into content), `active`, or `retired` (no more clips are made for it and a build leaves its clips out; they stay in the store). |
 
 The voices the design starts from. The generated ones are fixed by hands-on test 2 (4.9).
 
 | Voice | Kind | Supplies | Licence | Role |
 |---|---|---|---|---|
 | The `audio-cmn` syllable recordings, one speaker of them if there are several | Human | Sounds said alone | CC BY-SA | Introduces sounds |
-| The generated voice that wins the test | Generated | Words and phrases at both paces; frames; any sound the human set lacks | The model's own | Introduces words and phrases |
+| The generated voice that wins the test | Generated | Words and phrases at both paces; frames; any sound the human set cannot supply (4.1) | The model's own | Introduces words and phrases |
 | Other generated voices that pass | Generated | Words and phrases at both paces | The model's own | Extra |
 | The Shtooka word collections | Human | Words, at the pace they were recorded | CC BY-SA 3.0 US; CC BY 2.0 FR | Extra |
 
@@ -111,7 +112,7 @@ One row of the index:
 | `state` | `made`, `checked`, `approved`, `rejected` or `superseded`. Worked out from the checks, the screens and `clips.tsv` (4.7), never set by hand. `superseded` is an approved clip that a newer approved clip with the same key has replaced. |
 
 **The key of a clip** is its owner, what it says, its voice, its pace and its frame. A build
-uses the newest approved clip for each key. If a word's `spoken_reading` changes, its old
+uses the newest approved clip for each key, from active voices only. If a word's `spoken_reading` changes, its old
 clips no longer match any key, and new ones are needed.
 
 **The store is an input to the build.** A hash enters the inputs hash that file 01
@@ -128,9 +129,18 @@ belongs in the same backup as the source archive.
 | `decision` | Made by | Meaning |
 |---|---|---|
 | `clean` | The learner | Heard through on the review page and not rejected. |
-| `not_clean` | The learner | Rejected for its sound: a click, a cut-off start, a buzz, a robotic patch. |
+| `not_clean` | The learner | Rejected as damaged: a click, a cut-off start, a hum under the voice, a warbling patch (4.7). |
 | `pass` | A Mandarin speaker | It is right, although a check failed or could not decide. |
 | `wrong` | A Mandarin speaker | It is wrong, although both checks passed. |
+
+- A clip carries at most one decision from the learner and one from a Mandarin speaker. A
+  later decision from the same side replaces the earlier one, which is how a rejection is
+  taken back.
+- For the learner's decisions, `basis` says where the decision was taken: `review`,
+  `second hearing` (4.7), or `flag` for a clip sent back from a lesson. `verified_by` is
+  empty, as file 01 lays down for the learner's own judgements: the decision is the row.
+- For a speaker's decision, `verified_by` is their name, which a clip they passed carries
+  as `approved_by`, and `basis` is their note, if they leave one.
 
 A decision names a clip by the hash of its file. If the store is lost, the decisions cannot
 be applied to clips made again, which is one more reason to back the store up.
@@ -171,8 +181,9 @@ Four preferences, read and changed through file 02's preference commands:
 | `audio.intro_voice` | `default`, or the ID of a voice that qualifies (4.10) |
 
 An attempt's `prompt` (file 00 section 6) lists every clip played for the question, in
-order, each by its asset ID with the time it started. The voice and the pace follow from
-the asset, so the record shows exactly what was heard.
+order, each by its asset ID, its voice and its pace, with the time it started. The voice
+and the pace are written out, not left to be looked up: a later build may have replaced
+the clip or dropped its voice, and the record must still show exactly what was heard.
 
 The output device is a setting of the installation, in `settings.json`.
 
@@ -188,13 +199,13 @@ Run with `uv run pipeline <command>`, like file 01's.
 | `clips ingest VOICE` | Cuts a human collection, already fetched under the lock file, into clips, and matches each to its owner by the reading the collection labels it with. |
 | `clips make VOICE` | Generates a voice's missing clips by running its engine (4.3). |
 | `clips check` | Runs both checks and the screens on every clip not yet checked by the current checker versions. |
-| `review clips` | The learner's page (4.7). Plays the clips that passed, one after another. Saves `clean` or `not_clean`. |
+| `review clips` | The learner's page (4.7). Plays a voice's opening examples, then its clips that are held to be right, one after another. Saves `clean` or `not_clean`. Flagged clips, and rejected clips of a group that stands out, are played again first. |
 | `review clips --speaker` | For a Mandarin speaker. Shows the clips where a check failed or could not decide, and clips flagged in lessons, each with what it should say and what each check found. Saves `pass` or `wrong`. |
 | `clips trial VOICE` | Runs a voice marked `trial` over the whole list for the tier, checks it, and reports its pass rates. Adds nothing to a build (4.9). |
-| `clips report` | Coverage per voice and pace; pass rates per check, per tone and per kind of clip; measured syllables per second at each pace; what still waits and why. |
+| `clips report` | Coverage per voice and pace; pass rates per check, per tone and per kind of clip; how often each check passes a recording given a wrong reading (4.5, 4.6); measured syllables per second at each pace; the learner's rejections by voice and by group (4.7); what still waits and why. |
 
-The `clips` hook that file 01's `build` runs writes the `voice` rows and the `asset` rows
-for approved clips, and copies their files into media. It makes nothing and checks
+The `clips` hook that file 01's `build` runs writes a `voice` row for each active voice
+and the `asset` rows for its approved clips, and copies their files into media. It makes nothing and checks
 nothing: a build never waits on a speech model.
 
 ### 3.2 Engine adapters
@@ -219,9 +230,9 @@ line, as file 00 section 9 lays down for the speech service.
 
 | Command | Does |
 |---|---|
-| `audio_prompt(question_id, owner, purpose)` | Chooses what a question plays (4.10). `purpose` is `ask`, or `cold` for a check of something not yet taught. Returns one clip, or for a neutral-tone sound its usable frames in order, each with its asset ID, a URL, its duration, voice and pace. The same question always gets the same answer. |
+| `audio_prompt(question_id, owner, purpose)` | Chooses what a question plays (4.10). `purpose` is `ask`, or `cold` for a check of something not yet taught. Returns one clip, or for a neutral-tone sound its usable frames in order, each with its asset ID, a URL, its duration, voice and pace. It is asked at the start of each try. The same question, with the same replays behind it, always gets the same answer. |
 | `audio_replay(question_id)` | The clip for the next replay of that question: the same one, or the careful one of the same voice (4.10). Counts the replay. |
-| `audio_model(context_id, owner)` | A clip for a moment that is not a question: an introduction, a correction, something to repeat after. Chosen by the same rules, with the ID of the loop step standing in for a question's. |
+| `audio_model(context_id, owner)` | A clip for a moment that is not a question: an introduction, a correction, something to repeat after. Chosen by the same rules. `context_id` stands in for a question's ID: a stable ID that the lesson engine gives the moment (file 07). |
 | `audio_voices()` | The voices that may be chosen in settings, each with its coverage. |
 | `audio_credits()` | The licence and attribution of every voice in the build. |
 
@@ -237,7 +248,8 @@ spelling and may be sent.
 ### 3.4 What this module calls
 
 - The `graph` crate (file 01): `assets`, `voices`, `frames`, `node`, `sounds`, `phrase`,
-  `tiers`, `tier_nodes`.
+  `tiers`, `tier_nodes`; and `meanings` and `dependents`, which say whether a word is a
+  grammar word and which patterns use it (4.10).
 - The learner model (file 02): `learner_confidence`, for whether `listen` is firm, and
   `learner_preference_get`.
 - In the pipeline: file 01's staging data, for each word's and phrase's `spoken_reading`
@@ -261,6 +273,9 @@ spelling and may be sent.
 - **A sound that exists only through a tone change** still has a clip said alone.
   `sound:ni2`, which 你 takes in 你好, is simply `ní`.
 - **A sound with the `r` ending** is one syllable and has one clip.
+- **A sound the human set cannot supply** gets a clip said alone from the generated
+  introducing voice. That covers a sound the set has no recording of, and one whose
+  recording failed a check or was rejected.
 
 `clips plan` gives the real counts once tier 1 is built. As an order of size: a few hundred
 sounds, 500 words and about 330 phrases, which is about 2,000 clips for the two
@@ -381,11 +396,22 @@ This check asks whether each syllable was said with the tone it should have.
 - The tones expected are those of `said`: the tones as said, after tone changes.
 - A clip passes when every judged syllable passes. It fails when any fails. It is `unsure`
   when any could not be measured.
+- The detail kept for each syllable names the row it was judged by and, for a third tone,
+  whether voicing broke.
 
-**The bands are fitted before they are trusted.** The human syllable recordings carry
-their tones as labels. The bands are first set so that those recordings pass, and the
-share that does not is reported. Pitch alone is a weaker judge inside running speech than
-on single syllables, which is why this check never stands alone.
+**The bands are fitted before they are trusted.** The human recordings carry their tones
+as labels, so the check can be measured from both sides, with no Mandarin speaker.
+
+- **A right reading should pass.** Each recorded syllable is checked as the tone it is
+  labelled with, and each recorded word of two or more syllables as its tones as said.
+- **A wrong reading should fail.** Each recorded syllable is also checked as each of the
+  other three tones, and each recorded word with one of its tones changed to another.
+- The bands are set to pass the first and refuse the second. Both shares are reported,
+  the second for each pair of tones. Bands fitted only to pass what is right could be
+  made as wide as wished.
+
+Pitch alone is a weaker judge inside running speech than on single syllables, which is why
+this check never stands alone.
 
 ### 4.6 Check two: recognition
 
@@ -406,27 +432,83 @@ the length of the clip.
   second look beside the first check. The clip passes when, for every syllable, the
   expected one scores highest by `heard_margin`.
 - A clip the recogniser could not process is `unsure`.
+- **How often it is fooled is measured too**, on the human recordings, which a person
+  labelled. Each recorded word is checked against its own reading, and against that
+  reading with one syllable swapped for a sound easily taken for it. The share of wrong
+  readings that pass is reported. Each recorded syllable is put to the forced choice, and
+  the share whose own label wins is reported.
 
 ### 4.7 Cleanliness, approval, and the two review pages
 
 **Screens.** Before anyone listens, every clip is screened for damage a machine can see:
 clipping, a start or end cut off inside the sound, silence where speech should be, a
 length per syllable outside `length_low` to `length_high` times the usual for its voice
-and pace, and a level more than `level_outlier` from its voice's. A screen can reject a
-clip. It can never approve one.
+and pace, a level more than `level_outlier` from its voice's, and a peak that would pass
+`peak_ceiling` at its voice's fixed gain (4.8). A screen can reject a clip. It can never
+approve one.
 
-**The learner's page.** `review clips` plays, in shuffled order, every clip that passed
-the screens and is held to be right: both checks passed, or a Mandarin speaker marked it
-`pass`. Clips the learner flagged in a lesson are played again here, first.
+**The learner's page.** `review clips` plays every clip that passed the screens and is
+held to be right: both checks passed, or a Mandarin speaker marked it `pass`. It takes one
+voice at a time, in shuffled order within the voice.
 
-- The screen shows a counter and nothing else: no characters, no pinyin, no English. The
-  learner is judging the sound of a recording, and needs nothing more. Showing a meaning
-  would pair Mandarin with English, which the program never does. Showing characters would
-  teach nothing and could spoil a later cold check.
-- Clips play one after another. One key rejects the clip just heard, and one plays it
-  again. A clip heard through and not rejected is `clean`.
-- The introducing voices come first. For tier 1 that is about an hour of listening, taken
-  in as many sittings as the learner likes. Extra voices can wait.
+**A sitting has a fixed order**: clips the learner flagged in a lesson; then the rejected
+clips of any group that stands out, as described below; then, for a voice not yet begun,
+its opening examples; then that voice's clips.
+
+- **It asks for no Mandarin.** Whether a clip says the right thing is settled before the
+  clip reaches this page, and the learner is not asked. They judge one thing: whether the
+  recording is damaged.
+- **Damage is something added to the voice or missing from it.** A click or a pop. A hum
+  or a hiss under the voice. A start or an end cut off. A stutter, or a sound said twice.
+  A stretch where a generated voice warbles or rings.
+- **The measure is the voice, not the language.** After a few dozen clips the learner
+  knows how a voice sounds, and a fault stands out against it. A sound that is only
+  strange, and keeps coming back, is Mandarin.
+- **Nothing on the screen says what a clip is.** While clips play it shows a counter and
+  the keys: no characters, no pinyin, no meaning. Showing a meaning would pair Mandarin
+  with English, which the program never does. Showing characters would teach nothing and
+  could spoil a later cold check.
+- **Three keys.** Clips play one after another. One key rejects the clip just heard, one
+  plays it again, and one takes back the last decision. A clip heard through and not
+  rejected is `clean`.
+- **In doubt, hear it again. Still in doubt, reject.** Another rendering costs nothing.
+  If the doubt was the language, the next rendering will have it too. When that one is
+  rejected as well, the check on the learner's own ear, below, plays the two together.
+- **The introducing voices come first.** For tier 1 that is about an hour of listening,
+  taken in as many sittings as the learner likes. Extra voices can wait.
+
+**Opening examples.** Four ordinary sounds of Mandarin are easily taken for faults by
+someone new to it. Before the first clip of a voice the page plays up to `examples_each`
+clips of each, picked from that voice's own clips, and says in one line of English that
+these are ordinary sounds of the language and not damage. It does not name them. Hearing
+an example decides nothing about the clip, and a voice with no clip of a kind plays none.
+
+| What a new ear hears | What it is | Examples are picked from |
+|---|---|---|
+| A rattle or a break in the voice at the bottom of a syllable | How a third tone is often said | Third tones in which the pitch check found a break in voicing |
+| A syllable that is mostly a buzz or a hiss | `zi`, `ci`, `si`, `zhi`, `chi`, `shi` and `ri` | Clips of one syllable that say one of these |
+| A syllable that drops sharply and stops | A fourth tone | Clips of one syllable in the fourth tone |
+| A last syllable that is light and very short | A neutral tone | Frames, and two-syllable words that end in a neutral syllable |
+
+**A check on the learner's own ear.** A fault belongs to one clip. When rejections gather
+on one sound, the likelier cause is the sound itself. `clips report` counts the learner's
+rejections, across all voices, in three kinds of group:
+
+- Clips that say the same thing: the same owner and the same syllables, in any voice and
+  any rendering. Two rejections make this group stand out. It is what happens when a
+  rejected clip is made again and the new one is rejected too.
+- Clips that contain a given syllable, whatever its tone.
+- Clips whose last syllable has a given tone, the neutral one included.
+
+A group of the last two kinds stands out when it holds at least `reject_min` rejections
+and its share of rejected clips is at least `reject_ratio` times the learner's share over
+all the clips they have heard.
+
+At the next sitting the page plays each such group's rejected clips again in a run, at
+their place in the order above, and takes a fresh decision on each. Heard together, what they share
+is the voice or the language, and a fault is what differs. Nothing is reversed
+automatically. A decision taken there has `second hearing` as its basis and is not counted
+towards a group again.
 
 **The speaker's page.** `review clips --speaker` is for a Mandarin speaker. It shows what
 the learner's page hides: the characters, the pinyin as said, and what each check
@@ -440,7 +522,7 @@ not matter: a speaker's `pass` puts a clip on the learner's page, and the learne
 `clean` then approves it.
 
 **What counts for readiness** (file 01 section 4.7): an owner has the clip it needs when
-it has an approved clip that an introduction can use.
+it has an approved clip, of an active voice, that an introduction can use.
 
 | Owner | Needs |
 |---|---|
@@ -448,8 +530,8 @@ it has an approved clip that an introduction can use.
 | A word or phrase | One approved `careful` clip. |
 | A one-syllable word said in the neutral tone | Nothing of its own. It waits on its sound, as every word does. |
 
-A missing natural clip is not a gap. The careful one is played in its place and the report
-lists it.
+A missing natural clip is not a gap. What plays in its place follows the order of 4.10,
+and the report lists it.
 
 ### 4.8 Processing and loudness
 
@@ -463,7 +545,8 @@ lists it.
   all.
 - **The gain is fixed once.** It is set from the voice's first full batch and stored in
   `voices/{voice}.json`. Clips added later use the same gain. Recomputing it would change
-  every file of the voice, and with them the content version.
+  every file of the voice, and with them the content version. A later clip too loud for
+  that gain is refused by the screens, and another rendering is tried.
 
 ### 4.9 Choosing the generated voice
 
@@ -491,9 +574,9 @@ voice become its first batch.
 
 ### 4.10 Which clip is played
 
-The Rust core chooses. The choice is a fixed function of the question's ID and of the
-learner's state when the question began, so that a question replays the same way from the
-record.
+The Rust core chooses. The choice is a fixed function of the question's ID, of the
+learner's state when the question began, and of the replays already made in that
+question, so that a question replays the same way from the record.
 
 **Pace.**
 
@@ -524,7 +607,8 @@ record.
   item by ear. After that, one of the voices that has a clip of it at the pace being
   played, the introducing voice among them, picked by the question's ID. For a sound that
   means any voice with a clip of it.
-- **`one`**: always the introducing voice.
+- **`one`**: the introducing voice, whenever it has a clip at the pace being played.
+  Another voice is heard only through the order above, when it has none.
 - **`all`**: any voice with a clip at the pace being played, from the first hearing.
 
 A voice **qualifies** to be chosen as the introducing voice when it is generated, has both
@@ -548,8 +632,11 @@ need a careful version.
   played, and the prompt lists it. A replay is a mark against fluency in file 02 either
   way.
 - The count that brings the careful clip runs over the whole question, across its tries.
+  It is the sum of the `replays` signals of the tries so far, so it can be rebuilt from
+  the record.
   Once the learner has needed it slower, a second or third try starts from the careful
-  clip. The `replays` signal itself belongs to one try, as file 00 defines it.
+  clip: `audio_prompt`, asked again at the start of the try, returns it. The `replays`
+  signal itself belongs to one try, as file 00 defines it.
 
 ### 4.11 Playing with known timing
 
@@ -557,7 +644,8 @@ Thinking time is measured from the end of the prompt (file 02 section 4.6), so t
 a clip ends has to be known, not guessed.
 
 - The clips of a loop are fetched and decoded when the loop starts. Nothing is decoded
-  when a question appears.
+  when a question appears. Where a natural clip is to play, the careful clip of the same
+  voice is fetched with it, since a replay may call for it.
 - A clip is scheduled to start at a stated time on the audio clock. Its end is that start
   plus its length. The audio clock is tied to the wall clock through the output's own
   timestamp and its reported latency.
@@ -581,6 +669,8 @@ Every value is a starting point. The checks' thresholds are fitted in hands-on t
 | `heard_min_ms`, `heard_margin` | 700 ms, to be set | 4.6 | Recognisers are unreliable under about 0.7 s |
 | `level_outlier` | 3 dB | 4.7 | Research pass |
 | `length_low`, `length_high` | 0.5, 2.0 | 4.7 | Own guess |
+| `examples_each` | 3 | 4.7 | Own guess |
+| `reject_min`, `reject_ratio` | 4 rejections, 3 times | 4.7 | Own guess |
 | `lead_ms`, `tail_ms` | 60 ms, 120 ms | 4.8 | Own guess |
 | `loudness_target`, `peak_ceiling`, `level_tolerance` | −18 LUFS, −1 dBTP, 0.5 dB | 4.8, 8 | Research pass; the last is an own guess |
 | `voice_tie` | 2 points of pass rate | 4.9 | Own guess |
@@ -602,7 +692,8 @@ Every value is a starting point. The checks' thresholds are fitted in hands-on t
   each of its syllables is put to the forced choice, and each wins. Both checks pass, for
   both paces.
 - **Reviewed.** The learner hears both clips on the review page, among hundreds of others
-  and with nothing on the screen, and rejects neither. They are approved.
+  and with nothing on the screen to say what they are, and rejects neither. They are
+  approved.
 - **Built.** Two `asset` rows for the word, in the introducing voice. The word no longer
   has a `clip` gap.
 - **First hearing.** The learner is not firm on 你好, so the careful clip plays, in the
@@ -649,36 +740,39 @@ obtains it, its six speakers become further voices for sounds.
 | No rendering of a key passes within `make_tries` | The key waits and is listed. If it is the only clip an owner could be introduced with, the owner keeps its `clip` gap. |
 | The two trackers disagree through most of a syllable | The clip is `unsure`. It does not pass. |
 | The two checks disagree | The clip does not pass. It goes to the speaker's page with both findings. |
-| A human recording's label matches no owner's reading as said | It is not used. Listed in the report. |
-| The human syllable set lacks a sound | The generated introducing voice supplies it, and the report says so. |
-| The learner rejects a clip as not clean | It is rejected. `clips make` tries another rendering. |
+| A human recording's label matches no owner's written form and dictionary reading | It is not used. Listed in the report. |
+| The human syllable set lacks a sound, or its recording of one fails a check or is rejected | The generated introducing voice supplies it, and the report says so. |
+| The learner rejects a clip as not clean | It is rejected. `clips make` tries another rendering. A later decision on the same clip takes the rejection back. |
+| The learner's rejections gather on one thing said, one syllable or one tone | The report lists the group, and the next sitting plays its rejected clips again, before any new clip, for a fresh decision (4.7). Nothing is reversed automatically. |
+| The learner rejects every rendering of the only clip an owner could be introduced with | The owner keeps its `clip` gap, and the report names the learner's rejections as the cause. |
 | The learner flags a clip in a lesson | It returns to both review pages. It stays in use until someone decides. |
 | A clip's file is missing when the app starts | File 01's run-time check gives its owner a gap for that run if it was the only clip an introduction could use. |
 | The chosen introducing voice has no clip for an item | The default voice's clip plays. |
 | A one-syllable neutral-tone word is taught and no carrier of its sound's frames is met | The first frame plays and its carrier is brought with the word, charged as one sound (4.2). |
-| A question about a neutral-tone sound comes up and no carrier is met | The question is not asked yet. The sound is still heard inside the longer word that brought it. |
+| A question about a neutral-tone sound would come up and no carrier is met | It is not asked yet: file 02 asks about such a sound only once a carrier of one of its frames is met. The sound is still heard inside the longer word that brought it. |
 | The clip store is lost | Human clips can be cut again from the archive. Generated clips must be made, checked and reviewed again, and the content version changes. |
 | The audio output is unavailable | The question is not shown. An exercise that needs sound waits, and the learner is told. |
 | A clip fails to decode | The owner's next clip is tried. The failure is logged with the asset ID. |
-| A replay is asked for after the answer was submitted | It plays and is not counted: the signals of an attempt close when it is submitted. |
+| A replay is asked for after the answer was submitted | It plays the clip that try last played. It is not counted, either in the attempt's signals, which close when it is submitted, or towards the count that brings the careful clip. |
 
 ## 7. Untested assumptions
 
 | Assumption | Test that settles it | If it fails |
 |---|---|---|
 | A generated voice says single syllables, frames and short words with the right tones often enough | Hands-on test 2: pass rates by kind of clip and by tone | More tries; another engine; more of the load on human recordings |
-| A generated frame sounds like a real two-syllable utterance | A Mandarin speaker hears a sample | Use real two-syllable words of the tier as frames |
-| The pitch bands tell the tones apart on single syllables | Fit on the labelled human syllables; report the share that passes | Refit; add a second measure such as slope |
-| The pitch check is still useful inside phrases | Agreement with a Mandarin speaker on a sample of phrases | In phrases, treat it as a flag for review and not a gate |
+| A generated frame sounds like a real two-syllable utterance | The length and pitch of its neutral syllable against the syllable before, set beside the same measures in recorded words that end in a neutral syllable. A Mandarin speaker hears a sample, if one is at hand. | Use real two-syllable words of the tier as frames |
+| The pitch bands tell the tones apart on single syllables | Fit on the labelled human syllables from both sides (4.5): the share that passes as labelled, and the share that passes as another tone | Refit; add a second measure such as slope |
+| The pitch check is still useful inside phrases | On recorded words of two or more syllables: the share that passes as said, and the share that passes with one tone changed (4.5). Agreement with a Mandarin speaker on a sample of phrases, if one is at hand. | In phrases, treat it as a flag for review and not a gate |
 | The recognisers hear correct short clips correctly | Pass rate on the human word recordings, which are known to be right | Lean on the forced choice; lower `heard_min_ms` |
 | A keyword spotter can run a forced choice between close sounds | Scaffold | Short clips wait for a Mandarin speaker |
-| Two recognisers passing a wrong clip is rare | A Mandarin speaker samples approved clips | Require both to agree |
+| Two recognisers passing a wrong clip is rare | The share of recorded words that pass against a reading with one syllable swapped (4.6). A Mandarin speaker samples approved clips, if one is at hand. | Require both to agree |
 | The aligner installs and runs on this machine | Scaffold | Human multi-syllable clips stay out |
-| A rule-placed pause sounds natural | A Mandarin speaker hears a sample of careful phrases | No pauses, slower only; or pauses marked by hand |
+| A rule-placed pause sounds natural | A Mandarin speaker hears a sample of careful phrases. No test without one is known, so until then this stays open. | No pauses, slower only; or pauses marked by hand |
 | A pace of 0.8 is slow enough to help and not so slow as to distort | Measured syllables per second; the learner's first-try results by pace | Change `careful_rate`; it is one setting |
 | Moving between paces by firmness does not leave the learner dependent on the careful pace | Share of items that reach natural and stay there | A third, middle pace; or natural after a fixed number of good answers |
 | The human syllable set covers nearly all tier-1 sounds | `clips plan` | The generated voice fills the rest |
 | An hour of clip review is tolerable | The learner's own experience of the first batch | Review a sample of each voice and trust the screens for the rest |
+| A learner who knows no Mandarin can tell a damaged recording from a sound that is only new to them | The share of their rejections that fall in a group that stands out, and the share a second hearing takes back (4.7) | More opening examples. Failing that, rejections in a group that stands out are not applied, and its clips rest on the screens. |
 | Web Audio in the web view starts a clip within `timing_tolerance` of the time asked | Record the output and compare, in the scaffold | Native playback |
 | The audio output can be resumed without a click | Scaffold | Ask for one key press when the app opens |
 | The app's own URL scheme can serve a whole audio file to the web view for decoding | Scaffold | Hand the bytes to the web view through a command |
@@ -699,29 +793,47 @@ obtains it, its six speakers become further voices for sounds.
 4. **Pitch check.**
    - The labelled human syllables pass at the reported rate, and that rate is in the
      report for each tone.
+   - Each labelled syllable is also checked as each of the other three tones, and each
+     recorded word with one tone changed. The share that wrongly passes is in the report
+     for each pair of tones.
    - A first-tone clip given as a fourth tone fails. A clip of silence is `unsure`.
    - A third tone at the end of a clip must dip. Before another syllable it passes only
      low. Before a pause inside a careful phrase it passes on either form.
    - A neutral syllable never fails on pitch.
    - The same clip checked twice gives the same result.
-5. **Recognition check.** A clip of 你好 passes. The same clip checked against `ni3 lao3`
+5. **Recognition check.** A clip of 你好 passes. The same clip checked against `ni2 lao3`
    fails. A single syllable, and a two-syllable clip shorter than `heard_min_ms`, are put
-   to the forced choice, syllable by syllable, and not to open recognition.
+   to the forced choice, syllable by syllable, and not to open recognition. The report
+   gives the share of recorded words that pass against a reading with one syllable
+   swapped, and the share of recorded syllables whose own label wins the forced choice.
 6. **Screens and processing.** A clipped file and one with its start cut off are rejected.
    Processing the same raw file twice gives the same bytes. After levelling, no clip
    exceeds the ceiling, and each voice measures within `level_tolerance` of the target
-   unless the ceiling lowered its gain, which the report then states.
-7. **Review pages.** The learner's page contains no character, no pinyin and no English. A
-   clip heard through is `clean`; one rejected is `not_clean`. The speaker's page shows
-   what each check found. No clip is approved without a `clean` decision. A clip that
-   failed a check and was marked `pass` by a speaker appears on the learner's page, and is
-   approved once heard through, with the speaker's name as `approved_by`.
+   unless the ceiling lowered its gain, which the report then states. A clip added after
+   its voice's gain was fixed, and too loud for that gain, is rejected.
+7. **Review pages.**
+   - While clips play, the learner's page shows nothing that says what a clip is: no
+     character, no pinyin and no meaning. A clip heard through is `clean`; one rejected
+     is `not_clean`.
+   - Before the first clip of a voice the page plays the opening examples. Playing one
+     saves no decision.
+   - The last decision can be taken back. A later decision on a clip replaces the
+     learner's earlier one. Each decision's `basis` says where it was taken: `review`,
+     `second hearing` or `flag`.
+   - With two renderings of one clip rejected, the next sitting plays both again before
+     any new clip. With five of the eight clips that contain one syllable rejected, and
+     one other rejection in two hundred clips, it does the same for those five. A decision
+     taken at a second hearing does not count towards a group again.
+   - The speaker's page shows what each check found. No clip is approved without a
+     `clean` decision. A clip that failed a check and was marked `pass` by a speaker
+     appears on the learner's page, and is approved once heard through, with the
+     speaker's name as `approved_by`.
 8. **Frames.** Every neutral-tone sound has up to four frames with the tier's four
    carriers. No neutral syllable has a clip said alone. 吗 and 的 are ready with no clip of
    their own, once their sounds are.
 9. **The build hook.**
-   - Only approved clips have `asset` rows. Every row has a voice, a pace, spans, a
-     licence and an attribution. Every voice with a clip has a `voice` row with its range
+   - Only approved clips have `asset` rows, and none belongs to a voice marked `trial` or
+     `retired`. Every row has a voice, a pace, spans, a licence and an attribution. Every voice with a clip in the build has a `voice` row with its range
      and its coverage.
    - No command sends the syllables of a clip to the web view.
    - A word with a careful clip has no `clip` gap, and one with only a natural clip has
@@ -740,8 +852,11 @@ obtains it, its six speakers become further voices for sounds.
       firm by ear.
     - With the introducing voice lacking a careful clip that another voice has, the other
       voice's careful clip plays, not the introducing voice's natural one.
-    - `audio.pace` overrides both ways. `one` never leaves the introducing voice.
-    - The same question ID gives the same clip. A cold check plays careful.
+    - `audio.pace` overrides both ways. Under `one`, no other voice plays while the
+      introducing voice has a clip at the pace being played.
+    - The same question ID gives the same clip on its first try, and on a later try
+      unless its replays have already brought the careful one. A cold check plays
+      careful.
     - A voice with 94 percent coverage is not offered as an introducing voice.
 12. **Replays.** The first replay is the same clip. The second, of a natural clip, is the
     careful clip in the same voice, and with `audio.replay_slows` off it is the same clip
@@ -759,7 +874,8 @@ obtains it, its six speakers become further voices for sounds.
 - **File 01**: the `voice` table and the clip fields of `asset.detail`; the `voices` and
   `frames` calls; which clips count for a `clip` gap; the new sources and the models used
   only for checking; `clips.tsv`.
-- **File 02**: a one-syllable neutral-tone word may bring the carrier of its frame.
+- **File 02**: a one-syllable neutral-tone word may bring the carrier of its frame. A
+  question about a neutral-tone sound waits until a carrier of one of its frames is met.
 - **File 04**: a neutral-tone sound is spelled from a frame.
 - **File 06**: the pitch tracker and tone bands are shared, and are revised there on the
   learner's own voice. It reads each clip's spans and pitch curve, and each voice's range.
@@ -767,9 +883,11 @@ obtains it, its six speakers become further voices for sounds.
   Repeating a neutral-tone sound means repeating a frame.
 - **File 07**: when a clip plays; the replay key; whether anything shows that the pace
   changed; how several frames are presented in turn; the settings for pace, replays and
-  voices; the credits screen; the control that flags a clip.
+  voices; the credits screen; the control that flags a clip; a stable ID for each moment
+  outside a question at which a clip plays.
 - **Hands-on test 2** now decides the generated voice by the rules of 4.9, fits the tone
-  bands on the labelled syllables, and measures playback timing.
+  bands on the labelled recordings from both sides, and measures how often each check
+  passes a wrong reading. Playback timing is measured in the scaffold.
 - **Tone Perfect** is released on request to its authors. A request would have to come
   from the learner. Nothing here depends on it.
 
@@ -795,3 +913,38 @@ obtains it, its six speakers become further voices for sounds.
     gain. Coverage is counted over every tier in the build.
   - Two more settings are named. The system voice is set aside for one reason only. The
     fallback for serving media no longer hands the web view a file path.
+- After the learner asked how much Mandarin the clip review needs:
+  - It needs none, and the page now says what it does ask. Damage is something added to a
+    voice or missing from it, judged against that voice's other clips. The first wording
+    listed a buzz as damage, which several ordinary syllables are.
+  - Each voice opens with examples of four ordinary sounds that a new ear takes for
+    faults. A decision can be taken back. Where rejections gather on one thing said, one
+    syllable or one tone, those clips are heard again together.
+  - Both checks are measured on the human recordings from both sides, with the right
+    reading and with a wrong one, so their reliability does not wait for a Mandarin
+    speaker. Tone bands fitted only to pass what is right could have been made as wide as
+    wished.
+  - A sound whose human recording fails a check or is rejected is supplied by the
+    generated voice, as a sound the set lacks already was.
+- After a second independent read, of files 00 to 05 together:
+  - The failure table still matched human recordings by the reading as said. It now
+    matches by written form and dictionary reading, as 4.3 does.
+  - A missing natural clip follows the order of 4.10, which tries another voice at the
+    natural pace before the careful clip.
+  - A later try of a question may start from the careful clip, so the clip chosen depends
+    on the replays already made, and `audio_prompt` is asked at each try. The careful
+    clip is fetched with the natural one.
+  - `one` keeps the introducing voice while it has a clip at the pace being played. A
+    sitting of the review page has one stated order. Playback timing is measured in the
+    scaffold only.
+  - A voice has a name. `retired` is defined. A speaker's decision carries their name. A
+    clip too loud for its voice's fixed gain is refused. `meanings` and `dependents` are
+    added to the graph calls.
+  - An attempt's prompt writes out the voice and pace of each clip beside its asset ID.
+    Two passages had said so and two had said they follow from the asset, which fails
+    once a later build replaces the clip or retires its voice.
+  - A build takes clips from active voices only, and readiness counts those alone. A
+    replay made after an answer is submitted plays and counts towards nothing. The
+    decision on voice variety no longer says "never".
+  - A question about a neutral-tone sound waits for a met carrier, and that rule is
+    carried to file 02.
