@@ -108,7 +108,7 @@ Rebuilt from the lasting record by replay (section 4.15). Safe to delete.
 | `fluency` | `node_id`, `skill` | The item's pace record, `last_at`, count of observations, count of fluent ones. |
 | `indirect` | `node_id`, `skill` | Accumulated indirect credit from −1 to 1, `updated_at`. |
 | `mixup` | `node_a`, `node_b`, `skill` | Count and last time the learner gave one for the other. |
-| `baseline` | `skill`, `device` | The learner's fluent thinking time and fluent working rate, and how many answers they rest on. For `write` and `assemble`, one per kind of input device. |
+| `baseline` | `skill`, `device` | The learner's fluent thinking time and fluent working rate, and how many answers they rest on. For `write` and `assemble`, one per kind of input device, which is the attempt's `device` signal (file 00 section 5.6). |
 | `allowance` | `kind` | Current allowance for shapes, sounds and meanings, and the smoothed recall behind each. |
 | `edge` | `family`, `scope` | Where the edge search stands: furthest pass, nearest failure, checks used (4.11). |
 | `prior` | `family`, `scope` | Running estimate of how likely an unmet item is to be known already. |
@@ -175,7 +175,8 @@ Nothing else in this module scores an answer.
 `learner replay` (rebuild derived state), `learner simulate` (section 4.18), `learner refit`
 (force a refit, section 4.3), `learner flags` (export the learner's `flagged` events as a
 file the pipeline's review pages read), `learner rescore` (run the current scorers over
-saved captures and append a rescore for each attempt whose result changes).
+saved captures and saved responses, and append a rescore for each attempt whose result
+changes).
 
 ## 4. Internal design
 
@@ -429,7 +430,8 @@ neither.
   that were already proved. Until there are `fluent_min` such answers, the built-in
   `start_pace` for the skill is used and blended out as answers arrive. For handwriting and
   assembly it is kept separately for each kind of input device, since a mouse and a
-  trackpad are not equally fast.
+  trackpad are not equally fast. The kind is read from the attempt's `device` signal, so
+  it survives a replay and does not depend on a capture.
 - **Expected time** for an answer is the fluent thinking time plus the fluent working rate
   times the answer's units of work.
 - **Pace ratio** is the time taken divided by the expected time.
@@ -663,8 +665,9 @@ met and still have something to teach:
   characters happen to have been taught with other words has still never been read.
 
 A word of the last two kinds may cost nothing, since nothing in it is unfamiliar. Its item
-teaches the sides not yet proved and keeps the rest. Once taught, it is a candidate no
-longer.
+teaches the sides not yet proved and keeps the rest. It stops being a candidate when none
+of the three still holds, which one item may not achieve: a character named in a phrase
+loop has still not been traced.
 
 A candidate must also fit the allowance.
 
@@ -701,7 +704,7 @@ What each kind of node gets inside an item:
 | A shape-only character or part | Shown, highlighted inside the character that contains it, traced once in stroke order, marked "shape only". Never asked on its own. It costs one shape and nothing else. Where the character's link gives the piece a meaning there (file 01), that meaning is shown in place of the mark, and is charged with the character. |
 | A one-off piece | Not brought as a node. It is shown as part of its character, in stroke order, and nothing more is made of it. |
 | A squeezed form whose full character is in the tier (亻) | Shown as a form of that character (人), which must be met first or come earlier in the same loop, and traced once in stroke order. Never asked on its own: it shares the full character's meaning, so no prompt could tell the two apart. What is known of it comes from the characters written with it (4.8). |
-| A sound | Heard and repeated. |
+| A sound | Heard and repeated. A neutral-tone sound is heard and repeated in a frame, or in the longer word that brought it, never alone (file 05). |
 | A grammar word | Its shape and sound, with a mark that its meaning comes with a pattern. Its `read_aloud` is practised and its character is traced. Writing it from memory is asked only later, inside a phrase, because its sound alone does not say which character is meant (的, 得 and 地 sound the same). Without the microphone nothing about it is checked before its first phrase. It is met, and that is all its pattern asks of it. |
 
 **Needed and already shown.** A node the item needs that is met only by being shown is
@@ -826,7 +829,9 @@ unfamiliar territory.
 
 **Attempt anything.** `learner_cold_check` works on any node. A pass counts like any other. A
 failure returns the route through what the node needs. A node that is never asked on its
-own is checked through the commonest ready character or word that contains it. The answer
+own is checked through the commonest ready character or word that contains it. So is a
+neutral-tone sound while no carrier of its frames is met: it is checked through the
+commonest ready word said with it. The answer
 is recorded about that whole, and the node moves by its own part score. A grammar word is
 checked through a ready phrase of a pattern that uses it, with the word left out for the
 learner to write.
@@ -853,6 +858,11 @@ The review stream, in order:
 
 Due `spell` items join section 1 only while the pinyin tool is on.
 
+A neutral-tone sound is asked about only through one of its frames, and only once the
+learner has met that frame's carrier (file 05). Until then it is left out of every section,
+and nothing is owed on it. The same holds outside the stream: a follow-up or a cold check
+that would ask about such a sound goes through a word said with it (4.11, 4.13).
+
 Skills are interleaved, and a node is not repeated within `repeat_gap` questions. When fewer
 nodes are available than that allows, the gap shrinks to fit. The stream reports the moment
 it passes from section 1 into the rest, so the interface can show that nothing is owed. It
@@ -868,16 +878,20 @@ the cause. At most one per failure, so it reads as a natural next question.
 |---|---|
 | A word, `write`, with one weak character or part | That character or part alone, if it can be asked alone; otherwise the character that contains it. |
 | A character written with the right shape in the wrong stroke order | The order shown again, then the same character once more. |
-| A word, `listen` or `speak`, with one weak syllable | That sound, against its closest neighbour by tone or consonant. |
+| A word, `listen` or `speak`, with one weak syllable | That sound, against its closest neighbour by tone or consonant. A neutral-tone syllable is put in a frame whose carrier is met; with none met, the word itself is heard again. |
 | A recognition question answered with a specific wrong item | The right and wrong items side by side. |
 | A phrase question | The pattern in a simpler phrase, or the one word that was new. |
 | A built character with a wrong piece | The piece given beside the piece expected. |
 | A built character with the right part in the wrong form | The full character narrowing into its squeezed form. |
-| A misspelled sound, where what was typed is another real sound | The two sounds heard and spelled side by side. |
+| A misspelled sound, where what was typed is another real sound, other than a toned sound left with no tone mark | The two sounds heard and spelled side by side. |
 
-A specific wrong answer also adds to the `mixup` table, unless either of the two is a
-one-off piece. Such a piece has no node: no state is kept for one, and the `mixup` table
-never names one (file 04). Follow-up attempts are ordinary attempts with the context
+A specific wrong answer also adds to the `mixup` table, with two exceptions.
+
+- Either of the two is a one-off piece. Such a piece has no node: no state is kept for
+  one, and the `mixup` table never names one (file 04).
+- The answer is a spelling left with no tone mark for a sound that has a tone. What was
+  typed spells a neutral-tone sound, but the tone may only have been forgotten, so file
+  04's scorer names no other sound and nothing is added. Follow-up attempts are ordinary attempts with the context
 `diagnosis`.
 
 **Flags.** Separately from any answer, the learner can mark a picture or clip as seeming
@@ -1091,7 +1105,7 @@ Exact function names in these crates are confirmed when the project is scaffolde
 | An unmet pattern has no phrase whose other words all need nothing unmet and are firm for reading | Where some phrase has every word met, with all it needs, the phrase loop is built with refreshers (4.10). It is not refused. |
 | An unmet pattern still needs an unmet word, or every one of its phrases contains one | No phrase loop takes it yet. The words it is waiting for, those it uses and those of the phrase that lacks the fewest, are offered in a building-block loop, whatever their tier. |
 | The learner opens a node that is never asked on its own | The check is put through the commonest ready character or word that contains it. |
-| Everything ready has been met | No loop is offered, with the reason `all_met`. Review and cold checks continue. |
+| Everything ready has been met and nothing is left to teach | No loop is offered, with the reason `all_met`. Review and cold checks continue. |
 | A guest session ends abnormally | The guest folder is removed at the next start. |
 
 ## 7. Untested assumptions
@@ -1122,7 +1136,9 @@ Exact function names in these crates are confirmed when the project is scaffolde
 3. **Replay.** Replaying the same record twice gives identical derived tables. Deleting the
    derived tables and reopening restores them. State built row by row equals state built by
    a full rebuild. Adding a rescore row triggers a rebuild that uses the new score. An
-   attempt rescored twice is read with the parts of its second rescore only. A rebuild
+   attempt rescored twice is read with the parts of its second rescore only. `learner
+   rescore` run with unchanged scorers appends nothing; after a scorer changes it appends
+   one rescore for each attempt whose result differs, a built answer among them. A rebuild
    stopped halfway is detected and run again. A restart followed by its cancellation gives
    the state from before the restart.
 4. **Interpretation and memory.** A wrong fast answer gives `again`. A slow correct answer
@@ -1154,6 +1170,9 @@ Exact function names in these crates are confirmed when the project is scaffolde
 8. **Fluency.** A minute of hesitation before the first stroke lowers fluency. As a
    simulated learner speeds up, their fluent pace moves and the fluency of an unpractised
    item falls. Fluency of an idle item decays, more slowly for one with many fluent answers.
+   Handwriting done with a mouse leaves the trackpad's fluent pace unchanged, and a replay
+   of the record, a simulated learner's included, keeps the two apart with no capture
+   read.
 9. **Indirect evidence.** Writing a correct 好 with a strong 女 and weak 子 raises credit on
    one and lowers it on the other. A failed 女 lowers 好 and, less, 你好. A direct answer on
    a node zeroes its credit. No indirect evidence appears in the history used for fitting.
@@ -1202,6 +1221,8 @@ Exact function names in these crates are confirmed when the project is scaffolde
       words in the same session.
     - 的 taught before the learner has met any carrier of its sound's frames is charged
       one sound for the first frame's carrier. Taught after, it is not.
+    - No question is put about a neutral-tone sound while the learner has met no carrier
+      of its frames. Once one is met, the question plays that frame.
 13. **Cold checks.** A zero-knowledge learner reaches the first loop after three answers. A
     learner with strong oral knowledge has the oral edge bracketed within
     `edge_max_checks`, sees no word marked `inferred` because of its position, and is taught
@@ -1413,9 +1434,23 @@ Further corrections in the same revision, from an independent read of those fixe
   is heard in, charged as one sound, when none of its frames' carriers is met. `frames`
   added to the graph calls.
 - Nothing else changes: the pace and the voice of a clip do not alter what an answer is
-  evidence of. They are recorded in the attempt's prompt.
+  evidence of. Both are written into the attempt's prompt, beside the clip.
 - After an independent read: a word met only by being shown stays a candidate until each
   of its sides is taught or proved, so a word known by ear is still taught to be read even
   when its characters came with other words. A part's stroke order counts as shown when a
   character containing it was proved for `write`. The stroke-order rule names its one
   exception, the cold check.
+- After a second independent read, of files 00 to 05 together:
+  - A question about a neutral-tone sound waits until a carrier of one of its frames is
+    met. File 05 stated this and no file owned it.
+  - The `all_met` row of the failure table matches the proposal rule: nothing is left to
+    teach.
+  - The fluent pace takes the kind of input device from the attempt's `device` signal.
+    Before, the kind was recorded only inside a stroke trace.
+  - A word stops being a candidate when nothing is left to teach, not when it is first
+    taught.
+  - `learner rescore` reads saved responses as well as captures, and has an acceptance
+    check.
+  - A spelling left with no tone mark for a toned sound adds no mix-up and gets no
+    follow-up, as file 04 lays down. The rule on neutral-tone sounds also covers cold
+    checks, follow-ups and the way such a sound is introduced.
