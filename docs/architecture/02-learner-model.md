@@ -145,6 +145,8 @@ A **scope** is a tier (`tier:1`) or a domain.
 | `learner_flag(node, asset)` | Records that a picture or clip seemed wrong. Changes nothing else. |
 | `learner_mark_spelled(words)` | Records that these words' spellings have been shown. |
 | `learner_calibration()` / `learner_record_calibration(row)` | The newest voice calibration, with whether it is in force or still provisional; appends one. Rows are never changed (file 06). |
+| `learner_attempt(attempt_id)` | One attempt as stored: its record, its parts, and its newest rescore where it has one. |
+| `learner_unscored()` | The attempts that have a capture and that no scorer has yet seen, oldest first: no scorer is named on the attempt or on any rescore of it. File 06 scores them when its service returns. An answer a scorer saw and could not tell is not among them. |
 | `learner_confidence(node)` | Whether the node is met, and how: taught, or shown through which skill. Whether its stroke order has been introduced and whether its spelling has been shown. Per skill: status, memory, fluency, confidence, whether it is firm, and the adjective step. A value that rests on inference alone carries a mark (4.8). |
 | `learner_confidence_map(view, nodes)` | One value per node for a view: `reading`, `writing`, `oral` or `combined`, with the same mark on a node whose value rests on inference alone. |
 | `learner_rollup(target)` | The share met and the average confidence of what is met, for one target (4.8). |
@@ -226,7 +228,7 @@ For a first try:
 |---|---|---|
 | Wrong, or "don't know" | `again` | No observation. Speed of a wrong answer is not evidence. |
 | Correct | `hard`, `good` or `easy`, by struggle | One observation. |
-| Unscored: no scorer could run, or the speech scorer could not tell (file 06) | None | None. The attempt is kept for later scoring. |
+| Unscored: no scorer could run, the speech scorer could not tell, or the recording could not be judged at all (file 06) | None | None. The attempt is kept for later scoring. It has no parts, so nothing is learned about its syllables either. |
 
 For handwriting, correct includes stroke order and direction. A character with the right
 shape written in the wrong order is not a correct answer (file 00 section 5.7; file 03 sets
@@ -237,7 +239,8 @@ Struggle is measured on correct answers only, from the passive signals:
 - **Pace ratio**: the time taken divided by the time expected at the learner's own fluent
   pace for that skill (4.6). Hesitation of any kind lengthens it.
 - **Marks**: changes of mind, undone strokes or parts, replays, and restarts (a restart
-  counts double). Pauses are not marks. They are already in the time. For handwriting, a
+  counts double). Pauses are not marks. They are already in the time. A retake of a
+  spoken answer (file 06) is not a mark either: it is the room's doing. For handwriting, a
   character that passes with a grade below `neat_mark` counts one mark: acceptable but
   rough is not clean.
 
@@ -1149,7 +1152,8 @@ Exact function names in these crates are confirmed when the project is scaffolde
    gives no grade and no fluency observation, and leaves every state as it was; when a
    rescore later judges it, replay reads that result as the question's first try. A
    calibration row, once appended, is never changed, and `learner_calibration` returns the
-   newest.
+   newest. `learner_unscored` lists an attempt stored while no scorer ran, and not one a
+   scorer saw and could not tell. A retake adds no mark.
 5. **Characters inside words.** Writing 你好 gives one first try for the word and one each
    for 你 and 好. A character that appears only inside two-character words can become known
    for writing.
@@ -1254,8 +1258,12 @@ Exact function names in these crates are confirmed when the project is scaffolde
 - **File 05**, now written, supplies clips for sounds and for phrases as well as words. It
   reads `listen` firmness from this file to choose a clip's pace and voice, and keeps its
   four audio settings as preferences here.
-- **File 06**: per-syllable scores for spoken words, and which of two sounds was produced
-  when the wrong one was, so that tone and consonant mix-ups can be recorded.
+- **File 06**, now written, gives a score for each syllable of a spoken word and names the
+  sound that was said when the wrong one was, so that tone and consonant mix-ups are
+  recorded. It keeps two preferences here, `speech.use` and `speech.sounds`, and reaches
+  calibrations and stored attempts through the commands of 3.2. Section 4.7 has a row for
+  the syllables of a spoken word and none for a spoken phrase; if file 07 has a phrase
+  spoken as a question, a row for it is added then.
 - **File 07**:
   - the exercise catalogue with pass mark, guess chance, signals and unit of work for each
     type, and the `start_pace` values;
@@ -1466,5 +1474,9 @@ Further corrections in the same revision, from an independent read of those fixe
   voice calibrations through them.
 - A spoken answer the scorer could not tell is unscored, like one no scorer could run: no
   grade and no fluency. A later rescore may judge it.
-- File 06 keeps two preferences here, `speech.use` and `speech.sounds`.
+- File 06 keeps two preferences here, `speech.use` and `speech.sounds`, as the entry for
+  file 06 in section 9 now says.
 - Acceptance check 4 covers both.
+- After an independent read of file 06: `learner_attempt` and `learner_unscored` added,
+  so that file 06 can show an answer again and can score what was stored while its
+  service was down. An unscored answer has no parts. A retake is not a mark.
