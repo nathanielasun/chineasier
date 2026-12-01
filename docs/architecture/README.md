@@ -253,7 +253,9 @@ Designed in full in [05-reference-audio.md](05-reference-audio.md). In outline:
   said, and recognition of the consonants and vowels. Both are measured on human
   recordings given right and wrong readings. A Mandarin speaker can overrule either way.
 - The learner judges only whether a clip is damaged, measured against the voice's other
-  clips. That asks for no Mandarin.
+  clips. That asks for no Mandarin. They hear every clip once before it is used.
+- Nothing waits for a Mandarin speaker. If no tool can check the consonants and vowels of
+  clips too short to recognise, those pass on the pitch check alone and are marked.
 - A neutral-tone syllable is never played alone. It is heard in two-syllable frames, one
   after each of the four tones.
 - Two paces, careful and natural, chosen by the learner's standing by ear. The careful one
@@ -295,6 +297,8 @@ File 06 must settle:
   was, so that tone and consonant mix-ups can be recorded.
 - Which other sayings of a tone change are accepted where speakers vary, and a revision of
   file 01's lists of easily confused consonants and endings.
+- Whether its scorer of single sounds can make file 05's forced choice between a syllable
+  and its near-misses, for clips too short to recognise.
 - The pitch tracker and tone bands it shares with file 05, revised on the learner's own
   voice. The reference for a spoken answer is the clip just heard, at its pace, and
   repeating a neutral-tone sound means repeating a frame.
@@ -425,7 +429,7 @@ Each architecture file names its fallback in case its test fails.
 | [03-writing-pad.md](03-writing-pad.md) | Accepted for now; corrected after the consistency audit, its follow-up check and two independent reads; awaiting review. The force reader for the ink is agreed. |
 | [04-character-input.md](04-character-input.md) | Accepted for now; corrected after the consistency audit and its follow-up check, extended after file 05, and corrected after two independent reads; awaiting review |
 | [01-04-consistency-check.md](01-04-consistency-check.md) | Outside audit of files 00 to 04. Its 22 points and the 8 follow-up points (C1 to C8) are addressed in the files above. |
-| [05-reference-audio.md](05-reference-audio.md) | First draft, corrected after two independent reads and revised after the learner's question on clip review; awaiting review. Open: whether every clip is heard before use, and what short clips rest on if their recognition check cannot be made to work. |
+| [05-reference-audio.md](05-reference-audio.md) | First draft, corrected after two independent reads and revised after the learner's question on clip review; its two question rounds are closed; awaiting review |
 | 06-pronunciation-scoring.md | Not started |
 | 07-lesson-engine.md | Not started |
 | 08-knowledge-map.md | Not started |
@@ -452,8 +456,9 @@ Code starts only after the full set is accepted.
 - **Learner model:** replaying a recorded attempt log reproduces the same confidences and
   frontier.
 - **Writing pad:** saved traces of correct and deliberately wrong characters score as expected.
-- **Audio:** every clip in a build passed both automatic checks or carries a Mandarin
-  speaker's decision, and was heard through by the learner; flagged clips return to review.
+- **Audio:** every clip in a build passed both automatic checks, or carries a Mandarin
+  speaker's decision, or is a short clip marked as passed on tone alone; and each was
+  heard through by the learner. Flagged clips return to review.
 - **Pronunciation:** scoring separates reference clips of each tone from the other three, then
   is checked against your own labelled recordings.
 - **Map:** confidence shown matches the learner model for sampled nodes; selecting a frontier
