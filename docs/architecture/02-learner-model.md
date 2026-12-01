@@ -373,7 +373,10 @@ A node is **met** when either of these holds:
   | A word, for `listen`, `speak` or `read_aloud` | Its sounds |
 
 A concept is met when a met word means it, when a met character or part hints at it, or
-when a part hints at it inside a met character. The last case is its own because file 01
+when a part hints at it inside a met character. A hint counts only if it had its picture
+when the piece was taught: file 01 holds back a hint with none. One that gains its
+picture later has never been shown, so its concept is unmet, and it is brought by the
+next item that uses the piece. The last case is its own because file 01
 records, on the link, the meaning a part carries in one character where that differs from
 its usual one: 月 is flesh in 脑 and moon elsewhere.
 
@@ -649,6 +652,10 @@ these concepts where they are unmet:
   character). 脑 brings the meaning flesh for its 月, even for a learner who met 月 long
   ago as moon.
 
+File 01 returns a hint only while its concept has a picture to show it by. One with none
+is not brought, not charged and not shown: the piece counts as shape only until it has
+one.
+
 One item can bring a sound it does not need. A one-syllable word said in the neutral tone,
 such as 的 or 吗, cannot be said alone. It is heard in a frame, after a carrier syllable
 (file 05). When the learner has met none of the carriers of its sound's frames, the first
@@ -744,9 +751,9 @@ marked `keep`, with the skill it was shown through. It is not brought and costs 
 - **The pattern's own grammar words need only be met.** Before its first phrase, the form
   of a grammar word can be checked only by reading it aloud, which takes the microphone.
   A one-syllable grammar word in the neutral tone, such as 吗, 的 or 了, cannot even be
-  that: it is never said alone. Until it can be read aloud after a carrier whose own
-  character is met, or inside a phrase, it is only repeated by ear in a frame, as
-  practice that is recorded and never interpreted (file 06).
+  that: it is never said alone, and written after a carrier it would often not be
+  Mandarin. It is read aloud only inside a phrase. Until then it is only repeated by ear
+  in a frame, as practice that is recorded and never interpreted (file 06).
   Writing it from memory can be asked only inside a phrase (file 00 section 4), so it
   cannot be required before one. Inside the loop the phrase is given with the grammar word
   left out, and the learner writes or builds it. That is the check of its form that needs
@@ -1221,7 +1228,9 @@ Exact function names in these crates are confirmed when the project is scaffolde
     `sound:ni2`. A character whose part hints at something else there than elsewhere
     charges that meaning, even when the part itself was met long before. With two phrases
     that each lack a different tier-2 word, a tier-1 pattern waits for one of them, and
-    that phrase's missing word is offered while tier 2 is otherwise closed.
+    that phrase's missing word is offered while tier 2 is otherwise closed. A part whose
+    hint has no picture is brought as a shape and charged no meaning. When the picture
+    arrives, the next item that uses the part brings and charges the meaning.
 12. **Loops.** A building-block loop has at most five items, each a word. 尔, a one-off
     piece of 你, costs nothing and has no state. A shape-only part arrives inside its
     character and is never the target of a question. 吗 is taught with no meaning cost.
@@ -1503,9 +1512,14 @@ Further corrections in the same revision, from an independent read of those fixe
     capture and leaves out a "don't know". The tool `learner speech` added.
   - A spoken answer with a retake loses its timing, as an interrupted one does.
   - A spoken cold check that comes back unscored settles nothing.
-  - A one-syllable grammar word in the neutral tone cannot be read aloud alone. Until it
-    can be read after a met carrier or inside a phrase, its sound is repeated in a frame
-    as practice.
+  - A one-syllable grammar word in the neutral tone cannot be read aloud alone. It is read
+    aloud only inside a phrase, and until then its sound is repeated in a frame as
+    practice. (The audit's follow-up took out reading it after a carrier, which would
+    often have shown a pair of characters that is not Mandarin.)
+  - A hint with no picture is not brought, charged or shown: file 01 no longer returns
+    one. A hint that gains its picture after its piece was met is unmet until an item
+    brings it; as first written its concept became met without ever having been shown.
+    Acceptance check 11 covers both.
   - A grammar word of several characters is written into a gap as a word, and the gap is
     asked as writing until that writing is firm.
   - A phrase is never the subject of a spoken question.
