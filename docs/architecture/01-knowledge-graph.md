@@ -73,7 +73,8 @@ Decisions taken for this module:
 Used only to cross-check, contributing no rows: CHISE IDS (structure, GPL v2 or later), and
 the cnchar stroke-order dictionary (stroke count, basic stroke type and number of turns;
 MIT, but its provenance is undocumented, which is why it only checks). The speech
-recognisers and the aligner that check clips (file 05) are of this kind too: their models
+recognisers and the aligner that check clips (file 05), and the models the speech service
+loads to judge clips and the learner's voice (file 06), are of this kind too: their models
 are pinned in the lock file, with licences confirmed at fetch, and nothing of theirs is
 built into content.
 
@@ -1416,3 +1417,5 @@ Further corrections in the same revision, from an independent read of those fixe
   The research for file 06 found them the commonest confusions of English-speaking
   beginners. `close_sounds` returns them.
 - File 06 accepts `spoken_reading` and `spoken_alt`, and no other saying.
+- The models the speech service loads are pinned in the lock file, like the models that
+  check clips.
