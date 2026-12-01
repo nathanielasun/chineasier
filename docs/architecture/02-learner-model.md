@@ -144,9 +144,9 @@ A **scope** is a tier (`tier:1`) or a domain.
 | `learner_restart(nodes, skills)` / `learner_cancel_restart(event)` | Starts over on part of the graph; takes a restart back. |
 | `learner_flag(node, asset)` | Records that a picture or clip seemed wrong. Changes nothing else. |
 | `learner_mark_spelled(words)` | Records that these words' spellings have been shown. |
-| `learner_calibration()` / `learner_record_calibration(row)` | The newest voice calibration, with whether it is in force or still provisional; appends one. Rows are never changed (file 06). |
+| `learner_calibration(id?)` / `learner_record_calibration(row)` | With no ID, the voice calibration in force, or, while none is, the newest provisional row. With an ID, that row, so that an old attempt can be scored on the scale it was made under. The second appends one. Rows are never changed (file 06). |
 | `learner_attempt(attempt_id)` | One attempt as stored: its record, its parts, and its newest rescore where it has one. |
-| `learner_unscored()` | The attempts that have a capture and that no scorer has yet seen, oldest first: no scorer is named on the attempt or on any rescore of it. File 06 scores them when its service returns. An answer a scorer saw and could not tell is not among them. |
+| `learner_unscored(capture_kind)` | The attempts with a capture of that kind that no scorer has yet seen, oldest first: no scorer is named on the attempt or on any rescore of it, and its answer is not "don't know". File 06 asks for the spoken ones and scores them when its service returns. An answer a scorer saw and could not tell is not among them. |
 | `learner_confidence(node)` | Whether the node is met, and how: taught, or shown through which skill. Whether its stroke order has been introduced and whether its spelling has been shown. Per skill: status, memory, fluency, confidence, whether it is firm, and the adjective step. A value that rests on inference alone carries a mark (4.8). |
 | `learner_confidence_map(view, nodes)` | One value per node for a view: `reading`, `writing`, `oral` or `combined`, with the same mark on a node whose value rests on inference alone. |
 | `learner_rollup(target)` | The share met and the average confidence of what is met, for one target (4.8). |
@@ -179,7 +179,8 @@ Nothing else in this module scores an answer.
 (force a refit, section 4.3), `learner flags` (export the learner's `flagged` events as a
 file the pipeline's review pages read), `learner rescore` (run the current scorers over
 saved captures and saved responses, and append a rescore for each attempt whose result
-changes).
+changes), `learner speech` (over the profile's spoken attempts, the share of each verdict
+and the share with a retake, which file 06 holds to a limit).
 
 ## 4. Internal design
 
@@ -257,6 +258,8 @@ Limits and exceptions:
 - Signals never turn a correct answer into `again`, and never rescue a wrong one.
 - An interrupted answer (file 00 section 5.6) keeps its correctness and loses its timing. If
   correct it is graded `good` and gives no fluency observation.
+- So does a spoken answer with a retake (file 06). The take that was set aside was a
+  rehearsal for the one that was kept, and the wait between them was not the learner's.
 - An attempt with the context `practice`, such as a traced or guided character, is stored
   and never interpreted.
 
@@ -709,7 +712,7 @@ What each kind of node gets inside an item:
 | A one-off piece | Not brought as a node. It is shown as part of its character, in stroke order, and nothing more is made of it. |
 | A squeezed form whose full character is in the tier (亻) | Shown as a form of that character (人), which must be met first or come earlier in the same loop, and traced once in stroke order. Never asked on its own: it shares the full character's meaning, so no prompt could tell the two apart. What is known of it comes from the characters written with it (4.8). |
 | A sound | Heard and repeated. A neutral-tone sound is heard and repeated in a frame, or in the longer word that brought it, never alone (file 05). |
-| A grammar word | Its shape and sound, with a mark that its meaning comes with a pattern. Its `read_aloud` is practised and its character is traced. Writing it from memory is asked only later, inside a phrase, because its sound alone does not say which character is meant (的, 得 and 地 sound the same). Without the microphone nothing about it is checked before its first phrase. It is met, and that is all its pattern asks of it. |
+| A grammar word | Its shape and sound, with a mark that its meaning comes with a pattern. Its `read_aloud` is practised and its character is traced. A one-syllable grammar word in the neutral tone cannot be read aloud alone, so its sound is repeated in a frame instead, as practice. Writing it from memory is asked only later, inside a phrase, because its sound alone does not say which character is meant (的, 得 and 地 sound the same). Without the microphone nothing about it is checked before its first phrase. It is met, and that is all its pattern asks of it. |
 
 **Needed and already shown.** A node the item needs that is met only by being shown is
 marked `keep`, with the skill it was shown through. It is not brought and costs nothing.
@@ -740,10 +743,18 @@ marked `keep`, with the skill it was shown through. It is not brought and costs 
   either word and has no node (file 01), so it bars nothing.
 - **The pattern's own grammar words need only be met.** Before its first phrase, the form
   of a grammar word can be checked only by reading it aloud, which takes the microphone.
+  A one-syllable grammar word in the neutral tone, such as 吗, 的 or 了, cannot even be
+  that: it is never said alone. Until it can be read aloud after a carrier whose own
+  character is met, or inside a phrase, it is only repeated by ear in a frame, as
+  practice that is recorded and never interpreted (file 06).
   Writing it from memory can be asked only inside a phrase (file 00 section 4), so it
   cannot be required before one. Inside the loop the phrase is given with the grammar word
   left out, and the learner writes or builds it. That is the check of its form that needs
-  no microphone, and it is a direct answer for the character.
+  no microphone, and it is a direct answer for the character. A grammar word of several
+  characters, such as 因为, is written as a word: the answer is a direct one for the
+  word's `write`, and each character written in it is a direct answer too, as in any
+  handwritten word. The gap is asked as writing until that writing is firm, because a
+  built answer is evidence of building alone.
 - **Refreshers.** When an unmet pattern has no phrase that passes both conditions, the
   loop is still built. Among the phrases in which every word is met, along with everything
   the word needs, it takes the one with the fewest words that are not firm, and opens by
@@ -832,7 +843,9 @@ The same search runs whenever the learner enters a technical domain or sets a de
 unfamiliar territory.
 
 **Attempt anything.** `learner_cold_check` works on any node. A pass counts like any other. A
-failure returns the route through what the node needs. A node that is never asked on its
+failure returns the route through what the node needs. A spoken check that comes back
+unscored, because the scorer could not tell or the recording could not be judged, is
+neither: it settles nothing, uses up none of the search's checks, and may be asked again. A node that is never asked on its
 own is checked through the commonest ready character or word that contains it. So is a
 neutral-tone sound while no carrier of its frames is met: it is checked through the
 commonest ready word said with it. The answer
@@ -1152,8 +1165,10 @@ Exact function names in these crates are confirmed when the project is scaffolde
    gives no grade and no fluency observation, and leaves every state as it was; when a
    rescore later judges it, replay reads that result as the question's first try. A
    calibration row, once appended, is never changed, and `learner_calibration` returns the
-   newest. `learner_unscored` lists an attempt stored while no scorer ran, and not one a
-   scorer saw and could not tell. A retake adds no mark.
+   newest, or the row with the ID asked for. `learner_unscored` lists an attempt stored
+   while no scorer ran, and not one a scorer saw and could not tell, nor a "don't know".
+   A retake adds no mark, and a correct answer with a retake is graded `good` and gives
+   no fluency observation.
 5. **Characters inside words.** Writing 你好 gives one first try for the word and one each
    for 你 and 好. A character that appears only inside two-character words can become known
    for writing.
@@ -1237,7 +1252,8 @@ Exact function names in these crates are confirmed when the project is scaffolde
     `edge_max_checks`, sees no word marked `inferred` because of its position, and is taught
     writing from zero while the oral side of each item is checked, not taught. An item whose
     oral side passed its opening check does not come back as a candidate: its sounds are
-    met.
+    met. A spoken cold check that comes back unscored settles nothing and uses up none of
+    the search's checks.
 14. **Proposals and review.** `learner_propose` returns a loop whenever a ready word or
     pattern is unmet or still has something to teach, and `all_met` when none is. A request
     for a phrase loop that cannot be built returns the other kind with a reason. The review
@@ -1262,8 +1278,9 @@ Exact function names in these crates are confirmed when the project is scaffolde
   sound that was said when the wrong one was, so that tone and consonant mix-ups are
   recorded. It keeps two preferences here, `speech.use` and `speech.sounds`, and reaches
   calibrations and stored attempts through the commands of 3.2. Section 4.7 has a row for
-  the syllables of a spoken word and none for a spoken phrase; if file 07 has a phrase
-  spoken as a question, a row for it is added then.
+  the syllables of a spoken word and needs none for a spoken phrase: a phrase is never the
+  subject of a spoken question. It is spoken as practice, or to ask about one word in it,
+  which is the case that row covers.
 - **File 07**:
   - the exercise catalogue with pass mark, guess chance, signals and unit of work for each
     type, and the `start_pace` values;
@@ -1480,3 +1497,15 @@ Further corrections in the same revision, from an independent read of those fixe
 - After an independent read of file 06: `learner_attempt` and `learner_unscored` added,
   so that file 06 can show an answer again and can score what was stored while its
   service was down. An unscored answer has no parts. A retake is not a mark.
+- After that reader's confirming pass and an outside audit of files 05 and 06
+  ([05-06-consistency-check.md](05-06-consistency-check.md)):
+  - `learner_calibration` returns a row by its ID. `learner_unscored` takes a kind of
+    capture and leaves out a "don't know". The tool `learner speech` added.
+  - A spoken answer with a retake loses its timing, as an interrupted one does.
+  - A spoken cold check that comes back unscored settles nothing.
+  - A one-syllable grammar word in the neutral tone cannot be read aloud alone. Until it
+    can be read after a met carrier or inside a phrase, its sound is repeated in a frame
+    as practice.
+  - A grammar word of several characters is written into a gap as a word, and the gap is
+    asked as writing until that writing is firm.
+  - A phrase is never the subject of a spoken question.
