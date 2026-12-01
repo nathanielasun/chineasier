@@ -15,7 +15,7 @@ Decisions taken for this module, over two rounds of questions and three research
 | The learner's pitch scale | No set-up step. The program learns the middle of the learner's voice from their first spoken answers, and takes the width of the scale from the native reference voices. Until the middle is known it says can't tell more often. A voice check in settings sets it at once. Accepted for now, to be looked at again after the hands-on test on the learner's own voice. |
 | One fixed bar | A tone is right when a listener would hear the tone intended. The bar does not rise with progress or drop with difficulty. How close the learner is to the model is shown apart, and never changes right or wrong. |
 | Height counts | A first tone has to sit high in the learner's voice and a fourth has to start high. Shape alone is not enough. |
-| Third tone | Low is enough: level, falling a little or dipping, creaky or not. The rise at the end is never required. |
+| Third tone | Low is enough: level, falling a little or dipping, creaky or not, so long as it does not begin high. The rise at the end is never required. |
 | Consonants and vowels | Not judged, and nothing said about them, until their scorer has passed its tests on recordings whose content is known and the learner switches it on. Until then a spoken answer is judged on tone alone. |
 | Hearing your own voice | On request only. One key plays the learner's recording and then the model. It is pointed out after a wrong or can't-tell answer and never plays by itself. |
 | What corrects | The model's sound is the main correction: hear it again, try again. The learner's pitch curve over the model's appears after a wrong answer, and on request after a right one. Where the voice has no pitch the curve is bridged, so a gap does not read as a fault. |
@@ -140,7 +140,7 @@ condition of the band for the tone expected (4.7):
 | `not_level` | A first tone that moved. |
 | `not_rising` | A second tone that stayed flat or fell. |
 | `rises_late` | A second tone that dipped first, as a third does. |
-| `not_low` | A third tone that never reached the bottom of the voice, or did not stay there. |
+| `not_low` | A third tone that was not low: it never reached the bottom of the voice, did not stay there, or began high. |
 | `not_falling` | A fourth tone that did not fall far enough, or rose first. |
 | `too_long` | A neutral syllable given the length of a full one. |
 
@@ -281,7 +281,7 @@ path.
 
 ### 3.4 What this module calls
 
-- The `graph` crate (file 01): `sounds`, `phrase`, `close_sounds`, `assets`, `voices`,
+- The `graph` crate (file 01): `clips_hash`, `sounds`, `phrase`, `close_sounds`, `assets`, `voices`,
   `frames`, `node`.
 - The learner model (file 02):
   - `learner_preference_get` and `learner_preference_set`;
@@ -302,8 +302,9 @@ The lesson engine carries a result from `speech_score` to `learner_record_attemp
 
 ```
 speech_prepare … prompt clip ends → voice_begin → speech → (quiet, key or limit) → voice_end
-   → recording on disk → [voice_retake while it cannot be judged]
-   → speech_score → learner_record_attempt → voice_feedback
+   → recording on disk → [voice_retake if the core finds it cannot be judged]
+   → speech_score → [voice_retake if the scorer finds it unusable]
+   → learner_record_attempt → voice_feedback
 ```
 
 The recording is on disk before anything is scored or stored, as file 02 requires.
@@ -334,8 +335,9 @@ The recording is on disk before anything is scored or stored, as file 02 require
 
 - **It opens when the prompt has finished.** The lesson engine calls `voice_begin` at the
   end of the clip, which file 05 section 4.11 makes known, and the core starts listening
-  `open_guard_ms` later, when the clip's own tail has died away in the room. Listening has
-  begun before the learner speaks, so the start of a word is never cut.
+  `open_guard_ms` later, to let most of the clip's own tail die away in the room.
+  Listening has begun before the learner speaks, so the start of a word is not cut unless
+  they begin before the clip has ended.
 - **Nothing the program plays may reach an open microphone.** The built-in speakers sit
   beside the built-in microphone, and a clip heard through it would be scored as the
   learner, and scored well. So a replay closes the microphone first: the lesson engine
@@ -344,10 +346,25 @@ The recording is on disk before anything is scored or stored, as file 02 require
 - **It waits.** There is no limit on thinking. While nothing is said, only the last
   `lead_keep_ms` of sound is held, so waiting costs nothing. A learner recalling a word
   from a picture may take as long as they need.
-- **The room's quiet** is the lowest level seen over any `quiet_window_ms` so far. No
-  silent stretch is asked for.
+- **The room's quiet** is the lowest level seen over any `quiet_window_ms` since the
+  microphone opened. It is learned afresh at each opening, so a room that has grown
+  louder is heard as it now is. No silent stretch is asked for.
 - **Speech has started** when the level stays `speech_rise_db` above that for
   `speech_min_ms`. From then on everything is kept, with the lead before it.
+- **Sound at the opening.** If something is already sounding when the microphone opens,
+  the first level heard is not the room's quiet, and nothing can seem to rise above it.
+  The core finds that out when the sound stops: the level falls by `speech_rise_db` or
+  more, and the room's quiet is seen for the first time. What it does then depends on how
+  long the sound had lasted.
+  - **Up to `tail_max_ms`**: it was the end of the clip dying away, or a knock. It is
+    ignored. Listening goes on, with the quiet now known.
+  - **Longer**: it was the learner, who began before the microphone opened. It counts as
+    speech from the opening on. The recording runs to its usual end, in case they are
+    still speaking, and the take is `cut_off`. Without this the microphone would sit open
+    on a learner who had already answered, their voice having been taken for the room.
+  - **A sound that never stops** is the room, and its level is the room's quiet. A kettle
+    boiling when the microphone opens is not taken for a voice, and speech has to rise
+    above it to be heard at all.
 - **It closes** on the first of these:
   - quiet for `end_silence_ms` after speech, or `end_silence_long_ms` when the answer has
     more than two syllables, so that a pause inside a phrase does not end it;
@@ -369,7 +386,7 @@ The recording is on disk before anything is scored or stored, as file 02 require
 | `active_ms` | From the start of speech to its end, in the take that was kept. Recorded, and not held against the learner: speaking slowly is not a fault (file 02). |
 | `pauses` | Quiet stretches inside the speech longer than `pause_ms`. Count and total length. |
 | `interruptions` | Times the recording was broken off because the window lost focus or the device went away. Count and total length. |
-| `retakes` | Times the answer was recorded again because a take could not be judged (4.3). It is the room's doing, not the learner's: file 02 counts no mark for it. It also sets the answer's timing aside, as an interruption does, since the first take was a rehearsal for the second. |
+| `retakes` | Times the answer was recorded again because a take could not be judged (4.3). It says nothing about what the learner knows: file 02 counts no mark for it. It also sets the answer's timing aside, as an interruption does, since the first take was a rehearsal for the second. |
 | `device` | Null. |
 
 `changes`, `undos` and `restarts` do not apply. `replays` and `prompt_ms` come from the
@@ -382,15 +399,18 @@ writes its finding into the file's `FAULT` tag.
 
 | Reason | Test |
 |---|---|
-| `silent` | The recording was ended and no speech was found in it. |
+| `silent` | The recording was ended and no speech was found in it, in a room that is not loud. |
 | `too_quiet` | The speech's level is under `min_level_db`. |
 | `clipped` | Runs of `clip_run` or more samples at full scale. |
-| `noisy` | The speech stands less than `min_snr_db` above the room's quiet. |
-| `cut_off` | Speech was already under way when the microphone opened, or still under way when the answer reached its longest. |
+| `noisy` | The speech stands less than `min_snr_db` above the room's quiet. Or no speech was found and the room's quiet is louder than `room_max_db`: in such a room a voice cannot be told from the room, as when the done key is pressed over sound that has never yet stopped. |
+| `cut_off` | Speech was already under way when the microphone opened (4.2), or still under way when the answer reached its longest. |
 | `interrupted` | The window lost focus, or the device went away, during the recording. |
 
 - **A take that cannot be judged is asked again at once**, with a mark that says why.
   It uses up no try. The file is kept under its own name and `retakes` goes up by one.
+- **The scorer has the last word.** The core's tests are crude, and the scorer looks again
+  with a model (4.4). A take the core let through and the scorer finds `unusable` is
+  treated the same way: set aside and asked again.
 - **After `retake_max` retakes** the attempt is stored with the last take as its
   recording. The scorer reads the fault from the file and returns `unusable`: no score and
   no parts. The lesson moves on.
@@ -411,6 +431,11 @@ writes its finding into the file's `FAULT` tag.
 recording at 16 kHz, widened by `vad_pad_ms` at each end so that a soft start such as `s` or
 `h` is not lost. Its usual settings throw out any speech shorter than a quarter of a
 second, which a single syllable can be, so the minimum is set to `vad_min_speech_ms`.
+
+These bounds also catch what the core's level rule missed. Speech that runs from the first
+instant of the file, with no quiet before it, began before the microphone opened: the take
+is `unusable`, as `cut_off`. A file in which the model finds no speech at all, only a
+door or a cough, is `unusable`, as `silent`.
 
 **The syllables** are found in one of two ways.
 
@@ -442,9 +467,10 @@ second, which a single syllable can be, so the minimum is set to `vad_min_speech
   carrier of a frame, or the last syllable of the word before it in a phrase, as `ma` is
   measured against `hǎo` in 你好吗.
 - **A one-syllable word in the neutral tone**, such as 吗, cannot be read aloud by itself:
-  said alone it is not a sound of Mandarin. It is read aloud after a carrier whose own
-  character the learner has met, or inside a ready phrase. Until one of those exists it is
-  only repeated by ear in a frame, as practice (file 02).
+  said alone it is not a sound of Mandarin. It is read aloud only inside a ready phrase.
+  A carrier written before it would often not be Mandarin at all: a frame is a thing to
+  hear, not a thing to read. Until a phrase exists the word is only repeated by ear in a
+  frame, as practice (file 02).
 
 ### 4.5 The pitch curve
 
@@ -517,7 +543,7 @@ This is where the first dozen or so syllables of a new learner fall.
 ### 4.7 Judging a tone
 
 **The bands** are the table of file 05 section 4.5, shared by both files, so that a learner
-is held to what the clips are held to. This module made four changes to it, each to keep
+is held to what the clips are held to. This module made five changes to it, each to keep
 one tone from passing as another:
 
 - a second tone must end at 3.0 or above, and must spend less than `t3_low_share` of the
@@ -526,16 +552,23 @@ one tone from passing as another:
   `t3_low_share` of the judged stretch. The two conditions exclude each other, so a full
   third tone, which dips and then rises as far as a second tone does, is not taken for
   one;
-- a third tone before another syllable must not rise above 3.0, so that a steep fall from
-  the top of the voice is not taken for it;
+- a third tone said alone or at the end must not be above 3.0 in the first half of the
+  judged stretch. A fourth tone falls from the top into the bottom and stays there, which
+  met every other condition of a third; its rise, where it has one, comes in the second
+  half and is untouched;
+- a third tone before another syllable must not rise above 3.0 anywhere, for the same
+  reason, unless it is a fuller dip that passes as a third tone said alone;
 - a fourth tone's peak must come in the first half.
+
+With the last three of these, a third tone and a fourth exclude each other: one may not be
+high early, and the other must be.
 
 Six things about a learner are not in that table.
 
 **1. The measures.** For each syllable, over the judged stretch: its values at the start
 and the end; its lowest and highest; its middle value, which is the median; the share of
-the stretch spent at or below 2.0; where the lowest and the highest fall; and whether it
-creaked. These are the `features` of the result.
+the stretch spent at or below 2.0; where the lowest and the highest fall; its highest
+within the first half; and whether it creaked. These are the `features` of the result.
 
 **2. The margin.** Each condition of a band is met or missed by some distance on the scale.
 
@@ -571,15 +604,15 @@ creaked. These are the `features` of the result.
 | Second | It rises less than 1.0 | `not_rising` |
 | | It ends under 3.0 | `too_low` |
 | | It stays at or below 2.0 for `t3_low_share` of the stretch or more | `rises_late` |
-| Third | It never reaches 1.5 and does not creak; or it does not stay low; or, before another syllable, its middle value is over 2.0 or it rises above 3.0 | `not_low` |
+| Third | It never reaches 1.5 and does not creak; or it does not stay low; or it is above 3.0 in the first half; or, before another syllable, its middle value is over 2.0 or it rises above 3.0 anywhere | `not_low` |
 | Fourth | Its peak is under 3.5 | `too_low` |
 | | It falls too little, or its peak comes in the second half | `not_falling` |
 | Neutral | It is as long as a full syllable | `too_long` |
 
-**5. The third tone.** At the end of an answer it passes when it is low, however it gets
-there. Before another syllable it passes as the low tone file 05 calls for, or as a fuller
-dip, which is how a careful speaker may say it. A rise at the end is neither needed nor a
-fault.
+**5. The third tone.** At the end of an answer it passes when it is low and did not begin
+high: level, falling a little, or dipping. Before another syllable it passes as the low
+tone file 05 calls for, or as a fuller dip, which is how a careful speaker may say it. A
+rise at the end is neither needed nor a fault.
 
 **6. The neutral tone** is not put to a band. Its pitch depends on the tone before it, and
 what marks it is that it is short and light. It is judged on its length against the
@@ -778,10 +811,16 @@ the answer is known.
 
 - `speech prove` runs the first two tests below, and the test of 4.9, on the clips of a
   content build, taking each voice's middle from the `voice` table. It prints a report and
-  writes `proof.json`: the scorer, parameter and content versions it ran under, each
-  result, whether the limits were met, and the pairs of sounds that passed.
-- The Rust core reads the proof. One made under another scorer, parameter or content
-  version is ignored, and its scorer counts as unproven.
+  writes `proof.json`: the scorer and parameter versions it ran under, the hash of the
+  clips it ran on, each result, whether the limits were met, and the pairs of sounds that
+  passed.
+- The Rust core reads the proof. It holds for as long as the scorer, the parameters and
+  the clips are the ones it was made with. The clips are told by `clips_hash`, the build's
+  own hash of the clips it contains, which file 01 writes into the content and returns
+  from the graph, and not by the content
+  version: a new picture or a corrected stroke changes that version and says nothing
+  about speech. A proof that no longer holds is ignored, and its scorer counts as
+  unproven.
 - `speech prove --recordings` runs the third and fifth tests: it scores a folder of
   recordings against the answers stated for them, the learner's own gestures or an open
   collection, and reports the same shares.
@@ -828,6 +867,8 @@ with the bands. Hands-on test 3 then tries them on the learner's own voice.
 | `lead_keep_ms` | 1,000 ms | 2.1, 4.2 | Own guess |
 | `quiet_window_ms` | 100 ms | 4.2 | Own guess |
 | `speech_rise_db`, `speech_min_ms` | 9 dB, 40 ms | 4.2 | Own guess |
+| `tail_max_ms` | 200 ms | 4.2 | Own guess: longer than a small room rings after a clip, shorter than a syllable said with any care |
+| `room_max_db` | −40 dB below full scale | 4.3 | Own guess |
 | `end_silence_ms`, `end_silence_long_ms` | 500 ms, 800 ms | 4.2, 4.10 | Own guess. It is a delay every answer pays, set against cutting off a slow speaker. The longer one must exceed the pauses of a careful phrase, which are 300 ms. |
 | `max_length_factor`, `max_extra_ms` | 3, 2,000 ms | 4.2 | Own guess |
 | `idle_close_ms` | 120,000 ms | 4.2 | Own guess |
@@ -911,6 +952,9 @@ with the bands. Hands-on test 3 then tries them on the learner's own voice.
 | Nothing is said for `idle_close_ms` | The microphone closes. Nothing is kept or counted, and the question waits to be opened again. |
 | The done key is pressed with nothing said | The take is `silent` and is asked again. |
 | A take is too quiet, clipped, noisy or cut off | It is set aside and asked again, with the reason shown. No try is used. |
+| The learner starts speaking before the microphone opens | The take is `cut_off` and asked again. This is seen when their voice first stops. |
+| The room is loud when the microphone opens, and stays so | Its level is taken as the room's quiet. Speech must rise above it to be found, and is `noisy` unless it stands well clear. With nothing found, the take is `noisy`, not `silent`. |
+| A noise begins while the microphone waits, and does not stop | It is taken for speech, and the take runs to its longest and is `cut_off`. At the next opening it is the room's quiet. |
 | The same question cannot be recorded after `retake_max` retakes | The attempt is stored with the verdict `unusable`, unscored, and the lesson moves on. |
 | `unusable_run` attempts in a row cannot be judged | Speaking is paused for the session and the learner is told why. `voice_resume` lifts it. |
 | The recording cannot be written | No attempt is stored, as file 02 requires. The learner is told and spoken exercises pause. |
@@ -923,7 +967,7 @@ with the bands. Hands-on test 3 then tries them on the learner's own voice.
 | The service does not start, or fails twice in a session | It is down until the next session. Spoken answers are recorded and stored unscored. |
 | The app is force-quit | The service sees its input close and ends itself. |
 | The clip named as the reference is gone from the content | The owner's next clip is used and the result names it. With none, an answer of several syllables is `unsure`, as `no_reference`. |
-| The proof was made under another scorer, parameter or content version | It is ignored. The sound scorer is not ready, `speech.sounds` reads as off, and `speech_status` says the tone scorer is unproven. |
+| The proof was made under another scorer or parameter version, or on other clips | It is ignored. The sound scorer is not ready, `speech.sounds` reads as off, and `speech_status` says the tone scorer is unproven. |
 | The sound scorer is on and a pair failed its test | That pair is never judged. |
 
 ## 7. Untested assumptions
@@ -933,6 +977,7 @@ with the bands. Hands-on test 3 then tries them on the learner's own voice.
 | The built-in microphone, read this way, gives sound clean enough to track pitch at speaking distance | Hands-on test 3: recordings at the learner's usual seat, and their noise and level | A headset; or stricter gates and more retakes |
 | The sound really is unprocessed | Record a known signal through a loopback input; compare with the system's microphone mode changed | Record through a device that bypasses the built-in array |
 | A level rule ends a recording at the right moment | The share of takes cut off or run to their longest | The done key only; or the voice-activity model run in the core |
+| Sound at the opening is sorted rightly: the clip dying away, a learner who began early, and a steady noise | Scaffold: words begun early, short knocks, a fan left running | A longer guard after the clip; or the voice-activity model run in the core |
 | The voice-activity model finds one syllable and keeps a soft start | Its bounds against bounds marked by eye on the reference syllables | Bounds from level alone, padded more |
 | Lining up with the clip finds a learner's syllables | The reference clips of one voice lined up with another voice's, where both spans are known | Line up by the sound scorer's model; until then, single syllables and frames only |
 | The middle of a voice can be learned from a dozen syllables of a beginner's Mandarin | The middle from the learner's first answers against the one from a voice check | A short voice check is asked for once, before the first spoken exercise |
@@ -966,6 +1011,13 @@ overview's build order. The rest follow at its step 6.
      of speech. One of three or more with a pause of 600 ms in it is not ended by that
      pause.
    - The done key ends a recording at once.
+   - A word begun before the microphone opens is found `cut_off` once the learner has
+     stopped. The microphone is not left waiting on someone who has already answered.
+   - The tail of a clip, still dying away 150 ms after the microphone opens, is not taken
+     for speech, and no take is set aside for it.
+   - A steady noise that is there when the microphone opens is taken for the room. A word
+     said 10 dB over it is `noisy`. With nothing said and the done key pressed, the take
+     is `noisy` in a room louder than `room_max_db` and `silent` in a quieter one.
    - A replay asked for while the microphone is open closes it. Nothing of the clip is in
      any recording, and the microphone opens again, `open_guard_ms` after the clip ends,
      with that clip as the reference.
@@ -995,7 +1047,9 @@ overview's build order. The rest follow at its step 6.
    gives that clip's spans to within 30 ms. Lined up with a different word it is `unsure`
    with the reason `alignment`. A careful clip with a pause of 300 ms, lined up with the
    same phrase said without one, still lines up. In 你好吗 with only 吗 asked for, `ma` is
-   measured against `hǎo`. With no reference clip an answer of two syllables is
+   measured against `hǎo`. A file that opens in the middle of a word is `unusable`, as
+   `cut_off`, and one that holds a slammed door and no speech is `unusable`, as `silent`,
+   though the core let both through; each is asked again. With no reference clip an answer of two syllables is
    `unsure` with `no_reference`, and a single syllable is still judged. Only `ma` is
    judged in `shì ma`.
 6. **Pitch.** On a synthetic glide both trackers stay within half a semitone of the truth.
@@ -1028,8 +1082,10 @@ overview's build order. The rest follow at its step 6.
    - A first tone that drifts by 1.5 is `not_level`. A fall of 0.8 from the top, asked as
      a fourth tone at the end, is `not_falling`, and so is a fall whose peak comes in the
      second half.
-   - A third tone that touches 1.5 and leaves at once is `not_low`. A steep fall from 3.6,
-     asked as a third tone before another syllable, is not `right`.
+   - A third tone that touches 1.5 and leaves at once is `not_low`.
+   - A fall from 3.6 to 0.8 that stays at the bottom is `right` as a fourth tone and is
+     never `right` when asked as a third, at the end or before another syllable. It
+     reaches the bottom and stays there, and is refused for being high in its first half.
    - A tone that fits the one expected, and fits another within `near_best` better, is
      `right`, and `heard_tone` is the one expected.
    - With the scale provisional, a level tone asked as a first is `unsure`, and a clear
@@ -1072,7 +1128,8 @@ overview's build order. The rest follow at its step 6.
 14. **Proving the tone scorer.** `speech prove` reports, for the reference clips scored as
     answers, the share right, wrong and unsure by tone, and the same with each syllable
     asked as another tone. It writes `proof.json` with whether the limits of 4.13 are met.
-    The core ignores a proof from another scorer, parameter or content version. `speech
+    The core ignores a proof from another scorer or parameter version, or made on other
+    clips. A build that changes one picture and no clip leaves the proof standing. `speech
     prove --recordings` gives the same shares for a folder of recordings with stated
     answers.
 15. **The sound scorer.** While it is off no result has a field about consonants or
@@ -1101,9 +1158,8 @@ overview's build order. The rest follow at its step 6.
   `learner speech`; a can't-tell answer is unscored and has no parts, and a cold check
   answered that way settles nothing; a retake is no mark and sets the timing aside; the
   preferences `speech.use` and `speech.sounds`; a phrase is never the subject of a spoken
-  question; a one-syllable word in the neutral tone is read aloud only after a met
-  carrier or inside a phrase.
-- **File 05**: four additions to the tone bands; the scale counts in semitones; the
+  question; a one-syllable word in the neutral tone is read aloud only inside a phrase.
+- **File 05**: five additions to the tone bands; the scale counts in semitones; the
   trackers are picked by test and the GPL one stays out of the app; a clip's forced
   choice is this file's `choose`, by one of three tools, two of which name a winner
   without a score; each voice's median is kept beside its range and reaches the build;
@@ -1116,8 +1172,8 @@ overview's build order. The rest follow at its step 6.
     the prompt;
   - how a frame is shown, so that the carrier is not taken for part of the word: 的 is one
     syllable, and the learner hears two;
-  - how a one-syllable word in the neutral tone is read aloud: after a carrier whose
-    character is met, or inside a phrase;
+  - a one-syllable word in the neutral tone is read aloud only inside a phrase, and is
+    otherwise repeated by ear in a frame;
   - the mark that the microphone is open, drawn from `level`, and the mark that scoring is
     taking long;
   - the done and "don't know" keys for speech, which should be the pad's;
@@ -1173,7 +1229,7 @@ overview's build order. The rest follow at its step 6.
     own, so shape can be measured before the learner's middle is known.
   - A phrase is never the subject of a spoken question. A neutral syllable is measured
     against whatever syllable comes before it. A one-syllable word in the neutral tone is
-    read aloud only after a met carrier or inside a phrase.
+    not read aloud alone.
   - Lining up leaves silence out, so a learner who does not pause where a careful clip
     does still lines up.
   - Catching up scores only spoken answers no scorer has seen, never a "don't know", each
@@ -1181,3 +1237,20 @@ overview's build order. The rest follow at its step 6.
   - A pause has its own error code. A voice check takes over the pool. The creak test's
     thresholds are named. Memory has a limit. The models have a tool that installs them
     and a folder on the development side. Media addresses take one form.
+- After the audit's follow-up points (its section 3.2):
+  - **A learner who starts before the microphone opens is no longer left waiting.** Their
+    voice was taken for the room's quiet, so nothing ever seemed to start, and the
+    microphone stayed open on someone who had already answered. Sound that is there when
+    the microphone opens is now sorted when it stops: a moment of it is the clip dying
+    away, more is the learner, and sound that never stops is the room. A first attempt at
+    this carried the room's quiet over from the last opening, which took a kettle, or the
+    clip's own tail, for a voice. The scorer checks again with its model, and a take it
+    finds cut off or empty is asked again like any other.
+  - **A fourth tone no longer passes as a third.** A third tone said alone may not be high
+    in its first half. The exception for a fuller dip had let a steep fall through.
+  - A proof is tied to the clips it was made on, not to the whole content version, so a
+    new picture does not undo it. The hash that says which clips those are is in the
+    content, where the installed app can read it, and covers the clips a build contains,
+    so retiring a voice does undo it.
+  - A one-syllable word in the neutral tone is read aloud only inside a phrase. Written
+    after a carrier it would often not be Mandarin.
