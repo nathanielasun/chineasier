@@ -400,17 +400,24 @@ This check asks whether each syllable was said with the tone it should have.
 |---|---|
 | First | The middle value is at least 3.5, and the range is at most 1.0. |
 | Second | It rises by at least 1.0 from its lowest point to its end, ends at 3.0 or above, and spends less than `t3_low_share` of the judged stretch at or below 2.0. |
-| Third, said alone, at the end of a clip, or before a pause | Its lowest point is at most 1.5, or voicing breaks in the low middle, as a creaky third tone does; and it stays at or below 2.0 for at least `t3_low_share` of the judged stretch. A rise at the end is neither needed nor a fault. Before a pause inside a careful phrase it may instead pass as the row below. |
+| Third, said alone, at the end of a clip, or before a pause | Its lowest point is at most 1.5, or voicing breaks in the low middle, as a creaky third tone does; it stays at or below 2.0 for at least `t3_low_share` of the judged stretch; and it is not above 3.0 anywhere in the first half of that stretch. A rise at the end is neither needed nor a fault. Before a pause inside a careful phrase it may instead pass as the row below. |
 | Third, before another syllable | Its middle value is at most 2.0, and it does not rise above 3.0. A fuller dip that passes the row above passes too. |
 | Fourth | Its peak is at least 3.5 and comes in the first half of the judged stretch, and it falls by at least 2.0, or by at least 1.0 when another syllable follows. |
 | Neutral | Not judged on pitch. Its pitch and its length against the syllable before are recorded, and a neutral syllable longer than the one before it is listed in the report. |
 
-- The table is shared with file 06, which holds a learner to the same bands. Four
+- The table is shared with file 06, which holds a learner to the same bands. Five
   conditions were added there, so that one tone does not pass as another (file 06 section
-  4.7): where a second tone ends, and that it does not stay low; how long a third stays
-  low; that a third before another syllable does not start high; and where a fourth
-  peaks. The second and third are opposites. A full third tone dips and then rises as far
-  as a second tone does, and without them it passed as either.
+  4.7):
+  - where a second tone ends, and that it does not stay low;
+  - how long a third tone stays low. This and the one before are opposites: a full third
+    tone dips and then rises as far as a second does, and without them it passed as
+    either;
+  - that a third tone said alone or at the end is not above 3.0 in the first half of the
+    judged stretch;
+  - that a third tone before another syllable does not rise above 3.0 anywhere, unless
+    it is a fuller dip that passes the row above;
+  - where a fourth tone peaks. With the two before it, this keeps a fourth tone, which
+    falls from the top into the bottom and stays there, from passing as a third.
 - "Middle value" is the median over the judged stretch.
 - The tones expected are those of `said`: the tones as said, after tone changes.
 - A clip passes when every judged syllable passes. It fails when any fails. It is `unsure`
@@ -859,13 +866,14 @@ obtains it, its six speakers become further voices for sounds.
      recorded word with one tone changed. The share that wrongly passes is in the report
      for each pair of tones.
    - A first-tone clip given as a fourth tone fails. A clip of silence is `unsure`.
-   - A third tone at the end of a clip passes when it goes low and stays low, with or
-     without a rise after. One that only touches the bottom fails. Before another
+   - A third tone at the end of a clip passes when it does not begin above 3.0, goes low
+     and stays low, with or without a rise after. One that only touches the bottom fails. Before another
      syllable it passes when low, or as a fuller dip. Before a pause inside a careful
      phrase it passes on either form.
    - A second tone that ends under 3.0 fails. So does a fourth tone whose peak comes in its
-     second half, and a steep fall from the top checked as a third tone before another
-     syllable.
+     second half.
+   - A fall from 3.6 to 0.8 that stays at the bottom passes as a fourth tone and fails as
+     a third, at the end of a clip and before another syllable alike.
    - A full third tone, dipping to 1.1 and rising to 3.6, passes as a third tone and
      fails as a second.
    - A value half-way between a voice's two ends, counted in semitones, is 2.5.
@@ -1072,3 +1080,9 @@ obtains it, its six speakers become further voices for sounds.
     take one form, and the answer carries the header a fetch needs.
   - A clip flagged in a lesson is queued in `flags.tsv` (file 01) and stays approved
     until someone decides.
+- After the audit's follow-up points (its section 3.2): a third tone said alone or at the
+  end may not be above 3.0 in its first half. Without that, a fourth tone, which reaches
+  the bottom and stays there, passed as a third, and through the allowance for a fuller
+  dip it passed before another syllable too. The summary of the added conditions uses the
+  table's own wording, and the acceptance check for a third tone at the end of a clip no
+  longer passes one that begins high.
