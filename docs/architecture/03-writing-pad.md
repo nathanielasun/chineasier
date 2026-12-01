@@ -16,10 +16,10 @@ Decisions taken for this module, after two research passes and one round of ques
 | Done | Either Shift key, tapped on its own, so the hand that is not writing can reach it whichever hand writes. Nothing ends a character automatically. |
 | Other keys | Delete removes the last stroke. Shift with Delete clears. The `/` key is "don't know". A key card shows the keys as symbols, and as Mandarin once the learner knows the words. |
 | Three modes | Trace, guided and recall. Only recall is an answer. |
-| What is judged | Order, direction and stroke count strictly. The shape of each stroke firmly. Placement and proportion loosely. Size and position on the pad not at all. |
+| What is judged | Order, direction and stroke count strictly. The shape of each stroke firmly. Placement and proportion loosely. Size and position on the pad not at all, with two exceptions: ink too small to be a character is wrong, and a character of one stroke is compared at the size it was written (4.8). |
 | Stroke order | One accepted order, the mainland standard. A right shape in the wrong order is a failed answer. |
 | Handwriting grade | Every character also gets a grade for how close it is to an acceptable read. |
-| Force | Never part of scoring. It shapes the ink only: brush width follows force and, inversely, speed. The documented path is expected to give no force below a click, so force is to come from a second, optional reader on the private multitouch framework, used for ink and nothing else (4.1). Proposed after reading an open-source tool that reads force this way; hands-on test 1 decides. |
+| Force | Never part of scoring. It shapes the ink only: brush width follows force and, inversely, speed. The documented path is expected to give no force below a click, so force is to come from a second, optional reader on the private multitouch framework, used for ink and nothing else (4.1). Agreed after reading an open-source tool that reads force this way. It is built if hands-on test 1 finds steady pressure there during moving strokes, and none on the documented path. |
 | Capture | Apple's documented touch events, through a native layer over the web view. No special permissions. The private multitouch framework stays a switchable fallback for capture as a whole. |
 | Stray gestures | Accepted. When one takes focus away the pad pauses and the answer is marked as interrupted. |
 
@@ -70,7 +70,7 @@ fixes every field.
 | Field | Meaning |
 |---|---|
 | `mode` | `recall`, `guided` or `trace`. |
-| `device.kind` | `trackpad` or `mouse`. |
+| `device.kind` | `trackpad` or `mouse`. The attempt carries the same value as its `device` signal (file 00 section 5.6), so that file 02 can keep a pace for each without opening the trace. |
 | `device.source` | `appkit-touch`, `multitouch-private` or `pointer`. |
 | `device.width_mm`, `height_mm` | Physical size of the surface, read from the device. |
 | `device.rate_hz` | Median rate at which points arrived during this attempt. |
@@ -81,7 +81,7 @@ fixes every field.
 | `strokes[].char` | Which character the stroke belongs to. |
 | `strokes[].removed_at` | When the learner removed the stroke, or null. Removed strokes stay in the file. |
 | `strokes[].cut` | True when the touch was cancelled by the system instead of lifted. |
-| `strokes[].points` | `[x, y, t, force]` as in file 00: pad coordinates from 0 to 1, top-left origin, milliseconds since the attempt's first contact, force from 0 to 1 or null. |
+| `strokes[].points` | `[x, y, t, force]` as in file 00: pad coordinates from 0 to 1, top-left origin, milliseconds since the attempt's first contact, and force as a share of `device.force_full`, or null. A hard press may pass 1. |
 | `events` | Everything that happened besides strokes: `undo`, `clear`, `done`, `pause`, `resume`, `help_open`, `help_close`, `stray_touch`, `dont_know`. |
 
 Points are stored exactly as the device delivered them: no smoothing, no resampling, no
@@ -591,6 +591,7 @@ The pad produces the signals of file 00 section 5.6 for a handwritten answer.
 | `undos` | Strokes removed with the remove key. One per stroke. |
 | `restarts` | Uses of clear while at least one stroke was on the pad. |
 | `interruptions` | Times write mode ended and resumed during the answer, or the key card was opened. Count and total length. |
+| `device` | The trace's `device.kind`: `trackpad` or `mouse`. |
 
 `changes` does not apply to handwriting. `replays` and `prompt_ms` come from the lesson
 engine.
@@ -741,7 +742,7 @@ been tested on real traces.
 | The frame fit survives a missing or badly misplaced stroke | Synthetic traces with one stroke removed or moved | Fit the frame without the worst-fitting stroke |
 | Comparing against lookalikes is enough to say what a character reads as | Real misreadings as they occur | Add on-device text recognition |
 | The handwriting grade agrees with a reader's sense of "readable" | A Mandarin reader rates a sample of traces | Refit the weights |
-| Requiring the right stroke order does not make early failure discouragingly common | Share of first tries failed on order alone, on real use | The strictness is one setting; file 02 treats the answer either way |
+| Requiring the right stroke order does not make early failure discouragingly common | Share of first tries failed on order alone, on real use | Make a wrong order a milder fault. That changes one rule in the scorer's grading, and file 02 treats the answer either way. |
 
 ## 8. Build steps and acceptance checks
 
@@ -788,7 +789,8 @@ been tested on real traces.
 8. **Parts.** 好 with good 女 strokes and distorted 子 strokes gives a high score for one
    part and a low score for the other, and the character can still pass.
 9. **Words.** 你好 gives one result for the word, two characters marked `whole`, each with
-   its own thinking and working time.
+   its own thinking and working time. The signals `pad_finish` returns carry `device`,
+   equal to the trace's `device.kind`.
 10. **Modes.** In guided mode a stroke that belongs later is refused as out of order, and
     after two misses the stroke is drawn. A half-size 月 written in a corner is followed:
     the frame refits after its second stroke, and the third is accepted where it was
@@ -883,3 +885,12 @@ been tested on real traces.
   - The reader takes the device the pen is on, built in or external, found by its size.
   - What remains unknown is the pressure value during a moving stroke, which hands-on
     test 1 now measures first.
+  - The learner agreed to this. The reader goes into the normal program, for ink only, if
+    the test finds steady pressure during moving strokes.
+- After a second independent read, of files 00 to 05 together:
+  - The table of a trace's fields still gave force a range of 0 to 1. It is stored
+    uncapped, as the text beside it already said.
+  - The decision on what is judged names the two cases where size counts.
+  - The fallback for strict stroke order no longer speaks of a setting. None exists.
+  - The trace's `device.kind` also reaches the attempt as its `device` signal (file 00),
+    listed among the pad's signals and checked.
