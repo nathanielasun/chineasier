@@ -351,11 +351,20 @@ File 07 must settle:
   (file 05).
 - What becomes of the questions of a loop left unfinished, so that no skill of a taught
   node is left unasked (file 02).
-- For speech (file 06): the mark that the microphone is open; how a retake, a can't-tell
-  answer and a paused session are shown; the pitch curve and its bridged stretches; the
-  key that plays the learner and then the model; the voice check; how a third tone's
-  shape is drawn, now that low is enough; and the pass mark of 0.5 that file 06 fixes for
-  every spoken exercise.
+- For speech (file 06):
+  - what the lesson engine does for a spoken answer: prepares the speech service with the
+    loop, opens the microphone when the prompt ends, and writes the clip to compare with
+    into the prompt;
+  - the mark that the microphone is open, and the mark that scoring is taking long;
+  - the done and "don't know" keys for speech, which should be the pad's;
+  - how a retake, a can't-tell answer and a paused session are shown;
+  - the pitch curve and its bridged stretches; the key that plays the learner and then
+    the model, pointed out after a wrong or can't-tell answer;
+  - the settings for speaking, for the judging of consonants and vowels and for the
+    microphone, and the voice check;
+  - how a third tone's shape is drawn, now that low is enough;
+  - the pass mark of 0.5 that file 06 fixes for every spoken exercise;
+  - whether a phrase is ever spoken as a question.
 - Recognition exercises that rule out guessing: wide picture fields and matching.
 - The two kinds of loop: focused building-block loops with speaking and writing, and lighter
   phrase loops with picture strips and contrasts.
@@ -412,8 +421,9 @@ Each architecture file names its fallback in case its test fails.
 2. Local speech models for Mandarin on an M1 with 16 GB: each candidate voice run over
    everything tier 1 needs, at both paces, and the share of its clips that pass the pitch
    and recognition checks. Also fits the tone bands on recordings whose tones are known,
-   and measures how often each check passes a wrong reading. Decides the generated voice
-   (file 05).
+   and measures how often each check passes a wrong reading. It picks the pair of pitch
+   trackers and fits the width of the learner's scale from the reference voices. Decides
+   the generated voice (files 05 and 06).
 3. Speaking, in your own voice: the microphone at your usual seat, four deliberate pitch
    gestures (high and level, rising, low, falling), the time scoring takes on this machine,
    and how often the scorer cannot tell (file 06).
@@ -427,8 +437,10 @@ Each architecture file names its fallback in case its test fails.
 0. Scaffold: Tauri 2 + SvelteKit, Rust workspace, two uv Python packages.
 1. Graph and pipeline, for tier 1 (500 words, 372 characters, and their shared parts),
    with a first set of checked clips: recorded syllables for the sounds, and one generated
-   voice for frames and for words and phrases at the careful pace. A word, sound or phrase with no such
-   clip is not ready, so nothing after this step can run without them.
+   voice for frames and for words and phrases at the careful pace. A word, sound or phrase
+   with no such clip is not ready, so nothing after this step can run without them. The
+   checks run on part of file 06: its pitch trackers, tone bands, forced choice and
+   service are built here, ahead of the rest of that module.
 2. Learner model and attempt log.
 3. Lesson engine: building-block loops first, then phrase loops. At this step only
    recognition is checked. A grammar word's form is taught and not yet tested, which the
@@ -436,7 +448,8 @@ Each architecture file names its fallback in case its test fails.
    arrives with step 4.
 4. Writing pad.
 5. Knowledge map.
-6. Reference audio second pass: the natural pace and further voices. Tone scoring.
+6. Reference audio second pass: the natural pace and further voices. Scoring the learner's
+   voice: the microphone, the learner's scale, and tone verdicts.
 7. Building characters from pieces.
 8. Technical vocabulary.
 9. The pinyin tool.
@@ -482,7 +495,7 @@ Code starts only after the full set is accepted.
   speaker's decision, or is a short clip marked as passed on tone alone; and each was
   heard through by the learner. Flagged clips return to review.
 - **Pronunciation:** the reference clips, scored as if they were answers, come out right as
-  said and wrong when asked as another tone; your own deliberate pitch gestures are read
+  said and not right when asked as another tone; your own deliberate pitch gestures are read
   as what they were; and can't tell stays under its limit.
 - **Map:** confidence shown matches the learner model for sampled nodes; selecting a frontier
   region changes the next study queue.
