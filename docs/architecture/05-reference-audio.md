@@ -14,7 +14,9 @@ Decisions taken for this module, over two rounds of questions and three research
 | Topic | Decision |
 |---|---|
 | Sources | A human recording where an openly licensed one passes the checks. Generated voices for full coverage. A non-commercial licence is acceptable and is recorded on every clip. |
-| Who decides a clip is right | Two automatic checks decide whether it says the right thing: pitch, syllable by syllable, and recognition. Both must pass. The learner judges only whether it is clean, which asks for no Mandarin. A clip that fails waits, and a Mandarin speaker can overrule either way. |
+| Who decides a clip is right | Two automatic checks decide whether it says the right thing: pitch, syllable by syllable, and recognition. Both must pass, with one exception for short clips where no tool can check their consonants and vowels (4.6). The learner judges only whether it is clean, which asks for no Mandarin. A clip that fails waits, and a Mandarin speaker can overrule either way. |
+| A Mandarin speaker | Never required. Nothing in this module waits for one. A speaker who is at hand raises coverage, by passing clips the checks refused, and settles the open points of section 7. |
+| Hearing clips before use | The learner hears every clip once before it is used, the introducing voices first: about an hour for tier 1, in as many sittings as they like. |
 | Sounds that cannot be said alone | A neutral-tone syllable is never played alone. Its reference is a set of two-syllable frames, one after each of the four tones. |
 | Who introduces | One open human recording introduces single sounds. One generated voice introduces words and phrases. Other voices join an item once the learner is firm on it by ear. |
 | Choosing the generated voice | In the hands-on test, by the share of clips that pass both checks, with open licences preferred. Shortlist: Piper and Kokoro to introduce. VoxCPM can only be an extra voice, because it cannot slow itself. |
@@ -107,7 +109,7 @@ One row of the index:
 | `raw_sha256`, `sha256`, `duration_ms`, `sample_rate` | |
 | `spans` | Start and end of each syllable in milliseconds, and where they came from: the engine, an aligner, or the whole clip. |
 | `pitch` | For each syllable, its pitch curve on the voice's own five-level scale (4.5). |
-| `tone_check`, `heard_check` | Each a verdict (`pass`, `fail` or `unsure`), the checker's version, and its detail per syllable. |
+| `tone_check`, `heard_check` | Each a verdict (`pass`, `fail` or `unsure`), the checker's version, and its detail per syllable. `heard_check` may also be `not_run`, for a short clip when no tool can make the forced choice (4.6). |
 | `screen` | What the automatic screens found (4.7). |
 | `state` | `made`, `checked`, `approved`, `rejected` or `superseded`. Worked out from the checks, the screens and `clips.tsv` (4.7), never set by hand. `superseded` is an approved clip that a newer approved clip with the same key has replaced. |
 
@@ -163,7 +165,7 @@ and `detail` holds:
 | `frame` | For a frame, the sound ID of its carrier. |
 | `said` | The syllables, as in the store. |
 | `spans`, `pitch` | As in the store. File 06 draws the learner's curve over `pitch`. |
-| `approved_by` | `checks`, or the name of the Mandarin speaker whose decision passed it. |
+| `approved_by` | `checks`; `tone_only`, for a short clip approved without a recognition check (4.6); or the name of the Mandarin speaker whose decision passed it. |
 
 `rank` orders one owner's clips with its introducing voice first and, within a voice, the
 careful or single clip before the natural one. Nothing in this file chooses by rank; it is
@@ -200,9 +202,9 @@ Run with `uv run pipeline <command>`, like file 01's.
 | `clips make VOICE` | Generates a voice's missing clips by running its engine (4.3). |
 | `clips check` | Runs both checks and the screens on every clip not yet checked by the current checker versions. |
 | `review clips` | The learner's page (4.7). Plays a voice's opening examples, then its clips that are held to be right, one after another. Saves `clean` or `not_clean`. Flagged clips, and rejected clips of a group that stands out, are played again first. |
-| `review clips --speaker` | For a Mandarin speaker. Shows the clips where a check failed or could not decide, and clips flagged in lessons, each with what it should say and what each check found. Saves `pass` or `wrong`. |
+| `review clips --speaker` | For a Mandarin speaker. Shows the clips approved on tone alone, the clips where a check failed or could not decide, and clips flagged in lessons, each with what it should say and what each check found. Saves `pass` or `wrong`. |
 | `clips trial VOICE` | Runs a voice marked `trial` over the whole list for the tier, checks it, and reports its pass rates. Adds nothing to a build (4.9). |
-| `clips report` | Coverage per voice and pace; pass rates per check, per tone and per kind of clip; how often each check passes a recording given a wrong reading (4.5, 4.6); measured syllables per second at each pace; the learner's rejections by voice and by group (4.7); what still waits and why. |
+| `clips report` | Coverage per voice and pace; pass rates per check, per tone and per kind of clip; how often each check passes a recording given a wrong reading (4.5, 4.6); measured syllables per second at each pace; the learner's rejections by voice and by group (4.7); the clips approved on tone alone (4.6); what still waits and why. |
 
 The `clips` hook that file 01's `build` runs writes a `voice` row for each active voice
 and the `asset` rows for its approved clips, and copies their files into media. It makes nothing and checks
@@ -327,7 +329,8 @@ small study of Mandarin also found that a longer syllable is more often heard as
 tone.
 
 **Several tries.** Where the engine has a seed or a noise setting, up to `make_tries`
-renderings are made for a key, and the first that passes both checks is kept. A key with
+renderings are made for a key, and the first that passes the checks that apply to it
+(4.6) is kept. A key with
 none waits, and `clips report` lists it.
 
 **Human collections** are cut by `clips ingest`. Each file is matched to an owner by what
@@ -432,6 +435,27 @@ the length of the clip.
   second look beside the first check. The clip passes when, for every syllable, the
   expected one scores highest by `heard_margin`.
 - A clip the recogniser could not process is `unsure`.
+- **Who makes the forced choice is one setting**, `forced_choice_by`, tried in this order
+  in the scaffold. The first that works is kept: the one for which the recorded
+  syllables' own labels win at least `forced_choice_min` of the time.
+  1. `spotter`: the keyword spotter.
+  2. `aligner`: the forced aligner, given the expected syllable and its near-misses as
+     alternative pronunciations of one word and asked which it aligns best.
+  3. `scorer`: file 06's scorer of single sounds. It has to tell close sounds apart in a
+     learner's speech, and can do the same for a clip.
+  4. `none`.
+- **With `none`, nothing waits for a Mandarin speaker.** A short clip then has no
+  recognition check: its `heard_check` is `not_run`. It passes on the pitch check and the
+  screens alone, as long as its consonants and vowels can be trusted from where it came
+  from:
+  - a human recording was labelled by a person;
+  - a generated voice was handed its sounds one by one, and open recognition passes at
+    least `tone_only_min` of that voice's longer clips, which shows it says what it is
+    handed. A voice that falls short gets no short clip approved this way.
+
+  Such a clip is approved as `tone_only`. It is counted apart in the report and comes
+  first on the speaker's page, should a Mandarin speaker ever be at hand. A longer clip
+  still needs both checks.
 - **How often it is fooled is measured too**, on the human recordings, which a person
   labelled. Each recorded word is checked against its own reading, and against that
   reading with one syllable swapped for a sound easily taken for it. The share of wrong
@@ -448,7 +472,8 @@ and pace, a level more than `level_outlier` from its voice's, and a peak that wo
 approve one.
 
 **The learner's page.** `review clips` plays every clip that passed the screens and is
-held to be right: both checks passed, or a Mandarin speaker marked it `pass`. It takes one
+held to be right: both checks passed, a Mandarin speaker marked it `pass`, or it passed
+on tone alone under 4.6. It takes one
 voice at a time, in shuffled order within the voice.
 
 **A sitting has a fixed order**: clips the learner flagged in a lesson; then the rejected
@@ -512,12 +537,14 @@ towards a group again.
 
 **The speaker's page.** `review clips --speaker` is for a Mandarin speaker. It shows what
 the learner's page hides: the characters, the pinyin as said, and what each check
-measured. It lists clips where a check failed or could not decide, and clips the learner
-flagged in a lesson (file 02), which `flags` sends here.
+measured. It lists clips approved on tone alone first, then clips where a check failed or
+could not decide, and clips the learner flagged in a lesson (file 02), which `flags`
+sends here.
 
 **Approval.** A clip is `approved` when the screens pass, the learner found it `clean`,
-and either both checks passed or a Mandarin speaker marked it `pass`. A clip marked
-`wrong` or `not_clean` is `rejected`. Only approved clips reach a build. The order does
+and one of three things holds: both checks passed; a Mandarin speaker marked it `pass`;
+or it is a short clip that passed on tone alone under 4.6. A clip marked `wrong` or
+`not_clean` is `rejected`. Only approved clips reach a build. The order does
 not matter: a speaker's `pass` puts a clip on the learner's page, and the learner's
 `clean` then approves it.
 
@@ -557,8 +584,8 @@ both paces, and compares them in this order.
 2. **It controls its own speaking rate.** Without that it has no careful pace and can only
    be an extra voice at the natural pace. VoxCPM 2 is in this position: it has no rate
    setting, only a written instruction whose effect is not measured.
-3. **Pass rate.** The share of keys for which some rendering passes both checks within
-   `make_tries`. It is reported apart for single syllables, frames, short words and
+3. **Pass rate.** The share of keys for which some rendering passes the checks that apply
+   to it within `make_tries`. It is reported apart for single syllables, frames, short words and
    phrases, and for each tone, because no engine publishes how it does on short
    utterances and that is where they are weakest.
 4. **Licence.** At an equal pass rate an open licence is preferred to a non-commercial
@@ -669,6 +696,8 @@ Every value is a starting point. The checks' thresholds are fitted in hands-on t
 | `heard_min_ms`, `heard_margin` | 700 ms, to be set | 4.6 | Recognisers are unreliable under about 0.7 s |
 | `level_outlier` | 3 dB | 4.7 | Research pass |
 | `length_low`, `length_high` | 0.5, 2.0 | 4.7 | Own guess |
+| `forced_choice_by` | `spotter` | 4.6 | Set in the scaffold to the first of the four that works |
+| `forced_choice_min`, `tone_only_min` | 0.9, 0.98 | 4.6 | Own guess |
 | `examples_each` | 3 | 4.7 | Own guess |
 | `reject_min`, `reject_ratio` | 4 rejections, 3 times | 4.7 | Own guess |
 | `lead_ms`, `tail_ms` | 60 ms, 120 ms | 4.8 | Own guess |
@@ -719,7 +748,7 @@ Every value is a starting point. The checks' thresholds are fitted in hands-on t
 | A human syllable collection for single sounds | Real speech where it is easiest to find and matters most | Research pass: 1,707 syllable recordings under CC BY-SA, in a public mirror. How many speakers it holds is to be confirmed at fetch. | The generated voice's own syllable clips |
 | Shtooka word collections as extra voices | Open human recordings of the syllabus's own words | Research pass: collections of about 8,600 and 1,000 words. Their original hosts are offline; an archive and a mirror remain. | Generated extras only |
 | Two pitch trackers that must agree: Praat's method through `parselmouth`, and pYIN through `librosa` | One tracker's octave errors would pass as tones | Research pass. `parselmouth` is GPL v3. Nothing here is distributed, so that binds nothing today; it is recorded, as every licence is, and file 06 decides which tracker the app itself runs. | A third tracker as tie-break |
-| Recognition by toneless pinyin, with two recognisers and a keyword spotter for short clips | Recognisers are unreliable on tones and on very short clips | Research pass: Paraformer and SenseVoice models, and a keyword spotter that takes toned pinyin, all run through one ONNX toolkit | Skip the forced choice; short clips then wait for a Mandarin speaker |
+| Recognition by toneless pinyin, with two recognisers and a keyword spotter for short clips | Recognisers are unreliable on tones and on very short clips | Research pass: Paraformer and SenseVoice models, and a keyword spotter that takes toned pinyin, all run through one ONNX toolkit. Not yet checked: that the aligner will choose among alternative pronunciations of one entry. | The aligner makes the forced choice, then file 06's scorer of single sounds. With neither, short clips pass on tone and the screens alone (4.6). |
 | A forced aligner for human recordings of several syllables | Their syllable boundaries are not given | Research pass: Montreal Forced Aligner with its Mandarin model; installs through conda | Leave those clips unchecked and unbuilt; they are extras |
 | FLAC, one channel | Lossless, small, decoded everywhere. Opus was set aside: decoding problems in the web view and no decoder in the Rust audio stack. | Research pass | WAV |
 | Loudness measured per voice with a standard loudness meter | One gain per voice keeps the levels within a voice natural | Research pass | Per-clip peak levelling |
@@ -740,6 +769,8 @@ obtains it, its six speakers become further voices for sounds.
 | No rendering of a key passes within `make_tries` | The key waits and is listed. If it is the only clip an owner could be introduced with, the owner keeps its `clip` gap. |
 | The two trackers disagree through most of a syllable | The clip is `unsure`. It does not pass. |
 | The two checks disagree | The clip does not pass. It goes to the speaker's page with both findings. |
+| No tool can make the forced choice | `forced_choice_by` is `none`. Short clips pass on the pitch check and the screens, are approved as `tone_only` and are counted apart (4.6). Nothing waits for a Mandarin speaker. |
+| A generated voice's longer clips pass open recognition less often than `tone_only_min` | None of its short clips is approved on tone alone. Another voice supplies them, or their owners keep the `clip` gap. |
 | A human recording's label matches no owner's written form and dictionary reading | It is not used. Listed in the report. |
 | The human syllable set lacks a sound, or its recording of one fails a check or is rejected | The generated introducing voice supplies it, and the report says so. |
 | The learner rejects a clip as not clean | It is rejected. `clips make` tries another rendering. A later decision on the same clip takes the rejection back. |
@@ -764,7 +795,9 @@ obtains it, its six speakers become further voices for sounds.
 | The pitch bands tell the tones apart on single syllables | Fit on the labelled human syllables from both sides (4.5): the share that passes as labelled, and the share that passes as another tone | Refit; add a second measure such as slope |
 | The pitch check is still useful inside phrases | On recorded words of two or more syllables: the share that passes as said, and the share that passes with one tone changed (4.5). Agreement with a Mandarin speaker on a sample of phrases, if one is at hand. | In phrases, treat it as a flag for review and not a gate |
 | The recognisers hear correct short clips correctly | Pass rate on the human word recordings, which are known to be right | Lean on the forced choice; lower `heard_min_ms` |
-| A keyword spotter can run a forced choice between close sounds | Scaffold | Short clips wait for a Mandarin speaker |
+| A keyword spotter can run a forced choice between close sounds | Scaffold: the share of recorded syllables whose own label wins | The aligner makes the choice, then file 06's scorer, then nothing does (4.6) |
+| The aligner chooses between a syllable and its near-misses when they are given as alternative pronunciations | Read its documentation; then the scaffold, on the recorded syllables | File 06's scorer; then nothing does |
+| A generator handed its sounds one by one gets the consonants and vowels of a short clip right as often as those of a long one | Its pass rate at open recognition on its longer clips; beside it, where some tool can make the forced choice, its pass rate on short ones. A Mandarin speaker samples the `tone_only` clips, if one is at hand. | That voice supplies no short clips. Another voice does, or their owners keep the `clip` gap. |
 | Two recognisers passing a wrong clip is rare | The share of recorded words that pass against a reading with one syllable swapped (4.6). A Mandarin speaker samples approved clips, if one is at hand. | Require both to agree |
 | The aligner installs and runs on this machine | Scaffold | Human multi-syllable clips stay out |
 | A rule-placed pause sounds natural | A Mandarin speaker hears a sample of careful phrases. No test without one is known, so until then this stays open. | No pauses, slower only; or pauses marked by hand |
@@ -806,6 +839,11 @@ obtains it, its six speakers become further voices for sounds.
    to the forced choice, syllable by syllable, and not to open recognition. The report
    gives the share of recorded words that pass against a reading with one syllable
    swapped, and the share of recorded syllables whose own label wins the forced choice.
+   `forced_choice_by` is set to the first tool for which the recorded syllables' own
+   labels win at least `forced_choice_min` of the time. Set to `none`, a short clip has
+   a `heard_check` of `not_run`; if it passes the pitch check and the screens it is
+   approved as `tone_only` once heard through, and a longer clip still needs both checks. A generated voice whose longer clips pass open recognition less often
+   than `tone_only_min` has no clip approved that way.
 6. **Screens and processing.** A clipped file and one with its start cut off are rejected.
    Processing the same raw file twice gives the same bytes. After levelling, no clip
    exceeds the ceiling, and each voice measures within `level_tolerance` of the target
@@ -824,8 +862,8 @@ obtains it, its six speakers become further voices for sounds.
      any new clip. With five of the eight clips that contain one syllable rejected, and
      one other rejection in two hundred clips, it does the same for those five. A decision
      taken at a second hearing does not count towards a group again.
-   - The speaker's page shows what each check found. No clip is approved without a
-     `clean` decision. A clip that failed a check and was marked `pass` by a speaker
+   - The speaker's page shows what each check found, and lists `tone_only` clips first.
+     No clip is approved without a `clean` decision. A clip that failed a check and was marked `pass` by a speaker
      appears on the learner's page, and is approved once heard through, with the
      speaker's name as `approved_by`.
 8. **Frames.** Every neutral-tone sound has up to four frames with the tier's four
@@ -880,6 +918,7 @@ obtains it, its six speakers become further voices for sounds.
 - **File 06**: the pitch tracker and tone bands are shared, and are revised there on the
   learner's own voice. It reads each clip's spans and pitch curve, and each voice's range.
   The reference for a spoken answer is the clip the learner has just heard, at its pace.
+  Its scorer of single sounds may be asked to make this file's forced choice (4.6).
   Repeating a neutral-tone sound means repeating a frame.
 - **File 07**: when a clip plays; the replay key; whether anything shows that the pace
   changed; how several frames are presented in turn; the settings for pace, replays and
@@ -948,3 +987,11 @@ obtains it, its six speakers become further voices for sounds.
     decision on voice variety no longer says "never".
   - A question about a neutral-tone sound waits for a met carrier, and that rule is
     carried to file 02.
+- After the learner's answers to the last two questions of the round:
+  - Every clip is heard once before it is used, as drafted.
+  - Nothing waits for a Mandarin speaker. The forced choice on short clips has an order
+    of tools to try. If none works, a short clip passes on the pitch check and the
+    screens alone, is approved as `tone_only` and is counted apart, as long as its source
+    can be trusted for its consonants and vowels: a person's label, or a generated voice
+    whose longer clips pass open recognition. This is the one exception to both checks
+    having to pass.
