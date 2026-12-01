@@ -108,7 +108,7 @@ One row of the index:
 | `pauses` | For a careful phrase, where its pauses were placed (4.4). |
 | `made` | Engine, model, version, settings and seed; or, for a human recording, the source's own reference for the file. |
 | `raw_sha256`, `sha256`, `duration_ms`, `sample_rate` | |
-| `spans` | Start and end of each syllable in milliseconds, and where they came from: the engine, an aligner, or the whole clip. |
+| `spans` | Start and end of each syllable in milliseconds, counted on the processed file, and where they came from: the engine, an aligner, or the whole clip. |
 | `pitch` | For each syllable, its pitch curve on the voice's own five-level scale (4.5). |
 | `tone_check`, `heard_check` | Each a verdict (`pass`, `fail` or `unsure`), the checker's version, and its detail per syllable. `heard_check` may also be `not_run`, for a short clip when no tool can make the forced choice (4.6). |
 | `screen` | What the automatic screens found (4.7). |
@@ -151,8 +151,9 @@ be applied to clips made again, which is one more reason to back the store up.
 ### 2.4 What a build contains
 
 **`voice`**, a table this file adds to `content.db`: `voice_id`, `kind`, `name` (interface
-text), `licence`, `attribution`, `supplies`, `paces`, `introduces`, `pitch_low` and
-`pitch_high` (the voice's own range, which file 06 needs to draw its curves), and
+text), `licence`, `attribution`, `supplies`, `paces`, `introduces`, `pitch_low`,
+`pitch_mid` and `pitch_high` (the voice's own range and its median, which file 06 needs
+to draw its curves and to test its scorer), and
 `coverage`: for each tier, the share of ready words and phrases with an approved clip at
 each pace.
 
@@ -233,7 +234,7 @@ line, as file 00 section 9 lays down for the speech service.
 
 | Command | Does |
 |---|---|
-| `audio_prompt(question_id, owner, purpose)` | Chooses what a question plays (4.10). `purpose` is `ask`, or `cold` for a check of something not yet taught. Returns one clip, or for a neutral-tone sound its usable frames in order, each with its asset ID, a URL, its duration, voice and pace. It is asked at the start of each try. The same question, with the same replays behind it, always gets the same answer. |
+| `audio_prompt(question_id, owner, purpose)` | Chooses what a question plays (4.10). `purpose` is `ask`, or `cold` for a check of something not yet taught. Returns one clip, or for a neutral-tone sound, and for a one-syllable word said with one, its usable frames in order, each with its asset ID, a URL, its duration, voice and pace. It is asked at the start of each try. The same question, with the same replays behind it, always gets the same answer. |
 | `audio_replay(question_id)` | The clip for the next replay of that question: the same one, or the careful one of the same voice (4.10). Counts the replay. |
 | `audio_model(context_id, owner)` | A clip for a moment that is not a question: an introduction, a correction, something to repeat after. Chosen by the same rules. `context_id` stands in for a question's ID: a stable ID that the lesson engine gives the moment (file 07). |
 | `audio_voices()` | The voices that may be chosen in settings, each with its coverage. |
@@ -242,7 +243,9 @@ line, as file 00 section 9 lays down for the speech service.
 The web view plays what it is given. It hands the times a clip started and ended to the
 lesson engine, which writes them into the attempt's prompt and signals (file 07). It never
 chooses a clip and never sees a file path. The URL is on a scheme of the app's own,
-`media://{asset_id}`, which the Rust core answers by reading the file (file 00 section 9).
+`media://localhost/asset/{asset_id}`, which the Rust core answers by reading the file
+(file 00 section 9). Its answer carries the header that lets the page fetch it into Web
+Audio, since the scheme is a different origin from the page's.
 
 The syllables a clip says are a spelling. They stay in the Rust core and are never sent to
 the web view, under the rule of file 01 section 3.3. A clip's pitch curve carries no
@@ -382,10 +385,12 @@ This check asks whether each syllable was said with the tone it should have.
   to the top of that voice's range: the 5th and 95th percentiles of its pitch over its
   first full batch of clips. The range is then fixed, like the voice's gain (4.8), so that
   curves already stored do not shift when clips are added. A low voice and a high one are
-  judged alike.
+  judged alike. The scale counts in semitones, not in hertz, so its half-way point is the
+  note half-way between its ends.
 - **Where the syllables are.** From the engine's own spans. Where an engine gives none,
   and for a human recording of several syllables, from an aligner. For a single syllable,
-  the whole voiced stretch.
+  the whole voiced stretch. Spans are counted on the processed file: an engine's spans
+  are shifted by whatever trimming took off the front (4.8).
 - **The later part counts.** A tone is judged from `judge_from` of the way through its
   voiced stretch. The start is still moving away from the tone before it.
 
@@ -394,15 +399,19 @@ This check asks whether each syllable was said with the tone it should have.
 | Tone as said | Passes when |
 |---|---|
 | First | The middle value is at least 3.5, and the range is at most 1.0. |
-| Second | It rises by at least 1.0 from its lowest point to its end, ends at 3.0 or above, and has its lowest point in the first half of the judged stretch. |
+| Second | It rises by at least 1.0 from its lowest point to its end, ends at 3.0 or above, and spends less than `t3_low_share` of the judged stretch at or below 2.0. |
 | Third, said alone, at the end of a clip, or before a pause | Its lowest point is at most 1.5, or voicing breaks in the low middle, as a creaky third tone does; and it stays at or below 2.0 for at least `t3_low_share` of the judged stretch. A rise at the end is neither needed nor a fault. Before a pause inside a careful phrase it may instead pass as the row below. |
-| Third, before another syllable | Its middle value is at most 2.0. A fuller dip that passes the row above passes too. |
+| Third, before another syllable | Its middle value is at most 2.0, and it does not rise above 3.0. A fuller dip that passes the row above passes too. |
 | Fourth | Its peak is at least 3.5 and comes in the first half of the judged stretch, and it falls by at least 2.0, or by at least 1.0 when another syllable follows. |
 | Neutral | Not judged on pitch. Its pitch and its length against the syllable before are recorded, and a neutral syllable longer than the one before it is listed in the report. |
 
-- The table is shared with file 06, which holds a learner to the same bands. Where a
-  second tone ends and turns, how long a third stays low and where a fourth peaks were
-  added there, so that one tone does not pass as another (file 06 section 4.7).
+- The table is shared with file 06, which holds a learner to the same bands. Four
+  conditions were added there, so that one tone does not pass as another (file 06 section
+  4.7): where a second tone ends, and that it does not stay low; how long a third stays
+  low; that a third before another syllable does not start high; and where a fourth
+  peaks. The second and third are opposites. A full third tone dips and then rises as far
+  as a second tone does, and without them it passed as either.
+- "Middle value" is the median over the judged stretch.
 - The tones expected are those of `said`: the tones as said, after tone changes.
 - A clip passes when every judged syllable passes. It fails when any fails. It is `unsure`
   when any could not be measured.
@@ -576,6 +585,8 @@ and the report lists it.
 - **One stored form.** Each raw clip is decoded, mixed to one channel, trimmed to
   `lead_ms` of silence before the sound and `tail_ms` after, levelled, and written as FLAC
   at the sample rate it was made at. The raw file is kept, so this can be done again.
+  Spans an engine gave for the raw file are moved by what was trimmed from its front, so
+  that every span stored is a place in the processed file.
 - **One gain for each voice.** All of a voice's clips are measured together, as if they
   were one recording, and a single gain brings the voice to `loudness_target`. Within a
   voice, a quiet word stays quieter than a loud one. Between voices, levels match.
@@ -598,7 +609,9 @@ both paces, and compares them in this order.
 3. **Pass rate.** The share of keys for which some rendering passes the checks that apply
    to it within `make_tries`. It is reported apart for single syllables, frames, short words and
    phrases, and for each tone, because no engine publishes how it does on short
-   utterances and that is where they are weakest.
+   utterances and that is where they are weakest. A clip of several syllables cannot pass
+   without its spans, so an engine that reports none depends on the aligner for every
+   word and phrase, and that counts against it here.
 4. **Licence.** At an equal pass rate an open licence is preferred to a non-commercial
    one. A voice whose licence is unknown is not used.
 5. **Speed on this machine.** A voice that takes a night for the tier is acceptable. One
@@ -662,6 +675,9 @@ need a careful version.
 **Replays.**
 
 - A replay plays the same clip in the same voice, as often as the learner asks.
+- A replay asked for while the learner is answering aloud closes the microphone first
+  (file 06 section 4.2). The built-in speakers would otherwise be recorded and scored as
+  the learner.
 - With `audio.replay_slows` on: when a clip that began at the natural pace is replayed a
   second time in one question, that hearing and any after it use the careful clip of the
   same voice. A patient speaker asked twice slows down. A voice with no careful clip
@@ -760,7 +776,7 @@ Every value is a starting point. The checks' thresholds are fitted in hands-on t
 | Shtooka word collections as extra voices | Open human recordings of the syllabus's own words | Research pass: collections of about 8,600 and 1,000 words. Their original hosts are offline; an archive and a mirror remain. | Generated extras only |
 | Two pitch trackers that must agree, picked in the hands-on test from SwiftF0, pYIN and DIO. Praat's method, through `parselmouth`, is kept in the pipeline as a referee, in an environment of its own like each engine's. | One tracker's octave errors would pass as tones | Research pass for file 06: the one benchmark found, by SwiftF0's author, ranks it first and `librosa`'s pYIN last, so pYIN is no longer assumed. `parselmouth` is GPL v3 and wraps an older Praat. Nothing here is distributed, so the licence binds nothing today; it is recorded, as every licence is, and file 06 keeps it out of the app. | A third tracker as tie-break |
 | Recognition by toneless pinyin, with two recognisers and a keyword spotter for short clips | Recognisers are unreliable on tones and on very short clips | Research pass: Paraformer and SenseVoice models, and a keyword spotter that takes toned pinyin, all run through one ONNX toolkit, which carries its own runtime and so installs beside the pipeline's Python. Research pass for file 06: used through that toolkit the spotter reports only which keyword fired, and the toolkit's aligner takes alternative pronunciations and lets the sound choose among them, also with no score. | The aligner makes the forced choice, then a model scored directly. With neither, short clips pass on tone and the screens alone (4.6). |
-| A forced aligner for human recordings of several syllables | Their syllable boundaries are not given | Research pass: Montreal Forced Aligner with its Mandarin model; installs through conda | Leave those clips unchecked and unbuilt; they are extras |
+| A forced aligner for clips of several syllables whose boundaries are not given: human recordings, and the clips of an engine that reports no spans | The pitch check judges syllable by syllable | Research pass: Montreal Forced Aligner with its Mandarin model; installs through conda. An outside audit reports that Kokoro's Mandarin model, in its ONNX form, takes its own phonetic tokens and not pinyin, needs the export whose speed input takes fractions, and returns no spans. Not verified here. | Line the clip up with another voice's clip of the same item whose spans are known, by file 06's `align`. With neither, an engine that reports no spans supplies single syllables only, and human recordings of several syllables stay out. |
 | FLAC, one channel | Lossless, small, decoded everywhere. Opus was set aside: decoding problems in the web view and no decoder in the Rust audio stack. | Research pass | WAV |
 | Loudness measured per voice with a standard loudness meter | One gain per voice keeps the levels within a voice natural | Research pass | Per-clip peak levelling |
 | Playback through Web Audio in the web view | Sample-accurate scheduling and a known end time | Research pass. Timing in a Tauri web view is not yet measured. | Native playback from Rust through `cpal` |
@@ -788,7 +804,7 @@ obtains it, its six speakers become further voices for sounds.
 | The learner rejects a clip as not clean | It is rejected. `clips make` tries another rendering. A later decision on the same clip takes the rejection back. |
 | The learner's rejections gather on one thing said, one syllable or one tone | The report lists the group, and the next sitting plays its rejected clips again, before any new clip, for a fresh decision (4.7). Nothing is reversed automatically. |
 | The learner rejects every rendering of the only clip an owner could be introduced with | The owner keeps its `clip` gap, and the report names the learner's rejections as the cause. |
-| The learner flags a clip in a lesson | It returns to both review pages. It stays in use until someone decides. |
+| The learner flags a clip in a lesson | It is queued in `curation/flags.tsv` (file 01) and returns to both review pages. It stays approved and in use until someone decides, and that decision clears it from the queue. |
 | A clip's file is missing when the app starts | File 01's run-time check gives its owner a gap for that run if it was the only clip an introduction could use. |
 | The chosen introducing voice has no clip for an item | The default voice's clip plays. |
 | A one-syllable neutral-tone word is taught and no carrier of its sound's frames is met | The first frame plays and its carrier is brought with the word, charged as one sound (4.2). |
@@ -811,7 +827,8 @@ obtains it, its six speakers become further voices for sounds.
 | The aligner chooses between a syllable and its near-misses when they are given as alternative pronunciations | The scaffold, on the recorded syllables. Its documentation says it does, with no score for the choice. | A model scored directly; then nothing does |
 | A generator handed its sounds one by one gets the consonants and vowels of a short clip right as often as those of a long one | Its pass rate at open recognition on its longer clips; beside it, where some tool can make the forced choice, its pass rate on short ones. A Mandarin speaker samples the `tone_only` clips, if one is at hand. | That voice supplies no short clips. Another voice does, or their owners keep the `clip` gap. |
 | Two recognisers passing a wrong clip is rare | The share of recorded words that pass against a reading with one syllable swapped (4.6). A Mandarin speaker samples approved clips, if one is at hand. | Require both to agree |
-| The aligner installs and runs on this machine | Scaffold | Human multi-syllable clips stay out |
+| The aligner installs and runs on this machine | Scaffold | Spans by lining up with a clip whose spans are known; failing that, clips with no spans of their own stay out |
+| Each engine can be driven from pinyin syllables without its own reading of text, and says where its syllables fall | Scaffold, per engine: the adapter's mapping from syllables to the engine's tokens, and whether spans come back | The aligner supplies the spans; an engine that cannot be given sounds directly is out by rule 1 of 4.9 |
 | A rule-placed pause sounds natural | A Mandarin speaker hears a sample of careful phrases. No test without one is known, so until then this stays open. | No pauses, slower only; or pauses marked by hand |
 | A pace of 0.8 is slow enough to help and not so slow as to distort | Measured syllables per second; the learner's first-try results by pace | Change `careful_rate`; it is one setting |
 | Moving between paces by firmness does not leave the learner dependent on the careful pace | Share of items that reach natural and stay there | A third, middle pace; or natural after a fixed number of good answers |
@@ -820,7 +837,7 @@ obtains it, its six speakers become further voices for sounds.
 | A learner who knows no Mandarin can tell a damaged recording from a sound that is only new to them | The share of their rejections that fall in a group that stands out, and the share a second hearing takes back (4.7) | More opening examples. Failing that, rejections in a group that stands out are not applied, and its clips rest on the screens. |
 | Web Audio in the web view starts a clip within `timing_tolerance` of the time asked | Record the output and compare, in the scaffold | Native playback |
 | The audio output can be resumed without a click | Scaffold | Ask for one key press when the app opens |
-| The app's own URL scheme can serve a whole audio file to the web view for decoding | Scaffold | Hand the bytes to the web view through a command |
+| The app's own URL scheme can serve a whole audio file to the web view for decoding, with the header a fetch from the page's origin needs | Scaffold | Hand the bytes to the web view through a command |
 | The collections' licences are as the mirrors state | Read each at fetch | Drop the collection; licences are recorded per clip |
 
 ## 8. Build steps and acceptance checks
@@ -846,8 +863,12 @@ obtains it, its six speakers become further voices for sounds.
      without a rise after. One that only touches the bottom fails. Before another
      syllable it passes when low, or as a fuller dip. Before a pause inside a careful
      phrase it passes on either form.
-   - A second tone that ends under 3.0, or turns upward only in its second half, fails. So
-     does a fourth tone whose peak comes in its second half.
+   - A second tone that ends under 3.0 fails. So does a fourth tone whose peak comes in its
+     second half, and a steep fall from the top checked as a third tone before another
+     syllable.
+   - A full third tone, dipping to 1.1 and rising to 3.6, passes as a third tone and
+     fails as a second.
+   - A value half-way between a voice's two ends, counted in semitones, is 2.5.
    - A neutral syllable never fails on pitch.
    - The same clip checked twice gives the same result.
 5. **Recognition check.** A clip of 你好 passes. The same clip checked against `ni2 lao3`
@@ -864,7 +885,9 @@ obtains it, its six speakers become further voices for sounds.
    Processing the same raw file twice gives the same bytes. After levelling, no clip
    exceeds the ceiling, and each voice measures within `level_tolerance` of the target
    unless the ceiling lowered its gain, which the report then states. A clip added after
-   its voice's gain was fixed, and too loud for that gain, is rejected.
+   its voice's gain was fixed, and too loud for that gain, is rejected. A clip whose raw
+   file opens with 200 ms of silence has every stored span 140 ms earlier than its engine
+   gave it, `lead_ms` being 60.
 7. **Review pages.**
    - While clips play, the learner's page shows nothing that says what a clip is: no
      character, no pinyin and no meaning. A clip heard through is `clean`; one rejected
@@ -1033,3 +1056,19 @@ obtains it, its six speakers become further voices for sounds.
     other two additions.
   - `clips check` and the list of what this module calls name the speech service, and
     its failure to start has a row.
+- After that reader's confirming pass and an outside audit
+  ([05-06-consistency-check.md](05-06-consistency-check.md)):
+  - A full third tone passed the band for a second tone, because both rise at the end.
+    A second tone may now not stay low and a third must. A third tone before another
+    syllable may not start high, so a steep fourth does not pass as one.
+  - The scale is stated to count in semitones, and "middle value" to be the median.
+  - Spans are counted on the processed file. Trimming the front had left an engine's
+    spans late by whatever was trimmed.
+  - An engine that reports no spans needs the aligner for every word and phrase. The
+    aligner's row and its fallback said only human recordings did.
+  - A replay during a spoken answer closes the microphone first.
+  - `audio_prompt` returns frames for a one-syllable word in the neutral tone, as 4.2
+    already said it borrows them. Each voice's median reaches the build. Media addresses
+    take one form, and the answer carries the header a fetch needs.
+  - A clip flagged in a lesson is queued in `flags.tsv` (file 01) and stays approved
+    until someone decides.
