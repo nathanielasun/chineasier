@@ -37,6 +37,7 @@ planning pass that produces an architecture file in this folder.
 | Who curates | The learner judges whether a picture clearly shows its concept, named in English, and whether a clip is clean. English appears in review only, never in a lesson. Meanings, hints and phrases come from sources that agree, or wait for a Mandarin speaker. |
 | Voices | A human recording introduces single sounds and one generated voice introduces words and phrases. Other voices join an item once the learner is firm on it by ear. Two automatic checks, pitch and recognition, decide whether a clip is right. |
 | Pace | Words and phrases are recorded at a careful pace and a natural one. The program chooses by how well the learner knows the item by ear: careful while it is new, natural once it is firm. No control in a lesson sets the pace; a setting does. A second replay of a natural clip plays the careful one, unless that is switched off. |
+| Speaking | A spoken answer is right, wrong, or one the scorer could not tell, and wrong only when the scorer is confident. Tone is judged first, on one fixed bar: its height in the learner's voice counts, and a third tone need only be low. Consonants and vowels are not judged until their scorer is proven. There is no voice set-up step. |
 
 ## Working defaults
 
@@ -69,13 +70,14 @@ app/          SvelteKit (static, Svelte 5) UI
 src-tauri/    Tauri shell and commands
 crates/       graph, learner, ink (stroke scoring), trackpad (macOS touch capture)
 pipeline/     Python + uv: dataset import, graph build, audio and image preparation
-speech/       Python + uv: pronunciation scoring service
+speech/       Python + uv: pronunciation scoring service, also run by the pipeline's clip checks
 data/         gitignored: downloaded sources, the clip store, and build output
 docs/architecture/   00-contracts.md plus 01 to 09, one file per module
 ```
 
-Python targets 3.15 (installed). The speech package drops to 3.14 only if its ML
-dependencies have no 3.15 builds yet; check when scaffolding.
+The pipeline targets Python 3.15 (installed). The speech package targets 3.14: the ONNX
+runtime it needs had no 3.15 build when file 06 was researched. The pipeline reaches the
+speech package's code by starting its service, so the two versions never meet.
 
 ## Sub-planning: one architecture file per module
 
@@ -276,15 +278,28 @@ File 05 must settle:
   changes only when a clip really changes (file 01).
 
 ### 6. Pronunciation scoring
-- **Tone first:** pitch track of the user's syllable, normalised to their own range (measured
-  once at onboarding), compared with the expected tone shape and the reference clips.
-- **Feedback without phonetics:** the user's pitch curve drawn over the reference curve.
-- **Individual sounds later:** align the recording to the expected sounds with a local
-  Mandarin acoustic model and score each one. Speech recognition is only a sanity check,
-  because it silently corrects learner errors.
+Designed in full in [06-pronunciation-scoring.md](06-pronunciation-scoring.md). In outline:
+
+- The microphone is read in the Rust core, unprocessed, and every recording is kept.
+- A spoken answer is right, wrong, or one the scorer could not tell. It is wrong only when
+  the scorer is confident. A can't-tell answer counts as no evidence, and a recording that
+  cannot be judged at all is asked again.
+- **Tone first.** Two pitch trackers must agree. A tone is judged on the later part of its
+  syllable, against the bands the reference clips are held to, and its height in the
+  learner's voice counts. A third tone need only be low.
+- **No set-up step.** The program learns the middle of the learner's voice from their
+  first answers, and takes the width of the scale from the native voices.
+- **One fixed bar**, which does not move with progress.
+- **Consonants and vowels later.** Their scorer stays off, and says nothing, until it has
+  passed its tests on recordings whose content is known and the learner switches it on.
+- **Feedback without phonetics.** The model's sound is the main correction. The learner's
+  pitch curve over the model's is shown after a wrong answer. Their own recording plays
+  only on request.
 - Tone changes in context (two third tones together, 一 and 不) are computed in the pipeline
   so scoring expects what a native speaker actually says.
-- Narrow interface: `score(recording, expected) → tone scores, pitch curve, sound scores`.
+- Scoring runs in a Python service that the Rust core starts, answers within a second of
+  the end of speech, and moves into Rust once it has stopped changing.
+- No test of a scorer needs a Mandarin speaker.
 
 File 06 must settle:
 - The pitch tracking method and the speaker calibration procedure.
@@ -336,6 +351,11 @@ File 07 must settle:
   (file 05).
 - What becomes of the questions of a loop left unfinished, so that no skill of a taught
   node is left unasked (file 02).
+- For speech (file 06): the mark that the microphone is open; how a retake, a can't-tell
+  answer and a paused session are shown; the pitch curve and its bridged stretches; the
+  key that plays the learner and then the model; the voice check; how a third tone's
+  shape is drawn, now that low is enough; and the pass mark of 0.5 that file 06 fixes for
+  every spoken exercise.
 - Recognition exercises that rule out guessing: wide picture fields and matching.
 - The two kinds of loop: focused building-block loops with speaking and writing, and lighter
   phrase loops with picture strips and contrasts.
@@ -394,7 +414,9 @@ Each architecture file names its fallback in case its test fails.
    and recognition checks. Also fits the tone bands on recordings whose tones are known,
    and measures how often each check passes a wrong reading. Decides the generated voice
    (file 05).
-3. Tone scoring accuracy on a beginner's voice, measured on your own recordings.
+3. Speaking, in your own voice: the microphone at your usual seat, four deliberate pitch
+   gestures (high and level, rising, low, falling), the time scoring takes on this machine,
+   and how often the scorer cannot tell (file 06).
 4. Picture coverage: share of the first 500 concepts with a usable open pictogram, and
    whether a local image model runs acceptably on this machine for the rest (file 01).
 5. Handwriting thresholds: a labelled set of your own finger-written characters, scored to
@@ -423,14 +445,14 @@ Each architecture file names its fallback in case its test fails.
 
 | File | State |
 |---|---|
-| [00-contracts.md](00-contracts.md) | Accepted for now; corrected after the consistency audit and its follow-up check, extended after file 05 and for the force reader, and corrected after two independent reads; awaiting review |
-| [01-knowledge-graph.md](01-knowledge-graph.md) | Revision 7 accepted for now; revisions 8 (consistency audit), 9 (follow-up check) and 10 (after file 05) awaiting review |
-| [02-learner-model.md](02-learner-model.md) | Revision 4 accepted for now; revisions 5 (consistency audit), 6 (follow-up check) and 7 (after file 05) awaiting review |
+| [00-contracts.md](00-contracts.md) | Accepted for now; corrected after the consistency audit and its follow-up check, extended after files 05 and 06 and for the force reader, and corrected after two independent reads; awaiting review |
+| [01-knowledge-graph.md](01-knowledge-graph.md) | Revision 7 accepted for now; revisions 8 (consistency audit), 9 (follow-up check), 10 (after file 05) and 11 (after file 06) awaiting review |
+| [02-learner-model.md](02-learner-model.md) | Revision 4 accepted for now; revisions 5 (consistency audit), 6 (follow-up check), 7 (after file 05) and 8 (after file 06) awaiting review |
 | [03-writing-pad.md](03-writing-pad.md) | Accepted for now; corrected after the consistency audit, its follow-up check and two independent reads; awaiting review. The force reader for the ink is agreed. |
 | [04-character-input.md](04-character-input.md) | Accepted for now; corrected after the consistency audit and its follow-up check, extended after file 05, and corrected after two independent reads; awaiting review |
 | [01-04-consistency-check.md](01-04-consistency-check.md) | Outside audit of files 00 to 04. Its 22 points and the 8 follow-up points (C1 to C8) are addressed in the files above. |
-| [05-reference-audio.md](05-reference-audio.md) | First draft, corrected after two independent reads and revised after the learner's question on clip review; its two question rounds are closed; awaiting review |
-| 06-pronunciation-scoring.md | Not started |
+| [05-reference-audio.md](05-reference-audio.md) | First draft, corrected after two independent reads and revised after the learner's question on clip review and again after file 06; its two question rounds are closed; awaiting review |
+| [06-pronunciation-scoring.md](06-pronunciation-scoring.md) | First draft, awaiting review |
 | 07-lesson-engine.md | Not started |
 | 08-knowledge-map.md | Not started |
 | 09-technical-vocabulary.md | Not started |
@@ -459,7 +481,8 @@ Code starts only after the full set is accepted.
 - **Audio:** every clip in a build passed both automatic checks, or carries a Mandarin
   speaker's decision, or is a short clip marked as passed on tone alone; and each was
   heard through by the learner. Flagged clips return to review.
-- **Pronunciation:** scoring separates reference clips of each tone from the other three, then
-  is checked against your own labelled recordings.
+- **Pronunciation:** the reference clips, scored as if they were answers, come out right as
+  said and wrong when asked as another tone; your own deliberate pitch gestures are read
+  as what they were; and can't tell stays under its limit.
 - **Map:** confidence shown matches the learner model for sampled nodes; selecting a frontier
   region changes the next study queue.
