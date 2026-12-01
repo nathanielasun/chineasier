@@ -297,7 +297,7 @@ Designed in full in [06-pronunciation-scoring.md](06-pronunciation-scoring.md). 
   only on request.
 - Tone changes in context (two third tones together, 一 and 不) are computed in the pipeline
   so scoring expects what a native speaker actually says.
-- Scoring runs in a Python service that the Rust core starts, answers within a second of
+- Scoring runs in a Python service that the Rust core starts, answers within about a second of
   the end of speech, and moves into Rust once it has stopped changing.
 - No test of a scorer needs a Mandarin speaker.
 
@@ -364,7 +364,11 @@ File 07 must settle:
     microphone, and the voice check;
   - how a third tone's shape is drawn, now that low is enough;
   - the pass mark of 0.5 that file 06 fixes for every spoken exercise;
-  - whether a phrase is ever spoken as a question.
+  - closing the microphone before a replay, so that the clip is not recorded as the
+    learner;
+  - how a frame is shown, so that its first syllable is not taken for part of the word,
+    and how a one-syllable word in the neutral tone is read aloud: after a word already
+    met, or inside a phrase.
 - Recognition exercises that rule out guessing: wide picture fields and matching.
 - The two kinds of loop: focused building-block loops with speaking and writing, and lighter
   phrase loops with picture strips and contrasts.
@@ -465,7 +469,8 @@ Each architecture file names its fallback in case its test fails.
 | [04-character-input.md](04-character-input.md) | Accepted for now; corrected after the consistency audit and its follow-up check, extended after file 05, and corrected after two independent reads; awaiting review |
 | [01-04-consistency-check.md](01-04-consistency-check.md) | Outside audit of files 00 to 04. Its 22 points and the 8 follow-up points (C1 to C8) are addressed in the files above. |
 | [05-reference-audio.md](05-reference-audio.md) | First draft, corrected after two independent reads and revised after the learner's question on clip review and again after file 06; its two question rounds are closed; awaiting review |
-| [06-pronunciation-scoring.md](06-pronunciation-scoring.md) | First draft, awaiting review |
+| [06-pronunciation-scoring.md](06-pronunciation-scoring.md) | First draft, corrected after an independent read, its confirming pass and the outside audit below; awaiting review |
+| [05-06-consistency-check.md](05-06-consistency-check.md) | Outside audit of files 05 and 06. Its 12 points (E1 to E6, F1 to F6) are addressed in the files above. What it reports about one speech engine's inputs is recorded in file 05 as unverified. |
 | 07-lesson-engine.md | Not started |
 | 08-knowledge-map.md | Not started |
 | 09-technical-vocabulary.md | Not started |
