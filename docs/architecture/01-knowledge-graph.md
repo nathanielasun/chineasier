@@ -443,11 +443,12 @@ bytes are not compared.
 
 **Same inputs, same build.** `build.json` also records an **inputs hash** over the lock
 file, the registries, the curation files, `config.toml`, `phonology.toml`, `voices.toml`,
-the index of the clip store and the pipeline's version. The stages this file owns are
-deterministic. Speech cannot be generated the same way twice, so it is not generated in a
-build at all: file 05 makes clips beforehand and keeps them in a store, and the build
-copies in the approved ones, as generated pictures are kept. The same inputs hash then
-gives the same version.
+the clip store's hash of its approved clips (file 05 section 2.2) and the pipeline's
+version. Checking a clip again does not change that hash unless it changes what is
+approved. The stages this file owns are deterministic. Speech cannot be generated the same
+way twice, so it is not generated in a build at all: file 05 makes clips beforehand and
+keeps them in a store, and the build copies in the approved ones, as generated pictures
+are kept. The same inputs hash then gives the same version.
 
 ### 4.2 Choosing tier 1
 
@@ -800,9 +801,9 @@ the same rule through their own `ready` column and their own rows in `gap`.
 | `char` | `parts` | Two sources disagree about its structure and no curation line settles it. |
 | `word` | `concept` | No meaning has been accepted, by agreement of sources or by a Mandarin speaker. |
 | `word` | `pattern` | Its meaning is unpicturable and no pattern uses it. Understanding a grammar word is tracked on a pattern, so it needs one. |
-| `word` | `clip` | It has no approved clip at the careful pace, the one an introduction uses (file 05). A one-syllable word said in the neutral tone needs no clip of its own: it is voiced through its sound's frames, and waits on that sound like any word. |
+| `word` | `clip` | It has no approved clip of an active voice at the careful pace, the pace an introduction uses (file 05). A one-syllable word said in the neutral tone needs no clip of its own: it is voiced through its sound's frames, and waits on that sound like any word. |
 | `word` | `tones` | The tone-change rules and their cross-check disagree on how it is said, and no curation line settles it (section 4.8). |
-| `sound` | `clip` | It has no approved clip of the syllable said alone. For a neutral-tone syllable, which is never said alone: it has no approved frame (file 05). |
+| `sound` | `clip` | It has no approved clip of an active voice saying the syllable alone. For a neutral-tone syllable, which is never said alone: it has no approved frame of one (file 05). |
 | `concept` | `picture` | It is picturable and has no approved picture. |
 | `pattern` | `phrases` | It has no ready phrase. |
 | phrase | `clip` | It has no approved clip at the careful pace. |
@@ -1100,7 +1101,7 @@ the project is scaffolded; neither changes this design.
 | The wordnet covers most tier-1 words | Coverage count in the report | More local concepts, created by hand |
 | The 3.0 to 3.1 bridge joins concepts to pictograms | Join rate in the report | Match by Chinese keyword only |
 | Word vectors give sensible neighbours at the starting floor | Read the neighbours of 50 concepts | Tune `near_floor`, or switch to the sentence model |
-| An image model runs acceptably on an M1 with 16 GB | Feasibility test after the architecture is accepted | Drop generation; rely on the other three sources |
+| An image model runs acceptably on an M1 with 16 GB | Hands-on test 4, beside picture coverage, after the architecture is accepted | Drop generation; rely on the other three sources |
 | The syllabus mirror matches the official lists | Spot-check 50 rows against the official query system | Correct from the official PDF |
 | Two-source agreement settles the meaning of most tier-1 words | Share accepted, in the report | The rest wait for a Mandarin speaker; tier 1 is taught in part until then |
 | Two-source agreement is rarely wrong | A Mandarin speaker samples 50 accepted rows | Require three sources, or review all |
@@ -1182,6 +1183,9 @@ the project is scaffolded; neither changes this design.
       `built_from` link of that host.
     - `pinyin` writes 哪儿 as one syllable, `nǎr`, and 你好 with two third tones.
     - `phrase` returns `spoken_reading` and `spoken_alt` with the phrase's words.
+    - `voices` returns every voice in the build, with what it supplies and its coverage.
+      `frames(sound:ma5)` returns that sound's frames in the order of their carriers'
+      tones, each with its carrier and its clips. `frames(sound:hao3)` returns nothing.
     - The relation has no cycle.
     - Removing a phrase's last careful clip file makes `phrases_for` stop returning it and
       lowers its pattern's count of ready phrases for that run. Removing its natural clip
@@ -1386,7 +1390,12 @@ Further corrections in the same revision, from an independent read of those fixe
   that only check clips are named among the cross-checks. `clips.tsv` and `voices.toml`
   listed.
 - A build never generates speech. Clips are made beforehand and kept in a store whose
-  index is part of the inputs hash.
+  approved clips are part of the inputs hash.
 - The syllables a clip says are kept back at the UI boundary like any spelling, and no
   file path is sent to the UI. Losing a media file at run time raises a gap only when it
   was the last one an introduction could use.
+- After a second independent read, of files 00 to 05 together: the inputs hash takes the
+  store's hash of its approved clips, not its index, which changes whenever a clip is
+  checked again. The read side's acceptance checks cover `voices` and `frames`. The image
+  model's test is named as hands-on test 4. A clip counts towards readiness only when its
+  voice is active, since a build leaves a retired voice out.
