@@ -37,7 +37,7 @@ redefine anything below. Changes to this file are listed in the change log at th
 | Phrase | A short piece of Mandarin used as practice material. Not a node; it has no memory of its own. |
 | Clip | One reference recording of a sound, a word or a phrase, made or collected ahead of time and checked before use (file 05). |
 | Voice | One speaker, human or generated, with a stable ID. Every clip belongs to one voice. |
-| Pace (of a clip) | How fast a clip is spoken: `careful`, `natural`, or `single` for a sound, which has one recording. Not the learner's own fluent pace, which is file 02's. |
+| Pace (of a clip) | How fast a clip is spoken: `careful`, `natural`, or `single` for a sound said alone and for a frame, which are recorded at one pace. Not the learner's own fluent pace, which is file 02's. |
 | Frame (for a neutral tone) | A two-syllable clip that carries a neutral-tone syllable after a syllable in one of the four tones. A neutral-tone syllable is never played alone. Not the fitted frame of a handwritten character, which is file 03's. |
 | Content version | Identifier of one build of the content database and media. |
 | Tier | A numbered slice of content. Tier 1 is the first slice built and taught. |
@@ -91,8 +91,9 @@ Rules:
 - Registry codes are issued by registry files kept in git, so rebuilding content on another
   machine uses the same IDs.
 - Readings inside IDs are internal keys. They are never shown unless the learner has turned
-  the pinyin tool on, and then only for a word they already know well by ear (file 04).
-  Until then a sound is presented by its audio and pitch shape, never by its spelling.
+  the pinyin tool on, and then only for a word they already know well by ear, or for a
+  grammar word once they know a pattern that uses it well by ear (file 04). Until then a
+  sound is presented by its audio and pitch shape, never by its spelling.
 - Tone changes that happen in connected speech are not part of an ID. `word:你好:ni3hao3`
   keeps both third tones in its ID even though the first is spoken as a second tone.
 
@@ -320,6 +321,7 @@ is submitted.
 | `restarts` | Times the whole answer was cleared and begun again. |
 | `replays` | Times the prompt audio or animation was played again. Each replay counts once, whichever recording it played (file 05). |
 | `interruptions` | Times the answer was suspended and resumed: the pad lost focus, or a help card was opened. Count and total length. The timing of an interrupted answer is not used. |
+| `device` | What the answer was given with, when it was given by hand: `trackpad`, `mouse`, or `keys` for an answer typed or chosen from the keyboard. Null for a spoken answer. Handwriting and building are slower with a mouse, so file 02 keeps a pace for each of the two; it reads the signal for those skills only. A simulated attempt states it like any other. |
 
 Each exercise type states which signals it produces (file 07).
 
@@ -370,7 +372,7 @@ One row per try, written once and never changed.
 | `skill` | text | One of the skills of section 4. |
 | `exercise` | text | Exercise type, from the catalogue in file 07. |
 | `guess_chance` | real | The exercise's guess chance as presented (it depends on the number of choices shown). |
-| `prompt` | JSON | Exactly what was shown or played: images, choices offered, phrase ID, and every clip played, in order, each by its asset ID with the time it started. The voice and the pace follow from the asset (file 05). When the node is a character standing for a one-character word, the word that was asked for. |
+| `prompt` | JSON | Exactly what was shown or played: images, choices offered, phrase ID, and every clip played, in order, each by its asset ID, its voice and its pace, with the time it started. The voice and the pace are written out because a later build may no longer hold the clip (file 05). When the node is a character standing for a one-character word, the word that was asked for. |
 | `response` | JSON or null | The answer when it is not a capture: option chosen, parts placed, or "don't know". |
 | `capture_kind` | text or null | `strokes`, `audio`, or null. |
 | `capture_path` | text or null | Path of the capture file, relative to the captures folder. |
@@ -727,3 +729,8 @@ right, and `write` on each of their parts.
   being the exception.
 - After reading TrackWeight for file 03: a point's force may come from a second reader,
   and is stored as the reading over a recorded constant, uncapped.
+- After a second independent read, of files 00 to 05 together: the `device` signal added,
+  so that file 02's separate pace for each kind of input device can be rebuilt from the
+  record alone; the rule on showing readings names the grammar-word case; `single` is the
+  pace of a sound said alone and of a frame; an attempt's prompt writes out the voice and
+  pace of each clip, since a later build may have replaced the clip.
