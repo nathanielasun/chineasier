@@ -144,6 +144,7 @@ A **scope** is a tier (`tier:1`) or a domain.
 | `learner_restart(nodes, skills)` / `learner_cancel_restart(event)` | Starts over on part of the graph; takes a restart back. |
 | `learner_flag(node, asset)` | Records that a picture or clip seemed wrong. Changes nothing else. |
 | `learner_mark_spelled(words)` | Records that these words' spellings have been shown. |
+| `learner_calibration()` / `learner_record_calibration(row)` | The newest voice calibration, with whether it is in force or still provisional; appends one. Rows are never changed (file 06). |
 | `learner_confidence(node)` | Whether the node is met, and how: taught, or shown through which skill. Whether its stroke order has been introduced and whether its spelling has been shown. Per skill: status, memory, fluency, confidence, whether it is firm, and the adjective step. A value that rests on inference alone carries a mark (4.8). |
 | `learner_confidence_map(view, nodes)` | One value per node for a view: `reading`, `writing`, `oral` or `combined`, with the same mark on a node whose value rests on inference alone. |
 | `learner_rollup(target)` | The share met and the average confidence of what is met, for one target (4.8). |
@@ -167,7 +168,7 @@ stroke length that handwriting is timed against (4.6). `near` is used only to or
 checks.
 
 The developer tool `learner rescore` (3.4) also calls the scorers themselves: `ink_score`
-(file 03), `build_score` and `spell_score` (file 04), and the speech scorer (file 06).
+(file 03), `build_score` and `spell_score` (file 04), and `speech_score` (file 06).
 Nothing else in this module scores an answer.
 
 ### 3.4 Developer tools
@@ -225,7 +226,7 @@ For a first try:
 |---|---|---|
 | Wrong, or "don't know" | `again` | No observation. Speed of a wrong answer is not evidence. |
 | Correct | `hard`, `good` or `easy`, by struggle | One observation. |
-| Unscored (no scorer could run) | None | None. The attempt is kept for later scoring. |
+| Unscored: no scorer could run, or the speech scorer could not tell (file 06) | None | None. The attempt is kept for later scoring. |
 
 For handwriting, correct includes stroke order and direction. A character with the right
 shape written in the wrong order is not a correct answer (file 00 section 5.7; file 03 sets
@@ -1144,7 +1145,11 @@ Exact function names in these crates are confirmed when the project is scaffolde
 4. **Interpretation and memory.** A wrong fast answer gives `again`. A slow correct answer
    gives `hard`. Only first tries reach the engine. A first try in the introducing loop is
    never `easy`. A pause changes the pace ratio and is not counted as a mark. A right shape
-   in the wrong stroke order is not correct.
+   in the wrong stroke order is not correct. A spoken answer the scorer could not tell
+   gives no grade and no fluency observation, and leaves every state as it was; when a
+   rescore later judges it, replay reads that result as the question's first try. A
+   calibration row, once appended, is never changed, and `learner_calibration` returns the
+   newest.
 5. **Characters inside words.** Writing 你好 gives one first try for the word and one each
    for 你 and 好. A character that appears only inside two-character words can become known
    for writing.
@@ -1454,3 +1459,12 @@ Further corrections in the same revision, from an independent read of those fixe
   - A spelling left with no tone mark for a toned sound adds no mix-up and gets no
     follow-up, as file 04 lays down. The rule on neutral-tone sounds also covers cold
     checks, follow-ups and the way such a sound is introduced.
+
+**Revision 8**, after file 06.
+
+- `learner_calibration` and `learner_record_calibration` added: file 06 reads and appends
+  voice calibrations through them.
+- A spoken answer the scorer could not tell is unscored, like one no scorer could run: no
+  grade and no fluency. A later rescore may judge it.
+- File 06 keeps two preferences here, `speech.use` and `speech.sounds`.
+- Acceptance check 4 covers both.
