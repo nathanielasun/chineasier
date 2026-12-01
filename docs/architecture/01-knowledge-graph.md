@@ -159,7 +159,7 @@ back to unresolved. It never accepts a row and never writes content.
 Schema version 1. Types are SQLite types. Tables marked † also have a `source_id` column.
 
 **`meta`**: `key`, `value`. Keys: `content_version`, `schema_version`, `pipeline_version`,
-`licences`, `redistributable`. No timestamps: the time of a build goes in
+`licences`, `redistributable`, `clips_hash` (section 4.1). No timestamps: the time of a build goes in
 `data/build/build.json`, beside the database, so the database depends only on its inputs.
 
 **`source`**: `source_id`, `name`, `version`, `licence`, `url`, `retrieved_on`, `sha256`.
@@ -356,12 +356,13 @@ beforehand, so a build never runs a speech model.
 |---|---|
 | `open(path)` | A graph, or an error if the file is missing or its schema version is not understood. |
 | `content_version()` | The build identifier. |
+| `clips_hash()` | The hash over the clips this build contains. It changes only when they do (file 06 ties the proof of its scorers to it). |
 | `node(id)` | Kind, tier, origin, ready flag and the kind's own fields. |
-| `parts(id)` | A character's tracked parts in order, each with path, role, sound match, and the hint it carries in this character: the link's own where it has one, otherwise the part's `hint`, or nothing where the link says `none`. |
+| `parts(id)` | A character's tracked parts in order, each with path, role, sound match, and the hint it carries in this character: the link's own where it has one, otherwise the part's `hint`, or nothing where the link says `none`. A hint whose concept has no approved picture is held back, like every hint (below). |
 | `pieces(id)` | A character's one-off pieces, each with path, glyph and strokes. |
 | `slots(id)` | A character's arrangement with its slots, and for each slot the tracked part or one-off piece that fills it and where it sits in the box. |
 | `wholes(id)` | Characters that contain this character or part. |
-| `hint(id)` | The concept a character or part suggests in general: the first meaning of its one-character word where one is built; otherwise its own hint; for a reduced part, the hint of the character it is a form of. Nothing, for a shape-only piece. What a part hints at inside one particular character comes from `parts`. |
+| `hint(id)` | The concept a character or part suggests in general: the first meaning of its one-character word where one is built; otherwise its own hint; for a reduced part, the hint of the character it is a form of. Nothing, for a shape-only piece. Nothing, either, while the concept has no approved picture: a meaning is only ever shown as a picture, so a hint with none cannot be shown, taught or charged for. A piece with no one-character word is then treated as shape only until its hint has a picture. A character that has a one-character word is never shape only: it is taught and asked through that word, whose own readiness covers its meaning. All this holds for a run in which the picture's file is missing, too. What a part hints at inside one particular character comes from `parts`. |
 | `spelling(word)` / `words_using(char)` | Characters of a word; words written with a character. |
 | `meanings(word)` / `words_for(concept)` | Concepts in sense order; words that express a concept. |
 | `near(concept, k)` / `kinds(concept)` / `narrower(concept)` | Closest concepts with weights; broader concepts; narrower concepts, all the way down. |
@@ -447,7 +448,11 @@ bytes are not compared.
 file, the registries, the curation files, `config.toml`, `phonology.toml`, `voices.toml`,
 the clip store's hash of its approved clips (file 05 section 2.2) and the pipeline's
 version. Checking a clip again does not change that hash unless it changes what is
-approved. The stages this file owns are deterministic. Speech cannot be generated the same
+approved. The build also writes `clips_hash` into `meta`: a hash over the clips the build
+itself contains, which are the approved clips of active voices. File 06 ties the proof of
+its scorers to it, so that a build which changes no clip leaves that proof standing, and
+one that adds a clip or retires a voice does not. The stages this file owns are
+deterministic. Speech cannot be generated the same
 way twice, so it is not generated in a build at all: file 05 makes clips beforehand and
 keeps them in a store, and the build copies in the approved ones, as generated pictures
 are kept. The same inputs hash then gives the same version.
@@ -1195,6 +1200,10 @@ the project is scaffolded; neither changes this design.
       `frames(sound:ma5)` returns that sound's frames in the order of their carriers'
       tones, each with its carrier and its clips. `frames(sound:hao3)` returns nothing.
     - The relation has no cycle.
+    - `hint` and `parts` return no hint whose concept has no approved picture. Removing a
+      hint's last picture file makes both stop returning it for that run.
+    - `clips_hash` returns the value in `meta`. A build that changes one picture and no
+      clip keeps it. Approving one more clip changes it, and so does retiring a voice.
     - Removing a phrase's last careful clip file makes `phrases_for` stop returning it and
       lowers its pattern's count of ready phrases for that run. Removing its natural clip
       alone does neither.
@@ -1426,3 +1435,9 @@ Further corrections in the same revision, from an independent read of those fixe
   can wait without the item losing its approval. A character or part is asked on its own
   through a hint only when that hint's concept has an approved picture; without one there
   was nothing for the question to show.
+- After that audit's follow-up points: `hint` and `parts` themselves hold back a hint
+  with no picture, at build time and when its file is missing at run time. The rule had
+  been put on the questions only, so a lesson could still be handed such a hint to show
+  and be charged for it. The build writes `clips_hash` into `meta`, a hash over the clips
+  it contains, and the graph returns it, for file 06's proof. It is in the content and
+  not only beside it, because the installed app holds no `build.json`.
