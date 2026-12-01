@@ -44,7 +44,7 @@ redefine anything below. Changes to this file are listed in the change log at th
 | Ready | A node has everything needed to teach it. Only ready nodes are offered by the program (file 01). |
 | Building block | A character or part that is in the build only because a syllabus character is built from it. |
 | Profile | One learner's complete state, held in one self-contained folder. |
-| Calibration | A measurement of one learner's voice range, used to score tone. |
+| Calibration | A measurement of the middle of one learner's voice, which fixes the scale their tones are judged on (file 06). |
 
 ## 2. Nodes
 
@@ -321,6 +321,7 @@ is submitted.
 | `restarts` | Times the whole answer was cleared and begun again. |
 | `replays` | Times the prompt audio or animation was played again. Each replay counts once, whichever recording it played (file 05). |
 | `interruptions` | Times the answer was suspended and resumed: the pad lost focus, or a help card was opened. Count and total length. The timing of an interrupted answer is not used. |
+| `retakes` | Times a spoken answer was recorded again because the recording could not be judged: too quiet, too noisy, cut off (file 06). A retake uses up no try. |
 | `device` | What the answer was given with, when it was given by hand: `trackpad`, `mouse`, or `keys` for an answer typed or chosen from the keyboard. Null for a spoken answer. Handwriting and building are slower with a mouse, so file 02 keeps a pace for each of the two; it reads the signal for those skills only. A simulated attempt states it like any other. |
 
 Each exercise type states which signals it produces (file 07).
@@ -354,6 +355,26 @@ record of this for each character and part, because one can be met by reading wi
 ever having been written. File 03 sets how much tolerance there is; file 07 sets how order
 is introduced and corrected.
 
+### 5.8 Speech as evidence
+
+A spoken answer is judged syllable by syllable. The speech scorer's `detail` has a fixed
+outline (exact fields in file 06):
+
+- **Per answer:** a verdict, the reasons for it, the clip the answer was compared with, and
+  what was measured of the recording itself.
+- **Per syllable:** the sound expected, a verdict on its tone, the tone that was heard, the
+  kind of fault, a score, and its pitch curve on the learner's own scale. Once the scorer
+  of consonants and vowels is in use, the same for those.
+
+**Three verdicts.** A spoken answer is right, wrong, or one the scorer could not tell. It
+is wrong only when the scorer is confident. An answer it could not tell is stored with no
+score and is evidence of nothing; its recording is kept and may be scored again later. A
+syllable that could not be judged gives no attempt part.
+
+**One bar.** A tone is right when a listener would hear the tone intended, and its height
+in the learner's voice is part of that. The bar does not move with the learner's progress.
+File 06 sets it, and with it the pass mark of every spoken exercise.
+
 ## 6. Attempt record
 
 One row per try, written once and never changed.
@@ -377,13 +398,13 @@ One row per try, written once and never changed.
 | `capture_kind` | text or null | `strokes`, `audio`, or null. |
 | `capture_path` | text or null | Path of the capture file, relative to the captures folder. |
 | `signals` | JSON | The passive signals of section 5.6. |
-| `score` | real or null | Null when no scorer could run. |
+| `score` | real or null | Null when no scorer could run, or when the speech scorer could not tell (section 5.8). |
 | `correct` | integer or null | 1 or 0 against the exercise's pass mark. Null when unscored. |
 | `scorer` | text or null | Name of the scorer. |
 | `scorer_version` | text or null | Its version. |
 | `detail` | JSON or null | The scorer's full output. |
 | `content_version` | text | The content build in use. |
-| `calibration_id` | text or null | The voice calibration in force, for spoken attempts. |
+| `calibration_id` | text or null | The voice calibration in force, for spoken attempts. Null for one made before the learner's scale was first set. |
 
 No record carries a profile ID. A record belongs to the profile whose folder it sits in
 (section 8.1).
@@ -414,8 +435,9 @@ Four companion records:
   handwritten word would keep its characters' old scores, and a spoken answer scored late
   could never gain its syllables. Without the key, two rescores of one attempt could not
   be told apart.
-- **Calibrations.** `calibration_id`, `measured_at`, the input device, and the measured voice
-  range (fields in file 06). A new row each time the learner recalibrates; never edited.
+- **Calibrations.** `calibration_id`, `measured_at`, the input device, the middle of the
+  learner's voice and the ends of their pitch scale, and what those rest on (fields in file
+  06). A new row each time the scale is set again; never edited.
 
 ## 7. Captures
 
@@ -460,6 +482,13 @@ events between strokes.
 
 File `{attempt_id}.flac`: one channel, lossless, at the microphone's own sample rate, with no
 noise reduction or automatic gain applied. Scorers resample as they need.
+
+- The file holds everything from the microphone opening to its closing. Nothing is trimmed.
+- Its tags carry the capture format's number, the input device and the microphone mode the
+  system reported (file 06).
+- A take that could not be judged and was recorded again is kept beside it, as
+  `{attempt_id}.t1.flac` and so on.
+- A voice check is kept as `{calibration_id}.flac`.
 
 ### 7.3 Reference coordinates
 
@@ -549,7 +578,7 @@ Rules:
 |---|---|---|
 | UI ↔ Rust core | Tauri commands (ask and answer) and events (pushed updates) | Commands are named `module_verb`, events `module:event`. Types are defined once in Rust and generated for the UI. |
 | Rust core ↔ speech service | A child process started by the Rust core; one JSON message per line on standard input and output | Audio is passed by file path. Logs go to standard error. The service reports its scorer names and versions on start. |
-| Media → UI | A URL scheme of the app's own, answered by the Rust core: `media://{asset_id}` | The web view asks for media by asset ID and never holds a file path. |
+| Media → UI | A URL scheme of the app's own, answered by the Rust core: `media://{asset_id}`, and `media://capture/{attempt_id}` for the learner's own recording | The web view asks for media by asset ID, or for a recording by its attempt, and never holds a file path. |
 | Pipeline → app | Files only | The app never runs pipeline code and never writes inside `content/`. |
 
 Ownership:
@@ -734,3 +763,8 @@ right, and `write` on each of their parts.
   record alone; the rule on showing readings names the grammar-word case; `single` is the
   pace of a sound said alone and of a frame; an attempt's prompt writes out the voice and
   pace of each clip, since a later build may have replaced the clip.
+- After file 06: section 5.8 on speech as evidence, with its three verdicts and its one
+  bar; a score is null when the speech scorer could not tell; the `retakes` signal; what a
+  recording's file holds, and the names of takes set aside and of voice checks; a
+  calibration measures the middle of a voice, not its range; the learner's own recording
+  is served on the app's URL scheme.
