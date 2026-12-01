@@ -37,7 +37,7 @@ planning pass that produces an architecture file in this folder.
 | Who curates | The learner judges whether a picture clearly shows its concept, named in English, and whether a clip is clean. English appears in review only, never in a lesson. Meanings, hints and phrases come from sources that agree, or wait for a Mandarin speaker. |
 | Voices | A human recording introduces single sounds and one generated voice introduces words and phrases. Other voices join an item once the learner is firm on it by ear. Two automatic checks, pitch and recognition, decide whether a clip is right. |
 | Pace | Words and phrases are recorded at a careful pace and a natural one. The program chooses by how well the learner knows the item by ear: careful while it is new, natural once it is firm. No control in a lesson sets the pace; a setting does. A second replay of a natural clip plays the careful one, unless that is switched off. |
-| Speaking | A spoken answer is right, wrong, or one the scorer could not tell, and wrong only when the scorer is confident. Tone is judged first, on one fixed bar: its height in the learner's voice counts, and a third tone need only be low. Consonants and vowels are not judged until their scorer is proven. There is no voice set-up step. |
+| Speaking | A spoken answer is right, wrong, or one the scorer could not tell, and wrong only when the scorer is confident. Tone is judged first, on one fixed bar: its height in the learner's voice counts, and a third tone need only be low, so long as it does not begin high. Consonants and vowels are not judged until their scorer is proven. There is no voice set-up step. |
 
 ## Working defaults
 
@@ -286,7 +286,8 @@ Designed in full in [06-pronunciation-scoring.md](06-pronunciation-scoring.md). 
   cannot be judged at all is asked again.
 - **Tone first.** Two pitch trackers must agree. A tone is judged on the later part of its
   syllable, against the bands the reference clips are held to, and its height in the
-  learner's voice counts. A third tone need only be low.
+  learner's voice counts. A third tone need only be low, so long as it does not begin
+  high.
 - **No set-up step.** The program learns the middle of the learner's voice from their
   first answers, and takes the width of the scale from the native voices.
 - **One fixed bar**, which does not move with progress.
@@ -367,8 +368,7 @@ File 07 must settle:
   - closing the microphone before a replay, so that the clip is not recorded as the
     learner;
   - how a frame is shown, so that its first syllable is not taken for part of the word,
-    and how a one-syllable word in the neutral tone is read aloud: after a word already
-    met, or inside a phrase.
+    and that a one-syllable word in the neutral tone is read aloud only inside a phrase.
 - Recognition exercises that rule out guessing: wide picture fields and matching.
 - The two kinds of loop: focused building-block loops with speaking and writing, and lighter
   phrase loops with picture strips and contrasts.
@@ -470,7 +470,7 @@ Each architecture file names its fallback in case its test fails.
 | [01-04-consistency-check.md](01-04-consistency-check.md) | Outside audit of files 00 to 04. Its 22 points and the 8 follow-up points (C1 to C8) are addressed in the files above. |
 | [05-reference-audio.md](05-reference-audio.md) | First draft, corrected after two independent reads and revised after the learner's question on clip review and again after file 06; its two question rounds are closed; awaiting review |
 | [06-pronunciation-scoring.md](06-pronunciation-scoring.md) | First draft, corrected after an independent read, its confirming pass and the outside audit below; awaiting review |
-| [05-06-consistency-check.md](05-06-consistency-check.md) | Outside audit of files 05 and 06. Its 12 points (E1 to E6, F1 to F6) are addressed in the files above. What it reports about one speech engine's inputs is recorded in file 05 as unverified. |
+| [05-06-consistency-check.md](05-06-consistency-check.md) | Outside audit of files 05 and 06. Its 12 points (E1 to E6, F1 to F6) and its 4 follow-up points (P1 to P4) are addressed in the files above. What it reports about one speech engine's inputs is recorded in file 05 as unverified. |
 | 07-lesson-engine.md | Not started |
 | 08-knowledge-map.md | Not started |
 | 09-technical-vocabulary.md | Not started |
