@@ -12,7 +12,7 @@ Decisions taken for this module, after two research passes and one round of ques
 |---|---|
 | Surface | The trackpad maps 1:1 onto a blank pad with no cursor. Finger contact is pen down, lifting is pen up. |
 | One at a time | One character is written at a time, in the largest centred square. A word is written character after character on the same pad. |
-| Entering and leaving | A click on the pad, or a tap of Shift, starts write mode. Escape leaves it and the cursor returns at once. |
+| Entering and leaving | A click on the pad, or a tap of Shift, starts write mode. Escape leaves it and the cursor returns at once. In a lesson, file 07 starts it when a run begins and holds it to the end, since every choice there is made by touch. |
 | Done | Either Shift key, tapped on its own, so the hand that is not writing can reach it whichever hand writes. Nothing ends a character automatically. |
 | Other keys | Delete removes the last stroke. Shift with Delete clears. The `/` key is "don't know". A key card shows the keys as symbols, and as Mandarin once the learner knows the words. |
 | Three modes | Trace, guided and recall. Only recall is an answer. |
@@ -82,7 +82,7 @@ fixes every field.
 | `strokes[].removed_at` | When the learner removed the stroke, or null. Removed strokes stay in the file. |
 | `strokes[].cut` | True when the touch was cancelled by the system instead of lifted. |
 | `strokes[].points` | `[x, y, t, force]` as in file 00: pad coordinates from 0 to 1, top-left origin, milliseconds since the attempt's first contact, and force as a share of `device.force_full`, or null. A hard press may pass 1. |
-| `events` | Everything that happened besides strokes: `undo`, `clear`, `done`, `pause`, `resume`, `help_open`, `help_close`, `stray_touch`, `dont_know`. |
+| `events` | Everything that happened besides strokes: `undo`, `clear`, `done`, `pause`, `resume`, `help_open`, `help_close`, `stray_touch`, `dont_know`, `abort`. |
 
 Points are stored exactly as the device delivered them: no smoothing, no resampling, no
 merging. The file is the record; all processing happens in the scorer and can be redone.
@@ -130,17 +130,31 @@ a round trip through the interface.
 |---|---|
 | `pad_begin(attempt_id, mode, characters)` | Opens an empty trace for an attempt and says how many characters it will hold. |
 | `pad_stream(channel)` | Opens the channel on which live events arrive (below). |
-| `pad_enter(rect)` | Starts write mode over the given rectangle of the window. Returns the device's kind and size. |
+| `pad_enter(rect)` | Starts write mode over the given rectangle of the window. Returns the kind and size of the device last used. The device itself is settled by the first touch that follows (4.2). |
 | `pad_leave()` | Ends write mode. |
 | `pad_undo()` / `pad_clear()` | Marks the last stroke, or every stroke of the current character, as removed. |
 | `pad_next()` | Marks the current character done and starts the next. |
 | `pad_finish()` | Marks the last character done, writes the trace file, and returns its path and the attempt's signals. |
 | `pad_give_up()` | Records "don't know". Writes the trace file if anything was written. |
-| `pad_help(open)` | Records that the key card was opened or closed. |
+| `pad_abort()` | For leaving an answer. The pad writes whatever was written as an unfinished trace, under the name the attempt would have had and with an `abort` event at its end, and returns its path, or nothing where nothing was written. No attempt follows, so nothing in the record points at the file. |
+| `pad_strokes()` | The strokes of the answer in hand, removed ones left out, for drawing them again after the web view reloads (file 07). |
+| `pad_help(open)` | Records that a card was opened or closed over the pad: the key card, or one of file 07's. While one is open no touch is a stroke. |
 
 Live events on the channel: `down`, `move` and `up` with a point; `stroke_checked` with a
-verdict, in guided and trace modes; `released` with a reason (`escape`, `focus`, `sleep`,
-`step_end`, `error`).
+verdict, in guided and trace modes; `released` with a reason (`focus`, `sleep`, `leave`,
+`error`). `leave` means that whoever held the pad gave it back with `pad_leave`. On any
+other reason file 07 pauses the lesson.
+
+**The pad reads no key.** The keyboard stays with the web view (4.5), so Escape reaches
+whoever holds the pad, and it is the holder that calls `pad_leave`. In a lesson that is
+file 07, which first lets Escape close a card or clear what was typed, and pauses only
+when neither applies.
+
+**Touches inside the core.** While the pad is held, every touch is also delivered inside
+the core to its holder: `down`, `move` and `up`, each with its point and its time on the
+core's clock, whether or not a trace is open. File 07 reads its choices there (its section
+4.3), so that what a touch chose does not depend on the web view. The channel of
+`pad_stream` carries a copy of the same events for drawing.
 
 ### 3.2 Scoring commands
 
@@ -162,8 +176,11 @@ The lesson engine carries a result from `ink_score` to `learner_record_attempt`.
 ### 3.4 Order of work for one answer
 
 ```
-pad_begin → pad_enter → (strokes, undo, clear, pad_next)… → pad_finish
-          → trace file on disk → ink_score → learner_record_attempt
+pad_enter, once, when the lesson takes the pad
+   pad_begin → (strokes, undo, clear, pad_next)… → pad_finish
+             → trace file on disk → ink_score → learner_record_attempt
+   … and so for each written answer …
+pad_leave, when the run ends or is paused
 ```
 
 The trace is on disk before anything is scored or stored, as file 02 requires.
@@ -267,8 +284,8 @@ What no source shows is the pressure value while a finger moves. The weighing to
 its user to keep the finger still. Whether a light, moving stroke gives a steady, usable
 value is the first thing hands-on test 1 measures.
 
-**Leaving write mode.** Write mode ends on Escape, when the app or window loses focus, when
-the machine sleeps, when the writing step ends, or when anything fails. In every case the
+**Leaving write mode.** Write mode ends when the app or window loses focus, when
+the machine sleeps, when whoever took the pad gives it back (4.4), or when anything fails. In every case the
 cursor is restored first. A guard restores it if the pad's code fails. A hidden cursor
 belongs to the process that hid it, so it is expected to come back by itself when the app
 exits or crashes; nothing done at the next start-up could restore it.
@@ -282,7 +299,7 @@ strokes so far are kept, and the answer is marked as interrupted (4.9).
 
 | Situation | What happens |
 |---|---|
-| External trackpad | Same path. The pad takes its shape from the device the first touch came from, and ignores touches from any other device until the answer ends. |
+| External trackpad | Same path. The pad takes its shape from the device the first touch came from after `pad_enter`, and ignores touches from any other device until the pad is given back. Where that device is not the size the stage was laid out for, file 07 lays the stage out again, and that first touch counts for nothing. |
 | The documented path proves unreliable in the hands-on test | The private multitouch framework takes over capture as a whole, behind a build switch, through the same binding the force reader uses (4.1). It is undocumented, can break with a system update, captures touches whichever app is in front, and cannot be sandboxed. The pad would check that the app is in front before using any touch. |
 | No trackpad, or the capture layer cannot be created | Press and drag with a mouse inside the pad, cursor visible. The trace records `mouse` and `pointer`. |
 
@@ -297,15 +314,19 @@ for each kind of device (file 02).
 - The pad on screen has the proportions of the trackpad, read from the device. On this
   laptop that is about 132 by 82 mm.
 - The writing square is the largest centred square, about 82 mm a side here. Two faint lines
-  mark its sides. Nothing else is drawn on the pad during recall: no grid, no outline, no
-  cursor, no stroke count. A traditional practice grid is a setting, off by default.
+  mark its sides. Nothing else is drawn in the square during recall: no grid, no outline,
+  no cursor, no stroke count. The margins beside it are the wings of file 07's stage: the
+  left one holds the picture that prompts the answer, and the right one what has already
+  been written. A traditional practice grid is a setting, off by default, kept as
+  `lesson.grid` (file 07).
 - Strokes that run into the side margins are recorded and scored like any others. The
   square is a guide, not a boundary.
 - A touch maps to the same relative spot on the pad. There is no acceleration and no
   smoothing between finger and ink.
 
 **Words.** A word is written one character at a time. When the learner marks a character
-done, its ink shrinks to a small mark above the pad and the pad clears for the next. The
+done, its ink shrinks to a small mark beside the square, in the right wing of file 07's
+stage, and the pad clears for the next. The
 last character's "done" ends the answer. The pad knows how many characters to expect, which
 gives nothing away that the prompt has not already.
 
@@ -322,8 +343,12 @@ idle ──click on pad, or Shift──▶ writing ──Escape, focus lost─�
 - **Paused.** The cursor is back. Strokes written so far stay on the pad. Returning to
   writing continues the same answer.
 
-Write mode carries over from one writing question to the next, so a run of them needs no
-re-entry. It ends by itself when the next step is not a writing step.
+**In a lesson the pad is held throughout.** File 07 takes the pad with `pad_enter` when a
+run starts, whatever its kind, and gives it back with `pad_leave` when that ends,
+because every choice in a lesson is made by touch and not only the writing. Write mode
+then lasts through steps of every kind, and no step has to enter it. In the diagram,
+"writing step ends" is that giving back. A pause and a return work as shown: Escape
+brings the cursor back, and a click on the pad or a tap of Shift resumes.
 
 ### 4.5 Keys
 
@@ -346,6 +371,9 @@ neither a right-handed nor a left-handed writer has to reach across.
 - Outside write mode, a tap of Shift on a visible pad enters it, as a click on the pad does.
 - The keyboard stays with the web view throughout; the capture layer takes touches and
   mouse events only.
+- These are the pad's own keys. File 07 holds the full list for a lesson, which adds
+  "hear it again" on Space, Return as a second "done", and four more actions, and keeps
+  every key here as it is.
 
 **The key card.** The pad itself shows no key labels. The `` ` `` key, at the top left,
 opens a small card that maps each
@@ -563,8 +591,8 @@ character on their own, short of `place_max`.
 
 - no `count`, `order`, `direction` or `misread` error;
 - every stroke's shape is accepted;
-- the grade is at least the exercise's pass mark, `legible_pass` unless file 07 sets
-  another.
+- the grade is at least the exercise's pass mark, which is `legible_pass` for every
+  handwriting exercise (file 07 sets no other).
 
 A word is correct when every character is.
 
@@ -614,15 +642,19 @@ was wrong, by kind, on the learner's own ink:
 
 | Kind | Shown |
 |---|---|
-| Correct | The ink settles. The handwriting grade affects only how file 07 chooses to show quality. |
+| Correct | The ink stays as written. The reference character fades in behind it and out again, so that how much of it shows round the ink is the grade, with no number (file 07). |
 | `order` or `direction` | Their own strokes replayed up to the first one out of place, which is marked. Then the right order, stroke by stroke. |
 | `count` | A missing stroke appears faintly in its place. An extra stroke is marked. A join is marked at the point where the lift should have been. |
 | `shape` | The weak strokes are picked out, with the reference stroke laid over each. Where the whole character was too small to judge, no stroke is picked out: the character is shown at full size over the ink. |
 | `misread` | The character it reads as, beside the one that was asked. |
 
 When several kinds apply, the first in this order is shown: `misread`, `count`, `order` or
-`direction`, `shape`. Then the question allows its second and third tries, blank each time,
-and after a third wrong try the pad switches to trace mode (file 00 section 5.3).
+`direction`, `shape`. Whatever the kind, the correction ends with the whole character in
+outline under the ink (file 07). Then the question allows its second and third tries,
+blank each time, and after a third wrong try the pad switches to trace mode (file 00
+section 5.3). What was wrong is drawn in grey and what is right in blue: nothing on the
+pad is marked in red, which file 07 keeps for the confidence scale. For a word of several
+characters, file 07 says in what order its characters are brought back and corrected.
 
 ### 4.11 Settings and starting values
 
@@ -633,7 +665,7 @@ been tested on real traces.
 | Setting | Start | Used in | Where it comes from |
 |---|---|---|---|
 | `shift_tap_max` | 800 ms | 4.5 | Own guess |
-| `brush_min`, `brush_max` | Set in file 07 | 4.6 | Visual design |
+| `brush_min`, `brush_max` | 0.025 and 0.075 of the square's side (file 07) | 4.6 | The width of the reference strokes; set by eye |
 | `brush_fast`, `brush_smoothing` | 300 mm/s, 0.5 | 4.6 | Own guess |
 | `force_match_max`, `force_stale_ms` | 8 mm, 25 ms | 4.1 | Own guess. They go together: at `brush_fast`, 300 mm/s, the finger travels 7.5 mm in 25 ms |
 | `force_full` | Set in the hands-on test, from the learner's own firm strokes | 4.1 | No source gives the raw range while writing |
@@ -657,15 +689,16 @@ been tested on real traces.
 
 ### 4.12 The shared example
 
-- **Entering.** A question plays the clip of 你好. The pad is idle. The learner taps left
-  Shift; the cursor is parked at the pad's centre, frozen and hidden.
+- **Entering.** A question plays the clip of 你好. In a lesson the pad has been held since
+  the loop began (file 07), so the cursor is already parked at the pad's centre, frozen
+  and hidden. Had the learner paused, a tap of left Shift would bring them back.
 - **Writing 你.** Seven contacts, the pen being whichever finger touched first. Each point
   goes into the trace in Rust and, as a copy, to the canvas, where the brush thickens as
   the finger slows. A thumb brushing the pad's edge is noted as a stray touch and draws
   nothing.
 - **An undo.** The fourth stroke goes wrong. The learner presses `Z`; the stroke disappears
   from the pad and stays in the trace with `removed_at` set. That is one undone stroke.
-- **Done, twice.** A tap of Shift shrinks 你 to a mark above the pad. The learner writes 好
+- **Done, twice.** A tap of Shift shrinks 你 to a mark in the right wing. The learner writes 好
   in six strokes and taps Shift again. `pad_finish` writes the trace and returns the signals.
 - **Scoring 好.** The six strokes are cleaned, fitted over the reference and assigned. All
   six match in rising order and none is reversed. Suppose the three strokes of 女 are
@@ -711,8 +744,8 @@ been tested on real traces.
 | The force reader cannot start, or its first scans make no sense | It switches itself off for the session. Force is null and the ink follows speed. Nothing else changes, and the log says why. |
 | The force reader's scan is stale, or no contact lies near the pen | That point's force is null, and the ink carries on from the stroke's last force. |
 | A system update changes the private framework | The same as the reader failing to start. Capture and scoring do not depend on it. |
-| A touch arrives from a different device mid-answer | Ignored until the answer ends. |
-| The learner leaves the pad and never returns | The step ends when the lesson moves on. Whatever was written is saved as an unfinished trace and no attempt is recorded. |
+| A touch arrives from a different device than the one the run began with | Ignored until the pad is given back. |
+| The learner leaves the pad and never returns | Nothing moves on by itself: the answer stays open, paused, until the learner leaves the lesson (file 07). `pad_abort` then saves whatever was written as an unfinished trace, and no attempt is recorded. |
 | The trace file cannot be written | Nothing is recorded for the answer, as file 02 requires. The learner is told. |
 | The reference for an expected character is missing | The attempt is stored unscored, with its trace. |
 | More or fewer characters are marked done than expected | Cannot happen: the pad ends the answer on the last expected "done". |
@@ -743,11 +776,17 @@ been tested on real traces.
 | Comparing against lookalikes is enough to say what a character reads as | Real misreadings as they occur | Add on-device text recognition |
 | The handwriting grade agrees with a reader's sense of "readable" | A Mandarin reader rates a sample of traces | Refit the weights |
 | Requiring the right stroke order does not make early failure discouragingly common | Share of first tries failed on order alone, on real use | Make a wrong order a milder fault. That changes one rule in the scorer's grading, and file 02 treats the answer either way. |
+| A character written with care by a finger on the trackpad is refused no more than `slip_max` of the time, which file 07 sets at one character in twenty | Hands-on test 5: characters the learner knows well, each written ten times with care. The share of those writings refused, by kind of error. | Loosen the shape thresholds. If that lets wrong characters through, file 07 names a change to how a miss on one stroke's shape is graded. |
 
 ## 8. Build steps and acceptance checks
 
+Steps 1 and 2 are built at step 3 of the overview's build order, ahead of the rest of this
+module, because file 07 chooses by touch from its first lesson. The rest follow at step
+4.
+
 1. **Capture layer.** Touch positions are logged with the cursor parked, frozen and hidden.
-   Escape, switching apps and sleep each restore the cursor. Clicking while writing presses
+   Giving the pad back, as a pause on Escape does, restores the cursor, and so do
+   switching apps and sleep. Clicking while writing presses
    nothing. Killing the app in write mode leaves a visible cursor.
 2. **Pen and strays.** With a palm resting on the pad, one finger still draws one stroke
    per contact, and the palm appears only as stray touches.
@@ -799,10 +838,15 @@ been tested on real traces.
     scaled. A one-stroke character is judged for length at the size it was written. Trace and guided steps
     are saved with the context `practice` and change nothing in the learner model.
 11. **Interruptions.** Losing focus mid-answer pauses, keeps the strokes, and the finished
-    answer carries the interruption.
+    answer carries the interruption. A touch made while a card is open (`pad_help`) adds
+    no stroke. `pad_abort` writes what was written as an unfinished trace, and no attempt
+    is stored. One `pad_enter` serves a run of several answers: `pad_leave` and a second
+    `pad_enter` in the middle of an answer, as on a pause, lose no stroke. `pad_strokes`
+    returns the strokes written so far and none that were removed.
 12. **Real traces.** After the hands-on test, a labelled set of the learner's own traces is
     scored. The share of good characters refused and bad ones accepted is reported, and the
-    thresholds are set from it.
+    thresholds are set from it. The same set gives the share of carefully written characters
+    that were refused, by kind of error, which file 07 holds to `slip_max`.
 13. **Force reader.** Built only if hands-on test 1 finds usable pressure from the private
     framework during moving strokes, and none on the documented path.
     - It runs in write mode and at no other time, and is running again after sleep.
@@ -825,13 +869,21 @@ been tested on real traces.
 - **File 04**, now written: building a character from parts reads the trackpad through this
   module's capture layer and uses the same keys where the action is the same. A word is
   built as one question for each character.
-- **File 07**: when each mode is used; how stroke order is shown at introduction; the look
-  of the pad, the ink and the key card, including `brush_min` and `brush_max`; how the
-  handwriting grade is shown without a number; the pass mark for each handwriting exercise.
+- **File 07**, now written, settles: when each mode is used; how stroke order is shown at
+  introduction; the look of the pad, the ink and the key card, including `brush_min` and
+  `brush_max`; how the handwriting grade is shown without a number; and the pass mark,
+  which stays `legible_pass` for every handwriting exercise. It holds the pad through a
+  whole lesson, puts a word's finished characters in the right wing, and ends every
+  correction with the whole character in outline.
 - **Hands-on test 1** (after the architecture is accepted) now covers: both capture paths
   logged side by side, the pressure value at writing force, ink latency, and the Shift tap.
   Its first measurement is the private framework's pressure during light, moving strokes,
-  which decides whether the force reader is built.
+  which decides whether the force reader is built. For file 07 it also holds the pad
+  through a whole loop, measures how surely a place on the ring is found unseen, and logs
+  whether touches at the corners and edges arrive as resting, since the pen is a touch
+  that is not (4.1).
+- **Hands-on test 5** also measures slips: the share of careful writings of known
+  characters that are refused.
 
 ## 10. Change log
 
@@ -894,3 +946,28 @@ been tested on real traces.
   - The fallback for strict stroke order no longer speaks of a setting. None exists.
   - The trace's `device.kind` also reaches the attempt as its `device` signal (file 00),
     listed among the pad's signals and checked.
+- After file 07:
+  - In a lesson the pad is held from the start of a run to its end,
+    because every choice there is made by touch. Write mode no longer ends with each
+    writing step.
+  - A finished character of a word waits in the right wing of file 07's stage, not above
+    the pad.
+  - After a right answer the reference fades in behind the ink and out again, which is
+    how the grade is shown. Every correction ends with the whole character in outline,
+    and nothing on the pad is marked in red.
+  - `brush_min` and `brush_max` have their starting values.
+  - A new assumption, with its measurement in hands-on test 5: how often a character
+    written with care is refused.
+  - After two independent reads of file 07's first draft: `pad_abort`, for leaving an
+    answer, which the failure table promised and no command did; `pad_help` covers any
+    card and stops touches drawing while one is open; the pad's order of work shows
+    `pad_enter` once for a run and not once for each answer; the release reason
+    `step_end` is `leave`; a pause is `pad_leave` with the trace kept open.
+  - After the outside check of files 01 to 07, so far as it bears on the lesson engine:
+    `pad_abort` says what it writes and returns; `pad_strokes` lets a reloaded web view
+    draw an answer again; the slip measure counts characters, as file 07 and the overview
+    do. That check's other points on this file are not yet taken up.
+  - After a confirming read of file 07: the pad reads no key, so the release reason
+    `escape` is gone and Escape is file 07's to interpret; touches are delivered inside
+    the core to whoever holds the pad, which file 07's choosing relies on; the device is
+    settled by the first touch of a run, not of an answer.
