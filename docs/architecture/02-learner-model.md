@@ -136,7 +136,7 @@ A **scope** is a tier (`tier:1`) or a domain.
 | `learner_cold_check(node, skill?)` | A cold check for any node the learner opens. For a node that is never asked on its own, a check of the commonest ready character or word that contains it. |
 | `learner_record_attempt(attempt, parts)` | Stores the attempt and its parts, updates state, and returns the item's confidence before and after, plus a follow-up if one is warranted. |
 | `learner_record_rescore(attempt_id, result, parts)` | Appends a rescore and its parts for an attempt already stored: one stored unscored and scored later, or one scored again by a newer scorer. Starts the rebuild of 4.15. |
-| `learner_mark_introduced(loop, nodes)` | Records that the loop has taught these nodes, and for each character or part whether its stroke order was traced. |
+| `learner_mark_introduced(loop, nodes)` | Records that the loop has taught these nodes, brought concepts included, and for each character or part whether its stroke order was traced. |
 | `learner_end_loop(loop, completed)` | Records the end of a loop. |
 | `learner_confusables(node, skill, n)` | Items the learner has mixed up with this one, then the graph's lookalikes and close sounds, for use as contrasts and wrong-answer choices. |
 | `learner_set_destination(node)` | The route to it and what is missing on it. |
@@ -146,7 +146,7 @@ A **scope** is a tier (`tier:1`) or a domain.
 | `learner_mark_spelled(words)` | Records that these words' spellings have been shown. |
 | `learner_calibration(id?)` / `learner_record_calibration(row)` | With no ID, the voice calibration in force, or, while none is, the newest provisional row. With an ID, that row, so that an old attempt can be scored on the scale it was made under. The second appends one. Rows are never changed (file 06). |
 | `learner_attempt(attempt_id)` | One attempt as stored: its record, its parts, and its newest rescore where it has one. |
-| `learner_unscored(capture_kind)` | The attempts with a capture of that kind that no scorer has yet seen, oldest first: no scorer is named on the attempt or on any rescore of it, and its answer is not "don't know". File 06 asks for the spoken ones and scores them when its service returns. An answer a scorer saw and could not tell is not among them. |
+| `learner_unscored(capture_kind)` | The attempts with a capture of that kind that no scorer has yet seen, oldest first: its context is not `practice`, no scorer is named on the attempt or on any rescore of it, and its answer is not "don't know". File 06 asks for the spoken ones and scores them when its service returns. An answer a scorer saw and could not tell is not among them. |
 | `learner_confidence(node)` | Whether the node is met, and how: taught, or shown through which skill. Whether its stroke order has been introduced and whether its spelling has been shown. Per skill: status, memory, fluency, confidence, whether it is firm, and the adjective step. A value that rests on inference alone carries a mark (4.8). |
 | `learner_confidence_map(view, nodes)` | One value per node for a view: `reading`, `writing`, `oral` or `combined`, with the same mark on a node whose value rests on inference alone. |
 | `learner_rollup(target)` | The share met and the average confidence of what is met, for one target (4.8). |
@@ -372,11 +372,13 @@ A node is **met** when either of these holds:
   | A word or character, for `write` or `assemble` | Its characters and every part beneath them |
   | A word, for `listen`, `speak` or `read_aloud` | Its sounds |
 
-A concept is met when a met word means it, when a met character or part hints at it, or
-when a part hints at it inside a met character. A hint counts only if it had its picture
-when the piece was taught: file 01 holds back a hint with none. One that gains its
-picture later has never been shown, so its concept is unmet, and it is brought by the
-next item that uses the piece. The last case is its own because file 01
+A concept is met when an `introduced` event in force names it—every meaning or hint a
+loop actually presents is named with the rest—or, by being shown, when a shown word means
+it, when a shown character or part hints at it, or when a part hints at it inside a shown
+character. Because a taught hint is recorded on its concept, one that had no picture when
+its piece was taught (which file 01 held back) has no `introduced` event and stays unmet
+when its picture arrives in a later build, even across a full rebuild, until the next item
+that uses the piece brings it. The link case is its own because file 01
 records, on the link, the meaning a part carries in one character where that differs from
 its usual one: 月 is flesh in 脑 and moon elsewhere.
 
@@ -646,11 +648,10 @@ items.
 these concepts where they are unmet:
 
 - its own;
-- those its brought characters and parts hint at;
-- those a part hints at inside a brought character, where that differs from what the part
-  hints at elsewhere (file 01's `parts` gives the hint in force for each part of a
-  character). 脑 brings the meaning flesh for its 月, even for a learner who met 月 long
-  ago as moon.
+- those the characters it is spelled with and the parts beneath them hint at, in general
+  or inside those characters (file 01's `hint` and `parts`). 脑 brings the meaning flesh
+  for its 月, even for a learner who met 月 long ago as moon, and an item using a met
+  piece whose own hint gained its picture later brings that meaning too.
 
 File 01 returns a hint only while its concept has a picture to show it by. One with none
 is not brought, not charged and not shown: the piece counts as shape only until it has
@@ -728,6 +729,9 @@ marked `keep`, with the skill it was shown through. It is not brought and costs 
 - What they did not prove still is. A character or part shown through `read`, `read_aloud`
   or `assemble` has been recognised and never written. It gets its stroke order, traced,
   when the item's writing side is `teach`. Only one shown through `write` skips that.
+  Where an item brings a newly pictured meaning for a piece already met, that picture is
+  shown with the piece, without tracing its stroke order again if it was already
+  introduced.
 - Either way it is named with the rest when the item is taught, and so becomes taught
   (4.5). Becoming taught does not settle its stroke order. That is recorded apart, and a
   character named in a loop that taught no writing is still traced by the first item that
@@ -1173,7 +1177,8 @@ Exact function names in these crates are confirmed when the project is scaffolde
    rescore later judges it, replay reads that result as the question's first try. A
    calibration row, once appended, is never changed, and `learner_calibration` returns the
    newest, or the row with the ID asked for. `learner_unscored` lists an attempt stored
-   while no scorer ran, and not one a scorer saw and could not tell, nor a "don't know".
+   while no scorer ran, and not a `practice` step, nor one a scorer saw and could not
+   tell, nor a "don't know".
    A retake adds no mark, and a correct answer with a retake is graded `good` and gives
    no fluency observation.
 5. **Characters inside words.** Writing 你好 gives one first try for the word and one each
@@ -1230,7 +1235,8 @@ Exact function names in these crates are confirmed when the project is scaffolde
     that each lack a different tier-2 word, a tier-1 pattern waits for one of them, and
     that phrase's missing word is offered while tier 2 is otherwise closed. A part whose
     hint has no picture is brought as a shape and charged no meaning. When the picture
-    arrives, the next item that uses the part brings and charges the meaning.
+    arrives, a rebuild on the new build still leaves the meaning unmet, and the next item
+    that uses the part brings and charges it.
 12. **Loops.** A building-block loop has at most five items, each a word. 尔, a one-off
     piece of 你, costs nothing and has no state. A shape-only part arrives inside its
     character and is never the target of a question. 吗 is taught with no meaning cost.
@@ -1509,7 +1515,8 @@ Further corrections in the same revision, from an independent read of those fixe
 - After that reader's confirming pass and an outside audit of files 05 and 06
   ([05-06-consistency-check.md](05-06-consistency-check.md)):
   - `learner_calibration` returns a row by its ID. `learner_unscored` takes a kind of
-    capture and leaves out a "don't know". The tool `learner speech` added.
+    capture and leaves out `practice` steps and a "don't know". The tool `learner speech`
+    added.
   - A spoken answer with a retake loses its timing, as an interrupted one does.
   - A spoken cold check that comes back unscored settles nothing.
   - A one-syllable grammar word in the neutral tone cannot be read aloud alone. It is read
@@ -1517,9 +1524,10 @@ Further corrections in the same revision, from an independent read of those fixe
     practice. (The audit's follow-up took out reading it after a carrier, which would
     often have shown a pair of characters that is not Mandarin.)
   - A hint with no picture is not brought, charged or shown: file 01 no longer returns
-    one. A hint that gains its picture after its piece was met is unmet until an item
-    brings it; as first written its concept became met without ever having been shown.
-    Acceptance check 11 covers both.
+    one. Every presented concept gets an `introduced` event of its own, and an item
+    checks the characters it uses and their parts for any unmet hint, so a hint that gains
+    its picture after its piece was met stays unmet across a rebuild until the next item
+    using the piece brings it. Acceptance check 11 covers both.
   - A grammar word of several characters is written into a gap as a word, and the gap is
     asked as writing until that writing is firm.
   - A phrase is never the subject of a spoken question.
