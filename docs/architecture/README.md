@@ -469,8 +469,8 @@ Each architecture file names its fallback in case its test fails.
 | [04-character-input.md](04-character-input.md) | Accepted for now; corrected after the consistency audit and its follow-up check, extended after file 05, and corrected after two independent reads; awaiting review |
 | [01-04-consistency-check.md](01-04-consistency-check.md) | Outside audit of files 00 to 04. Its 22 points and the 8 follow-up points (C1 to C8) are addressed in the files above. |
 | [05-reference-audio.md](05-reference-audio.md) | First draft, corrected after two independent reads and revised after the learner's question on clip review and again after file 06; its two question rounds are closed; awaiting review |
-| [06-pronunciation-scoring.md](06-pronunciation-scoring.md) | First draft, corrected after an independent read, its confirming pass and the outside audit below; awaiting review |
-| [05-06-consistency-check.md](05-06-consistency-check.md) | Outside audit of files 05 and 06. Its 12 points (E1 to E6, F1 to F6) and its 4 follow-up points (P1 to P4) are addressed in the files above. What it reports about one speech engine's inputs is recorded in file 05 as unverified. |
+| [06-pronunciation-scoring.md](06-pronunciation-scoring.md) | Accepted for now, after an independent read, its confirming pass and the outside audit below |
+| [05-06-consistency-check.md](05-06-consistency-check.md) | Outside audit of files 05 and 06. Its 12 points (E1 to E6, F1 to F6), 4 follow-up points (P1 to P4) and 3 final stitches (Q1 to Q3) are addressed in the files above. What it reports about one speech engine's inputs is recorded in file 05 as unverified. |
 | 07-lesson-engine.md | Not started |
 | 08-knowledge-map.md | Not started |
 | 09-technical-vocabulary.md | Not started |
