@@ -64,6 +64,7 @@ Decisions taken for this module:
 | `openmoji`, `noto-emoji` | OpenMoji 17, Noto Emoji | Pictures, emoji-style | CC BY-SA 4.0; Apache 2.0 |
 | `cldr` | Unicode CLDR Chinese annotations | Finding emoji by Chinese keyword (no rows of its own) | Unicode License V3 |
 | `wikidata`, `commons` | Wikidata, Wikimedia Commons | Identifiers and photo links; photos | CC0; per file |
+| `commons-acc` | Wikimedia Commons, its collection of ancient Chinese characters | Drawings of the earlier forms of picture characters: oracle-bone, bronze and seal (section 4.6) | Declared public domain by the collection's own template. The site the drawings were made from reserves its rights, so this is confirmed at fetch. |
 | `generated` | Local image model | Pictures made on this machine | Own work; model, prompt and seed recorded |
 | `audio-cmn` | The `audio-cmn` collection of recorded syllables | Clips of single sounds (file 05) | CC BY-SA |
 | `shtooka` | Shtooka Mandarin word collections | Clips of words in further voices (file 05) | CC BY-SA 3.0 US; CC BY 2.0 FR |
@@ -124,12 +125,13 @@ reads these files and `build` never writes them.
 | `curation/senses.tsv` | `word`, `concept`, `rank`, `basis`, `verified_by` | Which concepts each word means, in order. |
 | `curation/phrases.tsv` | `phrase`, `decision`, `basis`, `verified_by` | Phrases accepted or rejected, and why. |
 | `curation/pictures.tsv` | `concept`, `decision`, `source`, `source_ref`, `rank` | `approve`; `reject`; `unpicturable`, allowed only for a concept whose word a pattern uses (section 4.6); or `refer` for a concept English cannot name well enough to judge. Source columns are empty for the last two. |
-| `curation/flags.tsv` | `kind` (`picture` or `clip`), `id`, `flagged_at` | Pictures and clips a learner marked in a lesson as seeming wrong, waiting to be looked at again. Written by `flags`. A line is removed when a decision on that item is saved after it. A flag changes nothing by itself: the item stays approved and in use. |
+| `curation/origins.tsv` | `char`, `script`, `decision`, `source_ref` | Which earlier forms of a picture character are used: `approve` or `reject` for each drawing, by the learner (section 4.6). |
+| `curation/flags.tsv` | `kind` (`picture`, `clip`, `origin` or `strokes`), `id`, `flagged_at` | Pictures, clips, earlier forms and stroke data a learner marked in a lesson as seeming wrong, waiting to be looked at again. Written by `flags`. A line is removed when a decision on that item is saved after it. A flag changes nothing by itself: the item stays approved and in use. |
 | `curation/clips.tsv` | `clip_id`, `decision`, `basis`, `verified_by` | The learner's verdict on whether a clip is clean, and a Mandarin speaker's on whether it is right. Defined in file 05. |
 | `voices.toml` | | The voices, human and generated, with their sources and licences. Defined in file 05. |
 | `curation/hierarchy_stop.tsv` | `anchor` | Over-general ancestors to leave out of the hierarchy. |
 | `curation/generated/` | image files plus `index.tsv` (`file`, `model`, `model_version`, `prompt`, `seed`, `settings`) | Generated images, kept because they cannot be fetched again. |
-| `config.toml` | | Named parameters, such as `near_k`, `near_floor` and `lookalike_max`. |
+| `config.toml` | | Named parameters, such as `near_k`, `near_floor`, `lookalike_max` and `sound_hint_min`. |
 | `phonology.toml` | | How a syllable is split, and which opening consonants and endings are easily confused (section 4.8). |
 
 All paths are under `pipeline/`. Rows transcribed from a share-alike source go in
@@ -144,7 +146,7 @@ in a lesson.
 
 | Decision | Made by | `verified_by` |
 |---|---|---|
-| Does this picture clearly show this concept, named in English? Is this clip clean? | The learner | Not recorded; the decision is the row |
+| Does this picture clearly show this concept, named in English? Is this clip clean? Does this earlier form look like a drawing of the thing in the picture? | The learner | Not recorded; the decision is the row |
 | The same, for a concept English cannot name well enough to judge by | A Mandarin speaker, after the learner marks it `refer` | Their name |
 | What does this word mean? What formed this character? What does this part hint at? Is this phrase sound? | A resolver, accepting only where independent sources agree (sections 4.3, 4.5, 4.9) | `auto` |
 | The same, where sources do not agree | A Mandarin speaker, on a separate review page | Their name |
@@ -259,7 +261,7 @@ last three are the syllabus's own Mandarin headings and statement of the pattern
 | Column | Type | Meaning |
 |---|---|---|
 | `phrase_id` | text, key | `phrase:` plus a registry code. |
-| `text` | text | The phrase, simplified. |
+| `text` | text | The phrase, simplified, with the closing punctuation its source prints. File 07 shows it. `phrase_item` lists the words only. |
 | `reading`, `spoken_reading`, `spoken_alt` | text, text, JSON | As for words. |
 | `pattern_id` | text or null | The pattern it was written to show. |
 | `hsk_level` | integer or null | |
@@ -302,15 +304,15 @@ smaller ID in `from_id`.
 | `asset_id` | text, key | First 16 hex digits of `sha256`. The build stops if two different files share them. |
 | `sha256` | text | Full hash of the stored file. |
 | `owner_id` | text | The node or phrase it illustrates or voices. |
-| `role` | text | `picture` (on a concept), `clip` (on a word, sound or phrase, file 05), `origin_form` (on a character, reserved). |
+| `role` | text | `picture` (on a concept), `clip` (on a word, sound or phrase, file 05), `origin_form` (on a character: a drawing of one of its earlier forms, section 4.6). |
 | `path` | text | Relative to `content/media/`: `ab/abcdef0123456789.webp`. |
 | `media_type` | text | |
 | `width`, `height`, `duration_ms` | integer or null | |
 | `voice` | text or null | For clips (file 05). |
-| `rank` | integer | 0 is the first choice. |
+| `rank` | integer | 0 is the first choice. For earlier forms, the order in which they are shown: the oldest first. |
 | `source_ref` | text | The source's own identifier for the item. |
 | `licence`, `attribution` | text | Shown on a credits screen. |
-| `detail` | JSON or null | For a generated image: model, model version, prompt, seed, settings. For a photo: author and source page. For a clip: its pace, its frame if it is one, the syllables it says, where each falls, its pitch curve, and who approved it (file 05). |
+| `detail` | JSON or null | For a generated image: model, model version, prompt, seed, settings. For a photo: author and source page. For a clip: its pace, its frame if it is one, the syllables it says, where each falls, its pitch curve, and who approved it (file 05). For an earlier form: its script, `oracle`, `bronze` or `seal`. |
 
 **`voice`**: one row for each voice that has clips in the build. Its columns are defined in
 file 05, whose `clips` hook writes it.
@@ -337,8 +339,9 @@ Run with `uv run pipeline <command>` from `pipeline/`.
 | `resolve strokes` / `resolve senses` / `resolve formation` / `resolve hints` / `resolve phrases` | Automatic. Accepts what independent sources agree on, writes those rows to the curation files with `verified_by = auto`, and adds any registry codes they need. |
 | `review strokes` | Shows the two candidate stroke orders for a character side by side, animated, for comparison with the official table. Saves which is right. |
 | `review pictures` | The learner's page. Shows the candidate pictures for one concept under its English name, with no Mandarin. Saves which are approved, rejected or referred. Offers "no picture will do" only for a concept whose word a pattern uses. |
+| `review origins` | The learner's page. Shows, in a row, the approved picture of what a picture character means and the drawings of its earlier forms. The modern character is not shown, so the page teaches no character ahead of its lesson. Saves which drawings are approved (section 4.6). |
 | `review senses` / `review formation` / `review hints` / `review phrases` | For a Mandarin speaker only. Shows what the resolvers could not settle. |
-| `flags FILE` | Reads the marks a learner made in lessons on pictures or clips that seemed wrong (exported by file 02) and queues those items in `curation/flags.tsv`, from which the review pages show them again first. |
+| `flags FILE` | Reads the marks a learner made in lessons on pictures, clips, earlier forms or stroke data that seemed wrong (exported by file 02) and queues those items in `curation/flags.tsv`, from which the review pages show them again first: `review pictures`, `review clips`, `review origins` and `review strokes`. |
 | `registry sync` | Adds codes for concepts the current inputs need and the registry lacks (hierarchy ancestors), in a fixed order. |
 | `build` | Runs every stage and writes `data/build/content.db`, `media/` and `build.json`. Reads the registry and curation files; never writes them. |
 | `report` | Prints counts, gaps, licences and disagreements between sources for the last build. |
@@ -408,7 +411,9 @@ Rule: the Rust core never sends `concept.label_en` to the UI, and sends `word.gl
 when the word is marked `technical`. `domain.name` is interface text and is sent. The
 no-English rule is enforced at this boundary, not left to each screen.
 
-The same boundary keeps spellings back. No reading, and no result of `pinyin`, is sent to
+The same boundary keeps spellings back. The rule is about what is shown. A node's ID,
+whose key may hold a reading, does cross to the UI as a key, and is never drawn (file
+00 section 2.2). No reading, and no result of `pinyin`, is sent to
 the UI for a word unless file 04's rule allows it: the learner has turned the pinyin tool
 on, and the word's spelling has been shown or may now be shown. A phrase's readings, which
 `phrase` returns for the speech scorer, are never sent to the UI at all. Nor are the
@@ -430,7 +435,7 @@ fetch → parse → select → link → curate → assets → emit → check
 - **link**: nodes and edges (4.3 to 4.5), and how each word and phrase is actually said
   (4.8).
 - **curate**: applies the curation files; whatever still needs a decision becomes a gap.
-- **assets**: collects approved pictures, then runs the hooks.
+- **assets**: collects approved pictures and earlier forms, then runs the hooks.
 - **emit**: writes `content.db` and media.
 - **check**: the checks in section 8.
 
@@ -630,6 +635,14 @@ part's reading is compared with the whole's `char.reading`:
 | `initial` | same | different | any |
 | `none` | different | different | any |
 
+A sound part can be shown to the learner as one only where they have some way to know its
+sound, which means a word of its own with a clip. Many building-block characters have
+none. The report lists each part that holds the role `sound` with a match of `exact` or
+`syllable` and has no word in the build, with the number of tier characters it serves.
+File 07 says when adding its word through `words.tsv` is worth it: when it serves
+`sound_hint_min` characters or more. That number is kept in `config.toml` and starts at
+three.
+
 **Coordinates.** Source strokes sit in a box whose upper-left corner is (0, 900) and whose
 lower-right corner is (1024, −124), with `y` pointing up. Negative `y` is normal. Conversion
 to the form in file 00, applied to every coordinate without clamping:
@@ -780,6 +793,25 @@ A picture that passes review and still seems wrong in a lesson can be marked the
 
 Approved files are copied into media under their hash. Vector files stay vector; others are
 converted to WebP with the longer side at most 1024 pixels.
+
+**Earlier forms.** File 07 introduces a picture character through the forms it had before:
+the picture, the oldest drawn form, the seal form, and then the modern strokes.
+
+- For each character whose formation is `picture` and checked (section 4.3), the pipeline
+  looks in the `commons-acc` source for drawings of its oracle-bone, bronze and seal
+  forms. The collection names each file by its character and its script.
+- It keeps at most two: the oldest there is, oracle-bone before bronze, and the seal
+  form. Each is redrawn in one colour inside a square box and stored as a vector file.
+- `review origins` shows the learner the row: the first approved picture of what the
+  character means, and each drawing. They approve or reject each drawing. The question
+  is whether the drawing is clean and looks like the thing in the picture, which asks for
+  no Mandarin. The modern character is left off the page, as the picture page leaves
+  Mandarin off, so that nothing is taught ahead of its lesson. File 07 opens the
+  character's introduction with that same first picture.
+- An approved drawing becomes an `origin_form` asset on the character, with the
+  collection's licence and attribution.
+- **Earlier forms never make a gap.** A character with none is ready all the same, and
+  the lesson introduces it without them.
 
 **When no picture will do.** An unpicturable concept is not a failed picture search. Two
 cases are kept apart:
@@ -1085,6 +1117,7 @@ the project is scaffolded; neither changes this design.
 | A grammar word is used by no pattern | `pattern` gap on the word. |
 | A picture shows something other than its concept | The learner rejects it in review, where the concept is named in English. One that slips through can be marked in a lesson and comes back to review. |
 | A concept has no good English name to judge a picture by | Marked `refer`. `picture` gap until a Mandarin speaker decides. |
+| A picture character has no usable drawing of an earlier form | No `origin_form` asset, and no gap. File 07 introduces the character without one. |
 | A pattern has no example that survives the splitting conditions | `phrases` gap until a Mandarin speaker supplies one. |
 | Two different media files share the first 16 hex digits of their hash | `build` stops. |
 | The app finds no `content.db`, or one with an unknown schema version | A full-screen message says content must be rebuilt and gives the command. No lesson starts. |
@@ -1123,7 +1156,7 @@ the project is scaffolded; neither changes this design.
 | A concept's English name is enough to judge its picture by | Share of concepts marked `refer` | Those wait for a Mandarin speaker |
 | Contrast pairs exist for the common grammar words | Count per word, in the report | Teach from the pattern's phrases alone |
 | A segmentation tool with builds for this machine is available offline | Scaffold | Rely on conditions 1 and 2 only |
-| Ancient character forms for picture-like characters are openly available | Not yet researched | The picture-to-character morph in file 07 uses the modern strokes only |
+| The drawings of earlier forms on Wikimedia Commons may be used, and each file is the character and script its name says | The licence is read at fetch. The learner looks through every drawing on the `review origins` page. | File 07 shows no earlier forms; or seal forms only, from a typeface that carries them |
 | Three rules and an exceptions file give the spoken tones of tier-1 words and phrases | Share of items where the rules and the cross-check agree, in the report | More lines in `tone_changes.tsv`, from a Mandarin speaker |
 | An independent tone-change tool is available offline for the cross-check | Scaffold | The rules stand alone, and every item they change is listed for a Mandarin speaker |
 | Part differences and stroke distance pick out the characters a learner really confuses | Read the 50 closest pairs; later, compare with learners' own mix-ups | Tune `lookalike_max`, or drop the `strokes` basis |
@@ -1171,7 +1204,16 @@ the project is scaffolded; neither changes this design.
    `build` leaves the registry untouched, and every code it uses is active there.
 7. **Pictures.** Every asset has licence, attribution and a full hash that matches its file.
    Every generated picture has model, prompt and seed. The report gives the share of
-   picturable tier-1 concepts with at least one picture.
+   picturable tier-1 concepts with at least one picture. Every `origin_form` asset
+   belongs to a character whose formation is `picture` and checked, names its script,
+   and has an approving line in `origins.tsv`. No character has more than two, and a
+   character with none is still ready. The report gives the number of picture characters
+   with and without earlier forms, lists the sound parts that have no word of their
+   own, each with the number of characters it serves, and lists the pairs of built words
+   whose first meaning is one concept, which file 07 does not ask to be said from their
+   shared picture. `flags` queues a mark on a
+   character's strokes for `review strokes`, and one on an earlier form for `review
+   origins`.
 8. **Closeness and hierarchy.** Every `near` edge is at or above the floor and no concept
    has more than `near_k`. Concepts with none are listed. Every `hierarchy` concept has no
    asset and null `ready`.
@@ -1232,18 +1274,25 @@ the project is scaffolded; neither changes this design.
 
 ## 9. Carried forward
 
-- Grammar words (的, 了, 吗) are taught through patterns, phrases and contrasts. File 07
-  defines how a contrast and a picture strip are presented.
+- Grammar words (的, 了, 吗) are taught through patterns, phrases and contrasts. File 07,
+  now written, defines how a contrast and a picture strip are presented (its section
+  4.10). It records, as its largest open risk, that pictures cannot say what a pattern's
+  word does.
 - How much of tier 1 can be taught before a Mandarin speaker is involved depends on how
   often the sources agree. The first build's report gives that number.
 - A building block is structure, not a lesson. File 02 settles how it is handled: a piece
   with no sound and no meaning is introduced inside the character that contains it and is
-  never asked on its own. File 07 presents it.
+  never asked on its own. File 07 presents it, with a mark that says it is shape only.
 - Stroke order matters. This file supplies it, as `stroke.idx` and the direction of each
   centre line. File 03 scores it, and file 07 introduces and corrects it.
 - A part's sound can only be used as a hint if the learner has some way to know it. A
-  building block has no clip unless `words.tsv` adds its word. File 07 decides when that is
-  worth doing.
+  building block has no clip unless `words.tsv` adds its word. File 07 says when that is
+  worth doing: when the part carries the sound in three or more characters of the tier.
+  The report lists such parts (section 4.3).
+- File 07 introduces a picture character through its earlier forms, which this file now
+  fetches, has the learner look through, and stores as `origin_form` assets (section
+  4.6). It draws every studied character from this file's stroke outlines, and animates
+  stroke order along the centre lines.
 - The official syllabus asks for no handwriting at level 1 and 100 characters at level 2.
   This program weights handwriting earlier than that; `hsk_write` is stored for reference,
   and files 02 and 07 decide the actual order.
@@ -1430,7 +1479,7 @@ Further corrections in the same revision, from an independent read of those fixe
 - The models the speech service loads are pinned in the lock file, like the models that
   check clips.
 - After an outside audit of files 05 and 06
-  ([05-06-consistency-check.md](05-06-consistency-check.md)): `curation/flags.tsv` holds
+  ([05-06-consistency-check.md](archived-checks/05-06-consistency-check.md)): `curation/flags.tsv` holds
   the pictures and clips flagged in lessons until someone decides on them, so that a flag
   can wait without the item losing its approval. A character or part is asked on its own
   through a hint only when that hint's concept has an approved picture; without one there
@@ -1441,3 +1490,25 @@ Further corrections in the same revision, from an independent read of those fixe
   and be charged for it. The build writes `clips_hash` into `meta`, a hash over the clips
   it contains, and the graph returns it, for file 06's proof. It is in the content and
   not only beside it, because the installed app holds no `build.json`.
+
+**Revision 12**, after file 07.
+
+- A new source, `commons-acc`: drawings of the earlier forms of picture characters, from
+  Wikimedia Commons. The `origin_form` role of an asset, reserved until now, holds them.
+  The learner looks through them on a new page, `review origins`, and the decisions are
+  kept in `curation/origins.tsv`. An earlier form never makes a gap. The assumption that
+  such forms were openly available had not been researched; it now has a source, and a
+  licence to confirm at fetch.
+- `flags.tsv` and `flags` also take a mark on a character's strokes and on an earlier
+  form. File 03 already relied on a learner being able to mark wrong stroke data, and
+  nothing carried it.
+- The report lists sound parts that have no word of their own, with the number of
+  characters each serves. File 07 says a word is worth adding for one that serves
+  `sound_hint_min` or more, which starts at three.
+- Section 9 records what file 07 settled.
+- After two independent reads of file 07's first draft: `review origins` no longer shows
+  the modern character, so that it puts no character beside its meaning before the
+  lesson does; a phrase's text keeps its closing punctuation, which file 07's contrasts
+  show; the `assets` stage collects earlier forms as well as pictures; the report lists
+  pairs of words that share a first meaning; the rule that keeps readings from the UI is
+  said to govern what is shown, since node IDs cross as keys.
