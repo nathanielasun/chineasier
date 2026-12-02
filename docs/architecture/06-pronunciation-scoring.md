@@ -1169,7 +1169,11 @@ overview's build order. The rest follow at its step 6.
   without a score; each voice's median is kept beside its range and reaches the build;
   the pipeline reaches the shared code through the speech service; a replay during a
   spoken answer closes the microphone first.
-- **File 07**:
+- **File 07**, now written, settles each of these. It also declares what this file's
+  first decision implies for evidence: a spoken answer is judged on tone alone, so its
+  guess chance is one in four for each syllable asked for, and one in two for a neutral
+  one. And it plays the model once after a right answer, so that the learner can check
+  by ear the word that the scorer did not.
   - what the lesson engine does for a spoken answer: calls `speech_prepare` when it
     prepares a loop, opens the microphone when the prompt ends, closes it with
     `voice_hold` before a replay, builds `expected`, and writes the reference clip into
@@ -1222,7 +1226,7 @@ overview's build order. The rest follow at its step 6.
     attempts. The reference clip is written into the prompt. Memory is addressed. The
     parts that judge clips are built with the pipeline.
 - Corrected again after that reader's confirming pass and an outside audit
-  ([05-06-consistency-check.md](05-06-consistency-check.md)):
+  ([05-06-consistency-check.md](archived-checks/05-06-consistency-check.md)):
   - **A replay closes the microphone.** As written, a clip replayed through the speakers
     while the microphone was open would have been recorded and scored as the learner.
     The microphone also waits a moment after any clip.
@@ -1262,3 +1266,5 @@ overview's build order. The rest follow at its step 6.
     after a carrier it would often not be Mandarin.
   - Spoken `practice` on a whole phrase is recorded under its pattern, and `practice`
     recordings are left out when catching up unscored answers.
+- After file 07: section 9 records what that file settled for this one, and the guess
+  chance it declares for a spoken answer. Nothing else here changes.
