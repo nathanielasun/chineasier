@@ -391,10 +391,10 @@ One row per try, written once and never changed.
 | `try` | integer | 1, 2 or 3. |
 | `session_id` | text | The study session it belongs to. |
 | `loop_id` | text or null | The loop it belongs to, if any. |
-| `context` | text | `loop`, `review`, `cold`, `diagnosis`, `free` (the learner opened the item themselves), or `practice` (a guided or traced step: recorded, never evidence). |
+| `context` | text | `loop`, `review`, `cold`, `diagnosis`, `free` (the learner opened the item themselves), or `practice` (a guided, traced or repeated step: recorded, never evidence). |
 | `started_at` | integer | When the prompt was shown. UTC milliseconds since 1970. |
 | `answered_at` | integer | When the answer was submitted. |
-| `node_id` | text | The node being tested. |
+| `node_id` | text | The node being tested. For a `practice` step on a whole phrase, which is not a node, its pattern. |
 | `skill` | text | One of the skills of section 4. |
 | `exercise` | text | Exercise type, from the catalogue in file 07. |
 | `guess_chance` | real | The exercise's guess chance as presented (it depends on the number of choices shown). |
@@ -792,4 +792,5 @@ right, and `write` on each of their parts.
   `media://localhost/`; the tags of a recording include when the microphone opened; a
   take may be set aside for a replay or because the learner left; `data/speech/` on the
   development side; a retake sets an answer's timing aside; a character or part is read
-  through its hint only when the hint has a picture.
+  through its hint only when the hint has a picture; `practice` covers repeated speech as
+  well, and on a whole phrase names its pattern as `node_id`.
