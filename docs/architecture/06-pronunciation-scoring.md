@@ -57,10 +57,11 @@ One file for each spoken answer, in the form file 00 section 7.2 lays down: FLAC
 channel, lossless, at the microphone's own sample rate, with nothing done to the sound.
 
 - Samples are written as 24-bit integers.
-- The file runs from `lead_keep_ms` before the start of speech to the moment the recording
-  closed. The wait before that is not kept: it is the learner thinking, and its length is
-  in the attempt's signals. Where the speech itself starts and ends is worked out by the
-  scorer and can be worked out again.
+- The file runs from `lead_keep_ms` before the start of speech, or from the end of an
+  ignored opening tail (4.2) if that is later, to the moment the recording closed. The
+  wait before that is not kept: it is the learner thinking, and its length is in the
+  attempt's signals. Where the speech itself starts and ends is worked out by the scorer
+  and can be worked out again.
 - Its tags record what cannot be recovered from the sound:
 
 | Tag | Holds |
@@ -158,9 +159,9 @@ is `speak`, with the syllable's score and correctness and `whole` 0.
   phrase meet has no sound node (file 01).
 - A question about a sound itself has no parts.
 - **A phrase is never the subject of a spoken question.** It is spoken either as practice,
-  which is recorded and never interpreted, or to ask about one word inside it. Then the
-  question's node is that word, only that word's syllables are asked for, and the parts
-  are those syllables' sounds, which is the case file 02 already has a rule for.
+  recorded under its pattern and never interpreted, or to ask about one word inside it.
+  Then the question's node is that word, only that word's syllables are asked for, and the
+  parts are those syllables' sounds, which is the case file 02 already has a rule for.
 
 ### 2.4 In the learner's profile, and in the installation
 
@@ -357,7 +358,8 @@ The recording is on disk before anything is scored or stored, as file 02 require
   more, and the room's quiet is seen for the first time. What it does then depends on how
   long the sound had lasted.
   - **Up to `tail_max_ms`**: it was the end of the clip dying away, or a knock. It is
-    ignored. Listening goes on, with the quiet now known.
+    ignored and dropped from the lead buffer, so the scorer never sees it. Listening goes
+    on, with the quiet now known.
   - **Longer**: it was the learner, who began before the microphone opened. It counts as
     speech from the opening on. The recording runs to its usual end, in case they are
     still speaking, and the take is `cut_off`. Without this the microphone would sit open
@@ -432,10 +434,10 @@ recording at 16 kHz, widened by `vad_pad_ms` at each end so that a soft start su
 `h` is not lost. Its usual settings throw out any speech shorter than a quarter of a
 second, which a single syllable can be, so the minimum is set to `vad_min_speech_ms`.
 
-These bounds also catch what the core's level rule missed. Speech that runs from the first
-instant of the file, with no quiet before it, began before the microphone opened: the take
-is `unusable`, as `cut_off`. A file in which the model finds no speech at all, only a
-door or a cough, is `unusable`, as `silent`.
+Before widening, those bounds also catch what the core's level rule missed. Speech that
+runs from the first instant of the file, with no quiet before it, began before the
+microphone was ready: the take is `unusable`, as `cut_off`. A file in which the model
+finds no speech at all, only a door or a cough, is `unusable`, as `silent`.
 
 **The syllables** are found in one of two ways.
 
@@ -767,9 +769,9 @@ processor core of another make. Nothing has been timed on this machine.
   plays the model and moves on.
 - **Catching up.** When the service next comes up, the core takes from `learner_unscored`
   the spoken answers no scorer has yet seen, scores each on the calibration that attempt
-  names, and appends the result with `learner_record_rescore`. A "don't know" is not
-  among them, and neither is an answer a scorer saw and could not tell: nothing is scored
-  twice this way.
+  names, and appends the result with `learner_record_rescore`. Practice steps, a "don't
+  know", and an answer a scorer saw and could not tell are not among them: nothing is
+  scored twice this way.
 - **Ending.** The core closes the service's input, waits `shutdown_ms`, then stops it. The
   service also ends itself when its input closes or its parent is gone, because `uv run`
   stands between the two processes and a force-quit of the app would otherwise leave
@@ -1014,7 +1016,8 @@ overview's build order. The rest follow at its step 6.
    - A word begun before the microphone opens is found `cut_off` once the learner has
      stopped. The microphone is not left waiting on someone who has already answered.
    - The tail of a clip, still dying away 150 ms after the microphone opens, is not taken
-     for speech, and no take is set aside for it.
+     for speech, is dropped from the lead buffer so that an answer spoken 500 ms later
+     reaches the scorer without it, and sets no take aside.
    - A steady noise that is there when the microphone opens is taken for the room. A word
      said 10 dB over it is `noisy`. With nothing said and the done key pressed, the take
      is `noisy` in a room louder than `room_max_db` and `silent` in a quieter one.
@@ -1112,8 +1115,9 @@ overview's build order. The rest follow at its step 6.
       appears.
     - Killed twice in one session, it stays down, and `speech_prepare` does not start it.
       Answers are stored unscored and are scored at the next session, through
-      `learner_unscored`, each on the calibration its attempt names. A "don't know" with a
-      recording, and an answer the scorer could not tell, are not scored again.
+      `learner_unscored`, each on the calibration its attempt names. A `practice` step, a
+      "don't know" with a recording, and an answer the scorer could not tell are not
+      scored again.
     - With its input closed it is gone within `shutdown_ms`.
     - `speech_status` says whether it answers and what it holds in memory, which is under
       `service_mem_max`. `speech_calibration` returns the row in force, or that the scale
@@ -1244,8 +1248,10 @@ overview's build order. The rest follow at its step 6.
     the microphone opens is now sorted when it stops: a moment of it is the clip dying
     away, more is the learner, and sound that never stops is the room. A first attempt at
     this carried the room's quiet over from the last opening, which took a kettle, or the
-    clip's own tail, for a voice. The scorer checks again with its model, and a take it
-    finds cut off or empty is asked again like any other.
+    clip's own tail, for a voice. An ignored opening tail is dropped from the lead buffer,
+    and the scorer checks the unwidened bounds from its model, so a clip's tail is not
+    later taken for a cut-off word; a take the model finds cut off or empty is asked again
+    like any other.
   - **A fourth tone no longer passes as a third.** A third tone said alone may not be high
     in its first half. The exception for a fuller dip had let a steep fall through.
   - A proof is tied to the clips it was made on, not to the whole content version, so a
@@ -1254,3 +1260,5 @@ overview's build order. The rest follow at its step 6.
     so retiring a voice does undo it.
   - A one-syllable word in the neutral tone is read aloud only inside a phrase. Written
     after a carrier it would often not be Mandarin.
+  - Spoken `practice` on a whole phrase is recorded under its pattern, and `practice`
+    recordings are left out when catching up unscored answers.
