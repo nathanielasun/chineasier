@@ -34,10 +34,14 @@ planning pass that produces an architecture file in this folder.
 | Strength, not days | What comes next depends on how strongly and fluently an item is recalled, never on days waited. |
 | Stroke order | Part of writing a character correctly. Introduced with every character, and corrected even when the finished shape looks right. |
 | Immersion | Symbols for controls, Mandarin once known, no timers, streaks or numeric grades. Confidence is a colour. |
-| Who curates | The learner judges whether a picture clearly shows its concept, named in English, and whether a clip is clean. English appears in review only, never in a lesson. Meanings, hints and phrases come from sources that agree, or wait for a Mandarin speaker. |
+| Who curates | The learner judges whether a picture clearly shows its concept, named in English, whether a clip is clean, and whether the drawing of an earlier form looks like the thing in its picture. English appears in review only, never in a lesson. Meanings, hints and phrases come from sources that agree, or wait for a Mandarin speaker. |
 | Voices | A human recording introduces single sounds and one generated voice introduces words and phrases. Other voices join an item once the learner is firm on it by ear. Two automatic checks, pitch and recognition, decide whether a clip is right. |
 | Pace | Words and phrases are recorded at a careful pace and a natural one. The program chooses by how well the learner knows the item by ear: careful while it is new, natural once it is firm. No control in a lesson sets the pace; a setting does. A second replay of a natural clip plays the careful one, unless that is switched off. |
 | Speaking | A spoken answer is right, wrong, or one the scorer could not tell, and wrong only when the scorer is confident. Tone is judged first, on one fixed bar: its height in the learner's voice counts, and a third tone need only be low, so long as it does not begin high. Consonants and vowels are not judged until their scorer is proven. There is no voice set-up step. |
+| A sitting | The loop, of about ten minutes, is the unit of study: no daily goal and no session length. The program opens on one quiet screen that offers the next loop and review. The map is a tool for seeing what you know, one key away. A loop that was left resumes within half an hour, asking before it goes on; after that its loose ends open the next one. |
+| In a lesson | No pointer: a choice is made by touching the trackpad where the thing is. Instructions are shown by example, never written. No sound effects: the only sounds are Mandarin. |
+| Introducing | Sound with picture first, then the character alone, then both. The first question comes a few steps later. A picture character is shown through its real earlier forms, with nothing invented. A new character is watched, traced, written with guidance, and then written only from memory. A guess comes first only where a word's parts are known, and never counts. |
+| The look | Paper, ink, one blue for the program's hand, and the confidence scale, whose colours mean nothing else. A brush-style script for Chinese and Gentium for Latin. The stage is the trackpad. |
 
 ## Working defaults
 
@@ -56,7 +60,7 @@ planning pass that produces an architecture file in this folder.
 Svelte 5 UI ── lesson screens · writing pad · knowledge map · clip playback
      │  Tauri commands and events
 Rust core ──── graph queries · learner model · scheduler · stroke scoring
-     │         clip choice · audio capture · raw trackpad capture
+     │         lesson steps · clip choice · audio capture · raw trackpad capture
      ├── SQLite: content.db (read-only, built by pipeline) + one user.db per learner profile
      └── local pipe ── Python speech service (scoring; port to Rust once stable)
 
@@ -68,7 +72,8 @@ Proposed layout:
 ```
 app/          SvelteKit (static, Svelte 5) UI
 src-tauri/    Tauri shell and commands
-crates/       graph, learner, ink (stroke scoring), trackpad (macOS touch capture)
+crates/       graph, learner, lesson (what a loop does next), ink (stroke scoring),
+              trackpad (macOS touch capture)
 pipeline/     Python + uv: dataset import, graph build, audio and image preparation
 speech/       Python + uv: pronunciation scoring service, also run by the pipeline's clip checks
 data/         gitignored: downloaded sources, the clip store, and build output
@@ -134,7 +139,8 @@ else. Module files refer to it rather than restating it.
 - **Sources:** Make Me a Hanzi (strokes, structure), Unihan (readings, radicals), CC-CEDICT
   (words), the 2025 HSK syllabus (tier membership), Chinese Open Wordnet (concepts and
   hierarchy), word vectors (closeness of meaning). Wikidata supplies identifiers and photo
-  links only.
+  links only. Wikimedia Commons also supplies drawings of the earlier forms of picture
+  characters (file 07).
 - **Tier 1:** the 500 words and 372 characters of HSK levels 1 and 2, plus the parts that at
   least two of those characters share, one level down. Measured: 138 tracked parts, and 108
   one-off pieces that are not tracked.
@@ -190,9 +196,11 @@ Designed in full in [03-writing-pad.md](03-writing-pad.md). In outline:
 - Blank pad, no cursor. The trackpad surface maps 1:1 onto the pad; finger contact is pen
   down, lifting is pen up, so no click-drag. The pad takes its proportions from the
   trackpad, and one character at a time is written in its largest centred square.
-- A click on the pad or a tap of Shift starts write mode; Escape leaves it. The keyboard
-  does everything else, with a key on each side for either hand: Shift for done, Delete or
-  `Z` to remove a stroke, `/` or `Q` for "don't know". A key card shows the keys.
+- A click on the pad or a tap of Shift starts write mode; Escape leaves it. In a lesson
+  the pad is held from start to end, since every choice there is made by touch (file 07).
+  The keyboard does everything else, with a key on each side for either hand: Shift for
+  done, Delete or `Z` to remove a stroke, `/` or `Q` for "don't know". A key card shows
+  the keys.
 - Ink width follows force and, inversely, speed. Force is never scored.
 - **macOS approach:** a native layer above the web view reads absolute finger positions
   from Apple's documented touch events, with the cursor parked, frozen and hidden. The
@@ -320,11 +328,36 @@ File 06 must settle:
   repeating a neutral-tone sound means repeating a frame.
 
 ### 7. Lesson engine
-- Introduction order per node: sound with picture → character with its origin → compounds
-  built from it. Pictographic characters (日, 月, 山, 木) open with picture-to-character morphs.
-- Every exercise type tests one named skill. A handwritten word also gives a direct result
-  for each of its characters.
-- Visual identity gets its own design pass when this module is planned.
+Designed in full in [07-lesson-engine.md](07-lesson-engine.md). In outline:
+
+- **The stage is the trackpad.** One rectangle in the trackpad's proportions holds every
+  step. A choice is made by touching where the thing is, on a ring of eight places round
+  the centre. There is no pointer, no written instruction, and no sound but Mandarin.
+- **Introducing a word:** its sound with its picture and no character; then the character
+  alone; then the two together. A picture character (日, 月, 山, 木) is shown through its
+  real earlier forms, a compound through its parts, and a sound part through two clips
+  heard one after the other. A new character is watched, traced, written with guidance,
+  and after that written only from memory.
+- **Every exercise type tests one named skill**, with a declared pass mark and guess
+  chance. A handwritten word also gives a direct result for each of its characters.
+  Recognition is proved by three right answers on a field of eight pictures. A spoken
+  answer shows its tones, not its word: it is declared at one chance in four a syllable,
+  and a word's spoken skills are proved only while its heard ones are.
+- **Nothing in an introduction is a question**, and every question ends on the right
+  answer, shown and heard. The verdict is two squares on the confidence scale, before and
+  after, and nothing is marked in red. A question that cannot be played, for want of a
+  field or a picture, is put off and not asked badly.
+- **A loop** is about ten minutes: about nine questions on each word, the first a few
+  turns after the word is met, and the last question of the loop an easy one. Where part
+  of a word may be known already, the loop checks before it teaches anything.
+- **Where a loop stands is worked out from the record.** A loop that was left resumes
+  within half an hour, asking before it goes on and showing again what was missed. Later
+  it is closed, and its loose ends open the next loop.
+- **Grammar** is taught by phrases set against each other, with strips of pictures and a
+  gap to write the word into. Nothing is explained, which is the module's largest open
+  risk.
+- **The look:** paper, ink, one blue for the program's hand, and the confidence scale; a
+  brush-style Chinese face that matches the stroke data, and Gentium for Latin.
 
 File 07 must settle:
 - The exercise catalogue: prompt, answer method and skill updated for each type.
@@ -369,7 +402,8 @@ File 07 must settle:
     learner;
   - how a frame is shown, so that its first syllable is not taken for part of the word,
     and that a one-syllable word in the neutral tone is read aloud only inside a phrase.
-- Recognition exercises that rule out guessing: wide picture fields and matching.
+- Recognition exercises that rule out guessing: wide picture fields, and whether matching
+  can count.
 - The two kinds of loop: focused building-block loops with speaking and writing, and lighter
   phrase loops with picture strips and contrasts.
 - The opening cold checks, the "don't know" control, retries, and the single follow-up after
@@ -397,6 +431,12 @@ File 08 must settle:
 - Attempting any item from the map, setting a destination, and showing the route to it.
 - How a node known by inference alone is drawn, whether a shape-only piece or a squeezed
   form such as 亻, and the frontier as file 02 supplies it.
+- From file 07: the map in that file's colours, faces and symbols, and a night theme; an
+  item's detail view, with the four-step scale and a pattern's own statement once its
+  words are met; a node opened on the map attempted through the lesson engine, and how
+  the route to it is shown after a failed attempt; starting over on part of the graph;
+  where a spelling may be seen outside a spelling lesson; and where the pinyin tool is
+  offered besides settings.
 
 ### 9. Technical vocabulary
 - Domains as subgraphs layered on the everyday graph, from Wikidata, CC-CEDICT and field
@@ -418,8 +458,10 @@ Each architecture file names its fallback in case its test fails.
 
 1. Absolute trackpad capture inside a Tauri window, with the cursor parked, frozen and
    hidden: both capture paths logged side by side, the sample rate, the pressure value at
-   writing force, ink latency, the Shift tap, choosing tiles on a grid by touch (file 04),
-   and recovery after sleep or a crash. Its first measurement is the private framework's
+   writing force, ink latency, the Shift tap, whether touches at the corners and edges
+   arrive as resting, choosing by touch on the ring of the stage
+   (files 04 and 07), the trackpad held through a whole loop, and recovery after sleep or
+   a crash. Its first measurement is the private framework's
    pressure during light, moving strokes, which decides whether the ink can follow force.
    Decides module 3.
 2. Local speech models for Mandarin on an M1 with 16 GB: each candidate voice run over
@@ -434,7 +476,8 @@ Each architecture file names its fallback in case its test fails.
 4. Picture coverage: share of the first 500 concepts with a usable open pictogram, and
    whether a local image model runs acceptably on this machine for the rest (file 01).
 5. Handwriting thresholds: a labelled set of your own finger-written characters, scored to
-   set the scorer's starting values.
+   set the scorer's starting values. It also measures slips: how often a character
+   written with care by a finger on the trackpad is refused (files 03 and 07).
 
 ## Build order
 
@@ -449,7 +492,11 @@ Each architecture file names its fallback in case its test fails.
 3. Lesson engine: building-block loops first, then phrase loops. At this step only
    recognition is checked. A grammar word's form is taught and not yet tested, which the
    phrase-loop rules allow for (file 02): its first test is written, inside a phrase, and
-   arrives with step 4.
+   arrives with step 4. A skill whose exercise does not exist yet is left unasked, and is
+   asked when its step arrives. Two things are built here ahead of their own steps,
+   because the lesson engine cannot run without them: file 03's capture layer, since
+   choosing is by touch, and file 04's `build_reveal`, which an introduction uses. File
+   07 section 8 has a table of what each step can teach, ask and capture.
 4. Writing pad.
 5. Knowledge map.
 6. Reference audio second pass: the natural pace and further voices. Scoring the learner's
@@ -462,18 +509,19 @@ Each architecture file names its fallback in case its test fails.
 
 | File | State |
 |---|---|
-| [00-contracts.md](00-contracts.md) | Accepted for now; corrected after the consistency audit and its follow-up check, extended after files 05 and 06 and for the force reader, and corrected after two independent reads; awaiting review |
-| [01-knowledge-graph.md](01-knowledge-graph.md) | Revision 7 accepted for now; revisions 8 (consistency audit), 9 (follow-up check), 10 (after file 05) and 11 (after file 06) awaiting review |
-| [02-learner-model.md](02-learner-model.md) | Revision 4 accepted for now; revisions 5 (consistency audit), 6 (follow-up check), 7 (after file 05) and 8 (after file 06) awaiting review |
-| [03-writing-pad.md](03-writing-pad.md) | Accepted for now; corrected after the consistency audit, its follow-up check and two independent reads; awaiting review. The force reader for the ink is agreed. |
-| [04-character-input.md](04-character-input.md) | Accepted for now; corrected after the consistency audit and its follow-up check, extended after file 05, and corrected after two independent reads; awaiting review |
-| [01-04-consistency-check.md](01-04-consistency-check.md) | Outside audit of files 00 to 04. Its 22 points and the 8 follow-up points (C1 to C8) are addressed in the files above. |
-| [05-reference-audio.md](05-reference-audio.md) | First draft, corrected after two independent reads and revised after the learner's question on clip review and again after file 06; its two question rounds are closed; awaiting review |
-| [06-pronunciation-scoring.md](06-pronunciation-scoring.md) | Accepted for now, after an independent read, its confirming pass and the outside audit below |
-| [05-06-consistency-check.md](05-06-consistency-check.md) | Outside audit of files 05 and 06. Its 12 points (E1 to E6, F1 to F6), 4 follow-up points (P1 to P4) and 3 final stitches (Q1 to Q3) are addressed in the files above. What it reports about one speech engine's inputs is recorded in file 05 as unverified. |
-| 07-lesson-engine.md | Not started |
+| [00-contracts.md](00-contracts.md) | Accepted for now; corrected after the consistency audit and its follow-up check, extended after files 05 and 06 and for the force reader, corrected after two independent reads, and extended after file 07; awaiting review |
+| [01-knowledge-graph.md](01-knowledge-graph.md) | Revision 7 accepted for now. Revisions 8 through 12 awaiting review. |
+| [02-learner-model.md](02-learner-model.md) | Revision 4 accepted for now. Revisions 5 through 9 awaiting review. |
+| [03-writing-pad.md](03-writing-pad.md) | Accepted for now; corrected after the consistency audit, its follow-up check and two independent reads, and extended after file 07; awaiting review. The force reader for the ink is agreed. |
+| [04-character-input.md](04-character-input.md) | Accepted for now; corrected after the consistency audit and its follow-up check, extended after file 05, corrected after two independent reads, and changed after file 07 (the palette's layout, the divide key); awaiting review |
+| [05-reference-audio.md](05-reference-audio.md) | First draft, corrected after two independent reads and revised after the learner's question on clip review, again after file 06, and in two commands and its note on fetching after file 07; its two question rounds are closed; awaiting review |
+| [06-pronunciation-scoring.md](06-pronunciation-scoring.md) | Accepted for now, after an independent read, its confirming pass and the archived 05–06 check. A note was added to its section 9 after file 07; nothing else in it changed. |
+| [07-lesson-engine.md](07-lesson-engine.md) | Rewritten after two independent reads of its first draft, and for the points of the current consistency check that bear on the lesson engine; awaiting review. That check covers the first draft. Its points on files 00 to 06 on their own account are not yet taken up. |
 | 08-knowledge-map.md | Not started |
 | 09-technical-vocabulary.md | Not started |
+| [01-07-consistency-check.md](01-07-consistency-check.md) | Current cross-module review, including the disposition of each earlier finding. |
+| [01-04-consistency-check.md](archived-checks/01-04-consistency-check.md) | Archived review of files 00 to 04. |
+| [05-06-consistency-check.md](archived-checks/05-06-consistency-check.md) | Archived review of files 05 and 06. |
 
 Code starts only after the full set is accepted.
 
@@ -502,5 +550,10 @@ Code starts only after the full set is accepted.
 - **Pronunciation:** the reference clips, scored as if they were answers, come out right as
   said and not right when asked as another tone; your own deliberate pitch gestures are read
   as what they were; and can't tell stays under its limit.
+- **Lessons:** a loop of 女 and 好 runs from the record alone: stopped anywhere, it
+  takes up at the same next turn. Every question ends on the right answer, except a cold check
+  answered "don't know". No step shows a word of English, or sounds anything but a clip
+  or the learner's own recording. The guess chance stored with every attempt equals what
+  was on the screen.
 - **Map:** confidence shown matches the learner model for sampled nodes; selecting a frontier
   region changes the next study queue.
