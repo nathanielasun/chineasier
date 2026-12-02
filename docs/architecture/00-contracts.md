@@ -24,7 +24,7 @@ redefine anything below. Changes to this file are listed in the change log at th
 | Guess chance | The chance of getting an exercise right without knowing the answer. Declared per exercise type. |
 | Session | One sitting. A new one starts after a break, whether or not the program was closed in between (file 02). |
 | Met | A node the learner has been taught, or has proved without being taught. A fact about the node, not about any one skill (file 02). |
-| Proved | A node and skill whose current run of correct answers could not all be guesses: their combined guess chance is below one percent. |
+| Proved | A node and skill whose current run of correct answers could not all be guesses: their combined guess chance is below one percent. A word's spoken skills need one thing more (section 5.4). |
 | Known | A node and skill proved by a run of correct answers that reached across two sessions. Earned once and kept. |
 | Firm | Proved, and confident right now. What the program consults before building on an item. Fades as memory and fluency fade. |
 | Unsettled | A met node with a practised skill that is not firm. |
@@ -283,7 +283,9 @@ tones is judged right. Each syllable asked for is declared at one chance in four
 has a tone, and one in two where it is neutral, since a neutral syllable is judged only
 as short or long (file 07). Recognition exercises earn their standing by repetition on a field of pictures: three
 right answers where eight pictures are shown, and more on a smaller field. Matching is not
-used as evidence, because its last pair is forced. No exercise in the program may leave a
+used as evidence, because its last pair is forced. And because a spoken answer shows the
+tones and not the word, a word's `speak` counts as proved only while its `listen` is, and
+its `read_aloud` only while its `read` is (file 02). No exercise in the program may leave a
 learner credited with knowledge on a one-in-four chance.
 
 ### 5.5 Direct and indirect evidence
@@ -324,7 +326,7 @@ is submitted.
 | Signal | Meaning |
 |---|---|
 | `prompt_ms` | Length of the prompt's first presentation: how long the clip or animation ran. Zero for a still prompt. |
-| `first_action_ms` | Time from the start of the prompt to the first stroke, sound or selection. |
+| `first_action_ms` | Time from the start of the prompt to the first stroke, sound, touch or key. For an answer that is chosen or typed, the learner commits only at the lift or at confirming, so file 02 takes thinking time to that moment (file 07). |
 | `active_ms` | Time from that first action to the last one: the last lift, the last part placed, the end of speech. For an answer given in several parts, such as a word written one character at a time, the sum of each part's active time. |
 | `total_ms` | Time from the start of the prompt to submission. |
 | `pauses` | Count and total length of gaps longer than the exercise's pause threshold. |
@@ -403,7 +405,7 @@ One row per try, written once and never changed.
 | `try` | integer | 1, 2 or 3. |
 | `session_id` | text | The study session it belongs to. |
 | `loop_id` | text or null | The loop it belongs to, if any. |
-| `context` | text | `loop`, `review`, `cold`, `diagnosis`, `free` (the learner opened the item themselves), or `practice` (a guided, traced or repeated step, a guess made before an item is taught, or a speaking step made without the microphone: recorded, never evidence). |
+| `context` | text | `loop`, `review`, `cold`, `diagnosis` (a follow-up, or the question after a mix-up is shown: coaching, recorded as a correction and never evidence, file 02), `free` (the learner opened the item themselves), or `practice` (a guided, traced or repeated step, a guess made before an item is taught, or a speaking step made without the microphone: recorded, never evidence). |
 | `started_at` | integer | When the prompt was shown. UTC milliseconds since 1970. |
 | `answered_at` | integer | When the answer was submitted. |
 | `node_id` | text | The node being tested. For a `practice` step on a whole phrase, which is not a node, its pattern. |
@@ -668,7 +670,7 @@ These bind every screen (files 07 and 08).
   the item's colour visibly moves from where it was to where it is. A four-step adjective
   scale per skill may appear in an item's detail view, never during a lesson. The scale's
   colours appear nowhere else: a wrong answer is not marked in red (file 07).
-- **Shown, not told.** A lesson carries no written instruction. Each kind of exercise is
+- **Shown, not told.** A lesson carries no written instruction. Each way of answering is
   shown once by example, and the example can be played again (file 07).
 - **The only sounds are Mandarin.** There are no sound effects. Nothing sounds but
   reference clips and the learner's own recording.
@@ -821,8 +823,9 @@ right, and `write` on each of their parts.
   one try and may hold its answer back; a spoken answer's guess chance is one in four for
   a syllable with a tone and one in two for a neutral one, where it had been called near
   zero, and recognition is proved by repeated answers on a field of pictures, with
-  matching dropped; "don't know" has `correct` 0 and no score; a session continues when
-  the program is opened again after a short break;
+  matching dropped; "don't know" has `correct` 0 and no score; a session continues when the program is opened again after a short break; a word's
+  spoken skills are proved only while its heard ones are; `diagnosis` is named as
+  coaching; `first_action_ms` no longer calls the first touch a selection;
   `changes` is a choice lit and withdrawn; `practice` also covers a guess before teaching
   and a speaking step without the microphone; the prompt's fields are fixed by file 07;
   the prompt of a spoken answer holds what it is judged against, whether or not a clip
