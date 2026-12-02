@@ -147,7 +147,7 @@ A **scope** is a tier (`tier:1`) or a domain.
 | `learner_mark_recap(loop, items)` | Records that the loop is about to ask these items again before it goes on: a `recap` event. |
 | `learner_loop(loop?)` | A loop as recorded: everything `learner_request_loop` returned when it began; then its `introduced` and `recap` events and its attempts, in the order they were written; and whether it has ended. With no ID, the newest loop that has not ended, if there is one. File 07 works out from it where a loop stands, so that nothing about a lesson in progress is saved apart from the record. |
 | `learner_set_askable(skills)` | The lesson engine says which skills it can ask at the moment: all of them, less the spoken ones while the microphone is not in use. Until it says otherwise the rest are left out of every proposal, review batch and carried item. Held for the run and not recorded: it changes what is offered, never what is known. |
-| `learner_defer(node, skill)` | The lesson engine says that it cannot ask this skill of this node now: no field can be made, or a picture or clip is missing (file 07). The pair is left out of every proposal and review batch for the rest of the session. Held for the run and not recorded, like `learner_set_askable`, which rules out a whole skill. |
+| `learner_defer(node, skill)` | The lesson engine says that it cannot ask this skill of this node now: no field can be made, or a picture or clip is missing (file 07). The pair is left out of every proposal and review batch for as long as the profile stays open. Held in memory and not recorded, like `learner_set_askable`, which rules out a whole skill. |
 | `learner_exercises_seen()` | The exercise types that appear in the attempt record, so that file 07 can tell the first use of each. |
 | `learner_confusables(node, skill, n)` | Items the learner has mixed up with this one, then the graph's lookalikes and close sounds, and then, where more are asked for, other met items of the same kind that are not firm for the skill. For use as contrasts and wrong-answer choices. Every item returned is met. |
 | `learner_set_destination(node)` | The route to it and what is missing on it. |
@@ -278,6 +278,8 @@ Limits and exceptions:
   rehearsal for the one that was kept, and the wait between them was not the learner's.
 - An attempt with the context `practice`, such as a traced or guided character, is stored
   and never interpreted.
+- An attempt with the context `diagnosis`, a follow-up or the question after a mix-up is
+  shown, is a correction (4.13): it gives no grade and no proof.
 
 ### 4.3 Memory engine
 
@@ -938,7 +940,8 @@ The review stream, in order:
 
 1. **Owed**: due skills, lowest adjusted memory first, and among them the **unasked**
    ones (below).
-2. **Mix-ups**: pairs from the `mixup` table, as direct contrasts. Where one of a pair is
+2. **Mix-ups**: pairs from the `mixup` table, as direct contrasts. The two are shown side
+   by side before one is asked, so that question is coaching, as a follow-up is (4.13). Where one of a pair is
    never asked on its own, as with 亻 taken for 人, the contrast is put through a character
    that contains it.
 3. **Speed**: proved items with low fluency.
@@ -960,8 +963,8 @@ direct first try in force. A loop may end with such skills: it was left unfinish
 field of pictures could not yet be made (file 07), or the skill needs the microphone and
 that was off.
 
-- **A written skill is not unasked while a character it would have the learner write has
-  no stroke order on record** (4.5). Nothing may ask for a character before its stroke
+- **A written skill is not owed, whether as due or as unasked, while a character it would
+  have the learner write has no stroke order on record** (4.5). Nothing may ask for a character before its stroke
   order has been introduced, a cold check apart (file 00 section 5.7). The word is a
   candidate instead (4.10), and a loop teaches its writing.
 
@@ -980,7 +983,11 @@ that was off.
 **The edge search in the stream.** While a search of 4.11 has a check left, its next check
 is offered in section 4, ahead of the other cold checks. On a new profile, where nothing
 has been met, it is the whole stream. Each check depends on the answer before it, so file
-07 asks for one at a time.
+07 asks for one at a time. Where more than one search has a check left, the check on the
+lowest rung is offered first, and among checks on one rung the oral family's, then the
+reading family's, then the writing family's. The ladders of one scope hold the same words
+in the same order, so every check of one word comes before any check of the next. File 07
+relies on that to hold back what was right until the last check of a word is answered.
 
 A neutral-tone sound is asked about only through one of its frames, and only once the
 learner has met that frame's carrier (file 05). Until then it is left out of every section,
@@ -1350,7 +1357,7 @@ Exact function names in these crates are confirmed when the project is scaffolde
     hint has no picture is brought as a shape and charged no meaning. When the picture
     arrives, a rebuild on the new build still leaves the meaning unmet, and the next item
     that uses the part brings and charges it.
-12. **Loops.** A building-block loop has at most five items, each a word. 尔, a one-off
+12. **Loops.** A building-block loop has at most five items, each a word, apart from a carried pattern. 尔, a one-off
     piece of 你, costs nothing and has no state. A shape-only part arrives inside its
     character and is never the target of a question. 吗 is taught with no meaning cost.
     - No phrase loop introduces a character, and none takes a pattern that still needs
@@ -1428,7 +1435,13 @@ Exact function names in these crates are confirmed when the project is scaffolde
       half. With it on, the same word shows them at half that.
     - `learner loops` gives a loop's length with a pause of ten minutes left out.
     - After `learner_defer` for a node and skill, no proposal or batch names that pair
-      until the next session.
+      until the profile is closed and opened again.
+    - With the oral search at rung 2 and the reading and writing searches at rung 1,
+      the stream offers the two checks of rung 1 before the oral check of rung 2.
+    - A loop the learner chose against the program's suggestion has `asked_by` set to
+      `learner` in its row.
+    - The question that follows a mix-up shown in review is stored as a `diagnosis` and
+      leaves `guess_left` as it was.
     - A learner whose `listen` on a word is not proved gives four right spoken answers
       for it: `speak` is not proved. Once `listen` is proved, it is.
     - A follow-up answered right leaves `guess_left` and the memory state as they were.
@@ -1758,3 +1771,9 @@ Further corrections in the same revision, from an independent read of those fixe
   a recap can be worked out from the record after a restart; `learner_loop` returns a
   loop's rows in the order written; a row written by a loop still open stays in that
   loop's session.
+- After the second confirming read of file 07: the opening checks are offered a word at a
+  time, lowest rung first, so that file 07 can hold back what was right; a written skill
+  is not owed, as due or as unasked, before its stroke order; a deferred pair is left out
+  while the profile stays open, not for a session it could not outlast; the question
+  after a mix-up is shown is a correction; section 4.2 names `diagnosis` beside
+  `practice`.
