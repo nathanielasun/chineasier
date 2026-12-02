@@ -235,8 +235,8 @@ line, as file 00 section 9 lays down for the speech service.
 | Command | Does |
 |---|---|
 | `audio_prompt(question_id, owner, purpose)` | Chooses what a question plays (4.10). `purpose` is `ask`, or `cold` for a check of something not yet taught. Returns one clip, or for a neutral-tone sound, and for a one-syllable word said with one, its usable frames in order, each with its asset ID, a URL, its duration, voice and pace. It is asked at the start of each try. The same question, with the same replays behind it, always gets the same answer. |
-| `audio_replay(question_id)` | The clip for the next replay of that question: the same one, or the careful one of the same voice (4.10). Counts the replay. |
-| `audio_model(context_id, owner)` | A clip for a moment that is not a question: an introduction, a correction, something to repeat after. Chosen by the same rules. `context_id` stands in for a question's ID: a stable ID that the lesson engine gives the moment (file 07). |
+| `audio_replay(question_id)` | What the next replay of that question plays: the same clip, or the careful one of the same voice (4.10). For a question whose prompt was frames it returns them again, and the lesson engine plays again whichever of them it played. Counts the replay. |
+| `audio_model(context_id, owner, other_than?)` | A clip for a moment that is not a question: an introduction, a correction, something to repeat after, a sound tile. Chosen by the same rules, and returned in the same form as `audio_prompt` returns: one clip, or the usable frames of a neutral-tone sound. `other_than` names a clip the answer must differ from, where the owner has another approved one: file 07 uses it so that a sound tile is not the very recording the question played, and is told when there was no other. `context_id` stands in for a question's ID: a stable ID that the lesson engine gives the moment (file 07). |
 | `audio_voices()` | The voices that may be chosen in settings, each with its coverage. |
 | `audio_credits()` | The licence and attribution of every voice in the build. |
 
@@ -704,9 +704,11 @@ need a careful version.
 Thinking time is measured from the end of the prompt (file 02 section 4.6), so the moment
 a clip ends has to be known, not guessed.
 
-- The clips of a loop are fetched and decoded when the loop starts. Nothing is decoded
-  when a question appears. Where a natural clip is to play, the careful clip of the same
-  voice is fetched with it, since a replay may call for it.
+- Clips are fetched and decoded ahead of the step that plays them. Nothing is decoded
+  when a question appears. File 07 does it step by step: each step names what the next two
+  turns may need, and a step that could not be named ahead, such as a follow-up, is shown
+  only once its own clips are ready. Where a natural clip is to play, the careful clip of the same voice is
+  fetched with it, since a replay may call for it.
 - A clip is scheduled to start at a stated time on the audio clock. Its end is that start
   plus its length. The audio clock is tied to the wall clock through the output's own
   timestamp and its reported latency.
@@ -967,10 +969,14 @@ obtains it, its six speakers become further voices for sounds.
   The reference for a spoken answer is the clip the learner has just heard, at its pace.
   This file's forced choice is its `choose` (4.6).
   Repeating a neutral-tone sound means repeating a frame.
-- **File 07**: when a clip plays; the replay key; whether anything shows that the pace
-  changed; how several frames are presented in turn; the settings for pace, replays and
-  voices; the credits screen; the control that flags a clip; a stable ID for each moment
-  outside a question at which a clip plays.
+- **File 07**, now written, settles: when a clip plays; the replay key, which is Space;
+  that nothing on the screen shows the pace or that it changed; how several frames are
+  presented in turn, with the carrier drawn in grey; the settings for pace, replays and
+  voices; the credits screen; the control that flags a clip; and a stable ID for each
+  moment outside a question at which a clip plays, made of what the moment belongs to (a
+  loop and an item's place in it, a question, or a word in a spelling lesson) and the
+  moment's name. In `picture_say` and `see_say` nothing is played, so no replay is
+  offered there until the answer is in.
 - **Hands-on test 2** now decides the generated voice by the rules of 4.9, fits the tone
   bands on the labelled recordings from both sides, and measures how often each check
   passes a wrong reading. It also picks the pair of trackers, and gives file 06 the width
@@ -1065,7 +1071,7 @@ obtains it, its six speakers become further voices for sounds.
   - `clips check` and the list of what this module calls name the speech service, and
     its failure to start has a row.
 - After that reader's confirming pass and an outside audit
-  ([05-06-consistency-check.md](05-06-consistency-check.md)):
+  ([05-06-consistency-check.md](archived-checks/05-06-consistency-check.md)):
   - A full third tone passed the band for a second tone, because both rise at the end.
     A second tone may now not stay low and a third must. A third tone before another
     syllable may not start high, so a steep fourth does not pass as one.
@@ -1086,3 +1092,14 @@ obtains it, its six speakers become further voices for sounds.
   dip it passed before another syllable too. The summary of the added conditions uses the
   table's own wording, and the acceptance check for a third tone at the end of a clip no
   longer passes one that begins high.
+- After file 07, and two independent reads of it: section 9 records what that file
+  settled for this one. `audio_model` returns frames for a neutral-tone sound, as
+  `audio_prompt` does, since an introduction plays them. Clips are fetched ahead step by
+  step, not only when a loop starts, since a review batch and a follow-up are not known
+  then. Where a spoken question plays no clip, the clip its answer is compared with is
+  the one `audio_model` would play to correct it, as file 06 lays down.
+- After the outside check of files 01 to 07, so far as it bears on the lesson engine:
+  `audio_model` can be asked for a clip other than a named one. That check's other points
+  on this file are not yet taken up.
+- After a confirming read of file 07: `audio_replay` says what it returns for frames; the
+  note on fetching ahead and on the ID of a moment match file 07.
