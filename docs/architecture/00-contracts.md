@@ -22,14 +22,14 @@ redefine anything below. Changes to this file are listed in the change log at th
 | Direct evidence | An answer to a question about the node itself. |
 | Indirect evidence | Evidence about a node drawn from an answer about a different node or skill. Weaker, and kept separate. |
 | Guess chance | The chance of getting an exercise right without knowing the answer. Declared per exercise type. |
-| Session | One sitting. A new one starts when a profile is opened, and after a break (file 02). |
+| Session | One sitting. A new one starts after a break, whether or not the program was closed in between (file 02). |
 | Met | A node the learner has been taught, or has proved without being taught. A fact about the node, not about any one skill (file 02). |
 | Proved | A node and skill whose current run of correct answers could not all be guesses: their combined guess chance is below one percent. |
 | Known | A node and skill proved by a run of correct answers that reached across two sessions. Earned once and kept. |
 | Firm | Proved, and confident right now. What the program consults before building on an item. Fades as memory and fluency fade. |
 | Unsettled | A met node with a practised skill that is not firm. |
 | Cold check | A question about a node the learner has not been taught, to find out whether they know it already. |
-| Loop | A short lesson: a few related items introduced, then about eight questions. |
+| Loop | A short lesson of about ten minutes: a few related items introduced, and each then asked about several times (file 07). |
 | Item | One word or one pattern taught in a loop, together with whatever it brings: the characters, parts and sounds it needs that the learner has not met. A word that can only be heard in a frame may also bring the frame's first syllable (file 05). |
 | Shape only | A character or part with no sound and no meaning to prompt it. Introduced inside the character that contains it and never asked on its own. |
 | One-off piece | A piece of a character that no other character of the tier shares and that is not a syllabus character itself. Not a node: it comes with its character, costs nothing and is tracked nowhere (file 01). |
@@ -253,6 +253,13 @@ A question allows up to three tries. Each try is its own attempt record, sharing
 - Only the first try decides whether the answer counted as known.
 - Later tries are immediate relearning. They are recorded and counted as corrections.
 - After the third wrong try the answer is shown; for writing, as an outline to trace.
+- Every question ends with the right answer shown and heard, whichever try it ended on
+  (file 07).
+- A cold check allows one try. A second would be a guess at something never taught. It is
+  also the one question whose answer may be held back: until the last check of the same
+  word has been answered, so that one check does not give away the next, and altogether
+  after "don't know", since no wrong idea was formed and the item is still to be taught
+  (file 07).
 
 ### 5.4 Guess chance: proved, known and firm
 
@@ -270,9 +277,14 @@ No standing counts days. What the program offers next depends on how strongly an
 fluently an item is recalled, so a learner who takes something in at once is not made to
 wait.
 
-Writing and speaking have a guess chance near zero. Recognition exercises must earn the same
-standing: a wide field of pictures, matching several items at once, or a repeat. No exercise
-in the program may leave a learner credited with knowledge on a one-in-four chance.
+Handwriting and building have a guess chance near zero. A spoken answer does not. It is
+judged on its tones (section 5.8), so a learner who says the wrong word with the right
+tones is judged right. Each syllable asked for is declared at one chance in four where it
+has a tone, and one in two where it is neutral, since a neutral syllable is judged only
+as short or long (file 07). Recognition exercises earn their standing by repetition on a field of pictures: three
+right answers where eight pictures are shown, and more on a smaller field. Matching is not
+used as evidence, because its last pair is forced. No exercise in the program may leave a
+learner credited with knowledge on a one-in-four chance.
 
 ### 5.5 Direct and indirect evidence
 
@@ -316,7 +328,7 @@ is submitted.
 | `active_ms` | Time from that first action to the last one: the last lift, the last part placed, the end of speech. For an answer given in several parts, such as a word written one character at a time, the sum of each part's active time. |
 | `total_ms` | Time from the start of the prompt to submission. |
 | `pauses` | Count and total length of gaps longer than the exercise's pause threshold. |
-| `changes` | Changes of mind before submitting: a selection replaced by another. Handwriting and building do not produce it; there a change of mind is an undo. |
+| `changes` | Changes of mind before submitting: a choice lit by a touch and then withdrawn (file 07). Handwriting and building do not produce it; there a change of mind is an undo. |
 | `undos` | Strokes or parts removed. |
 | `restarts` | Times the whole answer was cleared and begun again. |
 | `replays` | Times the prompt audio or animation was played again. Each replay counts once, whichever recording it played (file 05). |
@@ -391,20 +403,20 @@ One row per try, written once and never changed.
 | `try` | integer | 1, 2 or 3. |
 | `session_id` | text | The study session it belongs to. |
 | `loop_id` | text or null | The loop it belongs to, if any. |
-| `context` | text | `loop`, `review`, `cold`, `diagnosis`, `free` (the learner opened the item themselves), or `practice` (a guided, traced or repeated step: recorded, never evidence). |
+| `context` | text | `loop`, `review`, `cold`, `diagnosis`, `free` (the learner opened the item themselves), or `practice` (a guided, traced or repeated step, a guess made before an item is taught, or a speaking step made without the microphone: recorded, never evidence). |
 | `started_at` | integer | When the prompt was shown. UTC milliseconds since 1970. |
 | `answered_at` | integer | When the answer was submitted. |
 | `node_id` | text | The node being tested. For a `practice` step on a whole phrase, which is not a node, its pattern. |
 | `skill` | text | One of the skills of section 4. |
 | `exercise` | text | Exercise type, from the catalogue in file 07. |
 | `guess_chance` | real | The exercise's guess chance as presented (it depends on the number of choices shown). |
-| `prompt` | JSON | Exactly what was shown or played: images, choices offered, phrase ID, and every clip played, in order, each by its asset ID, its voice and its pace, with the time it started. The voice and the pace are written out because a later build may no longer hold the clip (file 05). For a spoken answer whose question played no clip, also the clip the answer is to be compared with, as `reference` (file 06). When the node is a character standing for a one-character word, the word that was asked for. |
+| `prompt` | JSON | Exactly what was shown or played, in the fields file 07 fixes: images, choices offered, phrase ID, and every clip played, in order, each by its asset ID, its voice and its pace, with the time it started. The voice and the pace are written out because a later build may no longer hold the clip (file 05). For a spoken answer, also what it is to be judged against: the clip it is compared with, as `reference`, and the syllables and which of them were asked, as `expected` (files 06 and 07). When the node is a character standing for a one-character word, the word that was asked for. |
 | `response` | JSON or null | The answer when it is not a capture: option chosen, parts placed, or "don't know". |
 | `capture_kind` | text or null | `strokes`, `audio`, or null. |
 | `capture_path` | text or null | Path of the capture file, relative to the captures folder. |
 | `signals` | JSON | The passive signals of section 5.6. |
-| `score` | real or null | Null when no scorer could run, or when the speech scorer could not tell (section 5.8). |
-| `correct` | integer or null | 1 or 0 against the exercise's pass mark. Null when unscored. |
+| `score` | real or null | Null when no scorer could run, when the speech scorer could not tell (section 5.8), or when the answer was "don't know". |
+| `correct` | integer or null | 1 or 0 against the exercise's pass mark. 0 for "don't know". Null when unscored. |
 | `scorer` | text or null | Name of the scorer. |
 | `scorer_version` | text or null | Its version. |
 | `detail` | JSON or null | The scorer's full output. |
@@ -606,6 +618,9 @@ Ownership:
   about profiles: the calibration values it needs arrive inside each request.
 - The lesson engine (file 07) runs exercises and records attempts. The learner model (file
   02) interprets them. No other module decides what an answer means.
+- The web view holds no state that a lesson depends on. What a loop does next is worked
+  out in the Rust core from the record, so the web view can be reloaded under a lesson
+  (file 07).
 
 Errors crossing any boundary have the shape `{ code, message, detail }`, where `code` is a
 stable string of the form `module.reason`.
@@ -635,8 +650,8 @@ These bind every screen (files 07 and 08).
 
 - **Immersion over coursework.** Controls are symbols wherever a symbol will do. Once the
   learner knows the Mandarin for a control (不, 再, 好), the control may show the Mandarin
-  instead. English appears only in settings, error messages and the glosses of technical
-  terms.
+  instead. English appears only in settings, where the credits are, in error messages and
+  in the glosses of technical terms.
 - **No English for everyday vocabulary.** Meaning is carried by pictures, sound and
   structure. Memory aids are pictures and structure only. Where a part carries no real
   meaning the program says so with a "shape only" mark; it does not invent a story. The
@@ -651,7 +666,14 @@ These bind every screen (files 07 and 08).
 - **Confidence is a colour.** One continuous scale from red to green that also runs from dark
   to light, so it stays readable with red-green colour-vision deficiency. After an answer
   the item's colour visibly moves from where it was to where it is. A four-step adjective
-  scale per skill may appear in an item's detail view, never during a lesson.
+  scale per skill may appear in an item's detail view, never during a lesson. The scale's
+  colours appear nowhere else: a wrong answer is not marked in red (file 07).
+- **Shown, not told.** A lesson carries no written instruction. Each kind of exercise is
+  shown once by example, and the example can be played again (file 07).
+- **The only sounds are Mandarin.** There are no sound effects. Nothing sounds but
+  reference clips and the learner's own recording.
+- **No pointer in a lesson.** A choice is made by touching the trackpad where the thing
+  is, and the keyboard does the rest. A mouse is the fallback.
 - **Nothing is mandatory or locked.** The program proposes; the learner chooses. Any item may
   be attempted at any time.
 - **Nothing unannounced.** A lesson the program composes never contains a character, word,
@@ -794,3 +816,16 @@ right, and `write` on each of their parts.
   development side; a retake sets an answer's timing aside; a character or part is read
   through its hint only when the hint has a picture; `practice` covers repeated speech as
   well, and on a whole phrase names its pattern as `node_id`.
+- After file 07, and two independent reads of it: a loop is about ten minutes, not about
+  eight questions; every question ends with the right answer shown, and a cold check has
+  one try and may hold its answer back; a spoken answer's guess chance is one in four for
+  a syllable with a tone and one in two for a neutral one, where it had been called near
+  zero, and recognition is proved by repeated answers on a field of pictures, with
+  matching dropped; "don't know" has `correct` 0 and no score; a session continues when
+  the program is opened again after a short break;
+  `changes` is a choice lit and withdrawn; `practice` also covers a guess before teaching
+  and a speaking step without the microphone; the prompt's fields are fixed by file 07;
+  the prompt of a spoken answer holds what it is judged against, whether or not a clip
+  was played; the web view holds no state a lesson depends on; three interface principles
+  added:
+  shown and not told, the only sounds are Mandarin, and no pointer in a lesson.
