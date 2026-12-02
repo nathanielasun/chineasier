@@ -67,7 +67,7 @@ A built character is not a capture. It is the attempt's `response`:
 | `arrangement` | The arrangement as finally chosen, written as a structure with slot paths when it is nested. |
 | `slots` | What was placed in each slot at the end. |
 | `steps` | Every choice and removal in order, with its time since the first touch. This is where undone pieces and restarts are counted from. |
-| `palette` | The eight tiles offered, in the order shown. |
+| `palette` | The eight tiles offered, in the order shown: the order of the ring's places in file 07, clockwise from the top left. |
 | `arrangements_shown` | How many arrangement diagrams were on offer, for the guess chance. |
 
 A one-off piece has no node. It is named `piece:` followed by its character and its path, as
@@ -98,7 +98,8 @@ Readings are already in the content (file 01). This module adds no table of its 
 
 ### 2.4 Settings
 
-Named values in one table (section 4.14).
+Named values in one table (section 4.14). Whether the pinyin tool is on is the
+preference `pinyin.use`, `off` by default, kept through file 02's preference commands.
 
 ## 3. Interfaces
 
@@ -110,8 +111,11 @@ Named values in one table (section 4.14).
 | `build_score(response, char)` | Score, correctness and detail for a built answer. A pure function. |
 | `build_reveal(char)` | The character's true arrangement, slots and pieces, for showing after an answer and for introducing a character. |
 
-Touches come through file 03's `pad_enter`, `pad_stream` and `pad_leave`. The pad's capture
-layer is the same; only what the interface does with a touch differs.
+Touches come through file 03's capture layer, which file 07 holds for the whole of a
+lesson with `pad_enter` and `pad_leave`, on the channel of `pad_stream`. The layer is the
+same as for writing; only what the interface does with a touch differs. The core reads
+each touch itself, as file 03 delivers it, and keeps the answer's `steps` (file 07 section
+4.3). Building has no keyboard fallback: without the trackpad it is done with the mouse.
 
 ### 3.2 Spelling
 
@@ -122,6 +126,7 @@ layer is the same; only what the interface does with a touch differs.
 | `spell_score(response, sound)` | Score, correctness and detail for a typed syllable. A pure function. |
 | `spell_candidates(letters, tones)` | The words that match what has been typed, for the candidate bar. Only words whose spelling has been shown. |
 | `spell_next(n)` | The next words whose spelling is ready to be shown, in teaching order (section 4.10). |
+| `spell_askable()` | The sounds that now meet the three conditions of 4.11 and have never been asked. A spelling lesson of file 07 asks each of them once. |
 
 ### 3.3 What this module calls
 
@@ -166,11 +171,14 @@ the same place:
 - A diagram the built content never uses is left blank. Tier 1 uses ten of the eleven.
 - The set does not change with the question, so it gives nothing away, and the hand learns
   where each diagram is.
-- The grid has the trackpad's proportions: two rows of six.
+- The diagrams stand in two rows of six, along the top and the bottom edge of file 07's
+  stage, which has the trackpad's proportions. The picture that prompts the answer stands
+  between the rows.
 
 **Nested characters.** Seventeen tier-1 characters have a slot that is itself divided, as 得
 is one piece beside two stacked. The learner chooses the outer arrangement, and at the slot
-that is divided presses Space, which brings the chooser back for that slot alone.
+that is divided presses the divide key, `D` or `K`, which brings the chooser back for that
+slot alone.
 
 **Equivalent arrangements.** A stack inside a stack is the same as one taller stack, and
 likewise side by side. Arrangements are compared after flattening, so either way of
@@ -189,8 +197,10 @@ describing a three-stack is right.
 
 ### 4.4 The palette
 
-Eight tiles in two rows of four. Each tile is drawn from strokes: a tracked part from its own
-reference strokes, a one-off piece from the strokes it has inside its character.
+Eight tiles, set on the ring of file 07's stage: the four corners and the four edges of
+the trackpad, with the character taking shape at the centre. Each tile is drawn from
+strokes: a tracked part from its own reference strokes, a one-off piece from the strokes
+it has inside its character.
 
 The right pieces go in first. The remaining tiles are wrong ones, taken in this order of
 preference until there are eight:
@@ -219,8 +229,8 @@ Rules:
 ### 4.5 Choosing with the trackpad
 
 The trackpad is read exactly as for handwriting (file 03): the cursor is parked, frozen and
-hidden, and positions are absolute. The grid on screen has the trackpad's proportions, so a
-spot on the trackpad is the same spot on the grid.
+hidden, and positions are absolute. The stage on screen has the trackpad's proportions, so
+a spot on the trackpad is the same spot on the stage.
 
 1. Touch anywhere. The tile under the finger lights up.
 2. Slide. The light follows the finger.
@@ -233,18 +243,23 @@ Keys, matching the pad's wherever the action is the same:
 | Action | Left side | Right side |
 |---|---|---|
 | Done | Left Shift, tapped alone | Right Shift, tapped alone |
-| Remove the last piece placed | `Z` | Delete |
+| Remove the last thing done: a piece placed, or a slot's division | `Z` | Delete |
 | Clear and start again from the arrangement | Shift + `Z` | Shift + Delete |
-| Divide the current slot | Space | Space |
+| Divide the current slot | `D` | `K` |
 | "Don't know" | `Q` | `/` |
 | Show or hide the key card | `` ` `` | `` ` `` |
 | Leave | Escape | Escape |
 
+Space plays the prompt's clip again, as everywhere in a lesson (file 07). Dividing a slot
+was first given to Space and moved to `D` and `K` when file 07 set out the keys as a
+whole.
+
 A filled character is not submitted until the learner marks it done. They may look at it
 and change a piece first.
 
-**A word** is built as one question for each of its characters, in order. The characters
-already built stay in view above the pad.
+**A word** is built as one question for each of its characters, in order. The word stays
+in view at the centre of the ring, under the picture: characters already built in black,
+the one being built as its slots, and the rest as empty boxes (file 07).
 
 **With a mouse.** Clicking a diagram or a tile chooses it. Everything else is the same.
 
@@ -369,7 +384,10 @@ evidence for `write` or `assemble`, and gives no credit to reading.
 
 **Through words already known by ear.** A spelling lesson takes a word that has just become
 eligible, plays it, and lets its spelling appear syllable by syllable under the pitch shape
-the learner already knows. The tone marks are those shapes drawn small.
+the learner already knows. The marks of the first, second and fourth tones are those
+shapes drawn small. The third tone's mark shows the full dip and rise, which its pitch
+shape draws only faintly now that a low tone is enough (files 06 and 07), and the neutral
+tone has a shape and no mark. Each mark is shown beside its shape.
 
 **A few new things at a time.** The things to learn are spellings as pinyin writes them:
 the letters a syllable begins with, `y` and `w` included; the letters of its rest, so `iu`
@@ -412,8 +430,8 @@ alternative held in reserve.
 
 **The written tone is the dictionary's.** 你好 is said with a second tone and a third, and
 written with two third tones. The first time a word like that is spelled, a short lesson
-shows the tones as said beside the tones as written, on that word and a few others, and the
-rule in one line. Typing uses the written tone throughout.
+shows the tones as said beside the tones as written, on that word and a few others. The
+rule is shown by those examples and is not stated: file 07 writes no instruction. Typing uses the written tone throughout.
 
 ### 4.11 The `spell` skill
 
@@ -471,7 +489,7 @@ elsewhere.
 | Arrow keys | Move the highlight. `[` and `]` turn the page. |
 | Tab | Cycles the tone of the current syllable through the pitch shapes, narrowing the candidates. The cycle has five places: no mark, where it starts, and the four shapes. Shift with Tab goes back. Option with Tab goes forward exactly as Tab does, which is the key macOS uses for this. |
 | Delete | Removes the last letter. |
-| Escape | Clears what has been typed. |
+| Escape | Clears what has been typed. With nothing typed it pauses, as everywhere in a lesson (file 07). |
 
 - No mark means different things in the two places it can be typed. In the bar it leaves
   the tone open: words in every tone are offered, those said in the neutral tone among
@@ -495,7 +513,9 @@ elsewhere.
 
 - **Letters are letters.** In a typing context `Z` and `Q` type themselves. Removing is
   Delete, "don't know" is `/`, and the key card is still `` ` ``. Confirming a typed
-  syllable is Return or Space, as in an input method; Shift is not "done" here.
+  syllable is Return or Space, as in an input method; Shift is not "done" here. Since
+  Space confirms, "hear it again" is `;` here, and marking a clip as seeming wrong is
+  `\`, since `F` and `J` are letters (file 07).
 - **The system's own input method must stay out.** If the learner's active input source is
   itself a Chinese or Japanese input method, it would normally intercept the keys. WebKit's
   source shows it does not when the focused element is not editable. The typing field is
@@ -528,9 +548,10 @@ elsewhere.
   `build_reveal` gives side by side, 女 then 子.
 - **好 is asked.** The picture for "good" appears. `build_begin` returns eight tiles: 女 and
   子; then 了, which the learner once took for 子; and five more chosen by the rules of 4.4.
-  The learner taps Shift, touches the top-left of the trackpad, sees the
-  side-by-side diagram light, and lifts. Two slot outlines appear. They touch, slide to 女,
-  lift; touch, slide to 子, lift; tap Shift.
+  The pad has been held since the loop began (file 07). The learner touches the top-left
+  of the trackpad, sees the side-by-side diagram light, and lifts. Two slot outlines
+  appear at the centre, with the tiles round them. They touch, slide to 女, lift; touch,
+  slide to 子, lift; tap Shift.
 - **Scored.** Three decisions, all right. One correct build proves `char:好`, `assemble`.
   Nothing changes for `write`.
 - **Had they chosen 了.** The second slot is `wrong_part`. The score is two thirds, the
@@ -580,7 +601,7 @@ elsewhere.
 
 | Assumption | Test that settles it | If it fails |
 |---|---|---|
-| Touch, slide and lift on a grid is quick and accurate with an unseen finger | Hands-on test 1, extended to a tile grid | Larger tiles, or keys for tiles |
+| Touch, slide and lift on the ring is quick and accurate with an unseen finger | Hands-on test 1, extended to the ring of file 07's stage | Larger tiles, or keys for tiles |
 | Building helps the learner later, beyond the building skill itself | Compare recall of characters practised with and without building, on real use | Use it for introduction only |
 | Generic slot outlines do not confuse | Real use | Show true proportions from the start |
 | Wrong tiles drawn from mix-ups and lookalikes are harder than random ones without being unfair | Error rates by kind of wrong tile | Rebalance the order of preference |
@@ -593,19 +614,25 @@ elsewhere.
 
 ## 8. Build steps and acceptance checks
 
+`build_reveal` is built at step 3 of the overview's build order, ahead of the rest of
+this module, because file 07 uses it when it introduces a character. It only reads file
+01's data.
+
 1. **Arrangements.** The chooser shows the same diagrams in the same places for every
    question. An arrangement unused by the content is blank. A three-stack described either
    way scores as right.
 2. **Palette.** Every tile is a met piece. The right pieces are always present. A palette
    for 好 after a recorded mix-up of 了 for 子 contains 了. The same question ID gives the
    same palette and order on every try. Where both forms of a part are met, the other form
-   appears.
+   appears. The answer's `palette` lists the tiles in the order of the ring's places,
+   clockwise from the top left.
 3. **Choosing.** A touch lights a tile, sliding moves the light, lifting chooses. A second
    finger chooses nothing. The cursor is hidden throughout and returns on Escape. A
    character built by touch carries the `device` signal `trackpad`, one built by clicking
    `mouse`, and a typed spelling `keys`.
 4. **Slots.** They fill in writing order. A nested character is completed by dividing a
-   slot. A built character is not submitted until marked done.
+   slot, with `D` or `K`, and the remove key takes that division back. A built character
+   is not submitted until marked done.
 5. **Scoring.** The right answer scores 1. A wrong piece, a wrong form, swapped pieces and a
    wrong arrangement each give their own error. 水 for 氵 is `form`, not `part`. With a
    wrong arrangement the pieces are still compared.
@@ -637,7 +664,10 @@ elsewhere.
 12. **Keys.** With a Chinese input source active, either the letters arrive as typed or the
     field stops with its notice. It never guesses letters from key positions. On a
     Dvorak layout the key that types `/` gives "don't know" and the letter `z` types
-    itself. Tab does not move focus. No alert sounds.
+    itself. Tab does not move focus. No alert sounds. In a typing context `;` plays the
+    clip again, `\` opens the marking card, and Escape clears what was typed and pauses
+    only when nothing is typed. `spell_askable` returns a sound once it meets the three
+    conditions of 4.11, and no longer once it has been asked.
 
 ## 9. Carried forward
 
@@ -650,9 +680,14 @@ elsewhere.
   that a spelling was shown; follow-ups for building errors.
 - **File 03**: the key card moves to the `` ` `` key, because Tab is the tone key when
   typing.
-- **File 07**: when building is used in an introduction and as a question; the prompt that
-  tells apart two characters with the same sound; how a spelling lesson, a contrast and the
-  written-tone lesson look; the look of the palette, the diagrams and the candidate bar.
+- **File 07**, now written, settles: when building is used in an introduction and as a
+  question; the prompt that tells apart two characters with the same sound, which is the
+  picture; how a spelling lesson, a contrast and the written-tone lesson look; and the
+  look of the palette, the diagrams and the candidate bar. It puts the palette on the
+  ring of its stage, the diagrams in two rows with the prompt between them, and the word
+  being built at the centre, and it moves dividing a slot from Space to `D` and `K`. A
+  spelling lesson is a run of its own, offered from the opening screen while the tool is
+  on.
 - **File 08**: search and destinations through the candidate bar; where the pinyin tool is
   turned on.
 - **File 09**: whether a technical field proposes the pinyin tool, and how English lookup
@@ -700,3 +735,22 @@ elsewhere.
   - `meanings` added to the graph calls, for telling a grammar word.
   - The device a character was built with is the attempt's `device` signal. It is listed
     among the signals and checked; a typed spelling carries `keys`.
+- After file 07:
+  - The palette's eight tiles stand on the ring of file 07's stage, round the character
+    as it takes shape, where they had been two rows of four. The arrangement diagrams
+    keep their two rows of six, now along the top and bottom edges with the prompt
+    between them.
+  - Dividing a slot is `D` or `K`. Space is "hear it again" everywhere in a lesson, and
+    `;` where Space confirms what was typed.
+  - The word being built stands at the centre of the ring, not above the pad.
+  - The worked example no longer has the learner tap Shift to begin: in a lesson the pad
+    is already held.
+  - After two independent reads of file 07's first draft: the remove key also takes back
+    a slot's division; the palette's order is the ring's; Escape clears what was typed
+    and pauses only when nothing is; the preference `pinyin.use` is named; the lesson on
+    written tones states no rule; the tone marks are no longer said to be the pitch
+    shapes drawn small, which the third tone's is not.
+  - After a confirming read of file 07: `spell_askable`, since file 07 asks the sounds
+    that newly qualify and no command named them; the core reads a build's touches
+    itself, where this file still had the web view sending them; building has no digit
+    keys.
