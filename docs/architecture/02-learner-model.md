@@ -70,13 +70,18 @@ table takes the next number from one counter, `seq`, so the whole record has a s
 
 | Table | Holds |
 |---|---|
-| `session` | `session_id`, `started_at`, `content_version`, `app_version`. Written when the session starts. |
-| `loop` | `loop_id`, `session_id`, `kind` (`block` or `phrase`), `started_at`, `asked_by` (`program` or `learner`), the items and what each brought, the allowances in force and the cost charged. Written when the loop starts. |
+| `session` | `session_id`, `started_at`, `content_version`, `app_version`. Written when the session starts. `learner_record_attempt` stamps each attempt with the session it falls in. |
+| `loop` | `loop_id`, `session_id`, `kind` (`block` or `phrase`), `started_at`, `asked_by` (`program` or `learner`), the whole of what `learner_request_loop` returned (its items in order, what each brought, which sides to teach and which to check, the nodes marked `keep`, the phrases of a phrase loop, the words to present again, and the carried items with their skills still unasked), the allowances in force and the cost charged. Written when the loop starts, so that the loop can be read back at any time (`learner_loop`). |
 | `attempt`, `attempt_part`, `rescore`, `rescore_part`, `calibration` | As defined in file 00 section 6. |
 | `event` | `event_id`, `at`, `kind`, `node_id`, `data`. The learner's choices and the program's teaching acts (below). |
 | `params` | `params_id`, `family`, `engine`, `values`, `fitted_at`, `basis`. Every set of memory-engine parameters ever fitted. |
 
-A new session starts when a profile is opened, and after `session_gap` without an answer.
+A new session starts with a profile's first row, and with the first row written more than
+`session_gap` after the one before it. Closing the program and opening it again inside that
+time continues the session. A row written by a loop that is still open stays in that
+loop's session, however late it comes. A new one also starts when the content version or
+the app's version has changed. So a loop, which file 07 resumes only within `session_gap`, never runs
+across two sessions.
 
 `user.db` holds nothing that identifies the profile and nothing that is edited in place. The
 profile's ID and creation date live in `profile.json` (file 00 section 8.1), so duplicating
@@ -87,14 +92,15 @@ Event kinds:
 
 | Kind | Meaning |
 |---|---|
-| `introduced` | A node was taught in a loop. This is exposure, not an answer. For a character or part, `data` says whether its stroke order was traced (4.5). |
-| `loop_ended` | A loop finished, or was left unfinished. |
+| `introduced` | A node was taught in a loop. This is exposure, not an answer. `data` names the loop, and for a character or part says whether its stroke order was traced (4.5). |
+| `recap` | A loop that was left, or that carries items, began by asking them again (file 07). `data` names the loop and the items to be asked. |
+| `loop_ended` | A loop finished, or was left unfinished. `data` names the loop, says which of the two (`completed`), and lists the items it held and did not introduce (`left_out`). |
 | `destination_set`, `destination_cleared` | The learner chose or dropped a destination. |
 | `restart` | The learner asked to start over on a set of nodes and skills (section 4.16). |
 | `restart_cancelled` | The learner took a named restart back. |
 | `params_adopted` | A fitted parameter set came into force. |
 | `preference_changed` | A setting changed. |
-| `flagged` | The learner marked a picture or clip as seeming wrong (section 4.13). |
+| `flagged` | The learner marked a picture, a clip, an earlier form or a character's strokes as seeming wrong (section 4.13). |
 | `spelled` | A word's pinyin spelling was shown for the first time (file 04). |
 
 ### 2.2 Derived state
@@ -131,23 +137,28 @@ A **scope** is a tier (`tier:1`) or a domain.
 | Command | Returns |
 |---|---|
 | `learner_propose()` | What could come next: a loop and a review batch, one of them marked as suggested, each with a reason code. On a new profile the suggestion is the opening checks. The loop is absent only when nothing is left to teach, with the reason `all_met`. |
-| `learner_request_loop(kind?)` | A loop: its items in teaching order, what each brings, which of those to teach and which to check first, which needed nodes are met only by being shown (`keep`), each with the skill it was shown through, so that only what the learner has not proved of it is taught, any words a phrase loop presents again as refreshers, and the cost charged. If the kind asked for cannot be built, the other kind with a reason. Empty, with `all_met`, only when nothing is left to teach. |
-| `learner_review_next(n)` | The next `n` things to practise as (node, skill, purpose), and whether the stream has passed from due items into extra practice. Empty only when nothing has been met. |
+| `learner_request_loop(kind?, asked_by?)` | A loop: its items in teaching order, what each brings, which of those to teach and which to check first, which needed nodes are met only by being shown (`keep`), each with the skill it was shown through, so that only what the learner has not proved of it is taught, for a phrase loop its phrases in order and any words it presents again as refreshers, any items carried from a loop that was left unfinished, each with what it brought and its skills still unasked (4.10), and the cost charged. `asked_by` says whether the learner took the program's suggestion or chose the loop against it; it is stored in the loop's row. If the kind asked for cannot be built, the other kind with a reason. Empty, with `all_met`, only when nothing is left to teach. |
+| `learner_review_next(n)` | The next `n` things to practise, and whether the stream has passed from what is owed into extra practice. Each has a node, a skill and a purpose: `due`, `unasked`, `mixup`, `speed`, `ahead` or `edge`. A mix-up comes with its partner. A question that has to be put through something else comes with it: the character or word that contains a node never asked alone, or the phrase for a pattern's skill and for a grammar word's gap (4.12). While a search of 4.11 has a check left, that check is among them, and on a new profile it is all there is. Empty only when nothing has been met and no search has a check left. |
 | `learner_cold_check(node, skill?)` | A cold check for any node the learner opens. For a node that is never asked on its own, a check of the commonest ready character or word that contains it. |
-| `learner_record_attempt(attempt, parts)` | Stores the attempt and its parts, updates state, and returns the item's confidence before and after, plus a follow-up if one is warranted. |
+| `learner_record_attempt(attempt, parts)` | Stores the attempt and its parts, stamping it with the session and the content version, and updates state. Returns the confidence of the attempt's node and skill before and after, whether that skill is now proved, and a follow-up if one is warranted. |
 | `learner_record_rescore(attempt_id, result, parts)` | Appends a rescore and its parts for an attempt already stored: one stored unscored and scored later, or one scored again by a newer scorer. Starts the rebuild of 4.15. |
-| `learner_mark_introduced(loop, nodes)` | Records that the loop has taught these nodes, brought concepts included, and for each character or part whether its stroke order was traced. |
-| `learner_end_loop(loop, completed)` | Records the end of a loop. |
-| `learner_confusables(node, skill, n)` | Items the learner has mixed up with this one, then the graph's lookalikes and close sounds, for use as contrasts and wrong-answer choices. |
+| `learner_mark_introduced(loop, nodes)` | Records that the loop has taught these nodes, brought concepts included, and for each character or part whether its stroke order was traced. A node the loop presents again, as a refresher or after a missed recap (file 07), is named again (4.2). |
+| `learner_end_loop(loop, completed, left_out)` | Records the end of a loop: whether it ran to its end, and the items it held and did not introduce, which are candidates again. |
+| `learner_mark_recap(loop, items)` | Records that the loop is about to ask these items again before it goes on: a `recap` event. |
+| `learner_loop(loop?)` | A loop as recorded: everything `learner_request_loop` returned when it began; then its `introduced` and `recap` events and its attempts, in the order they were written; and whether it has ended. With no ID, the newest loop that has not ended, if there is one. File 07 works out from it where a loop stands, so that nothing about a lesson in progress is saved apart from the record. |
+| `learner_set_askable(skills)` | The lesson engine says which skills it can ask at the moment: all of them, less the spoken ones while the microphone is not in use. Until it says otherwise the rest are left out of every proposal, review batch and carried item. Held for the run and not recorded: it changes what is offered, never what is known. |
+| `learner_defer(node, skill)` | The lesson engine says that it cannot ask this skill of this node now: no field can be made, or a picture or clip is missing (file 07). The pair is left out of every proposal and review batch for the rest of the session. Held for the run and not recorded, like `learner_set_askable`, which rules out a whole skill. |
+| `learner_exercises_seen()` | The exercise types that appear in the attempt record, so that file 07 can tell the first use of each. |
+| `learner_confusables(node, skill, n)` | Items the learner has mixed up with this one, then the graph's lookalikes and close sounds, and then, where more are asked for, other met items of the same kind that are not firm for the skill. For use as contrasts and wrong-answer choices. Every item returned is met. |
 | `learner_set_destination(node)` | The route to it and what is missing on it. |
 | `learner_clear_destination(node)` / `learner_destinations()` | Drops one destination; lists those active. |
 | `learner_restart(nodes, skills)` / `learner_cancel_restart(event)` | Starts over on part of the graph; takes a restart back. |
-| `learner_flag(node, asset)` | Records that a picture or clip seemed wrong. Changes nothing else. |
+| `learner_flag(node, asset)` | Records that a picture, a clip or an earlier form seemed wrong, or, with no asset, a character's strokes. Changes nothing else. |
 | `learner_mark_spelled(words)` | Records that these words' spellings have been shown. |
 | `learner_calibration(id?)` / `learner_record_calibration(row)` | With no ID, the voice calibration in force, or, while none is, the newest provisional row. With an ID, that row, so that an old attempt can be scored on the scale it was made under. The second appends one. Rows are never changed (file 06). |
 | `learner_attempt(attempt_id)` | One attempt as stored: its record, its parts, and its newest rescore where it has one. |
 | `learner_unscored(capture_kind)` | The attempts with a capture of that kind that no scorer has yet seen, oldest first: its context is not `practice`, no scorer is named on the attempt or on any rescore of it, and its answer is not "don't know". File 06 asks for the spoken ones and scores them when its service returns. An answer a scorer saw and could not tell is not among them. |
-| `learner_confidence(node)` | Whether the node is met, and how: taught, or shown through which skill. Whether its stroke order has been introduced and whether its spelling has been shown. Per skill: status, memory, fluency, confidence, whether it is firm, and the adjective step. A value that rests on inference alone carries a mark (4.8). |
+| `learner_confidence(node)` | Whether the node is met, and how: taught, or shown through which skill. Whether its stroke order has been introduced and whether its spelling has been shown. Per skill: status, memory, fluency, confidence, whether it is proved, whether it is firm, and the adjective step. A value that rests on inference alone carries a mark (4.8). |
 | `learner_confidence_map(view, nodes)` | One value per node for a view: `reading`, `writing`, `oral` or `combined`, with the same mark on a node whose value rests on inference alone. |
 | `learner_rollup(target)` | The share met and the average confidence of what is met, for one target (4.8). |
 | `learner_frontier(max_cost)` | The unmet words and patterns closest to what the learner has met, each with its cost, for the map. |
@@ -180,7 +191,10 @@ Nothing else in this module scores an answer.
 file the pipeline's review pages read), `learner rescore` (run the current scorers over
 saved captures and saved responses, and append a rescore for each attempt whose result
 changes), `learner speech` (over the profile's spoken attempts, the share of each verdict
-and the share with a retake, which file 06 holds to a limit).
+and the share with a retake, which file 06 holds to a limit), `learner loops` (for each
+loop: how long it really took, worked out from the times of its own rows with any gap
+longer than `loop_idle` left out, how many questions it asked, whether it ran to its end,
+and what it left out; file 07 holds a loop to about ten minutes by these figures).
 
 ## 4. Internal design
 
@@ -254,7 +268,9 @@ Struggle is measured on correct answers only, from the passive signals:
 Limits and exceptions:
 
 - In the loop that introduces an item, a first try is graded at most `good`. An answer given
-  moments after seeing the item is partly echo.
+  moments after seeing the item is partly echo. A loop introduces an item when it has an
+  `introduced` event for it. That is the loop that first taught it, and also any later
+  loop that presented it again, as a refresher or after a missed recap (file 07).
 - Signals never turn a correct answer into `again`, and never rescue a wrong one.
 - An interrupted answer (file 00 section 5.6) keeps its correctness and loses its timing. If
   correct it is graded `good` and gives no fluency observation.
@@ -276,7 +292,8 @@ One memory state per node and skill, run by FSRS through the `fsrs` Rust crate.
 - **Due** is a test made at the present moment, not a stored date: a skill with direct
   history, on a node that is met, is due when its memory, adjusted by indirect evidence
   (4.7), is at or below `target_retention`. A node that has gone back to unmet is taught
-  again, not reviewed.
+  again, not reviewed. A skill that has never been asked is not due. Where it belongs to
+  a taught node it is **unasked**, and 4.12 says where it is asked.
 - **Version**: the 34-parameter form (FSRS-7), which is also the crate's default. The
   crate's source shows that the 21-parameter form rounds elapsed time to whole days, so a
   repeat after two minutes and one after eleven hours look the same to it. The 34-parameter
@@ -303,8 +320,18 @@ Three standings, all per node and skill. None of them counts days.
 `guess_chance`. A wrong first try resets it to 1.
 
 - **Proved**: `guess_left` is under `known_guess_limit`. The current run of correct answers
-  cannot have been guesses. One clean handwritten answer proves an item; recognition needs
-  two passes on a wide field, or one matching exercise with enough items to do the same.
+  cannot have been guesses. One clean handwritten answer proves an item. Recognition needs
+  three right answers on a field of eight pictures, and more on a smaller one. A spoken
+  answer is judged on its tones alone, and is declared at one chance in four for each
+  syllable with a tone and one in two for a neutral one. So a word of one syllable needs
+  four right answers, a word of two needs two, and 妈妈, whose second syllable is neutral,
+  needs three (file 07).
+- **A word's spoken skills lean on its heard ones.** A spoken answer in the right tone
+  does not show which word was said. So `speak` on a word counts as proved only while
+  `listen` on it is proved, and `read_aloud` only while `read` is. A grammar word, which
+  has neither, and a sound, which is repeated and not recalled, are proved by the guess
+  rule alone. Without this, a learner who said some other syllable in the right tone four
+  times over would be credited with the word.
 - **Known**: the item was proved by a run of correct answers that spanned at least two
   sessions. It has been recalled after a break, not only echoed. Known is earned once and
   kept: a later wrong answer lowers memory and ends the proof, and does not undo it. A
@@ -412,7 +439,9 @@ Every answer is timed in two parts, from the signals in file 00 section 5.6:
 
 - **Thinking time**: from the end of the prompt to the first stroke, sound or selection. An
   answer begun before the prompt has finished would make this negative, so it is never
-  taken as less than `think_floor`.
+  taken as less than `think_floor`. For an answer that is chosen or typed, the selection
+  is the moment the learner commits: the lift that chose, or confirming. A finger that
+  lands at once and then hovers has not answered at once (file 07).
 - **Working time**: from that first action to the last one.
 
 Thinking time is counted because a minute of hesitation before a single stroke is exactly
@@ -428,6 +457,7 @@ action. For spoken answers only thinking time counts; speaking slowly is not a f
 | `assemble` | Thinking time, plus working time per part placed |
 | `speak`, `read_aloud` | Thinking time: prompt to the start of speech |
 | `listen`, `read` | Thinking time: prompt to commitment |
+| `spell` | Thinking time: prompt to confirming (file 04) |
 
 A character written inside a word is timed by its own strokes: thinking time runs from the
 moment the previous character was marked done, working time from its first contact to its
@@ -546,6 +576,13 @@ has no confidence.
 **Per node and family** (the map's view modes): the average over the family's skills that
 are tracked for the node, counting a skill not yet practised as zero once the node is met.
 An unmet node is reported as not yet met.
+
+- **A learner who does not use the microphone.** While `speech.use` is off (file 06), a
+  skill that needs the microphone, `speak` or `read_aloud`, is left out of the average
+  unless it has been practised. Counted as zero, it would hold the oral and the reading
+  value of every word under one half for good, for a learner who has chosen not to
+  speak. When the microphone is turned on those skills count again, as unasked skills
+  still to be practised (4.12).
 
 - **A family that does not apply.** Many nodes track no skill in some family: a sound has
   none for reading or writing, and a pattern none for writing. Such a family has no value
@@ -677,12 +714,31 @@ met and still have something to teach:
   for the learner who can read a word and has never written it; or
 - the word was met only by being shown, and one of its three sides, by ear, by sight or
   in writing (4.11), has been neither taught nor proved. A word known by ear whose
-  characters happen to have been taught with other words has still never been read.
+  characters happen to have been taught with other words has still never been read; or
+- the word or pattern was taught in a loop that was left unfinished, a skill of it, or
+  of a node it brought, is unasked (4.12), and no loop since has run to its end with the
+  item among those it carried. Such an item is **carried**.
 
-A word of the last two kinds may cost nothing, since nothing in it is unfamiliar. Its item
-teaches the sides not yet proved and keeps the rest. It stops being a candidate when none
-of the three still holds, which one item may not achieve: a character named in a phrase
-loop has still not been traced.
+A word of the last three kinds may cost nothing, since nothing in it is unfamiliar. An
+item of the second or third kind teaches the sides not yet proved and keeps the rest. A
+word stops being a candidate when none of the four still holds, which one item may not
+achieve: a character named in a phrase loop has still not been traced.
+
+**Carried items come first.** They are not ranked. The next loop, of either kind, holds
+the carried items ahead of its own, oldest teaching first, each with what it brought when
+it was first taught, a pattern's phrases included, and with its skills still unasked. A
+loop holds no more than five items in all, so where more than five are carried the rest
+wait for the loop after. File 07 asks each of them before it introduces anything, and
+presents again what was missed.
+
+- **An item is carried once.** When a loop that carried it runs to its end, the item is
+  carried no longer, whatever that loop did or did not ask of it. If that loop is left
+  unfinished too, the loop after it carries the item.
+- This is how the teaching of an item is not left half done by a loop that was cut
+  short, even for a learner who never reviews.
+- **It is not a promise about every skill.** A skill that a finished loop could not ask,
+  because the microphone was off or no field of pictures could yet be made, is owed in
+  review (4.12) and nowhere else. A learner who never reviews keeps it unasked.
 
 A candidate must also fit the allowance.
 
@@ -706,7 +762,7 @@ Candidates are ranked by usefulness divided by one plus cost.
    put that word ahead of it, if the allowance lasts.
 3. Add further candidates that share a brought part or sound with what is already in the
    loop, best first, while the allowance lasts.
-4. Stop at five items.
+4. Stop at five items, counting any that are carried.
 
 Items are returned so that each comes after every item whose character it uses. Within an
 item, parts come before the characters built from them.
@@ -720,7 +776,7 @@ What each kind of node gets inside an item:
 | A one-off piece | Not brought as a node. It is shown as part of its character, in stroke order, and nothing more is made of it. |
 | A squeezed form whose full character is in the tier (亻) | Shown as a form of that character (人), which must be met first or come earlier in the same loop, and traced once in stroke order. Never asked on its own: it shares the full character's meaning, so no prompt could tell the two apart. What is known of it comes from the characters written with it (4.8). |
 | A sound | Heard and repeated. A neutral-tone sound is heard and repeated in a frame, or in the longer word that brought it, never alone (file 05). |
-| A grammar word | Its shape and sound, with a mark that its meaning comes with a pattern. Its `read_aloud` is practised and its character is traced. A one-syllable grammar word in the neutral tone cannot be read aloud alone, so its sound is repeated in a frame instead, as practice. Writing it from memory is asked only later, inside a phrase, because its sound alone does not say which character is meant (的, 得 and 地 sound the same). Without the microphone nothing about it is checked before its first phrase. It is met, and that is all its pattern asks of it. |
+| A grammar word | Its shape and sound, with a mark that its meaning comes with a pattern. Its `read_aloud` is practised and its character is traced. A one-syllable grammar word in the neutral tone cannot be read aloud alone, so its sound is repeated in a frame instead. That checks nothing about the word: it is practice, or, where the sound itself is new and a carrier is met, file 07's question about the sound. Writing it from memory is asked only later, inside a phrase, because its sound alone does not say which character is meant (的, 得 and 地 sound the same). Without the microphone nothing about it is checked before its first phrase. It is met, and that is all its pattern asks of it. |
 
 **Needed and already shown.** A node the item needs that is met only by being shown is
 marked `keep`, with the skill it was shown through. It is not brought and costs nothing.
@@ -757,7 +813,8 @@ marked `keep`, with the skill it was shown through. It is not brought and costs 
   A one-syllable grammar word in the neutral tone, such as 吗, 的 or 了, cannot even be
   that: it is never said alone, and written after a carrier it would often not be
   Mandarin. It is read aloud only inside a phrase. Until then it is only repeated by ear
-  in a frame, as practice that is recorded and never interpreted (file 06).
+  in a frame, which is recorded and never interpreted as an answer about the word (files
+  06 and 07).
   Writing it from memory can be asked only inside a phrase (file 00 section 4), so it
   cannot be required before one. Inside the loop the phrase is given with the grammar word
   left out, and the learner writes or builds it. That is the check of its form that needs
@@ -825,10 +882,14 @@ credit. They stay unmet. They are expected to be known, which has two effects:
 - When one comes up as a loop item, the side of it that the family covers is marked `check`
   instead of `teach`. The lesson opens with a cold check of that side and teaches it only
   if the check fails. The check runs until the side is proved under the guess rule or a
-  question is failed. For handwriting that is one answer. For a recognition side it is two
-  passes on a wide field, or one matching exercise with enough items to do the same,
-  because a single recognition pass proves nothing and would leave the side unmet and the
-  item coming back.
+  question is failed. For handwriting that is one answer. For a recognition side it is
+  three right answers on a field of eight pictures, because a single recognition pass
+  proves nothing and would leave the side unmet and the item coming back. File 07 asks
+  all of a loop's checks before the loop teaches anything, the questions of its items
+  taking turns, and confirms nothing about a word until the last check of it is answered.
+  The right answers are counted as the guess rule counts any others. That they are less
+  independent than the rule assumes, since a learner who chose by luck would choose the
+  same again, is recorded in file 07 section 7 with what would be done about it.
 
 One check covers one side of a word:
 
@@ -870,11 +931,13 @@ Cold checks obey the guess rule like everything else. One recognition pass prove
 
 `learner_propose` returns a loop and a review batch. It marks review as the suggestion when
 at least `due_suggest` items are due or unsettled pressure is high, and a loop otherwise.
-On a new profile it suggests the opening checks. The suggestion is only a default.
+Unasked skills do not count toward `due_suggest`. On a new profile it suggests the opening
+checks. The suggestion is only a default.
 
 The review stream, in order:
 
-1. **Due**: lowest adjusted memory first.
+1. **Owed**: due skills, lowest adjusted memory first, and among them the **unasked**
+   ones (below).
 2. **Mix-ups**: pairs from the `mixup` table, as direct contrasts. Where one of a pair is
    never asked on its own, as with 亻 taken for 人, the contrast is put through a character
    that contains it.
@@ -885,6 +948,39 @@ The review stream, in order:
    status is final, and nothing is owed on it.
 
 Due `spell` items join section 1 only while the pinyin tool is on.
+
+Each thing the stream returns carries its purpose: `due` or `unasked` from section 1,
+`mixup` from section 2 with the partner it was taken for, `speed` from section 3, `ahead`
+from section 4, and `edge` for a check of a search of 4.11. Where a question has to be put
+through a character, a word or a phrase, that comes with it too.
+
+**Unasked skills.** A skill is unasked when it is tracked for a taught node, a question
+can reach it, the lesson engine can ask it now (`learner_set_askable`), and it has no
+direct first try in force. A loop may end with such skills: it was left unfinished, a
+field of pictures could not yet be made (file 07), or the skill needs the microphone and
+that was off.
+
+- **A written skill is not unasked while a character it would have the learner write has
+  no stroke order on record** (4.5). Nothing may ask for a character before its stroke
+  order has been introduced, a cold check apart (file 00 section 5.7). The word is a
+  candidate instead (4.10), and a loop teaches its writing.
+
+- They are owed, and stand in section 1, oldest teaching first. They take one place in
+  three while anything is due and stand on their own after that. So a skill that becomes
+  askable across many nodes at once, as speaking does when the microphone is first turned
+  on, cannot crowd out what is fading.
+- A skill is unasked only once the loop that taught its node has ended. Inside that loop,
+  asking it is the loop's business.
+- `spell` is never unasked. Its first questions come from file 04's spelling lessons.
+- A grammar word's unasked skills are asked through the gap of a phrase, where a ready
+  phrase passes the conditions of 4.10. The stream returns that phrase with them. Where
+  none passes, they are left out, and nothing is owed on them. A due skill of a pattern
+  is returned with a phrase in the same way.
+
+**The edge search in the stream.** While a search of 4.11 has a check left, its next check
+is offered in section 4, ahead of the other cold checks. On a new profile, where nothing
+has been met, it is the whole stream. Each check depends on the answer before it, so file
+07 asks for one at a time.
 
 A neutral-tone sound is asked about only through one of its frames, and only once the
 learner has met that frame's carrier (file 05). Until then it is left out of every section,
@@ -919,11 +1015,22 @@ A specific wrong answer also adds to the `mixup` table, with two exceptions.
   one, and the `mixup` table never names one (file 04).
 - The answer is a spelling left with no tone mark for a sound that has a tone. What was
   typed spells a neutral-tone sound, but the tone may only have been forgotten, so file
-  04's scorer names no other sound and nothing is added. Follow-up attempts are ordinary attempts with the context
-`diagnosis`.
+  04's scorer names no other sound and nothing is added.
 
-**Flags.** Separately from any answer, the learner can mark a picture or clip as seeming
-wrong. `learner_flag` records a `flagged` event and changes nothing about their progress.
+**A follow-up is coaching.** Its attempt is stored with the context `diagnosis`. The
+answer has just been shown, so it is interpreted as a correction, like a second try: it
+gives no grade, no fluency and no proof, and adds no mix-up. Nothing follows a follow-up.
+The item's next evidence is the question file 07 asks again later, which is never in the
+turn straight after the miss.
+
+**Nothing follows a cold check.** An attempt with the context `cold`, or one a learner
+made of a node they opened that had not been taught, returns no follow-up and adds no
+mix-up. The other pictures in its field stand for nothing the learner knows (file 07), so
+there is nothing to set beside the answer.
+
+**Flags.** Separately from any answer, the learner can mark a picture, a clip, an earlier
+form or a character's strokes as seeming wrong (file 07).
+`learner_flag` records a `flagged` event and changes nothing about their progress.
 `learner flags` exports these so the pipeline can put those items back in front of a
 reviewer (file 01).
 
@@ -1017,6 +1124,7 @@ applies the current value of each to the whole record.
 | Setting | Start | Used in |
 |---|---|---|
 | `session_gap` | 30 minutes | 2.1 |
+| `loop_idle` | 5 minutes | 3.4 |
 | `target_retention` | 0.90 | 4.3 |
 | `refit_min_reviews`, `refit_days` | 1000, 30 | 4.3 |
 | `known_guess_limit` | 0.01 | 4.4 |
@@ -1027,7 +1135,7 @@ applies the current value of each to the whole record.
 | `mark_penalty` | 0.25 | 4.6 |
 | `fluency_smoothing` | 0.4 | 4.6 |
 | `fluent_percentile`, `fluent_window`, `fluent_min` | 20, 200, 30 | 4.6 |
-| `start_pace`, per skill | Set in file 07 from the first recorded traces | 4.6 |
+| `start_pace`, per skill | Set in file 07 section 4.4: guesses, to be replaced from the first recorded traces | 4.6 |
 | `fluency_base_days` | 30 | 4.6 |
 | `think_floor`, `pace_cap` | 150 ms, 4.0 | 4.6 |
 | `indirect_half_life` | 30 days | 4.7 |
@@ -1097,9 +1205,9 @@ hint "child".
   16 and 32, and fail rung 64. Checks between 32 and 64 bracket the edge. Words below it
   stay unmet and are queued for cold checks. Their `write` check fails at rung 1, so the
   writing edge is zero. When 你好 comes up as a loop item, its oral side is marked `check`
-  and its shapes `teach`: `listen` questions until the oral side is proved, here two on a
-  wide field of pictures. If both pass, the word and its sounds are met by being shown, and
-  the lesson teaches only the characters.
+  and its shapes `teach`: `listen` questions until the oral side is proved, here three on
+  a field of eight pictures. If all pass, the word and its sounds are met by being shown,
+  and the lesson teaches only the characters.
 
 ## 5. Technology choices
 
@@ -1134,6 +1242,8 @@ Exact function names in these crates are confirmed when the project is scaffolde
 | An unmet pattern still needs an unmet word, or every one of its phrases contains one | No phrase loop takes it yet. The words it is waiting for, those it uses and those of the phrase that lacks the fewest, are offered in a building-block loop, whatever their tier. |
 | The learner opens a node that is never asked on its own | The check is put through the commonest ready character or word that contains it. |
 | Everything ready has been met and nothing is left to teach | No loop is offered, with the reason `all_met`. Review and cold checks continue. |
+| A loop is left unfinished | Within `session_gap` file 07 resumes it. After that it is closed. Its items that were never introduced are candidates again. Its taught items with a skill still unasked are carried, once, by the next loop (4.10), and those skills are owed in review (4.12). |
+| A skill of a taught node cannot be asked at the moment, as a spoken one cannot with the microphone off | It is left out of every proposal while `learner_set_askable` says so, and is owed as unasked once it can be asked. |
 | A guest session ends abnormally | The guest folder is removed at the next start. |
 
 ## 7. Untested assumptions
@@ -1150,7 +1260,8 @@ Exact function names in these crates are confirmed when the project is scaffolde
 | One thousand reviews per family is enough to refit | The held-out comparison itself decides each time | The refit is simply not adopted |
 | A ladder ordered by commonness has a usable edge | Simulated learners with uneven prior knowledge | More checks, or ladders per domain |
 | Response time on a trackpad is steady enough to separate `easy` from `good` | Spread of the learner's own times on proved items | Widen the bands, or use marks only |
-| A wide picture field is practical on screen with clear pictures | File 07's design | Rely on matching exercises and repeats |
+| A field of eight pictures is practical on screen with clear pictures | File 07's design, then real use | A smaller field and more repeats |
+| With a spoken syllable declared at one chance in four, spoken skills still settle fast enough not to choke the flow of new material | Simulated learners with file 07's guess chances | File 07 asks spoken skills more often in a loop; or spoken skills are left out of the count of unsettled nodes |
 | The crate's built-in fitting works for the 34-parameter form on a single learner's history | Scaffold | Keep the default parameters |
 
 ## 8. Build steps and acceptance checks
@@ -1185,7 +1296,9 @@ Exact function names in these crates are confirmed when the project is scaffolde
    for 你 and 好. A character that appears only inside two-character words can become known
    for writing.
 6. **Proved, known, firm.** Two correct answers on a four-choice exercise prove nothing; two
-   on a twelve-picture field do. One clean handwritten answer proves an item and, if quick,
+   on a twelve-picture field do, and so do three on the field of eight that file 07 uses.
+   One right spoken answer of one syllable, declared at one chance in four, proves
+   nothing; four do. One clean handwritten answer proves an item and, if quick,
    makes it firm in the same session; it becomes known only when the run reaches a second
    session. A wrong answer on a known item leaves it known, not proved and not firm. A
    pattern answered through one phrase only never becomes known.
@@ -1262,6 +1375,23 @@ Exact function names in these crates are confirmed when the project is scaffolde
       one sound for the first frame's carrier. Taught after, it is not.
     - No question is put about a neutral-tone sound while the learner has met no carrier
       of its frames. Once one is met, the question plays that frame.
+    - A loop of three words is left after two are introduced and closed as unfinished.
+      The third word is a candidate again. The first two, each with a skill unasked,
+      stand first in the next loop as carried items and count toward its five. When
+      that loop runs to its end they are carried no longer, whatever it asked of them.
+      If it is left unfinished too, the loop after it carries them.
+    - With seven items carried, a loop holds five of them and the loop after it two.
+    - `learner_loop` returns everything `learner_request_loop` returned when the loop
+      began: the teach and check marks, the `keep` nodes, a phrase loop's phrases and
+      the carried items, with the nodes it has introduced and its attempts. For a loop
+      that has ended it says so. `learner_end_loop` stores `completed` and `left_out` in
+      the `loop_ended` event, and the items left out are candidates again.
+    - A profile closed and opened again within `session_gap` goes on in the same
+      session, so two right answers on either side of that are not a run across two
+      sessions. Opened after longer, a new session starts.
+    - A word presented again in a later loop and named again to
+      `learner_mark_introduced` has its next first try in that loop graded at most
+      `good`.
 13. **Cold checks.** A zero-knowledge learner reaches the first loop after three answers. A
     learner with strong oral knowledge has the oral edge bracketed within
     `edge_max_checks`, sees no word marked `inferred` because of its position, and is taught
@@ -1277,6 +1407,36 @@ Exact function names in these crates are confirmed when the project is scaffolde
     every tier-1 word met, an unmet pattern, and no firm words at all, a phrase loop is
     still returned, with refreshers. Several destinations can be set and cleared one at a
     time.
+    - On a new profile `learner_review_next(1)` returns the first opening check, and
+      after each answer the next, until every search has ended.
+    - A tracked skill of a taught node that was never asked is returned as unasked once
+      the loop that taught it has ended, in no more than one place in three while
+      anything is due. It does not count toward `due_suggest`. A grammar word's unasked
+      writing is returned only when a ready phrase can carry it, and that phrase comes
+      with it. The `write` of a word whose character has no stroke order on record is
+      not returned: the word is a candidate for a loop instead.
+    - Every item `learner_review_next` returns names one of the six purposes. A mix-up
+      comes with its partner.
+    - `learner_confidence` says whether each skill is proved, and
+      `learner_record_attempt` returns the confidence of the attempt's own node and
+      skill before and after. `learner_confusables` asked for eight returns only met
+      items, those not firm for the skill after the mix-ups and lookalikes.
+    - An attempt with the context `cold` that chose a wrong picture returns no follow-up
+      and adds no mix-up.
+    - With `speech.use` off, a word whose `listen` and `read` are firm and whose `speak`
+      and `read_aloud` were never practised shows oral and reading values above one
+      half. With it on, the same word shows them at half that.
+    - `learner loops` gives a loop's length with a pause of ten minutes left out.
+    - After `learner_defer` for a node and skill, no proposal or batch names that pair
+      until the next session.
+    - A learner whose `listen` on a word is not proved gives four right spoken answers
+      for it: `speak` is not proved. Once `listen` is proved, it is.
+    - A follow-up answered right leaves `guess_left` and the memory state as they were.
+    - After `learner_set_askable` leaves out `speak` and `read_aloud`, no proposal, review
+      batch or carried item names either, and a word whose only unasked skills are those
+      is not carried.
+    - `learner_exercises_seen` lists exactly the exercise types in the attempt record.
+    - `learner_flag` with no asset records a mark on a character's strokes.
 15. **Refit.** A parameter set that predicts the newest fifth worse is not adopted. Adoption
     triggers a replay that applies the new set to the whole history.
 
@@ -1296,7 +1456,7 @@ Exact function names in these crates are confirmed when the project is scaffolde
   the syllables of a spoken word and needs none for a spoken phrase: a phrase is never the
   subject of a spoken question. It is spoken as practice, or to ask about one word in it,
   which is the case that row covers.
-- **File 07**:
+- **File 07**, now written, settles what this file left to it:
   - the exercise catalogue with pass mark, guess chance, signals and unit of work for each
     type, and the `start_pace` values;
   - how stroke order is introduced with each new character and part, and how an order error
@@ -1311,13 +1471,18 @@ Exact function names in these crates are confirmed when the project is scaffolde
   - how a node marked `keep` appears inside its item: named, with its stroke order still
     traced where the learner has never written it; and how a refresher is presented;
   - how an item opens with a cold check of a side marked `check`;
-  - what becomes of the questions of a loop that was left unfinished, so that a skill of a
-    taught node is not left unasked: this file queues only skills that have been asked at
-    least once;
-  - wide picture fields and matching exercises; the opening checks; symbols and Mandarin
+  - fields of pictures, with matching dropped; the opening checks; symbols and Mandarin
     labels for controls; follow-ups, picture strips and contrasts;
-  - the control for marking a picture or clip as seeming wrong.
-- **File 08**: the three family views and the combined one; a distinct look for `inferred`
+  - the control for marking a picture or clip as seeming wrong, which now also takes an
+    earlier form and a character's strokes.
+- **For a loop left unfinished**, file 07 relies on three things added here in revision
+  9: carried items (4.10), so that the teaching of an item is not left half done;
+  unasked skills in review (4.12); and `learner_loop`, from which it works out where a
+  loop stands.
+- **File 08**: starting over on part of the graph, which file 07 leaves to the map; how
+  the route to a node is shown after a failed attempt at it, which 4.11 promises and no
+  command returns short of setting a destination; the three family views and the
+  combined one; a distinct look for `inferred`
   and for not yet met; how a node known by inference alone is drawn, whether a shape-only
   piece or a squeezed form such as 亻; the frontier from `learner_frontier`; attempting any
   node from the map; setting destinations and showing routes.
@@ -1513,7 +1678,7 @@ Further corrections in the same revision, from an independent read of those fixe
   so that file 06 can show an answer again and can score what was stored while its
   service was down. An unscored answer has no parts. A retake is not a mark.
 - After that reader's confirming pass and an outside audit of files 05 and 06
-  ([05-06-consistency-check.md](05-06-consistency-check.md)):
+  ([05-06-consistency-check.md](archived-checks/05-06-consistency-check.md)):
   - `learner_calibration` returns a row by its ID. `learner_unscored` takes a kind of
     capture and leaves out `practice` steps and a "don't know". The tool `learner speech`
     added.
@@ -1531,3 +1696,65 @@ Further corrections in the same revision, from an independent read of those fixe
   - A grammar word of several characters is written into a gap as a word, and the gap is
     asked as writing until that writing is firm.
   - A phrase is never the subject of a spoken question.
+
+**Revision 9**, after file 07.
+
+- A word or pattern taught in a loop that was left unfinished, with a skill never asked,
+  is a candidate of a fourth kind. It is carried, once: it stands first in the next loop
+  and counts toward its five items.
+- A skill of a taught node that has never been asked is owed in review as unasked, in one
+  place in three while anything is due. Before, only skills asked at least once were ever
+  queued, and file 07 was left to see that none was missed.
+- The opening checks are fetched through the review stream, one at a time.
+  `learner_review_next` had been described as empty while nothing was met, which left a
+  new profile's checks with no way to be asked for.
+- New commands: `learner_loop`, from which file 07 works out where a loop stands;
+  `learner_set_askable`, by which it says which skills it can ask at the moment; and
+  `learner_exercises_seen`. `learner_end_loop` takes the items a loop left out, which the
+  `loop_ended` event stores. A new tool, `learner loops`, works out how long each loop
+  really took.
+- A node presented again is named again to `learner_mark_introduced`, and the loop that
+  did so counts as one that introduces it, so an answer given just after is graded as
+  partly an echo.
+- Recognition is proved by three right answers on a field of eight pictures. Matching is
+  no longer named as a way to prove it: its last pair is forced, so no item's guess
+  chance can be declared.
+- A spoken answer is declared at one chance in four for each syllable with a tone, and
+  one in two for a neutral one, since file 06 judges tone alone. A word of one syllable
+  needs four right spoken answers to be proved. Section 7 records the risk that this
+  slows the settling of spoken skills.
+- `learner_flag` also takes an earlier form and, with no asset, a character's strokes.
+- `spell` has a row in the table of how skills are timed.
+- After two independent reads of file 07's first draft:
+  - The loop's row keeps everything `learner_request_loop` returned, and that call
+    returns a phrase loop's phrases. Without both, where a loop stood could not be worked
+    out after a restart, and the phrases file 02 chose were never handed over.
+  - A session continues when the program is opened again within `session_gap`. A loop
+    resumed after a quick restart had otherwise run across two sessions, and an item
+    could have become known inside the loop that taught it.
+  - An item is carried once, and no more than five to a loop. The claim that no skill is
+    ever left unasked for a learner who never reviews is withdrawn: it holds for a loop
+    that was cut short, and not for a skill a finished loop could not ask.
+  - A written skill is not owed in review while its character has no stroke order on
+    record.
+  - Nothing follows a cold check: no follow-up and no mix-up.
+  - `learner_review_next` names its six purposes and returns a mix-up's partner and the
+    whole or phrase a question goes through. `learner_confidence` reports proved.
+    `learner_record_attempt` stamps the session and the content version and returns the
+    confidence of the node and skill asked. `learner_confusables` goes on to other met
+    items that are not firm. `learner_request_loop` is told who asked for the loop.
+  - A skill that needs the microphone is left out of a family's value while `speech.use`
+    is off. Counted as zero it held a silent learner's oral and reading values under one
+    half for good.
+  - For a chosen or typed answer, thinking time runs to the moment of committing.
+  - An event's `data` names its loop.
+- After the outside check of files 01 to 07
+  ([01-07-consistency-check.md](01-07-consistency-check.md)), so far as it bears on the
+  lesson engine: `learner_defer`, so that one question that cannot be played is not
+  returned for ever; a word's spoken skills are proved only while its heard ones are; a
+  follow-up is coaching and earns no proof. The rest of that check's points on this file
+  are not yet taken up.
+- After a confirming read of file 07: a `recap` event and `learner_mark_recap`, so that
+  a recap can be worked out from the record after a restart; `learner_loop` returns a
+  loop's rows in the order written; a row written by a loop still open stays in that
+  loop's session.
