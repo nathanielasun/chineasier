@@ -83,9 +83,15 @@ The scorer is `build.parts`. Its `detail`:
 
 | Field | Meaning |
 |---|---|
-| `arrangement_ok` | Whether the arrangement, nesting included, was right. |
-| Per slot | The piece expected, the piece given, and a verdict: `right`, `wrong_part`, `wrong_form`, or `swapped`. |
+| `arrangement_ok` | Whether the arrangement, nesting included, was right, after flattening (4.2). |
+| Per slot, where the arrangement was right | The piece expected, the piece given, and a verdict: `right`, `wrong_part`, `wrong_form`, or `swapped`. |
+| `pieces`, where the arrangement was wrong | Slots cannot then be compared one for one (4.6). Each piece the character has is listed as `given` or `missing`, as many times as the character has it. Each piece given beyond those is listed as `extra`, or as `wrong_form` where it is the other form of a piece still missing. |
 | `errors` | The kinds present: `arrangement`, `part`, `form`, `swap`. |
+| `mixups` | The pairs to record as mix-ups, each as the piece expected and the piece given (4.7). File 02 records these and no others. |
+
+`build.parts` returns no attempt parts. A built character is evidence for that character
+alone (4.7), so no part is listed and file 00's `ord` never arises. The same holds for
+`spell.syllable`, whose answer is about one sound.
 
 ### 2.3 Spelling
 
@@ -107,7 +113,7 @@ preference `pinyin.use`, `off` by default, kept through file 02's preference com
 
 | Command | Does |
 |---|---|
-| `build_begin(question_id, char)` | Chooses the palette and returns it: eight tiles with the strokes to draw each. Returns the arrangement diagrams in their fixed places. Does not return the answer. |
+| `build_begin(question_id, char)` | Chooses the palette and returns it: eight tiles with the strokes to draw each. Returns the arrangement diagrams in their fixed places, and the guess chance to declare (4.6). Does not return the answer. **Called once for a question**, when it is first shown. Every try of the question uses what that one call returned, which the lesson engine keeps with the step in hand (file 07). |
 | `build_score(response, char)` | Score, correctness and detail for a built answer. A pure function. |
 | `build_reveal(char)` | The character's true arrangement, slots and pieces, for showing after an answer and for introducing a character. |
 
@@ -125,7 +131,7 @@ each touch itself, as file 03 delivers it, and keeps the answer's `steps` (file 
 | `spell_show(word)` | The word's pinyin with tone marks, syllable by syllable. Refuses when not allowed. Records that it was shown. |
 | `spell_score(response, sound)` | Score, correctness and detail for a typed syllable. A pure function. |
 | `spell_candidates(letters, tones)` | The words that match what has been typed, for the candidate bar. Only words whose spelling has been shown. |
-| `spell_next(n)` | The next words whose spelling is ready to be shown, in teaching order (section 4.10). |
+| `spell_next(n)` | The next words whose spelling is ready to be shown, in teaching order (section 4.10): up to `n` of them, bringing no more than `spell_new_max` new spellings between them, or one word alone where none fits under that. |
 | `spell_askable()` | The sounds that now meet the three conditions of 4.11 and have never been asked. A spelling lesson of file 07 asks each of them once. |
 
 ### 3.3 What this module calls
@@ -182,18 +188,46 @@ slot alone.
 
 **Equivalent arrangements.** A stack inside a stack is the same as one taller stack, and
 likewise side by side. Arrangements are compared after flattening, so either way of
-describing a three-stack is right.
+describing a three-stack is right. A three-stack can therefore be given in three ways:
+with its own diagram, or with the two-stack diagram and either of its slots divided in
+two again. The guess chance counts all three (4.6).
 
 ### 4.3 Slots and their order
 
 - Once an arrangement is chosen the pad shows its slots as plain outlines, in generic
   proportions. The character's true proportions are shown only after the answer, so the
   outline does not hint at which pieces fit.
-- Slots are filled in the order they are written: the slot whose first stroke comes earliest
-  is first. The learner does not pick a slot; the next empty one takes the next tile. This
-  teaches the order along the way.
+- Slots are filled in the order they are written. The learner does not pick a slot; the
+  next empty one takes the next tile. This teaches the order along the way.
 - A part that is itself a character is placed whole. 想 is 相 over 心. 相 as 木 beside 目 is
   a different question.
+
+**Which slot is next** is settled level by level: for the outer diagram, and again for
+each slot that is divided. A slot that has been divided is always finished before the
+next one begins.
+
+- **Where the diagram chosen at a level is the one the character has there**, the order
+  is read from the character: the slot whose first stroke comes earliest is first.
+- **Where it is not**, the slots on the pad are not slots of the character, and no
+  stroke says which of them comes first. Each diagram then has a fixed order, the one
+  in which such an arrangement is usually written.
+
+| Diagram | Fixed order |
+|---|---|
+| ⿰, ⿲ | Left to right |
+| ⿱, ⿳ | Top to bottom |
+| ⿴, ⿵, ⿷, ⿸, ⿹ | The outside, then the inside |
+| ⿶, ⿺ | The inside, then the outside |
+
+**The order must not give the arrangement away.** For most characters the two rules give
+the same order, so where the first tile lands says nothing about whether the diagram was
+right. A few characters are written against their diagram's usual order. 这 and 起 are
+both wrapped from the lower left; the wrapping piece of 这 is written last, as the table
+has it, and that of 起 is written first. When 起 is asked and the learner chooses that
+diagram, the first tile lands outside, where it would not for a wrong guess of the same
+diagram. A learner who sees that knows the arrangement is right. So for such a
+character the arrangement counts for nothing in the declared guess chance (4.6). Check 4
+lists these characters, by diagram.
 
 ### 4.4 The palette
 
@@ -217,9 +251,22 @@ Rules:
 
 - Every tile is a character, part or one-off piece the learner has met. An unfamiliar shape
   never appears.
-- Tiles are placed in an order that does not depend on which are right. The order is fixed
-  by the question's ID, which all of its tries share, so a second try sees the same
-  palette.
+- **The palette is chosen once**, when the question is first shown, and every try sees
+  it: the same tiles in the same places. A wrong tile at the first try is recorded as a
+  mix-up at once (4.7), and the first of the preferences above draws on that record. A
+  palette chosen afresh for the second try could therefore differ from the one the
+  learner had just answered on. So `build_begin` is called once for a question, and what it returned
+  serves every try (3.1).
+- Tiles are placed in an order that does not depend on which are right. It is a shuffle
+  seeded by the question's ID, which all the tries share and no other question has.
+- **No two tiles on a palette look alike.** Tiles are compared by glyph: a tracked part's
+  own, and for a one-off piece the `glyph` file 01 keeps for it, both read through the
+  mapping file 01 uses for part IDs. A candidate whose glyph is already on the palette is
+  passed over and the next is taken. Under file 01's rules a one-off piece cannot share
+  a glyph with a tracked part, since a piece that two characters share is tracked. The
+  rule is here so that a slip in the data can never set two identical tiles, one right
+  and one wrong, in front of the learner. `build_score` compares pieces by the same
+  glyph, so a tile is never wrong for looking exactly like the piece expected.
 - A tile stays on the palette after it is used and can be used again. 朋 is 月 twice, and
   several tier-1 characters repeat a piece in this way.
 - A wrong tile that would make a different real character is allowed and is among the best
@@ -237,6 +284,8 @@ a spot on the trackpad is the same spot on the stage.
 3. Lift. The lit tile is chosen.
 
 Nothing is committed without being seen first. A second finger is ignored, as on the pad.
+A touch that the system cancels, which file 03 delivers as `cancel` and not as a lift,
+chooses no tile and no diagram, as file 07 lays down for every choice.
 
 Keys, matching the pad's wherever the action is the same:
 
@@ -279,11 +328,43 @@ the one being built as its slots, and the rest as empty boxes (file 07).
 | `swap` | The right pieces, in each other's slots. |
 
 When the arrangement is wrong the slots cannot be compared one for one. The pieces are then
-compared as a set, so the result still says which pieces the learner knew.
+compared as a multiset, each piece counting as many times as the character has it, so the
+result still says which pieces the learner knew.
 
-**Guess chance.** With ten arrangements on offer and eight tiles, each usable more than
-once, a two-piece character can be guessed once in 640 tries. The chance is declared on each attempt from what was actually
-shown. One correct build therefore proves the item under file 00 section 5.4.
+- 朋 is 月 twice. One 月 given under a wrong arrangement leaves one 月 `missing`. Compared
+  as a plain set, the single 月 would have passed for both.
+- A piece given beyond what the character has is `extra`, or `wrong_form` where it is
+  the other form of a piece still missing.
+- The arrangement decision is wrong. Of the slot decisions, as many count as right as
+  there are pieces `given`. 朋 built as 月 over 月 scores two of three. 好 built as 女 over
+  了 scores one of three.
+- Pieces are compared by glyph, as the palette's tiles are (4.4).
+
+**Guess chance.** A guess has to get the arrangement right, and then every slot.
+
+- **The slots.** Each takes one of the tiles shown, and a tile can be used again. So the
+  chance is one over the number of tiles, for each slot.
+- **The arrangement.** One over the number of diagrams shown, taken once for each way
+  the character's arrangement can be given (4.2): once for most characters, three times
+  for a three-stack or three in a row. A way that takes two choices is counted as if it
+  took one, and the second choice of a nested arrangement is not counted at all. Both
+  overstate the chance of a guess, which is the safe side. The figure is never taken
+  above 1.
+- **A character written against its diagram's order** shows, by where the first tile
+  lands, that the arrangement was right (4.3). For it the arrangement counts for
+  nothing, and the chance is the slots' alone.
+
+| Character | Ten diagrams, eight tiles |
+|---|---|
+| Two pieces | 1 in 640 |
+| A three-stack | 3 in 5,120 |
+| Two pieces, written against its diagram's order | 1 in 64 |
+
+`build_begin` works the chance out from what it is about to show and returns it, and the
+lesson engine declares it on each attempt. One correct build then proves the item under
+file 00 section 5.4, with two exceptions: a character built on a short palette (section
+6), and a two-piece character written against its diagram's order, whose 1 in 64 is
+above that section's one in a hundred. Each needs a second right build.
 
 **Signals.**
 
@@ -307,9 +388,17 @@ The unit of work is one slot.
 - It gives no indirect credit to the pieces. Recognising a piece on a tile is not a skill
   the program tracks.
 - A specific wrong tile is recorded as a mix-up between the piece given and the piece
-  expected, which feeds later palettes. No mix-up is recorded when either of the two is a
-  one-off piece: a one-off piece has no node, no state is kept for one, and the mix-up
-  record never names one. The answer itself still names the tile that was placed.
+  expected, which feeds later palettes. The scorer names the pairs, as `mixups` in its
+  detail, and file 02 records those and no others:
+  - a slot judged `wrong_part` or `wrong_form` gives the pair of that slot;
+  - a `swapped` slot gives none. Both pieces belong, and what was wrong is where they
+    went;
+  - under a wrong arrangement there are no slots to pair by. A pair is named only where
+    exactly one piece is `missing` and exactly one other piece was given in its place,
+    so that there is no doubt which was taken for which.
+- No mix-up is recorded when either of the two is a one-off piece: a one-off piece has
+  no node, no state is kept for one, and the mix-up record never names one. The answer
+  itself still names the tile that was placed.
 
 The one controlled study of this kind of exercise found that it improved knowledge of
 components straight away, did not improve recognition of meaning, and tested neither
@@ -334,8 +423,10 @@ Some parts change shape with position: 氵 is 水 at the left of a character, �
 - When both forms have been met, the other form is a preferred wrong tile (4.4, rule 3).
 - Choosing the full character where the squeezed form belongs, or the reverse, is the
   `form` error. It is wrong, and it is a milder mistake than a `part` error: the learner
-  knew what the piece is. The two are kept apart in the result, in the correction and in
-  the mix-up record.
+  knew what the piece is. The two are kept apart in the result and in the correction.
+- The mix-up record has no mark for the kind and needs none. File 02 keeps a pair of
+  nodes and a skill. A pair that file 01 joins by `form_of` is a mix-up of form, and any
+  other pair is a mix-up of pieces, so the pair itself says which it was.
 - File 01 links a squeezed form to its full character only when that character is in tier
   1. Where it is not (辶, 纟, 艹), the squeezed form stands on its own, with its own meaning
   hint, and has no other form to confuse it with.
@@ -355,19 +446,37 @@ shown when the word has high oral confidence. This module's test for that is its
 is not the oral value the map shows:
 
 - the word's `listen` is firm, with confidence of at least `spell_floor`; and
-- its `speak`, if the learner has ever practised it, is firm at the same level.
+- while the microphone is in use, its `speak`, if the learner has practised it, has
+  confidence of at least `spell_floor`. It does not have to be proved.
 
-A learner who does not use the microphone is judged on listening alone. The map's oral
-value counts an unpractised skill as zero (file 02), which is right for a picture of what
-has been practised and would be wrong here: it would keep spelling from such a learner for
-ever.
+**Why speaking need only be confident.** A spoken skill is slow to prove. A spoken answer
+shows its tones and not its word, so a word of one syllable needs four right answers, and
+file 02 counts its `speak` as proved only while its `listen` is (file 07). Had the second
+condition asked for `speak` to be firm, a learner who had said a word once would wait for
+three more spoken answers that a learner who never speaks is not asked for. The proof
+that matters is already in the first condition. What the second adds is that the
+learner's own saying of the word has not been found wanting, and confidence says that.
+
+**With the microphone off**, speaking takes no part. While `speech.use` is off (file 06)
+a word is judged on listening alone, whatever was spoken before. Switching the
+microphone off therefore never leaves a spelling waiting on a skill that can no longer
+be practised. Switched on again, the second condition returns, for spellings not yet
+shown. A learner who never uses the microphone is judged on listening alone throughout.
+
+The map's oral value works differently. With the microphone in use it counts an
+unpractised skill as zero (file 02), which is right for a picture of what has been
+practised and would be wrong here: it would hold a spelling back for a skill nobody had
+asked about.
 
 A grammar word has no listening or speaking skill of its own. Its ear is judged through
 the patterns that use it, where its understanding is tracked (file 00 section 4):
 
 - the `listen` of a pattern that uses it is firm, with confidence of at least
   `spell_floor`; and
-- its own `read_aloud`, if the learner has ever practised it, is firm at the same level.
+- while the microphone is in use, its own `read_aloud`, if the learner has practised it,
+  has confidence of at least `spell_floor`. That too need not be proved: read aloud
+  inside a phrase, a word in the neutral tone needs seven right answers for it (file
+  07).
 
 So a learner without the microphone reaches a grammar word's spelling too.
 
@@ -397,7 +506,15 @@ shown, never typed and never used to decide what has been learned. A syllable wi
 ending is one written syllable, `nǎr`, which is how file 01's `pinyin` gives it; the `r`
 is one more spelling to learn. `spell_next` orders
 eligible words so that each brings as few new spellings as possible, a word with exactly one
-new spelling first, and no session introduces more than `spell_new_max`.
+new spelling first, and no spelling lesson introduces more than `spell_new_max`.
+
+**One word always comes.** A first word cannot always keep under that limit. A syllable
+brings its opening letters, its rest and its tone mark, so 好 alone is three new
+spellings and 你好 is five. Held strictly, the limit would let a learner whose eligible
+words all have two syllables never see a spelling at all. So where every eligible word
+would bring more than `spell_new_max`, `spell_next` returns the one that brings fewest,
+alone, and that lesson shows it and nothing else. File 02 has the same rule for a loop:
+one the learner asks for is always granted while anything is left to teach.
 
 **No fixed syllabus.** Courses for children introduce the letters in a set order. Here the
 order follows the learner: a spelling arrives when a word that uses it has become eligible.
@@ -556,7 +673,8 @@ elsewhere.
   Nothing changes for `write`.
 - **Had they chosen 了.** The second slot is `wrong_part`. The score is two thirds, the
   answer is wrong, and a mix-up between 了 and 子 is recorded again. The pad shows 好 coming
-  together and sets 了 beside 子.
+  together and sets 了 beside 子. The second try shows the palette of the first, tile for
+  tile: it was chosen once, before that mix-up was recorded.
 - **你.** Its second piece, 尔, appears in no other tier-1 character. It is a one-off piece:
   it came with 你 when 你 was taught, it is the tile `piece:你:1` when 你 is built, and it is
   tracked nowhere. If 人 is on the palette and chosen for the first slot, that is the `form`
@@ -564,6 +682,8 @@ elsewhere.
 - **你好 as a word** is two building questions, 你 and then 好.
 - **Pinyin.** Months in, the learner opens search and turns the tool on. 你好 has oral
   confidence of 0.9, so its spelling may be shown: `nǐ hǎo`, under the two pitch shapes.
+  If no eligible word brings fewer new spellings than its five, it comes alone, though
+  five is over `spell_new_max`.
   Because it is said with a second tone first, the short lesson on written tones runs. 吗,
   met last week, has no spelling anywhere yet: the pattern that uses it is not yet firm by
   ear.
@@ -588,6 +708,12 @@ elsewhere.
 |---|---|
 | A character's pieces are not all met | It is not asked by building. Handwriting is used. |
 | Fewer than eight met pieces exist to fill a palette | The palette is smaller, the guess chance is declared from its real size, and the item may need a second right answer to be proved. |
+| A character is written against its diagram's usual order | Where the first tile lands shows that the arrangement was right. The arrangement is left out of the declared guess chance, and a two-piece character of this kind needs a second right build (4.6). |
+| The learner chooses a wrong arrangement | Its slots fill in the diagram's fixed order (4.3). The answer is wrong, and the pieces are compared as a multiset, so the result still says which pieces were known. |
+| Two tiles would look the same | The second is passed over when the palette is chosen (4.4). |
+| A wrong tile at the first try changes the mix-up record | The palette does not change: it was chosen once, when the question was first shown. |
+| Every eligible word would bring more new spellings than `spell_new_max` | `spell_next` returns the one that brings fewest, alone. |
+| The microphone is switched off after a word has been spoken | Speaking takes no part in the test for a spelling while it is off (4.9). |
 | Two characters have the same pieces in the same arrangement | Cannot reach a lesson: file 01's build stops on it until a curation line settles which description is wrong, as for 我 and 找. Two characters that differ in one piece, such as 他 and 她, are told apart by the prompt's meaning. |
 | The trackpad cannot be read | Tiles are chosen with the mouse. |
 | The learner lifts on the wrong tile | They remove it with the remove key. It counts as an undone piece. |
@@ -605,8 +731,11 @@ elsewhere.
 | Building helps the learner later, beyond the building skill itself | Compare recall of characters practised with and without building, on real use | Use it for introduction only |
 | Generic slot outlines do not confuse | Real use | Show true proportions from the start |
 | Wrong tiles drawn from mix-ups and lookalikes are harder than random ones without being unfair | Error rates by kind of wrong tile | Rebalance the order of preference |
+| Each diagram's fixed order is the order most of the build's characters of that arrangement are written in, so that few are written against it | Check 4's list, counted by diagram | Turn a diagram's order round where the exceptions outnumber the rule |
+| A learner does not use where the first tile lands to test an arrangement | The share of builds, on characters written against their diagram's order, that are cleared after one tile | Nothing more is needed: the declared guess chance already assumes they do |
 | One-off pieces, untracked, do not leave gaps in what the learner can write | Handwriting part scores on characters with a one-off piece | Track the common ones |
 | An oral confidence of 0.85 is the right moment for a word's spelling | The learner's own sense of readiness; pronunciation scores before and after | Move the floor |
+| A spoken skill that is confident and not yet proved is settled enough for the word's spelling to be shown | Spoken scores on a word before and after its spelling is shown, for words whose `speak` was not proved at the time | Ask for `speak` to be proved after all, and accept that a learner who speaks waits longer |
 | Spelling learned through known words, in no fixed order, covers the letters without leaving holes | Which spellings remain unmet after the first hundred words | Add words chosen to fill them |
 | Contrasts between Mandarin sounds are enough to stop English letter habits | Mix-ups on the trap sounds | Compare with English explicitly, as held in reserve |
 | A focused element that is not editable receives plain key events under any input source | Scaffold, with a Chinese input source active | Read keys natively |
@@ -619,26 +748,44 @@ this module, because file 07 uses it when it introduces a character. It only rea
 01's data.
 
 1. **Arrangements.** The chooser shows the same diagrams in the same places for every
-   question. An arrangement unused by the content is blank. A three-stack described either
-   way scores as right.
+   question. An arrangement unused by the content is blank. A three-stack given in any of
+   its three ways scores as right.
 2. **Palette.** Every tile is a met piece. The right pieces are always present. A palette
-   for 好 after a recorded mix-up of 了 for 子 contains 了. The same question ID gives the
-   same palette and order on every try. Where both forms of a part are met, the other form
-   appears. The answer's `palette` lists the tiles in the order of the ring's places,
-   clockwise from the top left.
+   for 好 after a recorded mix-up of 了 for 子 contains 了. Where both forms of a part are
+   met, the other form appears. The answer's `palette` lists the tiles in the order of the
+   ring's places, clockwise from the top left.
+   - `build_begin` is called once for a question. After a wrong tile at the first try
+     has added a mix-up, the second try shows the same eight tiles in the same places,
+     and its `palette` equals the first try's.
+   - No palette holds two tiles with one glyph. In a test build where a one-off piece is
+     given the glyph of a tracked part, that piece is not offered beside the part.
 3. **Choosing.** A touch lights a tile, sliding moves the light, lifting chooses. A second
    finger chooses nothing. The cursor is hidden throughout and returns on Escape. A
    character built by touch carries the `device` signal `trackpad`, one built by clicking
    `mouse`, and a typed spelling `keys`.
-4. **Slots.** They fill in writing order. A nested character is completed by dividing a
-   slot, with `D` or `K`, and the remove key takes that division back. A built character
-   is not submitted until marked done.
+4. **Slots.** With the character's own arrangement they fill in writing order. A nested
+   character is completed by dividing a slot, with `D` or `K`, and the remove key takes
+   that division back. A built character is not submitted until marked done.
+   - With any other arrangement they fill in that diagram's fixed order: for ⿺ chosen
+     where 好 was asked, the inside first.
+   - The built characters that are written against their diagram's fixed order are
+     listed, by diagram. For 起, if it is among them, the declared chance leaves the
+     arrangement out.
 5. **Scoring.** The right answer scores 1. A wrong piece, a wrong form, swapped pieces and a
-   wrong arrangement each give their own error. 水 for 氵 is `form`, not `part`. With a
-   wrong arrangement the pieces are still compared.
+   wrong arrangement each give their own error. 水 for 氵 is `form`, not `part`.
+   - With a wrong arrangement the pieces are compared as a multiset. 朋 built as 月 over
+     月 has both pieces `given` and scores two of three. Built with one 月 and one other
+     piece, it has one 月 `missing`.
+   - With ten diagrams and eight tiles, `build_begin` returns a guess chance of 1 in 640
+     for a two-piece character, 3 in 5,120 for a three-stack, and 1 in 64 for a
+     two-piece character written against its diagram's order. File 02 reports the last
+     as proved after two right builds and not after one.
 6. **Evidence.** A correct build changes `assemble` for the character and nothing else. A
-   two-character word produces two attempts. A specific wrong tile adds a mix-up, unless
-   either piece is a one-off piece.
+   two-character word produces two attempts. A built answer has no attempt parts. A
+   specific wrong tile adds a mix-up, unless either piece is a one-off piece. A swap
+   adds none. Under a wrong arrangement one is added only where exactly one piece is
+   missing and one other was given in its place. The mix-ups file 02 records from a
+   build are exactly the scorer's `mixups`.
 7. **One-off pieces.** 你 is built with 亻 and its one-off piece. That piece has no node, no
    state and no cost. A character with a one-off piece is not offered for building before
    it has been taught or proved by handwriting. One the learner has only read is not
@@ -647,7 +794,14 @@ this module, because file 07 uses it when it introduces a character. It only rea
    `spell_show` refuses a word under the floor and serves one above it. A word once shown
    stays available after its confidence falls. A grammar word is served to a learner who
    has never used the microphone, once a pattern that uses it is firm by ear.
-9. **Spelling lessons.** `spell_next` never brings more than `spell_new_max` new spellings.
+   - A word whose `listen` is firm and whose `speak` has been answered once, with
+     confidence over the floor and no proof yet, is served.
+   - With `speech.use` off, a word whose `speak` stands under the floor is served on its
+     `listen` alone. With it on again, such a word not yet shown waits, and one already
+     shown stays.
+9. **Spelling lessons.** `spell_next` never brings more than `spell_new_max` new
+   spellings, with one exception: where no eligible word fits under that, it returns the
+   one word that brings fewest, alone, so 你好 can be a first spelling.
    A contrast runs only between sounds firm by ear and already spelled. The lesson on
    written tones runs the first time a word with a tone change is spelled.
 10. **The `spell` skill.** A misspelled syllable lowers `spell` for that sound and leaves
@@ -674,10 +828,17 @@ this module, because file 07 uses it when it introduces a character. It only rea
 - **File 01**, revision 7: tracked parts against one-off pieces; the `piece` table and the
   slots of each character; squeezed forms linked only to tier-1 characters; lookalikes among
   parts; the corrections the measurement turned up; the list of misleading spellings in
-  `phonology.toml`; the `pinyin` call.
+  `phonology.toml`; the `pinyin` call. Asked of it since: its report should list any
+  one-off piece whose glyph, read through the part-ID mapping, is that of a tracked part
+  or of another one-off piece. The palette passes such a tile over (4.4), and the report
+  is where the slip in the data would be seen.
 - **File 02**, revision 4: a one-off piece costs nothing; a built word is one question per
   character; the `spell` skill kept out of families and of the unsettled count; the event
-  that a spelling was shown; follow-ups for building errors.
+  that a spelling was shown; follow-ups for building errors. Since then: the mix-ups it
+  records from a built answer are the pairs the scorer names in `mixups`, so a swap and
+  an unclear pairing under a wrong arrangement add none; the mix-up record needs no mark
+  for form against piece, since the pair says which; and a built answer has no attempt
+  parts, so file 00's `ord` does not arise for one.
 - **File 03**: the key card moves to the `` ` `` key, because Tab is the tone key when
   typing.
 - **File 07**, now written, settles: when building is used in an introduction and as a
@@ -687,7 +848,13 @@ this module, because file 07 uses it when it introduces a character. It only rea
   ring of its stage, the diagrams in two rows with the prompt between them, and the word
   being built at the centre, and it moves dividing a slot from Space to `D` and `K`. A
   spelling lesson is a run of its own, offered from the opening screen while the tool is
-  on.
+  on. Handed to it since: `build_begin` is called once for a question and its palette
+  serves every try; the guess chance of a built answer is the figure `build_begin`
+  returns, which counts the ways an arrangement can be given and leaves the arrangement
+  out for a character written against its diagram's order; `spell_next` may return one
+  word that brings more than `spell_new_max`; and a spelling no longer waits for a spoken
+  skill to be proved, which settles the half of file 07's doubt about slow spoken proof
+  that concerned spelling.
 - **File 08**: search and destinations through the candidate bar; where the pinyin tool is
   turned on.
 - **File 09**: whether a technical field proposes the pinyin tool, and how English lookup
@@ -754,3 +921,25 @@ this module, because file 07 uses it when it introduces a character. It only rea
     that newly qualify and no command named them; the core reads a build's touches
     itself, where this file still had the web view sending them; building has no digit
     keys.
+- After the second outside check of files 01 to 07, and a last read of file 07's rework:
+  - **The palette is chosen once for a question.** A wrong tile at the first try adds a
+    mix-up at once, and a palette chosen again for the second try could have differed.
+    The question's ID still seeds the places.
+  - **A wrong arrangement** has a stated order for its slots, by diagram. Before, the
+    order was defined only by strokes the wrong arrangement does not have. The pieces
+    under it are compared as a multiset, so one 月 no longer passes for the two of 朋,
+    and the score under it is stated.
+  - **Where the first tile lands** can show that an arrangement was right, for a
+    character written against its diagram's usual order. The declared guess chance
+    leaves the arrangement out for such a character. It also counts each way an
+    arrangement can be given, three for a three-stack. `build_begin` returns the figure.
+  - **Mix-ups** are named by the scorer. A swap gives none, and a wrong arrangement
+    gives one only where the pairing is beyond doubt. The mix-up record was said to keep
+    form and piece apart, and it has no field for that: the pair itself says which.
+  - **No two tiles look alike**, by glyph, and pieces are scored by glyph.
+  - **`spell_next` always returns a word**, alone where none fits under `spell_new_max`.
+    Held strictly, the limit shut out every word of two syllables at the start.
+  - **A spelling waits on confidence in speaking, not on proof of it**, and not on
+    speaking at all while `speech.use` is off. Before, one spoken answer made a learner
+    wait for a proof that a learner who never spoke was not asked for.
+  - `build.parts` and `spell.syllable` are said to return no attempt parts.
