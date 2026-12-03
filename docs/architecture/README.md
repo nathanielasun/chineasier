@@ -23,7 +23,7 @@ planning pass that produces an architecture file in this folder.
 | Recording | Every stroke trace and voice recording is kept, so scoring can be re-run as it improves. |
 | Learners | Each learner is a profile: one self-contained folder of state. Starting over creates a new profile and keeps the old one. |
 | Intended use | Personal, with options kept open: every data row and picture records its source and licence. |
-| First slice | Current HSK levels 1 and 2 (500 words, 372 characters) plus the parts that at least two of those characters share. A piece only one character uses is not tracked. |
+| First slice | Current HSK levels 1 and 2 (the 500 rows of the word list, which make 498 words, and 372 characters) plus the parts that at least two of those characters share. A piece only one character uses is not tracked. |
 | Pictures | ARASAAC pictograms first; gaps filled by emoji-style drawings, photos or locally generated images. All reviewed. |
 | Writing as evidence | Stroke and writing analysis feeds confidence, at the level of the character, each part, and each stroke. |
 | Known and confident | Getting it right shows you know it; getting it right fast and cleanly shows confidence. Both are tracked, inferred passively, never self-rated. |
@@ -40,7 +40,7 @@ planning pass that produces an architecture file in this folder.
 | Speaking | A spoken answer is right, wrong, or one the scorer could not tell, and wrong only when the scorer is confident. Tone is judged first, on one fixed bar: its height in the learner's voice counts, and a third tone need only be low, so long as it does not begin high. Consonants and vowels are not judged until their scorer is proven. There is no voice set-up step. |
 | A sitting | The loop, of about ten minutes, is the unit of study: no daily goal and no session length. The program opens on one quiet screen that offers the next loop and review. The map is a tool for seeing what you know, one key away. A loop that was left resumes within half an hour, asking before it goes on; after that its loose ends open the next one. |
 | In a lesson | No pointer: a choice is made by touching the trackpad where the thing is. Instructions are shown by example, never written. No sound effects: the only sounds are Mandarin. |
-| Introducing | Sound with picture first, then the character alone, then both. The first question comes a few steps later. A picture character is shown through its real earlier forms, with nothing invented. A new character is watched, traced, written with guidance, and then written only from memory. A guess comes first only where a word's parts are known, and never counts. |
+| Introducing | Sound with picture first, then the character alone, then both. The first question comes a few turns later. A picture character is shown through its real earlier forms, with nothing invented. A new character is watched, traced, written with guidance, and then written only from memory. A guess comes first only where a word's parts are known, and never counts. |
 | The look | Paper, ink, one blue for the program's hand, and the confidence scale, whose colours mean nothing else. A brush-style script for Chinese and Gentium for Latin. The stage is the trackpad. |
 
 ## Working defaults
@@ -141,9 +141,14 @@ else. Module files refer to it rather than restating it.
   hierarchy), word vectors (closeness of meaning). Wikidata supplies identifiers and photo
   links only. Wikimedia Commons also supplies drawings of the earlier forms of picture
   characters (file 07).
-- **Tier 1:** the 500 words and 372 characters of HSK levels 1 and 2, plus the parts that at
-  least two of those characters share, one level down. Measured: 138 tracked parts, and 108
-  one-off pieces that are not tracked.
+- **Tier 1:** the words and the 372 characters of HSK levels 1 and 2, plus the parts that at
+  least two of those characters share, one level down. The word list has 500 rows, which
+  make 498 words: 点 and 花 each stand on two rows with one written form and one reading.
+  Measured: 138 tracked parts, and 108 one-off pieces that are not tracked. A short
+  curated table settles which radical-block codepoints count as the same shape as an
+  ordinary character, since Unicode's own table cannot be taken as it stands.
+- **A build is installed whole**, by a staged swap that never runs under the app, and
+  only once it reaches a stated minimum of ready words and patterns.
 - **Images:** ARASAAC pictograms first, then emoji-style drawings, photos, and locally
   generated images, with a review step for every image.
 - **Grammar words** get their meaning from patterns and from contrasts between two phrases
@@ -174,7 +179,9 @@ Designed in full in [02-learner-model.md](02-learner-model.md). In outline:
   family. Position never marks anything as probably known.
 - Each loop has an allowance of unfamiliar shapes, sounds and meanings, sized by recent
   recall. The default path picks the most useful words per unfamiliar element.
-- The program proposes and never requires. Review is open-ended and optional.
+- The program proposes and never requires. Review is open-ended and optional. A skill
+  answered right and not yet proved is asked again there after a gap, without waiting
+  for its memory to fade, and is not held against the learner meanwhile.
 - Each learner is a profile folder; all derived state can be rebuilt from its record.
 
 File 02 must settle:
@@ -349,7 +356,8 @@ Designed in full in [07-lesson-engine.md](07-lesson-engine.md). In outline:
   field or a picture, is put off and not asked badly.
 - **A loop** is about ten minutes: about nine questions on each word, the first a few
   turns after the word is met, and the last question of the loop an easy one. Where part
-  of a word may be known already, the loop checks before it teaches anything.
+  of a word may be known already, the loop checks before it teaches anything. What a
+  loop leaves right and not yet proved is asked again in review.
 - **Where a loop stands is worked out from the record.** A loop that was left resumes
   within half an hour, asking before it goes on and showing again what was missed. Later
   it is closed, and its loose ends open the next loop.
@@ -434,9 +442,12 @@ File 08 must settle:
 - From file 07: the map in that file's colours, faces and symbols, and a night theme; an
   item's detail view, with the four-step scale and a pattern's own statement once its
   words are met; a node opened on the map attempted through the lesson engine, and how
-  the route to it is shown after a failed attempt; starting over on part of the graph;
+    the route to it is shown after a failed attempt; starting over on part of the graph;
   where a spelling may be seen outside a spelling lesson; and where the pinyin tool is
   offered besides settings.
+- From file 02: how a region with nothing met, and so no average, is drawn; a node that
+  cannot be asked yet because nothing ready contains it; and what starting over on one
+  skill of a node does and does not undo.
 
 ### 9. Technical vocabulary
 - Domains as subgraphs layered on the everyday graph, from Wikidata, CC-CEDICT and field
@@ -460,8 +471,9 @@ Each architecture file names its fallback in case its test fails.
    hidden: both capture paths logged side by side, the sample rate, the pressure value at
    writing force, ink latency, the Shift tap, whether touches at the corners and edges
    arrive as resting, choosing by touch on the ring of the stage
-   (files 04 and 07), the trackpad held through a whole loop, and recovery after sleep or
-   a crash. Its first measurement is the private framework's
+   (files 04 and 07), the trackpad held through a whole loop, the window moved and
+   resized from the keyboard while the pad is held, and recovery after sleep or a crash:
+   the app is killed outright while writing, and the cursor must be visible and move. Its first measurement is the private framework's
    pressure during light, moving strokes, which decides whether the ink can follow force.
    Decides module 3.
 2. Local speech models for Mandarin on an M1 with 16 GB: each candidate voice run over
@@ -477,12 +489,14 @@ Each architecture file names its fallback in case its test fails.
    whether a local image model runs acceptably on this machine for the rest (file 01).
 5. Handwriting thresholds: a labelled set of your own finger-written characters, scored to
    set the scorer's starting values. It also measures slips: how often a character
-   written with care by a finger on the trackpad is refused (files 03 and 07).
+   written with care by a finger on the trackpad is refused (files 03 and 07). Its
+   traces of whole words give the gaps before "done" from which file 03's
+   `lookover_max_ms` is set.
 
 ## Build order
 
 0. Scaffold: Tauri 2 + SvelteKit, Rust workspace, two uv Python packages.
-1. Graph and pipeline, for tier 1 (500 words, 372 characters, and their shared parts),
+1. Graph and pipeline, for tier 1 (498 words, 372 characters, and their shared parts),
    with a first set of checked clips: recorded syllables for the sounds, and one generated
    voice for frames and for words and phrases at the careful pace. A word, sound or phrase
    with no such clip is not ready, so nothing after this step can run without them. The
@@ -554,6 +568,6 @@ Code starts only after the full set is accepted.
   takes up at the same next turn. Every question ends on the right answer, except a cold check
   answered "don't know". No step shows a word of English, or sounds anything but a clip
   or the learner's own recording. The guess chance stored with every attempt equals what
-  was on the screen.
+  was on the screen, or, for a choice of tone, the number of tones the learner had met.
 - **Map:** confidence shown matches the learner model for sampled nodes; selecting a frontier
   region changes the next study queue.
