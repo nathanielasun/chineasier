@@ -100,14 +100,14 @@ One row of the index:
 
 | Field | Meaning |
 |---|---|
-| `clip_id` | The first 16 hex digits of the processed file's SHA-256. This is the `asset_id` the clip gets in a build. |
+| `clip_id` | The first 16 hex digits of the SHA-256 of the owner's ID, a zero byte, the role `clip`, a zero byte, and then the bytes of the processed file. This is file 01's rule for an `asset_id`, and it is the `asset_id` the clip gets in a build. The owner is part of it because two owners can have the very same recording: a voice that always renders the same syllable the same way gives 他 and 她 identical files, and each needs its own row and its own decision. |
 | `owner_id` | The word, sound or phrase it voices. |
 | `said` | The syllables it was made to say, in the notation of file 00: the owner's `spoken_reading`. For a frame, the carrier and then the neutral syllable. |
 | `voice`, `pace` | The pace is `single`, `careful` or `natural`. |
 | `frame` | For a frame, the sound ID of its carrier. Otherwise null. |
 | `pauses` | For a careful phrase, where its pauses were placed (4.4). |
 | `made` | Engine, model, version, settings and seed; or, for a human recording, the source's own reference for the file. |
-| `raw_sha256`, `sha256`, `duration_ms`, `sample_rate` | |
+| `raw_sha256`, `sha256`, `duration_ms`, `sample_rate` | The two hashes are of the raw file and of the processed file alone. They name the files in `raw/` and `store/`. |
 | `spans` | Start and end of each syllable in milliseconds, counted on the processed file, and where they came from: the engine, an aligner, or the whole clip. |
 | `pitch` | For each syllable, its pitch curve on the voice's own five-level scale (4.5). |
 | `tone_check`, `heard_check` | Each a verdict (`pass`, `fail` or `unsure`), the checker's version, and its detail per syllable. `heard_check` may also be `not_run`, for a short clip when no tool can make the forced choice (4.6). |
@@ -117,6 +117,15 @@ One row of the index:
 **The key of a clip** is its owner, what it says, its voice, its pace and its frame. A build
 uses the newest approved clip for each key, from active voices only. If a word's `spoken_reading` changes, its old
 clips no longer match any key, and new ones are needed.
+
+**One file may serve several rows, and no two rows share an ID.**
+
+- Rows that hold the very same recording for different owners share one file in `store/`.
+  A build copies it into media once for each row, under that row's ID.
+- The same recording made again for the same key is the same row, and is stored once.
+- The same recording offered under another key of the same owner is refused, and
+  `clips report` lists it. That is what a careful clip identical to its natural one would
+  be: the engine did not slow down.
 
 **The store is an input to the build.** A hash enters the inputs hash that file 01
 records. It is taken over the approved clips only: their keys, the hashes of their files,
@@ -145,8 +154,9 @@ belongs in the same backup as the source archive.
 - For a speaker's decision, `verified_by` is their name, which a clip they passed carries
   as `approved_by`, and `basis` is their note, if they leave one.
 
-A decision names a clip by the hash of its file. If the store is lost, the decisions cannot
-be applied to clips made again, which is one more reason to back the store up.
+A decision names a clip by its ID, which is made from its owner and its file. So 他 and 她
+are decided apart, even where one file serves both. If the store is lost, the decisions
+cannot be applied to clips made again, which is one more reason to back the store up.
 
 ### 2.4 What a build contains
 
@@ -234,9 +244,9 @@ line, as file 00 section 9 lays down for the speech service.
 
 | Command | Does |
 |---|---|
-| `audio_prompt(question_id, owner, purpose)` | Chooses what a question plays (4.10). `purpose` is `ask`, or `cold` for a check of something not yet taught. Returns one clip, or for a neutral-tone sound, and for a one-syllable word said with one, its usable frames in order, each with its asset ID, a URL, its duration, voice and pace. It is asked at the start of each try. The same question, with the same replays behind it, always gets the same answer. |
+| `audio_prompt(question_id, owner, purpose)` | Chooses what a question plays (4.10). `purpose` is `ask`, or `cold` for a check of something not yet taught. Returns one clip, or for a neutral-tone sound, and for a one-syllable word said with one, its usable frames in order, each with its asset ID, a URL, its duration, voice and pace. A question plays one of those frames, which file 07 picks by the question's ID. It is asked at the start of each try. The same question, with the same replays behind it, always gets the same answer. |
 | `audio_replay(question_id)` | What the next replay of that question plays: the same clip, or the careful one of the same voice (4.10). For a question whose prompt was frames it returns them again, and the lesson engine plays again whichever of them it played. Counts the replay. |
-| `audio_model(context_id, owner, other_than?)` | A clip for a moment that is not a question: an introduction, a correction, something to repeat after, a sound tile. Chosen by the same rules, and returned in the same form as `audio_prompt` returns: one clip, or the usable frames of a neutral-tone sound. `other_than` names a clip the answer must differ from, where the owner has another approved one: file 07 uses it so that a sound tile is not the very recording the question played, and is told when there was no other. `context_id` stands in for a question's ID: a stable ID that the lesson engine gives the moment (file 07). |
+| `audio_model(context_id, owner, other_than?)` | A clip for a moment that is not a question: an introduction, a correction, something to repeat after, a sound tile. Chosen by the same rules, and returned in the same form as `audio_prompt` returns: one clip, or the usable frames of a neutral-tone sound. Of several frames the lesson engine plays all in turn in an introduction, and one anywhere else (file 07). `other_than` names a clip the answer must differ from, where the owner has another approved one: file 07 uses it so that a sound tile is not the very recording the question played, and is told when there was no other. `context_id` stands in for a question's ID: a stable ID that the lesson engine gives the moment (file 07). |
 | `audio_voices()` | The voices that may be chosen in settings, each with its coverage. |
 | `audio_credits()` | The licence and attribution of every voice in the build. |
 
@@ -306,8 +316,9 @@ records it that way. So its reference is never one clip.
   (一, 不) are left out, and so are neutral ones. `clips plan` works the four out and
   reports them.
 - **A frame is used only when its carrier is a sound the learner has met.** Among those,
-  several are played in turn, so the learner hears the same syllable sit high after one
-  tone and low after another.
+  an introduction plays several in turn, so the learner hears the same syllable sit high
+  after one tone and low after another. A question, of any kind, plays one of them, and
+  so does any other step (file 07 section 4.14).
 - **A one-syllable word said in the neutral tone borrows its sound's frames.** There is no
   way to say 吗 on its own either. If the learner has met none of the four carriers when
   such a word is taught, the first frame is used and its carrier's sound is brought with
@@ -393,17 +404,25 @@ This check asks whether each syllable was said with the tone it should have.
   are shifted by whatever trimming took off the front (4.8).
 - **The later part counts.** A tone is judged from `judge_from` of the way through its
   voiced stretch. The start is still moving away from the tone before it.
+- **Unless nothing came before.** A syllable said alone, the first of a clip, or the first
+  after a pause has no tone before it to move away from. It is judged from
+  `judge_from_first`, which starts at nothing: the whole voiced stretch. A fourth tone
+  said briskly has its peak at its very start, and a cut made for a neighbour that is not
+  there took the peak away.
+- **Creak has no pitch value.** Where voicing breaks into a low rattle, file 06's test
+  marks the stretch as creak (its section 4.5). Creak counts as time at or below 2.0, and
+  every other measure is taken over the rest of the stretch.
 
 **Judging.** Starting bands, on the 0 to 5 scale:
 
 | Tone as said | Passes when |
 |---|---|
-| First | The middle value is at least 3.5, and the range is at most 1.0. |
-| Second | It rises by at least 1.0 from its lowest point to its end, ends at 3.0 or above, and spends less than `t3_low_share` of the judged stretch at or below 2.0. |
+| First | The middle value is at least 3.5, the range is under 1.0, and creak takes up less than `t3_low_share` of the judged stretch. |
+| Second | It rises by at least 1.0 from its lowest point to its end, ends at 3.0 or above, ends less than 1.0 below its highest point, and spends less than `t3_low_share` of the judged stretch at or below 2.0. |
 | Third, said alone, at the end of a clip, or before a pause | Its lowest point is at most 1.5, or voicing breaks in the low middle, as a creaky third tone does; it stays at or below 2.0 for at least `t3_low_share` of the judged stretch; and it is not above 3.0 anywhere in the first half of that stretch. A rise at the end is neither needed nor a fault. Before a pause inside a careful phrase it may instead pass as the row below. |
 | Third, before another syllable | Its middle value is at most 2.0, and it does not rise above 3.0. A fuller dip that passes the row above passes too. |
-| Fourth | Its peak is at least 3.5 and comes in the first half of the judged stretch, and it falls by at least 2.0, or by at least 1.0 when another syllable follows. |
-| Neutral | Not judged on pitch. Its pitch and its length against the syllable before are recorded, and a neutral syllable longer than the one before it is listed in the report. |
+| Fourth | Its peak is at least 3.5 and comes in the first half of the judged stretch, and from that peak to its end it falls by at least 2.0, or by at least 1.0 when another syllable follows. |
+| Neutral | Not judged on pitch, which is recorded. Judged on its length, as file 06 judges a learner's: it passes when it is no longer than `neutral_len_right` of the nearest syllable before it that has a tone of its own. In a frame that is the carrier. In 妈妈的 the last syllable is measured against the first, not against the short one between. |
 
 - The table is shared with file 06, which holds a learner to the same bands. Five
   conditions were added there, so that one tone does not pass as another (file 06 section
@@ -418,7 +437,40 @@ This check asks whether each syllable was said with the tone it should have.
     it is a fuller dip that passes the row above;
   - where a fourth tone peaks. With the two before it, this keeps a fourth tone, which
     falls from the top into the bottom and stays there, from passing as a third.
-- "Middle value" is the median over the judged stretch.
+- **No contour passes as two tones.** A second outside check found three that did. Each
+  sat on an edge that two bands shared, or in a gap that neither closed. Four things were
+  changed, here and in file 06:
+  - a first tone's range must be under 1.0, where it had been at most 1.0. A rise or a
+    fall of exactly 1.0 is a second tone or a fourth, and is no longer a first as well;
+  - a second tone must end less than 1.0 below its highest point, and a fourth tone's
+    fall is measured from its peak to its end. One number now divides the two;
+  - creak counts as low time, and a first tone may not be mostly creak. Otherwise a
+    creaky third tone of which only the last rise can be tracked passed as a first;
+  - **an edge belongs to one band.** A condition worded "at least" or "at most" is met at
+    its edge. One worded "under" or "less than" is not. So a syllable that spends exactly
+    `t3_low_share` of its stretch at or below 2.0 is a third tone and not a second. A
+    share is counted in whole frames, so such an edge is met exactly, and often.
+- **Every pair of tones is kept apart by one measure.** That is how the table can be
+  checked, and it must stay so when the bands are refitted:
+
+  | Pair | What keeps them apart |
+  |---|---|
+  | First and second | A first tone's range is under 1.0. A second rises by at least 1.0, which is at least that much range. |
+  | First and fourth | The same: a fourth falls by at least 1.0. |
+  | First and third | With a middle value of 3.5 or more and a range under 1.0, no part of a first tone is at or below 2.0, and it is not mostly creak. A third tone said alone is at or below 2.0, or in creak, for at least `t3_low_share` of the stretch. Before another syllable its middle value is at most 2.0. |
+  | Second and third | The share of the stretch at or below 2.0: under `t3_low_share` for a second, at least that for a third. A middle value of 2.0 or less puts half the stretch there. |
+  | Second and fourth | From its highest point to its end, a second tone falls by less than 1.0 and a fourth by at least 1.0. |
+  | Third and fourth | A third is not above 3.0 in the first half of the stretch. A fourth peaks there, at 3.5 or more. |
+
+- **The three contours**, each given as its judged stretch on the scale:
+  - 3.0, 3.5, 4.0 has a range of exactly 1.0. It is a second tone, and not a first.
+  - 4.2, 3.7, 3.2, before another syllable, is a fourth tone and not a first, for the
+    same reason.
+  - 4.7, 4.6, 2.2, 2.3, 3.4, before another syllable, ends 1.3 below its highest point.
+    It is a fourth tone, and not a second.
+- "Middle value" is the median over the judged stretch. "The first half" runs up to the
+  middle of the stretch and includes it. Where the highest value is reached more than
+  once, its place is the first.
 - The tones expected are those of `said`: the tones as said, after tone changes.
 - A clip passes when every judged syllable passes. It fails when any fails. It is `unsure`
   when any could not be measured.
@@ -435,6 +487,16 @@ as labels, so the check can be measured from both sides, with no Mandarin speake
 - The bands are set to pass the first and refuse the second. Both shares are reported,
   the second for each pair of tones. Bands fitted only to pass what is right could be
   made as wide as wished.
+- **Part of the recordings is kept out of the fitting.** A labelled human recording whose
+  raw file's hash begins with one of the digits `holdout_digits` is never used to set a
+  band, a width or any other threshold. Those recordings are the hold-out on which file
+  06 proves its scorer (its section 4.13), and it takes every one of them, whatever this
+  check makes of it. The rule asks for no judgement, and a recording stays on the side
+  it began on. A held-out recording can still become a clip, like any other.
+- **Two fits rest on particular recordings.** `judge_from_first` is fitted on the
+  syllables recorded alone, which are all of its kind. `neutral_len_right` is set from
+  the recorded words that end in a neutral syllable: the length of that syllable against
+  the full one before it is reported for each.
 
 Pitch alone is a weaker judge inside running speech than on single syllables, which is why
 this check never stands alone.
@@ -634,7 +696,9 @@ voice become its first batch.
 
 The Rust core chooses. The choice is a fixed function of the question's ID, of the
 learner's state when the question began, and of the replays already made in that
-question, so that a question replays the same way from the record.
+question. The last two are held in the core's memory under the question's ID for as long
+as the run lasts. This module reads no attempts. A question cut short by a restart comes
+back under a new ID with nothing behind it (file 07), so nothing has to be rebuilt.
 
 **Pace.**
 
@@ -647,7 +711,15 @@ question, so that a question replays the same way from the record.
 
 - A check of something not yet taught uses the careful clip. The check asks whether the
   learner knows the word, not whether they can catch it at speed.
-- `audio.pace` set to `careful` or `natural` overrides the table.
+- **`audio.pace` set to `careful` or `natural` comes before both.** It overrides the table
+  and the rule for a check alike. Every word and phrase then plays at that pace: at its
+  introduction, in a check of something not yet taught, and in every question. A learner
+  who has asked for natural speech gets it from the first hearing. Sounds and frames have
+  one pace and are not touched. Replays still follow `audio.replay_slows`, which is a
+  setting of its own.
+- So the order is: the setting, where it is not `follow`; then the rule for a check; then
+  the table, by which anything not yet firm, and so anything being introduced, is
+  careful.
 - **When the wanted clip is missing**, pace is kept before voice. The order tried is: the
   chosen voice at the wanted pace; another voice at the wanted pace, the default
   introducing voice first; the chosen voice at the other pace; any approved clip.
@@ -693,8 +765,10 @@ need a careful version.
   played, and the prompt lists it. A replay is a mark against fluency in file 02 either
   way.
 - The count that brings the careful clip runs over the whole question, across its tries.
-  It is the sum of the `replays` signals of the tries so far, so it can be rebuilt from
-  the record.
+  The core keeps it in memory under the question's ID, with what the question first
+  played, for as long as the run lasts. It is not read back from the record: this module
+  reads no attempts, and a question cut short by a restart is asked afresh under a new
+  ID (file 07), with no replays behind it.
   Once the learner has needed it slower, a second or third try starts from the careful
   clip: `audio_prompt`, asked again at the start of the try, returns it. The `replays`
   signal itself belongs to one try, as file 00 defines it.
