@@ -27,7 +27,7 @@ redefine anything below. Changes to this file are listed in the change log at th
 | Proved | A node and skill whose current run of correct answers could not all be guesses: their combined guess chance is below one percent. A word's spoken skills need one thing more (section 5.4). |
 | Known | A node and skill proved by a run of correct answers that reached across two sessions. Earned once and kept. |
 | Firm | Proved, and confident right now. What the program consults before building on an item. Fades as memory and fluency fade. |
-| Unsettled | A met node with a practised skill that is not firm. |
+| Unsettled | A met node with a practised skill that is not firm. A skill that is only waiting for proof is not counted while its memory holds (file 02). |
 | Cold check | A question about a node the learner has not been taught, to find out whether they know it already. |
 | Loop | A short lesson of about ten minutes: a few related items introduced, and each then asked about several times (file 07). |
 | Item | One word or one pattern taught in a loop, together with whatever it brings: the characters, parts and sounds it needs that the learner has not met. A word that can only be heard in a frame may also bring the frame's first syllable (file 05). |
@@ -77,7 +77,7 @@ An ID is `kind:key`, UTF-8, normalised to NFC.
 | Kind | Key | Notes |
 |---|---|---|
 | `char` | The character itself (simplified form) | One codepoint. |
-| `comp` | The part itself if Unicode encodes it, otherwise a registry code such as `x0042` | Where one shape has a radical-block codepoint and an ordinary one, the ordinary one is used. |
+| `comp` | The part itself if Unicode encodes it, otherwise a registry code such as `x0042` | Where one shape has a radical-block codepoint and an ordinary one, the ordinary one is used. File 01 section 4.3 says how sameness of shape is settled; Unicode's table of equivalents is not taken as it stands. |
 | `word` | `written:reading` | Reading is the dictionary (citation) reading: lowercase pinyin, tone digits 1 to 5 (5 is neutral), no spaces. `v` stands for ü only where the dots are written (`nv3`, `lv4`); after `j`, `q`, `x`, `y` the letter is `u`. |
 | `sound` | One syllable in the same notation | `sound:nv3`, `sound:de5`. A syllable with the `r` ending is one sound: `sound:nar3`. |
 | `concept` | Registry code such as `c000017` | Opaque. Links to outside identifiers live in the content database. |
@@ -105,7 +105,7 @@ to the general.
 | Edge | From → to | Meaning |
 |---|---|---|
 | `built_from` | `char` → `char` or `comp` | The character contains this part. Ordered. |
-| `form_of` | `comp` → `char` | The part is a reduced form of this character (氵 of 水). |
+| `form_of` | `comp` → `char` | The part is a reduced form of this character (氵 of 水). Not built for a shape that is the reduced form of two characters, such as 阝: file 01 keeps both as data. |
 | `variant_of` | `char` → `char` | Traditional or alternate form of a simplified character. |
 | `spelled_with` | `word` → `char` | The word is written with this character. Ordered. |
 | `said_with` | `word` → `sound` | The word is said with this syllable, as actually spoken after any tone change. Ordered. |
@@ -236,7 +236,9 @@ again later by a newer scorer.
 
 Two different things are measured for every node and skill:
 
-- **Memory**: will the learner get it right. Decided by correctness alone.
+- **Memory**: will the learner get it right. Whether an answer counts as right is decided
+  by correctness alone. How much a right answer strengthens memory also depends on how
+  hard it was (file 02).
 - **Fluency**: how fast and cleanly they get it right. Decided by time, pauses, undone or
   rewritten strokes, changes of mind and repeated tries.
 
@@ -275,7 +277,8 @@ Every exercise type declares the chance of getting it right by guessing (file 07
 
 No standing counts days. What the program offers next depends on how strongly and how
 fluently an item is recalled, so a learner who takes something in at once is not made to
-wait.
+wait. A skill that has been answered right, and not yet often enough to be proved, is
+asked again without waiting for its memory to fade (file 02).
 
 Handwriting and building have a guess chance near zero. A spoken answer does not. It is
 judged on its tones (section 5.8), so a learner who says the wrong word with the right
@@ -285,7 +288,9 @@ as short or long (file 07). Recognition exercises earn their standing by repetit
 right answers where eight pictures are shown, and more on a smaller field. Matching is not
 used as evidence, because its last pair is forced. And because a spoken answer shows the
 tones and not the word, a word's `speak` counts as proved only while its `listen` is, and
-its `read_aloud` only while its `read` is (file 02). No exercise in the program may leave a
+its `read_aloud` only while its `read` is, for a word that tracks those. A grammar word,
+which tracks neither, and a sound, which is repeated and not recalled, are proved by the
+guess rule alone (file 02). No exercise in the program may leave a
 learner credited with knowledge on a one-in-four chance.
 
 ### 5.5 Direct and indirect evidence
@@ -346,12 +351,13 @@ A handwritten answer says much more than right or wrong. The handwriting scorer'
 therefore has a fixed outline (exact fields in file 03):
 
 - **Per character:** the score, whether it passed, strokes expected and strokes written, the
-  time before its first contact, and the time from that contact to its last lift.
+  time before its first contact, the time from that contact to its last lift, and how
+  long it was looked over before being marked done.
 - **Per part:** a score for each part of the character, keyed by the part's path in file 01.
   This is what lets one handwritten character credit or debit each of its parts separately,
   as attempt parts.
 - **Per stroke:** which reference stroke it matched, whether its order and direction were
-  right, a shape score, and the pause before it.
+  right, whether its length was right, a shape score, and the pause before it.
 
 **The handwriting grade.** The score of a handwritten character says how close it is to an
 acceptable read: the shape of its strokes, how they sit together, and how clearly it is the
@@ -408,10 +414,10 @@ One row per try, written once and never changed.
 | `context` | text | `loop`, `review`, `cold`, `diagnosis` (a follow-up, or the question after a mix-up is shown: coaching, recorded as a correction and never evidence, file 02), `free` (the learner opened the item themselves), or `practice` (a guided, traced or repeated step, a guess made before an item is taught, or a speaking step made without the microphone: recorded, never evidence). |
 | `started_at` | integer | When the prompt was shown. UTC milliseconds since 1970. |
 | `answered_at` | integer | When the answer was submitted. |
-| `node_id` | text | The node being tested. For a `practice` step on a whole phrase, which is not a node, its pattern. |
+| `node_id` | text | The node being tested. For a `practice` step on a whole phrase, which is not a node, the pattern it is practised for (file 07). A phrase may have no pattern of its own (file 01), and is then never practised as a whole. |
 | `skill` | text | One of the skills of section 4. |
 | `exercise` | text | Exercise type, from the catalogue in file 07. |
-| `guess_chance` | real | The exercise's guess chance as presented (it depends on the number of choices shown). |
+| `guess_chance` | real | The exercise's guess chance as presented. For a choice it depends on the number of choices shown, and for a choice of tone on the tones the learner has met (file 07). |
 | `prompt` | JSON | Exactly what was shown or played, in the fields file 07 fixes: images, choices offered, phrase ID, and every clip played, in order, each by its asset ID, its voice and its pace, with the time it started. The voice and the pace are written out because a later build may no longer hold the clip (file 05). For a spoken answer, also what it is to be judged against: the clip it is compared with, as `reference`, and the syllables and which of them were asked, as `expected` (files 06 and 07). When the node is a character standing for a one-character word, the word that was asked for. |
 | `response` | JSON or null | The answer when it is not a capture: option chosen, parts placed, or "don't know". |
 | `capture_kind` | text or null | `strokes`, `audio`, or null. |
@@ -434,9 +440,14 @@ newer rules.
 
 Four companion records:
 
-- **Attempt parts.** `attempt_id`, `node_id`, `skill`, `score`, `correct`, `whole`,
+- **Attempt parts.** `attempt_id`, `ord`, `node_id`, `skill`, `score`, `correct`, `whole`,
   `signals`. What the scorer reported about nodes other than the target: each character when
-  a word was handwritten, each part of a character, each syllable of a spoken word. `whole`
+  a word was handwritten, each part of a character, each syllable of a spoken word. `ord`
+  is the part's place in the list the scorer returned, counted from 0, and with
+  `attempt_id` it is the row's key. One answer can hold the same node twice, as 妈妈 holds
+  妈 and 朋 holds 月, so the node and skill alone would not tell two parts apart. Each
+  scorer lists its parts in a fixed order that it states (files 03, 04 and 06). File 02
+  reads two parts that name one node and skill as one piece of evidence. `whole`
   is 1 when the learner produced that node in full as part of the answer, which is the case
   for a character handwritten inside a word. Such a part carries its own
   correctness and timing and counts as a direct answer for its node. Every other part has
@@ -447,9 +458,9 @@ Four companion records:
   kind as an attempt's. `content_version` is the content build the rescore read its
   reference from, which may be newer than the attempt's. An attempt may be rescored any
   number of times, and the newest rescore is the one in force.
-- **Rescore parts** (`rescore_part`). `rescore_id`, `node_id`, `skill`, `score`, `correct`,
-  `whole`, `signals`: the fields of an attempt part, keyed to one rescore instead of to the
-  attempt. A rescore carries its own full set of parts, which stand in place of the
+- **Rescore parts** (`rescore_part`). `rescore_id`, `ord`, `node_id`, `skill`, `score`,
+  `correct`, `whole`, `signals`: the fields of an attempt part, keyed to one rescore
+  instead of to the attempt. A rescore carries its own full set of parts, which stand in place of the
   attempt's original parts and of any earlier rescore's. Without them a rescored
   handwritten word would keep its characters' old scores, and a spoken answer scored late
   could never gain its syllables. Without the key, two rescores of one attempt could not
@@ -462,6 +473,10 @@ Four companion records:
 ## 7. Captures
 
 Captures are saved before scoring, unprocessed, and kept whether or not scoring succeeds.
+A capture may therefore exist with no attempt beside it: a take that was set aside, a
+trace that was abandoned, or an answer lost to a crash before its row was written. That
+is expected, and nothing reads such a file but the tools that study raw captures (file
+02).
 
 ### 7.1 Stroke trace
 
@@ -478,8 +493,9 @@ File `{attempt_id}.strokes.json`:
 }
 ```
 
-File 03 defines the remaining fields: the mode, the rest of the device's description, the
-writing square, the list of characters, a flag on a stroke that was cut off, and the
+File 03 defines the remaining fields: the mode, the time from the prompt to the first
+contact and the prompt's length, the rest of the device's description, the writing
+square, the list of characters, a flag on a stroke that ended without a lift, and the
 events between strokes.
 
 - A point is `[x, y, t, force]`.
@@ -545,6 +561,7 @@ speech/
     proof.json              what its scorers were last shown to do
 settings.json               this installation: devices, window, last active profile, and
                             the command that starts the speech service
+run.lock                    held by the app for as long as it runs
 ```
 
 Rules:
@@ -560,6 +577,14 @@ Rules:
   only, never by row number in `content.db`.
 - Media files are found through an asset table in `content.db` that maps a node, sound or
   phrase to its files. No code builds a file path from an ID.
+- **Content is replaced whole, and never under a running program.** `pipeline install`
+  writes the new build into `content.new/` beside `content/` and checks it. Then it
+  renames `content/` to `content.old/` and `content.new/` to `content/`, and deletes
+  `content.old/`. It refuses to start while the app holds `run.lock`. When the app starts
+  it finishes or undoes a swap that was interrupted: where it finds no `content/` and a
+  `content.old/`, it renames that back and deletes `content.new/` (file 01). A leftover
+  `content.new/` beside an untouched `content/`, or a `content.old/` beside a new one,
+  is read by nothing and is removed by the next `install`.
 
 ### 8.1 Profiles
 
@@ -608,7 +633,7 @@ Rules:
 | UI ↔ Rust core | Tauri commands (ask and answer) and events (pushed updates) | Commands are named `module_verb`, events `module:event`. Types are defined once in Rust and generated for the UI. |
 | Rust core ↔ speech service | A child process started by the Rust core; one JSON message per line on standard input and output. The pipeline starts the same program, the same way, for its checks of clips (files 05 and 06). | Audio is passed by file path. Logs go to standard error. The service reports its scorer names and versions on start. |
 | Media → UI | A URL scheme of the app's own, answered by the Rust core: `media://localhost/asset/{asset_id}`, and `media://localhost/capture/{attempt_id}` for the learner's own recording | The web view asks for media by asset ID, or for a recording by its attempt, and never holds a file path. The answer carries the header that lets a page of another origin fetch it. |
-| Pipeline → app | Files only | The app never runs pipeline code and never writes inside `content/`. |
+| Pipeline → app | Files only | The app never runs pipeline code and never writes inside `content/`. The one thing it does to that folder is to put it back, at start, after an install that was interrupted (section 8). |
 
 Ownership:
 
@@ -618,6 +643,10 @@ Ownership:
 - The UI never opens a database or a media file directly; it asks the Rust core.
 - The speech service holds no state between requests beyond loaded models. It knows nothing
   about profiles: the calibration values it needs arrive inside each request.
+- A reply from the speech service is taken only for the attempt that is waiting for it.
+  One that arrives after the run was left is discarded: the answer was stored unscored
+  when the run was left, and is scored later (files 06 and 07). So nothing can be written
+  into a profile that has since been closed.
 - The lesson engine (file 07) runs exercises and records attempts. The learner model (file
   02) interprets them. No other module decides what an answer means.
 - The web view holds no state that a lesson depends on. What a loop does next is worked
@@ -651,8 +680,8 @@ stable string of the form `module.reason`.
 These bind every screen (files 07 and 08).
 
 - **Immersion over coursework.** Controls are symbols wherever a symbol will do. Once the
-  learner knows the Mandarin for a control (不, 再, 好), the control may show the Mandarin
-  instead. English appears only in settings, where the credits are, in error messages and
+  learner knows the Mandarin for a control (好, 再, 不知道), the control may show the
+  Mandarin instead. English appears only in settings, where the credits are, in error messages and
   in the glosses of technical terms.
 - **No English for everyday vocabulary.** Meaning is carried by pictures, sound and
   structure. Memory aids are pictures and structure only. Where a part carries no real
@@ -828,7 +857,31 @@ right, and `write` on each of their parts.
   coaching; `first_action_ms` no longer calls the first touch a selection;
   `changes` is a choice lit and withdrawn; `practice` also covers a guess before teaching
   and a speaking step without the microphone; the prompt's fields are fixed by file 07;
-  the prompt of a spoken answer holds what it is judged against, whether or not a clip
+    the prompt of a spoken answer holds what it is judged against, whether or not a clip
   was played; the web view holds no state a lesson depends on; three interface principles
   added:
   shown and not told, the only sounds are Mandarin, and no pointer in a lesson.
+- After a last independent read of file 07's rework and the second outside check of files
+  01 to 07:
+  - attempt parts and rescore parts gain `ord`, their place in the scorer's list, because
+    one answer can hold the same node twice;
+  - a word's spoken skills lean on its heard ones only where it tracks those, so a
+    grammar word and a sound are proved by the guess rule alone, as files 02 and 07
+    already said;
+  - memory is no longer said to be decided by correctness alone: correctness decides
+    whether an answer is right, and effort shades how much a right answer strengthens
+    memory;
+  - a skill answered right and not yet proved is asked again without waiting; a skill
+    only waiting for proof is not counted as unsettled;
+  - the guess chance of a choice of tone follows the tones the learner has met;
+  - a whole phrase practised is stored under the pattern it is practised for;
+  - a capture may exist with no attempt beside it;
+  - content is installed by a staged swap, never under a running program, and the app
+    holds `run.lock`;
+    - a late reply from the speech service is discarded;
+  - a stroke trace records the time from the prompt to the first contact, and the
+    handwriting detail a character's look-over and a stroke's length;
+    - the "don't know" control reads 不知道, since 不 alone says "no";
+  - `form_of` is not built for a shape that is the reduced form of two characters, and
+    sameness of shape between two codepoints is settled by file 01, not by Unicode's
+    table alone.
