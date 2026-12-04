@@ -950,7 +950,7 @@ been tested on real traces.
 | The learner pauses in the middle of an answer and is away | The answer stays open while the lesson is paused. Back within file 07's `recap_after`, it is as it was, and carries the interruption. Back later, or on leaving the lesson, file 07 drops it: `pad_abort` saves whatever was written as an unfinished trace, and no attempt is recorded. A lesson left alone without a pause pauses itself after the same time (file 07), so the same holds for a learner who simply walks away. |
 | Nothing the learner wrote matches any stroke of the character | The answer is wrong with a `count` error, a grade of 0 and no part scores. Nothing is read against lookalikes (4.8, step 2). |
 | The trace file cannot be written | Nothing is recorded for the answer, as file 02 requires. The learner is told. |
-| The reference for an expected character is missing | The attempt is stored unscored, with its trace. |
+| The reference for an expected character is missing | Return an unscored result synchronously, with its saved trace and the reason. The learner's standing stays as it was. The developer can rescore it after restoring a suitable reference (file 02). |
 | More or fewer characters are marked done than expected | Cannot happen: the pad ends the answer on the last expected "done". |
 | The reference strokes are themselves wrong | A correct answer fails. File 01 checks the stroke data against two other sources to keep this rare; a learner's flag on the item brings it back to review. |
 
