@@ -118,10 +118,10 @@ preference `pinyin.use`, `off` by default, kept through file 02's preference com
 | `build_reveal(char)` | The character's true arrangement, slots and pieces, for showing after an answer and for introducing a character. |
 
 Touches come through file 03's capture layer, which file 07 holds for the whole of a
-lesson with `pad_enter` and `pad_leave`, on the channel of `pad_stream`. The layer is the
-same as for writing; only what the interface does with a touch differs. The core reads
-each touch itself, as file 03 delivers it, and keeps the answer's `steps` (file 07 section
-4.3). Building has no keyboard fallback: without the trackpad it is done with the mouse.
+lesson with `pad_enter` and `pad_leave`. The layer is the same as for writing; only what
+is done with a touch differs. The core reads each touch itself, as file 03 delivers it
+inside the core, and keeps the answer's `steps` (file 07 section 4.3). The web view sees
+the same touches on `pad_stream`, and uses them only to light the tile under the finger. Building has no keyboard fallback: without the trackpad it is done with the mouse.
 
 ### 3.2 Spelling
 
@@ -260,8 +260,8 @@ Rules:
 - Tiles are placed in an order that does not depend on which are right. It is a shuffle
   seeded by the question's ID, which all the tries share and no other question has.
 - **No two tiles on a palette look alike.** Tiles are compared by glyph: a tracked part's
-  own, and for a one-off piece the `glyph` file 01 keeps for it, both read through the
-  mapping file 01 uses for part IDs. A candidate whose glyph is already on the palette is
+  own, and for a one-off piece the `glyph` file 01 keeps for it. File 01 stores that
+  glyph after its part-ID rule, so the two can be compared as they stand. A candidate whose glyph is already on the palette is
   passed over and the next is taken. Under file 01's rules a one-off piece cannot share
   a glyph with a tracked part, since a piece that two characters share is tracked. The
   rule is here so that a slip in the data can never set two identical tiles, one right
@@ -317,15 +317,17 @@ the one being built as its slots, and the rest as empty boxes (file 07).
 `build_score` compares the response with the character's true arrangement and pieces.
 
 - **Decisions.** The arrangement, nesting included, is one decision. Each slot is one.
-- **Score** is the share of decisions that were right.
+- **Score** is the share of decisions that were right. It is always out of the
+  character's own decisions, one for the arrangement and one for each of its slots,
+  however many slots the diagram that was chosen had.
 - **Correct** means every decision was right.
 
 | Error | Meaning |
 |---|---|
 | `arrangement` | The wrong arrangement, or a slot divided that should not be, or the reverse. |
-| `part` | A slot holds a piece that does not belong in the character. |
+| `part` | A slot holds a piece that does not belong in that slot: one the character does not have, or one it has elsewhere and that was given twice, as 女 and 女 for 好. |
 | `form` | A slot holds the right part in the wrong form: 水 for 氵. |
-| `swap` | The right pieces, in each other's slots. |
+| `swap` | Two right pieces, each in the other's slot. |
 
 When the arrangement is wrong the slots cannot be compared one for one. The pieces are then
 compared as a multiset, each piece counting as many times as the character has it, so the
@@ -511,7 +513,8 @@ new spelling first, and no spelling lesson introduces more than `spell_new_max`.
 **One word always comes.** A first word cannot always keep under that limit. A syllable
 brings its opening letters, its rest and its tone mark, so 好 alone is three new
 spellings and 你好 is five. Held strictly, the limit would let a learner whose eligible
-words all have two syllables never see a spelling at all. So where every eligible word
+words each bring more than three, as most words of two different syllables do, never
+see a spelling at all. So where every eligible word
 would bring more than `spell_new_max`, `spell_next` returns the one that brings fewest,
 alone, and that lesson shows it and nothing else. File 02 has the same rule for a loop:
 one the learner asks for is always granted while anything is left to teach.
@@ -754,6 +757,8 @@ this module, because file 07 uses it when it introduces a character. It only rea
    for 好 after a recorded mix-up of 了 for 子 contains 了. Where both forms of a part are
    met, the other form appears. The answer's `palette` lists the tiles in the order of the
    ring's places, clockwise from the top left.
+   - 好 built on the right diagram as 女 and 女 has a `part` error in its second slot
+     and scores two of three.
    - `build_begin` is called once for a question. After a wrong tile at the first try
      has added a mix-up, the second try shows the same eight tiles in the same places,
      and its `palette` equals the first try's.
@@ -828,10 +833,10 @@ this module, because file 07 uses it when it introduces a character. It only rea
 - **File 01**, revision 7: tracked parts against one-off pieces; the `piece` table and the
   slots of each character; squeezed forms linked only to tier-1 characters; lookalikes among
   parts; the corrections the measurement turned up; the list of misleading spellings in
-  `phonology.toml`; the `pinyin` call. Asked of it since: its report should list any
-  one-off piece whose glyph, read through the part-ID mapping, is that of a tracked part
-  or of another one-off piece. The palette passes such a tile over (4.4), and the report
-  is where the slip in the data would be seen.
+  `phonology.toml`; the `pinyin` call. Asked of it since, and done: a one-off
+  piece's `glyph` is stored after the part-ID rule, and file 01's checks hold that no
+  one-off piece has the glyph of a tracked part. The palette passes such a tile over all
+  the same (4.4).
 - **File 02**, revision 4: a one-off piece costs nothing; a built word is one question per
   character; the `spell` skill kept out of families and of the unsettled count; the event
   that a spelling was shown; follow-ups for building errors. Since then: the mix-ups it
@@ -938,8 +943,13 @@ this module, because file 07 uses it when it introduces a character. It only rea
     form and piece apart, and it has no field for that: the pair itself says which.
   - **No two tiles look alike**, by glyph, and pieces are scored by glyph.
   - **`spell_next` always returns a word**, alone where none fits under `spell_new_max`.
-    Held strictly, the limit shut out every word of two syllables at the start.
+    Held strictly, the limit shut out most words of two syllables at the start.
   - **A spelling waits on confidence in speaking, not on proof of it**, and not on
     speaking at all while `speech.use` is off. Before, one spoken answer made a learner
     wait for a proof that a learner who never spoke was not asked for.
   - `build.parts` and `spell.syllable` are said to return no attempt parts.
+- After an independent read of that round: a built answer's score is always out of the
+  character's own decisions, whatever diagram was chosen; a right piece given twice is a
+  `part` error; glyphs are compared as file 01 stores them, which is after its part-ID
+  rule; the note on touches no longer reads as if the web view decided anything; the
+  claim about two-syllable words is narrowed.
