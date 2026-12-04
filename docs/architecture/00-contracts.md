@@ -156,10 +156,10 @@ Which skills are tracked for which kind of node:
 | Kind | Tracked skills |
 |---|---|
 | `word` | `listen`, `read`, `read_aloud`, `speak`, and `write` when it has more than one character. A grammar word: `read_aloud`, and `write` under the same condition. |
-| `char` | `write`; `assemble` when it splits fully into parts; `read` when it carries a hint of its own that has a picture, and has no one-character word |
+| `char` | `write`; `assemble` when it can be built, by the one rule of file 04 section 4.1, whose outcome file 01 stores for each character; `read` when it carries a hint of its own that has a picture, and has no one-character word |
 | `comp` | `write` when it can be written alone; `read` when it carries a hint of its own that has a picture. A squeezed form whose full character is in the tier has only that character's hint, and tracks no `read`. |
-| `sound` | `listen` (telling it apart from close sounds), `speak` (producing it), and `spell` once the pinyin tool is on |
-| `pattern` | `listen`, `read` (understanding a phrase that uses it) |
+| `sound` | `listen` (hearing which sound it is), `speak` (producing it), and `spell` once the pinyin tool is on |
+| `pattern` | `listen`, `read` (following a phrase that uses it: telling it from its neighbours, by ear and by sight) |
 | `concept`, `domain` | None. Their confidence is rolled up from the nodes beneath them. |
 
 The principle: form skills live on the character, meaning and sound skills live on the word.
@@ -175,8 +175,9 @@ Two cases follow from it, so that one piece of knowledge is never tracked twice:
 **Grammar words.** A grammar word is a particle (吗, 的, 了), or a word a pattern uses for
 which no picture will do (file 01). It has no meaning skill of its own. Reading it aloud is
 tracked on the word. Writing it follows the rule above: on its character when it has one
-character, as nearly all do, and on the word otherwise. Understanding it is the `listen`
-and `read` of the patterns that use it. A word is not a grammar word merely because a
+character, as nearly all do, and on the word otherwise. What stands in for understanding
+it is the `listen` and `read` of the patterns that use it, which show that their phrases
+are followed and no more (below). A word is not a grammar word merely because a
 pattern names it.
 
 **A prompt must point at one answer.** A question that asks for a character to be written
@@ -196,6 +197,17 @@ the learner does when they write the things that contain it (section 5.5). The s
 for a squeezed form whose full character is in the tier. Where no question reaches such a node at all, what is known of
 it rests on inference alone, and the learner model reports its value with a mark that says
 so (file 02).
+
+**What a standing claims** is what its questions could show, and no more. Whatever builds
+on a standing may rely on that much only (files 02 and 07).
+
+- A word's `speak` and `read_aloud`: its tones were produced, and the word itself is
+  known by ear or by sight. Not that its consonants and vowels were said rightly, which
+  nothing judges until the sound scorer of file 06 is proven and switched on.
+- A sound's `listen`, for a sound with a tone: its tone is heard. Not that it is told
+  from another sound in the same tone.
+- A pattern's `listen` and `read`: its phrases are told from their neighbours. Not that
+  the construction is understood.
 
 **The tool skill.** `spell` is kept apart from hearing so that a learner with a good ear who
 misspells a sound does not have their listening marked down. It is tracked on sounds only,
@@ -224,8 +236,12 @@ themselves.
 
 - A **score** is a number from 0 to 1 produced by a scorer. A scorer may also return part
   scores (per character, per part, per stroke, per syllable).
-- An attempt is **correct** when its score reaches the pass mark its exercise type declares
-  (file 07). "Don't know" is a response in its own right and is never correct.
+- An attempt is **correct** when its scorer says so. For most exercises that is the score
+  reaching the pass mark the exercise type declares (file 07). A scorer may ask for more:
+  a handwritten character with a legible grade is still not correct when a stroke was out
+  of order (file 03). So `correct` is the scorer's verdict and `score` is its grade of
+  quality, and neither is worked out from the other afterwards. "Don't know" is a
+  response in its own right and is never correct.
 
 **Scoring rule.** Every scorer is a pure function of the capture or response, the expected
 answer, the scorer's version and, for speech, the learner's calibration in force at the time.
@@ -242,17 +258,17 @@ Two different things are measured for every node and skill:
 - **Fluency**: how fast and cleanly they get it right. Decided by time, pauses, undone or
   rewritten strokes, changes of mind and repeated tries.
 
-A correct answer shows the learner knows the item. A quick, clean correct answer shows they
-are confident in it. A fast wrong answer shows neither. A correct character that took a
-minute to write is known and not confident. Both measures, and how they combine into
-confidence, are defined in file 02.
+A correct answer contributes evidence to the skill. A quick, clean correct answer also
+supports fluency. A correct character that took a minute to write can provide proof
+with low fluency. File 02 defines how the measures combine into confidence and when the
+skill becomes known.
 
 ### 5.3 Questions and tries
 
 A question allows up to three tries. Each try is its own attempt record, sharing a
 `question_id`.
 
-- Only the first try decides whether the answer counted as known.
+- Only the first try supplies evidence for the skill's standing.
 - Later tries are immediate relearning. They are recorded and counted as corrections.
 - After the third wrong try the answer is shown; for writing, as an outline to trace.
 - Every question ends with the right answer shown and heard, whichever try it ended on
@@ -268,7 +284,10 @@ A question allows up to three tries. Each try is its own attempt record, sharing
 Every exercise type declares the chance of getting it right by guessing (file 07).
 
 - A node and skill are **proved** when the product of the guess chances of its correct first
-  tries, counted since the last wrong one, falls below 0.01.
+  tries, counted since the last wrong one, falls below 0.01. Answers that could not have
+  differed count once: a question asked again with nothing confirmed in between is one
+  observation, however often it is answered. A pattern must also have been answered
+  through two different phrases (file 02).
 - They become **known** when a proving run of correct answers reaches across at least two
   sessions, so that the item has been recalled after a break and not only echoed. Known is
   earned once: a later wrong answer lowers memory and ends the proof without undoing it.
@@ -280,20 +299,18 @@ fluently an item is recalled, so a learner who takes something in at once is not
 wait. A skill that has been answered right, and not yet often enough to be proved, is
 asked again without waiting for its memory to fade (file 02).
 
-Handwriting and building have a guess chance near zero. A spoken answer does not. It is
-judged on its tones (section 5.8), so a learner who says the wrong word with the right
-tones is judged right. Each syllable asked for is declared at one chance in four where it
-has a tone, and one in two where it is neutral, since a neutral syllable is judged only
-as short or long (file 07). Recognition exercises earn their standing by repetition on a field of pictures: three
+Handwriting and building have a guess chance near zero. For speech (section 5.8),
+the expected tones can pass even when the learner says a different word. For one accepted
+reading the chance is one quarter per judged full tone and one half per judged neutral
+syllable. With several readings, file 07 counts the distinct tone sequences projected
+onto the judged positions. Recognition exercises earn their standing by repetition on a field of pictures: three
 right answers where eight pictures are shown, and more on a smaller field. Matching is not
 used as evidence, because its last pair is forced. And because a spoken answer shows the
 tones and not the word, a word's `speak` counts as proved only while its `listen` is, and
 its `read_aloud` only while its `read` is, for a word that tracks those. A grammar word,
 which tracks neither, and a sound, which is repeated and not recalled, are proved by the
-guess rule alone (file 02). No exercise in the program may leave a
-learner credited with knowledge on a one-in-four chance. No contour is right for two
-tones (files 05 and 06), which is what lets a spoken syllable be declared at one chance
-in four.
+guess rule alone (file 02). A single one-in-four answer falls short of proof. The four
+full-tone bands give at most one passing tone for a fixed contour (files 05 and 06).
 
 ### 5.5 Direct and indirect evidence
 
@@ -314,7 +331,7 @@ Indirect evidence reaches a node from an answer about something else:
 - **By repetition.** A learner who keeps passing an item they were never taught builds up
   credit on what it is built from, until those nodes are marked as probably known.
 
-For these rules a phrase counts as a whole of its words: an answer about understanding a
+For these rules a phrase counts as a whole of its words: an answer about following a
 phrase says something about the other words in it. Words that are only shown, around a gap
 the learner fills, earn nothing.
 
@@ -418,17 +435,17 @@ One row per try, written once and never changed.
 | `context` | text | `loop`, `review`, `cold`, `diagnosis` (a follow-up, or the question after a mix-up is shown: coaching, recorded as a correction and never evidence, file 02), `free` (the learner opened the item themselves), or `practice` (a guided, traced or repeated step, a guess made before an item is taught, or a speaking step made without the microphone: recorded, never evidence). |
 | `started_at` | integer | When the prompt was shown. UTC milliseconds since 1970. |
 | `answered_at` | integer | When the answer was submitted. |
-| `node_id` | text | The node being tested. For a `practice` step on a whole phrase, which is not a node, the pattern it is practised for (file 07). A phrase may have no pattern of its own (file 01), and is then never practised as a whole. |
+| `node_id` | text | The node being tested. For a `practice` step on a whole phrase, which is not a node, that phrase's own pattern (file 07). A phrase may have no pattern (file 01), and is then never practised as a whole. |
 | `skill` | text | One of the skills of section 4. |
 | `exercise` | text | Exercise type, from the catalogue in file 07. |
 | `guess_chance` | real | The exercise's guess chance as presented. For a choice it depends on the number of choices shown, and for a choice of tone on the tones the learner has met (file 07). |
-| `prompt` | JSON | Exactly what was shown or played, in the fields file 07 fixes: images, choices offered, phrase ID, and every clip played, in order, each by its asset ID, its voice and its pace, with the time it started. The voice and the pace are written out because a later build may no longer hold the clip (file 05). For a spoken answer, also what it is to be judged against: the clip it is compared with, as `reference`, with its voice and pace, and the syllables and which of them were asked, as `expected` (files 06 and 07). When the node is a character standing for a one-character word, the word that was asked for. |
+| `prompt` | JSON | What was shown and played, plus the scoring data that file 07 fixes. Includes the target cue picture or field with the right place and the available choice attributions, the phrase and target occurrence when applicable, and clips by asset, start time, voice and pace. For speech it includes the reference and the exact expected utterance, its kind, accepted readings and judged positions (files 06 and 07). |
 | `response` | JSON or null | The answer when it is not a capture: option chosen, parts placed, or "don't know". |
 | `capture_kind` | text or null | `strokes`, `audio`, or null. |
 | `capture_path` | text or null | Path of the capture file, relative to the captures folder. |
 | `signals` | JSON | The passive signals of section 5.6. |
 | `score` | real or null | Null when no scorer could run, when the speech scorer could not tell (section 5.8), or when the answer was "don't know". |
-| `correct` | integer or null | 1 or 0 against the exercise's pass mark. 0 for "don't know". Null when unscored. |
+| `correct` | integer or null | The scorer's verdict, 1 or 0. "Don't know" uses 0. An unscored result uses null. |
 | `scorer` | text or null | Name of the scorer. |
 | `scorer_version` | text or null | Its version. |
 | `detail` | JSON or null | The scorer's full output. |
@@ -564,11 +581,11 @@ profiles/{profile_id}/
     user.db                 attempts, calibrations, preferences, and the state derived from them
     captures/               stroke traces and recordings, in year/month folders
 speech/
-    models/                 the speech service's model files (file 06)
-    proof.json              what its scorers were last shown to do
+    models/                 the speech service's model files and installed.json (file 06)
+    proof.json              optional proof of coverage for this model generation
 settings.json               this installation: devices, window, last active profile, and
                             the command that starts the speech service
-run.lock                    held by the app while it runs, and by an install while it works
+run.lock                    held by the app while it runs and by either installer during publication
 ```
 
 Rules:
@@ -598,6 +615,12 @@ Rules:
   `content.old/`, it renames that back and deletes `content.new/` (file 01). A leftover
   `content.new/` beside an untouched `content/`, or a `content.old/` beside a new one,
   is read by nothing and is removed by the next `install`.
+- **Speech models and proof are published together.** `speech install` holds the same
+  `run.lock` while staging and swapping the model files, manifest and optional proof
+  as one directory (file 06 section 2.4). The app repairs an interrupted swap under the
+  lock before opening the speech service. Both installers mark themselves as an
+  installer to a waiting app. A standalone scorer using the installed directory
+  also holds the lock while it reads that generation.
 
 ### 8.1 Profiles
 
@@ -904,3 +927,8 @@ right, and `write` on each of their parts.
 - After independent reads of that round: `run.lock` is held by an install as well as by
   the app, so neither runs under the other; file 04's scorers are said to return no
   parts.
+- After a further outside review: what a standing claims is written down, and a
+  pattern's skills are no longer called understanding; `correct` is the scorer's verdict
+  and `score` its grade; answers that could not have differed are one observation; a
+  pattern is proved through two phrases; `assemble` is tracked by the one rule of
+  buildability; a choice's prompt names the right one.
