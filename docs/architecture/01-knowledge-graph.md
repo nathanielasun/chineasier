@@ -118,7 +118,7 @@ reads these files and `build` never writes them.
 | `curation/words.tsv` | `written`, `reading`, `gloss_en`, `bound`, `origin`, `basis` | Words the dictionary lacks, and building-block words deliberately added. |
 | `curation/readings.tsv` | `written`, `reading`, `basis` | Which dictionary reading a syllabus word uses when matching fails. |
 | `curation/tone_changes.tsv` | `item`, `spoken_reading`, `basis`, `verified_by` | Words and phrases whose spoken tones the rules of section 4.8 get wrong. A Mandarin speaker's corrections. |
-| `curation/components.tsv` | `piece`, `action`, `split`, `form_of`, `writable`, `basis` | Parts forced in or out, characters forced whole or split (a forced split names its parts and the strokes of each), the character a part is a reduced form of. |
+| `curation/components.tsv` | `piece`, `action`, `split`, `form_of`, `writable`, `basis` | Parts forced in or out, characters forced whole or split (a forced split names its parts and the strokes of each), the character a part is a reduced form of, or both characters where one shape is the reduced form of two, as 阝 is. |
 | `curation/part_ids.tsv` | `codepoint`, `decision`, `same_as`, `basis`, `verified_by` | What a radical-block codepoint in the stroke source's descriptions is: `same`, naming the ordinary codepoint that has the same shape and so gives the node its ID, or `own`, for a shape no ordinary codepoint has (section 4.3). |
 | `curation/hints.tsv` | `piece`, `host`, `path`, `concept`, `basis`, `verified_by` | The concept a character or part hints at inside other characters (section 4.5). With `host` and `path` empty, the piece's own hint. With them filled, the hint it carries in that one character at that position, where that differs (section 4.3); `concept` may then be `none`. |
 | `curation/strokes.tsv` | `char`, `decision`, `order`, `basis`, `verified_by` | Which source's strokes a character uses (`mmah`, `animcjk`) or a corrected order given by hand (section 4.3). |
@@ -215,7 +215,9 @@ the character is not in the tier, and when the shape stands for two characters, 
 then both are listed, and neither gets an edge, section 4.3).
 
 **`piece`** †: one-off pieces. `char_id`, `path`, `glyph` (the symbol the stroke source
-names), `strokes` (how many). A one-off piece is not a node. Its ID, where one is needed, is
+names, after the part-ID rule of section 4.3 has been applied to it, so that one shape
+has one glyph and it can be compared with a tracked part's as it stands), `strokes` (how
+many). A one-off piece is not a node. Its ID, where one is needed, is
 `piece:` followed by its character and its path, as in `piece:你:1`. Its strokes are the
 rows of `stroke` under its character with that `part_path`.
 
@@ -364,7 +366,7 @@ Run with `uv run pipeline <command>` from `pipeline/`.
 | `registry sync` | Adds codes for concepts the current inputs need and the registry lacks (hierarchy ancestors), in a fixed order. |
 | `build` | Runs every stage and writes `data/build/content.db`, `media/` and `build.json`. Reads the registry and curation files; never writes them. |
 | `report` | Prints counts, gaps, licences and disagreements between sources for the last build, and whether it reaches the launch minimums (section 4.1). |
-| `install` | Puts a build into the app's data folder so that the app never finds it half-replaced. It writes the build into `content.new/` beside `content/` and checks that copy: the database opens, its `content_version` is the one in `build.json`, and every file named in `asset` is there with the hash its row gives. Then it renames `content/` to `content.old/` and `content.new/` to `content/`, and deletes `content.old/`. It refuses while the app is running, which it knows by the lock file, `run.lock`, that the app holds in its data folder for as long as it runs (file 00 section 8). It refuses a build whose checks failed, and one below a launch minimum unless it is given `--partial` (section 4.1). Before it begins, it clears up after a run of itself that was cut short (section 6). |
+| `install` | Puts a build into the app's data folder so that the app never finds it half-replaced. It writes the build into `content.new/` beside `content/` and checks that copy: the database opens, its `content_version` is the one in `build.json`, and every file named in `asset` is there with the hash its row gives. Then it renames `content/` to `content.old/` and `content.new/` to `content/`, and deletes `content.old/`. It takes the lock `run.lock`, in the app's data folder, before it touches anything, and holds it until it has finished. The app takes the same lock when it starts and holds it for as long as it runs (file 00 section 8). So `install` refuses while the app is running, and the app does not open anything while an install is at work: it waits, and says so. The holder writes what it is into the file, so that an app which finds the lock taken can tell an install, which it waits for, from another copy of itself, to which it hands over and then leaves. The lock is of the kind the system drops when its holder ends, so a crash or a kill leaves none behind. It refuses a build whose checks failed, and one below a launch minimum unless it is given `--partial` (section 4.1). Before it begins, it clears up after a run of itself that was cut short (section 6). |
 
 Other modules add stages through named hooks: `clips` (file 05), `layout` (file 08),
 `domains` (file 09). A hook reads the staging data and writes rows to tables this file
@@ -387,7 +389,7 @@ beforehand, so a build never runs a speech model.
 | `hint(id)` | The concept a character or part suggests in general: the first meaning of its one-character word where one is built; otherwise its own hint; for a reduced part, the hint of the character it is a form of. Nothing, for a shape-only piece. Nothing, either, while the concept has no approved picture: a meaning is only ever shown as a picture, so a hint with none cannot be shown, taught or charged for. A piece with no one-character word is then treated as shape only until its hint has a picture. A character that has a one-character word is never shape only: it is taught and asked through that word, whose own readiness covers its meaning. All this holds for a run in which the picture's file is missing, too. What a part hints at inside one particular character comes from `parts`. |
 | `spelling(word)` / `words_using(char)` | Characters of a word; words written with a character. |
 | `meanings(word)` / `words_for(concept)` | Concepts in sense order, the first meaning first; words that express a concept, each with the rank the concept has among its meanings. |
-| `hinted_by(concept)` | The characters and parts that are asked on their own through this concept as their own hint (section 4.7). With the words whose first meaning it is, from `words_for`, these are all the answers that the concept's picture, shown alone, could be asking for. File 07 uses the two to keep such a question to one answer. |
+| `hinted_by(concept)` | The characters and parts whose `hint` is this concept, as `hint` returns it: those that carry it as a hint of their own, and those whose one-character word has it as its first meaning. A character of the second kind is shown and asked by that picture when its word could not come with it (file 07). A reduced part that has only its full character's hint is left out: it is never asked on its own, so no picture can be asking for it. With the words whose first meaning the concept is, from `words_for`, these are all the answers that its picture, shown alone, could be asking for. File 07 uses the two to keep such a question to one answer. |
 | `near(concept, k)` / `kinds(concept)` / `narrower(concept)` | The `k` closest of the concepts it is linked to, closest first, with weights; broader concepts; narrower concepts, all the way down. |
 | `domains_of(concept)` / `concepts_in(domain)` | The domains a concept belongs to; the concepts of a domain, its sub-domains included. |
 | `full_form(part)` / `squeezed_forms(char)` | The character a squeezed form stands for, whether or not that character is in the tier, or both characters where one shape stands for two; the squeezed forms of a character. |
@@ -459,14 +461,18 @@ fetch → parse → select → link → curate → assets → emit → check
 - **parse**: each source into its own staging tables in `data/work/stage.db`, unchanged in
   meaning, normalised in form (NFC, readings in the notation of file 00). It reads no
   curation file.
-- **select**: tier membership (4.2). It reads `readings.tsv`, `words.tsv` and
-  `phonology.toml`.
-- **link**: nodes and edges (4.3 to 4.5), and how each word and phrase is actually said
-  (4.8). It reads the four registries, `components.tsv`, `part_ids.tsv`, `strokes.tsv`,
+- **select**: which rows of the syllabus are in the tier (4.2): its words, its
+  characters, its grammar points with their example lines, and the words that
+  `words.tsv` adds. It reads `readings.tsv`, `words.tsv` and `phonology.toml`. The rest
+  of tier membership follows from structure and is settled in `link`: building blocks,
+  concepts, sounds and accepted phrases.
+- **link**: nodes and edges (4.3 to 4.5), how each word and phrase is actually said
+  (4.8), and patterns, phrases and contrasts (4.9). It reads the four registries, `components.tsv`, `part_ids.tsv`, `strokes.tsv`,
   `formation.tsv`, `senses.tsv`, `hints.tsv`, `phrases.tsv`, `tone_changes.tsv`,
   `hierarchy_stop.tsv`, `config.toml` and `phonology.toml`.
 - **curate**: the decisions that are not structure. It reads `pictures.tsv` for the
-  concepts marked unpicturable, which settles which words are grammar words (4.6), and
+  concepts a curator marked unpicturable, which, with the particles `link` has already
+  marked (4.5), settles which words are grammar words (4.6), and
   writes every gap of a node's own that rests on a missing decision or on structure
   (4.7).
 - **assets**: collects approved pictures and earlier forms, from `pictures.tsv`,
@@ -475,7 +481,8 @@ fetch → parse → select → link → curate → assets → emit → check
   media, `picture` and `clip`, are written here. What depends on other gaps is worked out
   last of all, once those are known: the inherited gaps, and a pattern's `phrases` gap
   (4.7).
-- **emit**: writes `content.db` and media.
+- **emit**: writes `content.db` and media. It reads `licences.toml`, which decides
+  `meta.redistributable` (2.2).
 - **check**: the checks in section 8.
 
 A curation file is an input, like a source. Each stage reads the output of the stages
@@ -493,7 +500,8 @@ the same media, and replacing a single clip or picture changes it. The database 
 bytes are not compared.
 
 **Same inputs, same build.** `build.json` also records an **inputs hash** over the lock
-file, the registries, the curation files, `config.toml`, `phonology.toml`, `voices.toml`,
+file, the registries, the curation files other than `flags.tsv`, which no stage reads,
+`config.toml`, `phonology.toml`, `licences.toml`, `voices.toml`,
 the clip store's hash of its approved clips (file 05 section 2.2), the pipeline's
 version, and the pipeline's own dependency lock, which pins every tool a build runs.
 Checking a clip again does not change that hash unless it changes what is approved.
@@ -580,9 +588,9 @@ mistaken for the tier.
 8. **Phrases.** The example lines of those grammar points that are made up entirely of built
    words, and the contrast partners made from them (4.9).
 
-Everything selected gets `tier = 1`. Tier 1 therefore has one `syllabus` word for each of
-the 500 rows of the list, which is 498 words on the mirror, plus only those `block` words
-that `words.tsv` names, and 148 patterns.
+Everything selected gets `tier = 1`. Tier 1 therefore has the `syllabus` words of the
+list's 500 rows, which are 498 words on the mirror, plus only those `block` words that
+`words.tsv` names, and 148 patterns.
 
 ### 4.3 Characters, parts and where decomposition stops
 
@@ -646,7 +654,9 @@ frequency list. Otherwise it gets a `comp` node.
   part takes its meaning hint in its own right.
 - The full character of a part is accepted automatically where two fields of Unihan agree:
   its semantic-variant field, and its radical index read through the radical table. Other
-  cases need a line in `components.tsv`.
+  cases need a line in `components.tsv`. A line is also the only way a shape is recorded
+  as the squeezed form of two characters: the automatic rule finds one at most, so the
+  line names both.
 - **A shape that is the squeezed form of two characters gets no `form_of` edge at all**,
   whichever of the two the tier holds. 阝 is 阜 on the left of a character and 邑 on the
   right. An edge to both would make every character written with 阝 wait for both, though
@@ -838,7 +848,9 @@ disagreements are listed in the report. cnchar itself contributes no rows.
   她; 请 and 清). The score is the share of strokes they have in common.
 - `strokes`: two characters or parts whose stroke counts differ by at most one and whose
   centre lines, compared stroke by stroke in writing order after resampling, lie within
-  `lookalike_max` of each other on average (土 and 士; 己 and 已; 礻 and 衤). Where the
+  `lookalike_max` of each other on average (土 and 士; 己 and 已; 礻 and 衤). That
+  setting starts at 0.08 of the box, in `config.toml`: an own guess, to be set by
+  reading the closest pairs (section 7). Where the
   counts differ, the extra stroke that fits worst is left out of the comparison. The score
   falls as the distance grows.
 
@@ -870,7 +882,10 @@ selection alone: only the reading the syllabus lists.
    the `review senses` page.
 
    **Grammar words.** A particle (吗, 的, 了) gets a local concept marked unpicturable
-   instead, and is a grammar word: its meaning is its use, and patterns teach it. A word
+   instead, and is a grammar word: its meaning is its use, and patterns teach it. This
+   mark is `link`'s own, taken from the dictionary, and needs no line in `pictures.tsv`.
+   The condition there, that a pattern uses every word of the concept, binds only the
+   marks a curator makes. A particle that no pattern uses has the `pattern` gap (4.7). A word
    counts as a particle when the dictionary describes it as one and the syllabus, where it
    gives a part of speech, does not disagree. Being named by a pattern does not make a word
    a grammar word. The syllabus's grammar points name many ordinary words (是, 有, 想, 去),
@@ -934,7 +949,9 @@ it, most used first, so that a Mandarin speaker can look first at the ones that 
 **One picture, more than one answer.** A piece that is asked on its own through its hint
 is prompted by that hint's picture and nothing else: it has no sound. Two such pieces may
 have one hint. A piece may also hint at what a built word means first, as a part for
-grass would beside a word for grass. A question that shows only that picture could then
+grass would beside a word for grass. And a character whose own word has not come with it
+is shown and asked by that word's picture (file 07), which a piece may share as its
+hint. A question that shows only that picture could then
 be asking for either. Nothing is taken from either of them for this. `hinted_by` and
 `words_for` return every answer a concept's picture could be asking for, so that file 07
 can keep each question to one. The report lists every concept that has two or more.
@@ -977,9 +994,10 @@ exports.
 
 - A mark whose `event_id` is already in `flags.tsv` is passed over, whatever state its
   line is in. Reading the same marks twice adds nothing.
-- Any other mark gets a line. A picture or an earlier form is found by its `source` and
-  `source_ref`, which is how `pictures.tsv` and `origins.tsv` key their rows. It is not
-  found by its asset ID, which a rebuild may since have dropped. A clip is found by its
+- Any other mark gets a line. A picture is found by its `source` and `source_ref`,
+  which is how `pictures.tsv` keys its rows, and an earlier form by its character and
+  `source_ref`, which is how `origins.tsv` does. Neither is found by its asset ID, which
+  a rebuild may since have dropped. A clip is found by its
   ID in file 05's store, which keeps its clips across builds. Strokes are found by the
   character or part.
 - A mark on a picture or an earlier form that is no longer approved gets its line as
@@ -1120,10 +1138,12 @@ The function applies, in this order:
    holds the saying that results from applying the rule inside each word first and then
    between words; `spoken_alt` lists the other correct sayings.
 4. 不 before a fourth tone is said with a second tone. 一 before a fourth tone is said with
-   a second tone and before any other tone with a fourth; it keeps its first tone when it
-   ends a word or is read out as a number. A following syllable in the neutral tone counts
-   by the tone its character has on its own: 个 is a fourth tone underneath, so 一 in 一个
-   takes a second tone.
+   a second tone and before any other tone with a fourth. It keeps its first tone when it
+   is the last syllable of a longer word, as in 星期一, when it ends the phrase, and when
+   it is read out as a digit or follows 第. Standing as a word of its own before another
+   word, as before a measure word, it changes like any other 一. A following syllable in
+   the neutral tone counts by the tone its character has on its own: 个 is a fourth tone
+   underneath, so 一 in 一个 takes a second tone.
 5. Lines in `curation/tone_changes.tsv`, which replace the result for a named word or
    phrase.
 
@@ -1233,8 +1253,8 @@ a phrase that reads as `AB` then `C` and equally as `A` then `BC`. The words rec
 phrase are those of the longest match.
 
 A candidate that fails is recorded as rejected with the reason. Research measured 386
-example lines for these levels, of which 333 can be covered by the 500 words; conditions 2
-and 3 will remove some of those.
+example lines for these levels, of which 333 can be covered by the words of the list;
+conditions 2 and 3 will remove some of those.
 
 **Which word, where two are written alike.** The words of a phrase are found by their
 written forms, and two built words can share one. Tier 1 has 过 as a verb, `guo4`, and as
@@ -1285,10 +1305,13 @@ the third. A partner made by leaving a word out (below) is a phrase with no patt
 it counts as a contrast partner and not as one of a pattern's two phrases.
 
 **A grammar word none of whose patterns is ready** is ready itself, since it waits only
-on a pattern using it (4.7). Its shape and sound can be taught. Nothing can be asked of
-it through a phrase, and the meaning its introduction promises does not arrive, until one
-of its patterns has a ready phrase. `phrases_for` returns nothing for it until then,
-which is how files 02 and 07 can tell. The report lists every such word.
+on a pattern using it (4.7). Its shape and sound can be taught. The meaning its
+introduction promises does not arrive until one of its patterns has a ready phrase. Its
+form can still be asked wherever some other ready phrase contains it, since any phrase
+that holds a word can be given with that word left out. Where no ready phrase contains
+it at all, `phrases_for` returns nothing for it, and file 02 holds it back: nothing could
+then ask for it or put it to use. The report lists every grammar word none of whose
+patterns is ready, and marks those that no ready phrase contains.
 
 The official examples need no judgement from the curator and each is tied to a named
 pattern, which is why they come first. Tatoeba sentences are a later top-up under the same
@@ -1428,6 +1451,7 @@ the project is scaffolded; neither changes this design.
 | `flags` reads the same marks a second time | Nothing is added: each mark's `event_id` is already in `flags.tsv`. |
 | A mark names a picture or an earlier form that is no longer approved | Its line is added as `resolved`. |
 | `install` is run while the app is running | It refuses, and changes nothing. |
+| The app is started while `install` is at work | It waits for the lock, says that content is being installed, and opens nothing until the install has finished. |
 | `install` is cut short | `content/` is never left holding part of one build and part of another. Cut short between its two renames, it leaves no `content/` and a `content.old/`: the app, as it starts, renames the old folder back and deletes `content.new/` (file 00 section 8), and so does `install` before it begins. Cut short while copying, it leaves a `content.new/` beside an untouched `content/`. Cut short after the swap, it leaves the old build in `content.old/` beside the new `content/`. Neither of those two leftovers is read by anything, and the next `install` deletes them before it begins. |
 | A build is below a launch minimum | `report` says so. `install` refuses it unless it is given `--partial`. |
 | The app finds no `content.db`, or one with an unknown schema version | A full-screen message says content must be rebuilt and gives the command. No lesson starts. |
@@ -1494,7 +1518,7 @@ the project is scaffolded; neither changes this design.
      `readings.tsv`.
    - Every word with origin `block` traces to a line in `words.tsv`.
    - All 371 recognition characters are present, 372 syllabus characters in all; the difference between them and the
-     characters of the 500 words is reported. 留, which no tier-1 word is written with
+     characters of the 498 words is reported. 留, which no tier-1 word is written with
      and no tier-1 character contains, is built, has a `host` gap and is not ready.
    - No word exists for a reading the syllabus does not list: `word:好:hao3` exists and
      `word:好:hao4` does not.
@@ -1551,7 +1575,8 @@ the project is scaffolded; neither changes this design.
    character's strokes for `review strokes`, and one on an earlier form for `review
    origins`. Reading the same export twice adds nothing the second time. A line whose
    item has since been decided on is `resolved`, stays in the file, and is not shown
-   first again. After a rebuild that changed every asset ID, a mark on a picture still
+   first again. A mark on a picture that is no longer approved gets its line as
+   `resolved` from the start. After a rebuild that changed every asset ID, a mark on a picture still
    finds its row in `pictures.tsv`, by `source` and `source_ref`.
 8. **Closeness and hierarchy.** Every `near` edge is at or above the floor, and is among
    the `near_k` closest of at least one of its two concepts. `near(concept, k)` never
@@ -1572,7 +1597,9 @@ the project is scaffolded; neither changes this design.
      dependency lock does.
    - `report` prints the two launch counts against their minimums. `install` puts a build
      below either in place only with `--partial`, and never one whose checks failed.
-   - `install` refuses while `run.lock` is held, and changes nothing. Killed between its
+   - `install` refuses while the app holds `run.lock`, and changes nothing. The app,
+     started while `install` holds it, opens nothing until the install has finished. A
+     process that was killed leaves the lock free. Killed between its
      two renames it leaves no `content/`, and the next `install`, or the next start of
      the app, renames `content.old/` back. Killed while copying, it leaves `content/`
      untouched, and the next `install` deletes the leftover `content.new/`. At no moment
@@ -1598,8 +1625,10 @@ the project is scaffolded; neither changes this design.
     - `asset` returns an asset's owner, role, source and source reference, and nothing
       for an ID the build does not have. `credits` lists every source in `meta.licences`,
       and every attribution of an approved picture or earlier form once.
-    - `hinted_by` returns exactly the characters and parts that are asked on their own
-      through the concept as their own hint. `words_for` gives each word the rank the
+    - `hinted_by` returns exactly the characters and parts whose `hint` is the concept:
+      those with it as a hint of their own, and those whose one-character word has it as
+      its first meaning. It does not return a reduced part that has only its full
+      character's hint: for the concept of 人 it returns `char:人` and not 亻. `words_for` gives each word the rank the
       concept has among its meanings.
     - `replaced_by` returns the replacement of a retired concept whose registry row
       names one, followed to a code that is still active, and nothing for any other ID.
@@ -1621,7 +1650,9 @@ the project is scaffolded; neither changes this design.
     - Every word or phrase on which the tone-change rules and the cross-check differ has a
       `tones` gap or a line in `tone_changes.tsv`.
     - The tone-change function turns `na3 r5 you3` into `nar2 you3`, and
-      `yi1 dian3 r5 shui3` into `yi4 dianr2 shui3`. On a word or phrase with the `r`
+      `yi1 dian3 r5 shui3` into `yi4 dianr2 shui3`. It leaves 一 in its first tone as the
+      last syllable of 星期一, and gives it a second tone in 一个 and a fourth where it
+      stands as a word of its own before a measure word in another tone. On a word or phrase with the `r`
       ending, `reading` still lists the `r` apart.
     - A `split` line for an overlaid character is applied. Every `lookalike` pair is two
       built characters or parts; 他 and 她 are a pair.
@@ -1644,7 +1675,8 @@ the project is scaffolded; neither changes this design.
       report with their counts. The report gives the number of patterns that can be
       shown, that can be asked on a contrast of their own, and that can become known. A
       ready pattern with one ready phrase and no contrast partner is in the first count
-      only. The report lists every grammar word none of whose patterns is ready, every
+      only. The report lists every grammar word none of whose patterns is ready, marking
+      those that no ready phrase contains, every
       word left with a `pattern` gap by a concept marked unpicturable, every accepted
       phrase that holds a word with more than one meaning linked, and every concept whose
       picture, shown alone, could be asking for two or more answers.
@@ -1694,8 +1726,9 @@ the project is scaffolded; neither changes this design.
   - a character with the `host` gap, 留 in tier 1, is not ready. It is never brought,
     and no check can be put through a word or character that holds it, since there is
     none;
-  - a grammar word can be ready while none of its patterns is, and `phrases_for` then
-    returns nothing for it.
+  - a grammar word can be ready while none of its patterns is. Where no other ready
+    phrase contains it either, `phrases_for` returns nothing for it, and file 02 holds
+    it back.
 - **File 05**: a clip's ID in its store follows the rule of `asset_id`, with the role
   `clip`. A contrast partner made by leaving a word out is a phrase and needs its clips.
   A phrase with the `r` ending before a third tone now has the right spoken reading.
@@ -1932,7 +1965,8 @@ rework. Each point was checked against this file, the archived syllabus list and
 - **Syllabus readings are matched in a normal form**, with the `r` ending joined, and
   then with 一 and 不 as said, because the list prints `nǎr`, `yìdiǎnr` and `búyào` where
   the dictionary has `na3 r5`, `yi1 dian3 r5` and `bu4 yao4`. As first written, 18 rows
-  would have needed a hand line each.
+  would have needed a hand line each: the 11 with the `r` ending and the 9 that print 一
+  or 不 as said, two rows being in both.
 - **The 500 rows of the word list make 498 words.** 点 and 花 each stand on two rows told
   apart by a sense number, with one reading, and a word's ID has no room for one. "Exactly
   500 words" was wrong.
@@ -1976,3 +2010,20 @@ rework. Each point was checked against this file, the archived syllabus list and
   `replaced` table that gives the registry's `replaced_by` column its first reader.
   `words_for` gives each word's rank for the concept. Only a word's first meaning is
   shown, and that is now said.
+- After an independent read of this revision:
+  - `phrases_for` returns nothing for a grammar word only where no ready phrase contains
+    it at all. The text had said it did so whenever none of the word's patterns was
+    ready, which is not what the call returns.
+  - `install` holds `run.lock` while it works, so the app cannot start under it, and the
+    lock is one that a killed process does not leave behind.
+  - The stages' inputs are complete: `select` no longer claims the building blocks,
+    section 4.9 belongs to `link`, and `licences.toml` is read by `emit` and is in the
+    inputs hash. `flags.tsv`, which no stage reads, is out of that hash.
+  - A line in `components.tsv` can name both characters of a shape that is the squeezed
+    form of two. `hinted_by` also returns a character whose word has the concept as its
+    first meaning. A one-off piece's `glyph` is stored after the part-ID rule.
+  - 一 keeps its first tone as the last syllable of a longer word or of the phrase, not
+    wherever it "ends a word": standing alone before a measure word it changes.
+  - A particle's unpicturable mark is `link`'s own and needs no line in `pictures.tsv`.
+  - `lookalike_max` has a starting value. An earlier form is found by its character and
+    its source's reference. Three leftover counts of 500 words are corrected.
