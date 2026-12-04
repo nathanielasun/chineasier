@@ -291,7 +291,9 @@ tones and not the word, a word's `speak` counts as proved only while its `listen
 its `read_aloud` only while its `read` is, for a word that tracks those. A grammar word,
 which tracks neither, and a sound, which is repeated and not recalled, are proved by the
 guess rule alone (file 02). No exercise in the program may leave a
-learner credited with knowledge on a one-in-four chance.
+learner credited with knowledge on a one-in-four chance. No contour is right for two
+tones (files 05 and 06), which is what lets a spoken syllable be declared at one chance
+in four.
 
 ### 5.5 Direct and indirect evidence
 
@@ -394,7 +396,9 @@ not tell gives none at all.
 
 **A recording is not an answer until it can be heard.** One that is too quiet, too noisy
 or cut off is recorded again, and uses up no try. If it still cannot be judged, the
-attempt is stored unscored.
+attempt is stored unscored. Where the microphone's own gate refused the take, the result
+names that gate as its scorer (`speech.gate`, file 06), so that the attempt is not taken
+for one still waiting to be scored.
 
 **One bar.** A tone is right when a listener would hear the tone intended, and its height
 in the learner's voice is part of that. The bar does not move with the learner's progress.
@@ -418,7 +422,7 @@ One row per try, written once and never changed.
 | `skill` | text | One of the skills of section 4. |
 | `exercise` | text | Exercise type, from the catalogue in file 07. |
 | `guess_chance` | real | The exercise's guess chance as presented. For a choice it depends on the number of choices shown, and for a choice of tone on the tones the learner has met (file 07). |
-| `prompt` | JSON | Exactly what was shown or played, in the fields file 07 fixes: images, choices offered, phrase ID, and every clip played, in order, each by its asset ID, its voice and its pace, with the time it started. The voice and the pace are written out because a later build may no longer hold the clip (file 05). For a spoken answer, also what it is to be judged against: the clip it is compared with, as `reference`, and the syllables and which of them were asked, as `expected` (files 06 and 07). When the node is a character standing for a one-character word, the word that was asked for. |
+| `prompt` | JSON | Exactly what was shown or played, in the fields file 07 fixes: images, choices offered, phrase ID, and every clip played, in order, each by its asset ID, its voice and its pace, with the time it started. The voice and the pace are written out because a later build may no longer hold the clip (file 05). For a spoken answer, also what it is to be judged against: the clip it is compared with, as `reference`, with its voice and pace, and the syllables and which of them were asked, as `expected` (files 06 and 07). When the node is a character standing for a one-character word, the word that was asked for. |
 | `response` | JSON or null | The answer when it is not a capture: option chosen, parts placed, or "don't know". |
 | `capture_kind` | text or null | `strokes`, `audio`, or null. |
 | `capture_path` | text or null | Path of the capture file, relative to the captures folder. |
@@ -446,8 +450,9 @@ Four companion records:
   is the part's place in the list the scorer returned, counted from 0, and with
   `attempt_id` it is the row's key. One answer can hold the same node twice, as 妈妈 holds
   妈 and 朋 holds 月, so the node and skill alone would not tell two parts apart. Each
-  scorer lists its parts in a fixed order that it states (files 03, 04 and 06). File 02
-  reads two parts that name one node and skill as one piece of evidence. `whole`
+  scorer that returns parts lists them in a fixed order that it states (files 03 and 06;
+  file 04's scorers return none): a spoken answer's are in the order of its syllables. File 02 reads two parts that name one node
+  and skill as one piece of evidence. `whole`
   is 1 when the learner produced that node in full as part of the answer, which is the case
   for a character handwritten inside a word. Such a part carries its own
   correctness and timing and counts as a direct answer for its node. Every other part has
@@ -468,7 +473,9 @@ Four companion records:
 - **Calibrations.** `calibration_id`, `measured_at`, the input device, the middle of the
   learner's voice and the ends of their pitch scale, and what those rest on (fields in file
   06). A new row each time the scale is set again, and one after each spoken answer until
-  it is first set, to carry what has been heard so far; never edited.
+  it is first set, to carry what has been heard so far; never edited. Once the scale is
+  set, a row is also added from time to time that repeats the scale and only carries what
+  has been heard since (basis `carried`, file 06).
 
 ## 7. Captures
 
@@ -561,7 +568,7 @@ speech/
     proof.json              what its scorers were last shown to do
 settings.json               this installation: devices, window, last active profile, and
                             the command that starts the speech service
-run.lock                    held by the app for as long as it runs
+run.lock                    held by the app while it runs, and by an install while it works
 ```
 
 Rules:
@@ -580,8 +587,14 @@ Rules:
 - **Content is replaced whole, and never under a running program.** `pipeline install`
   writes the new build into `content.new/` beside `content/` and checks it. Then it
   renames `content/` to `content.old/` and `content.new/` to `content/`, and deletes
-  `content.old/`. It refuses to start while the app holds `run.lock`. When the app starts
-  it finishes or undoes a swap that was interrupted: where it finds no `content/` and a
+  `content.old/`. `run.lock` is held by one of the two at a time: by the app for as long as
+  it runs, and by `install` for as long as it works. So `install` refuses while the app
+  is running, and the app, started during an install, waits for it and says so. The
+  holder writes what it is into the file, so that an app which finds the lock taken can
+  tell an install from another copy of itself, to which it hands over and then leaves. The lock
+  is of the kind the system drops when its holder ends, so a crash leaves none behind.
+  The Rust core takes it before it opens anything, and then finishes or undoes a swap
+  that was interrupted: where it finds no `content/` and a
   `content.old/`, it renames that back and deletes `content.new/` (file 01). A leftover
   `content.new/` beside an untouched `content/`, or a `content.old/` beside a new one,
   is read by nothing and is removed by the next `install`.
@@ -857,7 +870,7 @@ right, and `write` on each of their parts.
   coaching; `first_action_ms` no longer calls the first touch a selection;
   `changes` is a choice lit and withdrawn; `practice` also covers a guess before teaching
   and a speaking step without the microphone; the prompt's fields are fixed by file 07;
-    the prompt of a spoken answer holds what it is judged against, whether or not a clip
+  the prompt of a spoken answer holds what it is judged against, whether or not a clip
   was played; the web view holds no state a lesson depends on; three interface principles
   added:
   shown and not told, the only sounds are Mandarin, and no pointer in a lesson.
@@ -878,10 +891,16 @@ right, and `write` on each of their parts.
   - a capture may exist with no attempt beside it;
   - content is installed by a staged swap, never under a running program, and the app
     holds `run.lock`;
-    - a late reply from the speech service is discarded;
+  - a late reply from the speech service is discarded;
   - a stroke trace records the time from the prompt to the first contact, and the
     handwriting detail a character's look-over and a stroke's length;
-    - the "don't know" control reads 不知道, since 不 alone says "no";
+  - the "don't know" control reads 不知道, since 不 alone says "no";
   - `form_of` is not built for a shape that is the reduced form of two characters, and
     sameness of shape between two codepoints is settled by file 01, not by Unicode's
-    table alone.
+    table alone;
+  - a take that the microphone's gate refused names that gate as its scorer; a
+    calibration row may only carry what has been heard; no contour is right for two
+    tones.
+- After independent reads of that round: `run.lock` is held by an install as well as by
+  the app, so neither runs under the other; file 04's scorers are said to return no
+  parts.
