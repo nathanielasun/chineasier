@@ -127,12 +127,18 @@ the same touches on `pad_stream`, and uses them only to light the tile under the
 
 | Command | Does |
 |---|---|
-| `spell_allowed(word)` | Whether the word's spelling may be shown now (section 4.9). |
-| `spell_show(word)` | The word's pinyin with tone marks, syllable by syllable. Refuses when not allowed. Records that it was shown. |
+| `spell_allowed(word, availability)` | Whether the word's spelling may be shown now (section 4.9). |
+| `spell_show(word, availability)` | The permitted word's pinyin with tone marks, syllable by syllable. Preparing this text changes no exposure. |
 | `spell_score(response, sound)` | Score, correctness and detail for a typed syllable. A pure function. |
 | `spell_candidates(letters, tones)` | The words that match what has been typed, for the candidate bar. Only words whose spelling has been shown. |
-| `spell_next(n)` | The next words whose spelling is ready to be shown, in teaching order (section 4.10): up to `n` of them, bringing no more than `spell_new_max` new spellings between them, or one word alone where none fits under that. |
-| `spell_askable()` | The sounds that now meet the three conditions of 4.11 and have never been asked. A spelling lesson of file 07 asks each of them once. |
+| `spell_next(n, availability)` | Up to `n` words whose spelling is eligible and whose prompt can be presented. Uses the budget and one-word fallback in 4.10. |
+| `spell_askable(availability)` | First-time sound questions that meet 4.11 and have playable audio. A neutral-tone sound needs a playable frame with a met carrier. |
+
+The Rust caller supplies read-only availability for presenting a word, playing a
+sound question, and assessing a word's spoken skill. File 07 uses its ordinary
+prompt checks for these lookups, including the utterance's proof, the device and
+the service. Ignore queue priority and the spacing since the last trial for these
+lookups. The spelling module consumes the results without calling the lesson engine.
 
 ### 3.3 What this module calls
 
@@ -140,15 +146,20 @@ the same touches on `pad_stream`, and uses them only to light the tile under the
   `squeezed_forms`, `parts`, `pieces`, `slots`, `strokes`, `lookalikes`, `hint`,
   `sounds`, `close_sounds`, `pinyin`, and `meanings` and `dependents`, for whether a word
   is a grammar word and which patterns use it (4.9).
-- The learner model (file 02): `learner_confusables`, `learner_confidence`,
-  `learner_mark_spelled`, `learner_preference_get`.
+- The learner model (file 02): `learner_confusables`, `learner_confidence` and
+  `learner_preference_get`. File 07 records spelling exposure after display.
 
 ## 4. Internal design
 
 ### 4.1 Which characters can be built
 
 A character can be built when every stroke belongs to one of its pieces and it has at least
-two of them (file 01). Measured on tier 1: 268 of 372 characters.
+two of them (file 01). Measured on tier 1: 268 of 372 characters. File 01 works the whole
+of this section's rule out once for each character, the exclusions below included, and
+stores the outcome as `char.buildable`. That one flag decides whether `assemble` is
+tracked for the character (file 00) and whether a building question may be asked of it.
+No other test is made anywhere, so a character can never have the skill and no
+question, or the reverse.
 
 It is not built when:
 
@@ -448,8 +459,8 @@ shown when the word has high oral confidence. This module's test for that is its
 is not the oral value the map shows:
 
 - the word's `listen` is firm, with confidence of at least `spell_floor`; and
-- while the microphone is in use, its `speak`, if the learner has practised it, has
-  confidence of at least `spell_floor`. It does not have to be proved.
+- while the learner can be assessed on this word's `picture_say` and has practised
+  `speak`, that skill has confidence of at least `spell_floor`.
 
 **Why speaking need only be confident.** A spoken skill is slow to prove. A spoken answer
 shows its tones and not its word, so a word of one syllable needs four right answers, and
@@ -459,11 +470,11 @@ three more spoken answers that a learner who never speaks is not asked for. The 
 that matters is already in the first condition. What the second adds is that the
 learner's own saying of the word has not been found wanting, and confidence says that.
 
-**With the microphone off**, speaking takes no part. While `speech.use` is off (file 06)
-a word is judged on listening alone, whatever was spoken before. Switching the
-microphone off therefore never leaves a spelling waiting on a skill that can no longer
-be practised. Switched on again, the second condition returns, for spellings not yet
-shown. A learner who never uses the microphone is judged on listening alone throughout.
+**With assessment unavailable**, use listening alone. Turning speech off, losing access
+to the microphone, a service pause or missing proof for this utterance all suspend the
+spoken confidence floor. It applies again to as-yet-unseen spellings when assessment
+returns. A listening-qualified word remains subject to the rule that its spelling
+lesson has a playable presentation.
 
 The map's oral value works differently. With the microphone in use it counts an
 unpractised skill as zero (file 02), which is right for a picture of what has been
@@ -471,21 +482,21 @@ practised and would be wrong here: it would hold a spelling back for a skill nob
 asked about.
 
 A grammar word has no listening or speaking skill of its own. Its ear is judged through
-the patterns that use it, where its understanding is tracked (file 00 section 4):
+the patterns that use it, where what stands in for its understanding is tracked (file 00
+section 4):
 
 - the `listen` of a pattern that uses it is firm, with confidence of at least
   `spell_floor`; and
-- while the microphone is in use, its own `read_aloud`, if the learner has practised it,
-  has confidence of at least `spell_floor`. That too need not be proved: read aloud
-  inside a phrase, a word in the neutral tone needs seven right answers for it (file
-  07).
+- while a `see_say` exercise through a playable phrase can assess the grammar word
+  and the learner has practised its `read_aloud`, that skill has confidence of at least
+  `spell_floor` (file 07).
 
 So a learner without the microphone reaches a grammar word's spelling too.
 
 - A word below the floor has no spelling anywhere in the program: not in a lesson, not in
   its detail view, not in the candidate bar.
-- Once a spelling has been shown it stays available, even if the word later fades. What has
-  been seen cannot be unseen, and the record says when it was shown.
+- Once a spelling has been acknowledged as displayed it stays available with the tool
+  on, even if the word later fades. File 07 records that acknowledgement idempotently.
 
 **What typing is and is not.** Choosing a word from a candidate list shows that the learner
 recognises it. It does not show they can produce it. Typing a word is therefore never
@@ -517,7 +528,7 @@ words each bring more than three, as most words of two different syllables do, n
 see a spelling at all. So where every eligible word
 would bring more than `spell_new_max`, `spell_next` returns the one that brings fewest,
 alone, and that lesson shows it and nothing else. File 02 has the same rule for a loop:
-one the learner asks for is always granted while anything is left to teach.
+one the learner asks for is granted while any candidate can be taught.
 
 **No fixed syllabus.** Courses for children introduce the letters in a set order. Here the
 order follows the learner: a spelling arrives when a word that uses it has become eligible.
@@ -566,13 +577,22 @@ unsettled.
 its tone by cycling the pitch shapes, then confirms. A neutral-tone syllable is never said
 alone: it is played in a frame, after a carrier syllable the learner has met (file 05),
 and the learner spells the second syllable and leaves it with no mark, which is how the
-neutral tone is written. Such a sound is not asked while no carrier of its frames is met
-(file 02). A sound is
-asked only when it meets all three of these:
+neutral tone is written. First-time questions need playable audio and, for a neutral
+sound, a met carrier with a playable frame. They also need all three learning conditions:
 
-- the learner is firm on it by ear;
+- the learner is firm on it by ear, where a question can reach that skill (below);
 - it appears, exactly as written, in a word whose spelling has been shown;
 - its spellings have all been shown.
+
+**What the first condition claims, and where it is waived.** For a sound with a tone,
+firm by ear says that its tone is heard, and no more: that is all the questions that
+reach it can show (file 07 section 4.4). The learner's ear for its consonants and vowels
+rests on the second condition. A word's spelling is shown only once the word itself is
+firm by ear, and it was asked among the words that sound close to it. Where no question
+can reach a sound's `listen` at all, the first condition is waived and the word's
+standing carries it. That is a neutral-tone sound for which the build holds fewer than
+two frames (file 01's `frames`): its listening question needs two carriers. Without the
+waiver such a sound could never be spelled, whatever the learner studied.
 
 The second condition matters for tone changes. 你好 is said with `ní` and written `nǐ`.
 Unless some spelled word is actually written with `ní`, the learner is never asked to spell
@@ -801,9 +821,10 @@ this module, because file 07 uses it when it introduces a character. It only rea
    has never used the microphone, once a pattern that uses it is firm by ear.
    - A word whose `listen` is firm and whose `speak` has been answered once, with
      confidence over the floor and no proof yet, is served.
-   - With `speech.use` off, a word whose `speak` stands under the floor is served on its
-     `listen` alone. With it on again, such a word not yet shown waits, and one already
-     shown stays.
+   - A word whose `speak` stands under the floor is served on listening alone
+     while the microphone, the scorer or its utterance coverage is unavailable.
+     Test unavailable coverage with `speech.use` on. Restoring assessment brings
+     back the floor for unseen words and keeps acknowledged spellings available.
 9. **Spelling lessons.** `spell_next` never brings more than `spell_new_max` new
    spellings, with one exception: where no eligible word fits under that, it returns the
    one word that brings fewest, alone, so 你好 can be a first spelling.
@@ -815,6 +836,9 @@ this module, because file 07 uses it when it introduces a character. It only rea
     with no mark is right for the neutral sound of 吗, heard in a frame, and wrong for
     `sound:ma1`, where it records no mix-up. The neutral sound is not asked while no
     carrier of its frames is met.
+    - A neutral sound with only one approved frame qualifies for `spell_askable`
+      once the other learning conditions hold and that frame is playable with its
+      carrier met. With the carrier unmet or audio unavailable, the list omits it.
 11. **Candidate bar.** `nih` offers 你好 once its spelling has been shown and not before.
     Space takes the highlighted candidate; `2` takes the second. Tab narrows by tone, and
     with no mark words in every tone are offered. A digit is never read as a tone. `nar`
@@ -953,3 +977,6 @@ this module, because file 07 uses it when it introduces a character. It only rea
   `part` error; glyphs are compared as file 01 stores them, which is after its part-ID
   rule; the note on touches no longer reads as if the web view decided anything; the
   claim about two-syllable words is narrowed.
+- After a further outside review: buildability is one stored flag, `char.buildable`,
+  read by every file; the first condition for spelling a sound says what it claims, and
+  is waived where no question can reach the sound's `listen`.
