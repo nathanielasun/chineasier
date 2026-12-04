@@ -202,6 +202,7 @@ Where a node qualifies in two ways, the earlier row in this table wins.
 | `formation` | text | `picture`, `combined_meaning`, `meaning_sound`, `other`, `unknown`. First guess from the stroke source; final value from `formation.tsv`. |
 | `formation_checked` | integer | 1 when `formation.tsv` has a row for it. |
 | `fully_parted` | integer | 1 when every stroke belongs to a part (section 4.3). |
+| `buildable` | integer | 1 when the character can be built from its pieces, by the one rule of file 04 section 4.1: every stroke belongs to a piece, there are at least two pieces, none is a single stroke, and none cross. A forced split in `components.tsv` can make a character fully parted and still leave it not buildable. Files 00, 02, 04 and 07 read this flag and apply no test of their own. |
 | `reading` | text | Unihan `kMandarin`, first value, in the notation of file 00. Data only; sound skills live on words. |
 | `readings` | JSON | `kMandarin` values, then any further `kHanyuPinyin` values in the order given. |
 | `traditional` | JSON | Unihan traditional forms. Data only (section 4.3). |
@@ -274,17 +275,17 @@ last three are the syllabus's own Mandarin headings and statement of the pattern
 | `licence`, `attribution` | text | |
 | `ready` | integer | 1 exactly when the phrase has no row in `gap` (section 4.7). |
 
-**`phrase_item`**: `phrase_id`, `ord`, `node_id`, `is_pattern_word`. The words of the phrase
-in order, with the pattern's own word marked.
+**`phrase_item`**: `phrase_id`, `ord`, `node_id`, `is_pattern_word`. The ordered
+word occurrences, with the pattern's words marked.
 
 - `ord` counts from 0. A word that stands twice in a phrase is two items, and an
   occurrence is named by its `ord`.
 - `node_id` is the word as built, reading included. Where two built words share a written
   form, the item says which of them stands there (section 4.9).
-- `is_pattern_word` is 1 on every item whose word the phrase's pattern uses. Where a
-  question needs one occurrence of that word, for the gap of a phrase or for the syllables
-  asked for when the word is read aloud inside it, it is the marked item with the lowest
-  `ord` (file 07).
+- `is_pattern_word` marks every item whose word the phrase's pattern uses. To ask
+  about a specified word, select by that word ID first. If it occurs several times,
+  choose its lowest `ord`, including in a review phrase of a different pattern. Where
+  the phrase lacks the word there is no target for it in that phrase (file 07).
 
 **`contrast`**: `phrase_a`, `phrase_b`, `node_id`, `ord`. Two phrases that differ only by the
 named word, for teaching a grammar word by contrast. `phrase_a` has the word, as its item
@@ -440,7 +441,9 @@ The same boundary keeps spellings back. The rule is about what is shown. A node'
 whose key may hold a reading, does cross to the UI as a key, and is never drawn (file
 00 section 2.2). No reading, and no result of `pinyin`, is sent to
 the UI for a word unless file 04's rule allows it: the learner has turned the pinyin tool
-on, and the word's spelling has been shown or may now be shown. A phrase's readings, which
+on, and the word's spelling has been shown or may now be shown under the same availability
+check as a spelling lesson. Any surface that first displays it follows the display
+acknowledgement in file 07. A phrase's readings, which
 `phrase` returns for the speech scorer, are never sent to the UI at all. Nor are the
 syllables a clip says, which `assets` returns in a clip's `detail`: they are a spelling
 too. `graph_get_assets` sends asset IDs and what the UI needs to show or play them, and
@@ -510,7 +513,10 @@ with its version, and a resolver names each tool it used, with its version, in t
 `basis` of every row it writes. The data sets that only cross-check, CHISE and cnchar,
 are pinned in the lock file like any source.
 The build also writes `clips_hash` into `meta`: a hash over the clips the build
-itself contains, which are the approved clips of active voices. File 06 ties the proof of
+itself contains, which are the approved clips of active voices. It covers, for each such
+clip, its ID and everything of it that a scorer reads: what it says, its syllable spans,
+its pace, and its voice's range (file 05). A span corrected on a clip whose sound did not
+change therefore changes the hash. File 06 ties the proof of
 its scorers to it, so that a build which changes no clip leaves that proof standing, and
 one that adds a clip or retires a voice does not. The stages this file owns are
 deterministic. Speech cannot be generated the same
@@ -1060,7 +1066,7 @@ the same rule through their own `ready` column and their own rows in `gap`.
 | `char` | `parts` | Two sources disagree about its structure and no curation line settles it. |
 | `char`, `comp` | `host` | No built word is written with it and no built character contains it. A character or part reaches a lesson only with the word or character that brings it (file 02), so nothing in the tier can teach this one, whether or not it has a hint. Measured on tier 1 this is 留 alone: it is a level 2 character, and the first word written with it comes at level 3. The gap goes when a later tier builds such a word. |
 | `word` | `concept` | No meaning has been accepted, by agreement of sources or by a Mandarin speaker. |
-| `word` | `pattern` | Its meaning is unpicturable and no pattern uses it. Understanding a grammar word is tracked on a pattern, so it needs one. |
+| `word` | `pattern` | Its meaning is unpicturable and no pattern uses it. What stands in for understanding a grammar word is tracked on a pattern, so it needs one. |
 | `word` | `clip` | It has no approved clip of an active voice at the careful pace, the pace an introduction uses (file 05). A one-syllable word said in the neutral tone needs no clip of its own: it is voiced through its sound's frames, and waits on that sound like any word. |
 | `word` | `tones` | The tone-change rules and their cross-check disagree on how it is said, and no curation line settles it (section 4.8). |
 | `sound` | `clip` | It has no approved clip of an active voice saying the syllable alone. For a neutral-tone syllable, which is never said alone: it has no approved frame of one (file 05). |
@@ -1111,7 +1117,7 @@ the skills in file 00 apply to it:
 | Skill | Applies when |
 |---|---|
 | `write` on a part | `comp.writable = 1`. Always for characters. |
-| `assemble` on a character | `fully_parted = 1` and it has at least two slots, counting tracked parts and one-off pieces together. |
+| `assemble` on a character | `buildable = 1` (2.4). Being fully parted with two slots is not enough: a piece of one stroke, or pieces that cross, rule a character out (file 04 section 4.1). |
 | `read` on a character or part | It has its own hint, that hint's concept has an approved picture, and no one-character word is built for it. A squeezed form whose full character is in the tier has that character's hint, not one of its own, and tracks no `read`. |
 | `listen`, `read` and `speak` on a word | Its primary concept is picturable. A grammar word has `read_aloud`, and `write` under the usual rule: on the word if it has several characters, on its character if it has one. |
 | Being asked on its own | A character or part with a one-character word, or with a hint of its own whose concept has an approved picture. A hint with no picture gives a question nothing to show, so until it has one the piece is treated as shape only: taught inside its characters and not asked alone. A squeezed form whose full character is in the tier shares that character's meaning, so nothing can prompt it apart from the full character; it is asked only inside a character. Any other piece is shape only. |
@@ -1298,7 +1304,7 @@ them:
 |---|---|---|
 | Can be shown: `ready` | One ready phrase | It has a `phrases` gap and is not taught. |
 | Can be asked on a contrast of its own | A ready phrase with a ready contrast partner, or two ready phrases | A question on it needs the strip of some other pattern's phrase beside its own (file 07). Until the learner has met the words of one, nothing can be asked of it. |
-| Can become known | Two ready phrases | File 02 never counts it as known, however often its one phrase is answered. |
+| Has enough ready material for a new proof | Two ready phrases of its own | File 02 can teach the pattern and wait for a second playable phrase before proving it. |
 
 The report gives the three counts, and lists the ready patterns that lack the second and
 the third. A partner made by leaving a word out (below) is a phrase with no pattern, so
@@ -1331,7 +1337,11 @@ and without it.
   whether it is sound Mandarin, and it often is not: 我的书 without 的 is no phrase. What
   is left must be a built word itself, as 你好 is; or an example line of the syllabus,
   at any level the mirror holds; or, once that source is in use, a Tatoeba sentence
-  written by a native speaker. It must pass the three conditions above as well. Where
+  written by a native speaker. It must pass the three conditions above as well. And its words must be exactly the
+  original's, in their order, with the one left out. Where leaving a word out makes its
+  two neighbours read as one word, or splits one, what is left is another phrase and
+  is rejected. How the neighbours are said where they now meet is worked out afresh, as
+  for any phrase (4.8). Where
   what is left is already an accepted phrase, no new phrase is made, and the two are a
   contrast as they stand.
 - **An accepted partner is a phrase like any other.** It has a code in the registry, a
@@ -1638,7 +1648,10 @@ the project is scaffolded; neither changes this design.
     - The relation has no cycle.
     - `hint` and `parts` return no hint whose concept has no approved picture. Removing a
       hint's last picture file makes both stop returning it for that run.
-    - `clips_hash` returns the value in `meta`. A build that changes one picture and no
+    - `clips_hash` returns the value in `meta`. A build that corrects one clip's spans
+      and changes no sound gives another value. A character split by a forced line into
+      two pieces, one of them a single stroke, has `fully_parted` 1 and `buildable` 0,
+      and tracks no `assemble`. A build that changes one picture and no
       clip keeps it. Approving one more clip changes it, and so does retiring a voice.
     - Removing a phrase's last careful clip file makes `phrases_for` stop returning it and
       lowers its pattern's count of ready phrases for that run. Removing its natural clip
@@ -2027,3 +2040,9 @@ rework. Each point was checked against this file, the archived syllabus list and
   - A particle's unpicturable mark is `link`'s own and needs no line in `pictures.tsv`.
   - `lookalike_max` has a starting value. An earlier form is found by its character and
     its source's reference. Three leftover counts of 500 words are corrected.
+- After a further outside review: `char.buildable` holds the one rule of buildability,
+  which `fully_parted` alone did not; a contrast partner made by leaving a word out must
+  segment into exactly the words that were left; `clips_hash` covers what a scorer reads
+  of a clip, its spans included, and not only its sound; `hinted_by` leaves out a
+  reduced part that has only its full character's hint; the lock file says who holds
+  it.
