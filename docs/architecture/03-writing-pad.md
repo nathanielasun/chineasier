@@ -438,7 +438,7 @@ neither a right-handed nor a left-handed writer has to reach across.
 
 - **A tap of Shift** means Shift pressed and released with no other key in between, within
   `shift_tap_max`. Holding Shift to reach Shift + Delete and then letting go does nothing.
-  This is the only place the pad looks at a duration, and it is not shown.
+  A tap is told from a hold by its length alone, and that length is never shown.
 - "Done" with nothing written is ignored.
 - Outside write mode, a tap of Shift on a visible pad enters it, as a click on the pad does.
 - The keyboard stays with the web view throughout; the capture layer takes touches and
@@ -586,7 +586,7 @@ height.
   stroke, and then again without any stroke shorter than `noise_length` of the first box's
   larger span. A stray mark beside the character then cannot stretch the box. A dot is
   about three times that long and stays in.
-- **Two passes, always.** After the first assignment, a written stroke that matched
+- **Two passes, wherever there is something to refit by.** After the first assignment, a written stroke that matched
   nothing and is shorter than `noise_length` in the fitted frame is set aside as noise.
   The fit is then redone by least squares over the matched points, and the assignment is
   run once more without the noise. Noise takes no part in anything after this: not the
@@ -620,8 +620,9 @@ Neither case looks at the smaller span. A character written at half size anywher
 pad is fitted like any other, however flat or narrow it is.
 
 **Step 3. Assign strokes.** A table of costs is built, written stroke against reference
-stroke. A cost combines the average distance between matching points, the greatest
-separation along the two lines, and the difference in length. Each cell holds the smaller
+stroke. A cost is a weighted sum of three measures, each in box widths of the fitted
+frame: the average distance between matching points, the greatest separation along the
+two lines, and the difference in length. The weights are `cost_weights`. Each cell holds the smaller
 of the cost as written and the cost reversed.
 
 - A small extra cost for distance in sequence (`order_tiebreak`) makes parallel strokes that
@@ -865,9 +866,11 @@ been tested on real traces.
 | `frame_min_extent` | 0.2 | 4.7, 4.8 | Own guess. Measured on the ink's larger span. It must stay under half the larger span of the smallest reference character, so that half-size writing is always fitted. Check 6 tests this against the data. |
 | `side_min` | 0.15 | 4.7 | Own guess: under this, two strokes lie over each other and neither is to one side |
 | `cost_scale` | 10,000 for one box width | 4.8 | Design: a ten-thousandth of the box is far finer than a finger |
-| `order_tiebreak`, `miss_cost` | To be set on real traces, as whole numbers on the scale of `cost_scale` | 4.8 | |
+| `cost_weights` | 1, 0.5, 0.5 | 4.8 | Own guess: the average distance leads, and the other two tell apart strokes that lie close together |
+| `miss_cost` | 3,000, which is 0.3 of a box width | 4.8 | Own guess. A written stroke is paired with a reference stroke only when their cost is under twice this, 0.6 of a box width. To be set on the traces of hands-on test 5 |
+| `order_tiebreak` | 20 for each place apart in sequence | 4.8 | Own guess: far below any real difference between two strokes, so it decides only between pairings that are otherwise equal |
 | `forbid_cost` | 1,000 times `miss_cost` | 4.8 | Design: far above any true cost, far below what a 64-bit number holds |
-| `dot_length` | 0.06 | 4.8 | Research agent's guess |
+| `dot_length` | 0.12 | 4.8 | Own guess. It has to be longer than an ordinary dot, which is about 0.09 of the ink's span (three times `noise_length`), or a dot written the other way would fail on direction. The research agent's 0.06 was under that |
 | `shape_max` | 0.4 | 4.8 | Hanzi Writer |
 | `length_min`, `length_max` | 0.35, 4.5 | 4.8 | Hanzi Writer; Inkstone |
 | `angle_first`, `angle_later` | 36°, 72° | 4.8 | Inkstone |
@@ -994,15 +997,18 @@ module, because file 07 chooses by touch from its first lesson. The rest follow 
    nothing. Killing the app outright in write mode leaves a cursor that is visible and
    moves. With the window moved and resized from the keyboard, and taken to full screen
    and back, while the pad is held, touches still arrive and the cursor stays hidden.
+   The app attaches the cursor once at every start: started with the cursor left
+   detached, by a test hook, it moves again.
 2. **Pen and strays.** With a palm resting on the pad, one finger still draws one stroke
    per contact, and the palm appears only as stray touches. A touch the system cancels
    arrives as `cancel` and never as `up`, on the channel and inside the core, and a
-   stroke it ends is marked `cut`.
+   stroke it ends is marked `cut`. So does a touch that never ends: with no update for
+   `stale_touch_ms`, it is ended as `cancel` when the next contact begins.
 3. **Trace buffer and file.** A removed stroke stays in the file with `removed_at` set. The
    file exists before `pad_finish` returns. Reading a file back gives the same points. The
    axes are correct for a pad that is not square: a circle drawn on the trackpad is a circle
-   after conversion to millimetres. The file holds `first_action_ms` and `prompt_ms` as
-   `pad_finish` was given them, and `ink_score`, handed the file and the characters and
+   after conversion to millimetres. The file holds `prompt_ms` as `pad_finish` was given it, and
+   `first_action_ms` as counted from the prompt's time that `pad_finish` was given, and `ink_score`, handed the file and the characters and
    nothing else, returns the first character's thinking time as the one less the other.
    A touch that began before `pad_begin` adds no stroke. A trace made with a mouse
    records the size the stage was laid out for, and a click that does not move is a tap.
@@ -1283,3 +1289,9 @@ module, because file 07 chooses by touch from its first lesson. The rest follow 
     had it stay open until the learner left the lesson.
   - The audit's doubt about a part written out of order was half right: only an error
     among the part's own strokes is the part's fault.
+- After an independent read of that round: `miss_cost`, `order_tiebreak` and the weights
+  of the three measures in a cost have starting values, where two had none and the
+  third was unstated; `dot_length` is 0.12, above the length of an ordinary dot, so that
+  a dot written the other way passes as check 6 says; a touch that never ends and the
+  cursor attached at each start each have an acceptance check; three sentences reworded
+  (the tap of Shift, the two passes, what `pad_finish` is given).
