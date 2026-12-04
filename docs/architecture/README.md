@@ -348,7 +348,8 @@ Designed in full in [07-lesson-engine.md](07-lesson-engine.md). In outline:
   heard one after the other. A new character is watched, traced, written with guidance,
   and after that written only from memory.
 - **Every exercise type tests one named skill**, with a declared pass mark and guess
-  chance. A handwritten word also gives a direct result for each of its characters.
+  chance. What a standing then claims is no more than its questions could show: a spoken
+  skill is the word's tones, and a pattern's skills are that its phrases are told apart. A handwritten word also gives a direct result for each of its characters.
   Recognition is proved by three right answers on a field of eight pictures. A spoken
   answer shows its tones, not its word: it is declared at one chance in four a syllable,
   and a word's spoken skills are proved only while its heard ones are.
@@ -358,7 +359,9 @@ Designed in full in [07-lesson-engine.md](07-lesson-engine.md). In outline:
   field or a picture, is put off and not asked badly.
 - **A loop** is about ten minutes: about nine questions on each word, the first a few
   turns after the word is met, and the last question of the loop an easy one. Where part
-  of a word may be known already, the loop checks before it teaches anything. What a
+  of a word may be known already, the loop checks it with one question before it teaches
+  anything, and a right answer by ear or by sight shortens the teaching without counting
+  as proof. What a
   loop leaves right and not yet proved is asked again in review.
 - **Where a loop stands is worked out from the record.** A loop that was left resumes
   within half an hour, asking before it goes on and showing again what was missed. Later
@@ -523,8 +526,10 @@ Each architecture file names its fallback in case its test fails.
 4. Writing pad.
 5. Knowledge map.
 6. Reference audio second pass: the natural pace and further voices. Scoring the learner's
-   voice: the microphone, the learner's scale, and tone verdicts. `speech prove` must
-   hold before a spoken answer is judged.
+   voice adds the microphone, the learner's scale, and tone verdicts. Install verified
+   models and proof together (file 06). Enable assessment only for utterances whose
+   required kinds have coverage. The initial single-voice frames remain usable for
+   listening and speaking practice.
 7. Building characters from pieces.
 8. Technical vocabulary.
 9. The pinyin tool.
@@ -540,12 +545,15 @@ Each architecture file names its fallback in case its test fails.
 | [04-character-input.md](04-character-input.md) | Accepted for now; corrected after the consistency audit and its follow-up check, extended after file 05, corrected after two independent reads, changed after file 07 (the palette's layout, the divide key), and corrected after the second outside check of files 01 to 07 (one palette for a question, wrong arrangements, the declared guess chance, when a word may be spelled); awaiting review |
 | [05-reference-audio.md](05-reference-audio.md) | First draft, corrected after two independent reads and revised after the learner's question on clip review, again after file 06, in two commands and its note on fetching after file 07, and after the second outside check of files 01 to 07 (the tone bands, a clip's ID, the hold-out); its two question rounds are closed; awaiting review |
 | [06-pronunciation-scoring.md](06-pronunciation-scoring.md) | Accepted for now, after an independent read, its confirming pass and the archived 05–06 check. Changed after the second outside check of files 01 to 07: the tone bands, neutral syllables, finding the syllables, the learner's scale, the opening tail, and the proof; awaiting review. |
-| [07-lesson-engine.md](07-lesson-engine.md) | Rewritten after two independent reads of its first draft, corrected after two confirming reads and a last independent read, and for both versions of the consistency check; awaiting review. |
+| [07-lesson-engine.md](07-lesson-engine.md) | Rewritten after two independent reads of its first draft, corrected after two confirming reads and a last independent read, for both versions of the consistency check, and for a further outside review of 3 December 2026; awaiting review. |
 | 08-knowledge-map.md | Not started |
 | 09-technical-vocabulary.md | Not started |
-| [01-07-consistency-check.md](01-07-consistency-check.md) | Current cross-module review, including the disposition of each earlier finding. Its points have since been taken up in files 00 to 07; each file's change log says how. |
+| [01-07-consistency-check.md](01-07-consistency-check.md) | Current severity-ranked review, verified closures, and corresponding acceptance cases. The two earlier inventories are archived. |
 | [01-04-consistency-check.md](archived-checks/01-04-consistency-check.md) | Archived review of files 00 to 04. |
 | [05-06-consistency-check.md](archived-checks/05-06-consistency-check.md) | Archived review of files 05 and 06. |
+
+The latest review records the follow-up changes across 00–07 and their acceptance
+cases in the consistency check.
 
 Code starts only after the full set is accepted.
 
@@ -571,16 +579,16 @@ Code starts only after the full set is accepted.
 - **Audio:** every clip in a build passed both automatic checks, or carries a Mandarin
   speaker's decision, or is a short clip marked as passed on tone alone; and each was
   heard through by the learner. Flagged clips return to review.
-- **Pronunciation:** a hold-out of labelled human recordings, which no band was fitted on
-  and the pitch check did not sift, comes out right as labelled and not right when asked
-  as another tone; the reference clips likewise; no contour is right for two tones; your
-  own deliberate pitch gestures are read as what they were; and can't tell stays under
-  its limit.
-- **Lessons:** a loop of 女 and 好 runs from the record alone: stopped anywhere and
-  opened again at once, it takes up at the same next turn. Every question ends on the right answer, except a cold check
-  answered "don't know". No step shows a word of English, or sounds anything but a clip
-  or the learner's own recording. The guess chance stored with every attempt follows from
-  what was on the screen: one over the choices shown, or, for a choice of tone, one over
-  the tones the learner had met.
+- **Pronunciation:** test the unfiltered hold-out and paired reference recordings
+  against their positive and negative limits for each supported kind. Verify that
+  unsupported utterances stay in practice, isolated assessment can run on its own,
+  and an interrupted speech install leaves a complete generation or unavailable
+  assessment. Check the learner's deliberate pitch gestures and the can't-tell rate.
+- **Lessons:** a committed turn of 女 and 好 survives reopening. With the same present
+  evidence and capabilities, the next turn matches uninterrupted execution.
+  Completed turns survive a late rescore. Test an opening screen with only fallback
+  review, review of a two-phrase pattern until proof, and an interrupted last
+  spelling presentation. Verify the stored answer key for choices and the declared
+  guess chance for each exercise, including the projected accepted speech readings.
 - **Map:** confidence shown matches the learner model for sampled nodes; selecting a frontier
   region changes the next study queue.
