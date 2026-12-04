@@ -112,7 +112,7 @@ chosen:
       { "place": "E",  "concept": "concept:c000042", "asset": "5be0177c2d90aa41",
         "node": "word:女:nv3" },
       { "place": "S",  "concept": "concept:c000108", "asset": "c27d5e9014ab63f0",
-                "node": "char:子" } ] },
+        "node": "char:子" } ] },
   "for": null,
   "against": null,
   "closing": false
@@ -126,11 +126,11 @@ chosen:
 | `word` | When the node is a character and the question was put through a word, the word that was asked for (file 00). Otherwise null. |
 | `phrase` | The phrase the question was asked through, or null. |
 | `clips` | Every clip played up to the answer, in order: its asset, its voice and its pace written out (file 05), the time it started in milliseconds from the start of the prompt, and whether the learner asked for it. |
-| `reference` | For a spoken answer, the asset it is to be compared with: the clip last heard before the take that was kept, or, where the question played none, the clip of 4.15. Null for any other answer. |
-| `expected` | For a spoken answer, exactly what the scorer is given, as file 06 section 3.2 lists it: the node and skill asked about, the syllables as said with their sound nodes, the other accepted sayings, which syllables are asked for, and the reference clip. `reference` repeats that last one, as file 00 names it. It is written here, and not only worked out when scoring, so that an answer stored unscored can be scored later against what was asked, whatever the content has since become. It is a spelling, and stays in the core (file 01 section 3.3). Null for any other answer. |
+| `reference` | For a spoken answer, the clip it is to be compared with, written as an entry of `clips` is: its asset, its voice and its pace. It is the clip last heard before the take that was kept, or, where the question played none, the clip of 4.15. The voice and the pace are written out because a later build may no longer hold the clip, and a rescore then needs them to choose the clip that stands in (file 06). Null for any other answer. |
+| `expected` | For a spoken answer, exactly what the scorer is given, as file 06 section 3.2 lists it: the node and skill asked about, the syllables as said with their sound nodes, the other accepted sayings, which syllables are asked for, named by their place in the utterance, and the reference clip. Where the word asked about stands twice in a phrase, its first place is the one named. `reference` repeats that last one, as file 00 names it. It is written here, and not only worked out when scoring, so that an answer stored unscored can be scored later against what was asked, whatever the content has since become. It is a spelling, and stays in the core (file 01 section 3.3). Null for any other answer. |
 | `field` | The choices offered: the layout, and what stood in each place. A picture is named by its concept and asset, a strip by its phrase, a sound tile by its sound and its asset with the voice and pace written out, a pitch shape by its tone. Each picture also carries `node`: the word, character or part the learner knows that picture by, which is what a mix-up would name. A word is named only where the concept is its first meaning (file 01). In a cold check the other pictures stand for nothing the learner knows, and their `node` is null. The whole field is null for an answer that is written, built, typed or spoken. A built answer's palette is in its `response`, as file 04 lays down. A field is chosen once, when its question is first shown, and is the same in the prompt of every try. |
-| `for` | For a check put through a whole that contains the node (file 02), the node the check was made for. The attempt's `node_id` is then that whole. The lesson engine reads it back when it works out where a loop stands, to tell which planned check an attempt answered. Otherwise null. |
-| `against` | For a question asked straight after a `pair` step, as a follow-up or as the drill of a mix-up in review (4.6, 4.13), the node the answer was set beside. File 02 reads it to know that the pair has been drilled. Otherwise null. |
+| `for` | For a check, or the drill of a mix-up, put through a whole that contains the node (file 02), the node it was made for. The attempt's `node_id` is then that whole. The lesson engine reads it back when it works out where a loop stands, to tell which planned check an attempt answered. Otherwise null. |
+| `against` | For a question asked straight after two things were set side by side, the node the answer was set beside. That is a question after a `pair` step, in a follow-up or in the drill of a mix-up in review, and also the `build` or `spell` that follows file 04's showing of one piece beside another, or of two sounds heard and spelled together (4.6, 4.13). File 02 reads it to know that the pair has been drilled. Otherwise null. |
 | `closing` | True for a loop's closing question (4.9), false for every other. The lesson engine reads it back when it works out where a loop stands, so that a closing question already answered is never asked twice. |
 
 **`response`**, for an answer given by choosing:
@@ -311,7 +311,8 @@ that a reloaded web view can draw what was already written.
 - Audio (file 05): `audio_prompt`, `audio_replay`, `audio_model`, `audio_voices`,
   `audio_credits`.
 - Speech (file 06): the voice commands of its section 3.1, `speech_prepare`,
-  `speech_score`, `speech_status`, `speech_calibration`, `speech_set_sounds`.
+  `speech_score`, `speech_rest`, `speech_status`, `speech_calibration`,
+  `speech_set_sounds`.
 
 Five of the learner model's commands were added for this file: `learner_loop`,
 `learner_set_askable`, `learner_defer`, `learner_mark_recap` and
@@ -524,7 +525,7 @@ Steps that are practice. Each is stored with the context `practice` and is never
 | Type | What it is |
 |---|---|
 | `trace`, `guided` | The pad's two practice modes (file 03). |
-| `repeat` | A new sound, a word or a phrase said after the model. Stored with its recording. The attempt's node is the sound or the word, and for a phrase its pattern (file 00). |
+| `repeat` | A new sound, a word or a phrase said after the model. Stored with its recording, which is not scored: it is never sent to `speech_score` and does not feed the learner's scale (file 06 section 4.6). The attempt's node is the sound or the word, and for a phrase its pattern (file 00). |
 | `say_free` | A speaking step while the microphone is not in use (4.15). No capture. |
 | `guess` | A guess before an item is taught (4.8). |
 
@@ -564,7 +565,7 @@ The spelling steps that file 04 calls practice are stored the same way.
   `see_say` only inside a phrase (file 06). It cannot be said alone.
 - **`sound_pick` is evidence only when the answer is another recording than the one just
   heard.** Otherwise it could be answered by matching two copies of one recording.
-    - For a sound with a tone, the tile that holds the answer is asked of file 05 with the
+  - For a sound with a tone, the tile that holds the answer is asked of file 05 with the
     prompt's own clip ruled out. On the clips file 05 plans, a sound said alone has one
     recording. So for now this question is never evidence for such a sound, and what
     proves its `listen` is `tone_pick`.
@@ -695,7 +696,7 @@ or built answer the picture does that. For the rest:
 | `see_pick` | None is of a met word written the same way, as the two words written 长 are. |
 | `see_say` | A word whose written form another met word shares is read aloud only inside a phrase, which says which word it is. |
 | `picture_say` | A word whose picture another met word also means is not asked this way while both are met. File 01's report lists such pairs. |
-| `write`, `build` of a piece asked as itself | Its picture is the picture of no met word and of no other met piece. Where it is, as the picture for grass would be for 艹 once 草 is met, the picture no longer says which of the two to write, and the piece is not asked to be written alone. It is still recognised, by `see_pick`, and its writing is still credited from the characters that contain it (file 02). The answers a picture could be asking for are found with file 01's `hinted_by`, for pieces, and `words_for` at rank 0, for words. File 01's report lists pieces that share a hint. |
+| `write`, `build` of a piece asked as itself | Its picture is the picture of no met word and of no other met character or part whose `hint` is that concept. Where it is, as the picture for grass would be for 艹 once 草 is met, the picture no longer says which of the two to write, and the piece is not asked to be written alone. It is still recognised, by `see_pick`, and its writing is still credited from the characters that contain it (file 02). The answers a picture could be asking for are found with file 01's `hinted_by`, for characters and parts, whether the concept is their own hint or the first meaning of their word, and `words_for` at rank 0, for words. File 01's report lists pieces that share a hint. |
 
 **Pictures, for a cold check.** The learner has not been taught the word, so the first
 rule is turned round: every other picture is of a concept they have not met. Nothing can
@@ -853,7 +854,8 @@ handled as 4.15 says.
 **The `pair` step** sets two things that were taken for each other side by side. Each is
 shown and heard in turn: its picture, its written form where that is met, and its sound.
 
-- A piece that has no word is shown with its picture, and nothing is heard.
+- A piece that has no word the learner has met is shown with its picture, and nothing
+  is heard.
 - A neutral-tone sound is heard in one frame, and both sides on the same carrier, one
   the learner has met (4.14).
 - The question that follows a `pair` names in its prompt, as `against`, what its answer
@@ -870,6 +872,9 @@ shown and heard in turn: its picture, its written form where that is met, and it
 | The pattern in a simpler phrase, or the one new word | `phrase_pick` on the shorter phrase, or the word's own `hear_pick` or `see_pick` |
 | The piece given beside the piece expected; the full character narrowing into its squeezed form | What file 04 shows, then `build` again |
 | Two sounds heard and spelled side by side | What file 04 shows, then `spell` |
+
+A `build` or a `spell` asked after file 04 has shown two things side by side names its
+partner as `against`, as a question after a `pair` does.
 
 A weak neutral-tone syllable whose sound has no carrier the learner has met gets no
 follow-up. The word has just been heard again in its `confirm`, and there is nothing
@@ -927,7 +932,9 @@ sides: by ear, by sight and in writing (its section 4.11). Each step belongs to 
   there is no introduction, and nothing is named: file 02 holds the word as met by being
   shown.
 - Which clip a step plays is file 05's choice. For something new that is the careful
-  pace, and for a sound said alone it is the recorded human voice.
+  pace, unless the learner has set `audio.pace` to `natural`, which holds at an
+  introduction and in a cold check too (file 05 section 4.10). For a sound said alone it
+  is the recorded human voice.
 
 **A neutral-tone sound** is never said alone, so step 2 differs for one (files 02 and
 05).
@@ -1054,9 +1061,10 @@ pattern.
    picture, so that how the word is made can be seen.
 4. **After a wrong guess the picture that was chosen is handed back to what it belongs
    to.** Before it leaves the stage it is shown with its own word, written and spoken,
-   which the learner already knows. Where it is the hint of a character that has no
-   word, as the child's picture is of 子, it is shown with that character and nothing is
-   heard. The picture is then tied to what it belongs to and not to the new word. Then
+   which the learner already knows. Where it belongs to a character that has no
+   word the learner has met, as the child's picture belongs to 子, and as a picture would
+   to a character that came without its word (4.7), it is shown with that character and
+   nothing is heard. The picture is then tied to what it belongs to and not to the new word. Then
    the right picture and the new word are shown once more.
 5. The introduction goes on from step 1 of 4.7: the sound with the picture, its sounds,
    the two together. The characters need no introducing.
@@ -1106,8 +1114,8 @@ chose the loop against it.
 - **Whether a skill is proved is file 02's to say.** `learner_confidence` reports it, and
   the lesson engine never works the guess rule out for itself.
 - **In the first loops nothing is proved by choosing.** A field of three pictures needs
-  five right answers and the loop asks three. A spoken skill needs four right answers or
-  more and the loop asks one. Such skills end the loop **waiting for proof**. Review asks
+  five right answers and the loop asks three. A spoken skill needs from two to
+  seven right answers and the loop asks one. Such skills end the loop **waiting for proof**. Review asks
   each of them again after a gap, with the purpose `unproved` (4.13), and does not wait
   for its memory to fade first. File 02 does not count a skill that is only waiting for
   proof as unsettled. A phrase that needs such a word waits until it is proved (file
@@ -1155,7 +1163,8 @@ no loop.
 3. An introduction, when one is due.
 4. A question that is ready.
 5. The question that has waited longest, ready or not, other than one that was missed in
-   the turn just before.
+   the turn just before. Questions that have waited equally long are taken in the order
+   given below for ready ones.
 6. The closing question. It is the loop's last. After it nothing more is asked: the
    `closing` step follows, and a missed question still waiting is left for review.
 
@@ -1232,7 +1241,7 @@ characters the learner has all met. It teaches no writing: no character is trace
    under the loop's pattern. Left out when the microphone is not in use.
 5. **The pattern is recorded.** `learner_mark_introduced` names the pattern and
    everything it needs (file 00 section 3): the words it uses, with their characters and
-   sounds. A node among them that was met only by being shown becomes taught by this, as
+   sounds, a held-back word apart (file 02 section 4.10). A node among them that was met only by being shown becomes taught by this, as
    file 02 section 4.5 requires. Naming a character here does not count as introducing
    its stroke order (file 02).
 6. **A new word** is introduced when the rule of 4.9 makes an introduction due, and in
@@ -1267,9 +1276,10 @@ mixes them with a new word's questions as 4.9 mixes items.
 - **A strip** is built, not stored (file 01): the pictures of the phrase's words in order,
   one approved picture of each word's first meaning, with the later mark where a grammar
   word stands.
-- **A contrast partner** is a phrase with no pattern of its own (file 01). It is shown
-  and heard beside its phrase and stands among the wrong strips, and no `phrase_pick` is
-  ever about it. File 01's `contrasts` returns the phrase that has the word, the place
+- **A contrast partner** that file 01 made by leaving the word out is a phrase with no
+  pattern of its own. It is shown and heard beside its phrase and stands among the wrong
+  strips, and no `phrase_pick` is ever about it. A partner that was already an accepted
+  phrase of some pattern is asked like any phrase of that pattern. File 01's `contrasts` returns the phrase that has the word, the place
   the word has in it, and the partner.
 - **A carried pattern** (4.11) is run by this section's steps even inside a
   building-block loop: its phrases come with it.
@@ -1322,8 +1332,8 @@ Escape again leaves. A click on the stage resumes too.
   way.
 - **A take broken off by a pause** is set aside (file 06), and the microphone opens again
   only when the pause is lifted, not at once.
-- **An answer in hand does not outlive a long pause.** Lifted within `recap_after`, the
-  pause leaves the answer as it was. Lifted later, the answer is dropped as on leaving,
+- **An answer in hand does not outlive a long pause.** Lifted within `recap_after` of the
+  learner's last key or touch, the pause leaves the answer as it was. Lifted later, the answer is dropped as on leaving,
   with `pad_abort` or `voice_abort`, and the table below applies: the loop resumes with a
   recap, or, past `session_gap`, is closed, and the opening screen is shown.
 
@@ -1354,11 +1364,14 @@ the same places.
 - A second copy of the loop's place, saved apart, could disagree with the record. That is
   why there is none.
 
-**Coming back.** The time away is counted from the last thing the loop recorded. The
+**Coming back.** There is one clock for it. While the program runs, the time away is
+counted from the learner's last key or touch in the run, which the core notes. The key
+that begins a pause is such a key. After the program was closed or lost, that moment is
+not known, and the time away is counted from the last thing the loop recorded. The
 practice steps of an introduction are recorded too, so that is never long before the
-learner really stopped. It is tested whenever the learner next acts: when a pause is
-lifted, when the machine wakes, when the opening screen is shown, and when a loop is
-started.
+learner really stopped. The time away is tested whenever the learner next acts: when a
+pause is lifted, when the machine wakes, when the opening screen is shown, and when a
+loop is started.
 
 | Away for | What happens |
 |---|---|
@@ -1380,17 +1393,20 @@ those items after that mark.
 - **A recap that was broken off is taken up under its own mark**, whatever the time away
   short of `session_gap`. The items it has not yet asked are asked, and no new mark is
   written.
-- **A new recap, with a new mark, begins** only when the loop is resumed after more than
-  `recap_after` with no recap unfinished.
+- **A new recap, with a new mark, begins** when a loop that carries items starts, and
+  when a loop is resumed after more than `recap_after` with no recap unfinished.
 - **Whether the loop takes on anything new is decided by its latest recap alone** (step 4
   below). A loop that took on nothing new after one break, and whose learner then
   answers a later recap well, goes on to its remaining items.
 
-So a loop closed in the middle of a recap takes it up where it stopped, and does not go
-on to introduce what the recap would have left out.
+So a loop whose recap was cut off, by leaving or by the program being closed, takes it
+up where it stopped, and does not go on to introduce what the recap would have left
+out.
 
 **A lesson left alone pauses itself**, after `recap_after` with no key and no touch, as
-if Escape had been pressed. And a row written by a loop that is still open stays in that
+Escape would pause it. No key was pressed, though: the time away is still counted from
+the learner's last real key or touch, so such a pause is already `recap_after` old when
+it begins. And a row written by a loop that is still open stays in that
 loop's session (file 02). So a loop resumed just inside `session_gap` does not slip into
 a second session with its next answer.
 
@@ -1469,8 +1485,8 @@ those skills out of what it proposes, so that nothing is offered that cannot be 
 - **With the pinyin tool on** and words waiting to be spelled (`spell_next`), a third
   offer stands at the lower edge between the halves: a pitch shape over a blank. It
   starts a spelling lesson (4.13).
-- With nothing left to teach the left half is empty. With nothing met and no check
-  waiting the right half is.
+- With nothing left to teach the left half is empty. With nothing that review could ask
+  now, the right half is.
 - There are no words on this screen. The map is `M` and settings are Command with `,`.
 
 **The first run.** On a new profile file 02 suggests the opening checks. The right half
@@ -1551,7 +1567,8 @@ asked through the exercise for its node and skill (4.4).
   they are not asked.
 - **When nothing that comes back can be played**, review ends on its closing screen as it
   does when nothing is owed. Each such thing was deferred (4.5), so the next batch does
-  not bring it back.
+  not bring it back. Review ends the same way when the stream has nothing more to give,
+  which can happen while much has been met (file 02).
 - **The boundary.** When the stream reports that it has passed from what is owed into the
   rest, review stops on a closing screen (4.17) whose row of owed squares is empty. That
   is how the learner sees that nothing is owed. "Go on" continues into further practice,
@@ -1628,7 +1645,7 @@ chosen by `audio_model`, which needs an ID for the moment (file 05).
 | `sound` | A sound said alone, or its frames |
 | `part` | A sound part's own word, then the sound the character has in the item (4.7) |
 | `strip`, `contrast`, `repeat` | A phrase, or a word to say again |
-| `guess`, `back` | The word, after a guess; the word that a wrongly guessed picture belongs to, and nothing where it belongs to a character with no word (4.8) |
+| `guess`, `back` | The word, after a guess; the word that a wrongly guessed picture belongs to, and nothing where it belongs to a character with no word the learner has met (4.8) |
 | `confirm` | The answer, after a question that was not spoken |
 | `model` | The reference of a spoken question that played no clip, and the model heard after a `say` step (4.15) |
 | `pair` | Each side of a mix-up (4.6) |
@@ -1667,15 +1684,17 @@ or whose voice it is. A second "hear it again" of a natural clip brings the care
 - A frame is drawn as two pitch-shape boxes side by side. The carrier's is grey and the
   neutral syllable's is black. No character stands over the carrier: file 05 knows a
   carrier as a sound, and the word it came from may be one the learner has not met.
-- **In an introduction** the usable frames play in turn, `frame_gap_ms` apart, so that
+- **In the `sound` step of an introduction** the usable frames play in turn,
+  `frame_gap_ms` apart, so that
   the same syllable is heard sitting high after one tone and low after another. "Hear it
   again" plays the set again.
 - **In a question, of any kind, one frame plays**, picked by the question's ID among the
   frames `audio_prompt` returned. A prompt is one thing to hold in mind, and a spoken
-    answer is lined up with one clip. In `echo` the learner says both syllables, and only
+  answer is lined up with one clip. In `echo` the learner says both syllables, and only
   the second is judged (file 06).
 - **In a `pair` step** one frame plays for each side, both on the same carrier, one the
-  learner has met (4.6).
+  learner has met (4.6). `audio_model` returns the usable frames and the lesson engine
+  picks.
 
 **No sound effects.** Nothing sounds in the program but reference clips and the learner's
 own recording: no chime for a right answer, no tone for a wrong one, no click on a key.
@@ -1696,7 +1715,9 @@ opens again: the same guard as for a replay.
 **One spoken question**, in the order of work that file 06 lays down:
 
 1. `speech_prepare` was called by `lesson_start`, so the service is up before it is
-   needed.
+   needed. When the run ends, by its last step or by leaving, the lesson engine calls
+   `speech_rest`, so that what was heard of the learner's voice in a short sitting is
+   kept (file 06).
 2. **The prompt and the reference.** For `echo` the clip plays, and it is the reference.
    For `picture_say` and `see_say` nothing plays. The reference is then the clip that
    `audio_model` would play to correct the answer, at the moment `model` (file 06 section
@@ -1709,7 +1730,9 @@ opens again: the same guard as for a replay.
 4. **The open microphone is a blue ring around the centre**, whose thickness follows the
    `level` event. Blue is the program's hand, and here its ear.
 5. The answer ends by quiet (file 06), by "go on", which is `voice_end`, or by "don't
-   know", which is `voice_give_up`. These are the pad's keys.
+   know", which is `voice_give_up`. These are the pad's keys. The lesson engine gives
+   each of the two calls the time the prompt reached the screen, on the core's clock:
+   the microphone cannot see the prompt, any more than the pad can.
 6. **Left with nothing said**, the microphone closes by itself (`stopped`, with `idle`).
    The ring goes grey. "Go on" opens it again, and nothing is counted.
 7. **While scoring takes long**, past `busy_after_ms`, the ring turns slowly. Past
@@ -1838,7 +1861,7 @@ as thick as the reference character's own. They are set by eye in the scaffold.
   gives them.
 - **The centre holds everything else.** The picture stands small at its top. Under it the
   word stands in a row: characters already built in black, the character being built as
-  its slots, plain outlines that fill in writing order (file 04), and characters still to
+  its slots, plain outlines that fill in the order file 04 gives, and characters still to
   come as empty boxes. A character of the word that is not being asked stands already in
   place.
 - `D` or `K` divides a slot, and the rows return for that slot alone, with the slot lit
@@ -2093,7 +2116,7 @@ Settings are the one part of the program written in English. They open with Comm
 | | Motion: as the system, or reduced | `lesson.motion` |
 | Pinyin | The pinyin tool. File 08 decides where else it is offered. | `pinyin.use` (file 04) |
 | Profiles | Create, switch, rename, duplicate, archive, export, import, delete, and a guest | The profile commands of file 02 |
-| About | The content version, the state of the speech service, and the credits | |
+| About | The content version, the state of the speech service and of its proof, and the credits | |
 
 **Credits** are the last page of settings, built by `lesson_credits` from the content and
 from the app's own list: every source with its licence, and the pictures and earlier
@@ -2117,7 +2140,9 @@ opens no database (file 00), so the core hands the page what it shows.
   Thinking times run to hundreds of milliseconds and file 02's `think_floor` is 150 ms,
   so this is fine enough.
 - Both clocks stop while the machine sleeps. A step that spans a sleep is an
-  interruption, and on waking the time away is tested as 4.11 says.
+  interruption, and on waking the time away is tested as 4.11 says. The time away is
+  the one thing counted on the wall clock, which runs through sleep: a machine asleep
+  for an hour has been away for an hour.
 
 ### 4.23 Settings and starting values
 
@@ -2293,6 +2318,7 @@ Exact versions of Svelte, SvelteKit and Tauri are fixed when the project is scaf
 | No microphone, or permission refused | A message says what to allow. The run goes on as 4.15 describes for a lesson without the microphone. |
 | The microphone is left open with nothing said | It closes by itself and the ring goes grey. "Go on" opens it again. |
 | The speech service is down | A spoken answer is recorded, stored unscored and shown as one the scorer could not tell. The reference plays (file 06). |
+| No proof holds for the tone scorer, or it missed a limit | `speech_score` refuses with `speech.unproven`. A spoken answer is recorded, stored unscored and shown as one the scorer could not tell, as when the service is down. It is scored once a proof holds (file 06 section 4.13). |
 | Speaking is paused for the session | The card of 4.15. |
 | A recording or a trace cannot be written | Nothing is recorded for that answer (file 02). A message says so. Written and spoken questions are left out until captures can be saved again, and file 02 is told with `learner_set_askable`. |
 | The database cannot be written | The answer is refused (file 02) and the step stays on the screen under a message. |
@@ -2359,7 +2385,7 @@ could not be asked is owed as unasked once it can be.
 1. **The stage and touch** (step 3).
    - The stage has the device's proportions. The square's place on it equals the `box` a
      trace records: `x` 0.189 and `w` 0.621 on this pad.
-      - `lesson_offer` returns the proportions last known, and the stage is laid out from
+   - `lesson_offer` returns the proportions last known, and the stage is laid out from
      them. With another trackpad attached, the first touch of the run lays the stage out
      again, the new size is kept in `settings.json`, and that touch chooses nothing.
    - The cursor is hidden from `lesson_start` to the end of a run, through steps of every
@@ -2373,7 +2399,7 @@ could not be asked is owed as unasked once it can be.
      chooses the place of its number, and the `device` is `keys`.
    - The place a touch chose is worked out in the core: with the web view stopped, a
      touch and a lift still store the attempt.
-      - A report that names a step no longer in hand changes nothing.
+   - A report that names a step no longer in hand changes nothing.
    - A touch that began before `lesson_shown` was reported for its step chooses nothing.
    - A touch that file 03 reports as cancelled chooses nothing, leaves `changes` as it
      was, and is listed in `touches` as cancelled.
@@ -2398,7 +2424,7 @@ could not be asked is owed as unasked once it can be.
    - The app is killed while a `confirm` is on the screen, and again just after it was
      dismissed: both times the loop takes up at the same next turn, and the answer is in
      the record once.
-      - The app is killed after the closing question was answered and before the loop was
+   - The app is killed after the closing question was answered and before the loop was
      ended. On return the closing question is not asked again, because its attempt's
      prompt has `closing` true, and the loop goes to its end.
    - Counted from the record alone, the turns of a loop are the same before and after a
@@ -2412,16 +2438,16 @@ could not be asked is owed as unasked once it can be.
      `field_near_max`.
    - 他 and 她 never stand in one field for `hear_pick`.
    - Three pictures shown give a `guess_chance` of 0.333. Eight give 0.125.
-      - Where only one picture could be shown, the question is not asked, and review
+   - Where only one picture could be shown, the question is not asked, and review
      returns its skill as unasked once the learner has met something more.
    - The places are the same on each try of a question and differ between questions.
    - A concept with three approved pictures is shown by each of them over time.
    - Two checks of one word in one run, by ear and by sight, show the same eight
      pictures in different places.
    - A question whose field would hold one choice, or two drawn alike, is not asked.
-          `learner_defer` is called, and the next review batch does not return that node and
-     skill. After the next introduction it is returned again, and is asked if it can now
-     be played.
+     `learner_defer` is called, and the next review batch does not return that node and
+     skill. Once a node is next newly met it is returned again, and is asked if it can
+     now be played.
    - With two tones met, a `tone_pick` attempt has a `guess_chance` of 0.5. With all four
      it has 0.25. With one it is not asked, and the sound's `listen` is deferred until a
      second tone is met.
@@ -2454,9 +2480,12 @@ could not be asked is owed as unasked once it can be.
      it proves nothing, and nothing follows it up.
    - With one item and nothing else to ask, a missed question is not asked again in the
      turn after it.
-      - A try's prompt holds the same field as the first try's.
+   - A try's prompt holds the same field as the first try's.
    - The prompt of a question asked straight after a `pair` step names what it was set
-     beside, as `against`.
+     beside, as `against`. So does a `build` asked again after file 04 has shown the
+     piece given beside the piece expected, and a `spell` asked after two sounds were
+     heard and spelled together. The drill of a mix-up put through a character names
+     the piece it was made for, as `for`.
 6. **Introductions** (step 3; tracing at step 4).
    - In `meet` no character is on the stage. In `form` there is no picture and no sound.
      No step moves on without "go on". No attempt made inside an introduction has a
@@ -2477,7 +2506,7 @@ could not be asked is owed as unasked once it can be.
      gives it there.
    - A grammar word shows the later mark. One that cannot be said alone is asked nothing
      in its loop but the `echo` of its sound.
-      - A word that brings the carrier of a frame has that carrier's sound heard alone
+   - A word that brings the carrier of a frame has that carrier's sound heard alone
      before the frames.
    - A part that can be asked on its own gets its own `form` step, and a `bind` step
      with its picture and no sound. So does 人 when 你 brings it without its word.
@@ -2495,18 +2524,18 @@ could not be asked is owed as unasked once it can be.
    - On fields of eight, a recognition skill answered right each time is asked exactly
      three times, apart from the closing question. On fields of three it is also asked
      three times, and file 02 does not report it proved.
-      - The last question is `hear_pick` of the item whose `listen` stands highest, and its
+   - The last question is `hear_pick` of the item whose `listen` stands highest, and its
      prompt has `closing` true. Nothing is asked after it: a question missed in the turn
      before it is left for review. A loop that asked nothing by ear has no closing
      question.
    - A loop with a side marked `check` asks that side's questions before it introduces
      anything, with the context `cold`. A wrong answer ends them and the side is taught.
-          With all right, the side's steps are left out of the introduction, except that a
+     With all right, the side's steps are left out of the introduction, except that a
      character which brings a part the learner has not met keeps its `parts` step. Where
      every side
      of an item passes, the item has no introduction and no `introduced` event, and file
      02 reports it as met by being shown.
-      - A skill that review asked while the loop was left is not asked again by the loop.
+   - A skill that review asked while the loop was left is not asked again by the loop.
    - When 你 brings 人 and the word 人 is not in the loop, 人 is asked once in writing,
      from its picture, and no clip plays.
    - A recognition skill missed every time is asked five times in the loop, not counting
@@ -2534,6 +2563,8 @@ could not be asked is owed as unasked once it can be.
    - A loop that was left is closed when the content has changed, however short the
      time.
    - A lesson left untouched for `recap_after` pauses itself.
+   - A pause begun four minutes into an answer and lifted two minutes later keeps the
+     answer and owes no recap: the time away is counted from the key that paused.
    - With captures failing, `learner_set_askable` leaves out the written and the spoken
      skills, and no such question is asked until one can be saved again.
 9. **The opening screen, the checks and the examples** (step 3).
@@ -2552,7 +2583,8 @@ could not be asked is owed as unasked once it can be.
     the table of 4.13 says. A mix-up is asked with its partner, and its question is stored
     as a `diagnosis`. A pattern's skill is asked through the phrase file 02
     returned. An unasked skill is returned and asked. A skill waiting for proof is returned as
-    `unproved` and asked with the context `review`. With the microphone off no spoken
+    `unproved` and asked with the context `review`. When the stream returns nothing,
+    review ends on its closing screen. With the microphone off no spoken
     skill is returned. When the stream passes the boundary, the closing screen is shown
     with no owed squares. A node opened from the map has the context `free`, three tries
     if it was taught and one if it was not.
@@ -2579,9 +2611,10 @@ could not be asked is owed as unasked once it can be.
       the answer before it, and a follow-up, which wait for their own.
     - "Hear it again" raises `replays` in a question and nothing in a step that only
       shows. In `picture_say` it does nothing while the question waits.
-    - In an introduction a sound's frames play in turn. A question plays one frame. The
+    - In the `sound` step of an introduction a sound's frames play in turn. A question
+      plays one frame. The
       carrier's box is grey each time, with no character over it.
-        - A sound tile's clip is asked of file 05 with the prompt's clip ruled out.
+    - A sound tile's clip is asked of file 05 with the prompt's clip ruled out.
     - A `sound_pick` asked after a `pair` step is stored with the context `diagnosis`.
       None is asked for a skill that is owed while its answering tile would play the
       prompt's own recording.
@@ -2603,11 +2636,11 @@ could not be asked is owed as unasked once it can be.
     - The answer is shown at once whatever was chosen. After a wrong guess the chosen
       picture is shown with its own word before it leaves.
     - The guess is stored with the context `practice`, and file 02 records no mix-up.
-        - The word's first question by ear has the wrongly guessed picture in its field.
-    - After a wrong guess that chose the hint's picture of a character with no word, that
-      picture is shown with the character and nothing is played.
+    - The word's first question by ear has the wrongly guessed picture in its field.
+    - After a wrong guess that chose the picture of a character with no word the learner
+      has met, that picture is shown with the character and nothing is played.
 15. **Cards** (step 3).
-        - "Show more" shows no Mandarin and plays nothing. `lesson_more` is given the step
+    - "Show more" shows no Mandarin and plays nothing. `lesson_more` is given the step
       and the place, and no asset.
     - A mark records a `flagged` event and changes nothing else. Marking a character
       records its strokes, or, in an `origin` step, the one earlier form that was on the
@@ -2629,7 +2662,7 @@ could not be asked is owed as unasked once it can be.
     - In 你好, 你 stands in the right wing while 好 is written. With 你 wrong and 好
       right, 你 is brought back to the square and corrected, and the next try starts
       from 你.
-        - With `lesson.grid` on, the square shows the practice grid.
+    - With `lesson.grid` on, the square shows the practice grid.
     - For `gap_write`, a phrase of fourteen characters stands in the left wing in two
       columns, the second to the left of the first.
 17. **Speech joins** (step 6).
@@ -2643,16 +2676,21 @@ could not be asked is owed as unasked once it can be.
       its reason, calls `voice_retake` and uses no try.
     - Left idle, the microphone closes, the ring goes grey, and "go on" opens it again.
     - While scoring is slow the web view receives `lesson:busy`.
+    - A spoken attempt's `reference` holds the clip's voice and pace beside its asset.
+      When a run ends, by its last step or by leaving, `speech_rest` is called.
+    - A brisk syllable said just as the clip ends comes back as cut off, and is asked
+      again with no try used.
+    - While no proof of the tone scorer holds, a spoken answer is stored unscored and
+      shown as one the scorer could not tell.
     - A spoken answer of one syllable has a `guess_chance` of 0.25, 你好 has 0.0625,
       妈妈 has 0.125, and a neutral syllable asked in a frame has 0.5.
     - A spoken attempt's prompt holds its `reference` and its `expected`, so that one
       stored while the service was down is later scored on exactly those.
     - Four spoken answers in the right tone for a word whose `listen` is not proved leave
       `speak` on it not proved.
-    
     - After a reload with the microphone open, nothing of the prompt is in the
       recording.
-        - With the microphone off, a `say` step stands in for `picture_say` in a loop. It is
+    - With the microphone off, a `say` step stands in for `picture_say` in a loop. It is
       stored as `say_free`, with the context `practice` and no capture. A `sound` step
       records nothing, and file 02 proposes no spoken skill.
 18. **Building joins** (step 7). The rows show the arrangements and the ring the tiles,
@@ -2702,7 +2740,7 @@ could not be asked is owed as unasked once it can be.
   - the context `practice` also covers a guess before teaching and a speaking step made
     without the microphone;
   - a session continues when the program is reopened within `session_gap`;
-    - three interface principles: shown and not told, the only sounds are Mandarin, and no
+  - three interface principles: shown and not told, the only sounds are Mandarin, and no
     pointer in a lesson;
   - the guess chance of a choice of tone follows the tones met, not the shapes shown;
     the "don't know" control reads 不知道 once its words are known, not 不.
@@ -2712,11 +2750,11 @@ could not be asked is owed as unasked once it can be.
   - `sound_hint_min`, and a report of sound parts that have no word, since this file
     says when adding such a word is worth it (4.7); a report of met-able words that share
     a picture (4.5);
-    - `flags.tsv` also takes a character's strokes and an earlier form;
+  - `flags.tsv` also takes a character's strokes and an earlier form;
   - a phrase keeps its punctuation;
   - `credits`, for the credits page, and a report of pieces that share a hint (4.5).
 - **File 02**:
-    - new commands: `learner_loop`, `learner_set_askable`, `learner_defer`,
+  - new commands: `learner_loop`, `learner_set_askable`, `learner_defer`,
     `learner_mark_recap`, `learner_exercises_seen`, and the tool `learner loops`; the
     `recap` event;
   - a word's spoken skills are proved only while its heard ones are; a follow-up is a
@@ -2736,7 +2774,7 @@ could not be asked is owed as unasked once it can be.
   - recognition is proved by three right answers on a field of eight;
   - a skill that needs the microphone is left out of a family's value while `speech.use`
     is off;
-    - `learner_flag` also takes a character's strokes; `spell` has a row in the table of
+  - `learner_flag` also takes a character's strokes; `spell` has a row in the table of
     how skills are timed, and a chosen answer's thinking time runs to the lift;
   - a row written by a loop that is still open stays in that loop's session; the checks
     of one word are offered together, whatever a failure does to a search; the question
@@ -2747,7 +2785,7 @@ could not be asked is owed as unasked once it can be.
     gives no fluency observation.
 - **File 03**:
   - in a lesson the pad is held for the whole run; `pad_abort` for leaving an answer;
-        `pad_strokes` for drawing an answer again after a reload; `pad_help` for any card,
+    `pad_strokes` for drawing an answer again after a reload; `pad_help` for any card,
     with touches drawing nothing while one is open;
   - the pad reads no key, so Escape is the lesson engine's; touches are delivered inside
     the core to whoever holds the pad, with a cancelled touch told apart from a lift;
@@ -2792,7 +2830,7 @@ could not be asked is owed as unasked once it can be.
 - **The overview**: the `lesson` crate in the layout, the decisions of this module, what
   build step 3 builds ahead, and this module's line in the verification list.
 - **The outside check of files 01 to 07**
-    ([01-07-consistency-check.md](01-07-consistency-check.md)) was written against this
+  ([01-07-consistency-check.md](01-07-consistency-check.md)) was written against this
   file's first draft, and again against its rework. What it says of the lesson engine is
   answered above. What it says of files 00 to 06 on their own account has since been
   taken up in those files, and each records it in its own change log.
@@ -2874,7 +2912,7 @@ could not be asked is owed as unasked once it can be.
   - **Escape** is the lesson engine's to read, not the pad's. The core is handed the
     touches, and counts one only if it began after its step was shown.
   - **Settings of the installation** have their own two commands.
-    - A mix-up drilled in review is coaching. A contrast with no pair shows one phrase. A
+  - A mix-up drilled in review is coaching. A contrast with no pair shows one phrase. A
     question is one frame, never several. Fetching ahead is two turns. Digit keys choose
     on the ring only.
 - After a last independent read of the rework, which raised 22 points, and the second
@@ -2908,5 +2946,18 @@ could not be asked is owed as unasked once it can be.
     the screen, since the pad cannot see it; a built answer's guess chance is the figure
     `build_begin` returns, which leaves the arrangement out for a character written
     against its diagram's usual order; `spell_next` may return one word alone; a
-    contrast partner is a phrase with no pattern and no question of its own; a picture
-    names a word only where the concept is that word's first meaning.
+    contrast partner made by leaving a word out is a phrase with no pattern and no
+    question of its own; a picture
+    names a word only where the concept is that word's first meaning; `voice_end` is
+    passed the prompt's time; a repeated sound or word is recorded and not scored; a
+    spoken answer is not judged while the tone scorer has no proof.
+- After three independent reads of that round, and a confirming read of the fixes: a
+  picture is handed back without a sound wherever its character has no word the learner
+  has met, not only where it has no word at all; `against` is also written after file
+  04's own side-by-side showings, and `for` on a contrast put through a character; the
+  time away has one clock, the learner's last key or touch, and runs through sleep; a
+  lesson that pauses itself is already `recap_after` old; rule 5 has a tie-break; review
+  ends when the stream runs dry; a spoken answer's `reference` is written with its voice
+  and pace; `speech_rest` is called when a run ends; a pattern does not wait for a
+  held-back word, and is recorded without it; all frames play in turn only in the
+  `sound` step of an introduction.
