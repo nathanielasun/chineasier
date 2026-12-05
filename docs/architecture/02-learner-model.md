@@ -553,11 +553,13 @@ character's attempt part already includes it.
 - **The learner's fluent pace** for a skill is two numbers: a fluent thinking time and a
   fluent working rate. Each is the fast end of their own recent performance: the
   `fluent_percentile` point over their last `fluent_window` correct first tries on items
-  that were already proved. Until there are `fluent_min` such answers, the built-in
-  `start_pace` for the skill is used and blended out as answers arrive. For handwriting and
-  assembly it is kept separately for each kind of input device, since a mouse and a
-  trackpad are not equally fast. The kind is read from the attempt's `device` signal, so
-  it survives a replay and does not depend on a capture.
+  that were already proved. With `n` such answers, fewer than `fluent_min`, each number is
+  `(n × own + (fluent_min − n) × start) / fluent_min`, where `own` is that point over the
+  answers so far and `start` is the built-in `start_pace` for the skill (file 07 section
+  4.4). The built-in pace so counts for less with each answer, and for nothing from
+  `fluent_min` on. For handwriting and assembly it is kept separately for each kind of
+  input device, since a mouse and a trackpad are not equally fast. The kind is read from
+  the attempt's `device` signal, so it survives a replay and does not depend on a capture.
 - **Expected time** for an answer is the fluent thinking time plus the fluent working rate
   times the answer's units of work.
 - **Pace ratio** is the time taken divided by the expected time. For grading an answer
