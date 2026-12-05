@@ -1477,8 +1477,9 @@ the same places.
   rescore can change the evidence in file 02 while leaving the original verdict,
   recap outcome and completed turns intact.
 - **An attempt answers the turn it matches** in node, skill and context, and in its
-  prompt's `for`, `recap` and `closing`. The first such attempt is the turn's first try,
-  and the ones after it are its later tries.
+  prompt's `phrase`, `for`, `recap` and `closing`. Each question is one turn: the tries of
+  one question share its `question_id` and are ordered by `try` (file 00). So a word's
+  second `hear_pick` is a second turn, and not a later try of the first.
 - **Select the next unstarted turn from the record and the present.** Use current
   proof and confidence, first tries from outside the loop and current askability.
   A late rescore can change the ranking for a closing question that has yet to be
