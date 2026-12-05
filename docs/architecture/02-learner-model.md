@@ -1238,16 +1238,12 @@ without this rule a pair once recorded would be offered for ever.
 **The edge search in the stream.** While a search of 4.11 has a check left, its next check
 is offered in section 4, ahead of the other cold checks. On a new profile, where nothing
 has been met, it is the whole stream. Each check depends on the answer before it, so file
-07 asks for one at a time. Where more than one search has a check left, the stream first
-offers any check of the word that was checked last, and only then the check on the lowest
-rung. Among checks on one rung it takes the oral family's, then the reading family's,
-then the writing family's. The ladders of one scope hold the same words in the same
-order, so every check of one word comes before any check of the next. The first clause
-is needed because a failure can send a search back down its ladder. With all three
-searches at rung 64, a failed oral check moves that search to rung 48, which is lower
-than the 64 the other two have still to ask. Without the clause the stream would turn to
-another word with two checks of this one still to come. File 07 relies on the order to
-hold back what was right until the last check of a word is answered.
+07 asks for one at a time. Every check of one word comes before any check of the next:
+where more than one search has a check left, the stream first offers any check of the
+word that was checked last, and then the check on the lowest rung, the oral family's
+before the reading family's before the writing family's. The first clause matters when a
+failure sends one search back down its ladder. File 07 relies on this order to hold back
+what was right until the last check of a word is answered.
 
 A neutral-tone sound is asked about only through one of its frames, and only once the
 learner has met that frame's carrier (file 05). Until then it is left out of every section,

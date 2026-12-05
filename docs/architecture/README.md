@@ -537,6 +537,21 @@ Each architecture file names its fallback in case its test fails.
 8. Technical vocabulary.
 9. The pinyin tool.
 
+## Settled during the build
+
+Rare cases whose answer is better found by running the program than written in advance.
+Each has a starting default, so no build step waits on a decision, and the owner sees the
+default running before it is kept. A case that a test settles is in section 7 of its own
+file and is not repeated here. A case is added here in one line, and is not specified in
+the files (`AGENTS.md`, rule 7).
+
+| Case | Where | Start with |
+|---|---|---|
+| The closing screen of a review run that asked about many nodes, or that ended before any question | File 07 section 4.17 | The loop's layout with the most recent items, and no closing screen for a run that asked nothing. |
+| How unasked skills and skills waiting for proof take turns inside their one place in three | File 02 section 4.12 | Strict alternation, the one that has waited longest first. |
+| Sound is lost in the middle of a loop | File 05 section 6, file 07 section 6 | The loop pauses itself under the message, as a lesson left alone does. |
+| The opening checks on a new profile while no sound can be played | File 07 section 4.12 | The checks by sight and in writing only, and no loop after them until sound plays. |
+
 ## Status
 
 A file is **accepted** when its text is on `main`. Changes reach `main` only as a branch

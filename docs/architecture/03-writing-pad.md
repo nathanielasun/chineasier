@@ -334,22 +334,13 @@ value is the first thing hands-on test 1 measures.
 the machine sleeps, when whoever took the pad gives it back (4.4), or when anything fails. In every case the
 cursor is restored first. A guard restores it if the pad's code fails.
 
-**If the process is killed**, no guard runs. Two things were done to the cursor, and each
-has to end with the process.
-
-- **Hiding** belongs to the process that hid it, so the cursor is expected to show again
-  by itself when the app exits or crashes. Nothing done at the next start-up could show
-  it.
-- **Detaching** is the one to watch: a cursor left detached would be visible and would
-  not move. Apple describes the call as acting while the calling application is in
-  front. That is taken to mean it cannot outlive the process. It has not been run, and
-  the reading rests on the documentation alone.
-- Hands-on test 1 therefore kills the app outright in write mode and checks both: the
-  cursor is visible, and it moves (section 7).
-- As a second line, the app attaches the cursor once every time it starts. That call is
-  not counted, as hiding is, and does nothing where the cursor was never detached. If
-  detaching did outlive a killed process, starting the app again from the keyboard would
-  put it right. A small watchdog process is the fallback if the test fails.
+**If the process is killed**, no guard runs, and what was done to the cursor has to end
+with the process. Hiding belongs to the process that hid it, so the cursor shows again by
+itself. Detaching is expected to end the same way: Apple describes the call as acting
+while the calling application is in front. That reading rests on the documentation alone,
+so hands-on test 1 kills the app outright in write mode and checks that the cursor is
+visible and moves (section 7, which also gives the fallback). The app attaches the cursor
+once every time it starts, which does nothing where it was never detached.
 
 **System gestures.** macOS gives an app no documented way to switch off system gestures.
 One finger writing does not trigger them. An accidental second finger can. The pad asks for
