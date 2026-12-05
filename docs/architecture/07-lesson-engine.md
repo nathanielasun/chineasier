@@ -23,7 +23,7 @@ questions:
 | Choosing | No pointer in a lesson. A choice is made by touching the trackpad where the thing is: touch, slide, lift. Keys do the rest. A click is the fallback. |
 | Instructions | Shown, never written. Each way of answering is played once as an example, and one key plays it again. |
 | Sound | No sound effects. The only sounds are Mandarin. |
-| Coming back | A loop left unfinished resumes within half an hour. After that it is closed and its loose ends open the next one. What was taught before the break may have gone, so the loop asks before it goes on, shows again what was missed, and takes on nothing new if most of it was (4.11). To be looked at again in use. |
+| Coming back | A loop left unfinished resumes within half an hour (`session_gap`). After that it is closed and its loose ends open the next one. What was taught before the break may have gone, so the loop asks before it goes on, shows again what was missed, and takes on nothing new if most of it was (4.11). To be looked at again in use. |
 | First question | A few turns after a word is introduced, wherever the loop has something else to show or ask in between. An answer given sooner is graded as partly an echo (4.9). |
 | An unclear picture | A key shows more: other pictures of the same thing, what it is a kind of, and the nearest things it is not. The picture can be marked for review. No English. |
 | A guess first | Only where a word's parts are already known, and it never counts. A wrong guess must leave the right answer stronger: the answer is shown at once, and the picture wrongly chosen is handed back to its own word (4.8). |
@@ -661,7 +661,7 @@ recording that could not be judged uses up no try (file 06).
 
 | Context | Used for |
 |---|---|
-| `loop` | A question of a loop, about something the loop teaches or carries (4.9, 4.11). |
+| `loop` | A question of a loop that is not a check, a follow-up or practice: about what the loop teaches or carries, or, in a phrase loop with no new pattern, through a phrase of a pattern already met (4.9 to 4.11). |
 | `review` | A question from the review stream, other than the one that follows a mix-up being shown, or of a spelling lesson (4.13). |
 | `cold` | An opening check, a check of a side marked `check`, and a check ahead in review. |
 | `diagnosis` | A follow-up (4.6), and the question that follows a mix-up being shown in review (4.13). Both are coaching. |
@@ -677,12 +677,14 @@ A field is the set of choices a question offers.
 - **Every picture is of a concept the learner has met.** A picture of something never
   taught could be ruled out for that reason alone.
 - **The wrong ones are chosen to be hard to rule out**, in this order:
-  1. the other items of the loop, with what they brought, which the lesson engine knows;
+  1. the picture wrongly chosen at the item's guess, where there was one (4.8); then the
+     other items of the loop, with what they brought, which the lesson engine knows;
   2. what `learner_confusables` returns: what the learner has taken for this item before,
      then lookalikes and close sounds, then other met items that are not firm for the
-     skill asked;
+     skill asked. Each is shown by the picture of its own meaning or hint, and one that
+     has none is passed over;
   3. the concepts nearest in meaning (`near`), nearest first, kept only where
-     `learner_confidence_map` reports them met.
+     `learner_confidence` reports them met.
 - **Two kinds are left out.** A concept the answer is a kind of, or one that is a kind of
   the answer (`kinds`, `narrower`): both pictures would be right. And a concept closer to
   the answer than `field_near_max`: two drawings of nearly the same idea make a question
@@ -886,7 +888,7 @@ shown and heard in turn: its picture, its written form where that is met, and it
 |---|---|
 | The weak character or part alone, or the character that contains it | `write` |
 | The order shown again, then the same character once more | `watch`, then `write` |
-| A sound against its closest neighbour | `pair`. Then, after a listening failure, `sound_pick` between the two; after a speaking failure, `echo`. |
+| A sound against its closest neighbour | `pair`, then `echo`. |
 | The right and wrong items side by side | `pair`, then the question again as a choice between the two |
 | The pattern in a simpler phrase, or the one new word | `phrase_pick` on the shorter phrase, or the word's own `hear_pick` or `see_pick` |
 | The piece given beside the piece expected; the full character narrowing into its squeezed form | What file 04 shows, then `build` again |
@@ -1043,9 +1045,10 @@ asks for it.
 
 **A word presented again**, as a refresher in a phrase loop or after a missed recap
 (4.11), gets steps 1 and 7 only: the picture with the sound, then the written word with
-both. A grammar word presented again is its character with the later mark, and its sound.
-The word is named again to `learner_mark_introduced`, so that an answer given just after
-counts as partly an echo (file 02).
+both. After a missed written question in a recap it gets its `watch` step as well. A
+grammar word presented again is its character with the later mark, and its sound. The word
+is named again to `learner_mark_introduced`, so that an answer given just after counts as
+partly an echo (file 02).
 
 **A sound part that has no word.** A building-block character often has no word in the
 build, and so no clip, and the script above then says nothing about the sound it lends.
@@ -1115,7 +1118,8 @@ which sides of each to teach and which to check first, the nodes marked `keep`, 
 carried from a loop that was left (4.11), and the cost. File 02 keeps all of that in the
 loop's row, so that it can be read back at any time (`learner_loop`). The lesson engine
 decides what to do with it, and says whether the learner took the program's suggestion or
-chose the loop against it.
+chose the loop against it. A side of an item that is marked neither `teach` nor `check`
+was taught or proved before, and the loop leaves it alone.
 
 **What a loop asks.**
 
@@ -1141,8 +1145,8 @@ chose the loop against it.
   answers and the loop asks one. Such skills end the loop **waiting for proof**. Review
   asks each of them again after a gap, with the purpose `unproved` (4.13), and does not
   wait for its memory to fade first. File 02 does not count a skill that is only waiting
-  for proof as unsettled. A phrase that needs such a word waits until it is proved (file
-  02).
+  for proof as unsettled. A phrase that needs such a word waits until the word is firm
+  for reading (file 02 section 4.10).
 - **A written question is asked only when every character in it has had its stroke order
   introduced** (file 00 section 5.7). In a loop that teaches the word's writing that is
   always so by the time it is asked. A cold check is the one exception.
@@ -1320,7 +1324,9 @@ mixes them with a new word's questions as 4.9 mixes items.
   phrase of some pattern is asked like any phrase of that pattern. File 01's `contrasts` returns the phrase that has the word, the place
   the word has in it, and the partner.
 - **A carried pattern** (4.11) is run by this section's steps even inside a
-  building-block loop: its phrases come with it.
+  building-block loop: its phrases come with it. A carried word is asked by 4.9's
+  questions even inside a phrase loop, its written ones included: its characters were
+  traced by the loop that taught it.
 - **The gap** stands at the selected occurrence of the target word. If the word repeats,
   use its first occurrence in that phrase. Use the same occurrence to derive the asked
   syllable positions from file 01's `phrase` for a speaking question (file 06).
@@ -1438,7 +1444,7 @@ loop is started.
 |---|---|
 | Up to `recap_after` | The loop goes on where it stopped. |
 | Longer, up to `session_gap` | The loop resumes, **with a recap** (below). |
-| Longer than `session_gap` | The loop is **closed as unfinished**, with `learner_end_loop(loop, false, left_out)`. Its items that were never introduced go back to the queue: they were not taught, and they cost nothing. Its items that were introduced and not fully asked are **carried**, once (file 02 section 4.10): file 02 puts them first in the next loop the learner starts that can ask something of them, and counts them toward its five. |
+| Longer than `session_gap` | The loop is **closed as unfinished**, with `learner_end_loop(loop, false, left_out)`. Its items that were never introduced go back to the queue: they were not taught, and they cost nothing. Its items that were introduced and still have a skill unasked are **carried**, once (file 02 section 4.10): file 02 puts them first in the next loop the learner starts that can ask something of them, and counts them toward its five. |
 
 `session_gap` is file 02's, and a loop stays in one session (file 02 section 2.1), so an
 item cannot become known inside the loop that taught it. A loop that was left is closed
@@ -1481,7 +1487,8 @@ with its next answer, since an open loop's rows stay in its session (file 02 sec
 1. Before anything new is introduced, each item already taught is asked one question: the
    first in its plan that is still unasked. A carried item's plan is the questions of 4.9
    or 4.10 for its skills that are still unasked. An item with no question left that can
-   be played is not in the recap, and its mark does not name it.
+   be played is not in the recap, and its mark does not name it. A recap that would name
+   no item is not made: nothing is recorded, and the loop goes on.
 2. **Right**: nothing more. The item's other questions take their turn.
 3. **Wrong, or "don't know"**: the question runs its tries and ends on the answer, as any
    question does. Then the item is presented again (4.7), with its `watch` step where the
@@ -1580,7 +1587,7 @@ the suggestion:
 
 - A learner at zero presses "don't know" three times. Nothing is shown after any of
   them, and the run goes straight on into the first loop without returning to this
-  screen.
+  screen. That loop is asked for as the program's own choice (`asked_by` is `program`).
 - Each check is fetched with `learner_review_next(1)` after the answer before it, since
   the next rung depends on that answer (file 02 section 4.11). The run goes on while what
   comes back has the purpose `edge`, and ends when it does not.
@@ -1635,12 +1642,13 @@ submitted answer, or excluded for the run when none of its contexts can be playe
 | `mixup` | `pair`, then one question by the skill's own exercise about one of the two. For a skill answered by choosing, that is a choice between the two. Through a character that contains them, where file 02 says so. It is coaching, as a follow-up is: the answer has just been shown, so the question is stored with the context `diagnosis` and earns no proof. Its prompt names the partner as `against` (2.1), which is how file 02 knows the pair was drilled and need not be offered again until it is confused again. |
 | `speed` | The skill's exercise once more. Nothing on the screen says that speed is the point. There are no timers. |
 | `ahead` | A cold check, with the context `cold` |
-| `edge` | An opening check, as in 4.12 |
+| `edge` | An opening check, as in 4.12. The next offer is fetched after its answer, since the next rung depends on it. |
 
-- A sound's `listen` is asked by `tone_pick`. A neutral-tone sound's `listen` is asked
-  by `sound_pick` where two carriers of its frames are met, and is otherwise not asked
-  (4.5). `sound_pick` is also what a mix-up between two sounds is drilled with. There it
-  is coaching, like every question after a `pair`, whichever sound it is about.
+- A sound's `listen` is asked by `tone_pick`, also where it is a check ahead of a sound
+  that is `inferred`: one try then, as for any cold check. A neutral-tone sound's `listen`
+  is asked by `sound_pick` where two carriers of its frames are met, and is otherwise not
+  asked (4.5). `sound_pick` is also what a mix-up between two sounds is drilled with.
+  There it is coaching, like every question after a `pair`, whichever sound it is about.
 - A pattern skill uses any playable phrase offered by file 02. A grammar word uses a
   validated occurrence for `see_say` or `gap_write`. A `gap_build` offer also identifies
   the buildable character within that word (4.10, 4.16).
@@ -2430,7 +2438,7 @@ Exact versions of Svelte, SvelteKit and Tauri are fixed when the project is scaf
 | The microphone is left open with nothing said | It closes by itself and the ring goes grey. "Go on" opens it again. |
 | The speech service is down, or the proof does not cover the prepared utterance | The table of 4.15. An answer the recheck at scoring turned away stays unscored until there is matching coverage (file 06 section 4.13). |
 | Speaking is paused for the session | The card of 4.15. |
-| A recording or a trace cannot be written | Nothing is recorded for that answer (file 02). A message says so. Written and spoken questions are left out until captures can be saved again, and file 02 is told with `learner_set_askable`. |
+| A recording or a trace cannot be written | Nothing is recorded for that answer (file 02). A message says so. Written and spoken questions are left out until captures can be saved again, and file 02 is told with `learner_set_askable`. An introduction leaves out its `trace` and `guided` steps meanwhile, so the character's stroke order stays to be introduced (file 02 section 4.10). |
 | The database cannot be written | The answer is refused (file 02) and the step stays on the screen under a message. |
 | Nothing is left to teach | The left half of the opening screen is empty. Review goes on. |
 | A learner never reviews | Loops shrink (file 02). Items of a loop that was cut short still open the next one. Skills that a finished loop could not ask stay unasked. |

@@ -82,8 +82,9 @@ table takes the next number from one counter, `seq`, so the whole record has a s
 - **A new session starts** with a profile's first row; with the first learner row written
   more than `session_gap` after the last one; and with the first row written after the
   content version or the app's version has changed.
-- **A learner row** is an attempt, or an event of the learner's own choosing. Rows the
-  program writes by itself, a rescore, a parameter set adopted or a calibration carried
+- **A learner row** is an attempt, an event of the learner's own choosing, or a teaching
+  act they went through: `introduced`, `recap` and `recap_ended`. Rows the program writes
+  by itself, a `loop_ended`, a rescore, a parameter set adopted or a calibration carried
   forward, neither start a session nor keep one going: a rescore written in the middle of
   a long break must not join the two sides of it.
 - **The gap is wall time**, which runs while the machine sleeps. Closing the program and
@@ -759,10 +760,11 @@ Every loop has an allowance of unfamiliar elements in three kinds.
 - **Cost of an item**: the unmet nodes it brings (4.10), counted by kind. Where one number
   is needed, as for ranking, it is the sum over the three kinds. A node that two items of
   one loop both bring is charged once, to the first of them in teaching order. A node the
-  program expects is known already, and will check before teaching (4.11), costs half. An item can
-  cost nothing in a kind: a shape-only piece brings no sound and no meaning, and a grammar
-  word brings no meaning. A one-off piece (file 01) costs nothing at all. It is not a node;
-  it is part of what its character looks like, and the character's own cost covers it.
+  program expects is known already, and will check before teaching (4.11), costs half,
+  where every side of the item that covers it is marked `check`. An item can cost nothing
+  in a kind: a shape-only piece brings no sound and no meaning, and a grammar word brings
+  no meaning. A one-off piece (file 01) costs nothing at all. It is not a node; it is part
+  of what its character looks like, and the character's own cost covers it.
 - **Recall** for a kind is a smoothed share (`recall_smoothing`) of correct first tries,
   outside the introducing loop, on the `recall_items` nodes of that family most recently
   met, whether taught or shown.
@@ -779,11 +781,11 @@ Every loop has an allowance of unfamiliar elements in three kinds.
   element with a half going up. Pressure is **high** when it is 1: every allowance in
   force is then at its floor.
 - **A check that fails is not charged again.** A node marked `check` was charged half. If
-  its check fails it is taught in full, and the loop then holds half an element more than
-  it was charged for. The charge stands as it was made: the loop's row keeps the cost as
-  estimated, and the next loop's allowance is not cut for the overrun. It is bounded by
-  half of what was marked `check`, and it happens only where the program had reason to
-  think the learner knew the node.
+  its check fails, or cannot be played (file 07), it is taught in full, and the loop then
+  holds half an element more than it was charged for. The charge stands as it was made:
+  the loop's row keeps the cost as estimated, and the next loop's allowance is not cut for
+  the overrun. It is bounded by half of what was marked `check`, and it happens only where
+  the program had reason to think the learner knew the node.
 
 Starting allowances are 3 shapes, 3 sounds and 3 meanings. Floors are 1, 1 and 2, and
 ceilings 5 each, giving the agreed range of 4 to 15 in total.
@@ -948,15 +950,16 @@ What each kind of node gets inside an item:
 | A one-off piece | Not brought as a node. It is shown as part of its character, in stroke order, and nothing more is made of it. |
 | A squeezed form whose full character is in the tier (亻) | Shown as a form of that character (人), which must be met first or come earlier in the same loop, and traced once in stroke order. Never asked on its own: it shares the full character's meaning, so no prompt could tell the two apart. What is known of it comes from the characters written with it (4.8). |
 | A sound | Heard and repeated. A neutral-tone sound is heard and repeated in a frame, or in the longer word that brought it, never alone (file 05). |
-| A grammar word | Its shape and sound, with a mark that its meaning comes with a pattern. Its `read_aloud` is practised and its character is traced. A one-syllable grammar word in the neutral tone cannot be read aloud alone, so its sound is repeated in a frame instead. That checks nothing about the word: it is practice, or, where the sound itself is new and a carrier is met, file 07's question about the sound. Writing it from memory is asked only later, inside a phrase, because its sound alone does not say which character is meant (的, 得 and 地 sound the same). Without the microphone nothing about it is checked before its first phrase. It is met, and that is all its pattern asks of it. |
+| A grammar word | Its shape and sound, with a mark that its meaning comes with a pattern. Its character is traced, and its `read_aloud` is asked once where it can be said alone. A one-syllable grammar word in the neutral tone cannot be read aloud alone, so its sound is repeated in a frame instead. That checks nothing about the word: it is practice, or, where the sound itself is new and a carrier is met, file 07's question about the sound. Writing it from memory is asked only later, inside a phrase, because its sound alone does not say which character is meant (的, 得 and 地 sound the same). Without the microphone nothing about it is checked before its first phrase. It is met, and that is all its pattern asks of it. |
 
 **Needed and already shown.** A node the item needs that is met only by being shown is
 marked `keep`, with the skill it was shown through. It is not brought and costs nothing.
 
 - What the learner proved of it is not introduced again.
-- What they did not prove still is. A character or part shown through `read`, `read_aloud`
-  or `assemble` has been recognised and never written. It gets its stroke order, traced,
-  when the item's writing side is `teach`. Only one shown through `write` skips that.
+- What they did not prove still is. A character or part with no stroke order on record
+  (4.5) gets it, traced, when the item's writing side is `teach`: one shown through
+  `read`, `read_aloud` or `assemble` has been recognised and never written. That record,
+  which `learner_confidence` returns, is what file 07 goes by.
   Where an item brings a newly pictured meaning for a piece already met, that picture is
   shown with the piece, without tracing its stroke order again if it was already
   introduced.
@@ -998,26 +1001,28 @@ marked `keep`, with the skill it was shown through. It is not brought and costs 
   word's `write`, and each character written in it is a direct answer too, as in any
   handwritten word. The gap is asked as writing until that writing is firm, because a
   built answer is evidence of building alone.
-- **Grammar targets.** The plan records each target word's occurrences among the
-  loop's selected phrases, with the phrase ID and word ordinal. The first occurrence
-  of that target in each phrase is enough. Order phrases other than the first one
-  shown ahead of it for the gap, then keep plan order. File 07 tries the candidates in
-  that order and can leave a target unasked where none is playable. The target may
-  still be asked later in review through any suitable ready phrase. For building,
-  each question also identifies the character's index within the word.
+- **Grammar targets.** A target is a grammar word that a pattern of the loop's phrases
+  uses. The plan records each target's occurrences among the loop's selected phrases, with
+  the phrase ID and word ordinal. The first occurrence of that target in each phrase is
+  enough. Order phrases other than the first one shown ahead of it for the gap, then keep
+  plan order. File 07 tries the candidates in that order and can leave a target unasked
+  where none is playable. The target may still be asked later in review through any
+  suitable ready phrase. For building, each question also identifies the character's index
+  within the word.
 - **Refreshers.** When an unmet pattern has no phrase that passes both conditions, the
   loop is still built. Among the phrases in which every word is met, along with everything
   the word needs, it takes the one with the fewest words that are not firm, the smaller ID
-  breaking a tie, and opens by presenting those words again, as an introduction would.
-  Nothing in a refresher is new, so the loop still introduces no character. A learner who
-  never reviews is therefore never left with nothing new on offer. Where every phrase of
-  the pattern contains a word that is unmet, or that still needs something unmet, the
-  pattern waits for the phrase that lacks the fewest such words, the smaller ID breaking a
-  tie. Those words are candidates for a building-block loop.
+  breaking a tie, and opens by presenting those words again (file 07 section 4.7). Nothing
+  in a refresher is new, so the loop still introduces no character. A learner who never
+  reviews is therefore never left with nothing new on offer. Where every phrase of the
+  pattern contains a word that is unmet, or that still needs something unmet, the pattern
+  waits for the phrase that lacks the fewest such words, the smaller ID breaking a tie.
+  Those words are candidates for a building-block loop.
 - **One new thing.** Each phrase brings at most one new thing: the pattern, or a new word
   whose characters are met along with everything those characters need. Such a word brings
   only its sounds and its meaning, which are charged to the allowance like any others. A
-  loop takes at most `phrase_new_words` such words.
+  loop takes at most `phrase_new_words` such words, and fewer where carried items and the
+  pattern leave fewer of its five places.
 - A pattern with fewer than three ready phrases is thin (file 01). It is taught with what it
   has.
 
@@ -1098,8 +1103,8 @@ credit. They stay unmet. They are expected to be known, which has two effects:
     ends on its answer, do the proving.
   - **The check is not asked again to gather proof.** With nothing confirmed between
     them, the answers of a learner who chose by luck would all be the same, and they
-    count as one (4.4). The first design asked three times and counted one chance in
-    512, which let a guesser skip the teaching one time in eight.
+    count as one (4.4). Asked three times and counted as one chance in 512, the check
+    would let a guesser skip the teaching one time in eight.
 
   File 07 asks all of a loop's checks before the loop teaches anything, the questions of
   its items taking turns, and confirms nothing about a word until the last check of it
@@ -1296,9 +1301,11 @@ failure sends one search back down its ladder. File 07 relies on this order to h
 what was right until the last check of a word is answered.
 
 A neutral-tone sound is asked about only through one of its frames, and only once the
-learner has met that frame's carrier (file 05). Until then it is left out of every section,
-and nothing is owed on it. The same holds outside the stream: a follow-up or a cold check
-that would ask about such a sound goes through a word said with it (4.11, 4.13).
+learner has met that frame's carrier (file 05). Until then it is left out of every
+section, and nothing is owed on it. Its `listen` waits longer, for the carriers of two
+frames, since the answer must be another recording than the prompt's (file 07 section
+4.4). The same holds outside the stream: a follow-up or a cold check that would ask about
+such a sound goes through a word said with it (4.11, 4.13).
 
 Skills are interleaved, and a node is not repeated within `repeat_gap` questions. When
 fewer nodes are available than that allows, the gap shrinks to fit: it never brings an
@@ -1320,7 +1327,7 @@ the cause. At most one per failure, so it reads as a natural next question.
 |---|---|
 | A word, `write`, with one weak character or part | That character or part alone, if it can be asked alone; otherwise the character that contains it. |
 | A character written with the right shape in the wrong stroke order | The order shown again, then the same character once more. |
-| A word, `listen` or `speak`, with one weak syllable | That sound, against its closest neighbour by tone or consonant. A neutral-tone syllable is put in a frame whose carrier is met. With none met there is no follow-up: the word has just been heard again as the question ended (file 07). |
+| A word said, for `speak` or `read_aloud`, with one weak syllable | That sound, against its closest neighbour by tone or consonant. A neutral-tone syllable is put in a frame whose carrier is met. With none met there is no follow-up: the word has just been heard again as the question ended (file 07). |
 | A recognition question answered with a specific wrong item | The right and wrong items side by side. |
 | A phrase question | The pattern in a simpler phrase, or the one word that was new. |
 | A built character with a wrong piece | The piece given beside the piece expected. |
@@ -1822,8 +1829,7 @@ Exact function names in these crates are confirmed when the project is scaffolde
       session, so two right answers on either side of that are not a run across two
       sessions. Opened after longer, a new session starts.
     - A word presented again in a later loop and named again to
-      `learner_mark_introduced` has its next first try in that loop graded at most
-      `good`.
+      `learner_mark_introduced` has its first tries in that loop graded at most `good`.
     - `learner_mark_recap` names the loop and items. `learner_finish_recap` commits
       one conclusion for that mark. Reopening returns the start and conclusion
       as well as teaching events and original attempts in recorded order.

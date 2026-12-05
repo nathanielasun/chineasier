@@ -306,11 +306,11 @@ fluently an item is recalled, so a learner who takes something in at once is not
 wait. A skill that has been answered right, and not yet often enough to be proved, is
 asked again without waiting for its memory to fade (file 02).
 
-Handwriting and building have a guess chance near zero. A spoken answer is judged on its
-tones (section 5.8), so it can pass when the learner says a different word. File 07
-section 4.4 declares the chance of every kind of answer and tables how many right answers
-each needs: three on a field of eight pictures, four for one syllable said with its tone.
-Two things belong to the rule itself:
+Handwriting has a guess chance near zero, and so has building from a full palette. A
+spoken answer is judged on its tones (section 5.8), so it can pass when the learner says a
+different word. File 07 section 4.4 declares the chance of every kind of answer and tables
+how many right answers each needs: three on a field of eight pictures, four for one
+syllable said with its tone. Two things belong to the rule itself:
 
 - Because a spoken answer shows the tones and not the word, a word's `speak` counts as
   proved only while its `listen` is, and its `read_aloud` only while its `read` is. A
