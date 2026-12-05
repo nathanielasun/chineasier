@@ -121,7 +121,10 @@ Template for every module file:
 7. Untested assumptions and the test that would settle each.
 8. Build steps in order, each with its acceptance check.
 9. Carried forward: what the file hands to the files after it and to the hands-on tests.
-10. Change log.
+
+A file keeps no change log of its own. What changed and why is in the commit history
+(`git log -- <file>`). The logs the files carried before 5 December 2026 are in
+[history-before-git.md](history-before-git.md).
 
 ### Shared contracts
 
@@ -536,24 +539,32 @@ Each architecture file names its fallback in case its test fails.
 
 ## Status
 
+A file is **accepted** when its text is on `main`. Changes reach `main` only as a branch
+that the owner has reviewed (`AGENTS.md` at the repository root gives the rule). Until
+then a file is under review, however often it has been revised. Before git, acceptance
+was recorded in this table revision by revision. That record is in this file's history.
+
 | File | State |
 |---|---|
-| [00-contracts.md](00-contracts.md) | Accepted for now; corrected after the consistency audit and its follow-up check, extended after files 05 and 06 and for the force reader, corrected after two independent reads, extended after file 07, and corrected again after the second outside check of files 01 to 07; awaiting review |
-| [01-knowledge-graph.md](01-knowledge-graph.md) | Revision 7 accepted for now. Revisions 8 through 13 awaiting review. |
-| [02-learner-model.md](02-learner-model.md) | Revision 4 accepted for now. Revisions 5 through 10 awaiting review. |
-| [03-writing-pad.md](03-writing-pad.md) | Accepted for now; corrected after the consistency audit, its follow-up check and two independent reads, extended after file 07, and corrected after the second outside check of files 01 to 07 (the grade's floor, the assignment table, a cancelled touch, looking over); awaiting review. The force reader for the ink is agreed. |
-| [04-character-input.md](04-character-input.md) | Accepted for now; corrected after the consistency audit and its follow-up check, extended after file 05, corrected after two independent reads, changed after file 07 (the palette's layout, the divide key), and corrected after the second outside check of files 01 to 07 (one palette for a question, wrong arrangements, the declared guess chance, when a word may be spelled); awaiting review |
-| [05-reference-audio.md](05-reference-audio.md) | First draft, corrected after two independent reads and revised after the learner's question on clip review, again after file 06, in two commands and its note on fetching after file 07, and after the second outside check of files 01 to 07 (the tone bands, a clip's ID, the hold-out); its two question rounds are closed; awaiting review |
-| [06-pronunciation-scoring.md](06-pronunciation-scoring.md) | Accepted for now, after an independent read, its confirming pass and the archived 05–06 check. Changed after the second outside check of files 01 to 07: the tone bands, neutral syllables, finding the syllables, the learner's scale, the opening tail, and the proof; awaiting review. |
-| [07-lesson-engine.md](07-lesson-engine.md) | Rewritten after two independent reads of its first draft, corrected after two confirming reads and a last independent read, for both versions of the consistency check, and for a further outside review of 3 December 2026; awaiting review. |
+| [00-contracts.md](00-contracts.md) | Written. Under review: not yet on `main`. |
+| [01-knowledge-graph.md](01-knowledge-graph.md) | Written. Under review: not yet on `main`. |
+| [02-learner-model.md](02-learner-model.md) | Written. Under review: not yet on `main`. |
+| [03-writing-pad.md](03-writing-pad.md) | Written. Under review: not yet on `main`. |
+| [04-character-input.md](04-character-input.md) | Written. Under review: not yet on `main`. |
+| [05-reference-audio.md](05-reference-audio.md) | Written. Under review: not yet on `main`. |
+| [06-pronunciation-scoring.md](06-pronunciation-scoring.md) | Written. Under review: not yet on `main`. |
+| [07-lesson-engine.md](07-lesson-engine.md) | Written. Under review: not yet on `main`. |
 | 08-knowledge-map.md | Not started |
 | 09-technical-vocabulary.md | Not started |
-| [01-07-consistency-check.md](01-07-consistency-check.md) | Current severity-ranked review, verified closures, and corresponding acceptance cases. The two earlier inventories are archived. |
-| [01-04-consistency-check.md](archived-checks/01-04-consistency-check.md) | Archived review of files 00 to 04. |
-| [05-06-consistency-check.md](archived-checks/05-06-consistency-check.md) | Archived review of files 05 and 06. |
 
-The latest review records the follow-up changes across 00–07 and their acceptance
-cases in the consistency check.
+Records, which change no rule:
+
+| File | Holds |
+|---|---|
+| [final-consistency-check.md](final-consistency-check.md) | The from-scratch check of 5 December 2026 that led to the consolidation. |
+| [01-07-consistency-check.md](01-07-consistency-check.md) | The second reviewer's check of 3 December 2026. |
+| [archived-checks/](archived-checks/) | The earlier checks of files 00 to 04 and of files 05 and 06. |
+| [history-before-git.md](history-before-git.md) | The change logs the files carried before git. |
 
 Code starts only after the full set is accepted.
 
