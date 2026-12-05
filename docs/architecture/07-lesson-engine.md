@@ -849,7 +849,7 @@ once that is at least two. In a first loop whose sounds all have one tone it is 
 asked.
 
 **The palette and the arrangements** of a building question are chosen as file 04 lays
-down. The eight tiles stand on the ring in the ring's order, and the diagrams in the
+down. The tiles stand on the ring in the ring's order, and the diagrams in the
 rows (4.16).
 
 **Whether a question can be played** is checked before it is asked, for every kind of
@@ -2061,7 +2061,7 @@ takes their place for the rest of the question. Neither has wings.
   did to the learner's record of mix-ups (file 04). The rows show the arrangement
   diagrams. Each diagram is a small square divided by thin lines into its slots, with
   nothing in them. A touch chooses one.
-- The ring then shows the eight tiles, each drawn from its strokes, in the order file 04
+- The ring then shows the offered tiles, each drawn from its strokes, in the order file 04
   gives them.
 - **The centre holds everything else.** The picture stands small at its top. Under it the
   word stands in a row: characters already built in black, the character being built as
