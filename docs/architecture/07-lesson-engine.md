@@ -685,13 +685,14 @@ together must fall under one in a hundred:
 | Speaking two syllables with tones | 2 |
 | Speaking one syllable with a tone and one neutral | 3 |
 | Speaking a neutral syllable alone, in a frame or a phrase | 7 |
-| Writing, spelling, and building on a full palette | 1 |
-| Building a two-piece character that is written against its diagram's usual order | 2 |
+| Writing or spelling | 1 |
+| Building two ordinary slots with ten diagrams and eight tiles | 1 |
+| Building two slots with eight tiles when the filling order gives away the arrangement | 2 |
 
-A character built from a short palette, as in the first loops, may need a second right
-answer: file 04 declares the chance from the tiles really shown. So may one written
-against its diagram's usual order. A loop does not always ask as many times as this table
-calls for (4.9). The run of right answers is kept by file 02 across loops and sessions, so
+For any other build, file 04 declares the chance from the choices actually shown. With
+only two tiles and two slots whose filling order gives away the arrangement, the chance
+is one in four. Four such right answers take the product below one in a hundred. A loop
+does not always ask as many times as this table calls for (4.9). The run of right answers is kept by file 02 across loops and sessions, so
 a skill not proved when its loop ends goes on toward proof whenever it is next asked, in
 review.
 
