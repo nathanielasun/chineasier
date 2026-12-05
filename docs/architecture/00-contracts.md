@@ -443,7 +443,7 @@ One row per try, written once and never changed.
 | `try` | integer | 1, 2 or 3. |
 | `session_id` | text | The study session it belongs to. |
 | `loop_id` | text or null | The loop it belongs to, if any. |
-| `context` | text | `loop`, `review`, `cold`, `diagnosis` (a follow-up, or the question after a mix-up is shown: coaching, recorded as a correction and never evidence, file 02), `free` (the learner opened the item themselves), or `practice` (a guided, traced or repeated step, a guess made before an item is taught, or a speaking step made without the microphone: recorded, never evidence). |
+| `context` | text | `loop`, `review`, `cold`, `diagnosis` (a follow-up, or the question after a mix-up is shown: coaching, recorded as a correction and never evidence, file 02), `free` (the learner opened the item themselves), or `practice` (a guided, traced or repeated step, a guess made before an item is taught, or a speaking step made where speech cannot be assessed: recorded, never evidence). |
 | `started_at` | integer | When the prompt was shown. UTC milliseconds since 1970. |
 | `answered_at` | integer | When the answer was submitted. |
 | `node_id` | text | The node being tested. For a `practice` step on a whole phrase, which is not a node, that phrase's own pattern (file 07). A phrase may have no pattern (file 01), and is then never practised as a whole. |

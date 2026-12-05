@@ -204,7 +204,8 @@ content.
 
 ### 2.5 Settings
 
-Every number below marked as a setting is a named starting value in section 4.23.
+Every number in this file that is called a setting is a named starting value in section
+4.23.
 
 ## 3. Interfaces
 
@@ -612,7 +613,7 @@ Steps that are practice. Each is stored with the context `practice` and is never
 |---|---|
 | `trace`, `guided` | The pad's two practice modes (file 03). |
 | `repeat` | A new sound, a word or a phrase said after the model. Stored with its recording, which is not scored: it is never sent to `speech_score` and does not feed the learner's scale (file 06 section 4.6). The attempt's node is the sound or the word, and for a phrase its pattern (file 00). |
-| `say_free` | A speaking step while the microphone is not in use (4.15). No capture. |
+| `say_free` | A speaking step where a spoken answer cannot be assessed (4.15). No capture. |
 | `guess` | A guess before an item is taught (4.8). |
 
 The spelling steps that file 04 calls practice are stored the same way.
@@ -2143,8 +2144,8 @@ The closing screen then shows which side of each item is weak.
   its colour. A family that does not apply has no square. The three rows are named once,
   at the left, by three symbols: an ear, an eye and a hand.
 - The darkest square is the item's weak side. Nothing else is said about it.
-- The next offer stands below, as on the opening screen, so "go on" continues and Escape
-  stops.
+- The next offer stands below, as on the opening screen, so "go on" starts it. Escape
+  goes to the opening screen at once: the run has ended, and nothing is left to pause.
 - It shows no count of right answers, no time taken, no run of days and no praise.
 
 ### 4.18 "Show more", marking, and the key card
@@ -2390,10 +2391,10 @@ Kept in other files and read or set here:
 | `sound_hint_min` | 01 | Read in 4.7. File 01 keeps it, with its starting value, and its report reads it. |
 | `session_gap`, `phrase_new_words`, `fluent_min`, `think_floor` | 02 | Reads or cites them (4.4, 4.10, 4.11, 4.22). |
 | `brush_min`, `brush_max` | 03 | Says what they are set by (4.16). |
-| `shift_tap_max`, `legible_pass` | 03 | Reads them (4.2, 4.4). |
+| `shift_tap_max`, `legible_pass`, `pause_ms` | 03 | Reads them (4.2, 4.4). |
 | `spell_new_max` | 04 | Reads it (4.13). |
 | `timing_tolerance` | 05 | Holds its clocks to it (section 7). |
-| `busy_after_ms`, `score_timeout_ms`, `retake_max`, `unusable_run` | 06 | Reads them (4.15). |
+| `quiet_ms`, `busy_after_ms`, `score_timeout_ms`, `retake_max`, `unusable_run` | 06 | Reads them (4.4, 4.15). |
 
 ### 4.24 The shared example
 

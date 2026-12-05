@@ -467,8 +467,8 @@ neither a right-handed nor a left-handed writer has to reach across.
   `pad_finish`, `pad_undo`, `pad_clear`, `pad_give_up`, `pad_help`, and for Escape
   `pad_leave`.
 - These are the pad's own keys. File 07 holds the full list for a lesson, which adds
-  "hear it again" on Space, Return as a second "done", and four more actions, and keeps
-  every key here as it is.
+  "hear it again" on Space, Return as a second "done", and the actions that only a lesson
+  has, and keeps every key here as it is.
 
 **The key card.** The pad itself shows no key labels. The `` ` `` key, at the top left,
 opens a small card that maps each
