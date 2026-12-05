@@ -1192,10 +1192,12 @@ content alone, so "further along" has a meaning. The check is `listen` for the o
 5. Stop when those two are fewer than `edge_bracket` rungs apart, when the top of the ladder
    is passed, or after `edge_max_checks`. The edge is the furthest pass.
 
-No attempt is marked as a search's. While a search is running, a `cold` first try at its
-family's check on the word of the rung it is waiting on is that rung's answer, whoever
-asked for it. The ladder and the rule say which rung that is at every point, so replay
-rebuilds the `edge` table from the attempts alone.
+No attempt is marked as a search's. In the record, a cold check is a first try with the
+context `cold`, or with the context `free` on a node that had not then been taught, which
+is how file 07 stores the check of a node the learner opened (its section 4.13). While a
+search is running, a cold check by its family's skill of the word of the rung it is
+waiting on is that rung's answer, whoever asked for it. The ladder and the rule say which
+rung that is at every point, so replay rebuilds the `edge` table from the attempts alone.
 
 **A rung that cannot be asked.** The search asks only about words the learner has not
 met, and only what can be played.
@@ -1489,11 +1491,10 @@ gives no grade, no fluency and no proof, and adds no mix-up. Nothing follows a f
 The item's next evidence is the question file 07 asks again later, which is never in the
 turn straight after the miss.
 
-**Nothing follows a cold check.** An attempt with the context `cold`, or one with the
-context `free` on a node that had not been taught, returns no follow-up and adds no
-mix-up. The other pictures in its field stand for nothing the learner knows (file 07), so
-there is nothing to set beside the answer. A `free` attempt on a taught node is read like
-any other answer about it.
+**Nothing follows a cold check.** A cold check, as 4.11 reads one from the record, returns
+no follow-up and adds no mix-up. The other pictures in its field stand for nothing the
+learner knows (file 07), so there is nothing to set beside the answer. A `free` attempt on
+a taught node is read like any other answer about it.
 
 **Flags.** Separately from any answer, the learner can mark a picture, a clip, an earlier
 form or a character's strokes as seeming wrong (file 07).
