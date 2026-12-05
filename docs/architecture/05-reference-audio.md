@@ -293,7 +293,7 @@ Frames are made in the introducing voice alone, and need no second voice. They s
 playback, listening questions and practice. Whether a learner's repeat of a frame is
 scored follows file 06's rule for every spoken answer of more than one syllable (its
 section 4.13): it is scored once the build holds enough utterances recorded in two
-voices, and those may all be words.
+voices, and those utterances may all be words.
 
 - **A sound said alone is in its dictionary shape.** A third tone said alone is said in
   full: low, and as a rule with its dip and rise.

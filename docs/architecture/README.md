@@ -528,8 +528,8 @@ Each architecture file names its fallback in case its test fails.
 6. Reference audio second pass: the natural pace and further voices. Scoring the learner's
    voice adds the microphone, the learner's scale, and tone verdicts. Install verified
    models and proof together (file 06). Enable assessment only for utterances whose
-   required kinds have coverage. The initial single-voice frames remain usable for
-   listening and speaking practice.
+   proof holds: one proof for a single syllable said alone, and one for everything
+   longer (file 06 section 4.13).
 7. Building characters from pieces.
 8. Technical vocabulary.
 9. The pinyin tool.
@@ -580,7 +580,7 @@ Code starts only after the full set is accepted.
   speaker's decision, or is a short clip marked as passed on tone alone; and each was
   heard through by the learner. Flagged clips return to review.
 - **Pronunciation:** test the unfiltered hold-out and paired reference recordings
-  against their positive and negative limits for each supported kind. Verify that
+  against their positive and negative limits, once for each of the two proofs. Verify that
   unsupported utterances stay in practice, isolated assessment can run on its own,
   and an interrupted speech install leaves a complete generation or unavailable
   assessment. Check the learner's deliberate pitch gestures and the can't-tell rate.

@@ -1535,11 +1535,11 @@ unasked (file 02).
 **What the lesson engine can ask** changes, between runs and during one. It tells file
 02 with `learner_set_askable`, first before the opening screen's offer is built and then
 whenever it changes. Exclude `speak` and `read_aloud` while speech is off or paused,
-the microphone is unavailable, the service is down for the session, or the installed
-proof covers no kind. Exclude handwritten and spoken questions while their captures
-cannot be saved. When some kinds have proof, check each spoken context before offering
-it (4.5). Clear its speech deferrals when the assessment capability changes, including
-on a new session after a service pause.
+the microphone is unavailable, the service is down for the session, or neither tone
+proof holds (file 06 section 4.13). Exclude handwritten and spoken questions while
+their captures cannot be saved. When one proof holds and not the other, check each
+spoken context before offering it (4.5). Clear its speech deferrals when the assessment
+capability changes, including on a new session after a service pause.
 
 ### 4.12 The opening screen, the opening checks and the examples
 
@@ -2367,8 +2367,9 @@ Kept in other files and read or set here:
   and the second black, with its dot sitting at a different height each time. Its
   character is watched, traced and guided. Later in the loop one frame is heard again and
   the learner repeats it: that is `echo`, a question about `sound:ma5`, of which only the
-  second syllable is judged. In a build without file 06's `context` proof the repeat is
-  practice, and nothing is judged. Nothing is asked about the word.
+  second syllable is judged. In a build without file 06's `connected` proof the frame is
+  only heard again: the step plays the model and asks for nothing (4.15). Nothing is
+  asked about the word.
 - **你好吗.** The phrase loop for the question pattern shows 你好吗 with the greeting's
   picture under 你好 and the later mark under 吗. Then 你好。 stands over 你好吗？, with 吗
   lit in blue, and each is heard. Asked by ear, the learner chooses between two strips,
@@ -2820,7 +2821,7 @@ could not be asked is owed as unasked once it can be.
     - With the `isolated` proof alone (file 06 section 4.13), a single syllable said
       alone opens the microphone as a scored question. A word of several syllables, a
       frame and a word inside a phrase use practice in a loop and are skipped in
-      review, also where only one syllable would be judged. With `context` as well, all
+      review, also where only one syllable would be judged. With `connected` as well, all
       of them are scored.
     - If the service becomes unavailable after submission, store the attempt unscored
       and show the model. With service unavailable before presentation, present no

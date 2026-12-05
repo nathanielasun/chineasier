@@ -1379,9 +1379,9 @@ the rules and the settings of today. Three things follow.
   content version in the result. Where the clip a spoken answer was first judged against is gone, the scorer
   uses another clip of the same owner that says the same syllables, and says so in its
   result, as `reference_substituted`, and the tool reports how many did (file 06).
-  `speech_score` requires proof of every kind needed for that recording. Such a rescore is
-  in force like any other: a corrected reference is a better judge of an old answer than
-  one that was wrong.
+  `speech_score` requires the proof that recording needs (file 06 section 4.13). Such a
+  rescore is in force like any other: a corrected reference is a better judge of an old
+  answer than one that was wrong.
 - **A score that arrives late can change standing and future offers.** An answer
   stored unscored and scored afterwards is read by replay as the first try it was, at its
   place in the record. The loop it belonged to is not reopened, and which turn came next
