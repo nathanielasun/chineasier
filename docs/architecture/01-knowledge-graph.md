@@ -208,7 +208,7 @@ Where a node qualifies in two ways, the earlier row in this table wins.
 | `layout` | text or null | Outermost arrangement of `ids`. Null when the character is not split. |
 | `slots` | text or null | The arrangement with a slot for each tracked part or one-off piece, paths in place of pieces (section 4.3). Null when the character is not split. |
 | `formation` | text | `picture`, `combined_meaning`, `meaning_sound`, `other`, `unknown`. First guess from the stroke source; final value from `formation.tsv`. |
-| `formation_checked` | integer | 1 when `formation.tsv` has a row for it. |
+| `formation_checked` | integer | 1 when `formation.tsv` has a row for it, whether a resolver wrote the row (`verified_by = auto`) or a person did. This is wider than `edge.checked`, which is set only by a person. |
 | `fully_parted` | integer | 1 when every stroke belongs to a part (section 4.3). |
 | `buildable` | integer | 1 when the character can be built from its pieces, by the one rule of file 04 section 4.1: every stroke belongs to a piece, there are at least two pieces, none is a single stroke, and none cross. A forced split in `components.tsv` can make a character fully parted and still leave it not buildable. Files 00, 02, 04 and 07 read this flag and apply no test of their own. |
 | `reading` | text | Unihan `kMandarin`, first value, in the notation of file 00. Data only; sound skills live on words. |
@@ -1500,7 +1500,7 @@ the project is scaffolded; neither changes this design.
 | The structure rule gives sensible parts without help from formation data | Read the full list of splits for tier 1. The measurement already found doubtful ones: 同 as 凡 and 口, 真 as 直 and 几, 我 described the same as 找. | Add `whole` or forced-split lines in `components.tsv` |
 | Treating one-off pieces as untracked loses nothing a learner needs | Handwriting part scores on characters with a one-off piece (file 04) | Force the common ones in through `components.tsv` |
 | The character frequency list separates stand-alone characters from parts well enough | Read the list of `comp` and `char` building blocks | Curate the exceptions |
-| Bound parts can be cut cleanly from an exemplar | Render every cut part | Mark the part `writable = 0` |
+| Squeezed parts can be cut cleanly from an exemplar | Render every cut part | Mark the part `writable = 0` |
 | Building-block characters all have stroke data | Count in the report | They stay loose strokes |
 | Unicode's table of equivalents can be taken where the two codepoints have the same strokes, and the five radical-block codepoints of tier 1 are settled by a handful of lines | Scaffold: the report lists each radical-block codepoint in the tier's descriptions with its equivalent and the verdict of the stroke test. The equivalents were read from Unicode 18.0 while this file was written. Whether the stroke source has an entry for 𥫗, and whether ⺊ has the strokes of 卜, are not yet checked. | A line in `part_ids.tsv` for each |
 | The syllabus list prints the `r` ending joined, prints 一 and 不 as they are said, and prints third tones as written | Measured on the mirror while this file was written (4.2). The report counts the rows matched in the normal form, matched as said, and settled by hand. | More lines in `readings.tsv` |

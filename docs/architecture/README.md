@@ -136,7 +136,7 @@ else. Module files refer to it rather than restating it.
 ## Modules and what each architecture file must settle
 
 ### 1. Knowledge graph and content pipeline
-- **Nodes and edges:** as named in file 00. Characters, bound parts, words, sounds,
+- **Nodes and edges:** as named in file 00. Characters, parts, words, sounds,
   concepts, grammar patterns and domains. Phrases are practice material, not nodes.
 - **Stable IDs** (`char:好`, `word:你好:ni3hao3`) so progress survives a content rebuild.
 - **Sources:** Make Me a Hanzi (strokes, structure), Unihan (readings, radicals), CC-CEDICT
@@ -156,7 +156,8 @@ else. Module files refer to it rather than restating it.
 - **Images:** ARASAAC pictograms first, then emoji-style drawings, photos, and locally
   generated images, with a review step for every image.
 - **Grammar words** get their meaning from patterns and from contrasts between two phrases
-  that differ only in that word, using the syllabus's own example phrases.
+  that differ only in that word. The shorter phrase must be attested: a built word, a
+  syllabus example, or a sentence from an open collection (file 01 section 4.9).
 
 File 01 must settle:
 - The `content.db` schema table by table.
