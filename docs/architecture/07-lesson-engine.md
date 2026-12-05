@@ -123,18 +123,18 @@ example the learner hears 女 and chooses its picture.
 
 | Field | Meaning |
 |---|---|
-| `pictures` | Prompt pictures, each by concept and asset. Mark a picture that cues the direct answer with the node it cues as `target`. Incidental pictures have a null target. A spoken or written prompt may have an empty pictures list. |
-| `written` | The characters shown as the prompt, or null. A phrase with a word left out is written with the gap marked. |
+| `pictures` | Prompt pictures, each as `{ concept, asset, target }`. `target` is the node the picture cues, for a picture that cues the direct answer, and null for an incidental one. A spoken or written prompt may have an empty list. |
+| `written` | The characters shown as the prompt, as text, or null. A phrase with a word left out is written with one `□` for each character of the gap. |
 | `word` | When the node is a character and the question was put through a word, the word that was asked for (file 00). Otherwise null. |
 | `phrase` | The phrase the question was asked through, or null. |
-| `phrase_target` | For a word asked inside a phrase, its `word` ID and `ord` in that phrase, with `char_index` for a gap build. Null for a whole-phrase choice and for prompts without a phrase target. |
-| `clips` | Every clip played up to the answer, in order: its asset, its voice and its pace written out (file 05), the time it started in milliseconds from the start of the prompt, and whether the learner asked for it. |
-| `reference` | For a spoken answer, the clip it is to be compared with, written as an entry of `clips` is: its asset, its voice and its pace. It is the clip last heard before the take that was kept, or, where the question played none, the clip of 4.15. The voice and the pace are written out because a later build may no longer hold the clip, and a rescore then needs them to choose the clip that stands in (file 06). Null for any other answer. |
+| `phrase_target` | For a word asked inside a phrase, `{ word, ord, char_index }`, as file 02's context names them (its section 3.5), with `char_index` null except in a gap build. Where the node is a character, `word` above holds the same word. Null for a whole-phrase choice and for prompts without a phrase target. |
+| `clips` | Every clip played up to the answer, in order, each as `{ asset, voice, pace, at, replay }`: its asset, its voice and its pace written out (file 05), the time it started in milliseconds from the start of the prompt, and whether the learner asked for it. |
+| `reference` | For a spoken answer, the clip it is to be compared with, as `{ asset, voice, pace }`. It is the clip last heard before the take that was kept, or, where the question played none, the clip of 4.15. The voice and the pace are written out because a later build may no longer hold the clip, and a rescore then needs them to choose the clip that stands in (file 06). Null for any other answer. |
 | `expected` | The saved speech specification from file 06 section 3.2, including utterance kind, accepted readings, judged positions and reference. Its judged positions come from `phrase_target` where applicable. This is core-only scoring data. Null for other exercises. |
-| `field` | The fixed layout, its places, the correct place as `answer`, and the expected learner node as `target`. Each place records its displayed item by picture and concept, phrase ID, sound clip or pitch shape. It also records `node` for mix-up attribution when an identifiable learner node applies. For a picture this is the named word of that first meaning or the character or part represented. For a strip it is the strip's pattern, if any. For a pitch shape it is the built sound with the asked syllable and chosen tone, if any. A cold distractor or other unattributed place has a null node. A field stays fixed for every try and is null for written, built, typed or spoken answers. A built response holds its own palette (file 04). |
-| `for` | For a check, a follow-up or the drill of a mix-up that is put through a whole containing the node (file 02), the node it was made for. In a `build` asked again after a wrong piece, that is the piece expected. The attempt's `node_id` is then that whole. The lesson engine reads it back when it works out where a loop stands, to tell which planned check an attempt answered. Otherwise null. |
+| `field` | The fixed layout, which is always `ring`, its places, the correct place as `answer`, and the expected learner node as `target`. Each entry of `places` has its `place` and what stands there: a picture's `concept` and `asset`; a strip's `phrase`; a sound tile's `clip`, as `{ asset, voice, pace }`; or a pitch shape's `tone`, from 1 to 4. It also records `node` for mix-up attribution when an identifiable learner node applies. For a picture this is the named word of that first meaning or the character or part represented. For a strip it is the strip's pattern, if any. For a pitch shape it is the built sound with the asked syllable and chosen tone, if any. A cold distractor or other unattributed place has a null node. A field stays fixed for every try and is null for written, built, typed or spoken answers. A built response holds its own palette (file 04). |
+| `for` | For a check, a follow-up or the drill of a mix-up that is put through a whole containing the node (file 02), the node it was made for. In a `build` asked again after a wrong piece, that is the piece expected. The attempt's `node_id` is then that whole. The lesson engine reads it back when it works out where a loop stands (4.11). Otherwise null. |
 | `against` | For a question asked straight after two things were set side by side, the node the answer was set beside. That is a question after a `pair` step, in a follow-up or in the drill of a mix-up in review, and also the `build` or `spell` that follows file 04's showing of one piece beside another, or of two sounds heard and spelled together (4.6, 4.13). In a `build` asked again after a wrong piece, that is the piece given. File 02 reads it, with `for` or else the attempt's own node, to know which pair has been drilled. Otherwise null. |
-| `recap` | For a recap question, the recap event ID and the loop item it counts for. The item ID can differ from the node being tested. Null otherwise. |
+| `recap` | For a recap question, `{ recap, item }`: the ID that `learner_mark_recap` returned, and the loop item the question counts for. The item ID can differ from the node being tested. Null otherwise. |
 | `closing` | True for a loop's closing question (4.9), false for every other. The lesson engine reads it back when it works out where a loop stands, so that a closing question already answered is never asked twice. |
 
 **`response`**, for an answer given by choosing:
@@ -148,19 +148,19 @@ example the learner hears 女 and chooses its picture.
 | Field | Meaning |
 |---|---|
 | `place` | Where the finger lifted to choose. |
-| `touches` | Every touch of the answer in order: when it began, in milliseconds from the start of the prompt, the places it lit, and where it lifted. A touch lifted on the centre chose nothing. A touch the system cancelled is listed with `lift` set to `cancelled`, and counts for nothing (4.3). For sound tiles a touch also lists, as `heard`, the places whose clips it played (4.3). |
+| `touches` | Every touch of the answer in order: when it began, in milliseconds from the start of the prompt, the places it lit, and where it lifted. A click or a digit key is listed like a touch, with the one place it chose as both. A touch lifted on the centre chose nothing. A touch the system cancelled is listed with `lift` set to `cancelled`, and counts for nothing (4.3). For sound tiles a touch also lists, as `heard`, the places whose clips it played (4.3). |
 
 "Don't know" is `{ "dont_know": true }`. The attempt then has `correct` 0, with no score
 and no scorer. A handwritten or spoken "don't know" is recorded by the pad and the
 microphone, as files 03 and 06 lay down.
 
-A choice is scored by the lesson engine itself. The scorer is `lesson.pick`, version `1.0`.
-The score is 1 when the place chosen is the one the prompt names as the field's `answer`,
-and 0 otherwise. Its `detail` uses the saved `field.target` and the chosen place's
-`node`. File 02 can use those two IDs as the mix-up pair. The rest of the installed
-graph is irrelevant to replay of this result. For an older attempt lacking a recorded
-answer key or target, retain its stored result and detail. The live web view receives
-the places for drawing. The answer key stays in the core until feedback.
+A choice is scored by the lesson engine itself. The scorer is `lesson.pick`, version
+`1.0`. The score is 1 when the place chosen is the one the prompt names as the field's
+`answer`, and 0 otherwise. Its `detail` is `{ target, chosen }`: the saved `field.target`
+and the chosen place's `node`. File 02 can use those two IDs as the mix-up pair. The rest
+of the installed graph is irrelevant to replay of this result. For an older attempt
+lacking a recorded answer key or target, retain its stored result and detail. The live web
+view receives the places for drawing. The answer key stays in the core until feedback.
 
 A built answer's `response` is file 04's. The lesson engine puts its `steps` together from
 the touches and keys it is sent.
@@ -220,12 +220,13 @@ reports what happened. It decides nothing about what comes next.
 | `lesson_shown(step, times)` | Reports when the prompt appeared and each clip started and ended. For a spelling step, a report with `spelling_visible_at` acknowledges that all of the spelling was drawn. For the current step only, this calls the idempotent `learner_mark_spelled`. |
 | `lesson_pick(step, place)` | A choice made without the trackpad: a click with a mouse, or a digit key (4.3). A choice made by touch needs no command: the core reads the touches itself. Returns the next step. |
 | `lesson_key(step, action)` | One of the action keys of 4.2. Returns the next step where the key ended one. |
-| `lesson_typed(step, keys)` | The keys of a typed spelling with their times, for the exercise of file 04. |
+| `lesson_typed(step, keys)` | The keys of a typed spelling with their times, for the exercise of file 04. The core puts the response together from them. |
 | `lesson_resume(rect)` | Lifts a pause, taking the trackpad again. Where the loop was closed in the meantime (4.11), it returns the opening screen's offer instead of a step. |
 | `lesson_leave()` | Leaves the run. Nothing is ended by it (4.11). |
 | `lesson_more(step, place?)` | The pictures for "show more" (4.18): for the picture at that place of the step in hand, or, with no place, for the step's one picture. The core knows which concept the picture is of, so nothing has to be looked up from an asset. |
 | `lesson_flag(node, asset?)` | Marks a picture, a clip or an earlier form as seeming wrong, or, with no asset, a character's strokes. Passed to `learner_flag`. |
-| `lesson_example(example)` | One of the examples, to be played on the stage. |
+| `lesson_example(example)` | One of the examples, to be played on the stage, as a step of the kind `example`. |
+| `lesson_clock(now)` | The core's time, for the round trip that measures how far the web view's clock stands from it (4.22). |
 | `lesson_summary()` | What the closing screen shows (4.17). |
 | `lesson_credits()` | What the credits page shows (4.21): file 01's `credits`, file 05's `audio_credits`, and the app's own list. The web view opens no database, so this is how the page gets them. |
 
@@ -236,10 +237,63 @@ the size of the trackpad last used, the window, and the command that starts the 
 service. The Rust core is its only writer. A profile's own preferences go through file
 02 instead.
 
+**Shapes.** A field that does not apply is null. A place is one of the ring's eight, or
+`centre` (4.1). In the rows the places are `T1` to `T6` along the top and `B1` to `B6`
+along the bottom, each from the left.
+
+- `what`, of `lesson_start`, is `loop`, `review`, `checks`, `spelling` or
+  `{ node, skill }`, where `skill` may be null as file 02's `learner_cold_check` allows.
+  `rect` is as file 03's `pad_enter` takes it.
+- `lesson_start` and `lesson_resume` return `{ step }`, or `{ offer, reason }` where no
+  step could be started. The reason is file 02's: `all_met` or `waiting` for a loop,
+  `not_ready` or `no_host` for a node. It is `unplayable` where nothing of the run can
+  be played, and null where a loop was closed during a pause.
+- `times`, of `lesson_shown`, is `{ shown_at, clips, spelling_visible_at }`, in the web
+  view's own time (4.22). `clips` has `{ asset, started_at, ended_at }` for each clip
+  played so far, with `ended_at` null while it plays, so a step is reported again as its
+  clips end.
+- `lesson_pick`, `lesson_key` and `lesson_typed` return `{ step }`: the step now in hand,
+  which is the same one where the report ended nothing.
+- `action`, of `lesson_key`, names an action of 4.2: `go_on`, `again`, `remove`, `clear`,
+  `divide`, `dont_know`, `more`, `hear_self`, `mark`, `card` or `escape`. The web view
+  turns a key into its action, by position or, in a typing context, by the character it
+  types (file 04 section 4.13).
+- `keys`, of `lesson_typed`, is the keys pressed since the last report, each as
+  `{ t, key }` in the web view's own time. In the stored response `t` is counted from
+  the start of the prompt (file 04 section 2.3).
+- `lesson_more` returns `{ same, kind, others }`: lists of pictures as
+  `{ concept, asset }`, with at most one in `kind` (4.18).
+- `example`, of `lesson_example`, is `ring`, `shapes`, `tiles`, `pad`, `build`, `speak`,
+  `gap` or `typing`, in the order of the table of 4.12.
+- `lesson_summary()` returns `{ items, offer }`. Each item is
+  `{ item, written, picture, ear, eye, hand }`: its written form as text, its picture as
+  `{ concept, asset }`, and file 02's three family values, each null where the family
+  does not apply (4.17).
+- `lesson_leave`, `lesson_flag` and `lesson_shown` return nothing. `asset`, of
+  `lesson_flag`, is null for a character's strokes.
+
+**The offer**, which `lesson_offer()` returns:
+
+| Field | Shape | Meaning |
+|---|---|---|
+| `loop` | file 02's loop, as `learner_propose` previews it, or null | The loop on offer. |
+| `loop_shows` | list of `{ item, picture, phrase, taught }` | What the left half draws for each item: a word's picture as `{ concept, asset }`, or a pattern's first phrase; and, for a loop that can be resumed, whether the item was taught already. |
+| `loop_reason` | `all_met`, `waiting` or null | Why there is no loop (file 02). |
+| `resume` | boolean | Whether the loop on offer is one that was left and can be resumed. |
+| `review` | `owed`, `extra` or null | What a review started now would be (4.13). Null where nothing in it can be played. |
+| `squares` | list of `{ node, value }` | The owed offers that can be played, at most `offer_squares`, each with file 02's combined value. |
+| `more_owed` | boolean | Whether more is owed than the squares show, so that the row fades. |
+| `unsettled` | list of `{ node, value }` | The unsettled nodes, while pressure is high. Otherwise empty. |
+| `checks`, `spelling` | boolean each | Whether the opening checks are waiting, and whether a spelling lesson can be played. |
+| `selected` | `loop`, `review`, `checks`, `spelling` or null | The offer selected when the screen opens (4.12). |
+| `stage` | `{ width_mm, height_mm }` | The trackpad's size as last known. |
+
 Events: `lesson:step`, when the step in hand changes without the web view having asked,
 as when a touch chooses or the microphone closes and the verdict arrives; `lesson:busy`,
 when scoring has passed `busy_after_ms` (file 06), or when a step is waiting for its
-pictures and clips.
+pictures and clips. `lesson:step` carries `{ step }`, the new step in full.
+`lesson:busy` carries `{ step, why }`, with the ID of the step in hand and `scoring` or
+`loading`, and holds until the next `lesson:step`.
 
 **Every report names the step it belongs to.** One that names a step no longer in hand is
 ignored. A late key, click or clip can then never land on the step after the one it was
@@ -255,11 +309,24 @@ of work of one answer then never depends on the web view being there.
 
 ### 3.2 The step
 
-A step is the one thing the web view is ever told to show. `lesson_step` returns its ID,
-its kind, the item and node it concerns, what to draw, the clips to play with the moment
-each belongs to (4.14), what answer it waits for, which keys act, and `ahead`: the
-pictures and clips that the next two turns may need (4.14), to be fetched while this one
-is on the screen.
+A step is the one thing the web view is ever told to show. `lesson_step` returns it:
+
+| Field | Shape | Meaning |
+|---|---|---|
+| `step` | text | The step's ID, which every report names. A new try is a new step. |
+| `kind` | a kind of the table below | |
+| `item`, `node` | IDs, or null | The loop item and the node the step concerns. |
+| `exercise` | an exercise type of 4.4, or null | For a `question`. |
+| `layout` | `square`, `ring` or `rows` | How the stage is laid out (4.1). |
+| `show` | by kind | What to draw: pictures, characters, strokes, a field's places, pitch shapes and marks, each as section 2.1 writes such an entry, and without a field's `answer`, `target` and `node`. |
+| `clips` | list of `{ moment, clip, frames }` | What to play, in order: the moment's name (4.14), and its clip or its frames as file 05 returns them. |
+| `waits` | `go_on`, `choice`, `pad`, `speech`, `build` or `typing` | The answer it waits for. A step that waits for speech as practice takes "go on" as well. |
+| `keys` | list of action names (3.1) | The keys that act, for the band. |
+| `ahead` | list of asset IDs | The pictures and clips that the next two turns may need (4.14), to be fetched while this step is on the screen. |
+| `ink` | as file 03's `pad_strokes` returns, or null | For a writing step, the ink so far, so that a reloaded web view can draw what was already written. |
+
+What `show` holds for each kind is settled with that kind's screen, and is on the README's
+list for the build.
 
 | Kind | What it is | Waits for |
 |---|---|---|
@@ -291,9 +358,6 @@ file 01 section 3.3. A sound is named by its node and its tone, and is drawn as 
 shape. In a spelling lesson a step carries what `spell_show` has allowed. Node IDs do
 cross to the web view, and some hold a reading in their key. They cross as keys and are
 never drawn: file 01's rule is about what is shown.
-
-For a writing step, `lesson_step` also returns the ink so far, from `pad_strokes`, so
-that a reloaded web view can draw what was already written.
 
 ### 3.3 What this module calls
 
@@ -1409,6 +1473,9 @@ the same places.
   they ended. A committed unscored attempt still records its lesson turn. A later
   rescore can change the evidence in file 02 while leaving the original verdict,
   recap outcome and completed turns intact.
+- **An attempt answers the turn it matches** in node, skill and context, and in its
+  prompt's `for`, `recap` and `closing`. The first such attempt is the turn's first try,
+  and the ones after it are its later tries.
 - **Select the next unstarted turn from the record and the present.** Use current
   proof and confidence, first tries from outside the loop and current askability.
   A late rescore can change the ranking for a closing question that has yet to be
