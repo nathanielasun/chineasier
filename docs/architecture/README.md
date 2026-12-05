@@ -390,7 +390,8 @@ File 07 must settle:
   meaning comes later.
 - The phrase exercise that leaves a grammar word out for the learner to write or build:
   the one check of a grammar word's form that needs no microphone. Also what a read-aloud
-  step becomes when the microphone is not in use: practice that is never interpreted.
+  step becomes when a spoken answer cannot be assessed: practice that is never
+  interpreted.
 - How a node the learner met by proving it appears inside a new item: named, and taught
   only in what they have not proved, so a character they have read and never written
   still gets its stroke order. How a phrase loop presents a word again as a refresher.
@@ -456,8 +457,8 @@ File 08 must settle:
   02's `learner_restart`, which no lesson screen offers); where a spelling may be seen
   outside a spelling lesson; and where the pinyin tool is offered besides settings.
 - From file 02: how a region with nothing met, and so no average, is drawn; a node that
-  cannot be asked yet because nothing ready contains it; and what starting over on one
-  skill of a node does and does not undo.
+  cannot be asked yet, because it is not ready or because nothing ready contains it; and
+  what starting over on one skill of a node does and does not undo.
 - From file 04: search, and setting a destination by typing, through the candidate bar.
 
 ### 9. Technical vocabulary

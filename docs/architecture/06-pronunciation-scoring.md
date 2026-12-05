@@ -1216,10 +1216,10 @@ the answer is known.
   frames too, and a frame needs no second voice of its own: its neutral syllable is
   judged by length as a word's is, and words that end in a neutral syllable are
   expected among the pairs (section 7).
-- **The test is made on each question.** `speech_can_score` refuses a question whose
-  proof does not hold, and file 07 asks before it presents one. `speech_score` and
-  catching up apply the same test before dispatch. A proof whose installed inputs do
-  not match counts as no proof.
+- **The test is made on each question.** `speech_can_score` refuses a question whose proof
+  does not hold, and file 07 asks before it presents one. `speech_score` and catching up
+  apply the same test before dispatch, the microphone apart. A proof whose installed
+  inputs do not match counts as no proof.
 - **A proof is made again** after any build that changes a clip, and after any change to
   the scorer, its parameters or its model files. `speech install` puts the new one in
   place.
@@ -1370,7 +1370,7 @@ with the bands. Hands-on test 3 then tries them on the learner's own voice.
 
 | Case | What happens |
 |---|---|
-| No microphone, or permission refused | `voice_begin` fails with the reason. The lesson goes on without speech, as with `speech.use` off, and the learner is told what to allow. |
+| No microphone, or permission refused | `voice_begin` fails with the reason. The lesson goes on without speech, as with `speech.use` off, and the learner is told what to allow. From then on `speech_can_score` refuses with the same reason, so no spoken question is presented (3.2). |
 | The device goes away during a recording | The take is `interrupted` and asked again. It counts as an interruption. |
 | The window loses focus during a recording | The same. |
 | The learner asks for a replay while the microphone is open | The microphone closes first. Nothing of the clip is recorded, and it opens again when the clip has ended. |

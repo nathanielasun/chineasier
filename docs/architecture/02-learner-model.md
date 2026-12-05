@@ -153,7 +153,7 @@ The shape of what each takes and returns is in 3.5.
 |---|---|
 | `learner_propose()` | The loop on offer, as a preview, and what review holds. One activity is marked as suggested, or the opening checks on a new profile. The loop is absent with `all_met` when nothing is left to teach, held-back words apart. It is absent with `waiting` when what is left needs a teaching capability the lesson engine lacks (4.10). |
 | `learner_request_loop(asked_by)` | The loop, planned against the build as it now is, with carried items resolved against it. `asked_by` records whose choice started the loop. An empty result uses the same `all_met` and `waiting` distinction as `learner_propose`. |
-| `learner_review_next(n, exclude)` | The next batch of at most `n` offers. `exclude` lists the contexts the lesson engine has found unplayable in the run in hand, which are passed over (4.12). A live ladder search precedes other checks in its section and is the only review on a new profile. An empty batch means there is currently no offer with those filters. |
+| `learner_review_next(n, exclude)` | The next batch of at most `n` offers. `exclude` lists the contexts the lesson engine has found unplayable in the run in hand, which are passed over (4.12). A live ladder search precedes other checks in its section and is all the stream holds on a new profile. An empty batch means there is currently no offer with those filters. |
 | `learner_cold_check(node, skill)` | The check and its ordered contexts for a node the learner opens. A node asked through a whole starts with its commonest ready host. |
 | `learner_record_attempt(attempt, parts)` | Stores the attempt and its parts and updates state. Returns how the skill stood before and after, and a follow-up if one is warranted. |
 | `learner_record_rescore(attempt_id, result, parts)` | Appends a rescore and its parts for an attempt already stored: one stored unscored and scored later, or one scored again by a newer scorer. Starts the rebuild of 4.15. |
@@ -1112,19 +1112,19 @@ marked `keep`, with the skill it was shown through. It is not brought and costs 
   unlock value from the pattern.
 - **The phrases.** It uses up to five ready phrases, of that pattern or, when it brings no
   new pattern, of patterns already met. Where more are ready than it uses, they are taken
-  fewest words that are not firm first, the smaller ID breaking a tie, as 4.12 orders a
-  pattern's contexts. New words are taken best-ranked first, each with the first phrase in
-  that order that holds it. The order the phrases are taken in is the plan's order. A
-  contrast partner that file 01 made by leaving the pattern's word out has no pattern: it
-  is shown beside its phrase and stands among the wrong choices, and no question is about
-  it. A partner that was already an accepted phrase of some pattern is a phrase of that
-  pattern like any other. In each, every word other than the new thing must need nothing
-  unmet and be firm for reading: `read` is firm, or for a grammar word, `read_aloud` on
-  the word or `write` on its characters is firm. The first condition is not implied by the
-  second. A word proved by sight alone can be firm for reading while its sounds are still
-  unmet, and a phrase must not contain a word whose own sounds the learner has never met.
-  A tone that changes only where two words meet is not a sound of either word and has no
-  node (file 01), so it bars nothing.
+  fewest words that are not firm first, the smaller ID breaking a tie. New words are taken
+  best-ranked first, each with the first phrase in that order that holds it. The order the
+  phrases are taken in is the plan's order. A contrast partner that file 01 made by
+  leaving the pattern's word out has no pattern: it is shown beside its phrase and stands
+  among the wrong choices, and no question is about it. A partner that was already an
+  accepted phrase of some pattern is a phrase of that pattern like any other. In each,
+  every word other than the new thing must need nothing unmet and be firm for reading:
+  `read` is firm, or for a grammar word, `read_aloud` on the word or `write` on its
+  characters is firm. The first condition is not implied by the second. A word proved by
+  sight alone can be firm for reading while its sounds are still unmet, and a phrase must
+  not contain a word whose own sounds the learner has never met. A tone that changes only
+  where two words meet is not a sound of either word and has no node (file 01), so it bars
+  nothing.
 - **The pattern's own grammar words need only be met.** Before its first phrase, the form
   of a grammar word can be checked only by reading it aloud, which takes the microphone. A
   one-syllable grammar word in the neutral tone, such as 吗, 的 or 了, cannot even be that:
@@ -2014,8 +2014,8 @@ Exact function names in these crates are confirmed when the project is scaffolde
     every tier-1 word met, an unmet pattern, and no firm words at all, a phrase loop is
     still returned, with refreshers. Several destinations can be set and cleared one at a
     time.
-    - On a new profile `learner_review_next(1)` returns the first opening check, and
-      after each answer the next, until every search has ended.
+    - On a new profile `learner_review_next`, asked for one offer, returns the first
+      opening check, and after each answer the next, until every search has ended.
     - A tracked skill of a taught node that was never asked is returned as unasked once
       the loop that taught it has ended, in no more than one place in three while
       anything is due. It does not count toward `due_suggest`. A grammar word's unasked

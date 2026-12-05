@@ -510,7 +510,7 @@ One hand is on the trackpad, so every action has a key under each hand.
 | Mark as seeming wrong | `F` | `J` | Where a picture or a character is shown, or a clip has played |
 | Choose a place on the ring | `1` to `8` | `1` to `8` | A choosing question, where the trackpad is not in use (4.3) |
 | The key card, with the example | `` ` `` | `` ` `` | Everywhere |
-| Close a card. With none open: pause; pressed again, leave. | Escape | Escape | Everywhere |
+| Close a card. With none open: pause; pressed again, leave. On a closing screen, leave at once (4.17). | Escape | Escape | Everywhere |
 
 - These are the keys file 03 lists for the pad, with six actions added: hear again,
   divide, show more, hear yourself, mark, and the digits that choose. Return is added as a
@@ -1493,9 +1493,9 @@ same field in the same places.
   rescore can change the evidence in file 02 while leaving the original verdict,
   recap outcome and completed turns intact.
 - **An attempt answers the turn it matches** in node, skill and context, and in its
-  prompt's `phrase`, `for`, `recap` and `closing`. Each question is one turn: the tries of
-  one question share its `question_id` and are ordered by `try` (file 00). So a word's
-  second `hear_pick` is a second turn, and not a later try of the first.
+  prompt's `phrase`, `for`, `recap` and `closing`. The tries of one question share its
+  `question_id` and are ordered by `try` (file 00), so a word's second `hear_pick` is a
+  second turn, and not a later try of the first.
 - **Select the next unstarted turn from the record and the present.** Use current
   proof and confidence, first tries from outside the loop and current askability.
   A late rescore can change the ranking for a closing question that has yet to be
