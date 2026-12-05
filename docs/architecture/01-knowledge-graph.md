@@ -107,14 +107,15 @@ person has checked.
 ### 2.3 Registries and curation files (kept in git)
 
 Tab-separated text, one decision per line, so changes read clearly in a diff. The pipeline
-reads these files and `build` never writes them.
+reads these files and `build` never writes them: where it needs a code that no registry
+holds, it stops and names what lacks one. The table says who adds a row to each registry.
 
 | File | Columns | Holds |
 |---|---|---|
-| `registry/concepts.tsv` | `code`, `anchor`, `label_en`, `status`, `replaced_by` | Concept codes. Rows are never deleted or renumbered. A mistaken code is set to `retired`, optionally naming its replacement. A retired code has no node in any later build. A replacement that is named goes into the build's `replaced` table (2.4), which is the only trace of a retired code that reaches the app. |
-| `registry/components.tsv` | `code`, `description`, `status` | Codes for parts Unicode does not encode. Same rules. |
-| `registry/patterns.tsv` | `code`, `syllabus_number`, `status` | Codes for grammar patterns. Same rules. |
-| `registry/phrases.tsv` | `code`, `source`, `text`, `status` | Codes for phrases. Same rules. |
+| `registry/concepts.tsv` | `code`, `anchor`, `label_en`, `status`, `replaced_by` | Concept codes. Rows are never deleted or renumbered. A mistaken code is set to `retired`, optionally naming its replacement. A retired code has no node in any later build. A replacement that is named goes into the build's `replaced` table (2.4), which is the only trace of a retired code that reaches the app. Rows are added as section 4.5 says. |
+| `registry/components.tsv` | `code`, `description`, `status` | Codes for parts Unicode does not encode. Same rules. A row is added by hand, together with the line of `curation/components.tsv` that forces the part in and names it by this code. |
+| `registry/patterns.tsv` | `code`, `syllabus_number`, `status` | Codes for grammar patterns. Same rules. `registry sync` adds a row for each grammar point of the syllabus that has none, matched by `syllabus_number`. |
+| `registry/phrases.tsv` | `code`, `source`, `text`, `status` | Codes for phrases. Same rules. `resolve phrases` adds a row for each phrase it accepts, matched by `source` and `text`. |
 | `curation/words.tsv` | `written`, `reading`, `gloss_en`, `bound`, `origin`, `basis` | Words the dictionary lacks, and building-block words deliberately added. |
 | `curation/readings.tsv` | `written`, `reading`, `basis` | Which dictionary reading a syllabus word uses when matching fails. |
 | `curation/tone_changes.tsv` | `item`, `spoken_reading`, `basis`, `verified_by` | Words and phrases whose spoken tones the rules of section 4.8 get wrong. A Mandarin speaker's corrections. |
@@ -364,7 +365,7 @@ Run with `uv run pipeline <command>` from `pipeline/`.
 | `review origins` | The learner's page. Shows, in a row, the approved picture of what a picture character means and the drawings of its earlier forms. The modern character is not shown, so the page teaches no character ahead of its lesson. Saves which drawings are approved (section 4.6). |
 | `review senses` / `review formation` / `review hints` / `review phrases` | For a Mandarin speaker only. Shows what the resolvers could not settle. |
 | `flags FILE` | Reads the marks a learner made in lessons on pictures, clips, earlier forms or stroke data that seemed wrong (exported by file 02's `learner flags`), and adds a line to `curation/flags.tsv` for each mark it has not read before, by the mark's `event_id`. The review pages show the items of the open lines again first: `review pictures`, `review clips`, `review origins` and `review strokes` (section 4.6). |
-| `registry sync` | Adds codes for concepts the current inputs need and the registry lacks (hierarchy ancestors), in a fixed order. |
+| `registry sync` | Adds the codes that the inputs need, that the registries lack and that no saved decision issues: a concept code for each hierarchy ancestor (4.5), and a pattern code for each grammar point of the syllabus (4.9). Ancestors are taken in the order of their `anchor` and grammar points in the order of their syllabus number, and each gets the next unused number, so the same inputs always give the same codes. Run a second time, it adds nothing. |
 | `build` | Runs every stage and writes `data/build/content.db`, `media/` and `build.json`. Reads the registry and curation files; never writes them. |
 | `report` | Prints counts, gaps, licences and disagreements between sources for the last build, and whether it reaches the launch minimums (section 4.1). |
 | `install` | Puts a build into the app's data folder so that the app never finds it half-replaced. It writes the build into `content.new/` beside `content/` and checks that copy: the database opens, its `content_version` is the one in `build.json`, and every file named in `asset` is there with the hash its row gives. Then it renames `content/` to `content.old/` and `content.new/` to `content/`, and deletes `content.old/`. It takes the lock `run.lock`, in the app's data folder, before it touches anything, and holds it until it has finished. The app takes the same lock when it starts and holds it for as long as it runs (file 00 section 8). So `install` refuses while the app is running, and the app does not open anything while an install is at work: it waits, and says so. The holder writes what it is into the file, so that an app which finds the lock taken can tell an install, which it waits for, from another copy of itself, to which it hands over and then leaves. The lock is of the kind the system drops when its holder ends, so a crash or a kill leaves none behind. It refuses a build whose checks failed, and one below a launch minimum unless it is given `--partial` (section 4.1). Before it begins, it clears up after a run of itself that was cut short (section 6). |
@@ -897,9 +898,10 @@ selection alone: only the reading the syllabus lists.
    a grammar word. The syllabus's grammar points name many ordinary words (是, 有, 想, 去),
    and those keep their meanings and their pictures. Section 4.6 gives the one other way a
    word becomes a grammar word.
-4. **Codes are issued only when a decision is saved**, by a resolver or a review page as it
-   writes `senses.tsv`. `build` issues none and stops if a decision refers to a concept
-   without an active code.
+4. **A concept's code is issued when the decision that needs it is saved**, by a resolver
+   or a review page as it writes `senses.tsv`. The one exception is a hierarchy ancestor,
+   which rests on no decision and gets its code from `registry sync` (step 5). `build`
+   issues none and stops if a decision refers to a concept without an active code.
 5. **Hierarchy.** An ancestor is kept when it is the lowest shared ancestor of at least one
    pair of built concepts and is not in `hierarchy_stop.tsv`. Each concept gets a `kind_of`
    edge to its nearest kept ancestor on each line of descent. Kept ancestors are concept
@@ -1242,8 +1244,8 @@ learner confuses two tones or two consonants across many words.
 ### 4.9 Patterns and phrases
 
 **Patterns.** Each of the 148 grammar points of levels 1 and 2 becomes a `pattern` node,
-with a code from `registry/patterns.tsv`. A `uses` edge is added to each built word that the
-syllabus's statement of the pattern names.
+with a code from `registry/patterns.tsv`, which `registry sync` issues (3.1). A `uses` edge
+is added to each built word that the syllabus's statement of the pattern names.
 
 **Phrases.** Each example line of those grammar points is a candidate phrase.
 `resolve phrases` accepts it when:
@@ -1566,7 +1568,9 @@ the project is scaffolded; neither changes this design.
    `ni3 hao3`.
 6. **Concepts.** Every syllabus word has a primary concept or a `concept` gap. Every
    automatically accepted meaning names at least two agreeing sources in its `basis`.
-   `build` leaves the registry untouched, and every code it uses is active there.
+   `build` leaves the registries untouched, and every code it uses is active there. With
+   one grammar point's row taken out of `registry/patterns.tsv`, `build` stops and names
+   the point. `registry sync` then adds a row for it, and run a second time adds nothing.
 7. **Pictures.** Every asset has licence, attribution and a full hash that matches its file.
    Its `asset_id` is the first 16 hex digits of the hash over its owner, its role and its
    file, and its file is stored under that ID. No approved picture's `sha256` belongs to
@@ -2046,3 +2050,7 @@ rework. Each point was checked against this file, the archived syllabus list and
   of a clip, its spans included, and not only its sound; `hinted_by` leaves out a
   reduced part that has only its full character's hint; the lock file says who holds
   it.
+- Consolidation, 5 December 2026: every registry now names who adds its rows. Pattern
+  codes come from `registry sync`, phrase codes from `resolve phrases`, and a code for
+  a part Unicode does not encode is added by hand with its curation line. The rule for
+  concept codes no longer says "only when a decision is saved" beside `registry sync`.
