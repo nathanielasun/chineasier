@@ -687,10 +687,11 @@ character's attempt part already includes it.
   (4.2) it is taken against the learner's fluent pace as it stood when the answer was
   given.
 - **An observation** is the time a correct first try took, thinking and working together,
-  lengthened by `mark_penalty` for each mark.
-- **A skill's pace record** is a running average of its observations, weighted toward recent
-  ones (`fluency_smoothing`). It is kept as a time, not as a ratio. For handwriting and
-  assembly it is in the time of one kind of device, that of its latest observation: an
+  lengthened by `mark_penalty` of itself for each mark: with two marks, by half.
+- **A skill's pace record** is a running average of its observations, weighted toward
+  recent ones. It starts at the first, and each later one moves it by `fluency_smoothing`
+  of the difference between them. It is kept as a time, not as a ratio. For handwriting
+  and assembly it is in the time of one kind of device, that of its latest observation: an
   observation made with the other kind starts the record afresh.
 - **A fluent answer** is one graded `easy`.
 - **Fluency** is the expected time for the skill at the learner's fluent pace as it now
@@ -735,7 +736,7 @@ A part score is turned into a signed strength, `2 × score − 1`.
 | A word, `listen` | Each of its sounds, `listen` | Correct | 0.3 |
 | A `listen` or `read` question asked through a phrase | Each other word in the phrase, same skill | Correct | 0.2 |
 | Any whole, with no part scores | Parts that have only inferred standing | Wrong | −0.15 |
-| A character or part, `write` | Every character and word that contains it, `write` | Wrong | −0.3, reduced by `indirect_hop` for each further step up |
+| A character or part, `write` | Every character and word that contains it, `write` | Wrong | −0.3, multiplied by `indirect_hop` for each further step up |
 | A sound, `listen` or `speak` | Each word said with it, same skill | Wrong | −0.2 |
 | A question answered by handwriting | `read` of the node that was asked for, where that node tracks `read`: the word the prompt named, or the character's own `read` where it was asked by its hint. A grammar word tracks none, so a word written into a gap earns nothing here. | Correct, or wrong only in stroke order, direction or count: the shape was still recalled | 0.3 |
 | A word, `speak` | The same word, `listen` | Correct | 0.2 |
@@ -883,9 +884,10 @@ Every loop has an allowance of unfamiliar elements in three kinds.
   in a kind: a shape-only piece brings no sound and no meaning, and a grammar word brings
   no meaning. A one-off piece (file 01) costs nothing at all. It is not a node; it is part
   of what its character looks like, and the character's own cost covers it.
-- **Recall** for a kind is a smoothed share (`recall_smoothing`) of correct first tries,
-  outside the introducing loop, on the `recall_items` nodes of that family most recently
-  met, whether taught or shown.
+- **Recall** for a kind is a smoothed share of correct first tries, outside the
+  introducing loop, on the `recall_items` nodes of that family most recently met, whether
+  taught or shown. The share is taken when a loop ends completed. Recall starts at the
+  first share taken, and each later one moves it by `recall_smoothing` of the difference.
 - **Adjustment**, when a loop ends completed: recall above `recall_high` raises that kind's
   allowance by one; below `recall_low` lowers it by one; in between it holds. Each kind
   stays within its floor and ceiling. A kind is adjusted only if at least `recall_min_new`

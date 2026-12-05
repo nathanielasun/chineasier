@@ -605,9 +605,9 @@ The spelling steps that file 04 calls practice are stored the same way.
 |---|---|---|---|---|---|
 | `hear_pick`, `see_pick`, `phrase_pick`, `sound_pick` | 1 | One over the number of choices shown | None | None | `lesson.pick` |
 | `tone_pick` | 1 | One over the number of tones the learner has met, which is at most four | None | None | `lesson.pick` |
-| `picture_say`, `see_say`, `echo` | 0.5, which file 06 fixes | Sum the probabilities of the distinct accepted tone vectors on the judged positions (below). | None. Only thinking time counts (file 02). | 300 ms (file 06) | `speech.say` |
-| `write`, `gap_write` | `legible_pass`, with every stroke accepted, in length as in shape, and no error of count, order, direction or misreading (file 03 section 4.8) | 0.001 | The reference stroke length of the characters asked for, in box widths (file 01) | 1,000 ms (file 03) | `ink.hand` |
-| `build`, `gap_build` | 1: every decision right (file 04) | The figure `build_begin` returns (file 04): one over the arrangements shown, taken once for each way the arrangement can be given, times one over the tiles shown for each slot. That is 1 in 640 for two slots. For a character written against its diagram's usual order the arrangement is left out, since the order of filling gives it away: 1 in 64. | One slot | 1,000 ms (file 04) | `build.parts` |
+| `picture_say`, `see_say`, `echo` | 0.5, which file 06 fixes | Sum the probabilities of the distinct accepted tone vectors on the judged positions (below). | None. Only thinking time counts (file 02). | File 06's `quiet_ms` | `speech.say` |
+| `write`, `gap_write` | `legible_pass`, with every stroke accepted, in length as in shape, and no error of count, order, direction or misreading (file 03 section 4.8) | 0.001 | The reference stroke length of the characters asked for, in box widths (file 01) | File 03's `pause_ms` | `ink.hand` |
+| `build`, `gap_build` | 1: every decision right (file 04) | The figure `build_begin` returns (file 04): one over the arrangements shown, taken once for each way the arrangement can be given, times one over the tiles shown for each slot. That is 1 in 640 for two slots. For a character written against its diagram's usual order the arrangement is left out, since the order of filling gives it away: 1 in 64. | One slot | File 03's `pause_ms` | `build.parts` |
 | `spell` | 1 | 0.001 | None | None | `spell.syllable` |
 
 - **Handwriting has one pass mark**, file 03's `legible_pass`. No exercise sets another.
@@ -2032,9 +2032,9 @@ asked again in the same loop. How often a character written with care is refused
 known. Hands-on test 5 measures it against `slip_max`, which is a share of the times a
 character is written, and section 7 says what changes if it is too high.
 
-**Ink** is black on the paper ground. File 03's `brush_min` and `brush_max` are set at
-0.025 and 0.075 of the square's side, so that a stroke at middle force and speed is about
-as thick as the reference character's own. They are set by eye in the scaffold.
+**Ink** is black on the paper ground. File 03's `brush_min` and `brush_max` are set so
+that a stroke at middle force and speed is about as thick as the reference character's
+own, by eye in the scaffold.
 
 **Building.** The stage is the rows and then the ring, one after the other. A building
 question opens on the rows alone. When a diagram is chosen the rows leave, and the ring
@@ -2365,9 +2365,9 @@ Kept in other files and read or set here:
 
 | Setting | File | What this file does with it |
 |---|---|---|
-| `sound_hint_min` | 01 | Gives its starting value, 3 characters (4.7). File 01's report reads it. |
+| `sound_hint_min` | 01 | Read in 4.7. File 01 keeps it, with its starting value, and its report reads it. |
 | `session_gap`, `phrase_new_words`, `fluent_min`, `think_floor` | 02 | Reads or cites them (4.4, 4.10, 4.11, 4.22). |
-| `brush_min`, `brush_max` | 03 | Gives their starting values (4.16). |
+| `brush_min`, `brush_max` | 03 | Says what they are set by (4.16). |
 | `shift_tap_max`, `legible_pass` | 03 | Reads them (4.2, 4.4). |
 | `spell_new_max` | 04 | Reads it (4.13). |
 | `timing_tolerance` | 05 | Holds its clocks to it (section 7). |

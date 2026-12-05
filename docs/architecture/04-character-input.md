@@ -686,7 +686,7 @@ elsewhere.
 | Setting | Start | Used in |
 |---|---|---|
 | Palette size | 8 | 4.4 |
-| `pause_ms` | 1000 ms, as on the pad | 4.6 |
+| `pause_ms` | File 03's value | 4.6 |
 | `spell_floor` | 0.85 | 4.9 |
 | `spell_new_max` | 3 | 4.10 |
 

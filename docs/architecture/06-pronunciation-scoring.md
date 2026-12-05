@@ -357,7 +357,7 @@ Inside the `speech/` package the same work is four pure functions: `track(audio,
 span, candidates, tool)`. None reads a clock or a setting other than what is passed in.
 `place` has two values, which choose the row of the bands for a third or a fourth tone:
 `final`, for a syllable said alone, the last of an answer, or followed by a quiet stretch
-of `pause_ms` or more; and `before`, where another syllable follows with no such stretch.
+of `quiet_ms` or more; and `before`, where another syllable follows with no such stretch.
 Rescoring an old attempt is a call with newer parameters.
 
 `speech install` publishes the checked model directory and its optional matching proof
@@ -537,7 +537,7 @@ The recording is on disk before anything is scored or stored, as file 02 require
 |---|---|
 | `first_action_ms` | From the start of the prompt to the start of speech in the first take in which speech was found, whether or not that take could be judged. That is when the learner began to answer. Where speech was already under way as the microphone opened, to that opening. The microphone does not see the prompt, so the lesson engine gives the prompt's time to `voice_end` (3.1). |
 | `active_ms` | From the start of speech to its end, in the take that was kept. Recorded, and not held against the learner: speaking slowly is not a fault (file 02). |
-| `pauses` | Quiet stretches inside the speech of `pause_ms` or more. Count and total length. |
+| `pauses` | Quiet stretches inside the speech of `quiet_ms` or more. Count and total length. |
 | `interruptions` | Times the recording was broken off because the window lost focus or the device went away. Count and total length. |
 | `retakes` | Times the answer was recorded again because a take could not be judged (4.3). It says nothing about what the learner knows: file 02 counts no mark for it. It also sets the answer's timing aside, as an interruption does, since the first take was a rehearsal for the second. |
 | `device` | Null. |
@@ -684,7 +684,7 @@ finds no speech at all, only a door or a cough, is `unusable`, as `silent`.
   voiced stretch, as in file 05. The research puts numbers on why: the tone before pulls
   the start of a syllable by as much as 35 Hz, and its end by 4 to 7.
 - **Unless nothing came before.** A syllable said alone, the first of an answer, or the
-  first after a quiet stretch of `pause_ms` or more has no tone before it to pull its
+  first after a quiet stretch of `quiet_ms` or more has no tone before it to pull its
   start. It is judged from `judge_from_first`, which starts at nothing: its whole voiced
   stretch. A fourth tone said briskly has its peak at its very start. Take one that
   stands at 4.2 as it begins, at 2.4 a quarter of the way through, and then at 2.0, 1.9
@@ -1286,7 +1286,7 @@ with the bands. Hands-on test 3 then tries them on the learner's own voice.
 | `end_silence_ms`, `end_silence_long_ms` | 500 ms, 800 ms | 4.2, 4.10 | Own guess. It is a delay every answer pays, set against cutting off a slow speaker. The longer one must exceed the pauses of a careful phrase, which are 300 ms. |
 | `max_length_factor`, `max_extra_ms` | 3, 2,000 ms | 4.2 | Own guess |
 | `idle_close_ms` | 120,000 ms | 4.2 | Own guess |
-| `pause_ms` | 300 ms | 4.2 | Own guess |
+| `quiet_ms` | 300 ms | 4.2 | Own guess |
 | `min_level_db`, `min_snr_db`, `clip_run` | −45 dB below full scale, 12 dB, 3 samples | 4.3 | A sound editor flags runs of three; the others are own guesses |
 | `retake_max`, `unusable_run` | 2, 3 | 4.3 | Own guess |
 | `vad_min_speech_ms`, `vad_pad_ms` | 80 ms, 60 ms | 4.4 | The model's defaults are 250 ms and 30 ms, set for running speech |

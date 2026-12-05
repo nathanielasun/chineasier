@@ -874,7 +874,7 @@ been tested on real traces.
 | Setting | Start | Used in | Where it comes from |
 |---|---|---|---|
 | `shift_tap_max` | 800 ms | 4.5 | Own guess |
-| `brush_min`, `brush_max` | 0.025 and 0.075 of the square's side (file 07) | 4.6 | The width of the reference strokes; set by eye |
+| `brush_min`, `brush_max` | 0.025 and 0.075 of the square's side | 4.6 | The width of the reference strokes; set by eye |
 | `brush_fast`, `brush_smoothing` | 300 mm/s, 0.5 | 4.6 | Own guess |
 | `force_match_max`, `force_stale_ms` | 8 mm, 25 ms | 4.1 | Own guess. They go together: at `brush_fast`, 300 mm/s, the finger travels 7.5 mm in 25 ms |
 | `force_full` | Set in the hands-on test, from the learner's own firm strokes | 4.1 | No source gives the raw range while writing |
