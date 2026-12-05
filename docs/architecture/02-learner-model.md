@@ -383,17 +383,9 @@ to rule out luck. It needs more right answers, not more time. The review stream 
 again after a gap (4.12), and it is not counted as unsettled while its memory holds
 (below).
 
-**What a standing claims** is what its questions could show, and no more (file 00 section
-4, file 07 section 4.4). Whatever builds on a standing may rely on that much only.
-
-- A word's `speak` or `read_aloud`: its tones were produced, and the word itself is known
-  by ear or by sight. Not that its consonants and vowels were said rightly: nothing
-  judges those until file 06's sound scorer is proven and switched on.
-- A sound's `listen`, for a sound with a tone: its tone is heard. Not that it is told
-  from another sound in the same tone. What shows the learner's ear for consonants and
-  vowels is a word's `listen`, whose fields hold the words that sound close to it.
-- A pattern's `listen` or `read`: phrases of the pattern are told from their neighbours.
-  Not that the construction is understood.
+**What a standing claims** is what its questions could show, and no more. File 00 section
+4 lists what each one claims, and whatever builds on a standing may rely on that much
+only.
 
 What each is for:
 

@@ -210,7 +210,8 @@ on a standing may rely on that much only (files 02 and 07).
   known by ear or by sight. Not that its consonants and vowels were said rightly, which
   nothing judges until the sound scorer of file 06 is proven and switched on.
 - A sound's `listen`, for a sound with a tone: its tone is heard. Not that it is told
-  from another sound in the same tone.
+  from another sound in the same tone. What shows the learner's ear for consonants and
+  vowels is a word's `listen`, whose fields hold the words that sound close to it.
 - A pattern's `listen` and `read`: its phrases are told from their neighbours. Not that
   the construction is understood.
 
