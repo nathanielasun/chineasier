@@ -465,7 +465,7 @@ shows them all (4.18).
 
 ### 4.3 Choosing by touch
 
-As file 04 section 4.5 defines it for tiles, and now for every choice:
+As file 04 section 4.5 defines it for tiles, so for every choice:
 
 1. Touch anywhere. The place under the finger lights.
 2. Slide. The light follows.
@@ -474,7 +474,8 @@ As file 04 section 4.5 defines it for tiles, and now for every choice:
 - Nothing is chosen without being seen first.
 - **Lifting on the centre, or on a place with nothing in it, chooses nothing.** That is how
   a touch is taken back. It is counted, as the `changes` signal: a choice considered and
-  withdrawn.
+  withdrawn. Building is the exception. A touch taken back there is not counted, because
+  a change of mind in building shows as a piece removed (file 04 section 4.6).
 - A sound tile plays when the finger has rested on it for `tile_dwell_ms`, so sliding
   across several does not set them all off. Those plays are part of answering. They are
   kept in the response's `touches`, and are neither prompt clips nor replays.
@@ -3130,3 +3131,6 @@ could not be asked is owed as unasked once it can be.
     takes other pictures. A question through a phrase is fixed by phrase, word and
     place. A strip's first-meaning pictures are a stated limit. The left half is empty
     when what is left cannot be taught in this build.
+- Consolidation, 5 December 2026: a touch taken back while building is not counted as
+  `changes` (4.3). The general rule had counted it, against the table of 4.4, file 04
+  and file 00.
