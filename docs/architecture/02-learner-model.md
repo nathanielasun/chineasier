@@ -350,12 +350,9 @@ Three standings, all per node and skill. None of them counts days.
 `guess_chance`. A wrong first try resets it to 1.
 
 - **Proved**: `guess_left` is under `known_guess_limit`, with the additional requirements
-  below where they apply. One clean handwritten answer proves an item. Recognition needs
-  three independent right answers on fields of eight pictures, and more on smaller ones.
-  For speech, file 07 declares the chance from the accepted readings at the syllables
-  judged. For one accepted reading the factors are one quarter per full tone and one half
-  per neutral syllable. Thus one full-tone syllable needs four right answers, two full-tone
-  syllables need two, and 妈妈 needs three.
+  below where they apply. File 00 section 5.4 gives each kind of answer its chance, and
+  file 07 section 4.4 tables how many right answers that comes to: one for handwriting,
+  three on a field of eight pictures, four for one syllable said with its tone.
 - **A word's spoken skills lean on its heard ones.** A spoken answer in the right tone
   does not show which word was said. So `speak` on a word counts as proved only while
   `listen` on it is proved, and `read_aloud` only while `read` is. A grammar word, which
@@ -1204,40 +1201,28 @@ that was off.
   target, ambiguous answer or unusable layout gives no offer once it is rejected.
   Pattern skills use phrases of their own pattern.
 
-**Skills waiting for proof** (4.4) are owed too, with the purpose `unproved`. Without this
-a skill answered right would not come back until its memory had faded to the point of
-being due, and the memory engine spaces those points days, then weeks, then months apart.
-A one-syllable word's `speak`, which needs four right answers, would take months to
-prove, and a neutral syllable read aloud in a phrase, which needs seven, would take
-years. That would break the rule that nothing waits on a count of days.
+**Skills waiting for proof** (4.4) are owed too, with the purpose `unproved`. Left to the
+memory engine, a skill answered right would come back only when its memory had faded,
+days and then weeks apart. A one-syllable word's `speak`, which needs four right
+answers, would take months to prove, and that would break the rule that nothing waits
+on a count of days. So proof is spaced by questions:
 
-- At the normal gap, a skill waiting for proof joins the owed section after at least
-  `prove_gap` first tries on any node have elapsed since its last first try. That is
-  what counts toward `prove_suggest`.
-- **The gap gives way before the stream runs dry.** Where nothing else at all can be
-  offered, the skill that has waited longest for proof is offered, though never within
-  `repeat_gap` questions of its own last asking while another can be asked instead. File
-  07 varies the question: other wrong pictures where the learner has met enough, another
-  approved picture of the same thing, the places dealt afresh. Without this a learner
-  who had met everything, with a dozen skills waiting for proof and nothing due, was
-  offered each of them once and then nothing, since none could ever have twenty first
-  tries behind it. The fallback keeps its `unproved` purpose and has `owed: false`.
-- While a pattern skill has fewer than two phrase IDs in its proving run, its
-  `unproved` offer uses only eligible phrases absent from that run. If none can be
-  asked, the proof offer waits for another playable phrase. After two IDs are recorded,
-  any eligible phrase can contribute further passes until the product is low enough.
-  Use this rule independently for the pattern's `listen` and `read`.
-- A context whose declared guess chance is 1 cannot advance proof. The lesson engine
-  rejects it for an `unproved` offer and checks the other contexts before leaving the
-  skill waiting.
-- They share the one place in three with the unasked skills while anything is due, and
-  stand on their own after that. Among them the one nearest to proof comes first: the
-  lowest `guess_left`.
-- A spoken skill of a word that has enough right answers of its own, and waits only for
-  the skill it leans on (4.4), is not asked again. Another right answer would prove
-  nothing. It is proved when that other skill is.
-- The loop that taught a node asks what it asks (file 07). Review takes over only once
-  that loop has ended.
+- **A skill waiting for proof is owed once `prove_gap` first tries, on any node, have
+  been made since its own last one.** Those are the skills counted toward
+  `prove_suggest`. The one nearest to proof comes first, the lowest `guess_left`, and
+  they share the unasked skills' one place in three while anything is due.
+- **Before the gap has passed it is extra practice.** When nothing else at all can be
+  offered, the skill that has waited longest is offered with `owed` false, though not
+  within `repeat_gap` questions of its own last asking while another can be asked.
+  Without this a learner who had met everything in a small build, with a dozen skills
+  waiting and nothing due, would be offered nothing.
+- **A pattern's offer takes a phrase its proving run has not used**, until the run holds
+  two (4.4), separately for `listen` and for `read`. With no such phrase to play, the
+  skill waits for one.
+- **A spoken skill that waits only on the skill it leans on** (4.4) is not asked again.
+  Another right answer would prove nothing: it is proved when that other skill is.
+- Inside the loop that taught a node, asking is the loop's business (file 07). Review
+  takes over once that loop has ended.
 
 **A mix-up is drilled, and then left alone.** A pair is live from the moment the learner
 gives one for the other until it has been drilled `mixup_drills` times since. A drill is
@@ -1616,7 +1601,7 @@ Exact function names in these crates are confirmed when the project is scaffolde
 | A node that is never asked on its own has no ready character or word that contains it | It cannot be checked or routed to. `learner_cold_check` and `learner_set_destination` say so (4.11, 4.14). |
 | A capture has no row | Expected (4.17). Nothing reads it. |
 | A grammar word has no ready phrase to be used in | It is held back until a build brings one (4.10). |
-| Everything is met, skills are waiting for proof, and nothing else can be asked | The gap gives way, and the stream goes on with them (4.12). |
+| Everything is met, skills are waiting for proof, and nothing else can be asked | They are offered as extra practice, the one that has waited longest first (4.12). |
 | What is left to teach cannot be taught in this build, or with what is switched on | No loop is offered, with the reason `waiting` (4.10). |
 | A cold check is asked again with nothing confirmed in between | Its right answers count as one (4.4). |
 | An import file fails a check | It is refused whole, with the reason. Nothing is unpacked. |
