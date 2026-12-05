@@ -408,24 +408,24 @@ The recording is on disk before anything is scored or stored, as file 02 require
     on, with the quiet now known.
   - **Longer, or not fading all the way**: it was the learner. They began before the
     microphone opened, or began over the last of the clip. A spoken syllable holds its
-    level before it lets go, so two of its three parts are alike, even where only its
-    end was caught: one that holds for 56 ms and falls away over the next 44 is a third
-    of a decibel quieter in its second part than in its first. A voice that starts over
-    a dying sound makes it louder. Neither fades all the way. A test on halves alone
-    did not separate them: that same late-caught syllable is 4 dB quieter in its second
-    half. One limit remains. A syllable of which less than a third was still being held
-    when the microphone opened falls all the way through what was caught, and is dropped
-    as a tail. Nearly all of it was said before the microphone could hear, and the
-    question waits for it to be said again. It counts as speech from the opening on. The recording runs to its usual end,
-    in case they are still speaking, and the take is `cut_off`. Without this the
-    microphone would sit open on a learner who had already answered, their voice having
-    been taken for the room.
-  - **Length alone could not tell the two apart.** A brisk syllable lasts 80 to 190 ms,
+    level before it lets go, so two of its three parts are alike, even where only its end
+    was caught: one that holds for 56 ms and falls away over the next 44 is a third of a
+    decibel quieter in its second part than in its first. A voice that starts over a dying
+    sound makes it louder. Neither fades all the way. A test on halves alone does not
+    separate them: that same late-caught syllable is 4 dB quieter in its second half. One
+    limit remains. A syllable of which less than a third was still being held when the
+    microphone opened falls all the way through what was caught, and is dropped as a tail.
+    Nearly all of it was said before the microphone could hear, and the question waits for
+    it to be said again. It counts as speech from the opening on. The recording runs to
+    its usual end, in case they are still speaking, and the take is `cut_off`. Without
+    this the microphone would sit open on a learner who had already answered, their voice
+    having been taken for the room.
+  - **Length alone cannot tell the two apart.** A brisk syllable lasts 80 to 190 ms,
     which is under `tail_max_ms`, and the scorer takes speech as short as
     `vad_min_speech_ms`. Judged by length only, such an answer, begun as the clip ended,
-    was dropped as if it were the clip, and the microphone waited on a learner who had
-    already spoken. Now it is found `cut_off` and asked again at once, with the reason
-    shown.
+    would be dropped as if it were the clip, and the microphone would wait on a learner
+    who had already spoken. As it is, the answer is found `cut_off` and asked again at
+    once, with the reason shown.
   - **A sound that never stops** is the room, and its level is the room's quiet. A kettle
     boiling when the microphone opens is not taken for a voice, and speech has to rise
     above it to be heard at all.
@@ -599,9 +599,9 @@ finds no speech at all, only a door or a cough, is `unusable`, as `silent`.
   start. It is judged from `judge_from_first`, which starts at nothing: its whole voiced
   stretch. A fourth tone said briskly has its peak at its very start. Take one that
   stands at 4.2 as it begins, at 2.4 a quarter of the way through, and then at 2.0, 1.9
-  and 1.8. Judged from 0.3 of the way its highest value was under 2.4, so it had no peak
-  of 3.5 and no fall of 2.0, and failed as the fourth tone it was. Judged whole, its
-  peak is 4.2 and its fall 2.4.
+  and 1.8. Judged from 0.3 of the way, its highest value is under 2.4, so it has no peak
+  of 3.5 and no fall of 2.0, and fails as the fourth tone it is. Judged whole, its peak
+  is 4.2 and its fall 2.4.
 - **For drawing**, the curve is smoothed lightly and carried across each stretch with no
   pitch. Those stretches are flagged, so that file 07 can draw them differently. For
   judging, nothing is filled in.
@@ -661,10 +661,10 @@ and a scale stretched over whatever range they produce would call it correct.
   the last row of any kind, and also when a run ends with anything heard since that row
   (`speech_rest`). It repeats the scale in force and holds the pool. A sitting of one
   loop holds a handful of spoken answers, far less than `calib_carry_ms`, and would
-  otherwise leave nothing behind. Before this rule the pool went back, at every start,
-  to what it was when the scale was last set. A
-  voice that drifted a little in each session was then never followed: no one session
-  moved the middle by `calib_shift`, and each start threw away what the last had heard.
+  otherwise leave nothing behind. Were the pool to go back, at every start, to what it
+  was when the scale was last set, a voice that drifted a little in each session would
+  never be followed: no one session moves the middle by `calib_shift`, and each start
+  would throw away what the last had heard.
 - **A change of microphone starts the pool again.** When a recording is made through a
   device other than the `device` of the row in force, the pool is emptied. That row
   stays in force meanwhile: the pitch of a voice does not depend on what records it.
@@ -699,7 +699,7 @@ What is left of each band is its shape, and each tone is judged on that alone:
 | Fourth | Its highest point comes in the first half, and from there to its end it falls by at least 2.0, or by at least 1.0 when another syllable follows. | One of the two is missed by `doubt_margin` or more. Where the stretch ends in creak, a fall that is too small does not count for this: the end is not known, and the syllable is `unsure`. | `unsure`, with the reason `doubt` |
 
 - The second tone's third condition stands in for the two on height that it has lost.
-  Without it a full third tone, which dips and then rises, had a second tone's shape.
+  Without it a full third tone, which dips and then rises, has a second tone's shape.
 - **A third tone is never `wrong` here.** Height is what tells a low dip from a rise in
   the middle of the voice, and a low fall from a high one, and height is not known.
   Three curves, each a third tone on a set scale, show why nothing less will do. Asked
@@ -742,8 +742,8 @@ This is where the first dozen or so syllables of a new learner fall.
 ### 4.7 Judging a tone
 
 **The bands** are the table of file 05 section 4.5, shared by both files, so that a learner
-is held to what the clips are held to. This module made five changes to it, each to keep
-one tone from passing as another:
+is held to what the clips are held to. Five of its conditions are there to keep one tone
+from passing as another:
 
 - a second tone must end at 3.0 or above, and must spend less than `t3_low_share` of the
   judged stretch at or below 2.0;
@@ -753,7 +753,7 @@ one tone from passing as another:
   one;
 - a third tone said alone or at the end must not be above 3.0 in the first half of the
   judged stretch. A fourth tone falls from the top into the bottom and stays there, which
-  met every other condition of a third; its rise, where it has one, comes in the second
+  meets every other condition of a third; its rise, where it has one, comes in the second
   half and is untouched;
 - a third tone before another syllable must not rise above 3.0 anywhere, for the same
   reason, unless it is a fuller dip that passes as a third tone said alone;
@@ -762,25 +762,24 @@ one tone from passing as another:
 With the last three of these, a third tone and a fourth exclude each other: one may not be
 high early, and the other must be.
 
-**No curve passes as two tones.** A second outside check found three that still did. Each
-sat on an edge that two bands shared, or in a gap that neither closed. Four more changes
-were made to the table, and file 05 section 4.5 now lists, for every pair of tones, the
-one measure that keeps them apart:
+**No curve passes as two tones.** File 05 section 4.5 lists, for every pair of tones, the
+one measure that keeps them apart. Four more conditions of the table are there for that.
+Each closes an edge that two bands would share, or a gap that neither would close:
 
-- a first tone's range must be under 1.0, where it had been at most 1.0. A rise or a fall
-  of exactly 1.0 is a second tone or a fourth, and no longer a first as well;
+- a first tone's range must be under 1.0, and not merely at most 1.0. A rise or a fall
+  of exactly 1.0 is a second tone or a fourth, and not a first as well;
 - a second tone must end less than 1.0 below its highest point, and a fourth tone's fall
   is measured from its peak to its end, so one number divides the two;
 - creak counts as time at or below 2.0, and a first tone may not be in creak for
-  `t3_low_share` of the judged stretch or more. Going through every pair turned this one
-  up: a creaky third tone of which only the last rise could be tracked passed as a first;
+  `t3_low_share` of the judged stretch or more. Otherwise a creaky third tone of which
+  only the last rise could be tracked would pass as a first;
 - an edge belongs to one band (2 below).
 
-| The curve, as its judged stretch | Before | Now |
+| The curve, as its judged stretch | The edge it sits on | How it is judged |
 |---|---|---|
-| 3.0, 3.5, 4.0 | `right` as a first tone and as a second: its range and its rise are both exactly 1.0 | `right` as a second. Asked as a first it is `unsure`: the range is at the edge and not under it. |
-| 4.2, 3.7, 3.2, before another syllable | `right` as a first and as a fourth | `right` as a fourth. Asked as a first, `unsure`. |
-| 4.7, 4.6, 2.2, 2.3, 3.4, before another syllable | `right` as a second, since it rises 1.2 from its lowest point and ends at 3.4, and as a fourth, since it peaks early and falls | `right` as a fourth, with a margin of 0.3. Asked as a second it ends 1.3 below its highest point: a margin of −0.3, which is `unsure`. |
+| 3.0, 3.5, 4.0 | Its range and its rise are both exactly 1.0, a first tone's limit and a second's | `right` as a second. Asked as a first it is `unsure`: the range is at the edge and not under it. |
+| 4.2, 3.7, 3.2, before another syllable | Its range and its fall are both exactly 1.0, a first tone's limit and a fourth's | `right` as a fourth. Asked as a first, `unsure`. |
+| 4.7, 4.6, 2.2, 2.3, 3.4, before another syllable | It rises 1.2 from its lowest point and ends at 3.4, as a second does, and it peaks early and falls, as a fourth does | `right` as a fourth, with a margin of 0.3. Asked as a second it ends 1.3 below its highest point: a margin of −0.3, which is `unsure`. |
 
 Six things about a learner are not in that table.
 
@@ -835,9 +834,8 @@ and for what share of the stretch. These are the `features` of the result.
   under it is can't tell. That is the lean the first decision asks for.
 - **No curve is `right` for two tones.** The bands keep every pair apart (file 05 section
   4.5), so when every condition of one tone is met, some condition of each of the others
-  is missed. An earlier rule let the tone expected pass when another fitted a little
-  better, within a setting called `near_best`. With the bands apart it had nothing left
-  to decide, and it is gone. This matters beyond the verdict: file 07 declares a spoken
+  is missed. So no rule is needed for a curve that fits another tone a little better
+  than the one expected. This matters beyond the verdict: file 07 declares a spoken
   syllable at one chance in four, which holds only if a curve can pass as one tone.
 - `heard_tone` is the tone expected when the verdict is `right`. Otherwise it is the tone
   whose conditions are all met, where there is one, and there is never more than one. A
@@ -938,12 +936,12 @@ put to `choose` against its near-misses over that syllable's span.
 
 - The near-misses are file 01's `close_sounds`, with the tone held the same: the same
   syllable with an easily confused opening consonant or ending.
-- File 01 had left one comparison to this file: pairs of consonants that never stand
-  before the same rest of syllable. They are the commonest errors of all. Raters heard
-  beginners' `zh` as `j` 37 percent of the time, `ch` as `q` 35, and `sh` as `x` 22. File
-  01's lists now carry these three pairs, compared across a table of matching rests in
-  `phonology.toml`: `zha` against `jia`, `zhu` against `ju`. The vowel pair `u` and `ü`,
-  as in `lu` and `lü`, has joined the endings. So `close_sounds` returns them all.
+- They include pairs of consonants that never stand before the same rest of syllable,
+  which are the commonest errors of all. Raters heard beginners' `zh` as `j` 37 percent
+  of the time, `ch` as `q` 35, and `sh` as `x` 22. File 01's lists carry these three
+  pairs, compared across a table of matching rests in `phonology.toml`: `zha` against
+  `jia`, `zhu` against `ju`. The vowel pair `u` and `ü`, as in `lu` and `lü`, is among
+  the endings.
 
 | `sound_verdict` | When |
 |---|---|
