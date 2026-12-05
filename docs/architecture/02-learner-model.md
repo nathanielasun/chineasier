@@ -74,7 +74,7 @@ table takes the next number from one counter, `seq`, so the whole record has a s
 | `loop` | `loop_id`, `session_id`, `kind` (`block` or `phrase`), `started_at`, `asked_by` (`program` or `learner`), the whole of what `learner_request_loop` returned (its items in order, what each brought, which sides to teach and which to check, the nodes marked `keep`, the phrases of a phrase loop, the words to present again, and the carried items with their skills still unasked), the allowances in force and the cost charged. Written when the loop starts, so that the loop can be read back at any time (`learner_loop`). |
 | `attempt`, `attempt_part`, `rescore`, `rescore_part`, `calibration` | As defined in file 00 section 6. |
 | `event` | `event_id`, `at`, `kind`, `node_id`, `data`. The learner's choices and the program's teaching acts (below). `event_id` is a UUID of version 7, like an attempt's, so no two events of any two profiles share one. |
-| `params` | `params_id`, `family`, `engine`, `values`, `fitted_at`, `basis`. Every set of memory-engine parameters ever fitted. |
+| `params` | `params_id`, `family`, `engine`, `values`, `fitted_at`, and `basis`, the number of first tries it was fitted on. Every set of memory-engine parameters ever fitted. |
 
 **Sessions.** A session is a stretch of the learner's activity with no break longer than
 `session_gap`. It is what "known" is counted in (4.4).
@@ -122,9 +122,9 @@ Rebuilt from the lasting record by replay (section 4.15). Safe to delete.
 
 | Table | Key | Holds |
 |---|---|---|
-| `exposure` | `node_id` | Whether the node is met, and whether by being taught or by being shown, with the skill it was shown through. For a character or part, whether its stroke order has been introduced (4.5). |
-| `state` | `node_id`, `skill` | `status`, the memory engine's three state values, `last_direct_at`, `direct_count`, `lapses`, `guess_left`, the sessions the current run of correct answers spans, the phrase IDs in that run for a pattern skill, `known_at`, `params_id`. |
-| `fluency` | `node_id`, `skill` | The item's pace record, kept as a time, and the kind of device it was made with (4.6); `last_at`; count of observations; count of fluent ones. |
+| `exposure` | `node_id` | Whether the node is met, and whether by being taught or by being shown, with the skill it was shown through. For a character or part, whether its stroke order has been introduced (4.5). For a word, whether its spelling has been shown (a `spelled` event). |
+| `state` | `node_id`, `skill` | `status`, the memory engine's three state values, `last_direct_at`, `guess_left`, the sessions the current run of correct answers spans, the phrase IDs in that run for a pattern skill, `params_id`. |
+| `fluency` | `node_id`, `skill` | The skill's pace record, kept as a time, and the kind of device it was made with (4.6); `last_at`; count of observations; count of fluent ones. |
 | `indirect` | `node_id`, `skill` | Accumulated indirect credit from −1 to 1, `updated_at`. |
 | `mixup` | `node_a`, `node_b`, `skill` | Count and last time the learner gave one for the other; how many times the pair has been drilled since, and when it last was (4.12). |
 | `baseline` | `skill`, `device` | The learner's fluent thinking time and fluent working rate, and how many answers they rest on. For `write` and `assemble`, one per kind of input device, which is the attempt's `device` signal (file 00 section 5.6). |
@@ -227,7 +227,7 @@ attempts and events (lasting record)
      proposals and review (4.12), follow-ups (4.13), destinations (4.14)
 ```
 
-Each layer reads only the ones above it. Everything below the first line is derived.
+The layers are described in this order. Everything below the first line is derived.
 
 Every number below marked as a setting is a named starting value in section 4.19, to be tuned
 against simulated learners and then against real use.
@@ -268,7 +268,7 @@ For a first try:
 |---|---|---|
 | Wrong, or "don't know" | `again` | No observation. Speed of a wrong answer is not evidence. |
 | Correct | `hard`, `good` or `easy`, by struggle | One observation. |
-| Unscored: no scorer could run, the speech scorer could not tell, or the recording could not be judged at all, which the microphone's gate reports as `speech.gate` with the verdict `unusable` (file 06) | None | None. The attempt is kept for later scoring. It has no parts, so nothing is learned about its syllables either. It is no first try for any rule of this file: no status changes, no count moves, and the skill stays unasked, or due, as it was. |
+| Unscored: no scorer could run, the speech scorer could not tell, or the recording could not be judged at all, which the microphone's gate reports as `speech.gate` with the verdict `unusable` (file 06) | None | None. The attempt is kept, and is scored later where a scorer may yet judge it (4.15); a take the gate refused is settled as it stands. It has no parts, so nothing is learned about its syllables either. It is no first try for any rule of this file: no status changes, no count moves, and the skill stays unasked, or due, as it was. |
 
 For handwriting, correct includes stroke order and direction. A character with the right
 shape written in the wrong order is not a correct answer (file 00 section 5.7; file 03 sets
@@ -374,14 +374,14 @@ Three standings, all per node and skill. None of them counts days.
   for each answer. Clear the set with the guess product on a wrong first try or restart
   of that skill. Proof requires both two IDs and a product under the limit. Extra
   correct answers through either phrase still lower the product after the second ID.
-- **Known**: the item was proved by a run of correct answers that spanned at least two
+- **Known**: the skill was proved by a run of correct answers that spanned at least two
   sessions. It has been recalled after a break, not only echoed. Known is earned once and
   kept: a later wrong answer lowers memory and ends the proof, and does not undo it. For
   a pattern the proof itself already needs two different phrases of its own (above). A
   contrast partner that file 01 made by leaving the pattern's word out has no pattern,
   and is not one of the two.
 - **Firm**: proved, and confidence (4.8) is at least `firm_floor` right now. Firm is about
-  the present. An item answered quickly and cleanly is firm at once; one answered slowly is
+  the present. A skill answered quickly and cleanly is firm at once; one answered slowly is
   not; one left unpractised stops being firm as its memory and fluency fade.
 
 **Waiting for proof.** A skill that is not proved, and whose last first try was right,
@@ -417,13 +417,13 @@ Status, stored per node and skill:
 |---|---|
 | First direct first try that was scored, right or wrong | `none` or `inferred` → `learning`. An unscored try changes nothing (4.2). |
 | A proving run spans two sessions | → `known` |
-| Wrong first try | `guess_left` resets. Status stays where it is. The item is not proved, and so not firm, until it is proved again. |
+| Wrong first try | `guess_left` resets. Status stays where it is. The skill is not proved, and so not firm, until it is proved again. |
 | Indirect credit crosses `inferred_min`, with no direct try in force | `none` ↔ `inferred` |
 | Restart | → `none` |
 
 A node is **unsettled** when it is met and has at least one practised skill that is not
-firm. A skill is practised once it has a direct first try in force. Two things are left
-out of this count.
+firm. A skill is practised once it has a direct first try in force. Three things are
+left out of this count.
 
 - The tool skill `spell` (file 04): struggling with pinyin never shrinks a lesson.
 - A skill that is only waiting for proof, for as long as its adjusted memory is above
@@ -432,6 +432,9 @@ out of this count.
   to its floor within a few loops, since a spoken skill needs from two to seven right
   answers and a loop asks one. Once its memory has faded to the point of being due, and it is
   still not firm, it counts like any other.
+- A pattern's skill while the build has fewer than two ready phrases of the pattern. It
+  cannot be proved until a second phrase exists (above), so nothing the learner does
+  would settle it.
 
 Each skill is separate. Reading a word well says nothing about writing it.
 
@@ -460,33 +463,32 @@ A node is **met** when either of these holds:
   | A word or character, for `write` or `assemble` | Its characters and every part beneath them |
   | A word, for `listen`, `speak` or `read_aloud` | Its sounds |
 
-A concept is met when an `introduced` event in force names it, or by proof through its
-recorded picture. A word's proving answer can meet the concept of its own meaning
-  picture. A character's or part's `read` proof can meet the concept of its own hint
-picture. In a choice this is the concept at `prompt.field.answer`. For other answers it
-is the picture recorded as the target's cue in `prompt.pictures` (file 07). Credit
-applies only to a direct result for that picture's target. Without a recoverable target
-picture the answer can still affect the skill and its forms. Resolve retired concept
-IDs through file 01's explicit `replaced_by` mapping during replay.
-Credit the recorded cues in the correct first tries of the proving run. The exposure
-then lasts with that proof or the known standing it earned, like other shown exposure.
-An old row with no saved answer place or explicit cue may use an unambiguous direct
-target picture established by its own fields. A current graph lookup alone cannot
-supply the cue.
+A concept is met when an `introduced` event in force names it, or when something was
+proved through its picture.
 
-- The picture is the one actually used. Promoting a different sense to rank zero
-  cannot confer exposure to that sense from an old answer.
-- A hint is not met because the piece that carries it was written. Writing 脑 from the
-  picture of a brain shows that 月 can be written in it. It shows nothing about the flesh
-  that 月 hints at there: that picture was never seen. The part's form is credited, and
-  the hint stays to be presented by the next item that brings it.
+- **Which proofs.** A word's proving answers meet the concept whose picture stood for
+  the word's meaning. A `read` proof of a character or part meets the concept whose
+  picture stood for its hint.
+- **Which picture.** The one the attempt's prompt records (file 07). In a choice that is
+  the concept at `prompt.field.answer`. In any other answer it is the picture that
+  `prompt.pictures` records as the cue of the node asked. Only a direct result for that
+  node counts, and every correct first try of the proving run is read this way.
+- **The picture is the one actually used.** The graph as it now is never supplies it, so
+  promoting a different sense to rank zero cannot confer exposure to that sense from an
+  old answer. A row whose prompt records no picture still counts for its skill and meets
+  no concept, unless its own fields settle beyond doubt which picture was shown.
+- **A hint is not met because the piece that carries it was written.** Writing 脑 from
+  the picture of a brain shows that 月 can be written in it. It shows nothing about the
+  flesh that 月 hints at there: that picture was never seen. The part's form is credited,
+  and the hint stays to be presented by the next item that brings it.
+- A concept met by proof is met by being shown, and lasts as that does (below). During
+  replay a retired concept ID is read through file 01's `replaced_by` (4.15).
 
-Because a taught hint is recorded on its concept, one that had no picture when
-its piece was taught (which file 01 held back) has no `introduced` event and stays unmet
-when its picture arrives in a later build, even across a full rebuild, until the next item
-that uses the piece brings it. The link case is its own because file 01
-records, on the link, the meaning a part carries in one character where that differs from
-its usual one: 月 is flesh in 脑 and moon elsewhere.
+A taught hint is recorded on its concept. So a hint that had no picture when its piece
+was taught, which file 01 holds back, has no `introduced` event. It stays unmet when its
+picture arrives in a later build, even across a full rebuild, until the next item that
+uses the piece brings it. The same holds for a meaning that a part carries in one
+character only, which file 01 records on the link: 月 is flesh in 脑 and moon elsewhere.
 
 Being shown lasts only while a proof or a known status supports it. If a learner passes a
 word cold and later fails it before anything about it is known, the node is unmet again and
@@ -552,7 +554,7 @@ character's attempt part already includes it.
 
 - **The learner's fluent pace** for a skill is two numbers: a fluent thinking time and a
   fluent working rate. Each is the fast end of their own recent performance: the
-  `fluent_percentile` point over their last `fluent_window` correct first tries on items
+  `fluent_percentile` point over their last `fluent_window` correct first tries on skills
   that were already proved. With `n` such answers, fewer than `fluent_min`, each number is
   `(n × own + (fluent_min − n) × start) / fluent_min`, where `own` is that point over the
   answers so far and `start` is the built-in `start_pace` for the skill (file 07 section
@@ -567,29 +569,28 @@ character's attempt part already includes it.
   given.
 - **An observation** is the time a correct first try took, thinking and working together,
   lengthened by `mark_penalty` for each mark.
-- **An item's pace record** is a running average of its observations, weighted toward recent
+- **A skill's pace record** is a running average of its observations, weighted toward recent
   ones (`fluency_smoothing`). It is kept as a time, not as a ratio. For handwriting and
   assembly it is in the time of one kind of device, that of its latest observation: an
   observation made with the other kind starts the record afresh.
 - **A fluent answer** is one graded `easy`.
-- **Fluency** is the expected time for the item at the learner's fluent pace as it now
-  stands, divided by the item's record, and capped at 1. Because the record is a time, an
-  item left unpractised falls behind as the learner's own pace quickens, which a stored
+- **Fluency** is the expected time for the skill at the learner's fluent pace as it now
+  stands, divided by the skill's record, and capped at 1. Because the record is a time, a
+  skill left unpractised falls behind as the learner's own pace quickens, which a stored
   ratio would not.
 
 Three properties follow, each one asked for:
 
 - **It allows for the device.** The bar is the learner's own best, so a trackpad being slower
   than a pen does not count against them.
-- **No finish line.** The bar is the fast end of their own performance, so most items sit
-  below it, and it moves as they get faster. An item that has not sped up falls behind.
-- **It fades.** An item's record is lengthened by time unused: it doubles every
-  `fluency_base_days` multiplied by one plus the number of fluent answers the item has had.
-  Something written fluently many times fades slowly; something written fluently once
-  fades fast. The faded record is never taken as more than `pace_cap` times the item's expected
-  time. Without that limit
-  a year away would leave a record thousands of times too long, and no number of quick
-  answers afterwards could bring the item back to firm.
+- **No finish line.** The bar is the fast end of their own performance, so most skills sit
+  below it, and it moves as they get faster. One that has not sped up falls behind.
+- **It fades.** A skill's record is lengthened by time unused: it doubles every
+  `fluency_base_days` multiplied by one plus the number of fluent answers the skill has
+  had. Something written fluently many times fades slowly; something written fluently once
+  fades fast. The faded record is never taken as more than `pace_cap` times the skill's
+  expected time. Without that limit a year away would leave a record thousands of times
+  too long, and no number of quick answers afterwards could bring the skill back to firm.
 
 The learner's fluent thinking time is likewise never taken as less than `think_floor`, so
 the expected time is never zero.
@@ -600,8 +601,8 @@ Each node and skill has one accumulator of credit from −1 to 1.
 
 - Evidence of weight `w` moves credit `x` part of the way to the end it points at: for
   `w > 0`, `x` becomes `x + w × (1 − x)`; for `w < 0`, `x + w × (1 + x)`.
-- Credit decays toward zero with a half-life of `indirect_half_life`. Fading is the one
-  place time is counted, because forgetting happens in time.
+- Credit decays toward zero with a half-life of `indirect_half_life`, because forgetting
+  happens in time.
 - A direct first try on the same node and skill sets it to zero: direct evidence replaces
   inference.
 
@@ -669,7 +670,7 @@ whose value is the credit itself (4.8).
 
 `confidence = m × (fluency_floor + (1 − fluency_floor) × f)`
 
-A perfectly remembered item produced very slowly shows `fluency_floor` of full confidence.
+A perfectly remembered skill produced very slowly shows `fluency_floor` of full confidence.
 Before any fluency observation exists, `f` is taken as one half. A skill with status `none`
 has no confidence.
 
@@ -845,15 +846,14 @@ met and still have something to teach:
   item is **carried**.
 
 **A grammar word with no phrase to be used in is held back.** Where file 01's
-`phrases_for` returns no ready phrase for it, because none of its patterns is ready and
-no other phrase contains it, teaching it would show a form that nothing could then ask
-for or put to use. It is not a candidate until a build brings such a phrase. File 01's
-report lists these words. Wherever this file speaks of what a node needs or of what is
-left to teach, a held-back word is not counted. It does not keep its tier closed, and
-it does not keep `all_met` from being reported. A pattern that uses such a word does
-not wait for it either. None of the pattern's ready phrases holds the word, or it would
-not be held back, so the pattern can be taught through them without it. The word is
-then not named when the pattern is recorded, and it is taught when a build brings a
+`phrases_for` returns no ready phrase for it, teaching it would show a form that nothing
+could then ask for or put to use. It is not a candidate until a build brings such a
+phrase. File 01's report lists these words. Wherever this file speaks of what a node needs
+or of what is left to teach, a held-back word is not counted. It does not keep its tier
+closed, and it does not keep `all_met` from being reported. A pattern that uses such a
+word does not wait for it either. None of the pattern's ready phrases holds the word, or
+it would not be held back, so the pattern can be taught through them without it. The word
+is then not named when the pattern is recorded, and it is taught when a build brings a
 phrase that holds it.
 
 A candidate may cost nothing when only a side or skill remains to teach. Introduce
@@ -1173,8 +1173,9 @@ available. The suggestion is only a default.
 
 The review stream, in order:
 
-1. **Owed**: due skills, lowest adjusted memory first, and among them the **unasked**
-   ones and those **waiting for proof** (both below).
+1. **Owed**: due skills, lowest adjusted memory first. The **unasked** skills and those
+   **waiting for proof** are owed too, and take one place in three beside them (both
+   below).
 2. **Mix-ups**: live pairs from the `mixup` table (below), as direct contrasts, each
    offered only when at least `prove_gap` first tries have been made since the pair was
    last confused or drilled. The two are shown side by side before one is asked, so that question is coaching, as a
@@ -1202,8 +1203,10 @@ section 1, `mixup` from section 2 with the partner it was taken for, `speed` fro
 marks section 1 work at the normal gaps. A below-gap `unproved` fallback is extra
 practice. The ordinary opening checks start with their own offer.
 
-**Prompt contexts.** Return the eligible hosts, frames or phrases in preference order,
-using the current build and the learner's standing. A question on its own has one
+**Prompt contexts.** Each offer lists the hosts, frames or phrases it could be asked
+through, in this order: hosts commonest first; frames as file 01's `frames` orders them;
+phrases with the fewest words that are not firm first, the smaller ID breaking a tie,
+after any phrase a pattern's proving run still needs (below). A question on its own has one
 direct context. A question about a whole pattern names the phrase. A question about a
 word inside a phrase names the phrase ID, target word ID and word ordinal. A gap build
 also names the zero-based index in the word's ordered characters (`spelling(word)`).
@@ -1259,8 +1262,9 @@ on a count of days. So proof is spaced by questions:
 - **A pattern's offer takes a phrase its proving run has not used**, until the run holds
   two (4.4), separately for `listen` and for `read`. With no such phrase to play, the
   skill waits for one.
-- **A spoken skill that waits only on the skill it leans on** (4.4) is not asked again.
-  Another right answer would prove nothing: it is proved when that other skill is.
+- **A spoken skill that waits only on the skill it leans on** (4.4) is not asked again as
+  `unproved`. Another right answer would prove nothing: it is proved when that other
+  skill is. Once its memory has faded it is due like any skill.
 - Inside the loop that taught a node, asking is the loop's business (file 07). Review
   takes over once that loop has ended.
 
@@ -1268,17 +1272,18 @@ on a count of days. So proof is spaced by questions:
 gives one for the other until it has been drilled `mixup_drills` times since. A drill is
 any question asked straight after the two were set side by side: the follow-up that came
 at once (4.13), or the contrast in this stream. File 07 names the partner in such a
-question's prompt, as `against`, and that is how a drill is known from the record. It
-does so after a `pair` step, and also where file 04 has shown a piece beside the piece
-expected, or two sounds heard and spelled together, before a character is built or a
-sound spelled again. A question put through a character that contains the piece,
-whether the contrast in this stream or the `build` asked again at once, also names the
-piece expected, as `for`: the question's own node is then the whole character. The pair
-that was drilled is `for` and `against`, or the question's node and `against` where
-`for` is not set. Each confusion therefore earns the pair two contrasts, one at once and
-one later, at least `prove_gap` first tries after the first. Then the pair leaves the
-stream until the two are confused again. A drill is coaching and changes no state, so
-without this rule a pair once recorded would be offered for ever.
+question's prompt, as `against`, and that is how a drill is known from the record. It does
+so after a `pair` step, and also where file 04 has shown a piece beside the piece
+expected, or two sounds heard and spelled together, before a character is built or a sound
+spelled again. A question put through a character that contains the piece, whether the
+contrast in this stream or the `build` asked again at once, also names the piece expected,
+as `for`: the question's own node is then the whole character. The pair that was drilled
+is `for` and `against`, or the question's node and `against` where `for` is not set. With
+`mixup_drills` at 2 and a follow-up returned (4.13), each confusion earns the pair two
+contrasts, one at once and one later, at least `prove_gap` first tries after the first.
+Where no follow-up came, both are in this stream. Then the pair leaves the stream until
+the two are confused again. A drill is coaching and changes no state, so without this rule
+a pair once recorded would be offered for ever.
 
 **The edge search in the stream.** While a search of 4.11 has a check left, its next check
 is offered in section 4, ahead of the other cold checks. On a new profile, where nothing
@@ -1322,7 +1327,8 @@ the cause. At most one per failure, so it reads as a natural next question.
 | A built character with the right part in the wrong form | The full character narrowing into its squeezed form. |
 | A misspelled sound, where what was typed is another real sound, other than a toned sound left with no tone mark | The two sounds heard and spelled side by side. |
 
-A specific wrong answer also adds to the `mixup` table, with two exceptions.
+A specific wrong answer at a first try also adds to the `mixup` table, with two
+exceptions. A wrong choice at a second or third try adds nothing.
 
 - Either of the two is a one-off piece. Such a piece has no node: no state is kept for
   one, and the `mixup` table never names one (file 04).
@@ -1340,10 +1346,11 @@ gives no grade, no fluency and no proof, and adds no mix-up. Nothing follows a f
 The item's next evidence is the question file 07 asks again later, which is never in the
 turn straight after the miss.
 
-**Nothing follows a cold check.** An attempt with the context `cold`, or one a learner
-made of a node they opened that had not been taught, returns no follow-up and adds no
+**Nothing follows a cold check.** An attempt with the context `cold`, or one with the
+context `free` on a node that had not been taught, returns no follow-up and adds no
 mix-up. The other pictures in its field stand for nothing the learner knows (file 07), so
-there is nothing to set beside the answer.
+there is nothing to set beside the answer. A `free` attempt on a taught node is read like
+any other answer about it.
 
 **Flags.** Separately from any answer, the learner can mark a picture, a clip, an earlier
 form or a character's strokes as seeming wrong (file 07).
@@ -1411,13 +1418,13 @@ the rules and the settings of today. Three things follow.
   waits for an asynchronous reply. A missing ink reference leaves a synchronous
   unscored attempt for the developer tool.
 
-In normal use each new row is applied as it is written, and the `replay` marker's last `seq`
-moves with it in the same transaction. A full rebuild runs when the rules version or the
-content version changes, when a parameter set is adopted, when a rescore row is added, when
-a setting the model reads is changed, when a restart is made or cancelled, when the marker
-and the record disagree, or on request. A rebuild writes to fresh tables and
-swaps them in at the end, so an interrupted one leaves the old state marked incomplete and
-is simply run again.
+In normal use each new row is applied as it is written, and the `replay` marker's last
+`seq` moves with it in the same transaction. A full rebuild runs when the rules version or
+the content version changes, when a parameter set is adopted, when rescore rows are added
+(once for all that a tool or a backfill adds together), when a setting the model reads is
+changed, when a restart is made or cancelled, when the marker and the record disagree, or
+on request. A rebuild writes to fresh tables and swaps them in at the end, so an
+interrupted one leaves the old state marked incomplete and is simply run again.
 
 ### 4.16 Starting over on part of the graph
 
@@ -1465,8 +1472,9 @@ that study raw captures, and it stays in the folder until the profile is deleted
 They are kept on purpose. Every stroke and every recording is kept so that scoring can be
 run again as it improves, and a take that was set aside is part of how an answer was
 reached. `learner captures` reports how many there are and how much room they take.
-Duplicating copies the folder whole. An export includes them unless the learner chooses
-to leave them out, which the export's own message offers.
+Duplicating copies the folder whole. An export includes these too, unless the learner
+chooses to leave out the captures that no attempt names, which the export's own message
+offers. Every attempt in an export has its capture either way.
 
 ### 4.18 Simulated learners
 
@@ -1495,8 +1503,8 @@ against profiles of kind `simulated`.
 
 ### 4.19 Settings and starting values
 
-Kept in one place in code and overridable per profile. All are starting values. Replay
-applies the current value of each to the whole record.
+Kept in one place in code. All are starting values. Replay applies the current value of
+each to the whole record.
 
 | Setting | Start | Used in |
 |---|---|---|

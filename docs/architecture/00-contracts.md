@@ -587,7 +587,7 @@ content/content.db          read-only; replaced whole when content is rebuilt
 content/media/              audio clips and images
 profiles/{profile_id}/
     profile.json            identity: ID, name, kind, dates, origin
-    user.db                 attempts, calibrations, preferences, and the state derived from them
+    user.db                 the lasting record, and the state derived from it (file 02)
     captures/               stroke traces and recordings, in year/month folders
 speech/
     models/                 the speech service's model files and installed.json (file 06)
@@ -669,10 +669,11 @@ Rules:
   answers stay in the record. Delete is a separate action that needs explicit
   confirmation.
 - One profile is active at a time.
-- A profile's lasting record is its sessions and loops, attempts, captures, calibrations,
-  and events: the learner's own choices, preference changes included, and the program's
-  teaching acts. It is append-only. What has been met, and memory, fluency and confidence,
-  are derived from that record and can be rebuilt by replaying it (file 02).
+- A profile's lasting record is its sessions and loops, attempts and their rescores,
+  captures, calibrations, fitted parameter sets, and events: the learner's own choices,
+  preference changes included, and the program's teaching acts. It is append-only. What
+  has been met, and memory, fluency and confidence, are derived from that record and can
+  be rebuilt by replaying it (file 02).
 - Profiles are not merged. A duplicate and its original diverge from the moment of copying.
 - Profiles are a separation of learning state, not a security boundary. Anyone using the same
   system account can read every profile.
