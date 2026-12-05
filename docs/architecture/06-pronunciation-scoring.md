@@ -195,6 +195,24 @@ A folder `speech/`, which the service is pointed at when it starts:
 | `speech/models/` | The pinned model files from file 01's source lock, with `installed.json` listing the hashes of the files in this installation. |
 | `speech/proof.json` | The optional proof of this installation's scoring capabilities (4.13), written on the development side by `speech prove` and read by the Rust core. |
 
+`installed.json` is `{ "format": 1, "files": { … } }`: under each model file's path,
+relative to `speech/models/`, the SHA-256 of its bytes in hexadecimal.
+
+`proof.json`:
+
+| Field | Shape | Meaning |
+|---|---|---|
+| `format` | 1 | |
+| `scorer_version`, `params_version` | text and integer | What the proof ran under. |
+| `models` | as `installed.json`'s `files` | The hash of each model file it loaded. |
+| `clips_hash`, `holdout_hash` | text | The clips and the hold-out it ran on (4.13). |
+| `holdout_uses` | integer | How many proofs have been run on this hold-out. |
+| `proofs` | `{ isolated, connected }` | For each tone proof, `{ cases, left_out, native_right, swapped_right, by_tone, passed }`: the recordings tested and left out, the two shares of 4.13, the same two shares for each tone, and whether the limits were met. |
+| `clips` | `{ native_right, swapped_right, passed }` | The same two shares on the build's own clips. |
+| `sounds` | null, or `{ close_sounds_hash, win, passed, pairs }` | The sound scorer's test (4.9). `pairs` lists the pairs that passed, each as the two openings or the two rests it sets apart, as `phonology.toml` writes them: `["b", "p"]`. |
+
+A proof's identity, which `speech_status` returns, is the SHA-256 of the file's bytes.
+
 On the development side the folder is `data/speech/`, and the pipeline points the service
 at it. The installed app holds its own copy beside `content/`. Like `content/`, it can be
 deleted and made again.
@@ -259,9 +277,27 @@ level for drawing.
 | `voice_feedback(attempt_id)` | What file 07 draws for an answer (4.12). |
 | `voice_play(attempt_id)` | The learner's own recording for playback: a URL on the app's scheme, and the gain that brings it to the loudness of the clip it is heard beside (4.12). |
 
-Live events on the channel: `level`, ten times a second; `speech_started`; `speech_ended`;
-`stopped` with a reason (`quiet`, `key`, `max_length`, `idle`, `focus`, `error`); `paused`,
-when speaking is paused for the session.
+**Shapes.** A field that does not apply is null.
+
+- `voice_begin` returns `{ device, sample_rate }`.
+- `prompt_at` is a time on the core's clock, in milliseconds. `voice_end` and
+  `voice_give_up` return `{ path, signals, usable, reason }`. `path` is the recording's,
+  as the attempt's `capture_path` has it, and null where nothing was said. `signals`
+  holds the signals of 4.2 under their names. `usable` says whether the take can be
+  judged, and `reason` is one of the reasons for `unusable` (2.3) where it cannot. After
+  "don't know" both are null.
+- `voice_check_end()` returns the new calibration row (2.2). `voice_retake`,
+  `voice_hold`, `voice_abort`, `voice_resume` and `voice_check_begin` return nothing.
+- `voice_feedback` returns `{ verdict, reasons, syllables }`, each syllable as
+  `{ verdict, tone, heard_tone, faults, curve, model_curve, bridged, model_bridged }`.
+  The two curves are lists of `curve_points` values, and the two `bridged` lists say,
+  point for point, whether the value was carried across a stretch with no pitch (4.5).
+- `voice_play` returns `{ url, gain_db }`.
+
+**Live events on the channel.** Each is `{ kind, … }`: `level`, ten times a second, with
+`level` from 0 to 1; `speech_started` and `speech_ended`, with `at`, a time on the
+core's clock; `stopped`, with `reason` (`quiet`, `key`, `max_length`, `idle`, `focus`,
+`error`); and `paused`, when speaking is paused for the session.
 
 ### 3.2 Scoring commands
 
@@ -275,16 +311,42 @@ when speaking is paused for the session.
 | `speech_rest()` | The lesson engine calls it when a run ends, by its last step or by leaving. If anything has been heard since the last calibration row, the pool is written out as a `carried` row (4.6), so that a short sitting leaves behind what it heard. |
 | `speech_set_sounds(on)` | Turns the judging of consonants and vowels on or off, by setting `speech.sounds`. Refuses `on` while the sound scorer is not ready. |
 
-`expected` names the node and skill, the configured utterance kind (`isolated`, `word`,
-`frame` or `phrase_word`), the syllables and their sound nodes where built, the other
-accepted sayings, the asked syllable positions, and the reference asset with voice
-and pace. For a frame it also identifies the carrier. The syllables asked
-for are named by their place in
-the utterance, counted from 0, and never by a word or a sound: a word that stands twice
-in a phrase is then asked for at one place, and the lesson engine says which. The lesson
-engine builds it from file 01's `sounds`
-and `phrase` and from the attempt's prompt. The syllables are a spelling. They pass from
-the Rust core to the service and never to the web view.
+**`expected`** says what was to be said:
+
+| Field | Shape | Meaning |
+|---|---|---|
+| `node`, `skill` | a node ID and a skill | The attempt's. |
+| `kind` | `isolated`, `word`, `frame` or `phrase_word` | The kind of utterance. |
+| `syllables` | list of text, as `ni2` | The syllables of the utterance as said, in order. |
+| `sounds` | list of sound IDs | The sound node of each syllable, null where none is built. |
+| `alts` | list of lists of syllables | The other accepted sayings. |
+| `asked` | list of integers | The syllables asked for, by their place in `syllables`, counted from 0. |
+| `reference` | `{ asset, voice, pace }` | The clip the answer is compared with, as the prompt's `reference` has it (file 07 section 2.1). |
+| `carrier` | sound ID, or null | For a frame, the carrier's sound. |
+
+- The syllables asked for are never named by a word or a sound: a word that stands twice
+  in a phrase is then asked for at one place, and the lesson engine says which.
+- The lesson engine builds `expected` from file 01's `sounds` and `phrase` and from the
+  attempt's prompt, and saves it there.
+- The syllables are a spelling. They pass from the Rust core to the service and never to
+  the web view.
+
+What the commands return:
+
+- `speech_can_score` returns `{ proof, ok, reason }`: `proof` is `isolated` or
+  `connected`, and `reason` is null where `ok` is true. Otherwise it is `unproven`,
+  `off`, `paused`, `down`, or `unavailable` where the installed files do not verify
+  (2.4).
+- `speech_score` returns `{ score, correct, detail, parts }` (2.3). `capture_path` is as
+  the attempt has it, relative to the captures folder, and `calibration` is the ID of the
+  calibration row to score on, or null while none is in force (2.2).
+- `speech_status` returns `{ state, scorers, proof, proofs, holdout_uses, sounds_ready,
+  memory_mb }`. `state` is `idle`, `starting`, `ready` or `down`. `scorers` lists
+  `{ name, version }`. `proof` is the installed proof's identity, or null. `proofs` is
+  as in `proof.json`, with `holds` added to each: whether it holds for what is
+  installed.
+- `speech_calibration` returns the calibration row in force, or null while the scale is
+  still provisional (2.2).
 
 The core turns `expected` into a message for the service (3.3) and adds to the reply what
 the service cannot know: the node IDs, the calibration's ID, and the reference's asset ID
@@ -324,10 +386,21 @@ path.
   "ms": 140 }
 ```
 
-- The first line the service writes is `{ "ready": true, … }` with its scorer names and
-  versions, as file 00 asks, and the memory it holds.
+- The first line the service writes is `{ "ready": true, "scorers": […], "memory_mb": … }`,
+  with each scorer as `{ name, version }`, as file 00 asks, and the memory it holds.
 - Operations: `score`; `voice_check`; `ping`, which `speech_status` uses; and two for the
-  pipeline, `clip_tone` and `clip_choose` (4.11).
+  pipeline, `clip_tone` and `clip_choose` (4.11). Every request has `id` and `op`, and
+  every reply repeats `id` and has `ok`.
+  - `ping` takes nothing more, and returns `memory_mb`.
+  - `voice_check` takes `audio`, and returns what the recording gives of a calibration
+    row (2.2): `middle_hz`, `low_hz`, `high_hz`, `voiced_ms` and `hist`.
+  - `clip_tone` takes `audio`, `syllables`, `spans` and the voice's `scale`, and returns
+    `verdict` and `syllables`, as file 05 keeps them in a clip's `tone_check`.
+  - `clip_choose` takes `audio`, `span`, `candidates`, a list of syllables, and `tool`.
+    It returns `choice`, the candidate's place in the list or null, and `margin`, which
+    is null unless the tool is `direct`.
+- `alts` is a list of sayings, each a list of syllables. `spans` holds one
+  `[start, end]` for each syllable, in milliseconds from the start of the clip.
 - `attempt` names the attempt the recording belongs to, and the reply repeats `id`. The
   core writes a result only for an attempt that is still waiting for one (4.11).
 - `asked` names syllables by their place in `syllables`, counted from 0. The syllables of
@@ -337,7 +410,8 @@ path.
 - `pairs` lists the pairs of sounds that may be judged (4.9). The core takes them from
   `proof.json`; the service reads no proof. It is empty while `sounds` is false.
 - `ms` is the time the request took. It is not part of the detail.
-- An error has the shape `{ code, message, detail }` of file 00.
+- A failed request is answered with `ok` false and `error`, which is
+  `{ code, message, detail }` as file 00 has it.
 
 ### 3.4 What this module calls
 

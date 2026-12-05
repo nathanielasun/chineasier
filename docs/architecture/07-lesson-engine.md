@@ -232,9 +232,11 @@ reports what happened. It decides nothing about what comes next.
 
 Two more commands serve the settings screen and the stage's layout:
 `settings_get(key)` and `settings_set(key, value)`. They read and write the
-installation's `settings.json` (file 00 section 8): the microphone, the output device,
-the size of the trackpad last used, the window, and the command that starts the speech
-service. The Rust core is its only writer. A profile's own preferences go through file
+installation's `settings.json` (file 00 section 8). Its keys are `microphone` and
+`output`, each a device's name; `trackpad`, the size of the one last used, as
+`{ width_mm, height_mm }`; `window`, as `{ x, y, w, h }`; `last_profile`, a profile ID;
+and `speech_command`, the command that starts the speech service. A key not yet set is
+null. The Rust core is its only writer. A profile's own preferences go through file
 02 instead.
 
 **Shapes.** A field that does not apply is null. A place is one of the ring's eight, or
