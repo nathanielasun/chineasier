@@ -289,10 +289,11 @@ spelling and may be sent.
 | A phrase | The same, from generated voices only | `careful` and `natural` |
 | A one-syllable word said in the neutral tone, such as 的 or 吗 | None of its own. It is voiced through its sound's frames. | |
 
-The initial one-voice frames support playback, listening exercises and practice.
-Scored speech through a frame needs file 06's coverage for that kind, including
-paired recordings of the same frame in different voices. Keep frame speech in
-practice until that proof material and coverage exist.
+Frames are made in the introducing voice alone, and need no second voice. They serve
+playback, listening questions and practice. Whether a learner's repeat of a frame is
+scored follows file 06's rule for every spoken answer of more than one syllable (its
+section 4.13): it is scored once the build holds enough utterances recorded in two
+voices, and those may all be words.
 
 - **A sound said alone is in its dictionary shape.** A third tone said alone is said in
   full: low, and as a rule with its dip and rise.
@@ -1301,3 +1302,5 @@ obtains it, its six speakers become further voices for sounds.
   play in turn only in the `sound` step of an introduction.
 - After a further outside review: the store's hash is said to cover a clip's spans and
   the other fields a scorer reads, so that a correction to them unsettles the proof.
+- Consolidation, 5 December 2026: a frame needs no second voice to be scored. File 06
+  now has one proof for every spoken answer of more than one syllable (its 4.13).

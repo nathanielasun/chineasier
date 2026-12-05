@@ -2366,7 +2366,8 @@ Kept in other files and read or set here:
   and the second black, with its dot sitting at a different height each time. Its
   character is watched, traced and guided. Later in the loop one frame is heard again and
   the learner repeats it: that is `echo`, a question about `sound:ma5`, of which only the
-  second syllable is judged. Nothing is asked about the word.
+  second syllable is judged. In a build without file 06's `context` proof the repeat is
+  practice, and nothing is judged. Nothing is asked about the word.
 - **你好吗.** The phrase loop for the question pattern shows 你好吗 with the greeting's
   picture under 你好 and the later mark under 吗. Then 你好。 stands over 你好吗？, with 吗
   lit in blue, and each is heard. Asked by ear, the learner chooses between two strips,
@@ -2815,11 +2816,11 @@ could not be asked is owed as unasked once it can be.
       When a run ends, by its last step or by leaving, `speech_rest` is called.
     - A brisk syllable said just as the clip ends comes back as cut off, and is asked
       again with no try used.
-    - With proof of `isolated` only, an isolated question opens the microphone. A
-      frame, an unsupported phrase and a question with an unsupported consecutive
-      neutral use practice in a loop and are skipped in review. When coverage exists
-      for ordinary alignment but not `phrase_word`, a word inside a phrase is still
-      suppressed, even if only one syllable is judged.
+    - With the `isolated` proof alone (file 06 section 4.13), a single syllable said
+      alone opens the microphone as a scored question. A word of several syllables, a
+      frame and a word inside a phrase use practice in a loop and are skipped in
+      review, also where only one syllable would be judged. With `context` as well, all
+      of them are scored.
     - If the service becomes unavailable after submission, store the attempt unscored
       and show the model. With service unavailable before presentation, present no
       scored question and open no microphone for it.
