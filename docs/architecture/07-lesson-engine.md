@@ -1661,11 +1661,12 @@ submitted answer or excluded for this batch when all its contexts have been defe
   fetch. Continue until a question can play or the model returns no offer. End the scan
   at either result and start with an empty `exclude` on the next scan. End review when
   the stream has no playable offer left. Use the same scan for the opening review offer.
-- **The boundary.** After answering owed work in this run, pause at the first playable
-  offer whose `owed` flag is false. The closing screen shows an empty row of owed
-  squares. "Go on" enters extra practice and Escape leaves. Mark this transition once
-  per review run. A run that starts with extra practice goes straight to its first
-  question.
+- **A run is owed work or extra practice, and not both.** A run begun from the owed
+  squares ends on its closing screen (4.17) when the next playable offer is not owed:
+  its `owed` flag is false (file 02). Extra practice is a run of its own, begun from
+  the outline square that the opening screen draws once nothing owed can be played
+  (4.12). It goes on until it is left or nothing can be played. Work that falls due in
+  the meantime is asked in its turn like the rest.
 - Review holds the trackpad as a loop does, and can be left at any moment. Nothing about
   it needs resuming: the stream is worked out afresh each time it is asked.
 
@@ -2711,16 +2712,17 @@ could not be asked is owed as unasked once it can be.
     returned. An unasked skill is returned and asked. A skill waiting for proof is returned as
     `unproved` and asked with the context `review`. When the stream returns nothing,
     review ends on its closing screen. With the microphone off no spoken
-    skill is returned. When the stream passes the boundary, the closing screen is shown
-    with no owed squares. A node opened from the map has the context `free`, three tries
+    skill is returned. When the next playable offer is not owed, a run of owed work
+    ends on its closing screen. A node opened from the map has the context `free`, three tries
     if it was taught and one if it was not.
     - Give the first offer two phrase contexts, the first unplayable and the second
       playable. Review uses the second. Give it a whole batch of unplayable offers
       followed by one valid offer. Clear a deferral for a rejected context before the
       next fetch. Review still reaches the valid offer and can reconsider the restored
       context during the next scan.
-    - Once owed work has been asked, pause once before extra practice. A run that starts
-      with extra practice begins directly.
+    - With two owed offers and three that are not, a run begun from the owed squares
+      asks two questions and ends. The opening screen then draws the outline square,
+      and a run begun from it asks the other three.
 11. **Phrase loops** (step 3; the gap at step 4).
     - A strip shows the later mark where a grammar word stands. A contrast sets the two
       phrases word under word, with their punctuation, and lights where they differ.

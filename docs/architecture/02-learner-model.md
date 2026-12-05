@@ -1275,9 +1275,10 @@ and nothing is owed on it. The same holds outside the stream: a follow-up or a c
 that would ask about such a sound goes through a word said with it (4.11, 4.13).
 
 Skills are interleaved, and a node is not repeated within `repeat_gap` questions. When fewer
-nodes are available than that allows, the gap shrinks to fit. File 07 uses the `owed`
-flags on playable questions to mark the transition to extra practice. Review remains
-available while there are playable offers.
+nodes are available than that allows, the gap shrinks to fit. File 07 ends a run of owed
+work at the first playable offer whose `owed` flag is false, and offers the rest as
+extra practice, a run of its own (its section 4.13). Review remains available while
+there are playable offers.
 
 **The stream can run dry while much has been met.** A skill that is firm and not due
 stands in no section. Proof waiting on a currently unavailable question contributes
@@ -1842,8 +1843,8 @@ Exact function names in these crates are confirmed when the project is scaffolde
     - A pair confused once and drilled at once in a follow-up is offered once more in
       review, `prove_gap` first tries later, and then not again until the two are
       confused again.
-    - With thirty proved skills that are not firm and one check ahead, that check is
-      offered within three questions of the boundary.
+    - With thirty proved skills that are not firm and one check ahead, and nothing owed,
+      that check is among the first three offers.
     - A proved skill that is not firm is offered for speed once, and again only after
       `prove_gap` more first tries.
     - With an allowance of one and a destination set, the route still gets that one
