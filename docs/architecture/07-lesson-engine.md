@@ -394,8 +394,8 @@ symbols. Nothing stands above the stage.
 **Touch.** `lesson_start` takes file 03's capture layer for the stage with `pad_enter`,
 and the lesson engine gives it back with `pad_leave` when the run ends. In between the
 cursor is parked, frozen and hidden, whatever the step. This is how a lesson has no
-pointer. File 03 had write mode end with each writing step; it now lasts as long as the
-lesson engine holds the pad (section 9).
+pointer: write mode lasts as long as the lesson engine holds the pad (file 03 section
+4.4).
 
 **The proportions** have to be known before the pad is taken, since the opening screen
 already draws the stage. `lesson_offer` returns them as last known, kept in
@@ -432,8 +432,8 @@ One hand is on the trackpad, so every action has a key under each hand.
   A tap of Shift is as file 03 defines it. Keys are read by position, so another keyboard
   layout moves nothing.
 - **Space is "hear it again".** It is the commonest action after "go on" and the one key
-  either thumb reaches. File 04 had given Space to dividing a slot, which seventeen
-  characters of tier 1 need; that moves to `D` and `K` (section 9).
+  either thumb reaches. Dividing a slot, which seventeen characters of tier 1 need, is
+  on `D` and `K` (file 04).
 - **"Show more" sits beside "don't know"** on both sides, because it is what to reach for
   before giving up on a picture.
 - **A key that has nothing to act on is ignored**, and a held key does not repeat.
@@ -723,8 +723,6 @@ a skill is proved by five right answers. On a full field of eight it is proved b
 before it is a choice of two, so no item's guess chance can be declared honestly. Where
 several things are asked over one field, each is a question of its own: every picture
 stays in its place and can be chosen again, and the size of the field is what counts.
-Files 00 and 02 spoke of matching as a second way to prove recognition. They now speak of
-a field (section 9).
 
 **Strips**, for `phrase_pick`: the phrase's own strip; the strip of its contrast partner
 (file 01's `contrasts`), which differs only where the pattern's word stands; then the
@@ -1439,7 +1437,7 @@ loop is started.
 | Longer, up to `session_gap` | The loop resumes, **with a recap** (below). |
 | Longer than `session_gap` | The loop is **closed as unfinished**, with `learner_end_loop(loop, false, left_out)`. Its items that were never introduced go back to the queue: they were not taught, and they cost nothing. Its items that were introduced and not fully asked are **carried**, once (file 02 section 4.10): file 02 puts them first in the next loop the learner starts that can ask something of them, and counts them toward its five. |
 
-`session_gap` is file 02's, and file 02 now starts a new session only after such a gap,
+`session_gap` is file 02's, and file 02 starts a new session only after such a gap,
 whether or not the program was closed in between. A loop therefore never runs across two
 sessions, and an item cannot become known inside the loop that taught it. File 02 also
 starts a new session when the content or the program has changed, so a loop that was
@@ -1906,8 +1904,7 @@ shrinks to a small mark in the right wing and the square clears for the next. Th
 engine opens the trace with `pad_begin` once `lesson_shown` has reported the prompt, and
 ends the answer with `pad_finish`, to which it passes when the prompt reached the screen
 and the `prompt_ms` it writes into the attempt. The pad cannot see the prompt for itself
-(file 03). File 03
-had put that mark above the pad (section 9).
+(file 03).
 
 **After a right answer the ink stays as it was written.** Behind it the reference
 character fades in, in grey, and out again. A neat character covers it. A rough one
@@ -2074,21 +2071,20 @@ step, each at a place on the ring:
 
 A touch and a lift marks one, through `lesson_flag`. Lifting on the centre marks nothing.
 A mark changes nothing in the lesson and nothing in the learner's progress (file 02). It
-sends the item back to the review pages of files 01 and 05. Marking a character's strokes
-is new here: file 03 already relied on it, and files 01 and 02 now carry it (section 9).
+sends the item back to the review pages of files 01 and 05. A character's strokes can be
+marked too: file 03 relies on that, and files 01 and 02 carry the mark.
 
 **The key card**, on `` ` ``, is a drawing of the two groups of keys with each key's
 symbol on it. The keys that act in the step in hand are black and the rest grey. With the
 card open, "hear it again" plays the step's example once more (4.12).
 
-**Mandarin on the controls.** A control shows its Mandarin in place of its symbol once
-the learner is firm for reading on every word in it, in file 02's sense: a word's `read`
-is firm, or, for a grammar word, its `read_aloud` or the `write` of its character is.
-File 00 section 12 names 好 for "go on", 再 for "hear it again" and 不知道 for "don't
-know". That last had been 不 alone, which says "no" and not "I don't know". The
-table of controls and words ships with the app (2.4). It is fixed when tier 1 is built,
-from the words that tier has, and a control whose word is not in the tier keeps its
-symbol.
+**Mandarin on the controls.** A control shows its Mandarin in place of its symbol once the
+learner is firm for reading on every word in it, in file 02's sense: a word's `read` is
+firm, or, for a grammar word, its `read_aloud` or the `write` of its character is. File 00
+section 12 names 好 for "go on", 再 for "hear it again" and 不知道 for "don't know". 不 alone
+would say "no" and not "I don't know". The table of controls and words ships with the app
+(2.4). It is fixed when tier 1 is built, from the words that tier has, and a control whose
+word is not in the tier keeps its symbol.
 
 ### 4.19 Screens
 
