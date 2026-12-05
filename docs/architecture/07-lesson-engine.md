@@ -220,9 +220,9 @@ reports what happened. It decides nothing about what comes next.
 | `lesson_start(what, rect)` | Starts `loop`, `review`, `checks`, `spelling`, or a free check identified by `{ node, skill }`. Recheck availability before taking the pad. Resume a resumable loop. For an absent loop return the refreshed offer and the model's `waiting` or `all_met` reason. For an available run, take the pad for `rect`, prepare speech where needed and return the first step. |
 | `lesson_step()` | The step in hand, in full (3.2), or null where no run is on the screen. It may be asked at any time and changes nothing. It is how the screen is rebuilt after the web view reloads. |
 | `lesson_shown(step, times)` | Reports when the prompt appeared and each clip started and ended. For a spelling step, a report with `spelling_visible_at` acknowledges that all of the spelling was drawn. For the current step only, this calls the idempotent `learner_mark_spelled`. |
-| `lesson_pick(step, place)` | A choice made without the trackpad: a click with a mouse, or a digit key (4.3). A choice made by touch needs no command: the core reads the touches itself. Returns the next step. |
-| `lesson_key(step, action)` | One of the action keys of 4.2. Returns the next step where the key ended one. |
-| `lesson_typed(step, keys)` | The keys of a typed spelling with their times, for the exercise of file 04. The core puts the response together from them. |
+| `lesson_pick(step, place, at)` | A choice made without the trackpad: a click with a mouse, or a digit key (4.3). A choice made by touch needs no command: the core reads the touches itself. Returns the step now in hand, or the offer where the run has ended. |
+| `lesson_key(step, action, at)` | One of the action keys of 4.2. Returns as `lesson_pick` does. |
+| `lesson_typed(step, keys)` | The keys of a typed spelling with their times, for the exercise of file 04. The core puts the response together from them. Returns as `lesson_pick` does. |
 | `lesson_resume(rect)` | Lifts a pause, taking the trackpad again. Where the loop was closed in the meantime (4.11), it returns the opening screen's offer instead of a step. |
 | `lesson_leave()` | Leaves the run. Nothing is ended by it (4.11). |
 | `lesson_more(step, place?)` | The pictures for "show more" (4.18): for the picture at that place of the step in hand, or, with no place, for the step's one picture. The core knows which concept the picture is of, so nothing has to be looked up from an asset. |
@@ -258,12 +258,14 @@ along the bottom, each from the left.
   reports with it. `clips` has `{ asset, started_at, ended_at }` for each clip played so
   far, with `ended_at` null while it plays, so a step is reported again as its clips end.
 - `lesson_pick`, `lesson_key` and `lesson_typed` return `{ step }`: the step now in hand,
-  which is the same one where the report ended nothing. Where the report ended the run
-  and no closing screen follows (4.13), they return `{ offer, ended }` instead. `offer` is
-  the opening screen's, as `lesson_offer` returns it. `ended` is null, except after a run
-  begun on one node, where it is `{ node, correct }`, with `correct` null for an answer
-  that came back unscored: the web view goes back to the map, which then knows whether
-  to ask file 02 for the route.
+  which is the same one where the report ended nothing. Where the report ended the run and
+  no closing screen follows (4.13), they return `{ offer, ended }` instead. `offer` is the
+  opening screen's, as `lesson_offer` returns it. `ended` is null, except after a run
+  begun on one node, where it is `{ node, correct }`: `correct` is the verdict of the
+  first try, true or false, or null for an answer that came back unscored. The web view
+  goes back to the map, which then knows whether to ask file 02 for the route.
+- `at`, of `lesson_pick` and `lesson_key`, is the time of the click or the key press,
+  in the web view's own time (4.22).
 - `action`, of `lesson_key`, names an action of 4.2: `go_on`, `again`, `remove`, `clear`,
   `divide`, `dont_know`, `more`, `hear_self`, `mark`, `card` or `escape`. The web view
   turns a key into its action, by position or, in a typing context, by the character it
@@ -283,9 +285,10 @@ along the bottom, each from the left.
   family does not apply (4.17). `offer` is as `lesson_offer` returns it.
 - `lesson_leave`, `lesson_flag` and `lesson_shown` return nothing. `asset`, of
   `lesson_flag`, is null for a character's strokes.
-- `lesson_credits()` returns `{ sources, media, voices, app }`: the two lists of file
-  01's `credits`, the list of file 05's `audio_credits`, and the app's own list, each
-  entry as `{ name, licence, attribution }`.
+- `lesson_credits()` returns `{ sources, media, voices, app }`. The first two are the
+  lists of file 01's `credits` and the third is the list of file 05's `audio_credits`,
+  each as its own file returns it. `app` is the app's own list, with each entry as
+  `{ name, licence, attribution }`.
 
 **The offer**, which `lesson_offer()` returns:
 
@@ -299,17 +302,17 @@ along the bottom, each from the left.
 | `squares` | list of `{ node, value }` | The owed offers that can be played, at most `offer_squares`, each with file 02's combined value. |
 | `more_owed` | boolean | Whether more is owed than the squares show, so that the row fades. |
 | `unsettled` | list of `{ node, value }` | The unsettled nodes, while pressure is high, each with the same combined value, from `learner_confidence_map`. Otherwise empty. |
-| `checks`, `spelling` | boolean each | Whether the opening checks are waiting, and whether a spelling lesson can be played. |
+| `checks`, `spelling` | boolean each | `checks` is true on a new profile, where nothing has been met, while a check of the edge search can be played: that is when file 02 can suggest `checks`. `spelling` says whether a spelling lesson can be played. |
 | `selected` | `loop`, `review`, `checks`, `spelling` or null | The offer selected when the screen opens (4.12). |
 | `stage` | `{ width_mm, height_mm }` | The trackpad's size as last known. |
 
-Events: `lesson:step`, when the step in hand changes without the web view having asked,
-as when a touch chooses or the microphone closes and the verdict arrives; `lesson:busy`,
-when scoring has passed `busy_after_ms` (file 06), or when a step is waiting for its
-pictures and clips. `lesson:step` carries what a report returns (above): the new step in
-full, or the offer where the run has ended. `lesson:busy` carries `{ step, why }`, with
-the ID of the step in hand and `scoring` or `loading`, and holds until the next step
-arrives, as that event or as a command's return.
+Events: `lesson:step`, when the step in hand changes without the web view having asked, as
+when a touch chooses or the microphone closes and the verdict arrives; `lesson:busy`, when
+scoring has passed `busy_after_ms` (file 06), or when a step is waiting for its pictures
+and clips. `lesson:step` carries what a report returns (above): `{ step }` with the new
+step in full, or `{ offer, ended }` where the run has ended. `lesson:busy` carries `{
+step, why }`, with the ID of the step in hand and `scoring` or `loading`, and holds until
+the next step arrives, as that event or as a command's return.
 
 **Every report names the step it belongs to.** One that names a step no longer in hand is
 ignored. A late key, click or clip can then never land on the step after the one it was
