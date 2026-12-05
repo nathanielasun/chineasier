@@ -213,7 +213,7 @@ ended (section 6). Both arrive as `cancel`.
 
 | Command | Returns |
 |---|---|
-| `ink_score(capture_path, expected)` | `{ score, correct, detail, parts }` for a saved trace: the attempt's fields of those names and its attempt parts (2.2). `expected` is the list of character IDs asked for. It needs nothing else: the time from the prompt to the first contact is in the trace (2.1), so an old attempt is scored again from its file alone. |
+| `ink_score(capture_path, expected)` | `{ score, correct, detail, parts }` for a saved trace: the attempt's fields of those names and its attempt parts (2.2). `expected` is the list of character IDs asked for. It needs nothing else: the time from the prompt to the first contact is in the trace (2.1), so an old attempt is scored again from its file alone. Where the reference of an expected character is missing, the result is unscored: `score` and `correct` are null, `parts` is empty, and `detail` is `{ reason, missing }`, with the reason `no_reference` and the characters that have none. |
 | `ink_reference(char)` | For a character ID, its reference strokes prepared for drawing an outline and animating stroke order: a list, in stroke order, of `{ outline, median }` as file 01's `stroke` table has them, in coordinates from 0 to 1. |
 
 Inside the `ink` crate the same work is three pure functions: `prepare(reference)`,
@@ -812,8 +812,8 @@ The pad produces the signals of file 00 section 5.6 for a handwritten answer.
 | `interruptions` | Times write mode ended and resumed during the answer, or the key card was opened. Count and total length. |
 | `device` | The trace's `device.kind`: `trackpad` or `mouse`. |
 
-`changes` does not apply to handwriting. `replays` and `prompt_ms` come from the lesson
-engine.
+`changes` and `retakes` do not apply to handwriting. `replays`, `prompt_ms` and `total_ms`
+come from the lesson engine.
 
 **An interrupted answer** keeps its strokes and is scored as usual. Its timing is not
 trusted: the learner model takes its correctness and draws no fluency observation from it
@@ -970,7 +970,7 @@ been tested on real traces.
 | The learner pauses in the middle of an answer and is away | The answer stays open while the lesson is paused. Back within file 07's `recap_after`, it is as it was, and carries the interruption. Back later, or on leaving the lesson, file 07 drops it: `pad_abort` saves whatever was written as an unfinished trace, and no attempt is recorded. A lesson left alone without a pause pauses itself after the same time (file 07), so the same holds for a learner who simply walks away. |
 | Nothing the learner wrote matches any stroke of the character | The answer is wrong with a `count` error, a grade of 0 and no part scores. Nothing is read against lookalikes (4.8, step 2). |
 | The trace file cannot be written | Nothing is recorded for the answer, as file 02 requires. The learner is told. |
-| The reference for an expected character is missing | Return an unscored result synchronously, with its saved trace and the reason. The learner's standing stays as it was. The developer can rescore it after restoring a suitable reference (file 02). |
+| The reference for an expected character is missing | Return an unscored result synchronously, with the reason (3.2). The trace is kept. The learner's standing stays as it was. The developer can rescore it after restoring a suitable reference (file 02). |
 | More or fewer characters are marked done than expected | Cannot happen: `pad_next` is refused on the last character and `pad_finish` before it (3.1). |
 | The reference strokes are themselves wrong | A correct answer fails. File 01 checks the stroke data against two other sources to keep this rare; a learner's flag on the item brings it back to review. |
 

@@ -474,18 +474,19 @@ newer rules.
 Four companion records:
 
 - **Attempt parts.** `attempt_id`, `ord`, `node_id`, `skill`, `score`, `correct`, `whole`,
-  `signals`. What the scorer reported about nodes other than the target: each character when
-  a word was handwritten, each part of a character, each syllable of a spoken word. `ord`
-  is the part's place in the list the scorer returned, counted from 0, and with
-  `attempt_id` it is the row's key. One answer can hold the same node twice, as 妈妈 holds
-  妈 and 朋 holds 月, so the node and skill alone would not tell two parts apart. Each
-  scorer that returns parts lists them in a fixed order that it states (files 03 and 06;
-  file 04's scorers return none): a spoken answer's are in the order of its syllables. File 02 reads two parts that name one node
-  and skill as one piece of evidence. `whole`
-  is 1 when the learner produced that node in full as part of the answer, which is the case
-  for a character handwritten inside a word. Such a part carries its own
-  correctness and timing and counts as a direct answer for its node. Every other part has
-  `whole` 0 and gives indirect evidence only (section 5.5).
+  `signals`. What the scorer reported about nodes other than the target: each character
+  when a word was handwritten, each part of a character, each syllable of a spoken word.
+  `signals` is `{ thinking_ms, working_ms }` for a character of a handwritten word (file
+  03 section 4.9), and null for any other part. `ord` is the part's place in the list the
+  scorer returned, counted from 0, and with `attempt_id` it is the row's key. One answer
+  can hold the same node twice, as 妈妈 holds 妈 and 朋 holds 月, so the node and skill alone
+  would not tell two parts apart. Each scorer that returns parts lists them in a fixed
+  order that it states (files 03 and 06; file 04's scorers return none): a spoken answer's
+  are in the order of its syllables. File 02 reads two parts that name one node and skill
+  as one piece of evidence. `whole` is 1 when the learner produced that node in full as
+  part of the answer, which is the case for a character handwritten inside a word. Such a
+  part carries its own correctness and timing and counts as a direct answer for its node.
+  Every other part has `whole` 0 and gives indirect evidence only (section 5.5).
 - **Rescores** (`rescore`). `rescore_id`, `attempt_id`, `scorer`, `scorer_version`, `score`,
   `correct`, `detail`, `content_version`, `scored_at`. Appended when an old attempt is
   scored again. The original row stays as it was. `rescore_id` is a unique ID of the same
@@ -632,11 +633,11 @@ Rules:
   `content/` or after a first install that was cut short, and a `content.old/` beside a
   new `content/`, are read by nothing and are removed by the next `install`.
 - **Speech models and proof are published together.** `speech install` holds the same
-  `run.lock` while staging and swapping the model files, manifest and optional proof
-  as one directory (file 06 section 2.4). The app repairs an interrupted swap under the
-  lock before opening the speech service. Both installers mark themselves as an
-  installer to a waiting app. A standalone scorer using the installed directory
-  also holds the lock while it reads that generation.
+  `run.lock` while staging and swapping the model files, `installed.json` and optional
+  proof as one directory (file 06 section 2.4). The app repairs an interrupted swap under
+  the lock before opening the speech service. Both installers mark themselves as an
+  installer to a waiting app. A standalone scorer using the installed directory also holds
+  the lock while it reads that generation.
 
 ### 8.1 Profiles
 

@@ -1659,9 +1659,9 @@ overview's build order. The rest follow at its step 6.
       optional sound proof while leaving the tone proof valid.
     - Interrupt `speech install` during model copy and between the two renames.
       The app starts with a complete old generation, or with speech unavailable on
-      a first install. After successful publication the verified bytes, manifest
-      and proof match. Changing one installed file while leaving the manifest
-      unchanged fails validation. An app and either installer cannot hold
+      a first install. After successful publication the verified bytes,
+      `installed.json` and the proof match. Changing one installed file while leaving
+      `installed.json` unchanged fails validation. An app and either installer cannot hold
       `run.lock` at the same time.
     - `speech prove --recordings` reports rates for supplied recordings with
       stated answers.

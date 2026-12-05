@@ -266,8 +266,8 @@ milliseconds, its voice and pace, and, for a frame, the sound ID of its carrier.
   `same`, which is true where `other_than`, an asset ID, was named and the owner had no
   other clip.
 - `audio_voices()` returns a list of `{ voice, name, coverage }`, and `audio_credits()`
-  a list of `{ voice, name, licence, attribution }`, each as the `voice` table has them
-  (2.4).
+  a list of `{ voice, name, licence, attribution }`, each as the `voice` table has it
+  (2.4), where `voice` is the table's `voice_id`.
 
 The web view plays what it is given. It hands the times a clip started and ended to the
 lesson engine, which writes them into the attempt's prompt and signals (file 07). It never
