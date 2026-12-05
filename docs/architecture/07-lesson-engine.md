@@ -776,9 +776,9 @@ question and in every run:
 - for a written question, every character in it has its stroke order on record, a cold
   check apart;
 - for a spoken question, the microphone and service can be used and
-  `speech_can_score(expected)` covers the prepared utterance (file 06). Check this
-  before presenting the question or opening the microphone. Prepare a practice
-  substitute in a loop if all its assessment contexts are unavailable (4.15).
+  `speech_can_score(expected)` covers the prepared utterance (file 06). This is checked
+  before the question is presented or the microphone opened. What stands in for a
+  question that fails it is in 4.15.
 - an `unproved` offer needs a chance below 1. A built context whose answer cannot be
   told from another, by its grammar or its sounds, is not played.
 
@@ -1516,12 +1516,10 @@ unasked (file 02).
 
 **What the lesson engine can ask** changes, between runs and during one. It tells file 02
 with `learner_set_askable`, first before the opening screen's offer is built and then
-whenever it changes. Exclude `speak` and `read_aloud` while speech is off or paused, the
-microphone is unavailable, the service is down for the session, or neither tone proof
-holds (file 06 section 4.13). Exclude handwritten and spoken questions while their
-captures cannot be saved. When one proof holds and not the other, check each spoken
-context before offering it (4.5). Exclude `listen` while no sound can be played, which is
-while the audio output is unavailable (file 05 section 6): file 02 then offers no loop,
+whenever it changes. Exclude `speak` and `read_aloud` while speaking as a whole is out,
+which is the first row of the table in 4.15. Exclude handwritten and spoken questions
+while their captures cannot be saved. Exclude `listen` while no sound can be played, which
+is while the audio output is unavailable (file 05 section 6): file 02 then offers no loop,
 since every introduction begins with a clip.
 
 ### 4.12 The opening screen, the opening checks and the examples
@@ -1817,9 +1815,9 @@ opens again: the same guard as for a replay.
    prepare `expected` with the utterance kind and judged positions (file 06 section
    3.2). Use `speech_can_score` on it and store it with the attempt when submitted.
 3. **The microphone opens** when the prompt's clip ends, or, where nothing plays, when
-   the prompt is on the screen, through `voice_begin(attempt_id, reference)`. If
-   assessment became unavailable before the opening, use the practice or review
-   fallback. An answer already submitted when assessment fails is saved unscored.
+   the prompt is on the screen, through `voice_begin(attempt_id, reference)`. Where
+   assessment has become unavailable before the opening, or fails afterwards, the table
+   at the end of this section applies.
 4. **The open microphone is a blue ring around the centre**, whose thickness follows the
    `level` event. Blue is the program's hand, and here its ear.
 5. The answer ends by quiet (file 06), by "go on", which is `voice_end`, or by "don't
@@ -1868,23 +1866,31 @@ never explained.
 then the reference, at one loudness (file 06), with both curves on the stage. It never
 plays by itself.
 
-**When assessment is unavailable.** A missing microphone, a stopped service or an
-unsupported utterance may leave the model clip playable.
+**When a spoken answer cannot be assessed.** The model clip may still be playable, so the
+learner can still say the word and hear it. What the lesson does depends on how much is
+out, and this table is the one place that says so:
 
-- In a loop, `picture_say` and `see_say` become a `say` step. The prompt is shown, the
-  learner says it to themselves, and "go on" plays the model. It is stored as practice,
-  with the exercise `say_free` and no recording, and is never interpreted (file 02). It
-  counts as a turn (4.9).
-- Substitute a model-only practice step for an unsupported `echo` in a loop. A
-  separate introduction's `repeat` can still record unscored practice if the
-  microphone is available and enabled. With the microphone off or unavailable, a
-  `sound` step plays twice and a recording-only `repeat` is omitted.
-- In review omit the unsupported context and continue through the available ones.
-  A covered context for the same skill can still be assessed.
-- **Where permission was refused or no microphone was found**, the message that says so
-  offers to switch `speech.use` off. File 02 leaves spoken skills out of an item's values
-  only while that preference is off, so until it is, the closing screen and the map
-  count them as never practised.
+| What is out | The lesson engine | In a loop | In review | Until |
+|---|---|---|---|---|
+| Speaking as a whole. `speech.use` is off or paused for the session, no microphone is found or permission was refused, the service is down for the session, or neither tone proof holds (file 06 section 4.13). | Takes `speak` and `read_aloud` out of the askable set with `learner_set_askable` (4.11). | A substitute stands in for each spoken question (below). | No spoken skill is returned. | The cause ends. The askable set is sent again whenever it changes. |
+| One utterance. One proof holds and this utterance needs the other, so `speech_can_score(expected)` does not cover it. | Checks each spoken context before presenting it or opening the microphone (4.5). | A substitute stands in for that question. | The context is excluded for the run. Another context of the same skill that is covered is still asked. | An install brings the missing proof. |
+| Assessment fails with the answer already in hand. The service dies, a request passes `score_timeout_ms`, or the recheck made at scoring finds no coverage. | Stores the answer unscored with its recording, plays the model and moves on (file 06 section 4.10). | Nothing more. | Nothing more. | A later rescore may supply the evidence (file 02). A second failure in one session marks the service down, which is the first row. |
+
+The substitutes, in a loop:
+
+- `picture_say` and `see_say` become a `say` step. The prompt is shown, the learner says
+  it to themselves, and "go on" plays the model. It is stored as practice, with the
+  exercise `say_free` and no recording, and is never interpreted (file 02). It counts as
+  a turn (4.9).
+- An `echo` becomes a step that plays the model and asks for nothing.
+- An introduction's `repeat` still records unscored practice while the microphone is
+  available and enabled. With the microphone off or unavailable, the `sound` step plays
+  twice and the `repeat` is omitted.
+
+**Where permission was refused or no microphone was found**, the message that says so
+offers to switch `speech.use` off. File 02 leaves spoken skills out of an item's values
+only while that preference is off, so until it is, the closing screen and the map count
+them as never practised.
 
 ### 4.16 Writing and building in a lesson
 
@@ -2415,8 +2421,7 @@ Exact versions of Svelte, SvelteKit and Tauri are fixed when the project is scaf
 | A system gesture or another app takes the focus, or the machine sleeps | The pad lets go, the lesson pauses, and the answer in hand is interrupted. On coming back the time away is tested (4.11). |
 | No microphone, or permission refused | A message says what to allow. The run goes on as 4.15 describes for a lesson without the microphone. |
 | The microphone is left open with nothing said | It closes by itself and the ring goes grey. "Go on" opens it again. |
-| The speech service is down | An already submitted answer is stored unscored and the reference plays. Once the service is marked down for the session, turn off spoken assessment in the offers. Use a practice substitute in a loop. |
-| Proof lacks coverage for the prepared utterance | That context is not played (4.5): a loop uses a practice substitute, and review excludes it for the run. Other covered contexts remain available. A submitted answer caught by the scoring recheck stays unscored until there is matching coverage (file 06 section 4.13). |
+| The speech service is down, or the proof does not cover the prepared utterance | The table of 4.15. An answer the recheck at scoring turned away stays unscored until there is matching coverage (file 06 section 4.13). |
 | Speaking is paused for the session | The card of 4.15. |
 | A recording or a trace cannot be written | Nothing is recorded for that answer (file 02). A message says so. Written and spoken questions are left out until captures can be saved again, and file 02 is told with `learner_set_askable`. |
 | The database cannot be written | The answer is refused (file 02) and the step stays on the screen under a message. |

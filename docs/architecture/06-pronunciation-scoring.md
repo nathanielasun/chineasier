@@ -1001,10 +1001,9 @@ processor core of another make. Nothing has been timed on this machine.
   in hand is stored unscored (4.10). Behind the lesson, the core stops what is left of the
   process and starts it again. A second failure in one session marks the service down
   until the next, and `speech_prepare` leaves it down.
-- **While assessment is unavailable**, the lesson engine uses a practice substitute in
-  a loop and omits the question from review. If assessment becomes unavailable after an
-  answer is in hand, preserve the submitted recording as unscored. The lesson plays
-  the model and moves on.
+- **While assessment is unavailable**, what the lesson does is file 07's to say (its
+  section 4.15). This file's part is that a recording already submitted is kept and
+  stored unscored.
 - **Every request to score names its attempt.** A `score` request carries the attempt's
   ID, and
   the core writes a result only for an attempt that is still waiting for one. The wait
