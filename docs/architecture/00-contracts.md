@@ -357,7 +357,7 @@ is submitted.
 
 | Signal | Meaning |
 |---|---|
-| `prompt_ms` | Length of the prompt's first presentation: how long the clip or animation ran. Zero for a still prompt. |
+| `prompt_ms` | Elapsed milliseconds from display of the prompt to the end of its first presentation, including any delay before its clip or animation starts. Zero for a still, silent prompt. Replays leave this value unchanged. |
 | `first_action_ms` | Time from the start of the prompt to the first stroke, sound, touch or key. For an answer that is chosen or typed, the learner commits only at the lift or at confirming, so file 02 takes thinking time to that moment (file 07). |
 | `active_ms` | Time from that first action to the last one: the last lift, the last part placed, the end of speech. For an answer given in several parts, such as a word written one character at a time, the sum of each part's active time. |
 | `total_ms` | Time from the start of the prompt to submission. |

@@ -821,7 +821,8 @@ a clip ends has to be known, not guessed.
 - A clip is scheduled to start at a stated time on the audio clock. Its end is that start
   plus its length. The audio clock is tied to the wall clock through the output's own
   timestamp and its reported latency.
-- The web view reports the start and the end. `prompt_ms` is the clip's length.
+- The web view reports the audible start and end on the same clock as the prompt's display.
+  File 07 uses those times for the clip's `at` and file 00's `prompt_ms`.
 - The start it reports has to lie within `timing_tolerance` of the true start. The scaffold
   measures this by recording the output.
 - If the audio output is suspended, as a web view's is before the first key press, it is

@@ -699,7 +699,7 @@ review.
 
 | Signal | Chosen | Spoken | Handwritten | Built | Typed |
 |---|---|---|---|---|---|
-| `prompt_ms` | The length of the prompt's clip. 0 where nothing played. | The same | The same | The same | The same |
+| `prompt_ms` | File 00 section 5.6. For a prompt clip, subtract `shown_at` from its first presentation's `ended_at`. | The same | The same | The same | The same |
 | `first_action_ms` | To the first touch | File 06 | File 03 | File 04 | To the first key |
 | `active_ms` | From the first touch to the lift that chose | File 06 | File 03 | File 04 | From the first key to confirming |
 | `total_ms` | Yes | Yes | Yes | Yes | Yes |
