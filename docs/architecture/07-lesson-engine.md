@@ -1235,8 +1235,8 @@ was taught or proved before, and the loop leaves it alone.
   introduced** (file 00 section 5.7). In a loop that teaches the word's writing that is
   always so by the time it is asked. A cold check is the one exception.
 - **Before a first question the loop checks that review has not asked it meanwhile.**
-  Where a first try for that node and skill was recorded outside the loop after the loop
-  began, the question is not asked again. A check of this loop that failed is not such a
+  Where `learner_loop` lists that node and skill in `answered_elsewhere`, the question is
+  skipped. A check of this loop that failed is not such a
   try: its side is then taught and asked like any other.
 - **A recognition skill's own questions are at most five in one loop**: `pick_passes` and
   `reask_max` together, however often it is missed. Three things are not counted in the
@@ -2782,6 +2782,9 @@ could not be asked is owed as unasked once it can be.
      afresh. Kill it after the attempt commit and verify the answer is present once.
    - A loop that was left is closed when the content has changed, however short the
      time.
+   - Leave a loop before a character's first writing question. Write that character in a
+     word during review and reopen the loop. Its first writing question for the character
+     is skipped. With only a guided trace in between, the question is still due.
    - A lesson left untouched for `recap_after` pauses itself.
    - A pause begun four minutes into an answer and lifted two minutes later keeps the
      answer and owes no recap: the time away is counted from the key that paused.
