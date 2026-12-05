@@ -432,6 +432,8 @@ neither a right-handed nor a left-handed writer has to reach across.
   `shift_tap_max`. Holding Shift to reach Shift + Delete and then letting go does nothing.
   A tap is told from a hold by its length alone, and that length is never shown.
 - "Done" with nothing written is ignored.
+- The key card is on `` ` `` and not on Tab, because Tab is the tone key when typing (file
+  04).
 - Outside write mode, a tap of Shift on a visible pad enters it, as a click on the pad does.
 - The keyboard stays with the web view throughout; the capture layer takes touches and
   mouse events only. So the pad reads none of these keys itself (3.1). The web view hears
@@ -1107,42 +1109,6 @@ module, because file 07 chooses by touch from its first lesson. The rest follow 
 
 ## 9. Carried forward
 
-- **File 01**: check the stroke data against two other sources, record the basic type and
-  number of turns of each stroke, and keep corrections in a curation file. Done in revision
-  6 of that file.
-- **File 00**: an attempt part's `ord` is its place in the order this file fixes (2.2).
-  The trace's `first_action_ms` and `prompt_ms` are two more of the fields that file 00
-  section 7.1 leaves to this file.
-- **File 02**: a fluent pace per kind of device; no fluency observation from an interrupted
-  answer; a rough but acceptable character counts as a mark; an answer wrong only in order,
-  direction or count still shows the shape was recalled. Done in revision 3 of that file.
-  Since then: a long look before "done" is charged to the next character's thinking time
-  (4.9), which file 02 section 4.6 states too; a part written wrongly among its own
-  strokes has its score capped under one half here (4.8, step 10), so file 02's rule for
-  part credit needs no exception of its own; and two parts of one answer may name one
-  node, which file 02 takes as one piece of evidence.
-- **File 04**, now written: building a character from parts reads the trackpad through this
-  module's capture layer and uses the same keys where the action is the same. A word is
-  built as one question for each character.
-- **File 07**, now written, settles: when each mode is used; how stroke order is shown at
-  introduction; the look of the pad, the ink and the key card, including `brush_min` and
-  `brush_max`; how the handwriting grade is shown without a number; and the pass mark,
-  which stays `legible_pass` for every handwriting exercise. It holds the pad through a
-  whole lesson, puts a word's finished characters in the right wing, and ends every
-  correction with the whole character in outline. Handed to it since: a touch that ends
-  as `cancel` chooses nothing; `pad_finish` is given the prompt's time, which only the
-  lesson engine knows; an answer left paused too long is dropped by the lesson engine
-  with `pad_abort`; and nothing reads the private framework during a step that only
-  shows or chooses.
-- **Hands-on test 1** (after the architecture is accepted) now covers: both capture paths
-  logged side by side, the pressure value at writing force, ink latency, and the Shift tap.
-  Its first measurement is the private framework's pressure during light, moving strokes,
-  which decides whether the force reader is built. For file 07 it also holds the pad
-  through a whole loop, measures how surely a place on the ring is found unseen, and logs
-  whether touches at the corners and edges arrive as resting, since the pen is a touch
-  that is not (4.1). It kills the app outright in write mode, to see that the cursor
-  comes back visible and moving, and it moves and resizes the window from the keyboard
-  with the pad held, to see that touches keep arriving.
-- **Hands-on test 5** also measures slips: the share of careful writings of known
-  characters that are refused. Its traces of words give the gaps before "done" that
-  `lookover_max_ms` is set from.
+What this file handed to files 00, 01, 02, 04 and 07 is now stated in those files, and is
+not repeated here. What it hands to the hands-on tests is in section 7, test by test, and
+in the README's list of feasibility tests, where tests 1 and 5 are this file's.

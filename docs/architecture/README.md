@@ -120,7 +120,9 @@ Template for every module file:
 6. Failure cases and what the user sees.
 7. Untested assumptions and the test that would settle each.
 8. Build steps in order, each with its acceptance check.
-9. Carried forward: what the file hands to the files after it and to the hands-on tests.
+9. Carried forward: what the file still hands to files not yet written, to the hands-on
+   tests and to the build. What a written file has taken up is stated in that file and is
+   not repeated.
 
 A file keeps no change log of its own. What changed and why is in the commit history
 (`git log -- <file>`). The logs the files carried before 5 December 2026 are in
@@ -456,6 +458,7 @@ File 08 must settle:
 - From file 02: how a region with nothing met, and so no average, is drawn; a node that
   cannot be asked yet because nothing ready contains it; and what starting over on one
   skill of a node does and does not undo.
+- From file 04: search, and setting a destination by typing, through the candidate bar.
 
 ### 9. Technical vocabulary
 - Domains as subgraphs layered on the everyday graph, from Wikidata, CC-CEDICT and field
@@ -470,6 +473,9 @@ File 09 must settle:
 - The rule for showing English.
 - Cold checks on entering a field the learner may partly know, where English may stand in as
   the meaning side.
+- From file 04: what counts as opening a technical field, which is one of the two moments
+  the program mentions the pinyin tool, and how looking a term up in English sits beside
+  that tool.
 
 ## Feasibility tests (run only after the architecture is approved)
 

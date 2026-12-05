@@ -916,7 +916,7 @@ What each kind of node gets inside an item:
 | Brought node | How it is introduced |
 |---|---|
 | A character or part with a one-character word or a hint of its own | Its shape, stroke order, and the meaning it carries. Written and practised. |
-| A shape-only character or part | Shown, highlighted inside the character that contains it, traced once in stroke order, marked "shape only". Never asked on its own. It costs one shape and nothing else. Where the character's link gives the piece a meaning there (file 01), that meaning is shown in place of the mark, and is charged with the character. |
+| A shape-only character or part | Shown, highlighted inside the character that contains it, traced once in stroke order, and given file 07's empty mark where a picture would stand (its section 4.7). Never asked on its own. It costs one shape and nothing else. Where the character's link gives the piece a meaning there (file 01), that meaning is shown in place of the mark, and is charged with the character. |
 | A one-off piece | Not brought as a node. It is shown as part of its character, in stroke order, and nothing more is made of it. |
 | A squeezed form whose full character is in the tier (亻) | Shown as a form of that character (人), which must be met first or come earlier in the same loop, and traced once in stroke order. Never asked on its own: it shares the full character's meaning, so no prompt could tell the two apart. What is known of it comes from the characters written with it (4.8). |
 | A sound | Heard and repeated. A neutral-tone sound is heard and repeated in a frame, or in the longer word that brought it, never alone (file 05). |
@@ -1893,51 +1893,6 @@ Exact function names in these crates are confirmed when the project is scaffolde
 
 ## 9. Carried forward
 
-- **File 03**, now written, settles: how strictly stroke order and direction count and how
-  an order error is reported apart from a shape error; the thinking and working time of
-  each character written inside a word; the definitions of pause, undone stroke, restart
-  and interruption; per-part scores; and the handwriting grade.
-- **File 05**, now written, supplies clips for sounds and for phrases as well as words. It
-  reads `listen` firmness from this file to choose a clip's pace and voice, and keeps its
-  four audio settings as preferences here.
-- **File 06**, now written, gives a score for each syllable of a spoken word and names the
-  sound that was said when the wrong one was, so that tone and consonant mix-ups are
-  recorded. It keeps two preferences here, `speech.use` and `speech.sounds`, and reaches
-  calibrations and stored attempts through the commands of 3.2. Section 4.7 has a row for
-  the syllables of a spoken word and needs none for a spoken phrase: a phrase is never the
-  subject of a spoken question. It is spoken as practice, or to ask about one word in it,
-  which is the case that row covers.
-- **File 07**, now written, settles what this file left to it:
-  - the exercise catalogue with pass mark, guess chance, signals and unit of work for each
-    type, and the `start_pace` values;
-  - how stroke order is introduced with each new character and part, and how an order error
-    is corrected;
-  - how a shape-only piece and a grammar word are presented, including the mark that a
-    meaning comes later;
-  - the phrase exercise that leaves a grammar word out for the learner to write or build.
-    It is the one check of a grammar word's form that needs no microphone, and the only
-    way such a word is ever written from memory;
-  - what a read-aloud step becomes when the microphone is not in use: practice that is
-    recorded and never interpreted, so it is no second check;
-  - how a node marked `keep` appears inside its item: named, with its stroke order still
-    traced where the learner has never written it; and how a refresher is presented;
-  - how an item opens with a cold check of a side marked `check`;
-  - fields of pictures, with matching dropped; the opening checks; symbols and Mandarin
-    labels for controls; follow-ups, picture strips and contrasts;
-  - the control for marking a picture or clip as seeming wrong, which now also takes an
-    earlier form and a character's strokes.
-- **For a loop left unfinished**, file 07 relies on three things added here in revision
-  9: carried items (4.10), so that teaching that was cut short gets one more loop;
-  unasked skills in review (4.12); and `learner_loop`, from which it works out where a
-  loop stands.
-- **File 08**: how a roll-up with no average is drawn, and a node that cannot be asked
-  yet because nothing ready contains it; starting over on part of the graph, which file
-  07 leaves to the map, with what a restart of one skill does and does not undo (4.16);
-  how
-  the route to a node is shown after a failed attempt at it, which 4.11 promises and no
-  command returns short of setting a destination; the three family views and the
-  combined one; a distinct look for `inferred`
-  and for not yet met; how a node known by inference alone is drawn, whether a shape-only
-  piece or a squeezed form such as 亻; the frontier from `learner_frontier`; attempting any
-  node from the map; setting destinations and showing routes.
-- **File 09**: cold checks on entering a field, where English may serve as the meaning side.
+What this file handed to files 03 to 07 is now stated in those files, and is not repeated
+here. What it hands to the two files still to be written is in the README's lists "File
+08 must settle" and "File 09 must settle".

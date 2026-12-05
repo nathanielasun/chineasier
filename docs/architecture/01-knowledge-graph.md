@@ -214,7 +214,7 @@ Where a node qualifies in two ways, the earlier row in this table wins.
 | `reading` | text | Unihan `kMandarin`, first value, in the notation of file 00. Data only; sound skills live on words. |
 | `readings` | JSON | `kMandarin` values, then any further `kHanyuPinyin` values in the order given. |
 | `traditional` | JSON | Unihan traditional forms. Data only (section 4.3). |
-| `hsk_read`, `hsk_write` | integer or null | Syllabus level at which recognition and handwriting are required. |
+| `hsk_read`, `hsk_write` | integer or null | Syllabus level at which recognition and handwriting are required. `hsk_write` is stored for reference only: the syllabus asks for no handwriting at level 1 and 100 characters at level 2, and this program teaches handwriting from the start, in the order files 02 and 07 decide. |
 | `freq_rank` | integer or null | Rank in SUBTLEX-CH's character list. |
 
 **`comp`** †: `node_id`, `strokes`, `exemplar` (the character its strokes were cut from),
@@ -1720,58 +1720,11 @@ the project is scaffolded; neither changes this design.
 
 ## 9. Carried forward
 
-- Grammar words (的, 了, 吗) are taught through patterns, phrases and contrasts. File 07,
-  now written, defines how a contrast and a picture strip are presented (its section
-  4.10). It records, as its largest open risk, that pictures cannot say what a pattern's
-  word does.
-- How much of tier 1 can be taught before a Mandarin speaker is involved depends on how
-  often the sources agree. The first build's report gives that number.
-- A building block is structure, not a lesson. File 02 settles how it is handled: a piece
-  with no sound and no meaning is introduced inside the character that contains it and is
-  never asked on its own. File 07 presents it, with a mark that says it is shape only.
-- Stroke order matters. This file supplies it, as `stroke.idx` and the direction of each
-  centre line. File 03 scores it, and file 07 introduces and corrects it.
-- A part's sound can only be used as a hint if the learner has some way to know it. A
-  building block has no clip unless `words.tsv` adds its word. File 07 says when that is
-  worth doing: when the part carries the sound in three or more characters of the tier.
-  The report lists such parts (section 4.3).
-- File 07 introduces a picture character through its earlier forms, which this file now
-  fetches, has the learner look through, and stores as `origin_form` assets (section
-  4.6). It draws every studied character from this file's stroke outlines, and animates
-  stroke order along the centre lines.
-- The official syllabus asks for no handwriting at level 1 and 100 characters at level 2.
-  This program weights handwriting earlier than that; `hsk_write` is stored for reference,
-  and files 02 and 07 decide the actual order.
-- Before any distribution, the licence mix in section 2 needs a proper review.
-- File 05, now written, keeps the clips it makes in a store outside the build and reuses
-  them on a rebuild, so the content version changes only when a clip really changes.
-- File 06, now written, accepts `spoken_reading` and `spoken_alt` and nothing else, and has
-  revised the lists of close sounds (section 4.8).
-- **File 00**: an asset's ID is made from its owner, its role and its file, and `install`
-  swaps a whole folder under the lock file `run.lock`; file 00 section 8 says the same of
-  the app's side. The 500 rows of the word list make 498 words.
-- **File 02**:
-  - a mark made in a lesson carries its own `event_id` and what it was made on, which
-    `asset` returns; `flags` relies on both;
-  - a word being shown puts only its first meaning in front of the learner (section 4.5);
-  - a retired concept that names a replacement can be followed with `replaced_by`. What
-    is carried over is file 02's to say;
-  - a character with the `host` gap, 留 in tier 1, is not ready. It is never brought,
-    and no check can be put through a word or character that holds it, since there is
-    none;
-  - a grammar word can be ready while none of its patterns is. Where no other ready
-    phrase contains it either, `phrases_for` returns nothing for it, and file 02 holds
-    it back.
-- **File 05**: a clip's ID in its store follows the rule of `asset_id`, with the role
-  `clip`. A contrast partner made by leaving a word out is a phrase and needs its clips.
-  A phrase with the `r` ending before a third tone now has the right spoken reading.
-- **File 07**:
-  - `contrasts` says which phrase has the word and where; `phrase` gives each item's
-    place and the place of its first syllable; the gap of a phrase is the first marked
-    item of the word asked for;
-  - a strip shows each word by its first meaning, and which sense a phrase uses is not
-    recorded (section 4.9);
-  - `hinted_by` and `words_for` give every answer that a picture shown alone could be
-    asking for, so that a piece asked through its hint is kept to one answer;
-  - the credits page is built from `credits`;
-  - a contrast partner may be a phrase with no pattern.
+What this file handed to files 00 and 02 to 07 is now stated in those files, and is not
+repeated here. Two things are still owed:
+
+- **Before any distribution**, a person reviews the licence mix of section 2, which also
+  says where that review is recorded.
+- **The first build's report** gives the share of tier-1 words whose meaning two sources
+  agree on, which says how much can be taught before a Mandarin speaker is involved
+  (section 7).

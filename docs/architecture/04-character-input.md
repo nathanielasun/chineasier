@@ -855,37 +855,6 @@ this module, because file 07 uses it when it introduces a character. It only rea
 
 ## 9. Carried forward
 
-- **File 01**, revision 7: tracked parts against one-off pieces; the `piece` table and the
-  slots of each character; squeezed forms linked only to tier-1 characters; lookalikes among
-  parts; the corrections the measurement turned up; the list of misleading spellings in
-  `phonology.toml`; the `pinyin` call. Asked of it since, and done: a one-off
-  piece's `glyph` is stored after the part-ID rule, and file 01's checks hold that no
-  one-off piece has the glyph of a tracked part. The palette passes such a tile over all
-  the same (4.4).
-- **File 02**, revision 4: a one-off piece costs nothing; a built word is one question per
-  character; the `spell` skill kept out of families and of the unsettled count; the event
-  that a spelling was shown; follow-ups for building errors. Since then: the mix-ups it
-  records from a built answer are the pairs the scorer names in `mixups`, so a swap and
-  an unclear pairing under a wrong arrangement add none; the mix-up record needs no mark
-  for form against piece, since the pair says which; and a built answer has no attempt
-  parts, so file 00's `ord` does not arise for one.
-- **File 03**: the key card moves to the `` ` `` key, because Tab is the tone key when
-  typing.
-- **File 07**, now written, settles: when building is used in an introduction and as a
-  question; the prompt that tells apart two characters with the same sound, which is the
-  picture; how a spelling lesson, a contrast and the written-tone lesson look; and the
-  look of the palette, the diagrams and the candidate bar. It puts the palette on the
-  ring of its stage, the diagrams in two rows with the prompt between them, and the word
-  being built at the centre, and it moves dividing a slot from Space to `D` and `K`. A
-  spelling lesson is a run of its own, offered from the opening screen while the tool is
-  on. Handed to it since: `build_begin` is called once for a question and its palette
-  serves every try; the guess chance of a built answer is the figure `build_begin`
-  returns, which counts the ways an arrangement can be given and leaves the arrangement
-  out for a character written against its diagram's order; `spell_next` may return one
-  word that brings more than `spell_new_max`; and a spelling no longer waits for a spoken
-  skill to be proved, which settles the half of file 07's doubt about slow spoken proof
-  that concerned spelling.
-- **File 08**: search and destinations through the candidate bar; where the pinyin tool is
-  turned on.
-- **File 09**: whether a technical field proposes the pinyin tool, and how English lookup
-  sits beside it.
+What this file handed to files 01, 02, 03 and 07 is now stated in those files, and is not
+repeated here. What it hands to files 08 and 09 is in the README's lists "File 08 must
+settle" and "File 09 must settle", in the entries that begin "From file 04".
