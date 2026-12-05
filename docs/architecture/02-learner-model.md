@@ -174,7 +174,7 @@ A **scope** is a tier (`tier:1`) or a domain.
 | `learner_confidence(node)` | Whether the node is met, and how: taught, or shown through which skill. Whether its stroke order has been introduced and whether its spelling has been shown. Per skill: status, memory, fluency, confidence, whether it is proved, whether it is firm, and the adjective step. A value that rests on inference alone carries a mark (4.8). |
 | `learner_confidence_map(view, nodes)` | One value per node for a view: `reading`, `writing`, `oral` or `combined`, with the same mark on a node whose value rests on inference alone. |
 | `learner_rollup(target)` | The share met and the average confidence of what is met, for one target (4.8). Where there is nothing to average it returns no average, and says so. |
-| `learner_frontier(max_cost)` | The unmet words and patterns closest to what the learner has met, each with its cost, for the map. |
+| `learner_frontier(max_cost)` | The frontier of 4.10, for the map: the unmet candidates in ranked order, each with its cost by kind. |
 | `learner_unsettled()` | The unsettled nodes, least confident first, each with its skills that are not firm, for the program to show when pressure is high (4.9). |
 | `learner_preference_get(key)` / `learner_preference_set(key, value)` | Reads a setting; changes one, recording the change as an event. This is how any module asks whether the pinyin tool is on. |
 
@@ -917,6 +917,11 @@ over the three kinds (4.9), less whatever an item already in the loop brings.
 the allowance in force (4.9). A node marked `check` counts as the half it is charged.
 Only candidates that fit are added. Where not even the best-ranked one fits an empty
 loop, section 6 says what is offered.
+
+**The frontier**, which the map draws (`learner_frontier`), is the unmet candidates in
+the order they are ranked, each with its cost by kind. `max_cost` leaves out those whose
+cost, summed over the three kinds, is greater. A destination weighs on it through the
+route bonus and through nothing else.
 
 **A building-block loop** teaches words together with everything they bring.
 
@@ -1752,21 +1757,23 @@ Exact function names in these crates are confirmed when the project is scaffolde
     it have been written well. Its `combined` value equals its writing value. A character with a hint of its own and
     no word, such as 子, shows its own `read` as its reading value. `learner_rollup` on a
     target none of whose members is met returns a share of zero and no average.
-11. **Allowance and path, on simulated learners.** The allowance stays within its limits and
-    settles. No candidate waits beyond a bound set from `age_gain`. Every ready tier-1 word
-    and pattern is met before tier-2 candidates appear, held-back words apart, except on
-    a destination route and for a word that a tier-1 pattern is waiting for. No loop contains a node that is
-    neither met nor being introduced in it. A shape-only piece costs one shape and nothing
-    else; a meaning that a character's link gives it there is charged with the character.
-    人 gains unlock value from characters built on 亻. The route to 你好 includes
-    `sound:ni2`. A character whose part hints at something else there than elsewhere
-    charges that meaning, even when the part itself was met long before. With two phrases
-    that each lack a different tier-2 word, a tier-1 pattern waits for one of them, and
-    that phrase's missing word is offered while tier 2 is otherwise closed. A part whose
-    hint has no picture is brought as a shape and charged no meaning. When the picture
-    arrives, a rebuild on the new build still leaves the meaning unmet, and the next item
-    that uses the part brings and charges it. A node that two items of one loop both
-    bring is charged once. A check that fails leaves the loop's charge as it was.
+11. **Allowance and path, on simulated learners.** The allowance stays within its limits
+    and settles. No candidate waits beyond a bound set from `age_gain`. Every ready tier-1
+    word and pattern is met before tier-2 candidates appear, held-back words apart, except
+    on a destination route and for a word that a tier-1 pattern is waiting for. No loop
+    contains a node that is neither met nor being introduced in it. A shape-only piece
+    costs one shape and nothing else; a meaning that a character's link gives it there is
+    charged with the character. 人 gains unlock value from characters built on 亻.
+    `learner_frontier` lists the unmet candidates in ranked order, and none that costs
+    more than `max_cost`. The route to 你好 includes `sound:ni2`. A character whose part
+    hints at something else there than elsewhere charges that meaning, even when the part
+    itself was met long before. With two phrases that each lack a different tier-2 word, a
+    tier-1 pattern waits for one of them, and that phrase's missing word is offered while
+    tier 2 is otherwise closed. A part whose hint has no picture is brought as a shape and
+    charged no meaning. When the picture arrives, a rebuild on the new build still leaves
+    the meaning unmet, and the next item that uses the part brings and charges it. A node
+    that two items of one loop both bring is charged once. A check that fails leaves the
+    loop's charge as it was.
 12. **Loops.** A building-block loop has at most five items, each a word, apart from a carried pattern. 尔, a one-off
     piece of 你, costs nothing and has no state. A shape-only part arrives inside its
     character and is never the target of a question. 吗 is taught with no meaning cost.
