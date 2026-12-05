@@ -864,10 +864,10 @@ question and in every run:
 - its pictures and its clip are there;
 - for a written question, every character in it has its stroke order on record, a cold
   check apart;
-- for a spoken question, the microphone and service can be used and
-  `speech_can_score(expected)` covers the prepared utterance (file 06). This is checked
-  before the question is presented or the microphone opened. What stands in for a
-  question that fails it is in 4.15.
+- for a spoken question, `speech_can_score(expected)` passes the prepared utterance:
+  the microphone and the service can be used, and the proof it needs holds (file 06).
+  This is checked before the question is presented or the microphone opened. What stands
+  in for a question that fails it is in 4.15.
 - an `unproved` offer needs a chance below 1. A built context whose answer cannot be
   told from another, by its grammar or its sounds, is not played.
 

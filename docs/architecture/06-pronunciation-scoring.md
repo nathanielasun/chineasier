@@ -304,8 +304,8 @@ core's clock; `stopped`, with `reason` (`quiet`, `key`, `max_length`, `idle`, `f
 | Command | Does |
 |---|---|
 | `speech_prepare()` | Starts the speech service if it is not running. The lesson engine calls it when it prepares a loop or a review batch that may ask for speech. It does nothing while the service is marked down for the session (4.11). |
-| `speech_can_score(expected)` | The core's test of whether this utterance could be scored now. Returns which of the two tone proofs it needs, `isolated` or `connected` (4.13), and whether that proof holds, or the reason scoring is unavailable. An idle service that can be prepared passes. A service that is down for the session does not. The test changes no state. |
-| `speech_score(attempt_id, capture_path, expected, calibration)` | Returns the scorer's result for a saved recording. A take refused by the capture gate is settled by the core as `speech.gate`. Before dispatch it applies the same test as `speech_can_score`. An answer whose proof does not hold is refused as `speech.unproven`, with the proof's name. If the service is unavailable, use the service failure path (4.11). The request ID ties the reply to its pending attempt. |
+| `speech_can_score(expected)` | The core's test of whether this utterance could be scored now. Returns which of the two tone proofs it needs, `isolated` or `connected` (4.13), and whether that proof holds, or the reason scoring is unavailable. An idle service that can be prepared passes. A service that is down for the session does not. Nor does a missing microphone, or one the learner has refused permission for. Permission not yet asked for passes: the first `voice_begin` asks (4.1). The test changes no state. |
+| `speech_score(attempt_id, capture_path, expected, calibration)` | Returns the scorer's result for a saved recording. A take refused by the capture gate is settled by the core as `speech.gate`. Before dispatch it applies the same test as `speech_can_score`, the microphone apart: a saved recording needs none. An answer whose proof does not hold is refused as `speech.unproven`, with the proof's name. If the service is unavailable, use the service failure path (4.11). The request ID ties the reply to its pending attempt. |
 | `speech_status()` | Service state and scorer versions, the installed proof identity, the count and pass status of each of the two tone proofs, and readiness of the optional sound scorer. |
 | `speech_calibration()` | The calibration in force, or that the scale is still provisional. |
 | `speech_rest()` | The lesson engine calls it when a run ends, by its last step or by leaving. If anything has been heard since the last calibration row, the pool is written out as a `carried` row (4.6), so that a short sitting leaves behind what it heard. |
@@ -335,8 +335,8 @@ What the commands return:
 
 - `speech_can_score` returns `{ proof, ok, reason }`: `proof` is `isolated` or
   `connected`, and `reason` is null where `ok` is true. Otherwise it is `unproven`,
-  `off`, `paused`, `down`, or `unavailable` where the installed files do not verify
-  (2.4).
+  `off`, `paused`, `down`, `no_microphone`, `permission_denied`, or `unavailable` where
+  the installed files do not verify (2.4).
 - `speech_score` returns `{ score, correct, detail, parts }` (2.3). `capture_path` is as
   the attempt has it, relative to the captures folder, and `calibration` is the ID of the
   calibration row to score on, or null while none is in force (2.2).
