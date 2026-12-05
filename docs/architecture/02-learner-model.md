@@ -83,10 +83,10 @@ table takes the next number from one counter, `seq`, so the whole record has a s
   more than `session_gap` after the last one; and with the first row written after the
   content version or the app's version has changed.
 - **A learner row** is an attempt, an event of the learner's own choosing, or a teaching
-  act they went through: `introduced`, `recap` and `recap_ended`. Rows the program writes
-  by itself, a `loop_ended`, a rescore, a parameter set adopted or a calibration carried
-  forward, neither start a session nor keep one going: a rescore written in the middle of
-  a long break must not join the two sides of it.
+  act they went through: `introduced`, `recap`, `recap_ended` and `spelled`. Rows the
+  program writes by itself, a `loop_ended`, a rescore, a parameter set adopted or a
+  calibration carried forward, neither start a session nor keep one going: a rescore
+  written in the middle of a long break must not join the two sides of it.
 - **The gap is wall time**, which runs while the machine sleeps. Closing the program and
   opening it again inside that time continues the session.
 - **A loop stays in one session.** While a loop is open its rows go to its session,
@@ -132,7 +132,7 @@ Rebuilt from the lasting record by replay (section 4.15). Safe to delete.
 | `allowance` | `kind` | Current allowance for shapes, sounds and meanings, and the smoothed recall behind each. |
 | `edge` | `family`, `scope` | Where the edge search stands: furthest pass, nearest failure, checks used (4.11). |
 | `prior` | `family`, `scope` | Running estimate of how likely an unmet word above the edge is to be known already (4.11). |
-| `eligible` | `node_id` | The loop count at which a word or pattern first became a candidate, for the ageing rule. |
+| `eligible` | `node_id` | The loop count at which a word or pattern last became a candidate, for the ageing rule (4.10). |
 | `preference` | `key` | Current value of each setting the learner has changed. |
 | `replay` | | Rules version, content version, parameter sets in force, the last `seq` applied, and whether the last rebuild completed. |
 
@@ -1032,8 +1032,10 @@ unit is a factor of ten in how often a word is met:
 - **Unlock value**: for each other candidate that needs a node this one would bring, that
   candidate's own value divided by the number of unmet nodes it still needs. 人 scores
   highly because 亻 is a form of it, so every character built on 亻 needs it.
-- **Ageing**: `age_gain` for every loop begun since it first became a candidate. This
-  term has no ceiling, so nothing can be neglected for ever.
+- **Ageing**: `age_gain` for every loop begun since it became a candidate. A word that
+  had nothing left to teach and becomes a candidate again, as for its stroke order,
+  counts from that moment and not from its first. This term has no ceiling, so nothing
+  can be neglected for ever.
 - **Route bonus**: `route_bonus`, once, if it is on the route to an active destination
   or brings a node that is (4.14).
 
@@ -1101,22 +1103,27 @@ marked `keep`, with the skill it was shown through. It is not brought and costs 
 
 **A phrase loop** teaches use. It introduces no character.
 
-- **The pattern.** It takes one ready, unmet pattern that needs nothing unmet, or no new
-  pattern at all. A pattern needs every word it `uses`, grammar word or ordinary, and
-  through them their characters and sounds (file 00 section 3). While any of those is
-  unmet the pattern waits, a held-back word apart (above). The missing word is a
-  candidate for a building-block loop, and gains unlock value from the pattern.
+- **The pattern.** It takes one ready, unmet pattern that needs nothing unmet, the
+  best-ranked where there are several, or no new pattern at all. A pattern needs every
+  word it `uses`, grammar word or ordinary, and through them their characters and sounds
+  (file 00 section 3). While any of those is unmet the pattern waits, a held-back word
+  apart (above). The missing word is a candidate for a building-block loop, and gains
+  unlock value from the pattern.
 - **The phrases.** It uses up to five ready phrases, of that pattern or, when it brings no
-  new pattern, of patterns already met. A contrast partner that file 01 made by leaving the
-  pattern's word out has no pattern: it is shown beside its phrase and stands among the
-  wrong choices, and no question is about it. A partner that was already an accepted
-  phrase of some pattern is a phrase of that pattern like any other. In each, every word other than the new thing must
-  need nothing unmet and be firm for reading: `read` is firm, or for a grammar word,
-  `read_aloud` on the word or `write` on its characters is firm. The first condition is
-  not implied by the second. A word proved by sight alone can be firm for reading while
-  its sounds are still unmet, and a phrase must not contain a word whose own sounds the
-  learner has never met. A tone that changes only where two words meet is not a sound of
-  either word and has no node (file 01), so it bars nothing.
+  new pattern, of patterns already met. Where more are ready than it uses, they are taken
+  fewest words that are not firm first, the smaller ID breaking a tie, as 4.12 orders a
+  pattern's contexts. New words are taken best-ranked first, each with the first phrase in
+  that order that holds it. The order the phrases are taken in is the plan's order. A
+  contrast partner that file 01 made by leaving the pattern's word out has no pattern: it
+  is shown beside its phrase and stands among the wrong choices, and no question is about
+  it. A partner that was already an accepted phrase of some pattern is a phrase of that
+  pattern like any other. In each, every word other than the new thing must need nothing
+  unmet and be firm for reading: `read` is firm, or for a grammar word, `read_aloud` on
+  the word or `write` on its characters is firm. The first condition is not implied by the
+  second. A word proved by sight alone can be firm for reading while its sounds are still
+  unmet, and a phrase must not contain a word whose own sounds the learner has never met.
+  A tone that changes only where two words meet is not a sound of either word and has no
+  node (file 01), so it bars nothing.
 - **The pattern's own grammar words need only be met.** Before its first phrase, the form
   of a grammar word can be checked only by reading it aloud, which takes the microphone.
   A one-syllable grammar word in the neutral tone, such as 吗, 的 or 了, cannot even be
@@ -1135,11 +1142,12 @@ marked `keep`, with the skill it was shown through. It is not brought and costs 
 - **Grammar targets.** A target is a grammar word that a pattern of the loop's phrases
   uses. The plan records each target's occurrences among the loop's selected phrases, with
   the phrase ID and word ordinal. The first occurrence of that target in each phrase is
-  enough. Order phrases other than the first one shown ahead of it for the gap, then keep
-  plan order. File 07 tries the candidates in that order and can leave a target unasked
-  where none is playable. The target may still be asked later in review through any
-  suitable ready phrase. For building, each question also identifies the character's index
-  within the word.
+  enough. For the gap, a target's occurrences are listed in the plan's order of phrases,
+  except that the one in the first phrase comes last: that is the one phrase the loop
+  shows before asking it (file 07 section 4.10). File 07 tries them in that order and can
+  leave a target unasked where none is playable. The target may still be asked later in
+  review through any suitable ready phrase. For building, each question also identifies
+  the character's index within the word.
 - **Refreshers.** When an unmet pattern has no phrase that passes both conditions, the
   loop is still built. Among the phrases in which every word is met, along with everything
   the word needs, it takes the one with the fewest words that are not firm, the smaller ID
