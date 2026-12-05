@@ -369,7 +369,10 @@ is submitted.
 | `retakes` | Times a spoken answer was recorded again because the recording could not be judged: too quiet, too noisy, cut off (file 06). A retake uses up no try, and file 02 counts no mark for it. Like an interruption, it sets the answer's timing aside. |
 | `device` | What the answer was given with, when it was given by hand: `trackpad`, `mouse`, or `keys` for an answer typed or chosen from the keyboard. Null for a spoken answer. Handwriting and building are slower with a mouse, so file 02 keeps a pace for each of the two; it reads the signal for those skills only. A simulated attempt states it like any other. |
 
-Each exercise type states which signals it produces (file 07).
+Each exercise type states which signals it produces (file 07). In an attempt's `signals`
+each is a field of its own name. `pauses` and `interruptions` are `{ count, ms }`,
+`device` is text, and the rest are whole numbers. A signal the answer does not produce is
+null.
 
 ### 5.7 Handwriting as evidence
 

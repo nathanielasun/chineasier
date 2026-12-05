@@ -143,23 +143,49 @@ a round trip through the interface.
 
 | Command | Does |
 |---|---|
-| `pad_begin(attempt_id, mode, characters)` | Opens an empty trace for an attempt and says how many characters it will hold. A touch that began before the call is not a stroke of it. Where there is a force reader, this starts it (4.1). |
+| `pad_begin(attempt_id, mode, characters)` | Opens an empty trace for an attempt and says which characters it will hold. A touch that began before the call is not a stroke of it. Where there is a force reader, this starts it (4.1). |
 | `pad_stream(channel)` | Opens the channel on which live events arrive (below). |
 | `pad_enter(rect)` | Starts write mode over the given rectangle of the window. Returns the kind and size of the device last used. The device itself is settled by the first touch that follows (4.2). While the pad is held it parks the cursor again whenever the window moves or changes size (4.1), so no second call is needed for that. |
 | `pad_leave()` | Ends write mode. |
-| `pad_undo()` / `pad_clear()` | Marks the last stroke, or every stroke of the current character, as removed. |
-| `pad_next()` | Marks the current character done and starts the next. |
-| `pad_finish(prompt)` | Marks the last character done, writes the trace file, and returns its path and the attempt's signals. `prompt` is what the pad cannot see for itself: when the prompt reached the screen, on the core's clock, and how long its first presentation ran, as the holder will write it in the attempt's `prompt_ms`. The pad counts `first_action_ms` from the first and writes both into the trace (2.1). |
-| `pad_give_up()` | Records "don't know". Writes the trace file if anything was written. |
+| `pad_undo()` / `pad_clear()` | Marks the last stroke, or every stroke of the current character, as removed. Returns how many strokes that was. |
+| `pad_next()` | Marks the current character done and starts the next. Refused on the last character, which `pad_finish` ends. |
+| `pad_finish(prompt)` | Marks the last character done, writes the trace file, and returns its path and the attempt's signals. Refused before the last character. `prompt` is what the pad cannot see for itself: when the prompt reached the screen, and how long its first presentation ran. The pad counts `first_action_ms` from the first and writes both into the trace (2.1). |
+| `pad_give_up()` | Records "don't know". Writes the trace file if anything was written, and returns as `pad_finish` does. |
 | `pad_abort()` | For leaving an answer. The pad writes whatever was written as an unfinished trace, under the name the attempt would have had and with an `abort` event at its end, and returns its path, or nothing where nothing was written. No attempt follows, so nothing in the record points at the file. |
 | `pad_strokes()` | The strokes of the answer in hand, removed ones left out, for drawing them again after the web view reloads (file 07). |
 | `pad_help(open)` | Records that a card was opened or closed over the pad: the key card, or one of file 07's. While one is open no touch is a stroke. |
 
-Live events on the channel: `down`, `move` and `up` with a point; `cancel`, where a touch
-ends without a lift; `stroke_checked` with a verdict, in guided and trace modes;
-`released` with a reason (`focus`, `sleep`, `leave`, `error`). `leave` means that whoever
-held the pad gave it back with `pad_leave`. On any other reason file 07 pauses the
-lesson.
+**Shapes.** A field that does not apply is null.
+
+- `attempt_id` is the ID the attempt will have (file 00 section 6), and `mode` is the
+  trace's (2.1). `characters` is the list of character IDs the answer holds, in the order
+  they are asked for. The pad counts on them, and in `guided` and `trace` modes it checks
+  each stroke against them.
+- `rect` is `{ x, y, w, h }`, the stage's place in the window: in the window's own points,
+  from the top left of its content. `pad_enter` returns `{ kind, width_mm, height_mm }`,
+  as the trace's `device` has them.
+- `prompt` is `{ shown_at, prompt_ms }`. `shown_at` is a time on the core's clock, in
+  milliseconds. `prompt_ms` is the figure the holder will write in the attempt.
+- `pad_finish` and `pad_give_up` return `{ path, signals }`. `path` is the trace's, as
+  the attempt's `capture_path` has it, and null where nothing was written. `signals`
+  holds the seven of 4.9 under their names. After "don't know" its `first_action_ms` is
+  null, since no time of the prompt was given: nothing is timed from a "don't know".
+  `pad_abort` returns `{ path }`.
+- `pad_strokes()` returns a list of `{ char, points }`, as the trace's `strokes` have
+  them, in the order written.
+- `open`, of `pad_help`, is true or false.
+
+**Live events on the channel.** Each is `{ kind, … }`.
+
+| `kind` | Also carries | Sent when |
+|---|---|---|
+| `down`, `move`, `up` | `x`, `y` and `force` as a point of the trace has them, and `at`, the time on the core's clock in milliseconds. The trace's `t` is the same time, counted from the answer's first contact. | The pen touches, moves and lifts. |
+| `cancel` | The same | A touch ends without a lift (below). |
+| `stroke_checked` | `char`, the character's place in `characters`. `expected`, the number of the reference stroke that was due. `accepted`, true or false. `why`: null, or `direction`, `shape`, `length`, `place` or `order` for a stroke refused (4.7). `misses`, how often this stroke has now been refused. | A stroke ends in `guided` or `trace` mode. |
+| `released` | `reason`: `focus`, `sleep`, `leave` or `error` | Write mode ends. `leave` means that whoever held the pad gave it back with `pad_leave`. On any other reason file 07 pauses the lesson. |
+
+An undo, a clear and a "done" have no event: whoever made the call tells the web view
+(in a lesson, file 07's step).
 
 **The pad reads no key.** The keyboard stays with the web view (4.5), so Escape reaches
 whoever holds the pad, and it is the holder that calls `pad_leave`. In a lesson that is
@@ -187,8 +213,8 @@ ended (section 6). Both arrive as `cancel`.
 
 | Command | Returns |
 |---|---|
-| `ink_score(capture_path, expected)` | Score, correctness, detail and attempt parts for a saved trace. `expected` is the list of characters asked for. It needs nothing else: the time from the prompt to the first contact is in the trace (2.1), so an old attempt is scored again from its file alone. |
-| `ink_reference(char)` | The reference strokes prepared for drawing an outline and animating stroke order. |
+| `ink_score(capture_path, expected)` | `{ score, correct, detail, parts }` for a saved trace: the attempt's fields of those names and its attempt parts (2.2). `expected` is the list of character IDs asked for. It needs nothing else: the time from the prompt to the first contact is in the trace (2.1), so an old attempt is scored again from its file alone. |
+| `ink_reference(char)` | For a character ID, its reference strokes prepared for drawing an outline and animating stroke order: a list, in stroke order, of `{ outline, median }` as file 01's `stroke` table has them, in coordinates from 0 to 1. |
 
 Inside the `ink` crate the same work is three pure functions: `prepare(reference)`,
 `score(trace, references, params)` and `check_stroke(stroke, references, state, params)`.
@@ -797,9 +823,9 @@ trusted: the learner model takes its correctness and draws no fluency observatio
 of the prompt to its first contact: the trace's `first_action_ms` less its `prompt_ms`,
 and never less than nothing. The scorer therefore needs no clock but the trace's own.
 For a later character it runs from the moment the previous character was marked done.
-Working time runs from a character's first contact to its last lift. Both are in `detail`
-and on the character's attempt part, so each character can count as an answer of its
-own.
+Working time runs from a character's first contact to its last lift. Both are in `detail`,
+and they are the `signals` of the character's attempt part, as
+`{ thinking_ms, working_ms }`, so each character can count as an answer of its own.
 
 **Looking a character over.** The time between a character's last lift and its being
 marked done is looking it over. Up to `lookover_max_ms` of it is neither thinking nor
@@ -945,7 +971,7 @@ been tested on real traces.
 | Nothing the learner wrote matches any stroke of the character | The answer is wrong with a `count` error, a grade of 0 and no part scores. Nothing is read against lookalikes (4.8, step 2). |
 | The trace file cannot be written | Nothing is recorded for the answer, as file 02 requires. The learner is told. |
 | The reference for an expected character is missing | Return an unscored result synchronously, with its saved trace and the reason. The learner's standing stays as it was. The developer can rescore it after restoring a suitable reference (file 02). |
-| More or fewer characters are marked done than expected | Cannot happen: the pad ends the answer on the last expected "done". |
+| More or fewer characters are marked done than expected | Cannot happen: `pad_next` is refused on the last character and `pad_finish` before it (3.1). |
 | The reference strokes are themselves wrong | A correct answer fails. File 01 checks the stroke data against two other sources to keep this rare; a learner's flag on the item brings it back to review. |
 
 ## 7. Untested assumptions
