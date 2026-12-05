@@ -217,7 +217,7 @@ reports what happened. It decides nothing about what comes next.
 |---|---|
 | `lesson_offer()` | The opening offer built from `learner_propose`, the available activities, their suggestion, the resumable loop if any, and the last known trackpad proportions. Review availability includes playable extra practice. Before returning, close a loop that was left for longer than `session_gap`, or that was begun under another content or app version (4.11). |
 | `lesson_start(what, rect)` | Starts `loop`, `review`, `checks`, `spelling`, or a free check identified by `{ node, skill }`. Recheck availability before taking the pad. Resume a resumable loop. For an absent loop return the refreshed offer and the model's `waiting` or `all_met` reason. For an available run, take the pad for `rect`, prepare speech where needed and return the first step. |
-| `lesson_step()` | The step in hand, in full (3.2). It may be asked at any time and changes nothing. It is how the screen is rebuilt after the web view reloads. |
+| `lesson_step()` | The step in hand, in full (3.2), or null where no run is on the screen. It may be asked at any time and changes nothing. It is how the screen is rebuilt after the web view reloads. |
 | `lesson_shown(step, times)` | Reports when the prompt appeared and each clip started and ended. For a spelling step, a report with `spelling_visible_at` acknowledges that all of the spelling was drawn. For the current step only, this calls the idempotent `learner_mark_spelled`. |
 | `lesson_pick(step, place)` | A choice made without the trackpad: a click with a mouse, or a digit key (4.3). A choice made by touch needs no command: the core reads the touches itself. Returns the next step. |
 | `lesson_key(step, action)` | One of the action keys of 4.2. Returns the next step where the key ended one. |
@@ -226,19 +226,19 @@ reports what happened. It decides nothing about what comes next.
 | `lesson_leave()` | Leaves the run. Nothing is ended by it (4.11). |
 | `lesson_more(step, place?)` | The pictures for "show more" (4.18): for the picture at that place of the step in hand, or, with no place, for the step's one picture. The core knows which concept the picture is of, so nothing has to be looked up from an asset. |
 | `lesson_flag(node, asset?)` | Marks a picture, a clip or an earlier form as seeming wrong, or, with no asset, a character's strokes. Passed to `learner_flag`. |
-| `lesson_example(example)` | One of the examples, to be played on the stage, as a step of the kind `example`. |
-| `lesson_clock(now)` | The core's time, for the round trip that measures how far the web view's clock stands from it (4.22). |
+| `lesson_example(example)` | One of the examples, as a step of the kind `example`, for the key card to play again (4.18). The step in hand stays as it is. |
+| `lesson_clock()` | The core's time in milliseconds, for the round trip that measures how far the web view's clock stands from it (4.22). |
 | `lesson_summary()` | What the closing screen shows (4.17). |
 | `lesson_credits()` | What the credits page shows (4.21): file 01's `credits`, file 05's `audio_credits`, and the app's own list. The web view opens no database, so this is how the page gets them. |
 
-Two more commands serve the settings screen and the stage's layout:
-`settings_get(key)` and `settings_set(key, value)`. They read and write the
-installation's `settings.json` (file 00 section 8). Its keys are `microphone` and
-`output`, each a device's name; `trackpad`, the size of the one last used, as
-`{ width_mm, height_mm }`; `window`, as `{ x, y, w, h }`; `last_profile`, a profile ID;
-and `speech_command`, the command that starts the speech service. A key not yet set is
-null. The Rust core is its only writer. A profile's own preferences go through file
-02 instead.
+Two more commands serve the settings screen and the stage's layout: `settings_get(key)`
+and `settings_set(key, value)`. They read and write the installation's `settings.json`
+(file 00 section 8). Its keys are `microphone` and `output`, each a device's name;
+`trackpad`, the size of the one last used, as `{ width_mm, height_mm }`; `window`, as `{
+x, y, w, h }`; `last_profile`, a profile ID; and `speech_command`, the command that starts
+the speech service. A key not yet set is null. `settings_set` returns nothing, and refuses
+a key that is not one of these. The Rust core is its only writer. A profile's own
+preferences go through file 02 instead.
 
 **Shapes.** A field that does not apply is null. A place is one of the ring's eight, or
 `centre` (4.1). In the rows the places are `T1` to `T6` along the top and `B1` to `B6`
@@ -251,12 +251,18 @@ along the bottom, each from the left.
   step could be started. The reason is file 02's: `all_met` or `waiting` for a loop,
   `not_ready` or `no_host` for a node. It is `unplayable` where nothing of the run can
   be played, and null where a loop was closed during a pause.
-- `times`, of `lesson_shown`, is `{ shown_at, clips, spelling_visible_at }`, in the web
-  view's own time (4.22). `clips` has `{ asset, started_at, ended_at }` for each clip
-  played so far, with `ended_at` null while it plays, so a step is reported again as its
-  clips end.
+- `times`, of `lesson_shown`, is `{ offset, shown_at, clips, spelling_visible_at }`, in
+  the web view's own time. `offset` is the number of milliseconds to add to reach the
+  core's time, as last measured (4.22), and the core converts every time the web view
+  reports with it. `clips` has `{ asset, started_at, ended_at }` for each clip played so
+  far, with `ended_at` null while it plays, so a step is reported again as its clips end.
 - `lesson_pick`, `lesson_key` and `lesson_typed` return `{ step }`: the step now in hand,
-  which is the same one where the report ended nothing.
+  which is the same one where the report ended nothing. Where the report ended the run
+  and no closing screen follows (4.13), they return `{ offer, ended }` instead. `offer` is
+  the opening screen's, as `lesson_offer` returns it. `ended` is null, except after a run
+  begun on one node, where it is `{ node, correct }`, with `correct` null for an answer
+  that came back unscored: the web view goes back to the map, which then knows whether
+  to ask file 02 for the route.
 - `action`, of `lesson_key`, names an action of 4.2: `go_on`, `again`, `remove`, `clear`,
   `divide`, `dont_know`, `more`, `hear_self`, `mark`, `card` or `escape`. The web view
   turns a key into its action, by position or, in a typing context, by the character it
@@ -267,13 +273,18 @@ along the bottom, each from the left.
 - `lesson_more` returns `{ same, kind, others }`: lists of pictures as
   `{ concept, asset }`, with at most one in `kind` (4.18).
 - `example`, of `lesson_example`, is `ring`, `shapes`, `tiles`, `pad`, `build`, `speak`,
-  `gap` or `typing`, in the order of the table of 4.12.
+  `gap` or `typing`, in the order of the table of 4.12. It returns `{ step }`. That step
+  is not put in hand, and nothing is reported for it. An example that a run plays before
+  a first use is an ordinary step of the run, and needs no call.
 - `lesson_summary()` returns `{ items, offer }`. Each item is
   `{ item, written, picture, ear, eye, hand }`: its written form as text, its picture as
   `{ concept, asset }`, and file 02's three family values, each null where the family
   does not apply (4.17).
 - `lesson_leave`, `lesson_flag` and `lesson_shown` return nothing. `asset`, of
   `lesson_flag`, is null for a character's strokes.
+- `lesson_credits()` returns `{ sources, media, voices, app }`: the two lists of file
+  01's `credits`, the list of file 05's `audio_credits`, and the app's own list, each
+  entry as `{ name, licence, attribution }`.
 
 **The offer**, which `lesson_offer()` returns:
 
@@ -294,9 +305,10 @@ along the bottom, each from the left.
 Events: `lesson:step`, when the step in hand changes without the web view having asked,
 as when a touch chooses or the microphone closes and the verdict arrives; `lesson:busy`,
 when scoring has passed `busy_after_ms` (file 06), or when a step is waiting for its
-pictures and clips. `lesson:step` carries `{ step }`, the new step in full.
-`lesson:busy` carries `{ step, why }`, with the ID of the step in hand and `scoring` or
-`loading`, and holds until the next `lesson:step`.
+pictures and clips. `lesson:step` carries what a report returns (above): the new step in
+full, or the offer where the run has ended. `lesson:busy` carries `{ step, why }`, with
+the ID of the step in hand and `scoring` or `loading`, and holds until the next step
+arrives, as that event or as a command's return.
 
 **Every report names the step it belongs to.** One that names a step no longer in hand is
 ignored. A late key, click or clip can then never land on the step after the one it was
@@ -330,6 +342,11 @@ A step is the one thing the web view is ever told to show. `lesson_step` returns
 
 What `show` holds for each kind is settled with that kind's screen, and is on the README's
 list for the build.
+
+A step keeps its ID while its answer is being made. A diagram chosen, a slot divided, a
+tile placed or taken back, a stroke undone: each changes the step's `layout`, `show` or
+`ink`, and the changed step arrives under the same ID. In `{ step }` the name means the
+whole step. As an argument, and in `lesson:busy`, it means the step's ID.
 
 | Kind | What it is | Waits for |
 |---|---|---|
@@ -1748,9 +1765,10 @@ the node where it cannot be asked alone. The attempt's context is `free`. A node
 been taught gets three tries and its `confirm`. One that has not is asked as a cold check
 is: one try, and nothing shown after "don't know". A node about which nothing can be
 played is not started, and the map is told why. After the answer the run ends and the
-learner is back on the map. After a failure the map can show the route to the node, from
-file 02's `learner_route`. How it is shown is file 08's to settle, and is in the README's
-list for it.
+learner is back on the map. The run's last report says whether the answer was right (3.1),
+and after a failure the map can show the route to the node, from file 02's
+`learner_route`. How it is shown is file 08's to settle, and is in the README's list for
+it.
 
 **A spelling lesson** exists only while the pinyin tool is on (file 04). It is its own
 kind of run.
@@ -2326,9 +2344,10 @@ opens no database (file 00), so the core hands the page what it shows.
 - **The web view's times are converted to it.** When a prompt reached the screen, when a
   clip started and ended (file 05 section 4.11) and when a key went down are reported by
   the web view in its own time. The difference between the two clocks is measured as each
-  step is shown, by a round trip: the web view sends its time, the core answers with its
-  own, and the web view notes when the answer arrives. The middle of the trip is taken,
-  so that the delay of delivery cancels.
+  step is shown, by a round trip: the web view notes its time, asks the core for its own
+  with `lesson_clock`, and notes when the answer arrives. The middle of the trip is
+  taken, so that the delay of delivery cancels, and the web view reports the difference
+  with the step's times (3.1).
 - **How fine.** The web view's clock is cut to whole milliseconds and its frames come
   sixty to the second, so the moment a prompt appeared is known to about 17 ms. A key's
   time is the system's own time for the press, not the time the page heard of it.
