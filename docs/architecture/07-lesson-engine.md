@@ -1711,9 +1711,9 @@ first submitted answer, or excluded for the run when none of its contexts can be
 |---|---|
 | `due`, `unasked`, `unproved` | The skill's exercise, with the context `review`. `unproved` is a skill answered right so far, and not yet often enough to rule out luck: it is asked again after a gap, without waiting for its memory to fade (file 02). A written skill is owed only where its stroke order is on record (file 02), and the check of 4.5 holds for whatever is returned. |
 | `mixup` | `pair`, then one question by the skill's own exercise about one of the two. For a skill answered by choosing, that is a choice between the two. Through a character that contains them, where file 02 says so. It is coaching, as a follow-up is: the answer has just been shown, so the question is stored with the context `diagnosis` and earns no proof. Its prompt names the partner as `against` (2.1), which is how file 02 knows the pair was drilled and need not be offered again until it is confused again. |
-| `speed` | The skill's exercise once more. Nothing on the screen says that speed is the point. There are no timers. |
+| `speed` | The skill's exercise once more, with the context `review`. Nothing on the screen says that speed is the point. There are no timers. |
 | `ahead` | A cold check, with the context `cold` |
-| `edge` | An opening check, as in 4.12. The next offer is fetched after its answer, since the next rung depends on it. |
+| `edge` | An opening check, as in 4.12, with the context `cold`. The next offer is fetched after its answer, since the next rung depends on it. |
 
 - A sound's `listen` is asked by `tone_pick`, also where it is a check ahead of a sound
   that is `inferred`: one try then, as for any cold check. A neutral-tone sound's `listen`
@@ -1745,9 +1745,9 @@ the node where it cannot be asked alone. The attempt's context is `free`. A node
 been taught gets three tries and its `confirm`. One that has not is asked as a cold check
 is: one try, and nothing shown after "don't know". A node about which nothing can be
 played is not started, and the map is told why. After the answer the run ends and the
-learner is back on the map. File 02 says that a failure there returns the route to the
-node, and names no command that does so short of setting a destination. That is file
-08's to settle, and is in the README's list for it.
+learner is back on the map. After a failure the map can show the route to the node, from
+file 02's `learner_route`. How it is shown is file 08's to settle, and is in the README's
+list for it.
 
 **A spelling lesson** exists only while the pinyin tool is on (file 04). It is its own
 kind of run.

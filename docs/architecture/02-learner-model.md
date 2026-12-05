@@ -166,7 +166,7 @@ The shape of what each takes and returns is in 3.5.
 | `learner_set_askable(skills)` | The skills with a generally available exercise. The engine excludes disabled skills and records the current set in memory across runs. A capability shared by only some questions of a skill is checked on the individual prompt. |
 | `learner_exercises_seen()` | The exercise types that appear in the attempt record, so that file 07 can tell the first use of each. |
 | `learner_confusables(node, skill, n)` | Items the learner has mixed up with this one, then the graph's lookalikes and close sounds, and then, where more are asked for, other met items of the same kind that are not firm for the skill. For use as contrasts and wrong-answer choices. Every item returned is met. |
-| `learner_set_destination(node)` | The route to it and its cost (4.14). |
+| `learner_set_destination(node)` / `learner_route(node)` | The route to it and its cost (4.14). The second sets nothing: it is how the map shows the way to a node after a failed attempt at it. |
 | `learner_clear_destination(node)` / `learner_destinations()` | Drops one destination; lists those active. |
 | `learner_restart(nodes, skills)` / `learner_cancel_restart(event)` | Starts over on part of the graph; takes a restart back. |
 | `learner_flag(node, asset)` | Records that a picture, a clip or an earlier form seemed wrong, or, with no asset, a character's strokes. It reads the asset's role, source and source reference from the content, through file 01's `asset`, and keeps them in the event (2.1). Changes nothing else. |
@@ -272,7 +272,7 @@ order:
 | Field | Shape | Meaning |
 |---|---|---|
 | `node`, `skill` | a node ID and a skill | What the offer is about. Where it is asked through a whole, the context names the whole. |
-| `purpose` | `due`, `unasked`, `unproved`, `mixup`, `speed`, `ahead` or `edge` | 4.12. |
+| `purpose` | `due`, `unasked`, `unproved`, `mixup`, `speed`, `ahead` or `edge` | 4.12. A skill that is due and also waiting for proof is offered as `due`. |
 | `owed` | boolean | True for `due`, for `unasked`, and for `unproved` once its gap has passed. False for every other offer. |
 | `partner` | node ID or null | The other node of a mix-up's pair. |
 | `contexts` | list of contexts | In the order to try (4.12). |
@@ -313,8 +313,12 @@ every context of that node and skill.
 | `learner_finish_recap(loop, recap, skipped, allow_new)` | `skipped`: a list of item IDs. `allow_new`: boolean, worked out by file 07 (its section 4.11) | Returns `{ skipped, allow_new }` as first recorded for that `recap`, whatever a later call passes. |
 | `learner_mark_spelled(words)` | a list of word IDs | |
 | `learner_set_askable(skills)` | a list of skills | Held in memory, and not recorded. |
-| `learner_set_destination(node)` | a node ID | Returns `{ route, cost }`: the unmet nodes in order and their cost, with `route` null where no ready word needs the node (4.14). |
+| `learner_set_destination(node)`, `learner_route(node)` | a node ID | Each returns `{ route, cost }`: the unmet nodes in order and their cost, with `route` null where no ready word needs the node (4.14). |
 | `learner_restart(nodes, skills)` | two lists | Returns the ID of its `restart` event, which `learner_cancel_restart` takes. |
+| `learner_record_rescore(attempt_id, result, parts)` | `result`: `{ scorer, scorer_version, score, correct, detail }`. `parts`: as for an attempt | File 02 stamps the rest of file 00's rescore row. |
+| `learner_record_calibration(row)` | a row of file 06 section 2.2 | |
+| `learner_flag(node, asset)` | `asset`: an asset ID, or null for a character's strokes | |
+| `learner_preference_set(key, value)` | both text | A key or a value that no file lists is refused. |
 
 **What the queries return.**
 
@@ -329,6 +333,10 @@ every context of that node and skill.
 | `learner_frontier(max_cost)` | A list of `{ item, cost }`. |
 | `learner_exercises_seen()` | A list of exercise type names. |
 | `learner_destinations()` | A list of node IDs. |
+| `learner_attempt(attempt_id)` | `{ attempt, parts, rescore }`: the rows as stored, with `rescore` null where there is none. |
+| `learner_unscored(capture_kind)` | A list of attempts as stored. `capture_kind` is `strokes` or `audio`. |
+| `learner_calibration(id)` | A row of file 06 section 2.2, or null. `id` may be null (3.2). |
+| `learner_preference_get(key)` | The value as text: the key's default where it was never changed. |
 
 ## 4. Internal design
 
@@ -1272,22 +1280,21 @@ declaring a level.
 The same search runs whenever the learner enters a technical domain or sets a destination in
 unfamiliar territory.
 
-**Attempt anything.** `learner_cold_check` works on any node. A pass counts like any other. A
-failure returns the route through what the node needs. A spoken check that comes back
-unscored, because the scorer could not tell or the recording could not be judged, is
-neither: it settles nothing, uses up none of the search's checks, and may be asked again
-by the learner. The program does not put the same check a second time in one run. A node that is never asked on its
-own is checked through the commonest ready character or word that contains it. Where no
-ready character or word contains it, as can happen to a character that is in the tier
-and in none of its words, there is nothing to check it through: `learner_cold_check`
-returns no question and says why, and file 08 shows the node as one that cannot be asked
-yet. File 01 gives such a character the `host` gap, so it is not ready and is never
-brought or proposed: 留 in tier 1. A node that is not ready is not checked. So is a
-neutral-tone sound while no carrier of its frames is met: it is checked through the
-commonest ready word said with it. The answer
-is recorded about that whole, and the node moves by its own part score. A grammar word is
-checked through a ready phrase of a pattern that uses it, with the word left out for the
-learner to write.
+**Attempt anything.** `learner_cold_check` works on any node. A pass counts like any
+other. After a failure `learner_route` gives the route through what the node needs. A
+spoken check that comes back unscored, because the scorer could not tell or the recording
+could not be judged, is neither: it settles nothing, uses up none of the search's checks,
+and may be asked again by the learner. The program does not put the same check a second
+time in one run. A node that is never asked on its own is checked through the commonest
+ready character or word that contains it. Where no ready character or word contains it, as
+can happen to a character that is in the tier and in none of its words, there is nothing
+to check it through: `learner_cold_check` returns no question and says why, and file 08
+shows the node as one that cannot be asked yet. File 01 gives such a character the `host`
+gap, so it is not ready and is never brought or proposed: 留 in tier 1. A node that is not
+ready is not checked. So is a neutral-tone sound while no carrier of its frames is met: it
+is checked through the commonest ready word said with it. The answer is recorded about
+that whole, and the node moves by its own part score. A grammar word is checked through a
+ready phrase of a pattern that uses it, with the word left out for the learner to write.
 
 Cold checks obey the guess rule like everything else. One recognition pass proves nothing.
 
