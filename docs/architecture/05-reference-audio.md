@@ -1103,48 +1103,6 @@ obtains it, its six speakers become further voices for sounds.
 
 ## 9. Carried forward
 
-- **File 00**: the terms clip, voice, pace and frame; `data/clips/` in the storage layout;
-  the prompt lists each clip played; media reaches the web view on the app's own URL
-  scheme.
-- **File 01**: the `voice` table and the clip fields of `asset.detail`; the `voices` and
-  `frames` calls; which clips count for a `clip` gap; the new sources and the models used
-  only for checking; `clips.tsv`. A clip's ID is made by file 01's rule for an asset ID,
-  which takes in the owner. A contrast partner is a phrase and has clips. A flagged clip
-  is found in `flags.tsv` by its clip ID, on a line that is resolved and never removed.
-- **File 02**: a one-syllable neutral-tone word may bring the carrier of its frame. A
-  question about a neutral-tone sound waits until a carrier of one of its frames is met.
-- **File 04**: a neutral-tone sound is spelled from a frame.
-- **File 06**: the pitch tracker and tone bands are shared, and are revised there on the
-  learner's own voice. It reads each clip's spans and pitch curve, and each voice's range.
-  The reference for a spoken answer is the clip the learner has just heard, at its pace.
-  This file's forced choice is its `choose` (4.6).
-  Repeating a neutral-tone sound means repeating a frame.
-  No contour passes as two tones, in either file, and an edge belongs to one band. A
-  syllable with nothing before it is judged from `judge_from_first`. A neutral syllable
-  in a clip is held to file 06's `neutral_len_right`, against the nearest full syllable
-  before it. The hold-out of 4.5 is what file 06 proves its scorer on.
-- **File 07**, now written, settles: when a clip plays; the replay key, which is Space;
-  that nothing on the screen shows the pace or that it changed; that an introduction
-  plays the usable frames in turn and every other step plays one, with the carrier drawn
-  in grey; the settings for pace, replays and
-  voices; the credits screen; the control that flags a clip; and a stable ID for each
-  moment outside a question at which a clip plays, made of what the moment belongs to (a
-  loop and an item's place in it, a question, or a word in a spelling lesson) and the
-  moment's name. In `picture_say` and `see_say` nothing is played, so no replay is
-  offered there until the answer is in.
-  - **One thing comes back from file 07.** A sound said alone has one recording here, so
-    its `sound_pick` cannot yet be evidence for a sound with a tone: the tile that holds
-    the answer would be the prompt's own recording. A second recording of each sound, by
-    the generated voice, would change that. Hands-on test 2 is to show whether that voice
-    says single syllables well enough (section 7). Until it does, 4.1 stands as it is.
-  - What a question has played, and how often it was replayed, is held in memory while
-    the run lasts. File 07 asks a question cut short by a restart afresh, under a new ID.
-- **Hands-on test 2** now decides the generated voice by the rules of 4.9, fits the tone
-  bands on the labelled recordings from both sides, and measures how often each check
-  passes a wrong reading. It also picks the pair of trackers, and gives file 06 the width
-  of the learner's scale. It keeps the hold-out out of every fit, fits `judge_from_first`
-  on the syllables recorded alone, sets `neutral_len_right` from the recorded words that
-  end in a neutral syllable, and shows whether the generated voice can give each sound a
-  second recording. Playback timing is measured in the scaffold.
-- **Tone Perfect** is released on request to its authors. A request would have to come
-  from the learner. Nothing here depends on it.
+What this file handed to files 00, 01, 02, 04, 06 and 07 is now stated in those files, and
+is not repeated here. What it hands to hands-on test 2 is in section 7, assumption by
+assumption, and in the README's list of feasibility tests.

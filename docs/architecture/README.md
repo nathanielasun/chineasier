@@ -452,7 +452,8 @@ File 08 must settle:
 - From file 07: the map in that file's colours, faces and symbols, and a night theme; an
   item's detail view, with the four-step scale and a pattern's own statement once its
   words are met; a node opened on the map attempted through the lesson engine, and how
-  the route to it is shown after a failed attempt; starting over on part of the graph;
+  the route to it is shown after a failed attempt; starting over on part of the graph
+  (file 02's `learner_restart`, which no lesson screen offers);
   where a spelling may be seen outside a spelling lesson; and where the pinyin tool is
   offered besides settings.
 - From file 02: how a region with nothing met, and so no average, is drawn; a node that
@@ -473,6 +474,8 @@ File 09 must settle:
 - The rule for showing English.
 - Cold checks on entering a field the learner may partly know, where English may stand in as
   the meaning side.
+- From file 07: how a technical term's English is shown in a lesson, and whether a term
+  built from known characters opens with a guess (file 07 section 4.8).
 - From file 04: what counts as opening a technical field, which is one of the two moments
   the program mentions the pinyin tool, and how looking a term up in English sits beside
   that tool.

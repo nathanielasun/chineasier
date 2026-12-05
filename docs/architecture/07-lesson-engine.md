@@ -1667,7 +1667,7 @@ is: one try, and nothing shown after "don't know". A node about which nothing ca
 played is not started, and the map is told why. After the answer the run ends and the
 learner is back on the map. File 02 says that a failure there returns the route to the
 node, and names no command that does so short of setting a destination. That is file
-08's to settle (section 9).
+08's to settle, and is in the README's list for it.
 
 **A spelling lesson** exists only while the pinyin tool is on (file 04). It is its own
 kind of run.
@@ -2879,111 +2879,7 @@ could not be asked is owed as unasked once it can be.
 
 ## 9. Carried forward
 
-- **File 00**:
-  - a loop is about ten minutes, not about eight questions;
-  - a spoken answer's guess chance is one in four for a syllable with a tone and one in
-    two for a neutral one, not near zero; recognition is proved on a field, with matching
-    dropped;
-  - a cold check has one try, and its answer may be held back;
-  - a word's spoken skills are proved only while its heard ones are, and a follow-up,
-    with the context `diagnosis`, is a correction;
-  - "don't know" has `correct` 0 and no score;
-  - `changes` is a choice lit and withdrawn; the prompt's fields are fixed here; the web
-    view holds no state a lesson depends on;
-  - the context `practice` also covers a guess before teaching and a speaking step made
-    without the microphone;
-  - a session continues when the program is reopened within `session_gap`;
-  - three interface principles: shown and not told, the only sounds are Mandarin, and no
-    pointer in a lesson;
-  - the guess chance of a choice of tone follows the tones met, not the shapes shown;
-    the "don't know" control reads 不知道 once its words are known, not 不.
-- **File 01**:
-  - the earlier forms of picture characters: a new source, the `origin_form` assets no
-    longer reserved, a review page, and a curation file;
-  - `sound_hint_min`, and a report of sound parts that have no word, since this file
-    says when adding such a word is worth it (4.7); a report of met-able words that share
-    a picture (4.5);
-  - `flags.tsv` also takes a character's strokes and an earlier form;
-  - a phrase keeps its punctuation;
-  - `credits`, for the credits page, and a report of pieces that share a hint (4.5).
-- **File 02**:
-  - new commands: `learner_loop`, `learner_set_askable`,
-    `learner_mark_recap`, `learner_exercises_seen`, and the tool `learner loops`; the
-    `recap` event;
-  - a word's spoken skills are proved only while its heard ones are; a follow-up is a
-    correction and earns no proof;
-  - the loop's row keeps everything `learner_request_loop` returned, phrases included;
-    `learner_end_loop` takes the items left out; `learner_mark_introduced` may name a
-    node again; an event's `data` names its loop;
-  - `learner_record_attempt` stamps the session and the content version, and returns the
-    confidence of the node and skill asked; `learner_confidence` says whether a skill is
-    proved; `learner_confusables` goes on to other met items that are not firm;
-    `learner_review_next` names its purposes and returns a mix-up's partner and the
-    phrase or whole a question goes through;
-  - a word or pattern taught in a loop that was cut short is carried by the next loop,
-    once; a skill never asked is owed in review, a written one only once its stroke order
-    is on record; the opening checks are fetched through the review stream;
-  - no follow-up and no mix-up from a cold check;
-  - recognition is proved by three right answers on a field of eight;
-  - a skill that needs the microphone is left out of a family's value while `speech.use`
-    is off;
-  - `learner_flag` also takes a character's strokes; `spell` has a row in the table of
-    how skills are timed, and a chosen answer's thinking time runs to the lift;
-  - a row written by a loop that is still open stays in that loop's session; the checks
-    of one word are offered together, whatever a failure does to a search; the question
-    after a mix-up is shown is a `diagnosis`, and a pair once drilled leaves review until
-    it is confused again;
-  - a skill waiting for proof is asked again in review, as `unproved`, and is not
-    counted as unsettled; `sound_pick`
-    gives no fluency observation.
-- **File 03**:
-  - in a lesson the pad is held for the whole run; `pad_abort` for leaving an answer;
-    `pad_strokes` for drawing an answer again after a reload; `pad_help` for any card,
-    with touches drawing nothing while one is open;
-  - the pad reads no key, so Escape is the lesson engine's; touches are delivered inside
-    the core to whoever holds the pad, with a cancelled touch told apart from a lift;
-    the device is settled by the first touch of a run;
-  - a finished character of a word waits in the right wing;
-  - a correction ends with the whole character in outline;
-  - an assumption and a measurement about slips, in hands-on test 5.
-- **File 04**: the palette stands on the ring and the arrangements in two rows with the
-  prompt between them; dividing a slot is `D` or `K`, and the remove key takes a division
-  back; the word being built stands at the centre; Escape clears what was typed before it
-  pauses; the preference `pinyin.use`; the lesson on written tones states no rule;
-  `spell_askable`; the core reads a builder's touches itself, and building has no digit
-  keys; one palette for every try of a question.
-- **File 05**: `audio_model` returns frames where `audio_prompt` would, and can be asked
-  for a clip other than a named one; `audio_replay` says what it returns for frames;
-  fetching ahead is by step. Everything else it handed to this file is settled above. One
-  thing is handed back: a sound said alone has one recording, so `sound_pick` cannot yet
-  be evidence for a sound with a tone. A second recording of each sound, by the generated
-  voice, would change that. Whether that voice says single syllables well enough is for
-  hands-on test 2 to show.
-- **File 06**: everything it handed to this file is settled above, and nothing in it
-  changes but the note that it is.
-- **File 08**:
-  - the colours, faces, symbols and confidence scale of 4.20, and the night theme;
-  - the map opens with `M` from the opening screen, and a node opened there is attempted
-    through `lesson_start` with the context `free`;
-  - how the route to a node is shown after a failed attempt at it: file 02 says a
-    failure returns the route, and no command does so short of setting a destination;
-  - an item's detail view, with file 00's four-step scale, and a pattern's own statement
-    once its words are met;
-  - starting over on part of the graph (`learner_restart`), which no screen of this file
-    offers;
-  - where a spelling may be seen outside a spelling lesson, and where the pinyin tool is
-    offered besides settings.
-- **File 09**: how a technical term's English is shown in a lesson; whether a term built
-  from known characters opens with a guess, for which 4.8 was made.
-- **Hands-on test 1** also holds the trackpad through a whole loop, measures how fast and
-  how surely a place on the ring is found unseen, and logs whether touches at the corners
-  and edges arrive as resting.
-- **Hands-on test 5** also measures slips: the share of careful writings of known
-  characters that are refused.
-- **The overview**: the `lesson` crate in the layout, the decisions of this module, what
-  build step 3 builds ahead, and this module's line in the verification list.
-- **The outside check of files 01 to 07**
-  ([01-07-consistency-check.md](01-07-consistency-check.md)) was written against this
-  file's first draft, and again against its rework. What it says of the lesson engine is
-  answered above. What it says of files 00 to 06 on their own account is taken up in
-  those files.
+What this file handed to files 00 to 06 is now stated in those files, and is not repeated
+here. What it hands to files 08 and 09 is in the README's lists "File 08 must settle" and
+"File 09 must settle", in the entries that begin "From file 07". What it hands to
+hands-on tests 1 and 5 is in section 7 and in the README's list of feasibility tests.
