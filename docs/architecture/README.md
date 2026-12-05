@@ -352,10 +352,10 @@ Designed in full in [07-lesson-engine.md](07-lesson-engine.md). In outline:
   and after that written only from memory.
 - **Every exercise type tests one named skill**, with a declared pass mark and guess
   chance. What a standing then claims is no more than its questions could show: a spoken
-  skill is the word's tones, and a pattern's skills are that its phrases are told apart. A handwritten word also gives a direct result for each of its characters.
-  Recognition is proved by three right answers on a field of eight pictures. A spoken
-  answer shows its tones, not its word: it is declared at one chance in four a syllable,
-  and a word's spoken skills are proved only while its heard ones are.
+  skill is the word's tones, and a pattern's skills are that its phrases are told apart. A
+  handwritten word also gives a direct result for each of its characters. Recognition is
+  proved by three right answers on a field of eight pictures. A spoken answer shows its
+  tones, not its word, so a word's spoken skills are proved only while its heard ones are.
 - **Nothing in an introduction is a question**, and every question ends on the right
   answer, shown and heard. The verdict is two squares on the confidence scale, before and
   after, and nothing is marked in red. A question that cannot be played, for want of a

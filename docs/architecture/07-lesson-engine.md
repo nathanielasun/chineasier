@@ -548,27 +548,22 @@ The spelling steps that file 04 calls practice are stored the same way.
 - **Handwriting has one pass mark**, file 03's `legible_pass`. No exercise sets another.
 - **A spoken answer shows its tones, not its word.** File 06 judges tone alone until its
   sound scorer is proven and switched on. A learner who has forgotten a word and says
-  another with the same tones is judged right. One syllable said in a random tone is right
-  about one time in four for one accepted tone. A neutral syllable uses one half for
-  the length judgement. Project the primary reading and each accepted alternate onto
-  the judged positions and keep each distinct tone vector once. Multiply its judged
-  syllable factors, sum those products and cap the result at 1. For full-tone vectors
-  this counts the allowed joint outcomes. If a position can be neutral in one saying
-  and full in another, the sum is a conservative bound. Two allowed vectors
-  `(2, 2)` and `(3, 3)` contribute `2/16`. A word of one syllable with one accepted
-  full tone needs four right answers before its `speak` is proved, a word of two full tones needs two,
-  妈妈 with its neutral second syllable needs three, and 吗 read aloud inside a phrase
-  needs seven. File 00 had said that speaking, like writing, has a guess chance near zero
-  (section 9). The figures do not change when the sound scorer comes on: that scorer
-  catches a near-miss of the right syllable, not a different word.
-- **A spoken skill of a word leans on a heard one.** Four answers in the right tone do
-  not show that the right word was said. So file 02 counts `speak` on a word as proved
-  only while `listen` on it is proved, and `read_aloud` only while `read` is. A grammar
-  word, which has neither, and a sound, which is repeated and not recalled, are proved by
-  the guess rule alone. A learner
-  who says some other syllable in the right tone, however often, is then not credited
-  with the word unless they have also shown that they know it. What `speak` claims in the
-  end is this: the learner knows which word it is, and produces its tones.
+  another with the same tones is judged right. So the chance a spoken answer declares
+  is worked out from the tones it is judged on:
+  - one quarter for each judged syllable with a full tone, and one half for each judged
+    neutral syllable, which is judged only as short or long;
+  - where several readings are accepted, project the primary reading and each accepted
+    alternate onto the judged positions and keep each distinct tone vector once.
+    Multiply each vector's factors, add the products and cap the sum at 1. Two allowed
+    vectors `(2, 2)` and `(3, 3)` come to `2/16`. Where a position can be neutral in
+    one saying and full in another, the sum is a conservative bound.
+
+  The table below says what that comes to. The figures do not change when the sound
+  scorer comes on: that scorer catches a near-miss of the right syllable, not a
+  different word.
+- **A word's spoken skills lean on its heard ones** (file 00 section 5.4): `speak` is
+  proved only while `listen` is, and `read_aloud` only while `read` is. So what `speak`
+  claims in the end is that the learner knows which word it is and produces its tones.
 - **A one-syllable word in the neutral tone is not asked by `picture_say`**, and by
   `see_say` only inside a phrase (file 06). It cannot be said alone.
 - **`sound_pick` is evidence only when the answer is another recording than the one just
@@ -611,10 +606,10 @@ together must fall under one in a hundred:
 
 A character built from a short palette, as in the first loops, may need a second right
 answer: file 04 declares the chance from the tiles really shown. So may one written
-against its diagram's usual order. A loop does not always
-ask as many times as this table calls for (4.9). The run of right answers is kept by file 02
-across loops and sessions, so a skill not proved when its loop ends goes on toward proof
-whenever it is next asked, in review.
+against its diagram's usual order. A loop does not always ask as many times as this table
+calls for (4.9). The run of right answers is kept by file 02 across loops and sessions, so
+a skill not proved when its loop ends goes on toward proof whenever it is next asked, in
+review.
 
 **Signals.** Which of the signals of file 00 section 5.6 each kind of answer produces:
 
@@ -1141,11 +1136,11 @@ chose the loop against it.
 - **Whether a skill is proved is file 02's to say.** `learner_confidence` reports it, and
   the lesson engine never works the guess rule out for itself.
 - **In the first loops nothing is proved by choosing.** A field of three pictures needs
-  five right answers and the loop asks three. A spoken skill needs from two to
-  seven right answers and the loop asks one. Such skills end the loop **waiting for proof**. Review asks
-  each of them again after a gap, with the purpose `unproved` (4.13), and does not wait
-  for its memory to fade first. File 02 does not count a skill that is only waiting for
-  proof as unsettled. A phrase that needs such a word waits until it is proved (file
+  five right answers and the loop asks three. A spoken skill needs from two to seven right
+  answers and the loop asks one. Such skills end the loop **waiting for proof**. Review
+  asks each of them again after a gap, with the purpose `unproved` (4.13), and does not
+  wait for its memory to fade first. File 02 does not count a skill that is only waiting
+  for proof as unsettled. A phrase that needs such a word waits until it is proved (file
   02).
 - **A written question is asked only when every character in it has had its stroke order
   introduced** (file 00 section 5.7). In a loop that teaches the word's writing that is

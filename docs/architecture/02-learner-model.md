@@ -350,21 +350,18 @@ Three standings, all per node and skill. None of them counts days.
 `guess_chance`. A wrong first try resets it to 1.
 
 - **Proved**: `guess_left` is under `known_guess_limit`, with the additional requirements
-  below where they apply. File 00 section 5.4 gives each kind of answer its chance, and
-  file 07 section 4.4 tables how many right answers that comes to: one for handwriting,
-  three on a field of eight pictures, four for one syllable said with its tone.
-- **A word's spoken skills lean on its heard ones.** A spoken answer in the right tone
-  does not show which word was said. So `speak` on a word counts as proved only while
-  `listen` on it is proved, and `read_aloud` only while `read` is. A grammar word, which
-  has neither, and a sound, which is repeated and not recalled, are proved by the guess
-  rule alone. Without this, a learner who said some other syllable in the right tone four
-  times over would be credited with the word.
+  below where they apply. File 07 section 4.4 declares each kind of answer's chance and
+  tables how many right answers that comes to: one for handwriting, three on a field of
+  eight pictures, four for one syllable said with its tone.
+- **A word's spoken skills lean on its heard ones** (file 00 section 5.4). `speak` on a
+  word counts as proved only while `listen` on it is proved, and `read_aloud` only while
+  `read` is. A grammar word, which has neither, and a sound are proved by the guess rule
+  alone.
 - **Answers that cannot differ are one observation.** Where a cold check of one node and
   skill is asked again with nothing confirmed in between, a learner who chose by luck
   chooses the same again. Only the first right answer of such a run multiplies
-  `guess_left`. Three checks on one field of eight pictures had been counted as one
-  chance in 512, and a guesser passes them one time in eight. File 07 therefore asks a
-  side's check once (4.11).
+  `guess_left`: three checks on one field of eight pictures are one chance in eight, and
+  not one in 512. File 07 asks a side's check once (4.11).
 - **A pattern is proved through two phrases.** For each skill keep the distinct IDs of
   its own phrases in the current run of correct first tries, using the phrase recorded
   for each answer. Clear the set with the guess product on a wrong first try or restart
