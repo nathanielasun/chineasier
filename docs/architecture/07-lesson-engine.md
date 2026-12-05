@@ -1477,9 +1477,9 @@ character or sound it brought.
   recorded recap decision.
 - **A new recap, with a new mark, begins** when a loop that carries items starts, and
   when a loop is resumed after more than `recap_after` with no recap unfinished.
-- **Whether the loop takes on anything new is decided by its latest recap alone** (step 4
-  below). A loop that took on nothing new after one break, and whose learner then
-  answers a later recap well, goes on to its remaining items.
+- **A recap that withholds new items does so for the rest of the loop** (step 4 below).
+  The items it leaves out go back to the queue at once, so a later recap of the same
+  loop has nothing new to decide.
 
 So a loop whose recap was cut off, by leaving or by the program being closed, takes it
 up where it stopped, and does not go on to introduce what the recap would have left
@@ -1522,7 +1522,7 @@ becomes a second teaching of the same items and nothing else.
 | One carried item, and it is missed | One of one. The loop is that item taught again, takes two or three minutes, and the next offer follows. |
 | A carried item whose only unasked skills are spoken, with the microphone off | It is not carried: nothing can be asked of it now (`learner_set_askable`). Its spoken skills wait in review until speaking is on. |
 | The learner goes to review instead of starting a loop | The loop is closed first if it is past `session_gap`. Its unasked skills are then owed in review (4.13). Whatever review asks is not asked again by the loop that carries the items. |
-| The carrying loop is left unfinished too | The items are carried again by the loop after it. An item stops being carried once a loop that carried it has run to its end (file 02). |
+| The carrying loop is left unfinished too | Within `session_gap` it resumes like any loop. Once it is closed the items are not carried again: an item is carried once, and its skills still unasked are owed in review (file 02). |
 
 Nothing here is a lock. Any recap question can be answered "don't know", and the learner
 can leave again.
@@ -2666,14 +2666,14 @@ could not be asked is owed as unasked once it can be.
    - A loop closed as unfinished has a `loop_ended` event with `completed` false and the
      items left out.
    - A carried item stands first in the next loop, and is not carried again once that
-     loop has run to its end.
+     loop has ended, finished or left.
    - The app is killed in the middle of a recap and opened again at once: the recap goes
      on with the items not yet asked, and an item the recap would leave out is not
      introduced. Each recap has one `recap` event in the record: a recap taken up again
      ten minutes later writes no second one.
    - A loop that took on nothing new after one recap is left again for ten minutes, and
-     every question of the next recap is answered right: it goes on to introduce its
-     remaining items.
+     every question of the next recap is answered right: it still introduces nothing
+     new, and the items it left out are candidates for the next loop.
     - A run left while a spoken answer is still being scored stores that answer unscored,
       and the reply that arrives afterwards changes nothing.
     - Lose assessment for an unasked item during an open recap. Complete the recap

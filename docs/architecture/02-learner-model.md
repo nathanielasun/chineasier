@@ -842,8 +842,8 @@ met and still have something to teach:
   in writing (4.11), has been neither taught nor proved. A word known by ear whose
   characters happen to have been taught with other words has still never been read; or
 - the word or pattern was taught in a loop that was left unfinished, a skill of it, or
-  of a node it brought, is unasked (4.12), and no loop since has run to its end with the
-  item among those it carried. Such an item is **carried**.
+  of a node it brought, is unasked (4.12), and no loop since has carried it. Such an
+  item is **carried**.
 
 **A grammar word with no phrase to be used in is held back.** Where file 01's
 `phrases_for` returns no ready phrase for it, because none of its patterns is ready and
@@ -879,14 +879,13 @@ loop holds no more than five items in all, so where more than five are carried t
 wait for the loop after. File 07 asks each of them before it introduces anything, and
 presents again what was missed.
 
-- **An item is carried once.** When a loop that carried it runs to its end, the item is
-  carried no longer, whatever that loop did or did not ask of it. If that loop is left
-  unfinished too, the loop after it carries the item.
-- This is how the teaching of an item is not left half done by a loop that was cut
-  short, even for a learner who never reviews.
-- **It is not a promise about every skill.** A skill that a finished loop could not ask,
-  because the microphone was off or no field of pictures could yet be made, is owed in
-  review (4.12) and nowhere else. A learner who never reviews keeps it unasked.
+- **An item is carried once**, by the first loop that holds it. When that loop ends,
+  finished or left, the item is carried no longer, whatever the loop did or did not ask
+  of it.
+- This gives teaching that was cut short one more loop to be finished in. **It is not a
+  promise about every skill.** A skill the carrying loop did not ask, because that loop
+  was left too, the microphone was off, or no field of pictures could yet be made, is
+  owed in review (4.12) and nowhere else. A learner who never reviews keeps it unasked.
 
 A candidate must also fit the allowance.
 
@@ -1779,8 +1778,8 @@ Exact function names in these crates are confirmed when the project is scaffolde
     - A loop of three words is left after two are introduced and closed as unfinished.
       The third word is a candidate again. The first two, each with a skill unasked,
       stand first in the next loop as carried items and count toward its five. When
-      that loop runs to its end they are carried no longer, whatever it asked of them.
-      If it is left unfinished too, the loop after it carries them.
+      that loop ends, finished or left, they are carried no longer, whatever it asked
+      of them, and their skills still unasked are owed in review.
     - With seven items carried, a loop holds five of them and the loop after it two.
     - `learner_loop` returns everything `learner_request_loop` returned when the loop
       began: the teach and check marks, the `keep` nodes, a phrase loop's phrases and
