@@ -1246,12 +1246,14 @@ at once (4.13), or the contrast in this stream. File 07 names the partner in suc
 question's prompt, as `against`, and that is how a drill is known from the record. It
 does so after a `pair` step, and also where file 04 has shown a piece beside the piece
 expected, or two sounds heard and spelled together, before a character is built or a
-sound spelled again. A contrast put through a character that contains the piece names
-the piece as well, as `for`. Each
-confusion therefore earns the pair two contrasts, one at once and one later, at least
-`prove_gap` first tries after the first. Then the pair leaves the stream until the two
-are confused again. Before this rule a pair once recorded would have been offered for
-ever, since a drill is coaching and changes no state.
+sound spelled again. A question put through a character that contains the piece,
+whether the contrast in this stream or the `build` asked again at once, also names the
+piece expected, as `for`: the question's own node is then the whole character. The pair
+that was drilled is `for` and `against`, or the question's node and `against` where
+`for` is not set. Each confusion therefore earns the pair two contrasts, one at once and
+one later, at least `prove_gap` first tries after the first. Then the pair leaves the
+stream until the two are confused again. A drill is coaching and changes no state, so
+without this rule a pair once recorded would be offered for ever.
 
 **The edge search in the stream.** While a search of 4.11 has a check left, its next check
 is offered in section 4, ahead of the other cold checks. On a new profile, where nothing

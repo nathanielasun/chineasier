@@ -133,8 +133,8 @@ example the learner hears 女 and chooses its picture.
 | `reference` | For a spoken answer, the clip it is to be compared with, written as an entry of `clips` is: its asset, its voice and its pace. It is the clip last heard before the take that was kept, or, where the question played none, the clip of 4.15. The voice and the pace are written out because a later build may no longer hold the clip, and a rescore then needs them to choose the clip that stands in (file 06). Null for any other answer. |
 | `expected` | The saved speech specification from file 06 section 3.2, including utterance kind, accepted readings, judged positions and reference. Its judged positions come from `phrase_target` where applicable. This is core-only scoring data. Null for other exercises. |
 | `field` | The fixed layout, its places, the correct place as `answer`, and the expected learner node as `target`. Each place records its displayed item by picture and concept, phrase ID, sound clip or pitch shape. It also records `node` for mix-up attribution when an identifiable learner node applies. For a picture this is the named word of that first meaning or the character or part represented. For a strip it is the strip's pattern, if any. For a pitch shape it is the built sound with the asked syllable and chosen tone, if any. A cold distractor or other unattributed place has a null node. A field stays fixed for every try and is null for written, built, typed or spoken answers. A built response holds its own palette (file 04). |
-| `for` | For a check, or the drill of a mix-up, put through a whole that contains the node (file 02), the node it was made for. The attempt's `node_id` is then that whole. The lesson engine reads it back when it works out where a loop stands, to tell which planned check an attempt answered. Otherwise null. |
-| `against` | For a question asked straight after two things were set side by side, the node the answer was set beside. That is a question after a `pair` step, in a follow-up or in the drill of a mix-up in review, and also the `build` or `spell` that follows file 04's showing of one piece beside another, or of two sounds heard and spelled together (4.6, 4.13). File 02 reads it to know that the pair has been drilled. Otherwise null. |
+| `for` | For a check, a follow-up or the drill of a mix-up that is put through a whole containing the node (file 02), the node it was made for. In a `build` asked again after a wrong piece, that is the piece expected. The attempt's `node_id` is then that whole. The lesson engine reads it back when it works out where a loop stands, to tell which planned check an attempt answered. Otherwise null. |
+| `against` | For a question asked straight after two things were set side by side, the node the answer was set beside. That is a question after a `pair` step, in a follow-up or in the drill of a mix-up in review, and also the `build` or `spell` that follows file 04's showing of one piece beside another, or of two sounds heard and spelled together (4.6, 4.13). In a `build` asked again after a wrong piece, that is the piece given. File 02 reads it, with `for` or else the attempt's own node, to know which pair has been drilled. Otherwise null. |
 | `recap` | For a recap question, the recap event ID and the loop item it counts for. The item ID can differ from the node being tested. Null otherwise. |
 | `closing` | True for a loop's closing question (4.9), false for every other. The lesson engine reads it back when it works out where a loop stands, so that a closing question already answered is never asked twice. |
 
@@ -897,7 +897,8 @@ shown and heard in turn: its picture, its written form where that is met, and it
 | Two sounds heard and spelled side by side | What file 04 shows, then `spell` |
 
 A `build` or a `spell` asked after file 04 has shown two things side by side names its
-partner as `against`, as a question after a `pair` does.
+partner as `against`, as a question after a `pair` does. The `build` also names the
+piece expected, as `for`, since its own node is the whole character.
 
 A weak neutral-tone syllable whose sound has no carrier the learner has met gets no
 follow-up. The word has just been heard again in its `confirm`, and there is nothing
@@ -2589,7 +2590,8 @@ could not be asked is owed as unasked once it can be.
      beside, as `against`. So does a `build` asked again after file 04 has shown the
      piece given beside the piece expected, and a `spell` asked after two sounds were
      heard and spelled together. The drill of a mix-up put through a character names
-     the piece it was made for, as `for`.
+     the piece it was made for, as `for`, and so does that `build`. After 亻 is given for
+     人 in a character and the `build` is asked again, the pair counts one drill.
 6. **Introductions** (step 3; tracing at step 4).
    - In `meet` no character is on the stage. In `form` there is no picture and no sound.
      No step moves on without "go on". No attempt made inside an introduction has a
