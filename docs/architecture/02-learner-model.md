@@ -130,7 +130,7 @@ Rebuilt from the lasting record by replay (section 4.15). Safe to delete.
 | `baseline` | `skill`, `device` | The learner's fluent thinking time and fluent working rate, and how many answers they rest on. For `write` and `assemble`, one per kind of input device, which is the attempt's `device` signal (file 00 section 5.6). |
 | `allowance` | `kind` | Current allowance for shapes, sounds and meanings, and the smoothed recall behind each. |
 | `edge` | `family`, `scope` | Where the edge search stands: furthest pass, nearest failure, checks used (4.11). |
-| `prior` | `family`, `scope` | Running estimate of how likely an unmet item is to be known already. |
+| `prior` | `family`, `scope` | Running estimate of how likely an unmet word above the edge is to be known already (4.11). |
 | `eligible` | `node_id` | The loop count at which a word or pattern first became a candidate, for the ageing rule. |
 | `preference` | `key` | Current value of each setting the learner has changed. |
 | `replay` | | Rules version, content version, parameter sets in force, the last `seq` applied, and whether the last rebuild completed. |
@@ -1110,13 +1110,27 @@ A grammar word is never on a ladder and never marked `check`. No cold check can 
 outside a phrase (file 00 section 4). It is taught, and without the microphone its first
 check comes inside a phrase.
 
-**During study.** For each family and scope the model keeps a running estimate of how likely
-an unmet item above the edge is to be known already. A cold check passed moves it up and
-one failed moves it down (`prior_smoothing`). An item the learner breezes through, with
-every first try in its introducing loop correct and none graded `hard`, counts as
-`breeze_weight` of a pass. While the estimate is under `prior_skip`, new items are taught
-directly; above it, they are marked `check` as well. A learner who absorbs material quickly
-is thereby moved along faster without anyone declaring a level.
+**During study.** For each family and scope the model keeps a running estimate of how
+likely an unmet word above the edge is to be known already.
+
+- **It starts at zero**, since nothing is assumed.
+- **What moves it.** A cold check of a word above that family's edge, whether the lesson
+  put it or the learner opened the word, counts 1 when it is passed and 0 when it is
+  failed. An item the learner breezes through, with every first try in its introducing
+  loop correct and none graded `hard`, counts as `breeze_weight` of a pass, for each
+  family whose side that loop taught. Each moves the estimate `prior_smoothing` of the
+  way to what it counts: the estimate becomes
+  `estimate + prior_smoothing × (count − estimate)`.
+- **What does not.** The checks of the search, and of words at or below the edge, say
+  what lies under the edge and not above it. An answer that comes back unscored moves
+  nothing.
+- **What it changes.** While the estimate is at or under `prior_skip`, new items are
+  taught directly. Above it, the side the family covers is marked `check`, as it is for
+  a word under the edge. From zero, one item breezed through brings the estimate to 0.1,
+  which changes nothing, and a second brings it to 0.18.
+
+A learner who absorbs material quickly is thereby moved along faster without anyone
+declaring a level.
 
 The same search runs whenever the learner enters a technical domain or sets a destination in
 unfamiliar territory.
