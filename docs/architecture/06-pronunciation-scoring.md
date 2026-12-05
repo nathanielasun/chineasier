@@ -377,6 +377,9 @@ path.
   "sounds": false, "pairs": [], "params_version": 3 }
 ```
 
+The reply below shows the verdict fields. A full `score` reply also carries the whole-answer
+and per-syllable measurements in section 2.3, apart from the fields added by the core.
+
 ```json
 { "id": "r41", "ok": true, "scorer": "speech.say", "scorer_version": "0.3",
   "verdict": "wrong", "score": 0.15,
@@ -403,8 +406,12 @@ path.
   `[start, end]` for each syllable, in milliseconds from the start of the clip.
 - `attempt` names the attempt the recording belongs to, and the reply repeats `id`. The
   core writes a result only for an attempt that is still waiting for one (4.11).
-- `asked` names syllables by their place in `syllables`, counted from 0. The syllables of
-  the reply are in the same order, and so are the attempt's parts.
+- `asked` names zero-based positions in the utterance. The reply has one syllable entry
+  per utterance position, in order, with `asked` true at the requested positions. The
+  core resolves each entry's sound from the saying identified by `saying`, using the
+  saved `sounds` entry where the syllable agrees with the primary reading and looking
+  up the alternate syllable's sound ID where it differs. Section 2.3 determines which
+  entries produce attempt parts. Their `ord` counts only the parts actually emitted.
 - `scale` is null while the calibration is provisional. The service then builds the scale
   from the recording itself (4.6).
 - `pairs` lists the pairs of sounds that may be judged (4.9). The core takes them from
@@ -1604,6 +1611,9 @@ overview's build order. The rest follow at its step 6.
      by that entry, and `saying` names it. A syllable with no sound node gives no part.
    - Parts come in the order of their syllables. Where one syllable is said twice among
      those asked for, there are two parts with one node and two values of `ord`.
+   - In 你好吗 with `asked` equal to `[2]`, the reply has three syllable entries. Only
+     吗 contributes to the verdict. On a judged answer with its sound built, that sound
+     supplies the sole attempt part at `ord` 0.
    - In a phrase that holds a word twice, asking for its second place judges those
      syllables and no others.
 10. **Repeatable.** The same recording, expected answer, scale and versions give
