@@ -560,6 +560,7 @@ the files (`AGENTS.md`, rule 7).
 | The closing screen of a review run that asked about many nodes, or that ended before any question | File 07 section 4.17 | The loop's layout with the most recent items, and no closing screen for a run that asked nothing. |
 | How unasked skills and skills waiting for proof take turns inside their one place in three | File 02 section 4.12 | Strict alternation, the one that has waited longest first. |
 | A building-block loop whose first word shares no brought part or sound with any other candidate | File 02 section 4.10, step 3 | Fill it with the next best-ranked candidates that fit, up to five items. |
+| The opening screen with no loop, no review and no spelling lesson on offer | File 07 section 4.12 | An empty stage with the map and settings keys live, and nothing for "go on" to start. |
 | Sound is lost in the middle of a loop | File 05 section 6, file 07 section 6 | The loop pauses itself under the message, as a lesson left alone does. |
 | The opening checks on a new profile while no sound can be played | File 07 section 4.12 | The checks by sight and in writing only, and no loop after them until sound plays. |
 | Two runs of strokes tie for the longest rising run, so which strokes are marked as out of order is open | File 03 section 4.8 | Keep the run that was written first. |
