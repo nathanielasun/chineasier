@@ -1663,8 +1663,8 @@ the project is scaffolded; neither changes this design.
     - `hinted_by` returns exactly the characters and parts whose `hint` is the concept:
       those with it as a hint of their own, and those whose one-character word has it as
       its first meaning. It does not return a reduced part that has only its full
-      character's hint: for the concept of 人 it returns `char:人` and not 亻. `words_for` gives each word the rank the
-      concept has among its meanings.
+      character's hint: for the concept of 人 it returns `char:人` and not 亻. `words_for`
+      gives each word the rank the concept has among its meanings.
     - `replaced_by` returns the replacement of a retired concept whose registry row
       names one, followed to a code that is still active, and nothing for any other ID.
     - `voices` returns every voice in the build, with what it supplies and its coverage.

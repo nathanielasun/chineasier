@@ -2401,9 +2401,9 @@ Kept in other files and read or set here:
   the pad plays, a picture stands beside a blank square, and they press `Q` again. Nothing
   was shown after any of the three. The first loop starts: 女, then 好.
 - **女 is met.** The picture of a woman, alone. The clip plays, and the dipping shape of
-  its tone is drawn under the picture. Then the sound said alone. The example of speaking plays, and then the blue ring opens:
-  macOS asks for the microphone, once. The learner says it. That is practice and is
-  judged by nobody.
+  its tone is drawn under the picture. Then the sound said alone. The example of speaking
+  plays, and then the blue ring opens: macOS asks for the microphone, once. The learner
+  says it. That is practice and is judged by nobody.
 - **Its character.** 女 stands alone in the square. If file 01 has checked it as a picture
   character and holds its earlier forms, the woman's picture returns, gives way to the
   oldest drawn form, then to the seal form, and then the blue dot writes the modern

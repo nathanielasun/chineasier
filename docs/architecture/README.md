@@ -487,12 +487,12 @@ Each architecture file names its fallback in case its test fails.
 1. Absolute trackpad capture inside a Tauri window, with the cursor parked, frozen and
    hidden: both capture paths logged side by side, the sample rate, the pressure value at
    writing force, ink latency, the Shift tap, whether touches at the corners and edges
-   arrive as resting, choosing by touch on the ring of the stage
-   (files 04 and 07), the trackpad held through a whole loop, the window moved and
-   resized from the keyboard while the pad is held, and recovery after sleep or a crash:
-   the app is killed outright while writing, and the cursor must be visible and move. Its first measurement is the private framework's
-   pressure during light, moving strokes, which decides whether the ink can follow force.
-   Decides module 3.
+   arrive as resting, choosing by touch on the ring of the stage (files 04 and 07), the
+   trackpad held through a whole loop, the window moved and resized from the keyboard
+   while the pad is held, and recovery after sleep or a crash: the app is killed outright
+   while writing, and the cursor must be visible and move. Its first measurement is the
+   private framework's pressure during light, moving strokes, which decides whether the
+   ink can follow force. Decides module 3.
 2. Local speech models for Mandarin on an M1 with 16 GB: each candidate voice run over
    everything tier 1 needs, at both paces, and the share of its clips that pass the pitch
    and recognition checks. Also fits the tone bands on recordings whose tones are known,

@@ -1104,10 +1104,11 @@ module, because file 07 chooses by touch from its first lesson. The rest follow 
     the frame refits after its second stroke, and the third is accepted where it was
     written. A first stroke that is a dot places the frame and does not scale it. Before
     the frame is scaled, a second stroke written on the wrong side of the first is
-    refused, one on the right side is accepted at any distance, and the second stroke of
-    十 is not judged for position at all. In a character of two or more strokes, none is
-    refused for its length before the frame is scaled. A one-stroke character is judged for length at the size it was written. Trace and guided steps
-    are saved with the context `practice` and change nothing in the learner model.
+    refused, one on the right side is accepted at any distance, and the second stroke of 十
+    is not judged for position at all. In a character of two or more strokes, none is
+    refused for its length before the frame is scaled. A one-stroke character is judged
+    for length at the size it was written. Trace and guided steps are saved with the
+    context `practice` and change nothing in the learner model.
 11. **Interruptions.** Losing focus mid-answer pauses, keeps the strokes, and the finished
     answer carries the interruption. A touch made while a card is open (`pad_help`) adds
     no stroke. `pad_abort` writes what was written as an unfinished trace, and no attempt

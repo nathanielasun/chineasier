@@ -666,10 +666,10 @@ finds no speech at all, only a door or a cough, is `unusable`, as `silent`.
 
 - **Two trackers that must agree**, as for the clips in file 05, and for the same reason:
   one tracker's octave errors would pass as tones. Pitch is tracked every `frame_ms`.
-  Where the two differ by more than `tracker_agree`, that instant is thrown out, and it
-  is no part of the stretch that is judged (4.7). A syllable left with less than
-  `voiced_min` of its voiced length is `unsure`, with the reason `trackers`. One with less than `voiced_min_ms` in all is `unsure`, with the
-  reason `too_short`.
+  Where the two differ by more than `tracker_agree`, that instant is thrown out, and it is
+  no part of the stretch that is judged (4.7). A syllable left with less than `voiced_min`
+  of its voiced length is `unsure`, with the reason `trackers`. One with less than
+  `voiced_min_ms` in all is `unsure`, with the reason `too_short`.
 - **Where to look.** Once the middle of the voice is known, the trackers search from
   `search_below` semitones under it to `search_above` over it. Before that they search the
   whole range of human voices, which is where octave errors are likeliest.
