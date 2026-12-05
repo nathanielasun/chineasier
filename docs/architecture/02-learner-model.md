@@ -76,17 +76,24 @@ table takes the next number from one counter, `seq`, so the whole record has a s
 | `event` | `event_id`, `at`, `kind`, `node_id`, `data`. The learner's choices and the program's teaching acts (below). `event_id` is a UUID of version 7, like an attempt's, so no two events of any two profiles share one. |
 | `params` | `params_id`, `family`, `engine`, `values`, `fitted_at`, `basis`. Every set of memory-engine parameters ever fitted. |
 
-A new session starts with a profile's first row, and with the first row of something the
-learner did that is written more than `session_gap` after the last such row. What the
-learner did is an attempt, or an event of their own choosing. Rows the program writes by
-itself, a rescore, a parameter set adopted or a calibration carried forward, neither
-start a session nor keep one going: a rescore written in the middle of a long break must
-not join the two sides of it. The gap is counted in wall time, which runs while the
-machine sleeps. Closing the program and opening it again inside that time continues the
-session. A row written by a loop that is still open stays in that loop's session,
-however late it comes. A new session also starts when the content version or the app's
-version has changed. So a loop, which file 07 resumes only within `session_gap`, never
-runs across two sessions.
+**Sessions.** A session is a stretch of the learner's activity with no break longer than
+`session_gap`. It is what "known" is counted in (4.4).
+
+- **A new session starts** with a profile's first row; with the first learner row written
+  more than `session_gap` after the last one; and with the first row written after the
+  content version or the app's version has changed.
+- **A learner row** is an attempt, or an event of the learner's own choosing. Rows the
+  program writes by itself, a rescore, a parameter set adopted or a calibration carried
+  forward, neither start a session nor keep one going: a rescore written in the middle of
+  a long break must not join the two sides of it.
+- **The gap is wall time**, which runs while the machine sleeps. Closing the program and
+  opening it again inside that time continues the session.
+- **A loop stays in one session.** While a loop is open its rows go to its session,
+  however late they come. File 07 closes a loop that was left for longer than
+  `session_gap`, or that was begun under another content or app version, before anything
+  else is recorded (its section 4.11). So the first answer after a long break is never an
+  answer in the old loop, and the `loop_ended` row of a loop closed late is the last row
+  of its own session.
 
 `user.db` holds nothing that identifies the profile and nothing that is edited in place. The
 profile's ID and creation date live in `profile.json` (file 00 section 8.1), so duplicating
@@ -1846,9 +1853,9 @@ Exact function names in these crates are confirmed when the project is scaffolde
       waits for another context if its current run already contains that phrase.
     - Due `spell` ignores the initial teaching conditions. It waits while the tool
       is off or its audio is unavailable.
-    - A lid closed for 40 minutes in the middle of a loop: the next answer starts a new
-      session, although a rescore was written during the break, and that rescore's row
-      starts none.
+    - A lid closed for 40 minutes in the middle of a loop: file 07 closes the loop as
+      unfinished, and the next answer starts a new session. A rescore written during the
+      break starts none.
     - In a build that cannot trace, a word whose only lack is its stroke order is no
       candidate. With nothing else left, both `learner_propose` and a direct
       `learner_request_loop` give `waiting`. Restore tracing and the word becomes a

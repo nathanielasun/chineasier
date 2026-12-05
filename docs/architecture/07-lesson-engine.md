@@ -215,7 +215,7 @@ reports what happened. It decides nothing about what comes next.
 
 | Command | Does |
 |---|---|
-| `lesson_offer()` | The opening offer built from `learner_propose`, the available activities, their suggestion, the resumable loop if any, and the last known trackpad proportions. Review availability includes playable extra practice. Before returning, close a loop older than `session_gap` (4.11). |
+| `lesson_offer()` | The opening offer built from `learner_propose`, the available activities, their suggestion, the resumable loop if any, and the last known trackpad proportions. Review availability includes playable extra practice. Before returning, close a loop that was left for longer than `session_gap`, or that was begun under another content or app version (4.11). |
 | `lesson_start(what, rect)` | Starts `loop`, `review`, `checks`, `spelling`, or a free check identified by `{ node, skill }`. Recheck availability before taking the pad. Resume a resumable loop. For an absent loop return the refreshed offer and the model's `waiting` or `all_met` reason. For an available run, take the pad for `rect`, prepare speech where needed and return the first step. |
 | `lesson_step()` | The step in hand, in full (3.2). It may be asked at any time and changes nothing. It is how the screen is rebuilt after the web view reloads. |
 | `lesson_shown(step, times)` | Reports when the prompt appeared and each clip started and ended. For a spelling step, a report with `spelling_visible_at` acknowledges that all of the spelling was drawn. For the current step only, this calls the idempotent `learner_mark_spelled`. |
@@ -1437,12 +1437,11 @@ loop is started.
 | Longer, up to `session_gap` | The loop resumes, **with a recap** (below). |
 | Longer than `session_gap` | The loop is **closed as unfinished**, with `learner_end_loop(loop, false, left_out)`. Its items that were never introduced go back to the queue: they were not taught, and they cost nothing. Its items that were introduced and not fully asked are **carried**, once (file 02 section 4.10): file 02 puts them first in the next loop the learner starts that can ask something of them, and counts them toward its five. |
 
-`session_gap` is file 02's, and file 02 starts a new session only after such a gap,
-whether or not the program was closed in between. A loop therefore never runs across two
-sessions, and an item cannot become known inside the loop that taught it. File 02 also
-starts a new session when the content or the program has changed, so a loop that was
-left is closed as unfinished then too, however short the time: its plan was made for the
-content it began with.
+`session_gap` is file 02's, and a loop stays in one session (file 02 section 2.1), so an
+item cannot become known inside the loop that taught it. A loop that was left is closed
+as unfinished too when the content or the program has changed since it began, however
+short the time: its plan was made for the content it began with, and file 02 starts a
+new session then.
 
 **A recap is recorded.** `learner_mark_recap` names the items eligible at the start
 and returns their mark. Each recap question records the mark and the loop item
@@ -1470,9 +1469,9 @@ out.
 **A lesson left alone pauses itself**, after `recap_after` with no key and no touch, as
 Escape would pause it. No key was pressed, though: the time away is still counted from
 the learner's last real key or touch, so such a pause is already `recap_after` old when
-it begins. And a row written by a loop that is still open stays in that
-loop's session (file 02). So a loop resumed just inside `session_gap` does not slip into
-a second session with its next answer.
+it begins. A loop resumed just inside `session_gap` does not slip into a second session
+with its next answer, since an open loop's rows stay in its session (file 02 section
+2.1).
 
 **The recap** is the same for a loop that resumes and for a loop that carries items.
 
