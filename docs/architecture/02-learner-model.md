@@ -879,21 +879,36 @@ presents again what was missed.
   was left too, the microphone was off, or no field of pictures could yet be made, is
   owed in review (4.12) and nowhere else. A learner who never reviews keeps it unasked.
 
-A candidate must also fit the allowance.
+**How common a word is**, wherever this file says commonest, is its `zipf` (file 01).
+Higher is commoner, a word with none comes after every word that has one, and the smaller
+ID breaks a tie.
 
-**Usefulness** of a candidate is the sum of:
+**Usefulness** of a candidate is the sum of four terms on that one scale, on which one
+unit is a factor of ten in how often a word is met:
 
-- **Own value**: how common the word is (file 01's frequency fields). For a pattern, the own
+- **Own value**: the word's `zipf`, or zero where it has none. For a pattern, the own
   value of the commonest word it uses, or `pattern_value` if it uses none.
 - **Unlock value**: for each other candidate that needs a node this one would bring, that
   candidate's own value divided by the number of unmet nodes it still needs. 人 scores
   highly because 亻 is a form of it, so every character built on 亻 needs it.
-- **Ageing**: `age_gain` for every loop since it first became a candidate without being
-  chosen. This term has no ceiling, so nothing can be neglected for ever.
-- **Route bonus**: `route_bonus` if it lies on the route to a destination.
+- **Ageing**: `age_gain` for every loop begun since it first became a candidate. This
+  term has no ceiling, so nothing can be neglected for ever.
+- **Route bonus**: `route_bonus`, once, if it is on the route to an active destination
+  or brings a node that is (4.14).
+
+The three named values start as guesses, and simulation sets them (4.18). At 0.05 a
+candidate passed over for twenty loops has gained what a word ten times commoner starts
+with. A route bonus of 2 puts a destination's items ahead of words a hundred times
+commoner, within the share of the allowance that `destination_share` gives them. A
+`pattern_value` of 5 gives a pattern that turns on no word the standing of a common word.
 
 Candidates are ranked by usefulness divided by one plus cost: the sum of the item's cost
 over the three kinds (4.9), less whatever an item already in the loop brings.
+
+**A candidate fits** when, kind by kind, the loop's cost with it added is no more than
+the allowance in force (4.9). A node marked `check` counts as the half it is charged.
+Only candidates that fit are added. Where not even the best-ranked one fits an empty
+loop, section 6 says what is offered.
 
 **A building-block loop** teaches words together with everything they bring.
 
@@ -979,13 +994,13 @@ marked `keep`, with the skill it was shown through. It is not brought and costs 
   each question also identifies the character's index within the word.
 - **Refreshers.** When an unmet pattern has no phrase that passes both conditions, the
   loop is still built. Among the phrases in which every word is met, along with everything
-  the word needs, it takes the one with the fewest words that are not firm, and opens by
-  presenting those words again, as an introduction would. Nothing in a refresher is new,
-  so the loop still introduces no character. A learner who never reviews is therefore
-  never left with nothing new on offer. Where every phrase of the pattern contains a word
-  that is unmet, or that still needs something unmet, the pattern waits for the phrase
-  that lacks the fewest such words, the smaller ID breaking a tie. Those words are
-  candidates for a building-block loop.
+  the word needs, it takes the one with the fewest words that are not firm, the smaller ID
+  breaking a tie, and opens by presenting those words again, as an introduction would.
+  Nothing in a refresher is new, so the loop still introduces no character. A learner who
+  never reviews is therefore never left with nothing new on offer. Where every phrase of
+  the pattern contains a word that is unmet, or that still needs something unmet, the
+  pattern waits for the phrase that lacks the fewest such words, the smaller ID breaking a
+  tie. Those words are candidates for a building-block loop.
 - **One new thing.** Each phrase brings at most one new thing: the pattern, or a new word
   whose characters are met along with everything those characters need. Such a word brings
   only its sounds and its meaning, which are charged to the allowance like any others. A
@@ -993,8 +1008,12 @@ marked `keep`, with the skill it was shown through. It is not brought and costs 
 - A pattern with fewer than three ready phrases is thin (file 01). It is taught with what it
   has.
 
-The program proposes whichever kind offers more usefulness per unit of cost. Ageing applies
-to patterns and words alike, so neither kind starves the other.
+**Which kind is proposed.** The program plans one loop of each kind, and where only one
+can be planned that one is proposed. A loop's usefulness is the sum of its items' and its
+cost the sum of theirs, carried items left out of both. It proposes the loop with more
+usefulness for each unit of one plus cost, and the building-block loop where the two are
+level. A phrase loop that would bring nothing new is not proposed. Ageing applies to
+patterns and words alike, so neither kind starves the other.
 
 **Tiers.** Candidates come from the next tier only when every ready word and pattern of the
 current one is met, held-back words apart. There are two exceptions.
@@ -1476,7 +1495,7 @@ applies the current value of each to the whole record.
 | Allowances: start, floor, ceiling | 3/3/3, 1/1/2, 5/5/5 | 4.9 |
 | `recall_low`, `recall_high`, `recall_smoothing`, `recall_items`, `recall_min_new` | 0.80, 0.90, 0.2, 30, 5 | 4.9 |
 | `unsettled_max` | 40 | 4.9 |
-| `age_gain`, `route_bonus`, `pattern_value` | To be set in simulation | 4.10 |
+| `age_gain`, `route_bonus`, `pattern_value` | 0.05, 2, 5, in units of `zipf`: guesses, to be set in simulation | 4.10 |
 | `phrase_new_words` | 3 | 4.10 |
 | `destination_share`, `route_max` | 0.4, 50 | 4.10, 4.14 |
 | `edge_bracket`, `edge_max_checks` | 20, 16 | 4.11 |
@@ -1578,7 +1597,7 @@ Exact function names in these crates are confirmed when the project is scaffolde
 | The clock moves backwards | Elapsed times are floored at zero and the session is flagged. |
 | Content changes under a profile | State for retired nodes is kept and hidden. New nodes start unmet. Replay runs. |
 | A refit predicts worse than the current parameters | It is discarded. Nothing changes. |
-| The allowance cannot fit any candidate | The cheapest candidate is offered alone. |
+| The best-ranked candidate does not fit an empty loop, and neither does any other | The candidate that costs least is offered alone, the better-ranked where two cost the same. |
 | A phrase loop is asked for and no pattern or new word is available for one | A building-block loop is returned, with the reason. |
 | An unmet pattern has no phrase whose other words all need nothing unmet and are firm for reading | Where some phrase has every word met, with all it needs, the phrase loop is built with refreshers (4.10). It is not refused. |
 | An unmet pattern still needs an unmet word, or every one of its phrases contains one | No phrase loop takes it yet. The words it is waiting for, those it uses and those of the phrase that lacks the fewest, are offered in a building-block loop, whatever their tier. |
