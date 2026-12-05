@@ -1353,7 +1353,8 @@ Each thing the stream returns carries its purpose: `due`, `unasked` or `unproved
 section 1, `mixup` from section 2 with the partner it was taken for, `speed` from section
 3, `ahead` from section 4, and `edge` for a check of a search of 4.11. Its `owed` flag
 marks section 1 work at the normal gaps. A below-gap `unproved` fallback is extra
-practice. The ordinary opening checks start with their own offer.
+practice. On a new profile the checks of the searches are begun from their own offer,
+`checks`, and not as review (file 07 section 4.12).
 
 **Contexts.** Each offer lists the hosts or phrases it could be asked through (3.5), in
 this order: hosts commonest first; of phrases, first any that a pattern's proving run

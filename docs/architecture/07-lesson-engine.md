@@ -276,10 +276,10 @@ along the bottom, each from the left.
   `gap` or `typing`, in the order of the table of 4.12. It returns `{ step }`. That step
   is not put in hand, and nothing is reported for it. An example that a run plays before
   a first use is an ordinary step of the run, and needs no call.
-- `lesson_summary()` returns `{ items, offer }`. Each item is
-  `{ item, written, picture, ear, eye, hand }`: its written form as text, its picture as
-  `{ concept, asset }`, and file 02's three family values, each null where the family
-  does not apply (4.17).
+- `lesson_summary()` returns `{ items, offer }`. Each item is `{ item, written, picture,
+  ear, eye, hand }`: its written form as text, its picture as `{ concept, asset }`, and
+  file 02's values for the `oral`, `reading` and `writing` families, each null where the
+  family does not apply (4.17). `offer` is as `lesson_offer` returns it.
 - `lesson_leave`, `lesson_flag` and `lesson_shown` return nothing. `asset`, of
   `lesson_flag`, is null for a character's strokes.
 - `lesson_credits()` returns `{ sources, media, voices, app }`: the two lists of file
@@ -291,13 +291,13 @@ along the bottom, each from the left.
 | Field | Shape | Meaning |
 |---|---|---|
 | `loop` | file 02's loop, as `learner_propose` previews it, or null | The loop on offer. |
-| `loop_shows` | list of `{ item, picture, phrase, taught }` | What the left half draws for each item: a word's picture as `{ concept, asset }`, or a pattern's first phrase; and, for a loop that can be resumed, whether the item was taught already. |
+| `loop_shows` | list of `{ item, picture, phrase, taught }` | What the left half draws for each item. `picture` is a word's picture as `{ concept, asset }`, and null for a grammar word, which is drawn as the later mark. `phrase` is null for a word, and for a pattern the pictures of its first phrase's words in order, each as `{ concept, asset }` or null for a grammar word. `taught` says, for a loop that can be resumed, whether the item was taught already. |
 | `loop_reason` | `all_met`, `waiting` or null | Why there is no loop (file 02). |
 | `resume` | boolean | Whether the loop on offer is one that was left and can be resumed. |
-| `review` | `owed`, `extra` or null | What a review started now would be (4.13). Null where nothing in it can be played. |
+| `review` | `owed`, `extra` or null | What a review started now would be (4.13). Null where nothing in it can be played, and while `checks` is true: a new profile's stream holds only the checks of the search, and they are offered as themselves (4.12). |
 | `squares` | list of `{ node, value }` | The owed offers that can be played, at most `offer_squares`, each with file 02's combined value. |
 | `more_owed` | boolean | Whether more is owed than the squares show, so that the row fades. |
-| `unsettled` | list of `{ node, value }` | The unsettled nodes, while pressure is high. Otherwise empty. |
+| `unsettled` | list of `{ node, value }` | The unsettled nodes, while pressure is high, each with the same combined value, from `learner_confidence_map`. Otherwise empty. |
 | `checks`, `spelling` | boolean each | Whether the opening checks are waiting, and whether a spelling lesson can be played. |
 | `selected` | `loop`, `review`, `checks`, `spelling` or null | The offer selected when the screen opens (4.12). |
 | `stage` | `{ width_mm, height_mm }` | The trackpad's size as last known. |
@@ -1638,19 +1638,18 @@ since every introduction begins with a clip.
   teach, a pattern as the strip of its first phrase, a grammar word as the later mark.
   Pictures give away no Mandarin. A loop that was left and can still be resumed is shown
   here in its place, with the items already taught in their colours.
-- **The right half shows available review.** The offers are fetched with
-  `learner_review_next(offer_squares)`. Draw one confidence square for each owed one that
-  can be played, then fade the row where `learner_propose` counts more owed. When only
-  extra practice is playable, draw a single outline square as the selectable review offer.
-  A below-gap proof question counts as playable extra practice (file 02). Check the review
+- **The right half shows available review.** The offers are fetched `offer_squares` at a
+  time with `learner_review_next`. Draw one confidence square for each owed one that can
+  be played, then fade the row where `learner_propose` counts more owed. When only extra
+  practice is playable, draw a single outline square as the selectable review offer. A
+  below-gap proof question counts as playable extra practice (file 02). Check the review
   batch for a playable context and fetch again with the rejected contexts excluded (4.13)
-  before treating the right half as empty. File 02 makes its suggestion without knowing
-  what can be played, so where a suggested review holds nothing playable the suggestion
-  passes to the loop.
+  before treating the right half as empty.
 - **Draw the suggested offer at full strength.** It is the one selected when the screen
   opens. Arrow keys or Tab move among available offers, and "go on" starts the selected
-  one. Where the suggested offer is absent or cannot be played, the first that can is
-  selected: the loop, then review, then the spelling lesson.
+  one. File 02 makes its suggestion without knowing what can be played. Where the
+  suggested offer is absent or cannot be played, the first that can is selected: the loop,
+  then review, then the spelling lesson.
 - **When `learner_propose` says unsettled pressure is high** (file 02 section 4.9), the
   loop on offer is as small as loops get. The right half then also shows the unsettled
   nodes, from `learner_unsettled`, after the owed ones and fainter. That is how the
@@ -1666,9 +1665,10 @@ since every introduction begins with a clip.
 - There are no words on this screen. The map is `M` and settings are Command with `,`.
 
 **The first run.** On a new profile file 02 suggests the opening checks. The right half
-shows them, lit, as the symbols of an ear, an eye and a hand. The left half shows the
-first loop, faintly: a learner may start it at once, since nothing is required. Taking
-the suggestion:
+shows them, lit, as the symbols of an ear, an eye and a hand, in place of review:
+everything the stream then holds is a check of the search, and none of it is drawn as a
+square. The left half shows the first loop, faintly: a learner may start it at once, since
+nothing is required. Taking the suggestion:
 
 1. the example of choosing;
 2. the check by ear, then the check by sight: a word heard or shown, and eight pictures;
@@ -1678,9 +1678,9 @@ the suggestion:
 - A learner at zero presses "don't know" three times. Nothing is shown after any of
   them, and the run goes straight on into the first loop without returning to this
   screen. That loop is asked for as the program's own choice (`asked_by` is `program`).
-- Each check is fetched with `learner_review_next(1)` after the answer before it, since
-  the next rung depends on that answer (file 02 section 4.11). The run goes on while what
-  comes back has the purpose `edge`, and ends when it does not.
+- Each check is fetched alone with `learner_review_next`, after the answer before it,
+  since the next rung depends on that answer (file 02 section 4.11). The run goes on while
+  what comes back has the purpose `edge`, and ends when it does not.
 - The three ladders are built by one rule, so their first rungs are the same word. That
   is the case 4.6 provides for: nothing about the word is confirmed until its last check
   is answered.
@@ -1733,7 +1733,7 @@ first submitted answer, or excluded for the run when none of its contexts can be
 | `mixup` | `pair`, then one question by the skill's own exercise about one of the two. For a skill answered by choosing, that is a choice between the two. Through a character that contains them, where file 02 says so. It is coaching, as a follow-up is: the answer has just been shown, so the question is stored with the context `diagnosis` and earns no proof. Its prompt names the partner as `against` (2.1), which is how file 02 knows the pair was drilled and need not be offered again until it is confused again. |
 | `speed` | The skill's exercise once more, with the context `review`. Nothing on the screen says that speed is the point. There are no timers. |
 | `ahead` | A cold check, with the context `cold` |
-| `edge` | An opening check, as in 4.12, with the context `cold`. The next offer is fetched after its answer, since the next rung depends on it. |
+| `edge` | A check of the edge search, fetched and asked as the opening checks are (4.12), with the context `cold`. |
 
 - A sound's `listen` is asked by `tone_pick`, also where it is a check ahead of a sound
   that is `inferred`: one try then, as for any cold check. A neutral-tone sound's `listen`
@@ -2139,9 +2139,9 @@ The closing screen then shows which side of each item is weak.
 
 - Each item of the loop stands with its written form and its picture.
 - Under it are up to three squares: by ear, by sight and in writing. They are file 02's
-  three family values for the item, from `learner_confidence_map`, each in its colour. A
-  family that does not apply has no square. The three rows are named once, at the left,
-  by three symbols: an ear, an eye and a hand.
+  oral, reading and writing values for the item, from `learner_confidence_map`, each in
+  its colour. A family that does not apply has no square. The three rows are named once,
+  at the left, by three symbols: an ear, an eye and a hand.
 - The darkest square is the item's weak side. Nothing else is said about it.
 - The next offer stands below, as on the opening screen, so "go on" continues and Escape
   stops.
