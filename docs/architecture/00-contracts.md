@@ -70,6 +70,11 @@ Phrases are not nodes. A phrase is material that exercises the words and the pat
 it; the learner is meant to learn the pattern, not the sentence. Phrases have IDs of the form
 `phrase:p000123` so that attempts can name the one that was shown.
 
+A piece of a character that is not a node (file 01's one-off pieces) has no ID of these
+kinds. Where a record has to name one, it is written `piece:你:1`: the character, then
+the piece's path in it. That is a label inside a record. It is never a node, and nothing
+is tracked for it.
+
 ### 2.2 ID grammar
 
 An ID is `kind:key`, UTF-8, normalised to NFC.
@@ -374,7 +379,8 @@ therefore has a fixed outline (exact fields in file 03):
   long it was looked over before being marked done.
 - **Per part:** a score for each part of the character, keyed by the part's path in file 01.
   This is what lets one handwritten character credit or debit each of its parts separately,
-  as attempt parts.
+  as attempt parts. A one-off piece is scored and shown like any part and makes no
+  attempt part: it is no node, and there is nothing to credit.
 - **Per stroke:** which reference stroke it matched, whether its order and direction were
   right, whether its length was right, a shape score, and the pause before it.
 
@@ -566,6 +572,7 @@ Development (inside the repo, ignored by git):
 
 ```
 data/sources/        downloaded datasets, untouched
+data/work/           the pipeline's staging tables, made again by any build (file 01)
 data/clips/          reference clips made or collected, kept across builds (file 05)
 data/build/          content.db and media/, one content version
 data/speech/         the speech service's models and proof (file 06)
@@ -634,7 +641,7 @@ profile can exist.
 | Attempts and captures | Content database and media |
 | Memory, fluency and confidence | Microphone and trackpad selection |
 | Voice calibrations | Window layout |
-| Destinations, unlocked units | Which profile was last active |
+| Destinations and restarts | Which profile was last active |
 | Lesson preferences | |
 
 `profile.json` holds `format`, `profile_id`, `name`, `kind`, `created_at`, `archived_at` and
@@ -651,8 +658,11 @@ Rules:
 
 - Every profile operation acts on a whole folder: create, switch, duplicate (copy under a new
   ID with `copied_from` set), archive (kept but hidden), export to one file, import, delete.
-- There is no erase-in-place. Starting over means archiving the profile and creating a new
-  one. Delete is a separate action that needs explicit confirmation.
+- There is no erase-in-place. Starting over altogether means archiving the profile and
+  creating a new one. Starting over on part of the graph stays inside the profile and
+  erases nothing either: file 02 section 4.16 records it as an event, and the earlier
+  answers stay in the record. Delete is a separate action that needs explicit
+  confirmation.
 - One profile is active at a time.
 - A profile's lasting record is its sessions and loops, attempts, captures, calibrations,
   and events: the learner's own choices, preference changes included, and the program's
@@ -779,7 +789,8 @@ ID keeps the dictionary reading; its `said_with` edge points at the sound actual
 A learner hears a clip of 你好 and handwrites both characters. That is one question about
 `word:你好:ni3hao3` for the skill `write`, with one stroke trace per try. Its attempt parts
 are `write` on `char:你` and `char:好`, marked `whole` and so direct answers in their own
-right, and `write` on each of their parts.
+right, and `write` on each of their parts that is a node. The right side of 你 is a
+one-off piece and gets none.
 
 ## 14. Change log
 
@@ -932,3 +943,7 @@ right, and `write` on each of their parts.
   and `score` its grade; answers that could not have differed are one observation; a
   pattern is proved through two phrases; `assemble` is tracked by the one rule of
   buildability; a choice's prompt names the right one.
+- Consolidation, 5 December 2026: four things the module files define are now stated
+  here: the `piece:` label of a one-off piece and that it makes no attempt part,
+  starting over on part of the graph (file 02), and `data/work/`. "Unlocked units"
+  is gone from the list of what a profile holds: nothing is locked.
