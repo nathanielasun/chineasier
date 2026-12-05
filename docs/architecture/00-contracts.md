@@ -592,7 +592,7 @@ speech/
     proof.json              optional proof of coverage for this model generation
 settings.json               this installation: devices, window, last active profile, and
                             the command that starts the speech service
-run.lock                    held by the app while it runs and by either installer during publication
+run.lock                    held by the app while it runs, and by either installer while it works
 ```
 
 Rules:
@@ -611,7 +611,8 @@ Rules:
 - **Content is replaced whole, and never under a running program.** `pipeline install`
   writes the new build into `content.new/` beside `content/` and checks it. Then it
   renames `content/` to `content.old/` and `content.new/` to `content/`, and deletes
-  `content.old/`. `run.lock` is held by one of the two at a time: by the app for as long as
+  `content.old/`. A first install finds no `content/` and makes the second rename alone.
+  `run.lock` is held by one of the two at a time: by the app for as long as
   it runs, and by `install` for as long as it works. So `install` refuses while the app
   is running, and the app, started during an install, waits for it and says so. The
   holder writes what it is into the file, so that an app which finds the lock taken can
@@ -619,9 +620,11 @@ Rules:
   is of the kind the system drops when its holder ends, so a crash leaves none behind.
   The Rust core takes it before it opens anything, and then finishes or undoes a swap
   that was interrupted: where it finds no `content/` and a
-  `content.old/`, it renames that back and deletes `content.new/` (file 01). A leftover
-  `content.new/` beside an untouched `content/`, or a `content.old/` beside a new one,
-  is read by nothing and is removed by the next `install`.
+  `content.old/`, it renames that back and deletes `content.new/` (file 01). Where it
+  finds neither, nothing was ever installed, and it says that content must be built and
+  installed (file 01 section 6). A leftover `content.new/`, beside an untouched
+  `content/` or after a first install that was cut short, and a `content.old/` beside a
+  new `content/`, are read by nothing and are removed by the next `install`.
 - **Speech models and proof are published together.** `speech install` holds the same
   `run.lock` while staging and swapping the model files, manifest and optional proof
   as one directory (file 06 section 2.4). The app repairs an interrupted swap under the
@@ -947,3 +950,6 @@ one-off piece and gets none.
   here: the `piece:` label of a one-off piece and that it makes no attempt part,
   starting over on part of the graph (file 02), and `data/work/`. "Unlocked units"
   is gone from the list of what a profile holds: nothing is locked.
+- Consolidation, 5 December 2026: a first install, which has no `content/` to move
+  aside, is covered; the layout no longer says an installer holds `run.lock` only
+  "during publication".
