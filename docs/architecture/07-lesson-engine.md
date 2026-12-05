@@ -1053,8 +1053,9 @@ sides: by ear, by sight and in writing (its section 4.11). Each step belongs to 
   is repeated, as 4.14 describes.
 - Where the item brings a carrier with it, as file 02 lets a one-syllable word in the
   neutral tone do, that carrier's sound is introduced first, like any new sound: heard
-  alone and repeated. Then the frames. The carrier counts as usable from the moment it
-  has been heard in the item.
+  alone and repeated before the first step that plays a frame. Once the carrier has been
+  heard, pass its sound ID as `introduced_carrier` to `audio_model` for this item's frames.
+  If the introduction starts over, the carrier is heard again.
 - Where the sound comes inside a longer word and no carrier is met, as the second
   syllable of 妈妈 may, it is heard only inside that word. Nothing is asked about it
   until a carrier is met.

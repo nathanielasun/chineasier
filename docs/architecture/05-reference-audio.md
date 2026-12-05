@@ -251,7 +251,7 @@ line, as file 00 section 9 lays down for the speech service.
 |---|---|
 | `audio_prompt(question_id, owner, purpose)` | Chooses what a question plays (4.10). `purpose` is `ask`, or `cold` for a check of something not yet taught. Returns `{ clip, frames }`: one clip, or, for a neutral-tone sound and for a one-syllable word said with one, its usable frames, in the order of file 01's `frames`. A question plays one of those frames, which file 07 picks by the question's ID. It is asked at the start of each try. The same question, with the same replays behind it, always gets the same answer. |
 | `audio_replay(question_id)` | What the next replay of that question plays: the same clip, or the careful one of the same voice (4.10). For a question whose prompt was frames it returns them again, and the lesson engine plays again whichever of them it played. Counts the replay. |
-| `audio_model(context_id, owner, other_than?)` | A clip for a moment that is not a question: an introduction, a correction, something to repeat after, a sound tile. Chosen by the same rules, and returned in the same form as `audio_prompt` returns: one clip, or the usable frames of a neutral-tone sound. Of several frames the lesson engine plays all in turn in the `sound` step of an introduction, and one anywhere else (file 07). `other_than` names a clip the answer must differ from, where the owner has another approved one: file 07 uses it so that a sound tile is not the very recording the question played, and is told when there was no other. `context_id` stands in for a question's ID: a stable ID that the lesson engine gives the moment (file 07). |
+| `audio_model(context_id, owner, other_than?, introduced_carrier?)` | A clip for a moment that is not a question: an introduction, a correction, something to repeat after, a sound tile. Chosen by the same rules, and returned in the same form as `audio_prompt` returns: one clip, or the usable frames of a neutral-tone sound. Of several frames the lesson engine plays all in turn in the `sound` step of an introduction, and one anywhere else (file 07). `other_than` names a clip the answer must differ from, where the owner has another approved one: file 07 uses it so that a sound tile is not the very recording the question played, and is told when there was no other. `context_id` stands in for a question's ID: a stable ID that the lesson engine gives the moment (file 07). |
 | `audio_voices()` | The voices that may be chosen in settings, each with its coverage. |
 | `audio_credits()` | The licence and attribution of every voice in the build. |
 
@@ -261,6 +261,9 @@ for a frame, the sound ID of its carrier.
 
 - `owner` is the ID of the sound, word or phrase whose clip is wanted. `purpose` is
   `ask` or `cold`.
+- `introduced_carrier` is an optional sound ID. During the introduction that brings it,
+  file 07 can include that carrier among the usable frames as soon as its sound has
+  played. The item's lasting exposure is recorded at the end of the introduction.
 - `audio_replay` returns as `audio_prompt` does. `audio_model` returns the same with
   `same`, which is true where `other_than`, an asset ID, was named and the owner had no
   other clip.
@@ -1072,8 +1075,10 @@ speakers become further voices for sounds.
 8. **Frames.** Every neutral-tone sound has up to four frames with the tier's four
    carriers. No neutral syllable has a clip said alone. 吗 and 的 are ready with no clip of
    their own, once their sounds are. `audio_prompt` and `audio_model` return every usable
-   frame of a neutral-tone sound: those whose carrier the learner has met, and the first
-   frame where a one-syllable neutral word brings its carrier with it (4.2).
+   frame whose carrier the learner has met. With no such carrier, `audio_prompt` returns
+   no frame. During the introduction of 吗, `audio_model` can also return the frame on
+   `introduced_carrier` after that carrier plays. Leaving before the introduction ends
+   still leaves the sound without a frame for a question.
 9. **The build hook.**
    - Only approved clips have `asset` rows, and none belongs to a voice marked `trial` or
      `retired`. Every row has a voice, a pace, spans, a licence and an attribution. Every
