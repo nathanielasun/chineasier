@@ -272,7 +272,7 @@ is on the screen.
 | `form` | A character alone | Go on |
 | `origin` | The earlier forms of a character, then its strokes (4.7) | Go on |
 | `parts` | A character's pieces pointed out in turn (4.7) | Go on |
-| `watch` | A character written stroke by stroke by the program | Go on |
+| `watch` | A character written stroke by stroke by the program, from file 03's `ink_reference` | Go on |
 | `trace`, `guided` | The learner writes over an outline, then without one (file 03) | The pad |
 | `bind` | Character, picture and sound together. For a piece that is shown with a meaning and has no word the learner has met: the piece and its picture, with no sound (4.7). | Go on |
 | `guess` | A guess before an item is taught (4.8) | A choice |
@@ -343,7 +343,7 @@ the trackpad, read from the device: 132 by 82 mm on this laptop. It is the pad o
 in use for the whole of a lesson and not only for writing. A spot on the trackpad is the
 same spot on the stage.
 
-The stage is laid out in one of two ways, and never both in one step.
+The stage is laid out in one of two ways, and never both at once.
 
 **The square and its wings**, for showing and for writing:
 
@@ -631,7 +631,10 @@ review.
 For an answer that is chosen or typed, the learner has committed only at the lift that
 chose, or at confirming. File 02 therefore takes its thinking time as running from the end
 of the prompt to that moment: `first_action_ms` and `active_ms` together, less
-`prompt_ms`. A finger that lands at once and then hovers has not answered at once.
+`prompt_ms`. A finger that lands at once and then hovers has not answered at once. A built
+answer is not of this kind. Like a written one it has working time of its own: its
+thinking time ends at the first touch, and `active_ms` is paced per part placed (file 02
+section 4.6).
 
 `sound_pick` is the one exception. Its tiles have to be heard before one can be chosen,
 so its time measures listening and not knowing. File 02 sets its timing aside, as it does
@@ -887,7 +890,7 @@ shown and heard in turn: its picture, its written form where that is met, and it
 | The right and wrong items side by side | `pair`, then the question again as a choice between the two |
 | The pattern in a simpler phrase, or the one new word | `phrase_pick` on the shorter phrase, or the word's own `hear_pick` or `see_pick` |
 | The piece given beside the piece expected; the full character narrowing into its squeezed form | What file 04 shows, then `build` again |
-| Two sounds heard and spelled side by side | What file 04 shows, then `spell` |
+| Two sounds heard and spelled side by side | A `sounds` step holding the two (4.13), then `spell` |
 
 A `build` or a `spell` asked after file 04 has shown two things side by side names its
 partner as `against`, as a question after a `pair` does. The `build` also names the
@@ -975,7 +978,7 @@ formation, and says whether it has been checked.
 | The character | Shown |
 |---|---|
 | `picture`, checked, with earlier forms | `origin`. The concept's first picture; then, in the same place and at the same size, its oldest drawn form; then its seal form; then the modern character, written stroke by stroke, which is its `watch` step. Each gives way to the next by fading. No shape is bent into another. The whole sequence plays once, and "hear it again" plays it once more. |
-| `combined_meaning`, checked | `parts`, with the sum. Each piece lights in turn while the rest go grey, with its picture in the left wing. Then file 04's `build_reveal` brings the pieces together in their true proportions, and the word's own picture returns. Where the character cannot be built (file 04 section 4.1), because its pieces cross or leave strokes over, nothing is brought together: the pieces light inside the whole character and the picture returns. |
+| `combined_meaning`, checked | `parts`, with the sum. Each piece lights in turn while the rest go grey, with its picture in the left wing. Then file 04's `build_reveal` brings the pieces together in their true proportions, and the word's own picture returns. Where the character cannot be built (`char.buildable` is 0, file 04 section 4.1), nothing is brought together: the pieces light inside the whole character and the picture returns. |
 | `meaning_sound`, checked | `parts`, with the sum, and with the sound part presented as one (below). |
 | Any other: `picture` with no earlier forms, `other`, `unknown`, or a formation not checked | `parts`, without the sum, where the character has pieces: each lights with what the table of pieces gives it, and nothing is drawn together. A character with no pieces gets nothing here. This is file 01's rule: no roles and no story where the formation is not verified. Nothing is invented. |
 
@@ -1952,7 +1955,9 @@ character is written, and section 7 says what changes if it is too high.
 0.025 and 0.075 of the square's side, so that a stroke at middle force and speed is about
 as thick as the reference character's own. They are set by eye in the scaffold.
 
-**Building.** The stage is the rows and then the ring. Neither has wings.
+**Building.** The stage is the rows and then the ring, one after the other. A building
+question opens on the rows alone. When a diagram is chosen the rows leave, and the ring
+takes their place for the rest of the question. Neither has wings.
 
 - `build_begin` gives the palette and the arrangements, once for a question. Every try
   shows the same tiles in the same places and the same diagrams, whatever the first try
@@ -1966,8 +1971,9 @@ as thick as the reference character's own. They are set by eye in the scaffold.
   its slots, plain outlines that fill in the order file 04 gives, and characters still to
   come as empty boxes. A character of the word that is not being asked stands already in
   place.
-- `D` or `K` divides a slot, and the rows return for that slot alone, with the slot lit
-  at the centre. `Z` or Delete takes back the last thing done, a tile or a division.
+- `D` or `K` divides a slot. The rows return in place of the ring, for that slot alone and
+  with the slot lit at the centre, and the ring comes back when a diagram is chosen. `Z`
+  or Delete takes back the last thing done, a tile or a division.
 - After the answer, file 04's reveal brings the character together at the centre in its
   true proportions.
 

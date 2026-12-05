@@ -551,6 +551,9 @@ the files (`AGENTS.md`, rule 7).
 | How unasked skills and skills waiting for proof take turns inside their one place in three | File 02 section 4.12 | Strict alternation, the one that has waited longest first. |
 | Sound is lost in the middle of a loop | File 05 section 6, file 07 section 6 | The loop pauses itself under the message, as a lesson left alone does. |
 | The opening checks on a new profile while no sound can be played | File 07 section 4.12 | The checks by sight and in writing only, and no loop after them until sound plays. |
+| Two runs of strokes tie for the longest rising run, so which strokes are marked as out of order is open | File 03 section 4.8 | Keep the run that was written first. |
+| Another trackpad is touched after a pause in the middle of a written answer | File 03 section 4.2 | End the answer as interrupted and ask it afresh. |
+| A learner with a trackpad who wants to use the mouse | File 03 section 4.2 | No way to choose it: the mouse stays the fallback for a machine with no trackpad. |
 
 ## Status
 

@@ -86,7 +86,7 @@ fixes every field.
 | `strokes[].removed_at` | When the learner removed the stroke, or null. Removed strokes stay in the file. |
 | `strokes[].cut` | True when the touch ended without a lift: the system cancelled it, or the pad ended one that never ended (section 6). Such a touch is delivered as `cancel`, not as `up` (3.1). |
 | `strokes[].points` | `[x, y, t, force]` as in file 00: pad coordinates from 0 to 1, top-left origin, milliseconds since the attempt's first contact, and force as a share of `device.force_full`, or null. A hard press may pass 1. |
-| `events` | Everything that happened besides strokes: `undo`, `clear`, `done`, `pause`, `resume`, `help_open`, `help_close`, `stray_touch`, `dont_know`, `abort`. |
+| `events` | Everything that happened besides strokes: `undo`, `clear`, `done`, `pause`, `resume`, `help_open`, `help_close`, `stray_touch`, `dont_know`, `abort`. A `pause` and its `resume` are write mode ending and starting again, which the signal `interruptions` counts. The signal `pauses` is something else, a gap or a stall while writing (4.9), and has no event. |
 
 Points are stored exactly as the device delivered them: no smoothing, no resampling, no
 merging. The file is the record; all processing happens in the scorer and can be redone.
@@ -166,11 +166,12 @@ whoever holds the pad, and it is the holder that calls `pad_leave`. In a lesson 
 file 07, which first lets Escape close a card or clear what was typed, and pauses only
 when neither applies.
 
-**Touches inside the core.** While the pad is held, every touch is also delivered inside
-the core to its holder: `down`, `move`, and then `up` or `cancel`, each with its point and
-its time on the core's clock, whether or not a trace is open. File 07 reads its choices
-there (its section 4.3), so that what a touch chose does not depend on the web view. The
-channel of `pad_stream` carries a copy of the same events for drawing.
+**Touches inside the core.** While the pad is held, every touch of the pen is also
+delivered inside the core to its holder, and a stray touch (4.1) is not: `down`, `move`,
+and then `up` or `cancel`, each with its point and its time on the core's clock, whether
+or not a trace is open. File 07 reads its choices there (its section 4.3), so that what a
+touch chose does not depend on the web view. The channel of `pad_stream` carries a copy of
+the same events for drawing.
 
 **A `cancel` is not a lift.** AppKit reports a touch as cancelled when the system stops
 tracking it without the finger having lifted. The pad itself ends a touch that never
@@ -425,7 +426,7 @@ neither a right-handed nor a left-handed writer has to reach across.
 | Clear and start the character again | Shift + `Z` | Shift + Delete |
 | "Don't know" | `Q` | `/` |
 | Show or hide the key card | `` ` `` | `` ` `` |
-| Leave the pad | Escape | Escape |
+| Leave the pad. In a lesson this pauses, and pressed again leaves (file 07 section 4.2) | Escape | Escape |
 
 - **A tap of Shift** means Shift pressed and released with no other key in between, within
   `shift_tap_max`. Holding Shift to reach Shift + Delete and then letting go does nothing.
@@ -879,10 +880,10 @@ been tested on real traces.
 - **Entering.** A question plays the clip of 你好. In a lesson the pad has been held since
   the loop began (file 07), so the cursor is already parked at the pad's centre, frozen
   and hidden. Had the learner paused, a tap of left Shift would bring them back.
-- **Writing 你.** Seven contacts, the pen being whichever finger touched first. Each point
-  goes into the trace in Rust and, as a copy, to the canvas, where the brush thickens as
-  the finger slows. A thumb brushing the pad's edge is noted as a stray touch and draws
-  nothing.
+- **Writing 你.** Eight contacts for its seven strokes, one of them undone below, the pen
+  being whichever finger touched first. Each point goes into the trace in Rust and, as a
+  copy, to the canvas, where the brush thickens as the finger slows. A thumb brushing the
+  pad's edge is noted as a stray touch and draws nothing.
 - **An undo.** The fourth stroke goes wrong. The learner presses `Z`; the stroke disappears
   from the pad and stays in the trace with `removed_at` set. That is one undone stroke.
 - **Done, twice.** A tap of Shift shrinks 你 to a mark in the right wing. The learner writes 好

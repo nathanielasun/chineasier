@@ -69,6 +69,7 @@ A built character is not a capture. It is the attempt's `response`:
 | `steps` | Every choice and removal in order, with its time since the first touch. This is where undone pieces and restarts are counted from. |
 | `palette` | The eight tiles offered, in the order shown: the order of the ring's places in file 07, clockwise from the top left. |
 | `arrangements_shown` | How many arrangement diagrams were on offer, for the guess chance. |
+| `touches` | Every touch of the answer in order, as file 07 section 2.1 defines the field for a chosen answer, a touch the system cancelled included. Left out of the example above. |
 
 A one-off piece has no node. It is named `piece:` followed by its character and its path, as
 file 01 defines.
@@ -308,13 +309,14 @@ Keys, matching the pad's wherever the action is the same:
 | Divide the current slot | `D` | `K` |
 | "Don't know" | `Q` | `/` |
 | Show or hide the key card | `` ` `` | `` ` `` |
-| Leave | Escape | Escape |
+| Pause, and pressed again, leave (file 07 section 4.2) | Escape | Escape |
 
 Space plays the prompt's clip again, as everywhere in a lesson (file 07), which is why
 dividing a slot is on `D` and `K`.
 
 A filled character is not submitted until the learner marks it done. They may look at it
-and change a piece first.
+and change a piece first. "Done" with a slot still empty is ignored, as it is on the pad
+with nothing written.
 
 **A word** is built as one question for each of its characters, in order. The word stays
 in view at the centre of the ring, under the picture: characters already built in black,
