@@ -183,7 +183,7 @@ A **scope** is a tier (`tier:1`) or a domain.
 The `graph` crate (file 01): `content_version`, `tiers`, `narrower`, `concepts_in`,
 `full_form`, `node`, `prerequisites`, `dependents`, `parts`, `wholes`, `strokes`, `frames`,
 `spelling`, `words_using`, `sounds`, `words_said_with`, `close_sounds`, `lookalikes`, `hint`,
-`meanings`, `words_for`, `kinds`, `near`, `phrases_for`, `phrase`, `contrasts`,
+`meanings`, `words_for`, `kinds`, `phrases_for`, `phrase`, `contrasts`,
 `tier_nodes`, `asset`, `replaced_by`.
 
 Every walk of what a node needs goes through `prerequisites` and `dependents`, which
@@ -191,7 +191,7 @@ follow that relation as file 00 section 3 defines it. The spread of evidence is 
 walk that does not: it follows containment only, never `form_of`, and so uses `parts`,
 `wholes`, `spelling`, `words_using`, `sounds` and `words_said_with`, and `phrase` for a
 phrase's words. `strokes` gives the reference stroke length that handwriting is timed
-against (4.6). `near` is used only to order cold checks.
+against (4.6).
 
 The developer tool `learner rescore` (3.4) also calls the scorers themselves: `ink_score`
 (file 03), `build_score` and `spell_score` (file 04), and `speech_score` (file 06).
@@ -650,8 +650,8 @@ failure takes the credit back.
 - **Structure only.** This is the only way anything comes to be marked as probably known:
   through structure, never through position on a list or closeness of meaning.
 
-**Closeness of meaning** carries no credit. A close neighbour of something known is only
-moved earlier in the queue of cold checks.
+**Closeness of meaning** carries no credit and orders nothing here: cold checks follow
+commonness alone (4.11), so this module never reads file 01's `near`.
 
 **How credit is used.** It adjusts memory for display and for the due test, never the
 engine's state. With memory `p` and credit `x`:

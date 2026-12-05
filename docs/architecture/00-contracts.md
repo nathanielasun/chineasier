@@ -345,8 +345,8 @@ the learner fills, earn nothing.
 Indirect evidence is weaker than direct evidence, is stored apart from it, and is overridden
 by it. It never enters the direct review history that the memory engine is fitted to. It
 follows structure only, and credit through structure is the only way a node comes to be
-marked as probably known. Closeness of meaning and position on any list carry no evidence;
-they only make an item worth checking sooner. Weights and rules are in file 02.
+marked as probably known. Closeness of meaning and position on any list carry no evidence.
+A commoner word is only checked sooner. Weights and rules are in file 02.
 
 ### 5.6 Passive signals
 
