@@ -7,7 +7,7 @@ decided in [02-learner-model.md](02-learner-model.md). The trackpad is read as
 a character without handwriting it: building it from its parts, and, much later and only as
 a tool, typing its pinyin.
 
-Decisions taken for this module, after two research passes and two rounds of questions:
+Decisions taken for this module:
 
 | Topic | Decision |
 |---|---|
@@ -64,11 +64,12 @@ A built character is not a capture. It is the attempt's `response`:
 
 | Field | Meaning |
 |---|---|
-| `arrangement` | The arrangement as finally chosen, written as a structure with slot paths when it is nested. |
-| `slots` | What was placed in each slot at the end. |
-| `steps` | Every choice and removal in order, with its time since the first touch. This is where undone pieces and restarts are counted from. |
+| `arrangement` | The arrangement as finally chosen: the diagram alone where no slot was divided, and otherwise in the form of file 01's `slots`, as `⿰[0]⿱[1.0][1.1]` for one piece beside two stacked. |
+| `slots` | What was placed in each slot at the end, by the slot's path in that form. No slot is empty: an answer is not taken with one unfilled (4.5). |
+| `steps` | Every choice and removal in order, each with `t`, its time since the first touch, and its `kind`. `arrange` has `value`, the diagram chosen, and `slot`, the path of the slot it divides, left out for the outer arrangement. `place` has `slot` and `piece`. `remove` takes back the last thing done, and `clear` everything. This is where undone pieces and restarts are counted from. |
 | `palette` | The eight tiles offered, in the order shown: the order of the ring's places in file 07, clockwise from the top left. |
 | `arrangements_shown` | How many arrangement diagrams were on offer, for the guess chance. |
+| `touches` | Every touch of the answer in order, as file 07 section 2.1 defines the field for a chosen answer, a touch the system cancelled included. Left out of the example above. |
 
 A one-off piece has no node. It is named `piece:` followed by its character and its path, as
 file 01 defines.
@@ -84,10 +85,10 @@ The scorer is `build.parts`. Its `detail`:
 | Field | Meaning |
 |---|---|
 | `arrangement_ok` | Whether the arrangement, nesting included, was right, after flattening (4.2). |
-| Per slot, where the arrangement was right | The piece expected, the piece given, and a verdict: `right`, `wrong_part`, `wrong_form`, or `swapped`. |
-| `pieces`, where the arrangement was wrong | Slots cannot then be compared one for one (4.6). Each piece the character has is listed as `given` or `missing`, as many times as the character has it. Each piece given beyond those is listed as `extra`, or as `wrong_form` where it is the other form of a piece still missing. |
+| `slots`, where the arrangement was right | One `{ path, expected, given, verdict }` for each slot: the piece expected, the piece given, and `right`, `wrong_part`, `wrong_form` or `swapped`. |
+| `pieces`, where the arrangement was wrong | Slots cannot then be compared one for one (4.6). Each entry is `{ piece, status }`. Each piece the character has is listed as `given` or `missing`, as many times as the character has it. Each piece given beyond those is listed as `extra`, or as `wrong_form` where it is the other form of a piece still missing. |
 | `errors` | The kinds present: `arrangement`, `part`, `form`, `swap`. |
-| `mixups` | The pairs to record as mix-ups, each as the piece expected and the piece given (4.7). File 02 records these and no others. |
+| `mixups` | The pairs to record as mix-ups, each as `{ expected, given }` (4.7). File 02 records these and no others. |
 
 `build.parts` returns no attempt parts. A built character is evidence for that character
 alone (4.7), so no part is listed and file 00's `ord` never arises. The same holds for
@@ -99,8 +100,13 @@ Readings are already in the content (file 01). This module adds no table of its 
 
 - The list of misleading spellings (section 4.10) lives in `pipeline/phonology.toml`.
 - That a word's spelling has been shown is an event in the learner's record (file 02).
-- A typed spelling answer is the attempt's `response`: the letters, the tone chosen, and the
-  keys pressed with their times.
+- A typed spelling answer is the attempt's `response`, `{ letters, tone, keys }`:
+  `letters` as they stood at confirming; `tone` from 1 to 4, or 0 for no mark; and
+  `keys`, every key pressed, in order, as `{ t, key }`, with `t` in milliseconds from the
+  start of the prompt and `key` the character typed or the key's name.
+- The scorer is `spell.syllable`. Its `detail` is `{ wrong, typed }`: `wrong` lists which
+  of `beginning`, `rest` and `tone` did not match, and `typed` is the sound that was
+  typed where it is a real one whose mix-up is to be recorded, and otherwise null (4.11).
 
 ### 2.4 Settings
 
@@ -113,32 +119,34 @@ preference `pinyin.use`, `off` by default, kept through file 02's preference com
 
 | Command | Does |
 |---|---|
-| `build_begin(question_id, char)` | Chooses the palette and returns it: eight tiles with the strokes to draw each. Returns the arrangement diagrams in their fixed places, and the guess chance to declare (4.6). Does not return the answer. **Called once for a question**, when it is first shown. Every try of the question uses what that one call returned, which the lesson engine keeps with the step in hand (file 07). |
-| `build_score(response, char)` | Score, correctness and detail for a built answer. A pure function. |
-| `build_reveal(char)` | The character's true arrangement, slots and pieces, for showing after an answer and for introducing a character. |
+| `build_begin(question_id, char)` | For a character ID, chooses the palette and returns `{ tiles, diagrams, guess_chance }`. `tiles` are the eight in the ring's order, each `{ piece, strokes }`, with the strokes to draw it as file 03's `ink_reference` gives a character's. `diagrams` are the twelve places of the two rows, the top row first and each from the left, each a diagram or null for a blank place; the twelfth is always blank. `guess_chance` is the figure to declare (4.6). Does not return the answer. **Called once for a question**, when it is first shown. Every try of the question uses what that one call returned, which the lesson engine keeps with the step in hand (file 07). |
+| `build_score(response, char)` | `{ score, correct, detail }` for a built answer (2.2). A pure function. |
+| `build_reveal(char)` | The character's true arrangement, slots and pieces, for showing after an answer and for introducing a character: `{ arrangement, slots }`, with each slot as `{ path, piece, box, strokes }`. `path`, `piece` and `box` are as file 01's `slots` call gives them, and `strokes` are the piece's own inside the character: the rows of file 01's `strokes(char)` whose `part_path` is the slot's `path` or lies beneath it. Null for a character that cannot be built (4.1). |
 
 Touches come through file 03's capture layer, which file 07 holds for the whole of a
 lesson with `pad_enter` and `pad_leave`. The layer is the same as for writing; only what
 is done with a touch differs. The core reads each touch itself, as file 03 delivers it
 inside the core, and keeps the answer's `steps` (file 07 section 4.3). The web view sees
-the same touches on `pad_stream`, and uses them only to light the tile under the finger. Building has no keyboard fallback: without the trackpad it is done with the mouse.
+the same touches on `pad_stream`, and uses them only to light the tile under the finger.
+Building has no keyboard fallback: without the trackpad it is done with the mouse.
 
 ### 3.2 Spelling
 
 | Command | Does |
 |---|---|
-| `spell_allowed(word, availability)` | Whether the word's spelling may be shown now (section 4.9). |
-| `spell_show(word, availability)` | The permitted word's pinyin with tone marks, syllable by syllable. Preparing this text changes no exposure. |
-| `spell_score(response, sound)` | Score, correctness and detail for a typed syllable. A pure function. |
-| `spell_candidates(letters, tones)` | The words that match what has been typed, for the candidate bar. Only words whose spelling has been shown. |
-| `spell_next(n, availability)` | Up to `n` words whose spelling is eligible and whose prompt can be presented. Uses the budget and one-word fallback in 4.10. |
-| `spell_askable(availability)` | First-time sound questions that meet 4.11 and have playable audio. A neutral-tone sound needs a playable frame with a met carrier. |
+| `spell_allowed(word, availability)` | Whether the word's spelling may be shown now (section 4.9): true or false. |
+| `spell_show(word, availability)` | The permitted word's pinyin with tone marks: a list of its written syllables in order, as text. Null where the spelling may not be shown. Preparing this text changes no exposure. |
+| `spell_score(response, sound)` | `{ score, correct, detail }` for a typed syllable (2.3). The score is the share of beginning, rest and tone that matched, and the answer is correct when all three did. A pure function. |
+| `spell_candidates(letters, tones)` | The IDs of the words that match what has been typed, commonest first, for the candidate bar. Only words whose spelling has been shown. `letters` is the text typed, with any `'`. `tones` has one entry for each syllable typed so far: 1 to 4, or null where the tone is left open (4.12). |
+| `spell_next(n, availability)` | The IDs of up to `n` words, in the order to show them: words whose spelling is eligible and not yet shown, and whose prompt can be presented. Together they bring at most `spell_new_max` new spellings, or it is the one word of the fallback (4.10). |
+| `spell_askable(availability)` | The IDs of the sounds whose first `spell` question meets 4.11 and has playable audio. A neutral-tone sound needs a playable frame with a met carrier. |
 
-The Rust caller supplies read-only availability for presenting a word, playing a
-sound question, and assessing a word's spoken skill. File 07 uses its ordinary
-prompt checks for these lookups, including the utterance's proof, the device and
-the service. Ignore queue priority and the spacing since the last trial for these
-lookups. The spelling module consumes the results without calling the lesson engine.
+`availability` is three tests that the Rust caller passes in, each answering yes or no
+for an ID: whether a word's presentation can be played, whether a sound's question can be
+played, and whether a word's spoken skill can be assessed now (4.9). File 07 answers them
+with its ordinary prompt checks, including the utterance's proof, the device and the
+service, and leaving out queue priority and the spacing since the last trial. The
+spelling module uses the answers without calling the lesson engine.
 
 ### 3.3 What this module calls
 
@@ -206,8 +214,8 @@ two again. The guess chance counts all three (4.6).
 ### 4.3 Slots and their order
 
 - Once an arrangement is chosen the pad shows its slots as plain outlines, in generic
-  proportions. The character's true proportions are shown only after the answer, so the
-  outline does not hint at which pieces fit.
+  proportions, which the web view holds for each diagram. The character's true proportions
+  are shown only after the answer, so the outline does not hint at which pieces fit.
 - Slots are filled in the order they are written. The learner does not pick a slot; the
   next empty one takes the next tile. This teaches the order along the way.
 - A part that is itself a character is placed whole. 想 is 相 over 心. 相 as 木 beside 目 is
@@ -266,18 +274,19 @@ Rules:
   it: the same tiles in the same places. A wrong tile at the first try is recorded as a
   mix-up at once (4.7), and the first of the preferences above draws on that record. A
   palette chosen afresh for the second try could therefore differ from the one the
-  learner had just answered on. So `build_begin` is called once for a question, and what it returned
-  serves every try (3.1).
+  learner had just answered on. So `build_begin` is called once for a question, and what
+  it returned serves every try (3.1).
 - Tiles are placed in an order that does not depend on which are right. It is a shuffle
   seeded by the question's ID, which all the tries share and no other question has.
 - **No two tiles on a palette look alike.** Tiles are compared by glyph: a tracked part's
-  own, and for a one-off piece the `glyph` file 01 keeps for it. File 01 stores that
-  glyph after its part-ID rule, so the two can be compared as they stand. A candidate whose glyph is already on the palette is
-  passed over and the next is taken. Under file 01's rules a one-off piece cannot share
-  a glyph with a tracked part, since a piece that two characters share is tracked. The
-  rule is here so that a slip in the data can never set two identical tiles, one right
-  and one wrong, in front of the learner. `build_score` compares pieces by the same
-  glyph, so a tile is never wrong for looking exactly like the piece expected.
+  own, and for a one-off piece the `glyph` file 01 keeps for it. File 01 stores that glyph
+  after its part-ID rule, so the two can be compared as they stand. A candidate whose
+  glyph is already on the palette is passed over and the next is taken. Under file 01's
+  rules a one-off piece cannot share a glyph with a tracked part, since a piece that two
+  characters share is tracked. The rule is here so that a slip in the data can never set
+  two identical tiles, one right and one wrong, in front of the learner. `build_score`
+  compares pieces by the same glyph, so a tile is never wrong for looking exactly like the
+  piece expected.
 - A tile stays on the palette after it is used and can be used again. 朋 is 月 twice, and
   several tier-1 characters repeat a piece in this way.
 - A wrong tile that would make a different real character is allowed and is among the best
@@ -308,14 +317,14 @@ Keys, matching the pad's wherever the action is the same:
 | Divide the current slot | `D` | `K` |
 | "Don't know" | `Q` | `/` |
 | Show or hide the key card | `` ` `` | `` ` `` |
-| Leave | Escape | Escape |
+| Pause, and pressed again, leave (file 07 section 4.2) | Escape | Escape |
 
-Space plays the prompt's clip again, as everywhere in a lesson (file 07). Dividing a slot
-was first given to Space and moved to `D` and `K` when file 07 set out the keys as a
-whole.
+Space plays the prompt's clip again, as everywhere in a lesson (file 07), which is why
+dividing a slot is on `D` and `K`.
 
 A filled character is not submitted until the learner marks it done. They may look at it
-and change a piece first.
+and change a piece first. "Done" with a slot still empty is ignored, as it is on the pad
+with nothing written.
 
 **A word** is built as one question for each of its characters, in order. The word stays
 in view at the centre of the ring, under the picture: characters already built in black,
@@ -508,7 +517,7 @@ evidence for `write` or `assemble`, and gives no credit to reading.
 eligible, plays it, and lets its spelling appear syllable by syllable under the pitch shape
 the learner already knows. The marks of the first, second and fourth tones are those
 shapes drawn small. The third tone's mark shows the full dip and rise, which its pitch
-shape draws only faintly now that a low tone is enough (files 06 and 07), and the neutral
+shape draws only faintly, since a low tone is enough (files 06 and 07), and the neutral
 tone has a shape and no mark. Each mark is shown beside its shape.
 
 **A few new things at a time.** The things to learn are spellings as pinyin writes them:
@@ -517,9 +526,10 @@ and not the fuller form file 01 keeps for comparing sounds; and the tone marks. 
 in this module works from the written syllable. File 01's normalised fields are never
 shown, never typed and never used to decide what has been learned. A syllable with the `r`
 ending is one written syllable, `nǎr`, which is how file 01's `pinyin` gives it; the `r`
-is one more spelling to learn. `spell_next` orders
-eligible words so that each brings as few new spellings as possible, a word with exactly one
-new spelling first, and no spelling lesson introduces more than `spell_new_max`.
+is one more spelling to learn. A spelling is new until a word that has it has been shown,
+which file 02's `spelled` events say: nothing else is recorded. `spell_next` orders
+eligible words so that each brings as few new spellings as possible, a word with exactly
+one new spelling first, and no spelling lesson introduces more than `spell_new_max`.
 
 **One word always comes.** A first word cannot always keep under that limit. A syllable
 brings its opening letters, its rest and its tone mark, so 好 alone is three new
@@ -562,7 +572,8 @@ alternative held in reserve.
 **The written tone is the dictionary's.** 你好 is said with a second tone and a third, and
 written with two third tones. The first time a word like that is spelled, a short lesson
 shows the tones as said beside the tones as written, on that word and a few others. The
-rule is shown by those examples and is not stated: file 07 writes no instruction. Typing uses the written tone throughout.
+rule is shown by those examples and is not stated: file 07 writes no instruction. Typing
+uses the written tone throughout.
 
 ### 4.11 The `spell` skill
 
@@ -678,7 +689,7 @@ elsewhere.
 | Setting | Start | Used in |
 |---|---|---|
 | Palette size | 8 | 4.4 |
-| `pause_ms` | 1000 ms, as on the pad | 4.6 |
+| `pause_ms` | File 03's value | 4.6 |
 | `spell_floor` | 0.85 | 4.9 |
 | `spell_new_max` | 3 | 4.10 |
 
@@ -706,10 +717,9 @@ elsewhere.
 - **Pinyin.** Months in, the learner opens search and turns the tool on. 你好 has oral
   confidence of 0.9, so its spelling may be shown: `nǐ hǎo`, under the two pitch shapes.
   If no eligible word brings fewer new spellings than its five, it comes alone, though
-  five is over `spell_new_max`.
-  Because it is said with a second tone first, the short lesson on written tones runs. 吗,
-  met last week, has no spelling anywhere yet: the pattern that uses it is not yet firm by
-  ear.
+  five is over `spell_new_max`. Because it is said with a second tone first, the short
+  lesson on written tones runs. 吗, met last week, has no spelling anywhere yet: the
+  pattern that uses it is not yet firm by ear.
 - **Spelling a sound.** A clip of `hǎo` said alone plays. The learner types `h`, `a`, `o`,
   presses Tab three times to reach the dipping shape, and confirms. `sound:hao3`, `spell`
   is proved. Their `listen` for it is untouched either way.
@@ -827,9 +837,9 @@ this module, because file 07 uses it when it introduces a character. It only rea
      back the floor for unseen words and keeps acknowledged spellings available.
 9. **Spelling lessons.** `spell_next` never brings more than `spell_new_max` new
    spellings, with one exception: where no eligible word fits under that, it returns the
-   one word that brings fewest, alone, so 你好 can be a first spelling.
-   A contrast runs only between sounds firm by ear and already spelled. The lesson on
-   written tones runs the first time a word with a tone change is spelled.
+   one word that brings fewest, alone, so 你好 can be a first spelling. A contrast runs only
+   between sounds firm by ear and already spelled. The lesson on written tones runs the
+   first time a word with a tone change is spelled.
 10. **The `spell` skill.** A misspelled syllable lowers `spell` for that sound and leaves
     `listen` unchanged. A wrong answer that is itself a real syllable records a mix-up.
     `spell` never appears in a family view or in the count of unsettled nodes. `ma` left
@@ -854,129 +864,6 @@ this module, because file 07 uses it when it introduces a character. It only rea
 
 ## 9. Carried forward
 
-- **File 01**, revision 7: tracked parts against one-off pieces; the `piece` table and the
-  slots of each character; squeezed forms linked only to tier-1 characters; lookalikes among
-  parts; the corrections the measurement turned up; the list of misleading spellings in
-  `phonology.toml`; the `pinyin` call. Asked of it since, and done: a one-off
-  piece's `glyph` is stored after the part-ID rule, and file 01's checks hold that no
-  one-off piece has the glyph of a tracked part. The palette passes such a tile over all
-  the same (4.4).
-- **File 02**, revision 4: a one-off piece costs nothing; a built word is one question per
-  character; the `spell` skill kept out of families and of the unsettled count; the event
-  that a spelling was shown; follow-ups for building errors. Since then: the mix-ups it
-  records from a built answer are the pairs the scorer names in `mixups`, so a swap and
-  an unclear pairing under a wrong arrangement add none; the mix-up record needs no mark
-  for form against piece, since the pair says which; and a built answer has no attempt
-  parts, so file 00's `ord` does not arise for one.
-- **File 03**: the key card moves to the `` ` `` key, because Tab is the tone key when
-  typing.
-- **File 07**, now written, settles: when building is used in an introduction and as a
-  question; the prompt that tells apart two characters with the same sound, which is the
-  picture; how a spelling lesson, a contrast and the written-tone lesson look; and the
-  look of the palette, the diagrams and the candidate bar. It puts the palette on the
-  ring of its stage, the diagrams in two rows with the prompt between them, and the word
-  being built at the centre, and it moves dividing a slot from Space to `D` and `K`. A
-  spelling lesson is a run of its own, offered from the opening screen while the tool is
-  on. Handed to it since: `build_begin` is called once for a question and its palette
-  serves every try; the guess chance of a built answer is the figure `build_begin`
-  returns, which counts the ways an arrangement can be given and leaves the arrangement
-  out for a character written against its diagram's order; `spell_next` may return one
-  word that brings more than `spell_new_max`; and a spelling no longer waits for a spoken
-  skill to be proved, which settles the half of file 07's doubt about slow spoken proof
-  that concerned spelling.
-- **File 08**: search and destinations through the candidate bar; where the pinyin tool is
-  turned on.
-- **File 09**: whether a technical field proposes the pinyin tool, and how English lookup
-  sits beside it.
-
-## 10. Change log
-
-- First draft, after two research passes and two rounds of questions.
-- After a consistency audit of files 00 to 04:
-  - The palette is fixed by the question's ID, which tries share; the attempt's ID differs
-    for each try. Tiles can be reused, for characters that repeat a piece, and the guess
-    chance is recomputed. `changes` does not apply to building. No mix-up is recorded for a
-    one-off piece.
-  - The test for showing a spelling is stated as this module's own: listening firm, and
-    speaking too if it is practised. It no longer cites a family value that works
-    differently.
-  - Spelling works from the written syllable only. A sound that exists only through a tone
-    change is not asked. Illegal spellings are wrong.
-  - In a typing context every key is read by the character it produces. Option with Tab
-    goes forward. When an input method takes the keys, the field stops instead of guessing.
-  - Two characters with identical pieces cannot reach a lesson; the build stops first.
-- After the follow-up check on that audit (points C1, C7 and C8) and an independent read of
-  the fixes:
-  - Acceptance check 2 names the question ID, and check 12 allows the field to stop with
-    its notice. `steps` no longer claims to record changes of mind, which do not apply.
-  - A syllable with the `r` ending is one written syllable. The candidate bar takes `nar`
-    and `naer` for 哪儿; the `spell` exercise takes the written form only.
-  - `tiers` added to the graph calls.
-  - A grammar word's spelling follows the `listen` of a pattern that uses it. As written
-    before it followed reading aloud alone, which a learner without the microphone never
-    practises.
-  - "No record mentions a one-off piece" was too strong: a built answer names the tile
-    placed. What holds is that no state and no mix-up is kept for one.
-  - A one-off piece counts as met when its character was taught or proved by handwriting,
-    not when it was only read. `dependents` added to the graph calls, for the patterns
-    that use a grammar word.
-- After file 05: a neutral-tone sound is spelled from a frame, since it is never played
-  alone. The tone cycle has a fifth place, no mark, for the neutral tone.
-- After a second independent read, of files 00 to 05 together:
-  - No mark leaves the tone open in the bar and is the neutral tone in the `spell`
-    exercise. As first written the two could not be told apart. A toned sound left
-    unmarked is wrong on its tone and records no mix-up.
-  - A neutral-tone sound is not asked while no carrier of its frames is met. The `spell`
-    and bar checks cover the fifth place.
-  - `meanings` added to the graph calls, for telling a grammar word.
-  - The device a character was built with is the attempt's `device` signal. It is listed
-    among the signals and checked; a typed spelling carries `keys`.
-- After file 07:
-  - The palette's eight tiles stand on the ring of file 07's stage, round the character
-    as it takes shape, where they had been two rows of four. The arrangement diagrams
-    keep their two rows of six, now along the top and bottom edges with the prompt
-    between them.
-  - Dividing a slot is `D` or `K`. Space is "hear it again" everywhere in a lesson, and
-    `;` where Space confirms what was typed.
-  - The word being built stands at the centre of the ring, not above the pad.
-  - The worked example no longer has the learner tap Shift to begin: in a lesson the pad
-    is already held.
-  - After two independent reads of file 07's first draft: the remove key also takes back
-    a slot's division; the palette's order is the ring's; Escape clears what was typed
-    and pauses only when nothing is; the preference `pinyin.use` is named; the lesson on
-    written tones states no rule; the tone marks are no longer said to be the pitch
-    shapes drawn small, which the third tone's is not.
-  - After a confirming read of file 07: `spell_askable`, since file 07 asks the sounds
-    that newly qualify and no command named them; the core reads a build's touches
-    itself, where this file still had the web view sending them; building has no digit
-    keys.
-- After the second outside check of files 01 to 07, and a last read of file 07's rework:
-  - **The palette is chosen once for a question.** A wrong tile at the first try adds a
-    mix-up at once, and a palette chosen again for the second try could have differed.
-    The question's ID still seeds the places.
-  - **A wrong arrangement** has a stated order for its slots, by diagram. Before, the
-    order was defined only by strokes the wrong arrangement does not have. The pieces
-    under it are compared as a multiset, so one 月 no longer passes for the two of 朋,
-    and the score under it is stated.
-  - **Where the first tile lands** can show that an arrangement was right, for a
-    character written against its diagram's usual order. The declared guess chance
-    leaves the arrangement out for such a character. It also counts each way an
-    arrangement can be given, three for a three-stack. `build_begin` returns the figure.
-  - **Mix-ups** are named by the scorer. A swap gives none, and a wrong arrangement
-    gives one only where the pairing is beyond doubt. The mix-up record was said to keep
-    form and piece apart, and it has no field for that: the pair itself says which.
-  - **No two tiles look alike**, by glyph, and pieces are scored by glyph.
-  - **`spell_next` always returns a word**, alone where none fits under `spell_new_max`.
-    Held strictly, the limit shut out most words of two syllables at the start.
-  - **A spelling waits on confidence in speaking, not on proof of it**, and not on
-    speaking at all while `speech.use` is off. Before, one spoken answer made a learner
-    wait for a proof that a learner who never spoke was not asked for.
-  - `build.parts` and `spell.syllable` are said to return no attempt parts.
-- After an independent read of that round: a built answer's score is always out of the
-  character's own decisions, whatever diagram was chosen; a right piece given twice is a
-  `part` error; glyphs are compared as file 01 stores them, which is after its part-ID
-  rule; the note on touches no longer reads as if the web view decided anything; the
-  claim about two-syllable words is narrowed.
-- After a further outside review: buildability is one stored flag, `char.buildable`,
-  read by every file; the first condition for spelling a sound says what it claims, and
-  is waived where no question can reach the sound's `listen`.
+What this file handed to files 01, 02, 03 and 07 is stated in those files, and is not
+repeated here. What it hands to files 08 and 09 is in the README's lists "File 08 must
+settle" and "File 09 must settle", in the entries that begin "From file 04".

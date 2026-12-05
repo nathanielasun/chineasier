@@ -120,20 +120,25 @@ Template for every module file:
 6. Failure cases and what the user sees.
 7. Untested assumptions and the test that would settle each.
 8. Build steps in order, each with its acceptance check.
-9. Carried forward: what the file hands to the files after it and to the hands-on tests.
-10. Change log.
+9. Carried forward: what the file still hands to files not yet written, to the hands-on
+   tests and to the build. What a written file has taken up is stated in that file and is
+   not repeated.
+
+A file keeps no change log of its own. What changed and why is in the commit history
+(`git log -- <file>`). The logs the files carried before 5 December 2026 are in
+[history-before-git.md](history-before-git.md).
 
 ### Shared contracts
 
 Node IDs, edge names, the skills, the rules of evidence, the attempt record, capture
-formats, the interface principles, storage
-layout and process boundaries are defined in [00-contracts.md](00-contracts.md) and nowhere
-else. Module files refer to it rather than restating it.
+formats, the interface principles, storage layout and process boundaries are defined in
+[00-contracts.md](00-contracts.md) and nowhere else. Module files refer to it rather than
+restating it.
 
 ## Modules and what each architecture file must settle
 
 ### 1. Knowledge graph and content pipeline
-- **Nodes and edges:** as named in file 00. Characters, bound parts, words, sounds,
+- **Nodes and edges:** as named in file 00. Characters, parts, words, sounds,
   concepts, grammar patterns and domains. Phrases are practice material, not nodes.
 - **Stable IDs** (`char:好`, `word:你好:ni3hao3`) so progress survives a content rebuild.
 - **Sources:** Make Me a Hanzi (strokes, structure), Unihan (readings, radicals), CC-CEDICT
@@ -153,7 +158,8 @@ else. Module files refer to it rather than restating it.
 - **Images:** ARASAAC pictograms first, then emoji-style drawings, photos, and locally
   generated images, with a review step for every image.
 - **Grammar words** get their meaning from patterns and from contrasts between two phrases
-  that differ only in that word, using the syllabus's own example phrases.
+  that differ only in that word. The shorter phrase must be attested: a built word, a
+  syllabus example, or a sentence from an open collection (file 01 section 4.9).
 
 File 01 must settle:
 - The `content.db` schema table by table.
@@ -301,10 +307,9 @@ Designed in full in [06-pronunciation-scoring.md](06-pronunciation-scoring.md). 
   the scorer is confident. A can't-tell answer counts as no evidence, and a recording that
   cannot be judged at all is asked again.
 - **Tone first.** Two pitch trackers must agree. A tone is judged on the later part of its
-  syllable, or on all of it where no syllable came before, against the bands the
-  reference clips are held to, and its height in the
-  learner's voice counts. A third tone need only be low, so long as it does not begin
-  high.
+  syllable, or on all of it where no syllable came before, against the bands the reference
+  clips are held to, and its height in the learner's voice counts. A third tone need only
+  be low, so long as it does not begin high.
 - **No set-up step.** The program learns the middle of the learner's voice from their
   first answers, and takes the width of the scale from the native voices.
 - **One fixed bar**, which does not move with progress.
@@ -349,10 +354,10 @@ Designed in full in [07-lesson-engine.md](07-lesson-engine.md). In outline:
   and after that written only from memory.
 - **Every exercise type tests one named skill**, with a declared pass mark and guess
   chance. What a standing then claims is no more than its questions could show: a spoken
-  skill is the word's tones, and a pattern's skills are that its phrases are told apart. A handwritten word also gives a direct result for each of its characters.
-  Recognition is proved by three right answers on a field of eight pictures. A spoken
-  answer shows its tones, not its word: it is declared at one chance in four a syllable,
-  and a word's spoken skills are proved only while its heard ones are.
+  skill is the word's tones, and a pattern's skills are that its phrases are told apart. A
+  handwritten word also gives a direct result for each of its characters. Recognition is
+  proved by three right answers on a field of eight pictures. A spoken answer shows its
+  tones, not its word, so a word's spoken skills are proved only while its heard ones are.
 - **Nothing in an introduction is a question**, and every question ends on the right
   answer, shown and heard. The verdict is two squares on the confidence scale, before and
   after, and nothing is marked in red. A question that cannot be played, for want of a
@@ -361,8 +366,7 @@ Designed in full in [07-lesson-engine.md](07-lesson-engine.md). In outline:
   turns after the word is met, and the last question of the loop an easy one. Where part
   of a word may be known already, the loop checks it with one question before it teaches
   anything, and a right answer by ear or by sight shortens the teaching without counting
-  as proof. What a
-  loop leaves right and not yet proved is asked again in review.
+  as proof. What a loop leaves right and not yet proved is asked again in review.
 - **Where a loop stands is worked out from the record.** A loop that was left resumes
   within half an hour, asking before it goes on and showing again what was missed. Later
   it is closed, and its loose ends open the next loop.
@@ -386,7 +390,8 @@ File 07 must settle:
   meaning comes later.
 - The phrase exercise that leaves a grammar word out for the learner to write or build:
   the one check of a grammar word's form that needs no microphone. Also what a read-aloud
-  step becomes when the microphone is not in use: practice that is never interpreted.
+  step becomes when a spoken answer cannot be assessed: practice that is never
+  interpreted.
 - How a node the learner met by proving it appears inside a new item: named, and taught
   only in what they have not proved, so a character they have read and never written
   still gets its stroke order. How a phrase loop presents a word again as a refresher.
@@ -408,7 +413,7 @@ File 07 must settle:
     the model, pointed out after a wrong or can't-tell answer;
   - the settings for speaking, for the judging of consonants and vowels and for the
     microphone, and the voice check;
-  - how a third tone's shape is drawn, now that low is enough;
+  - how a third tone's shape is drawn, given that low is enough;
   - the pass mark of 0.5 that file 06 fixes for every spoken exercise;
   - closing the microphone before a replay, so that the clip is not recorded as the
     learner;
@@ -437,6 +442,8 @@ File 08 must settle:
 - The visual encoding of confidence, frontier and chosen branches.
 - Interactions: choosing a branch, inspecting a node, starting study from the map.
 - The renderer, confirmed against the expected node count on this machine.
+- From file 01: what `graph_get_neighbourhood` returns.
+- From file 00: whether the map draws a character and its one-character word as one item.
 - View modes for reading, writing and oral confidence, and a combined view.
 - The colour scale (red to green, dark to light), and distinct looks for inferred items and
   items not yet met.
@@ -445,13 +452,14 @@ File 08 must settle:
   form such as 亻, and the frontier as file 02 supplies it.
 - From file 07: the map in that file's colours, faces and symbols, and a night theme; an
   item's detail view, with the four-step scale and a pattern's own statement once its
-  words are met; a node opened on the map attempted through the lesson engine, and how
-  the route to it is shown after a failed attempt; starting over on part of the graph;
-  where a spelling may be seen outside a spelling lesson; and where the pinyin tool is
-  offered besides settings.
+  words are met; a node opened on the map attempted through the lesson engine, and how the
+  route to it is shown after a failed attempt; starting over on part of the graph (file
+  02's `learner_restart`, which no lesson screen offers); where a spelling may be seen
+  outside a spelling lesson; and where the pinyin tool is offered besides settings.
 - From file 02: how a region with nothing met, and so no average, is drawn; a node that
-  cannot be asked yet because nothing ready contains it; and what starting over on one
-  skill of a node does and does not undo.
+  cannot be asked yet, because it is not ready or because nothing ready contains it; and
+  what starting over on one skill of a node does and does not undo.
+- From file 04: search, and setting a destination by typing, through the candidate bar.
 
 ### 9. Technical vocabulary
 - Domains as subgraphs layered on the everyday graph, from Wikidata, CC-CEDICT and field
@@ -466,6 +474,11 @@ File 09 must settle:
 - The rule for showing English.
 - Cold checks on entering a field the learner may partly know, where English may stand in as
   the meaning side.
+- From file 07: how a technical term's English is shown in a lesson, and whether a term
+  built from known characters opens with a guess (file 07 section 4.8).
+- From file 04: what counts as opening a technical field, since the program mentions the
+  pinyin tool the first time the learner opens search or such a field; and how looking a
+  term up in English sits beside that tool.
 
 ## Feasibility tests (run only after the architecture is approved)
 
@@ -474,24 +487,25 @@ Each architecture file names its fallback in case its test fails.
 1. Absolute trackpad capture inside a Tauri window, with the cursor parked, frozen and
    hidden: both capture paths logged side by side, the sample rate, the pressure value at
    writing force, ink latency, the Shift tap, whether touches at the corners and edges
-   arrive as resting, choosing by touch on the ring of the stage
-   (files 04 and 07), the trackpad held through a whole loop, the window moved and
-   resized from the keyboard while the pad is held, and recovery after sleep or a crash:
-   the app is killed outright while writing, and the cursor must be visible and move. Its first measurement is the private framework's
-   pressure during light, moving strokes, which decides whether the ink can follow force.
-   Decides module 3.
+   arrive as resting, choosing by touch on the ring of the stage (files 04 and 07), the
+   trackpad held through a whole loop, the window moved and resized from the keyboard
+   while the pad is held, and recovery after sleep or a crash: the app is killed outright
+   while writing, and the cursor must be visible and move. Its first measurement is the
+   private framework's pressure during light, moving strokes, which decides whether the
+   ink can follow force. Decides module 3.
 2. Local speech models for Mandarin on an M1 with 16 GB: each candidate voice run over
    everything tier 1 needs, at both paces, and the share of its clips that pass the pitch
    and recognition checks. Also fits the tone bands on recordings whose tones are known,
    and measures how often each check passes a wrong reading. It picks the pair of pitch
    trackers and fits the width of the learner's scale from the reference voices. Decides
-   the generated voice (files 05 and 06). A fixed part of the labelled recordings is
-   kept out of every fit as a hold-out. The test also fits where a first or lone
-   syllable is judged from, sets the length limit for a neutral syllable from recorded
-   words, shows whether the generated voice can give each sound a second recording. What
-   it fits and what it holds out are what `speech prove` runs on later, at build step
-   6: until a proof holds, no spoken answer is judged. Nothing is tuned on the
-   hold-out.
+   the generated voice (files 05 and 06). A fixed part of the labelled recordings is kept
+   out of every fit as a hold-out. The test also fits where a first or lone syllable is
+   judged from, sets the length limit for a neutral syllable from recorded words, sets the
+   limit on the cost of lining one voice up with another's clip of the same word (file
+   06's `align_cost_max`), and shows whether the generated voice can give each sound a
+   second recording. What it fits and what it holds out are what `speech prove` runs on
+   later, at build step 6: until a proof holds, no spoken answer is judged. Nothing is
+   tuned on the hold-out.
 3. Speaking, in your own voice: the microphone at your usual seat, four deliberate pitch
    gestures (high and level, rising, low, falling), the time scoring takes on this machine,
    and how often the scorer cannot tell (file 06). Also how a clip's tail fades in your
@@ -528,32 +542,65 @@ Each architecture file names its fallback in case its test fails.
 6. Reference audio second pass: the natural pace and further voices. Scoring the learner's
    voice adds the microphone, the learner's scale, and tone verdicts. Install verified
    models and proof together (file 06). Enable assessment only for utterances whose
-   required kinds have coverage. The initial single-voice frames remain usable for
-   listening and speaking practice.
+   proof holds: one proof for a single syllable said alone, and one for everything
+   longer (file 06 section 4.13).
 7. Building characters from pieces.
 8. Technical vocabulary.
 9. The pinyin tool.
 
+## Settled during the build
+
+Rare cases whose answer is better found by running the program than written in advance.
+Each has a starting default, so no build step waits on a decision, and the owner sees the
+default running before it is kept. A case that a test settles is in section 7 of its own
+file and is not repeated here. A case is added here in one line, and is not specified in
+the files (`AGENTS.md`, rule 7).
+
+| Case | Where | Start with |
+|---|---|---|
+| The closing screen of a review run that asked about many nodes, or that ended before any question | File 07 section 4.17 | The loop's layout with the most recent items, and no closing screen for a run that asked nothing. |
+| How unasked skills and skills waiting for proof take turns inside their one place in three | File 02 section 4.12 | Strict alternation, the one that has waited longest first. |
+| A building-block loop whose first word shares no brought part or sound with any other candidate | File 02 section 4.10, step 3 | Fill it with the next best-ranked candidates that fit, up to five items. |
+| The opening screen with no loop, no review and no spelling lesson on offer | File 07 section 4.12 | An empty stage with the map and settings keys live, and nothing for "go on" to start. |
+| What a step's `show` holds for each of the step kinds | File 07 section 3.2 | The entries of file 07 section 2.1, each with where it stands on the stage. Each kind's list is fixed as its screen is built. |
+| A word the learner has met gets another first meaning in a new build | File 02 section 4.5, file 07 section 4.7 | Present it again as a refresher is, with the new picture, the next time a loop or a review reaches it. |
+| Sound is lost in the middle of a loop | File 05 section 6, file 07 section 6 | The loop pauses itself under the message, as a lesson left alone does. |
+| The opening checks on a new profile while no sound can be played | File 07 section 4.12 | The checks by sight and in writing only, and no loop after them until sound plays. |
+| Two runs of strokes tie for the longest rising run, so which strokes are marked as out of order is open | File 03 section 4.8 | Keep the run that was written first. |
+| Another trackpad is touched after a pause in the middle of a written answer | File 03 section 4.2 | End the answer as interrupted and ask it afresh. |
+| Whether a tone proof must hold for each tone and not only overall | File 06 section 4.13 | The overall limits, with the report by tone. Tighten if one tone is seen to lag. |
+| The provisional scale puts a recording's median at 2.5, which is the middle only while `scale_below` and `scale_above` are equal | File 06 section 4.6 | Equal widths, as now. If a fit makes them unequal, put the median at the scale's own middle. |
+| A ladder word whose check can never be played on this installation, as with a damaged clip | File 02 section 4.11 | Its family's search waits on that rung, and words are taught without a check first. Let the search pass the rung only if this is seen to happen. |
+| A learner with a trackpad who wants to use the mouse | File 03 section 4.2 | No way to choose it: the mouse stays the fallback for a machine with no trackpad. |
+
 ## Status
+
+A file is **accepted** when its text is on `main`. Changes reach `main` only as a branch
+that the owner has reviewed (`AGENTS.md` at the repository root gives the rule). Until
+then a file is under review, however often it has been revised. Before git, acceptance
+was recorded in this table revision by revision. That record is in this file's history.
 
 | File | State |
 |---|---|
-| [00-contracts.md](00-contracts.md) | Accepted for now; corrected after the consistency audit and its follow-up check, extended after files 05 and 06 and for the force reader, corrected after two independent reads, extended after file 07, and corrected again after the second outside check of files 01 to 07; awaiting review |
-| [01-knowledge-graph.md](01-knowledge-graph.md) | Revision 7 accepted for now. Revisions 8 through 13 awaiting review. |
-| [02-learner-model.md](02-learner-model.md) | Revision 4 accepted for now. Revisions 5 through 10 awaiting review. |
-| [03-writing-pad.md](03-writing-pad.md) | Accepted for now; corrected after the consistency audit, its follow-up check and two independent reads, extended after file 07, and corrected after the second outside check of files 01 to 07 (the grade's floor, the assignment table, a cancelled touch, looking over); awaiting review. The force reader for the ink is agreed. |
-| [04-character-input.md](04-character-input.md) | Accepted for now; corrected after the consistency audit and its follow-up check, extended after file 05, corrected after two independent reads, changed after file 07 (the palette's layout, the divide key), and corrected after the second outside check of files 01 to 07 (one palette for a question, wrong arrangements, the declared guess chance, when a word may be spelled); awaiting review |
-| [05-reference-audio.md](05-reference-audio.md) | First draft, corrected after two independent reads and revised after the learner's question on clip review, again after file 06, in two commands and its note on fetching after file 07, and after the second outside check of files 01 to 07 (the tone bands, a clip's ID, the hold-out); its two question rounds are closed; awaiting review |
-| [06-pronunciation-scoring.md](06-pronunciation-scoring.md) | Accepted for now, after an independent read, its confirming pass and the archived 05–06 check. Changed after the second outside check of files 01 to 07: the tone bands, neutral syllables, finding the syllables, the learner's scale, the opening tail, and the proof; awaiting review. |
-| [07-lesson-engine.md](07-lesson-engine.md) | Rewritten after two independent reads of its first draft, corrected after two confirming reads and a last independent read, for both versions of the consistency check, and for a further outside review of 3 December 2026; awaiting review. |
+| [00-contracts.md](00-contracts.md) | Written. Under review: not yet on `main`. |
+| [01-knowledge-graph.md](01-knowledge-graph.md) | Written. Under review: not yet on `main`. |
+| [02-learner-model.md](02-learner-model.md) | Written. Under review: not yet on `main`. |
+| [03-writing-pad.md](03-writing-pad.md) | Written. Under review: not yet on `main`. |
+| [04-character-input.md](04-character-input.md) | Written. Under review: not yet on `main`. |
+| [05-reference-audio.md](05-reference-audio.md) | Written. Under review: not yet on `main`. |
+| [06-pronunciation-scoring.md](06-pronunciation-scoring.md) | Written. Under review: not yet on `main`. |
+| [07-lesson-engine.md](07-lesson-engine.md) | Written. Under review: not yet on `main`. |
 | 08-knowledge-map.md | Not started |
 | 09-technical-vocabulary.md | Not started |
-| [01-07-consistency-check.md](01-07-consistency-check.md) | Current severity-ranked review, verified closures, and corresponding acceptance cases. The two earlier inventories are archived. |
-| [01-04-consistency-check.md](archived-checks/01-04-consistency-check.md) | Archived review of files 00 to 04. |
-| [05-06-consistency-check.md](archived-checks/05-06-consistency-check.md) | Archived review of files 05 and 06. |
 
-The latest review records the follow-up changes across 00–07 and their acceptance
-cases in the consistency check.
+Records, which change no rule:
+
+| File | Holds |
+|---|---|
+| [final-consistency-check.md](final-consistency-check.md) | The from-scratch check of 5 December 2026 that led to the consolidation. |
+| [01-07-consistency-check.md](01-07-consistency-check.md) | The second reviewer's check of 3 December 2026. |
+| [archived-checks/](archived-checks/) | The earlier checks of files 00 to 04 and of files 05 and 06. |
+| [history-before-git.md](history-before-git.md) | The change logs the files carried before git. |
 
 Code starts only after the full set is accepted.
 
@@ -580,7 +627,7 @@ Code starts only after the full set is accepted.
   speaker's decision, or is a short clip marked as passed on tone alone; and each was
   heard through by the learner. Flagged clips return to review.
 - **Pronunciation:** test the unfiltered hold-out and paired reference recordings
-  against their positive and negative limits for each supported kind. Verify that
+  against their positive and negative limits, once for each of the two proofs. Verify that
   unsupported utterances stay in practice, isolated assessment can run on its own,
   and an interrupted speech install leaves a complete generation or unavailable
   assessment. Check the learner's deliberate pitch gestures and the can't-tell rate.

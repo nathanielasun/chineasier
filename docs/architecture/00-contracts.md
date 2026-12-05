@@ -2,7 +2,7 @@
 
 Names and formats that more than one module depends on. They are defined here and only here.
 A module file may narrow a contract (add columns, add an exercise type) but may not rename or
-redefine anything below. Changes to this file are listed in the change log at the end.
+redefine anything below. Changes to this file are in its commit history.
 
 ## 1. Terms
 
@@ -33,7 +33,7 @@ redefine anything below. Changes to this file are listed in the change log at th
 | Item | One word or one pattern taught in a loop, together with whatever it brings: the characters, parts and sounds it needs that the learner has not met. A word that can only be heard in a frame may also bring the frame's first syllable (file 05). |
 | Shape only | A character or part with no sound and no meaning to prompt it. Introduced inside the character that contains it and never asked on its own. |
 | One-off piece | A piece of a character that no other character of the tier shares and that is not a syllabus character itself. Not a node: it comes with its character, costs nothing and is tracked nowhere (file 01). |
-| Frontier | The unmet words and patterns closest to what the learner has met: those that would bring the fewest unfamiliar elements (file 02). |
+| Frontier | The unmet words and patterns the program could teach next, in the order it ranks them (file 02 section 4.10). |
 | Phrase | A short piece of Mandarin used as practice material. Not a node; it has no memory of its own. |
 | Clip | One reference recording of a sound, a word or a phrase, made or collected ahead of time and checked before use (file 05). |
 | Voice | One speaker, human or generated, with a stable ID. Every clip belongs to one voice. |
@@ -69,6 +69,11 @@ single item; that is a display choice for file 08.
 Phrases are not nodes. A phrase is material that exercises the words and the pattern inside
 it; the learner is meant to learn the pattern, not the sentence. Phrases have IDs of the form
 `phrase:p000123` so that attempts can name the one that was shown.
+
+A piece of a character that is not a node (file 01's one-off pieces) has no ID of these
+kinds. Where a record has to name one, it is written `piece:你:1`: the character, then
+the piece's path in it. That is a label inside a record. It is never a node, and nothing
+is tracked for it.
 
 ### 2.2 ID grammar
 
@@ -132,9 +137,10 @@ two purposes:
   node, and how the relation shapes what the program proposes is the learner model's rule
   (file 02).
 - **Indirect evidence.** An answer about a whole says something about its parts, and the
-  reverse (section 5.5). Evidence follows the four containment edges only, never `form_of`:
-  writing 亻 well says little about writing 人. It is the one walk that does not use the
-  needs relation, and it goes through file 01's containment calls instead.
+  reverse (section 5.5). Evidence follows the three containment edges only, `built_from`,
+  `spelled_with` and `said_with`, and from a phrase to its words. It never follows `uses`
+  or `form_of`: writing 亻 well says little about writing 人. It is the one walk that does
+  not use the needs relation, and it goes through file 01's containment calls instead.
 
 ## 4. Skills
 
@@ -189,14 +195,14 @@ which word is meant. A squeezed form whose full character is in the tier shares 
 character's meaning, so nothing can prompt it apart, and it is asked only inside a
 character.
 
-**Asked on its own.** A skill can be put as a question only when something can prompt it: a
-meaning or a sound. A character or part with no one-character word and no hint has neither,
-and is **shape only**. It is introduced inside the character that contains it and never asked
-on its own. Its `write`, where the table above tracks one, is still followed, from what
-the learner does when they write the things that contain it (section 5.5). The same holds
-for a squeezed form whose full character is in the tier. Where no question reaches such a node at all, what is known of
-it rests on inference alone, and the learner model reports its value with a mark that says
-so (file 02).
+**Asked on its own.** A skill can be put as a question only when something can prompt it:
+a meaning or a sound. A character or part with no one-character word and no hint has
+neither, and is **shape only**. It is introduced inside the character that contains it and
+never asked on its own. Its `write`, where the table above tracks one, is still followed,
+from what the learner does when they write the things that contain it (section 5.5). The
+same holds for a squeezed form whose full character is in the tier. Where no question
+reaches such a node at all, what is known of it rests on inference alone, and the learner
+model reports its value with a mark that says so (file 02).
 
 **What a standing claims** is what its questions could show, and no more. Whatever builds
 on a standing may rely on that much only (files 02 and 07).
@@ -205,7 +211,8 @@ on a standing may rely on that much only (files 02 and 07).
   known by ear or by sight. Not that its consonants and vowels were said rightly, which
   nothing judges until the sound scorer of file 06 is proven and switched on.
 - A sound's `listen`, for a sound with a tone: its tone is heard. Not that it is told
-  from another sound in the same tone.
+  from another sound in the same tone. What shows the learner's ear for consonants and
+  vowels is a word's `listen`, whose fields hold the words that sound close to it.
 - A pattern's `listen` and `read`: its phrases are told from their neighbours. Not that
   the construction is understood.
 
@@ -299,18 +306,20 @@ fluently an item is recalled, so a learner who takes something in at once is not
 wait. A skill that has been answered right, and not yet often enough to be proved, is
 asked again without waiting for its memory to fade (file 02).
 
-Handwriting and building have a guess chance near zero. For speech (section 5.8),
-the expected tones can pass even when the learner says a different word. For one accepted
-reading the chance is one quarter per judged full tone and one half per judged neutral
-syllable. With several readings, file 07 counts the distinct tone sequences projected
-onto the judged positions. Recognition exercises earn their standing by repetition on a field of pictures: three
-right answers where eight pictures are shown, and more on a smaller field. Matching is not
-used as evidence, because its last pair is forced. And because a spoken answer shows the
-tones and not the word, a word's `speak` counts as proved only while its `listen` is, and
-its `read_aloud` only while its `read` is, for a word that tracks those. A grammar word,
-which tracks neither, and a sound, which is repeated and not recalled, are proved by the
-guess rule alone (file 02). A single one-in-four answer falls short of proof. The four
-full-tone bands give at most one passing tone for a fixed contour (files 05 and 06).
+Handwriting has a guess chance near zero, and so has building, with two exceptions that
+need a second right build: a short palette, and a two-piece character written against its
+diagram's order (file 04 section 4.6). A spoken answer is judged on its tones (section
+5.8), so it can pass when the learner says a different word. File 07 section 4.4 declares
+the chance of every kind of answer and tables how many right answers each needs: three on
+a field of eight pictures, four for one syllable said with its tone. Two things belong to
+the rule itself:
+
+- Because a spoken answer shows the tones and not the word, a word's `speak` counts as
+  proved only while its `listen` is, and its `read_aloud` only while its `read` is. A
+  grammar word, which tracks neither, and a sound, which is repeated and not recalled,
+  are proved by the guess rule alone.
+- The chance declared for a spoken syllable holds only while a curve can pass as one tone
+  and no more. The four full-tone bands are kept apart for that (files 05 and 06).
 
 ### 5.5 Direct and indirect evidence
 
@@ -338,8 +347,8 @@ the learner fills, earn nothing.
 Indirect evidence is weaker than direct evidence, is stored apart from it, and is overridden
 by it. It never enters the direct review history that the memory engine is fitted to. It
 follows structure only, and credit through structure is the only way a node comes to be
-marked as probably known. Closeness of meaning and position on any list carry no evidence;
-they only make an item worth checking sooner. Weights and rules are in file 02.
+marked as probably known. Closeness of meaning and position on any list carry no evidence.
+A commoner word is only checked sooner. Weights and rules are in file 02.
 
 ### 5.6 Passive signals
 
@@ -362,7 +371,10 @@ is submitted.
 | `retakes` | Times a spoken answer was recorded again because the recording could not be judged: too quiet, too noisy, cut off (file 06). A retake uses up no try, and file 02 counts no mark for it. Like an interruption, it sets the answer's timing aside. |
 | `device` | What the answer was given with, when it was given by hand: `trackpad`, `mouse`, or `keys` for an answer typed or chosen from the keyboard. Null for a spoken answer. Handwriting and building are slower with a mouse, so file 02 keeps a pace for each of the two; it reads the signal for those skills only. A simulated attempt states it like any other. |
 
-Each exercise type states which signals it produces (file 07).
+Each exercise type states which signals it produces (file 07). In an attempt's `signals`
+each is a field of its own name. `pauses` and `interruptions` are `{ count, ms }`,
+`device` is text, and the rest are whole numbers. A signal the answer does not produce is
+null.
 
 ### 5.7 Handwriting as evidence
 
@@ -374,7 +386,8 @@ therefore has a fixed outline (exact fields in file 03):
   long it was looked over before being marked done.
 - **Per part:** a score for each part of the character, keyed by the part's path in file 01.
   This is what lets one handwritten character credit or debit each of its parts separately,
-  as attempt parts.
+  as attempt parts. A one-off piece is scored and shown like any part and makes no
+  attempt part: it is no node, and there is nothing to credit.
 - **Per stroke:** which reference stroke it matched, whether its order and direction were
   right, whether its length was right, a shape score, and the pause before it.
 
@@ -432,7 +445,7 @@ One row per try, written once and never changed.
 | `try` | integer | 1, 2 or 3. |
 | `session_id` | text | The study session it belongs to. |
 | `loop_id` | text or null | The loop it belongs to, if any. |
-| `context` | text | `loop`, `review`, `cold`, `diagnosis` (a follow-up, or the question after a mix-up is shown: coaching, recorded as a correction and never evidence, file 02), `free` (the learner opened the item themselves), or `practice` (a guided, traced or repeated step, a guess made before an item is taught, or a speaking step made without the microphone: recorded, never evidence). |
+| `context` | text | `loop`, `review`, `cold`, `diagnosis` (a follow-up, or the question after a mix-up is shown: coaching, recorded as a correction and never evidence, file 02), `free` (the learner opened the item themselves), or `practice` (a guided, traced or repeated step, a guess made before an item is taught, or a speaking step made where speech cannot be assessed: recorded, never evidence). |
 | `started_at` | integer | When the prompt was shown. UTC milliseconds since 1970. |
 | `answered_at` | integer | When the answer was submitted. |
 | `node_id` | text | The node being tested. For a `practice` step on a whole phrase, which is not a node, that phrase's own pattern (file 07). A phrase may have no pattern (file 01), and is then never practised as a whole. |
@@ -462,18 +475,19 @@ newer rules.
 Four companion records:
 
 - **Attempt parts.** `attempt_id`, `ord`, `node_id`, `skill`, `score`, `correct`, `whole`,
-  `signals`. What the scorer reported about nodes other than the target: each character when
-  a word was handwritten, each part of a character, each syllable of a spoken word. `ord`
-  is the part's place in the list the scorer returned, counted from 0, and with
-  `attempt_id` it is the row's key. One answer can hold the same node twice, as 妈妈 holds
-  妈 and 朋 holds 月, so the node and skill alone would not tell two parts apart. Each
-  scorer that returns parts lists them in a fixed order that it states (files 03 and 06;
-  file 04's scorers return none): a spoken answer's are in the order of its syllables. File 02 reads two parts that name one node
-  and skill as one piece of evidence. `whole`
-  is 1 when the learner produced that node in full as part of the answer, which is the case
-  for a character handwritten inside a word. Such a part carries its own
-  correctness and timing and counts as a direct answer for its node. Every other part has
-  `whole` 0 and gives indirect evidence only (section 5.5).
+  `signals`. What the scorer reported about nodes other than the target: each character
+  when a word was handwritten, each part of a character, each syllable of a spoken word.
+  `signals` is `{ thinking_ms, working_ms }` for a character of a handwritten word (file
+  03 section 4.9), and null for any other part. `ord` is the part's place in the list the
+  scorer returned, counted from 0, and with `attempt_id` it is the row's key. One answer
+  can hold the same node twice, as 妈妈 holds 妈 and 朋 holds 月, so the node and skill alone
+  would not tell two parts apart. Each scorer that returns parts lists them in a fixed
+  order that it states (files 03 and 06; file 04's scorers return none): a spoken answer's
+  are in the order of its syllables. File 02 reads two parts that name one node and skill
+  as one piece of evidence. `whole` is 1 when the learner produced that node in full as
+  part of the answer, which is the case for a character handwritten inside a word. Such a
+  part carries its own correctness and timing and counts as a direct answer for its node.
+  Every other part has `whole` 0 and gives indirect evidence only (section 5.5).
 - **Rescores** (`rescore`). `rescore_id`, `attempt_id`, `scorer`, `scorer_version`, `score`,
   `correct`, `detail`, `content_version`, `scored_at`. Appended when an old attempt is
   scored again. The original row stays as it was. `rescore_id` is a unique ID of the same
@@ -482,11 +496,11 @@ Four companion records:
   number of times, and the newest rescore is the one in force.
 - **Rescore parts** (`rescore_part`). `rescore_id`, `ord`, `node_id`, `skill`, `score`,
   `correct`, `whole`, `signals`: the fields of an attempt part, keyed to one rescore
-  instead of to the attempt. A rescore carries its own full set of parts, which stand in place of the
-  attempt's original parts and of any earlier rescore's. Without them a rescored
-  handwritten word would keep its characters' old scores, and a spoken answer scored late
-  could never gain its syllables. Without the key, two rescores of one attempt could not
-  be told apart.
+  instead of to the attempt. A rescore carries its own full set of parts, which stand in
+  place of the attempt's original parts and of any earlier rescore's. Without them a
+  rescored handwritten word would keep its characters' old scores, and a spoken answer
+  scored late could never gain its syllables. Without the key, two rescores of one attempt
+  could not be told apart.
 - **Calibrations.** `calibration_id`, `measured_at`, the input device, the middle of the
   learner's voice and the ends of their pitch scale, and what those rest on (fields in file
   06). A new row each time the scale is set again, and one after each spoken answer until
@@ -566,6 +580,7 @@ Development (inside the repo, ignored by git):
 
 ```
 data/sources/        downloaded datasets, untouched
+data/work/           the pipeline's staging tables, made again by any build (file 01)
 data/clips/          reference clips made or collected, kept across builds (file 05)
 data/build/          content.db and media/, one content version
 data/speech/         the speech service's models and proof (file 06)
@@ -578,14 +593,14 @@ content/content.db          read-only; replaced whole when content is rebuilt
 content/media/              audio clips and images
 profiles/{profile_id}/
     profile.json            identity: ID, name, kind, dates, origin
-    user.db                 attempts, calibrations, preferences, and the state derived from them
+    user.db                 the lasting record, and the state derived from it (file 02)
     captures/               stroke traces and recordings, in year/month folders
 speech/
     models/                 the speech service's model files and installed.json (file 06)
     proof.json              optional proof of coverage for this model generation
 settings.json               this installation: devices, window, last active profile, and
                             the command that starts the speech service
-run.lock                    held by the app while it runs and by either installer during publication
+run.lock                    held by the app while it runs, and by either installer while it works
 ```
 
 Rules:
@@ -604,23 +619,26 @@ Rules:
 - **Content is replaced whole, and never under a running program.** `pipeline install`
   writes the new build into `content.new/` beside `content/` and checks it. Then it
   renames `content/` to `content.old/` and `content.new/` to `content/`, and deletes
-  `content.old/`. `run.lock` is held by one of the two at a time: by the app for as long as
-  it runs, and by `install` for as long as it works. So `install` refuses while the app
-  is running, and the app, started during an install, waits for it and says so. The
-  holder writes what it is into the file, so that an app which finds the lock taken can
-  tell an install from another copy of itself, to which it hands over and then leaves. The lock
-  is of the kind the system drops when its holder ends, so a crash leaves none behind.
-  The Rust core takes it before it opens anything, and then finishes or undoes a swap
-  that was interrupted: where it finds no `content/` and a
-  `content.old/`, it renames that back and deletes `content.new/` (file 01). A leftover
-  `content.new/` beside an untouched `content/`, or a `content.old/` beside a new one,
-  is read by nothing and is removed by the next `install`.
+  `content.old/`. A first install finds no `content/` and makes the second rename alone.
+  `run.lock` is held by one of the two at a time: by the app for as long as it runs, and
+  by `install` for as long as it works. So `install` refuses while the app is running, and
+  the app, started during an install, waits for it and says so. The holder writes what it
+  is into the file, so that an app which finds the lock taken can tell an install from
+  another copy of itself, to which it hands over and then leaves. The lock is of the kind
+  the system drops when its holder ends, so a crash leaves none behind. The Rust core
+  takes it before it opens anything, and then finishes or undoes a swap that was
+  interrupted: where it finds no `content/` and a `content.old/`, it renames that back and
+  deletes `content.new/` (file 01). Where it finds neither, nothing was ever installed,
+  and it says that content must be built and installed (file 01 section 6). A leftover
+  `content.new/`, beside an untouched `content/` or after a first install that was cut
+  short, and a `content.old/` beside a new `content/`, are read by nothing and are removed
+  by the next `install`.
 - **Speech models and proof are published together.** `speech install` holds the same
-  `run.lock` while staging and swapping the model files, manifest and optional proof
-  as one directory (file 06 section 2.4). The app repairs an interrupted swap under the
-  lock before opening the speech service. Both installers mark themselves as an
-  installer to a waiting app. A standalone scorer using the installed directory
-  also holds the lock while it reads that generation.
+  `run.lock` while staging and swapping the model files, `installed.json` and optional
+  proof as one directory (file 06 section 2.4). The app repairs an interrupted swap under
+  the lock before opening the speech service. Both installers mark themselves as an
+  installer to a waiting app. A standalone scorer using the installed directory also holds
+  the lock while it reads that generation.
 
 ### 8.1 Profiles
 
@@ -634,7 +652,7 @@ profile can exist.
 | Attempts and captures | Content database and media |
 | Memory, fluency and confidence | Microphone and trackpad selection |
 | Voice calibrations | Window layout |
-| Destinations, unlocked units | Which profile was last active |
+| Destinations and restarts | Which profile was last active |
 | Lesson preferences | |
 
 `profile.json` holds `format`, `profile_id`, `name`, `kind`, `created_at`, `archived_at` and
@@ -651,13 +669,17 @@ Rules:
 
 - Every profile operation acts on a whole folder: create, switch, duplicate (copy under a new
   ID with `copied_from` set), archive (kept but hidden), export to one file, import, delete.
-- There is no erase-in-place. Starting over means archiving the profile and creating a new
-  one. Delete is a separate action that needs explicit confirmation.
+- There is no erase-in-place. Starting over altogether means archiving the profile and
+  creating a new one. Starting over on part of the graph stays inside the profile and
+  erases nothing either: file 02 section 4.16 records it as an event, and the earlier
+  answers stay in the record. Delete is a separate action that needs explicit
+  confirmation.
 - One profile is active at a time.
-- A profile's lasting record is its sessions and loops, attempts, captures, calibrations,
-  and events: the learner's own choices, preference changes included, and the program's
-  teaching acts. It is append-only. What has been met, and memory, fluency and confidence,
-  are derived from that record and can be rebuilt by replaying it (file 02).
+- A profile's lasting record is its sessions and loops, attempts and their rescores,
+  captures, calibrations, fitted parameter sets, and events: the learner's own choices,
+  preference changes included, and the program's teaching acts. It is append-only. What
+  has been met, and memory, fluency and confidence, are derived from that record and can
+  be rebuilt by replaying it (file 02).
 - Profiles are not merged. A duplicate and its original diverge from the moment of copying.
 - Profiles are a separation of learning state, not a security boundary. Anyone using the same
   system account can read every profile.
@@ -779,156 +801,5 @@ ID keeps the dictionary reading; its `said_with` edge points at the sound actual
 A learner hears a clip of 你好 and handwrites both characters. That is one question about
 `word:你好:ni3hao3` for the skill `write`, with one stroke trace per try. Its attempt parts
 are `write` on `char:你` and `char:好`, marked `whole` and so direct answers in their own
-right, and `write` on each of their parts.
-
-## 14. Change log
-
-- First draft. Compared with the overview, media is addressed through an asset table rather
-  than by folders named after node IDs, because node IDs contain characters that are awkward
-  in file names.
-- Terms "tier" and "ready" added, defined by file 01.
-- After the review of file 01: `means` may start from a character; `read` is tracked on a
-  character or part only when it carries a hint, and `write` on a part only when it can be
-  written alone; prerequisites are stated to be structure, not a teaching order; the content
-  version became a hash of the inputs; the shared example no longer assumes one-character
-  words for 女 and 子 and shows 你's parts.
-- Handwriting analysis recorded as evidence for confidence, with attempt parts extended to
-  the parts of a character.
-- Learner profiles added. The single `user/` folder became `profiles/{profile_id}/`. Voice
-  calibration became a recorded input to scoring, with `calibration_id` on the attempt.
-- After the design rounds for file 02:
-  - `sound` nodes and the `said_with` edge added. `pattern` is no longer reserved and gains
-    the `uses` edge. Phrases defined as material with IDs, not nodes.
-  - Skill families defined. Skills extended to sounds and patterns.
-  - Section 5 rewritten as "Evidence": correctness, memory and fluency as separate measures,
-    questions with up to three tries, guess chance and the one-percent rule, direct and
-    indirect evidence, passive signals.
-  - Attempt record: `question_id`, `try`, `loop_id`, `context`, `guess_chance`, `signals` and
-    `correct` added; `hints` folded into `signals`; `grade` removed, because grading is now
-    the learner model's interpretation and not part of the record.
-  - Removed strokes are kept in the stroke trace.
-  - Rules version added. Interface principles added as section 12.
-- After two outside reviews of files 00 to 02 and a fifth round of questions:
-  - "What a node needs" defined as one relation over five edges, `form_of` included, used by
-    every walk of the structure.
-  - `said_with` points at the sound actually said.
-  - The content version is a hash of what was built, not of the inputs.
-  - Terms added: session, met, proved, firm, item, shape only. Known no longer counts days:
-    it needs a proving run across two sessions and is kept once earned. Unsettled and
-    frontier redefined.
-  - Grammar words track form on the word and understanding on the pattern. Shape-only
-    pieces are never asked on their own.
-  - Section 5.5 rewritten: a character produced in full inside a word is direct evidence;
-    part scores move parts whether or not the whole passed; a phrase counts as a whole of
-    its words; position and closeness of meaning carry no evidence.
-  - Stroke order is part of a correct handwritten answer.
-  - Signals `prompt_ms` and `active_ms` added. Attempt parts gained `correct`, `whole` and
-    `signals`.
-  - The lasting record is append-only and includes sessions, loops and events.
-  - The picture review may name a concept in English; lessons still never do.
-- After file 03: the handwriting grade and the kinds of handwriting error stated; force is
-  for ink only; the `interruptions` signal and the `practice` context added; a stroke in a
-  trace names its character and when it was removed.
-- After file 04: the tool skill `spell` added, on sounds only; a built character is
-  evidence for `assemble` alone and a word is built one character per question, so only a
-  handwritten character inside a word is a direct answer of its own; one-off pieces defined;
-  the rule for showing a spelling restated, with a new interface principle; `v` for ü
-  limited to where the dots are written; 尔 in the shared example is a one-off piece.
-- After a consistency audit of files 00 to 04: a word tracks `write` only when it has more
-  than one character, grammar words included; what makes a grammar word restated, and
-  being named by a pattern is not it; the rule that a prompt must point at one answer
-  added; rescore parts added; a word's active time is the sum of its characters'; the
-  prompt records the word asked for; a syllable with the `r` ending is one sound.
-- After the follow-up check on that audit (points C1 to C8) and an independent read of the
-  fixes: `rescore_id` added to rescores
-  and to rescore parts, so that two rescores of one attempt can be told apart; a grammar
-  word is asked from memory through a phrase given with the word left out; a node that no
-  question reaches is reported with a mark; credit through a phrase comes only from an
-  answer about understanding it; `read` is tracked on a character or part only for a hint
-  of its own, so a squeezed form with its full character's hint tracks none; `changes` is
-  a replaced selection only; "the only way a node is marked as probably known" now reads
-  as credit through structure, which is what file 02 does; a failed part lowers the
-  wholes that contain it, and the spread of evidence is named as the one walk that does
-  not use the needs relation; a rescore records its content version; "nothing
-  unannounced" speaks of what the learner has met, not of what was introduced; a grammar
-  word's spelling follows a pattern that uses it; stroke order is introduced before a
-  character is asked for, and file 02 keeps the record.
-- After file 05: the terms clip, voice, pace and frame added; an attempt's prompt lists
-  every clip played, by asset ID and start time; a replay counts once whichever recording
-  it played; `data/clips/` added to the storage layout; media reaches the web view on the
-  app's own URL scheme, by asset ID. After an independent read of that file: the two new
-  terms say what they are not; what is worth backing up on the development side is
-  stated; stroke order is introduced before a lesson asks for a character, a cold check
-  being the exception.
-- After reading TrackWeight for file 03: a point's force may come from a second reader,
-  and is stored as the reading over a recorded constant, uncapped.
-- After a second independent read, of files 00 to 05 together: the `device` signal added,
-  so that file 02's separate pace for each kind of input device can be rebuilt from the
-  record alone; the rule on showing readings names the grammar-word case; `single` is the
-  pace of a sound said alone and of a frame; an attempt's prompt writes out the voice and
-  pace of each clip, since a later build may have replaced the clip.
-- After file 06: section 5.8 on speech as evidence, with its three verdicts and its one
-  bar; a score is null when the speech scorer could not tell; the `retakes` signal; what a
-  recording's file holds, and the names of takes set aside and of voice checks; a
-  calibration measures the middle of a voice, not its range; the learner's own recording
-  is served on the app's URL scheme. After an independent read of that file: an answer
-  the scorer could not tell has no parts; a recording that cannot be heard is no answer;
-  the file keeps a lead before speech and not the wait, and its tags say why it closed
-  and what was wrong with it; the prompt names the clip a spoken answer is compared with
-  when none was played; the `speech/` folder joins the storage layout; the pipeline starts
-  the speech service too. After that reader's confirming pass and an outside audit of
-  files 05 and 06: media addresses take one form, with assets and recordings under
-  `media://localhost/`; the tags of a recording include when the microphone opened; a
-  take may be set aside for a replay or because the learner left; `data/speech/` on the
-  development side; a retake sets an answer's timing aside; a character or part is read
-  through its hint only when the hint has a picture; `practice` covers repeated speech as
-  well, and on a whole phrase names its pattern as `node_id`.
-- After file 07, and two independent reads of it: a loop is about ten minutes, not about
-  eight questions; every question ends with the right answer shown, and a cold check has
-  one try and may hold its answer back; a spoken answer's guess chance is one in four for
-  a syllable with a tone and one in two for a neutral one, where it had been called near
-  zero, and recognition is proved by repeated answers on a field of pictures, with
-  matching dropped; "don't know" has `correct` 0 and no score; a session continues when the program is opened again after a short break; a word's
-  spoken skills are proved only while its heard ones are; `diagnosis` is named as
-  coaching; `first_action_ms` no longer calls the first touch a selection;
-  `changes` is a choice lit and withdrawn; `practice` also covers a guess before teaching
-  and a speaking step without the microphone; the prompt's fields are fixed by file 07;
-  the prompt of a spoken answer holds what it is judged against, whether or not a clip
-  was played; the web view holds no state a lesson depends on; three interface principles
-  added:
-  shown and not told, the only sounds are Mandarin, and no pointer in a lesson.
-- After a last independent read of file 07's rework and the second outside check of files
-  01 to 07:
-  - attempt parts and rescore parts gain `ord`, their place in the scorer's list, because
-    one answer can hold the same node twice;
-  - a word's spoken skills lean on its heard ones only where it tracks those, so a
-    grammar word and a sound are proved by the guess rule alone, as files 02 and 07
-    already said;
-  - memory is no longer said to be decided by correctness alone: correctness decides
-    whether an answer is right, and effort shades how much a right answer strengthens
-    memory;
-  - a skill answered right and not yet proved is asked again without waiting; a skill
-    only waiting for proof is not counted as unsettled;
-  - the guess chance of a choice of tone follows the tones the learner has met;
-  - a whole phrase practised is stored under the pattern it is practised for;
-  - a capture may exist with no attempt beside it;
-  - content is installed by a staged swap, never under a running program, and the app
-    holds `run.lock`;
-  - a late reply from the speech service is discarded;
-  - a stroke trace records the time from the prompt to the first contact, and the
-    handwriting detail a character's look-over and a stroke's length;
-  - the "don't know" control reads 不知道, since 不 alone says "no";
-  - `form_of` is not built for a shape that is the reduced form of two characters, and
-    sameness of shape between two codepoints is settled by file 01, not by Unicode's
-    table alone;
-  - a take that the microphone's gate refused names that gate as its scorer; a
-    calibration row may only carry what has been heard; no contour is right for two
-    tones.
-- After independent reads of that round: `run.lock` is held by an install as well as by
-  the app, so neither runs under the other; file 04's scorers are said to return no
-  parts.
-- After a further outside review: what a standing claims is written down, and a
-  pattern's skills are no longer called understanding; `correct` is the scorer's verdict
-  and `score` its grade; answers that could not have differed are one observation; a
-  pattern is proved through two phrases; `assemble` is tracked by the one rule of
-  buildability; a choice's prompt names the right one.
+right, and `write` on each of their parts that is a node. The right side of 你 is a
+one-off piece and gets none.
