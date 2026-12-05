@@ -303,8 +303,8 @@ that a reloaded web view can draw what was already written.
   `strokes`, `assets`, `frames`, `full_form`, `phrase`, `phrases_for`, `contrasts`,
   `close_sounds`, `hinted_by`, `credits`.
 - The learner model (file 02): `learner_propose`, `learner_request_loop`,
-  `learner_review_next`, `learner_cold_check`, `learner_set_askable`, `learner_defer`,
-  `learner_undefer`, `learner_loop`, `learner_exercises_seen`,
+  `learner_review_next`, `learner_cold_check`, `learner_set_askable`, `learner_loop`,
+  `learner_exercises_seen`,
   `learner_mark_introduced`, `learner_mark_recap`, `learner_finish_recap`,
   `learner_mark_spelled`, `learner_record_attempt`,
   `learner_end_loop`, `learner_confusables`, `learner_confidence`,
@@ -320,11 +320,6 @@ that a reloaded web view can draw what was already written.
 - Speech (file 06): the voice commands of its section 3.1, `speech_prepare`,
   `speech_can_score`, `speech_score`, `speech_rest`, `speech_status`, `speech_calibration`,
   `speech_set_sounds`.
-
-Five of the learner model's commands were added for this file: `learner_loop`,
-`learner_set_askable`, `learner_defer`, `learner_mark_recap` and
-`learner_exercises_seen`. So were two of the pad's, `pad_abort` and `pad_strokes`, and
-file 01's `credits` (section 9).
 
 ### 3.4 Order of work for one question
 
@@ -778,7 +773,7 @@ rows (4.16).
 question and in every run:
 
 - its exercise exists in this build. A skill that `learner_set_askable` rules out as a
-  whole is not asked at all and needs no deferring; in a loop a `say` step stands in for
+  whole is not asked at all; in a loop a `say` step stands in for
   a spoken question (4.15);
 - it would be evidence. `sound_pick` on a single recording would not be (4.4), and is
   not put in answer to a skill that is owed;
@@ -791,26 +786,18 @@ question and in every run:
   `speech_can_score(expected)` covers the prepared utterance (file 06). Check this
   before presenting the question or opening the microphone. Prepare a practice
   substitute in a loop if all its assessment contexts are unavailable (4.15).
-- an `unproved` offer needs a chance below 1. If the grammar or sounds of a built
-  context make its answer indistinguishable, defer that context until `content`
-  changes. Where adding familiar choices can help, use `met`.
+- an `unproved` offer needs a chance below 1. A built context whose answer cannot be
+  told from another, by its grammar or its sounds, is not played.
 
-A question that fails is not asked. The lesson engine tells file 02 with `learner_defer`,
-and says what would have to change before the question could be played:
-
-| The cause | Said as | Lifted |
-|---|---|---|
-| No field can be made, a tone cannot yet be asked, a second carrier is not met | `met` | When the learner has next met something more |
-| The build lacks a picture, a clip, or a second frame for a neutral-tone sound | `content` | When the profile is next opened, which is the only time the build can have changed |
-| No sound can be played | `sound` | When sound plays again: the lesson engine says so with `learner_undefer` |
-| The gap cannot fit the current layout | `layout` | When the layout changes |
-| The utterance lacks proof coverage or its scorer is unavailable | `speech` | When speech assessment capability changes |
-
-Pass the rejected prompt context to `learner_defer` and try the next available one.
-Where all contexts for that node and skill share a cause, a pair-wide deferral is
-enough. A deferral holds until its named cause changes. The lesson engine calls
-`learner_undefer` on output, layout and speech capability changes. Use
-`learner_set_askable` for a capability that disables the entire skill.
+A question that fails is not asked, and nothing is recorded about it. The lesson engine
+keeps the rejected prompt context for the rest of the run, tries the next context of
+the same offer, and names what it has rejected in `exclude` on every later request of
+the run (file 02 section 4.12), so that nothing is offered to it twice. Where no context
+of a node and skill can be played, it excludes the pair. A new run begins with nothing
+excluded. Whatever has changed since is found by checking again: more has been met, the
+build has a picture or a clip it lacked, sound plays again, the layout is another, or
+speech can be scored. A capability that rules out a whole skill is said once, with
+`learner_set_askable`.
 
 ### 4.6 Running a question
 
@@ -1424,7 +1411,7 @@ the same places.
   proof and confidence, first tries from outside the loop and current askability.
   A late rescore can change the ranking for a closing question that has yet to be
   selected. A turn already presented stays in hand while the program runs. A new
-  process checks any current deferrals again as it prepares an unstarted turn.
+  process checks again whether a question can be played as it prepares an unstarted turn.
 - So the same loop, the same answers and the same present give the same next turn. The
   present can differ: a learner who reviews between two halves of a loop, or turns the
   microphone off, comes back to a plan with fewer questions in it.
@@ -1538,8 +1525,8 @@ whenever it changes. Exclude `speak` and `read_aloud` while speech is off or pau
 the microphone is unavailable, the service is down for the session, or neither tone
 proof holds (file 06 section 4.13). Exclude handwritten and spoken questions while
 their captures cannot be saved. When one proof holds and not the other, check each
-spoken context before offering it (4.5). Clear its speech deferrals when the assessment
-capability changes, including on a new session after a service pause.
+spoken context before offering it (4.5). Exclude `listen` while no sound can be played:
+file 02 then offers no loop, since every introduction begins with a clip.
 
 ### 4.12 The opening screen, the opening checks and the examples
 
@@ -1564,7 +1551,7 @@ capability changes, including on a new session after a service pause.
   item, up to `offer_squares`, then fade the row. When only extra practice is playable,
   draw a single outline square as the selectable review offer. A below-gap proof
   question counts as playable extra practice (file 02). Check the review batch for a
-  playable context and fetch again after deferring rejected contexts (4.13) before
+  playable context and fetch again with the rejected contexts excluded (4.13) before
   treating the right half as empty.
 - **Draw the suggested offer at full strength.** Arrow keys or Tab move among available
   offers. "Go on" starts the selected offer. With review as the sole offer, select it.
@@ -1602,7 +1589,8 @@ the suggestion:
   is answered.
 - A learner who knows something is taken further up each ladder. They can leave at any
   point and what was found stands. What remains of the search then comes up in review.
-- **A check that cannot be played** is passed over, and file 02 is told (`learner_defer`).
+- **A check that cannot be played** is passed over: the next request names it in
+  `exclude` (4.5).
   Before the pad can score, no check in writing is asked at all (section 8).
 
 **Examples: shown, not told.** No step carries a written instruction.
@@ -1637,9 +1625,9 @@ them.
 
 **Review** is asked for in batches of `review_batch` with `learner_review_next`. Each
 offer carries its node, skill, purpose, owed flag and ordered prompt contexts (file 02).
-Prepare the first playable context for the exercise. Try the remaining contexts after a
-failure and defer only the failed context (4.5). An offer is consumed by its first
-submitted answer or excluded for this batch when all its contexts have been deferred.
+Prepare the first playable context for the exercise. After a failure try the remaining
+contexts, and exclude only the one that failed (4.5). An offer is used up by its first
+submitted answer, or excluded for the run when none of its contexts can be played.
 
 | Purpose | Asked as |
 |---|---|
@@ -1650,17 +1638,17 @@ submitted answer or excluded for this batch when all its contexts have been defe
 | `edge` | An opening check, as in 4.12 |
 
 - A sound's `listen` is asked by `tone_pick`. A neutral-tone sound's `listen` is asked
-  by `sound_pick` where two carriers of its frames are met, and is otherwise deferred
+  by `sound_pick` where two carriers of its frames are met, and is otherwise not asked
   (4.5). `sound_pick` is also what a mix-up between two sounds is drilled with. There it
   is coaching, like every question after a `pair`, whichever sound it is about.
 - A pattern skill uses any playable phrase offered by file 02. A grammar word uses a
   validated occurrence for `see_say` or `gap_write`. A `gap_build` offer also identifies
   the buildable character within that word (4.10, 4.16).
-- **When a batch has no playable offers**, fetch the next batch after recording the
-  deferrals. Pass the rejected contexts from this scan as `exclude` on every additional
-  fetch. Continue until a question can play or the model returns no offer. End the scan
-  at either result and start with an empty `exclude` on the next scan. End review when
-  the stream has no playable offer left. Use the same scan for the opening review offer.
+- **When a batch has no playable offers**, fetch the next batch, with everything
+  rejected so far in this run named in `exclude`. Go on until a question can be played
+  or file 02 returns no offer. Review ends when the stream has no playable offer left.
+  The opening screen finds its review offer in the same way, and begins with nothing
+  excluded.
 - **A run is owed work or extra practice, and not both.** A run begun from the owed
   squares ends on its closing screen (4.17) when the next playable offer is not owed:
   its `owed` flag is false (file 02). Extra practice is a run of its own, begun from
@@ -2411,20 +2399,20 @@ Exact versions of Svelte, SvelteKit and Tauri are fixed when the project is scaf
 | The content or the program is changed while a loop is left | The loop is closed as unfinished. Its taught items are carried like any others. |
 | An introduction is cut short | It starts again from its first step. Practice attempts already stored stay as they are. |
 | Fewer than eight pictures can be put in a field | The field is smaller, and the guess chance is declared from the number shown. |
-| Fewer than two | The question cannot be played (4.5). It is not asked, file 02 is told with `learner_defer`, and its skill stays unasked until a field can be made. |
+| Fewer than two | The question cannot be played (4.5). It is not asked, and its skill stays unasked until a field can be made. |
 | Two strips, or two choices of any kind, would be drawn alike | One is left out. With fewer than two left the question is not asked. |
 | Nothing that a review batch returns can be played | Review ends on its closing screen. |
 | The system cancels a touch | Nothing is chosen, and nothing is counted (4.3). |
 | A run is left while an answer is still being scored | The answer is stored unscored and is scored later. The late reply changes nothing (4.11). |
 | A phrase is too long for three columns in the left wing | It is not used for a gap. |
 | A concept has only one approved picture | That picture is shown each time. |
-| A picture fails to load | Its place is left empty and the miss is logged. If it was the answer's picture the question cannot be played: it is not asked, and is deferred (4.5). |
+| A picture fails to load | Its place is left empty and the miss is logged. If it was the answer's picture the question cannot be played, and is not asked (4.5). |
 | A character has no earlier forms | There is no `origin` step. It is introduced through its parts, or simply shown. |
 | A sound part's own word has not been met | The part lights as a piece and nothing is played. |
 | A pattern has no contrast pair | The first phrase is shown once more with the pattern's word lit. |
 | Only one strip can be offered | `phrase_pick` is not asked. The phrase is still shown, and its gap is still asked. |
 | The trackpad cannot be read | The mouse is used, with the cursor visible, and a message says so (file 03). |
-| No sound can be played | A message says so (file 05). Questions that need a clip cannot be played and are deferred (4.5). |
+| No sound can be played | A message says so (file 05). No loop is offered meanwhile (file 02 reports `waiting`), and review leaves out the questions that need a clip (4.5). |
 | Another trackpad is in use than the one the stage was laid out for | The run's first touch shows it. The stage is laid out again, the new size is kept in `settings.json`, and that touch chooses nothing. |
 | A system gesture or another app takes the focus, or the machine sleeps | The pad lets go, the lesson pauses, and the answer in hand is interrupted. On coming back the time away is tested (4.11). |
 | No microphone, or permission refused | A message says what to allow. The run goes on as 4.15 describes for a lesson without the microphone. |
@@ -2559,14 +2547,14 @@ could not be asked is owed as unasked once it can be.
    - A concept with three approved pictures is shown by each of them over time.
    - Two checks of one word in one run, by ear and by sight, show the same eight
      pictures in different places.
-   - A field with fewer than two distinct choices defers its context until new material
-     makes a field possible. A deferral for missing content survives newly met nodes.
+   - A field with fewer than two distinct choices is not asked, and is asked in a later
+     run once new material makes a field possible.
    - Rescore a saved `tone_pick` after removing or changing the source clip and graph
      nodes. The stored `answer`, `target` and selected place's attribution produce the
      same score and detail. A legacy row lacking the key keeps its original result.
    - With two tones met, a `tone_pick` attempt has a `guess_chance` of 0.5. With all four
-     it has 0.25. With one it is not asked, and the sound's `listen` is deferred until a
-     second tone is met.
+     it has 0.25. With one it is not asked, and the sound's `listen` waits until a second
+     tone is met.
    - A piece whose hint is also the picture of a met word is not asked to be written
      alone.
    - In a build that can only ask by choosing, with one pictured word met, the opening
@@ -2717,9 +2705,9 @@ could not be asked is owed as unasked once it can be.
     if it was taught and one if it was not.
     - Give the first offer two phrase contexts, the first unplayable and the second
       playable. Review uses the second. Give it a whole batch of unplayable offers
-      followed by one valid offer. Clear a deferral for a rejected context before the
-      next fetch. Review still reaches the valid offer and can reconsider the restored
-      context during the next scan.
+      followed by one valid offer. Review reaches the valid offer, and the next run
+      checks the rejected contexts again. With no sound, `listen` is not askable, and
+      the opening screen's left half is empty with the reason `waiting`.
     - With two owed offers and three that are not, a run begun from the owed squares
       asks two questions and ends. The opening screen then draws the outline square,
       and a run begun from it asks the other three.
@@ -2909,7 +2897,7 @@ could not be asked is owed as unasked once it can be.
   - a phrase keeps its punctuation;
   - `credits`, for the credits page, and a report of pieces that share a hint (4.5).
 - **File 02**:
-  - new commands: `learner_loop`, `learner_set_askable`, `learner_defer`,
+  - new commands: `learner_loop`, `learner_set_askable`,
     `learner_mark_recap`, `learner_exercises_seen`, and the tool `learner loops`; the
     `recap` event;
   - a word's spoken skills are proved only while its heard ones are; a follow-up is a
@@ -2936,7 +2924,7 @@ could not be asked is owed as unasked once it can be.
     after a mix-up is shown is a `diagnosis`, and a pair once drilled leaves review until
     it is confused again;
   - a skill waiting for proof is asked again in review, as `unproved`, and is not
-    counted as unsettled; a deferral lasts until something more is met; `sound_pick`
+    counted as unsettled; `sound_pick`
     gives no fluency observation.
 - **File 03**:
   - in a lesson the pad is held for the whole run; `pad_abort` for leaving an answer;

@@ -144,7 +144,7 @@ A **scope** is a tier (`tier:1`) or a domain.
 |---|---|
 | `learner_propose()` | The available loop and review batch, including review that contains only extra practice. Each has a reason code. One available activity is marked as suggested, or the opening checks on a new profile. The loop is absent with `all_met` when nothing is left to teach, held-back words apart. It is absent with `waiting` when what is left needs a teaching capability the lesson engine lacks (4.10). |
 | `learner_request_loop(kind?, asked_by?)` | The loop's items in teaching order, what each brings, which sides to teach or check, the `keep` nodes and the skills through which they were shown, the ordered phrases, the grammar question's candidate occurrences (4.10), refreshers, carried items resolved against the installed build, and the charged cost. `asked_by` records whose choice started the loop. When the requested kind is unavailable, the other kind is returned with a reason if it is available. An empty result uses the same `all_met` and `waiting` distinction as `learner_propose`. |
-| `learner_review_next(n, exclude?)` | The next batch of at most `n` things to practise, filtered by the optional list of rejected contexts for this scan. Each has a node, a skill, a purpose (`due`, `unasked`, `unproved`, `mixup`, `speed`, `ahead` or `edge`), an `owed` flag and its ordered prompt contexts (4.12). A mix-up also names its partner. A live ladder search precedes other checks in its section and is the only review on a new profile. An empty batch means there is currently no offer with those filters. |
+| `learner_review_next(n, exclude?)` | The next batch of at most `n` things to practise. `exclude` lists the prompt contexts the lesson engine has found unplayable in the run in hand, which are passed over (4.12). Each has a node, a skill, a purpose (`due`, `unasked`, `unproved`, `mixup`, `speed`, `ahead` or `edge`), an `owed` flag and its ordered prompt contexts (4.12). A mix-up also names its partner. A live ladder search precedes other checks in its section and is the only review on a new profile. An empty batch means there is currently no offer with those filters. |
 | `learner_cold_check(node, skill?)` | The check and its ordered prompt contexts for a node the learner opens. A node asked through a whole starts with its commonest ready host. |
 | `learner_record_attempt(attempt, parts)` | Stores the attempt and its parts, stamping it with the session and the content version, and updates state. Returns the confidence of the attempt's node and skill before and after, whether that skill is now proved, and a follow-up if one is warranted. |
 | `learner_record_rescore(attempt_id, result, parts)` | Appends a rescore and its parts for an attempt already stored: one stored unscored and scored later, or one scored again by a newer scorer. Starts the rebuild of 4.15. |
@@ -154,8 +154,6 @@ A **scope** is a tier (`tier:1`) or a domain.
 | `learner_finish_recap(loop, recap, skipped, allow_new)` | Records one `recap_ended` decision per mark. A retry returns the recorded decision. File 07 uses the returned decision before planning additional introductions. |
 | `learner_loop(loop?)` | The loop as planned, its `introduced`, `recap` and `recap_ended` events, its original attempts in recorded order, and whether it has ended. With no ID, the newest open loop if any. |
 | `learner_set_askable(skills)` | The skills with a generally available exercise. The engine excludes disabled skills and records the current set in memory across runs. A capability shared by only some questions of a skill is checked on the individual prompt. |
-| `learner_defer(node, skill, until, context?)` | Excludes the named prompt context from proposals and review batches until the cause changes. Omit `context` only for a cause shared by every prompt for the pair. The causes and their expiry are defined in 4.12. Deferrals are in memory and affect offers only. |
-| `learner_undefer(until)` | Clears deferrals for a cause that changed, such as restored sound, a changed stage layout or renewed speech assessment. |
 | `learner_exercises_seen()` | The exercise types that appear in the attempt record, so that file 07 can tell the first use of each. |
 | `learner_confusables(node, skill, n)` | Items the learner has mixed up with this one, then the graph's lookalikes and close sounds, and then, where more are asked for, other met items of the same kind that are not firm for the skill. For use as contrasts and wrong-answer choices. Every item returned is met. |
 | `learner_set_destination(node)` | The route to it and what is missing on it. |
@@ -862,12 +860,14 @@ that side and retain the sides already taught or proved. A word stops being a
 candidate once its outstanding teaching conditions are satisfied. Naming a character
 in a phrase loop still leaves its stroke order to be traced.
 
-**Left to teach, and not teachable now.** A word is a candidate for its stroke order
-only while the lesson engine can teach writing, which it says with
-`learner_set_askable`. In a build that cannot yet trace, or while traces cannot be
-saved, such a word is no candidate. When words of that kind are all that is left, no
-loop is offered, with the reason `waiting` and not `all_met`: something is left, and
-this build cannot teach it. They are candidates again when writing can be taught.
+**Left to teach, and not teachable now.** A word is a candidate only while the lesson
+engine can teach what is left of it, which it says with `learner_set_askable`. A word
+with only its stroke order left is no candidate in a build that cannot yet trace, or
+while traces cannot be saved. No word is a candidate while `listen` cannot be asked,
+which is how file 07 says that no sound plays: every introduction begins with a clip.
+When such words are all that is left, no loop is offered, with the reason `waiting` and
+not `all_met`: something is left, and it cannot be taught now. They are candidates
+again when it can.
 
 **Carried items come first.** They are not ranked. The next loop, of either kind, holds
 the carried items ahead of its own, oldest teaching first. Each is worked out afresh
@@ -1040,7 +1040,8 @@ met, and only what can be played.
 
 - A rung whose word has been met since the search began is passed over for the next rung
   above it.
-- A check that cannot be played, which file 07 defers, is passed over in the same way. So
+- A check that cannot be played, which file 07 names in `exclude` (4.12), is passed over
+  in the same way. So
   no check of a word is left waiting to come back after other words have been asked.
 - While a whole family cannot be asked, its search waits and holds nothing up. That is
   the writing family while the pad cannot yet score, and the oral family while no sound
@@ -1169,20 +1170,17 @@ using the current build and the learner's standing. A question on its own has on
 direct context. A question about a whole pattern names the phrase. A question about a
 word inside a phrase names the phrase ID, target word ID and word ordinal. A gap build
 also names the zero-based index in the word's ordered characters (`spelling(word)`).
-File 07 checks the contexts
-in order, uses the first playable one and reports the rejected ones individually.
+File 07 checks the contexts in order and uses the first playable one.
 
-**Deferrals.** A deferred context is left out until its named cause changes. `met`
-expires when a node is newly met. `content` expires when the profile is opened again,
-which also clears every other deferral. `sound`, `layout` and `speech` expire when
-file 07 signals a change to output, layout or assessment capability with
-`learner_undefer`. The whole pair may be deferred when the cause applies to all its
-contexts. After exhausting a batch of deferred offers, fetch the next batch. A rejected
-context uses no answer and leaves other eligible contexts available.
-Filter `exclude` by `(node, skill, context)` before selecting or counting offers toward
-the batch limit. A pair-wide exclusion omits `context`. These exclusions last for the
-caller's current scan even if the corresponding deferral expires. Excluding a ladder
-check consumes none of its search allowance and leaves the search in place.
+**What cannot be played is left out for the run.** Whether a question can be played is
+file 07's to decide (its section 4.5), and this file stores nothing about it. A context
+that file 07 rejects comes back in `exclude` with every later request of the same run,
+as `(node, skill, context)`, or as `(node, skill)` alone where no context of the pair
+can be played. Excluded offers are passed over before any offer is selected or counted
+toward the batch. A rejected context uses no answer and leaves the pair's other
+contexts on offer. Passing over a ladder check uses none of its search's allowance and
+leaves the search in place. A new run begins with nothing excluded, so whatever has
+changed since is found by asking again: more met, a new build, sound that plays again.
 
 **Unasked skills.** A skill is unasked when it is tracked for a taught node, a question
 can reach it, the lesson engine can ask it now (`learner_set_askable`), and it has no
@@ -1862,12 +1860,9 @@ Exact function names in these crates are confirmed when the project is scaffolde
       and `read_aloud` were never practised shows oral and reading values above one
       half. With it on, the same word shows them at half that.
     - `learner loops` gives a loop's length with a pause of ten minutes left out.
-    - Defer one phrase context with `met`. A different valid phrase for the same skill
-      is still offered. The first context returns after a new node is met, or the
-      profile is reopened. A `content` deferral survives new things met.
-      `learner_undefer(sound)` restores the contexts blocked by output.
-    - Clear a sound deferral while its context is in `exclude`. Fetching another batch
-      in the same scan skips that context. A later scan can consider it again.
+    - Exclude one phrase context of a skill. A different valid phrase for the same skill
+      is still offered, and the excluded one does not take a place in the batch. A
+      request with nothing excluded offers the first context again.
     - With twelve skills waiting for proof, everything met and nothing else to ask, the
       stream offers the longest-waiting eligible skill below the normal gap and gives
       it `owed: false`. `learner_propose` recommends this review when no loop exists.
@@ -1896,7 +1891,7 @@ Exact function names in these crates are confirmed when the project is scaffolde
     - With all three searches at rung 64 and the oral check of it failed, the stream
       offers the reading and writing checks of rung 64 before the oral check of rung 48.
     - A search whose next rung's word has been met since takes the rung above it, and so
-      does one whose check was deferred. With the pad unable to score, the writing
+      does one whose check is excluded. With the pad unable to score, the writing
       search waits and the other two run.
     - What `learner_set_askable` leaves out stays out on the opening screen, between
       runs, until it is told otherwise.
