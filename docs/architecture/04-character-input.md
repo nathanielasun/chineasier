@@ -127,7 +127,8 @@ Touches come through file 03's capture layer, which file 07 holds for the whole 
 lesson with `pad_enter` and `pad_leave`. The layer is the same as for writing; only what
 is done with a touch differs. The core reads each touch itself, as file 03 delivers it
 inside the core, and keeps the answer's `steps` (file 07 section 4.3). The web view sees
-the same touches on `pad_stream`, and uses them only to light the tile under the finger. Building has no keyboard fallback: without the trackpad it is done with the mouse.
+the same touches on `pad_stream`, and uses them only to light the tile under the finger.
+Building has no keyboard fallback: without the trackpad it is done with the mouse.
 
 ### 3.2 Spelling
 
@@ -278,13 +279,14 @@ Rules:
 - Tiles are placed in an order that does not depend on which are right. It is a shuffle
   seeded by the question's ID, which all the tries share and no other question has.
 - **No two tiles on a palette look alike.** Tiles are compared by glyph: a tracked part's
-  own, and for a one-off piece the `glyph` file 01 keeps for it. File 01 stores that
-  glyph after its part-ID rule, so the two can be compared as they stand. A candidate whose glyph is already on the palette is
-  passed over and the next is taken. Under file 01's rules a one-off piece cannot share
-  a glyph with a tracked part, since a piece that two characters share is tracked. The
-  rule is here so that a slip in the data can never set two identical tiles, one right
-  and one wrong, in front of the learner. `build_score` compares pieces by the same
-  glyph, so a tile is never wrong for looking exactly like the piece expected.
+  own, and for a one-off piece the `glyph` file 01 keeps for it. File 01 stores that glyph
+  after its part-ID rule, so the two can be compared as they stand. A candidate whose
+  glyph is already on the palette is passed over and the next is taken. Under file 01's
+  rules a one-off piece cannot share a glyph with a tracked part, since a piece that two
+  characters share is tracked. The rule is here so that a slip in the data can never set
+  two identical tiles, one right and one wrong, in front of the learner. `build_score`
+  compares pieces by the same glyph, so a tile is never wrong for looking exactly like the
+  piece expected.
 - A tile stays on the palette after it is used and can be used again. 朋 is 月 twice, and
   several tier-1 characters repeat a piece in this way.
 - A wrong tile that would make a different real character is allowed and is among the best
@@ -570,7 +572,8 @@ alternative held in reserve.
 **The written tone is the dictionary's.** 你好 is said with a second tone and a third, and
 written with two third tones. The first time a word like that is spelled, a short lesson
 shows the tones as said beside the tones as written, on that word and a few others. The
-rule is shown by those examples and is not stated: file 07 writes no instruction. Typing uses the written tone throughout.
+rule is shown by those examples and is not stated: file 07 writes no instruction. Typing
+uses the written tone throughout.
 
 ### 4.11 The `spell` skill
 
@@ -714,10 +717,9 @@ elsewhere.
 - **Pinyin.** Months in, the learner opens search and turns the tool on. 你好 has oral
   confidence of 0.9, so its spelling may be shown: `nǐ hǎo`, under the two pitch shapes.
   If no eligible word brings fewer new spellings than its five, it comes alone, though
-  five is over `spell_new_max`.
-  Because it is said with a second tone first, the short lesson on written tones runs. 吗,
-  met last week, has no spelling anywhere yet: the pattern that uses it is not yet firm by
-  ear.
+  five is over `spell_new_max`. Because it is said with a second tone first, the short
+  lesson on written tones runs. 吗, met last week, has no spelling anywhere yet: the
+  pattern that uses it is not yet firm by ear.
 - **Spelling a sound.** A clip of `hǎo` said alone plays. The learner types `h`, `a`, `o`,
   presses Tab three times to reach the dipping shape, and confirms. `sound:hao3`, `spell`
   is proved. Their `listen` for it is untouched either way.
@@ -835,9 +837,9 @@ this module, because file 07 uses it when it introduces a character. It only rea
      back the floor for unseen words and keeps acknowledged spellings available.
 9. **Spelling lessons.** `spell_next` never brings more than `spell_new_max` new
    spellings, with one exception: where no eligible word fits under that, it returns the
-   one word that brings fewest, alone, so 你好 can be a first spelling.
-   A contrast runs only between sounds firm by ear and already spelled. The lesson on
-   written tones runs the first time a word with a tone change is spelled.
+   one word that brings fewest, alone, so 你好 can be a first spelling. A contrast runs only
+   between sounds firm by ear and already spelled. The lesson on written tones runs the
+   first time a word with a tone change is spelled.
 10. **The `spell` skill.** A misspelled syllable lowers `spell` for that sound and leaves
     `listen` unchanged. A wrong answer that is itself a real syllable records a mix-up.
     `spell` never appears in a family view or in the count of unsettled nodes. `ma` left

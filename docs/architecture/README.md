@@ -131,9 +131,9 @@ A file keeps no change log of its own. What changed and why is in the commit his
 ### Shared contracts
 
 Node IDs, edge names, the skills, the rules of evidence, the attempt record, capture
-formats, the interface principles, storage
-layout and process boundaries are defined in [00-contracts.md](00-contracts.md) and nowhere
-else. Module files refer to it rather than restating it.
+formats, the interface principles, storage layout and process boundaries are defined in
+[00-contracts.md](00-contracts.md) and nowhere else. Module files refer to it rather than
+restating it.
 
 ## Modules and what each architecture file must settle
 
@@ -307,10 +307,9 @@ Designed in full in [06-pronunciation-scoring.md](06-pronunciation-scoring.md). 
   the scorer is confident. A can't-tell answer counts as no evidence, and a recording that
   cannot be judged at all is asked again.
 - **Tone first.** Two pitch trackers must agree. A tone is judged on the later part of its
-  syllable, or on all of it where no syllable came before, against the bands the
-  reference clips are held to, and its height in the
-  learner's voice counts. A third tone need only be low, so long as it does not begin
-  high.
+  syllable, or on all of it where no syllable came before, against the bands the reference
+  clips are held to, and its height in the learner's voice counts. A third tone need only
+  be low, so long as it does not begin high.
 - **No set-up step.** The program learns the middle of the learner's voice from their
   first answers, and takes the width of the scale from the native voices.
 - **One fixed bar**, which does not move with progress.
@@ -367,8 +366,7 @@ Designed in full in [07-lesson-engine.md](07-lesson-engine.md). In outline:
   turns after the word is met, and the last question of the loop an easy one. Where part
   of a word may be known already, the loop checks it with one question before it teaches
   anything, and a right answer by ear or by sight shortens the teaching without counting
-  as proof. What a
-  loop leaves right and not yet proved is asked again in review.
+  as proof. What a loop leaves right and not yet proved is asked again in review.
 - **Where a loop stands is worked out from the record.** A loop that was left resumes
   within half an hour, asking before it goes on and showing again what was missed. Later
   it is closed, and its loose ends open the next loop.
@@ -453,11 +451,10 @@ File 08 must settle:
   form such as 亻, and the frontier as file 02 supplies it.
 - From file 07: the map in that file's colours, faces and symbols, and a night theme; an
   item's detail view, with the four-step scale and a pattern's own statement once its
-  words are met; a node opened on the map attempted through the lesson engine, and how
-  the route to it is shown after a failed attempt; starting over on part of the graph
-  (file 02's `learner_restart`, which no lesson screen offers);
-  where a spelling may be seen outside a spelling lesson; and where the pinyin tool is
-  offered besides settings.
+  words are met; a node opened on the map attempted through the lesson engine, and how the
+  route to it is shown after a failed attempt; starting over on part of the graph (file
+  02's `learner_restart`, which no lesson screen offers); where a spelling may be seen
+  outside a spelling lesson; and where the pinyin tool is offered besides settings.
 - From file 02: how a region with nothing met, and so no average, is drawn; a node that
   cannot be asked yet because nothing ready contains it; and what starting over on one
   skill of a node does and does not undo.

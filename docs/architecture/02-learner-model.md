@@ -201,17 +201,18 @@ Nothing else in this module scores an answer.
 
 ### 3.4 Developer tools
 
-`learner replay` (rebuild derived state), `learner simulate` (section 4.18), `learner refit`
-(force a refit, section 4.3), `learner flags` (export the learner's `flagged` events, each with its
-own ID and all that it holds, as a file the pipeline's review pages read; the pipeline
-keeps the IDs it has taken, so a flag exported twice is taken once, file 01), `learner rescore` (run the current scorers over
-saved captures and saved responses, and append a rescore for each attempt whose result
-changes), `learner speech` (over the profile's spoken attempts, the share of each verdict
-and the share with a retake, which file 06 holds to a limit), `learner captures` (how
-many captures no attempt names, and how much room they take, section 4.17), `learner loops` (for each
-loop: who asked for it, how long it really took, worked out from the times of its own rows with any gap
-longer than `loop_idle` left out, how many questions it asked, whether it ran to its end,
-and what it left out; file 07 holds a loop to about ten minutes by these figures).
+`learner replay` (rebuild derived state), `learner simulate` (section 4.18), `learner
+refit` (force a refit, section 4.3), `learner flags` (export the learner's `flagged`
+events, each with its own ID and all that it holds, as a file the pipeline's review pages
+read; the pipeline keeps the IDs it has taken, so a flag exported twice is taken once,
+file 01), `learner rescore` (run the current scorers over saved captures and saved
+responses, and append a rescore for each attempt whose result changes), `learner speech`
+(over the profile's spoken attempts, the share of each verdict and the share with a
+retake, which file 06 holds to a limit), `learner captures` (how many captures no attempt
+names, and how much room they take, section 4.17), `learner loops` (for each loop: who
+asked for it, how long it really took, worked out from the times of its own rows with any
+gap longer than `loop_idle` left out, how many questions it asked, whether it ran to its
+end, and what it left out; file 07 holds a loop to about ten minutes by these figures).
 
 ### 3.5 Shapes
 
@@ -441,8 +442,9 @@ Limits and exceptions:
 so its memory grows less, and it also gives a long fluency observation. The two answer
 different questions: how long the memory will last, and how readily it comes now. The
 memory engine was built to be told how hard a recall was. File 00 says that correctness
-alone decides whether an answer counts as right, and effort never changes that. Section 7 records the risk that a learner who is slow and sure is held back by
-this, and what would be done about it.
+alone decides whether an answer counts as right, and effort never changes that. Section 7
+records the risk that a learner who is slow and sure is held back by this, and what would
+be done about it.
 
 ### 4.3 Memory engine
 
@@ -1006,12 +1008,11 @@ and not `all_met`: something is left, and it cannot be taught now.
 **Carried items come first.** They are not ranked. The next loop, of either kind, holds
 the carried items ahead of its own, oldest teaching first. Each is worked out afresh
 against the build as it now is: what it brings today, a pattern's phrases chosen again,
-and its skills still unasked. An item that the installed build no longer has, or no
-longer has ready, is not carried. Nothing of the old loop's plan is reused, since that
-plan was made for the content it began with. A
-loop holds no more than five items in all, so where more than five are carried the rest
-wait for the loop after. File 07 asks each of them before it introduces anything, and
-presents again what was missed.
+and its skills still unasked. An item that the installed build no longer has, or no longer
+has ready, is not carried. Nothing of the old loop's plan is reused, since that plan was
+made for the content it began with. A loop holds no more than five items in all, so where
+more than five are carried the rest wait for the loop after. File 07 asks each of them
+before it introduces anything, and presents again what was missed.
 
 - **An item is carried once**, by the first loop that holds it. When that loop ends,
   finished or left, the item is carried no longer, whatever the loop did or did not ask
@@ -1093,10 +1094,9 @@ marked `keep`, with the skill it was shown through. It is not brought and costs 
 - What they did not prove still is. A character or part with no stroke order on record
   (4.5) gets it, traced, when the item's writing side is `teach`: one shown through
   `read`, `read_aloud` or `assemble` has been recognised and never written. That record,
-  which `learner_confidence` returns, is what file 07 goes by.
-  Where an item brings a newly pictured meaning for a piece already met, that picture is
-  shown with the piece, without tracing its stroke order again if it was already
-  introduced.
+  which `learner_confidence` returns, is what file 07 goes by. Where an item brings a
+  newly pictured meaning for a piece already met, that picture is shown with the piece,
+  without tracing its stroke order again if it was already introduced.
 - Either way it is named with the rest when the item is taught, and so becomes taught
   (4.5). Becoming taught does not settle its stroke order. That is recorded apart, and a
   character named in a loop that taught no writing is still traced by the first item that
@@ -1126,20 +1126,19 @@ marked `keep`, with the skill it was shown through. It is not brought and costs 
   A tone that changes only where two words meet is not a sound of either word and has no
   node (file 01), so it bars nothing.
 - **The pattern's own grammar words need only be met.** Before its first phrase, the form
-  of a grammar word can be checked only by reading it aloud, which takes the microphone.
-  A one-syllable grammar word in the neutral tone, such as 吗, 的 or 了, cannot even be
-  that: it is never said alone, and written after a carrier it would often not be
-  Mandarin. It is read aloud only inside a phrase. Until then it is only repeated by ear
-  in a frame, which is recorded and never interpreted as an answer about the word (files
-  06 and 07).
+  of a grammar word can be checked only by reading it aloud, which takes the microphone. A
+  one-syllable grammar word in the neutral tone, such as 吗, 的 or 了, cannot even be that:
+  it is never said alone, and written after a carrier it would often not be Mandarin. It
+  is read aloud only inside a phrase. Until then it is only repeated by ear in a frame,
+  which is recorded and never interpreted as an answer about the word (files 06 and 07).
   Writing it from memory can be asked only inside a phrase (file 00 section 4), so it
   cannot be required before one. Inside the loop the phrase is given with the grammar word
   left out, and the learner writes or builds it. That is the check of its form that needs
   no microphone, and it is a direct answer for the character. A grammar word of several
-  characters, such as 因为, is written as a word: the answer is a direct one for the
-  word's `write`, and each character written in it is a direct answer too, as in any
-  handwritten word. The gap is asked as writing until that writing is firm, because a
-  built answer is evidence of building alone.
+  characters, such as 因为, is written as a word: the answer is a direct one for the word's
+  `write`, and each character written in it is a direct answer too, as in any handwritten
+  word. The gap is asked as writing until that writing is firm, because a built answer is
+  evidence of building alone.
 - **Grammar targets.** A target is a grammar word that a pattern of the loop's phrases
   uses. The plan records each target's occurrences among the loop's selected phrases, with
   the phrase ID and word ordinal. The first occurrence of that target in each phrase is
@@ -1220,11 +1219,11 @@ met, and only what can be played.
   by the rung above it. Nothing in the record says that a check could not be played, so a
   search that moved on would not be rebuilt by replay. Its search stays on that rung and
   offers nothing more in that run.
-- While a whole family cannot be asked, its search waits and holds nothing up. That is
-  the writing family while the pad cannot yet score, and the oral family while no sound
-  can be played. The oral ladder checks `listen`, which needs no microphone. When it runs later, the other
-  families' checks of the same words were answered and confirmed long before, so nothing
-  is being held back on its account.
+- While a whole family cannot be asked, its search waits and holds nothing up. That is the
+  writing family while the pad cannot yet score, and the oral family while no sound can be
+  played. The oral ladder checks `listen`, which needs no microphone. When it runs later,
+  the other families' checks of the same words were answered and confirmed long before, so
+  nothing is being held back on its account.
 
 A beginner answers "don't know" once in each family, three answers in all, and the first
 loop starts. The search is not a test to sit through: it can be left at any point, what it
@@ -1278,9 +1277,9 @@ likely an unmet word above the edge is to be known already.
   put it or the learner opened the word, counts 1 when it is passed and 0 when it is
   failed. An item the learner breezes through, with every first try in its introducing
   loop correct and none graded `hard`, counts as `breeze_weight` of a pass, for each
-  family whose side that loop taught. Each moves the estimate `prior_smoothing` of the
-  way to what it counts: the estimate becomes
-  `estimate + prior_smoothing × (count − estimate)`.
+  family whose side that loop taught. Each moves the estimate `prior_smoothing` of the way
+  to what it counts: the estimate becomes `estimate + prior_smoothing × (count −
+  estimate)`.
 - **What does not.** The checks of the search, and of words at or below the edge, say
   what lies under the edge and not above it. An answer that comes back unscored moves
   nothing.
@@ -1330,9 +1329,10 @@ The review stream, in order:
    below).
 2. **Mix-ups**: live pairs from the `mixup` table (below), as direct contrasts, each
    offered only when at least `prove_gap` first tries have been made since the pair was
-   last confused or drilled. The two are shown side by side before one is asked, so that question is coaching, as a
-   follow-up is (4.13). Where one of a pair is never asked on its own, as with 亻 taken
-   for 人, the contrast is put through a character that contains it.
+   last confused or drilled. The two are shown side by side before one is asked, so that
+   question is coaching, as a follow-up is (4.13). Where one of a pair is never asked on
+   its own, as with 亻 taken for 人, the contrast is put through a character that contains
+   it.
 3. **Speed**: proved skills that are not firm, the least fluent first. One is offered
    only when at least `prove_gap` first tries, of any node, have been made since its own
    last one.
@@ -1512,10 +1512,9 @@ learner knows (file 07), so there is nothing to set beside the answer. A `free` 
 a taught node is read like any other answer about it.
 
 **Flags.** Separately from any answer, the learner can mark a picture, a clip, an earlier
-form or a character's strokes as seeming wrong (file 07).
-`learner_flag` records a `flagged` event and changes nothing about their progress.
-`learner flags` exports these so the pipeline can put those items back in front of a
-reviewer (file 01).
+form or a character's strokes as seeming wrong (file 07). `learner_flag` records a
+`flagged` event and changes nothing about their progress. `learner flags` exports these so
+the pipeline can put those items back in front of a reviewer (file 01).
 
 ### 4.14 Destinations
 
@@ -1560,16 +1559,16 @@ the rules and the settings of today. Three things follow.
   event, so it is unmet unless a proof covers it (4.5): a learner who has proved the
   character's `write` has written the part. Otherwise its word is a candidate again
   (4.10), and a loop teaches what is new in it and keeps the rest.
-- **Replay uses stored scores.** It takes each attempt at the original score or its
-  newest rescore. File 06 backfills eligible speech. The developer command
-  `learner rescore` can also revisit saved responses and captures, including ink whose
-  reference was unavailable. Rescores use the installed references and name the
-  content version in the result. Where the clip a spoken answer was first judged against is gone, the scorer
-  uses another clip of the same owner that says the same syllables, and says so in its
-  result, as `reference_substituted`, and the tool reports how many did (file 06).
-  `speech_score` requires the proof that recording needs (file 06 section 4.13). Such a
-  rescore is in force like any other: a corrected reference is a better judge of an old
-  answer than one that was wrong.
+- **Replay uses stored scores.** It takes each attempt at the original score or its newest
+  rescore. File 06 backfills eligible speech. The developer command `learner rescore` can
+  also revisit saved responses and captures, including ink whose reference was
+  unavailable. Rescores use the installed references and name the content version in the
+  result. Where the clip a spoken answer was first judged against is gone, the scorer uses
+  another clip of the same owner that says the same syllables, and says so in its result,
+  as `reference_substituted`, and the tool reports how many did (file 06). `speech_score`
+  requires the proof that recording needs (file 06 section 4.13). Such a rescore is in
+  force like any other: a corrected reference is a better judge of an old answer than one
+  that was wrong.
 - **A score that arrives late can change standing and future offers.** An answer
   stored unscored and scored afterwards is read by replay as the first try it was, at its
   place in the record. The loop it belonged to is not reopened, and which turn came next
@@ -1834,9 +1833,9 @@ Exact function names in these crates are confirmed when the project is scaffolde
 
 1. **Profile store.** Create, duplicate, export and import. An exported and re-imported
    profile replays to identical derived state. Every attempt row in a duplicate or an
-   export has its capture. An import file that names a path outside its folder, or
-   holds a database newer than the program, is refused and nothing is unpacked. A
-   capture with no row is left where it is and read by nothing. A guest folder left behind is removed at
+   export has its capture. An import file that names a path outside its folder, or holds a
+   database newer than the program, is refused and nothing is unpacked. A capture with no
+   row is left where it is and read by nothing. A guest folder left behind is removed at
    start. A failed migration leaves the original intact.
 2. **Lasting record.** No lasting row is ever updated or deleted; a second write to the same
    attempt is rejected. `seq` has no gaps or repeats. A capture exists on disk before its
@@ -1857,18 +1856,18 @@ Exact function names in these crates are confirmed when the project is scaffolde
    and its word is a candidate.
 4. **Interpretation and memory.** A wrong fast answer gives `again`. A slow correct answer
    gives `hard`. Only first tries reach the engine. A first try in the introducing loop is
-   never `easy`. A pause changes the pace ratio and is not counted as a mark. A right shape
-   in the wrong stroke order is not correct. A spoken answer the scorer could not tell
-   gives no grade and no fluency observation, and leaves every state as it was; when a
-   rescore later judges it, replay reads that result as the question's first try. A
+   never `easy`. A pause changes the pace ratio and is not counted as a mark. A right
+   shape in the wrong stroke order is not correct. A spoken answer the scorer could not
+   tell gives no grade and no fluency observation, and leaves every state as it was; when
+   a rescore later judges it, replay reads that result as the question's first try. A
    calibration row, once appended, is never changed, and `learner_calibration` returns the
    newest, or the row with the ID asked for. `learner_unscored` lists an attempt stored
    while no scorer ran, and not a `practice` step, nor one a scorer saw and could not
-   tell, nor a "don't know".
-   A retake adds no mark, and a correct answer with a retake is graded `good` and gives
-   no fluency observation. So does a right `sound_pick`. Two parts of one attempt that
-   name the same node and skill, as the two 妈 of 妈妈 do, give that node one first try,
-   right only if both are right. An unscored first try leaves a skill unasked.
+   tell, nor a "don't know". A retake adds no mark, and a correct answer with a retake is
+   graded `good` and gives no fluency observation. So does a right `sound_pick`. Two parts
+   of one attempt that name the same node and skill, as the two 妈 of 妈妈 do, give that node
+   one first try, right only if both are right. An unscored first try leaves a skill
+   unasked.
 5. **Characters inside words.** Writing 你好 gives one first try for the word and one each
    for 你 and 好. A character that appears only inside two-character words can become known
    for writing.
@@ -1883,9 +1882,9 @@ Exact function names in these crates are confirmed when the project is scaffolde
    its memory has fallen to `target_retention` with nothing more asked, it is.
 7. **Met.** A taught node is met. A word proved for `listen` meets its sounds, while its
    characters need separate evidence. One recognition pass meets nothing. A proof gained
-   cold can lapse before the node reaches known standing. The recorded cue for the
-   word's proof meets its pictured concept. A word proved cold in writing meets its
-   characters and their parts. Their unseen hints still need exposure. No concept, character, part or
+   cold can lapse before the node reaches known standing. The recorded cue for the word's
+   proof meets its pictured concept. A word proved cold in writing meets its characters
+   and their parts. Their unseen hints still need exposure. No concept, character, part or
    sound is ever returned as a loop item. A word taught on top of a character that was met
    only by being shown makes that character taught, and the loop marks it `keep`. A
    character shown through `write` is named and not introduced again. One shown only
@@ -1897,33 +1896,33 @@ Exact function names in these crates are confirmed when the project is scaffolde
    characters were all taught with other words is still offered so that reading it is
    taught. A part is not traced again when the learner has proved `write` on a character
    that contains it.
-8. **Fluency.** A minute of hesitation before the first stroke lowers fluency. A
-   character marked done forty-five seconds after its last lift adds forty-four of them
-   to the thinking time of the next character, and none to its own. As a
-   simulated learner speeds up, their fluent pace moves and the fluency of an unpractised
-   item falls. Fluency of an idle item decays, more slowly for one with many fluent answers.
-   An observation made with a mouse on an item whose record was made on the trackpad
-   starts that record afresh. Handwriting done with a mouse leaves the trackpad's fluent
-   pace unchanged, and a replay
-   of the record, a simulated learner's included, keeps the two apart with no capture
-   read.
+8. **Fluency.** A minute of hesitation before the first stroke lowers fluency. A character
+   marked done forty-five seconds after its last lift adds forty-four of them to the
+   thinking time of the next character, and none to its own. As a simulated learner speeds
+   up, their fluent pace moves and the fluency of an unpractised item falls. Fluency of an
+   idle item decays, more slowly for one with many fluent answers. An observation made
+   with a mouse on an item whose record was made on the trackpad starts that record
+   afresh. Handwriting done with a mouse leaves the trackpad's fluent pace unchanged, and
+   a replay of the record, a simulated learner's included, keeps the two apart with no
+   capture read.
 9. **Indirect evidence.** Writing a correct 好 with a strong 女 and weak 子 raises credit on
    one and lowers it on the other. A failed 女 lowers 好 and, less, 你好. A direct answer on
    a node zeroes its credit. No indirect evidence appears in the history used for fitting.
    Repeated cold passes on a word by ear bring its sounds to `inferred`; a later failure
    lowers them again. 吗 written into a gap gives `word:吗:ma5` no `read` credit, since it
    tracks none.
-10. **Confidence.** A perfectly remembered, very slow item shows `fluency_floor`. The three
-    family views differ for a learner with strong listening and no writing. Roll-ups return
-    coverage and strength separately, for each kind of target in 4.8. A character borrows
-    reading and oral values only from its met one-character words. A one-character word met
-    by ear alone shows zero for writing. 亻, whose full character is in the tier, is never
-    the subject of a question: it is not queued for a cold check, and a mix-up of 亻 with
-    人 is practised through a character that contains it. Its writing value is its indirect
-    credit, returned with the mark, and passes one half once several characters containing
-    it have been written well. Its `combined` value equals its writing value. A character with a hint of its own and
-    no word, such as 子, shows its own `read` as its reading value. `learner_rollup` on a
-    target none of whose members is met returns a share of zero and no average.
+10. **Confidence.** A perfectly remembered, very slow item shows `fluency_floor`. The
+    three family views differ for a learner with strong listening and no writing. Roll-ups
+    return coverage and strength separately, for each kind of target in 4.8. A character
+    borrows reading and oral values only from its met one-character words. A one-character
+    word met by ear alone shows zero for writing. 亻, whose full character is in the tier,
+    is never the subject of a question: it is not queued for a cold check, and a mix-up of
+    亻 with 人 is practised through a character that contains it. Its writing value is its
+    indirect credit, returned with the mark, and passes one half once several characters
+    containing it have been written well. Its `combined` value equals its writing value. A
+    character with a hint of its own and no word, such as 子, shows its own `read` as its
+    reading value. `learner_rollup` on a target none of whose members is met returns a
+    share of zero and no average.
 11. **Allowance and path, on simulated learners.** The allowance stays within its limits
     and settles. No candidate waits beyond a bound set from `age_gain`. Every ready tier-1
     word and pattern is met before tier-2 candidates appear, held-back words apart, except
@@ -1941,9 +1940,10 @@ Exact function names in these crates are confirmed when the project is scaffolde
     the meaning unmet, and the next item that uses the part brings and charges it. A node
     that two items of one loop both bring is charged once. A check that fails leaves the
     loop's charge as it was.
-12. **Loops.** A building-block loop has at most five items, each a word, apart from a carried pattern. 尔, a one-off
-    piece of 你, costs nothing and has no state. A shape-only part arrives inside its
-    character and is never the target of a question. 吗 is taught with no meaning cost.
+12. **Loops.** A building-block loop has at most five items, each a word, apart from a
+    carried pattern. 尔, a one-off piece of 你, costs nothing and has no state. A shape-only
+    part arrives inside its character and is never the target of a question. 吗 is taught
+    with no meaning cost.
     - No phrase loop introduces a character, and none takes a pattern that still needs
       something unmet: a pattern that uses 想 waits until 想 is met, and 想 is on offer in a
       building-block loop meanwhile.
@@ -1993,15 +1993,15 @@ Exact function names in these crates are confirmed when the project is scaffolde
       Once a build brings a ready phrase that contains it, it is.
     - A contrast partner with no pattern of its own does not count as the second phrase
       a pattern must be answered through.
-13. **Cold checks.** A zero-knowledge learner reaches the first loop after three answers. A
-    learner with strong oral knowledge has the oral edge bracketed within
-    `edge_max_checks`, sees no word marked `inferred` because of its position, and is taught
-    writing from zero while the oral side of each item is checked with one question and, where
-    that is right, presented briefly and not taught in full. Such an item does not come
-    back as a candidate: it was named as taught, its sounds with it. Three right answers
-    to one cold check asked three times with nothing confirmed between them leave
-    `guess_left` at one in eight. A spoken cold check that comes back unscored settles nothing and uses up none of
-    the search's checks.
+13. **Cold checks.** A zero-knowledge learner reaches the first loop after three answers.
+    A learner with strong oral knowledge has the oral edge bracketed within
+    `edge_max_checks`, sees no word marked `inferred` because of its position, and is
+    taught writing from zero while the oral side of each item is checked with one question
+    and, where that is right, presented briefly and not taught in full. Such an item does
+    not come back as a candidate: it was named as taught, its sounds with it. Three right
+    answers to one cold check asked three times with nothing confirmed between them leave
+    `guess_left` at one in eight. A spoken cold check that comes back unscored settles
+    nothing and uses up none of the search's checks.
 14. **Proposals and review.** `learner_propose` returns a loop whenever a ready word or
     pattern that is not held back is unmet or still has something to teach that can be
     taught now. When something is left and none of it can be taught now, as while `listen`

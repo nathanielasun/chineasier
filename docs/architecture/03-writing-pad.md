@@ -223,8 +223,9 @@ old attempt is a call to `score` with newer parameters.
 
 ### 3.3 What this module calls
 
-The `graph` crate (file 01): `strokes`, `parts`, `pieces`, `lookalikes`. Nothing in the learner model.
-The lesson engine carries a result from `ink_score` to `learner_record_attempt`.
+The `graph` crate (file 01): `strokes`, `parts`, `pieces`, `lookalikes`. Nothing in the
+learner model. The lesson engine carries a result from `ink_score` to
+`learner_record_attempt`.
 
 ### 3.4 Order of work for one answer
 
@@ -357,9 +358,9 @@ What no source shows is the pressure value while a finger moves. The weighing to
 its user to keep the finger still. Whether a light, moving stroke gives a steady, usable
 value is the first thing hands-on test 1 measures.
 
-**Leaving write mode.** Write mode ends when the app or window loses focus, when
-the machine sleeps, when whoever took the pad gives it back (4.4), or when anything fails. In every case the
-cursor is restored first. A guard restores it if the pad's code fails.
+**Leaving write mode.** Write mode ends when the app or window loses focus, when the
+machine sleeps, when whoever took the pad gives it back (4.4), or when anything fails. In
+every case the cursor is restored first. A guard restores it if the pad's code fails.
 
 **If the process is killed**, no guard runs, and what was done to the cursor has to end
 with the process. Hiding belongs to the process that hid it, so the cursor shows again by
@@ -414,9 +415,9 @@ for each kind of device (file 02).
 
 **Words.** A word is written one character at a time. When the learner marks a character
 done, its ink shrinks to a small mark beside the square, in the right wing of file 07's
-stage, and the pad clears for the next. The
-last character's "done" ends the answer. The pad knows how many characters to expect, which
-gives nothing away that the prompt has not already.
+stage, and the pad clears for the next. The last character's "done" ends the answer. The
+pad knows how many characters to expect, which gives nothing away that the prompt has not
+already.
 
 ### 4.4 Write mode
 
@@ -471,10 +472,9 @@ neither a right-handed nor a left-handed writer has to reach across.
   has, and keeps every key here as it is.
 
 **The key card.** The pad itself shows no key labels. The `` ` `` key, at the top left,
-opens a small card that maps each
-key to its action: as symbols at first, and as the Mandarin word once the learner knows it
-(file 00 section 12). Opening the card counts as an interruption, so reading it is not timed
-against the learner. Its look is for file 07.
+opens a small card that maps each key to its action: as symbols at first, and as the
+Mandarin word once the learner knows it (file 00 section 12). Opening the card counts as
+an interruption, so reading it is not timed against the learner. Its look is for file 07.
 
 ### 4.6 Ink
 
@@ -606,12 +606,12 @@ height.
   stroke, and then again without any stroke shorter than `noise_length` of the first box's
   larger span. A stray mark beside the character then cannot stretch the box. A dot is
   about three times that long and stays in.
-- **Two passes, wherever there is something to refit by.** After the first assignment, a written stroke that matched
-  nothing and is shorter than `noise_length` in the fitted frame is set aside as noise.
-  The fit is then redone by least squares over the matched points, and the assignment is
-  run once more without the noise. Noise takes no part in anything after this: not the
-  count, not the reading against lookalikes, not the grade. A short stroke that matched a
-  reference stroke, such as a dot, is never noise.
+- **Two passes, wherever there is something to refit by.** After the first assignment, a
+  written stroke that matched nothing and is shorter than `noise_length` in the fitted
+  frame is set aside as noise. The fit is then redone by least squares over the matched
+  points, and the assignment is run once more without the noise. Noise takes no part in
+  anything after this: not the count, not the reading against lookalikes, not the grade. A
+  short stroke that matched a reference stroke, such as a dot, is never noise.
 - **Where there is nothing to refit by.** The second fit needs matched strokes that can
   set a scale. If the first assignment matched none, or only strokes that together span
   less than `frame_min_extent` of the box in their larger direction, as a single dot
@@ -717,10 +717,9 @@ A reversed stroke is a `direction` error.
 
 **Step 7. Does it read as the right character?** The same strokes, noise left out, are
 compared, without regard to order, against the target and against each of the target's
-lookalikes (file 01).
-If a lookalike fits better than the target by `read_margin`, the character is `misread`,
-`read_as` names what it reads as, and the learner model records a mix-up. This is the direct
-form of "would someone read this as what was meant".
+lookalikes (file 01). If a lookalike fits better than the target by `read_margin`, the
+character is `misread`, `read_as` names what it reads as, and the learner model records a
+mix-up. This is the direct form of "would someone read this as what was meant".
 
 **Step 8. The handwriting grade.** A number from 0 to 1 for how close the character is to an
 acceptable read. It is the attempt's `score`.
@@ -819,13 +818,13 @@ come from the lesson engine.
 trusted: the learner model takes its correctness and draws no fluency observation from it
 (file 02).
 
-**Timing each character of a word.** Thinking time for the first character runs from the end
-of the prompt to its first contact: the trace's `first_action_ms` less its `prompt_ms`,
-and never less than nothing. The scorer therefore needs no clock but the trace's own.
-For a later character it runs from the moment the previous character was marked done.
-Working time runs from a character's first contact to its last lift. Both are in `detail`,
-and they are the `signals` of the character's attempt part, as
-`{ thinking_ms, working_ms }`, so each character can count as an answer of its own.
+**Timing each character of a word.** Thinking time for the first character runs from the
+end of the prompt to its first contact: the trace's `first_action_ms` less its
+`prompt_ms`, and never less than nothing. The scorer therefore needs no clock but the
+trace's own. For a later character it runs from the moment the previous character was
+marked done. Working time runs from a character's first contact to its last lift. Both are
+in `detail`, and they are the `signals` of the character's attempt part, as `{
+thinking_ms, working_ms }`, so each character can count as an answer of its own.
 
 **Looking a character over.** The time between a character's last lift and its being
 marked done is looking it over. Up to `lookover_max_ms` of it is neither thinking nor
@@ -1011,27 +1010,28 @@ Steps 1 and 2 are built at step 3 of the overview's build order, ahead of the re
 module, because file 07 chooses by touch from its first lesson. The rest follow at step
 4.
 
-1. **Capture layer.** Touch positions are logged with the cursor parked, frozen and hidden.
-   Giving the pad back, as a pause on Escape does, restores the cursor, and so do
-   switching apps and sleep. Clicking while writing presses
-   nothing. Killing the app outright in write mode leaves a cursor that is visible and
-   moves. With the window moved and resized from the keyboard, and taken to full screen
-   and back, while the pad is held, touches still arrive and the cursor stays hidden.
-   The app attaches the cursor once at every start: started with the cursor left
-   detached, by a test hook, it moves again.
+1. **Capture layer.** Touch positions are logged with the cursor parked, frozen and
+   hidden. Giving the pad back, as a pause on Escape does, restores the cursor, and so do
+   switching apps and sleep. Clicking while writing presses nothing. Killing the app
+   outright in write mode leaves a cursor that is visible and moves. With the window moved
+   and resized from the keyboard, and taken to full screen and back, while the pad is
+   held, touches still arrive and the cursor stays hidden. The app attaches the cursor
+   once at every start: started with the cursor left detached, by a test hook, it moves
+   again.
 2. **Pen and strays.** With a palm resting on the pad, one finger still draws one stroke
    per contact, and the palm appears only as stray touches. A touch the system cancels
    arrives as `cancel` and never as `up`, on the channel and inside the core, and a
    stroke it ends is marked `cut`. So does a touch that never ends: with no update for
    `stale_touch_ms`, it is ended as `cancel` when the next contact begins.
-3. **Trace buffer and file.** A removed stroke stays in the file with `removed_at` set. The
-   file exists before `pad_finish` returns. Reading a file back gives the same points. The
-   axes are correct for a pad that is not square: a circle drawn on the trackpad is a circle
-   after conversion to millimetres. The file holds `prompt_ms` as `pad_finish` was given it, and
-   `first_action_ms` as counted from the prompt's time that `pad_finish` was given, and `ink_score`, handed the file and the characters and
-   nothing else, returns the first character's thinking time as the one less the other.
-   A touch that began before `pad_begin` adds no stroke. A trace made with a mouse
-   records the size the stage was laid out for, and a click that does not move is a tap.
+3. **Trace buffer and file.** A removed stroke stays in the file with `removed_at` set.
+   The file exists before `pad_finish` returns. Reading a file back gives the same points.
+   The axes are correct for a pad that is not square: a circle drawn on the trackpad is a
+   circle after conversion to millimetres. The file holds `prompt_ms` as `pad_finish` was
+   given it, and `first_action_ms` as counted from the prompt's time that `pad_finish` was
+   given, and `ink_score`, handed the file and the characters and nothing else, returns
+   the first character's thinking time as the one less the other. A touch that began
+   before `pad_begin` adds no stroke. A trace made with a mouse records the size the stage
+   was laid out for, and a click that does not move is a tap.
 4. **Keys.** A tap of either Shift marks done. Shift with Delete clears and does not mark
    done. A long hold of Shift does nothing. `Z` and Delete both remove a stroke. The `` ` ``
    key opens the key card and records an interruption. Neither the capture layer nor the

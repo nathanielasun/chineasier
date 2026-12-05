@@ -410,8 +410,8 @@ path.
 - `pairs` lists the pairs of sounds that may be judged (4.9). The core takes them from
   `proof.json`; the service reads no proof. It is empty while `sounds` is false.
 - `ms` is the time the request took. It is not part of the detail.
-- A failed request is answered with `ok` false and `error`, which is
-  `{ code, message, detail }` as file 00 has it.
+- A failed request is answered with `ok` false and `error`, which is `{ code, message,
+  detail }` as file 00 has it.
 
 ### 3.4 What this module calls
 
@@ -632,16 +632,15 @@ finds no speech at all, only a door or a cough, is `unusable`, as `silent`.
   the attempt's prompt as its `reference`, so that an attempt scored later is lined up
   with the same clip.
 - **When that clip is gone**, as it may be for an attempt scored again after the content
-  was rebuilt, another clip of the same owner that says the same syllables stands in.
-  For a frame that is one on the same carrier, which `expected` names. Among those, it
-  is one of the same voice and pace where the build has it, otherwise one of the same
-  pace, otherwise the first. The lost clip's voice and pace are read from the attempt's
-  prompt, which writes them beside `reference` for this (file 07): the clip itself can
-  no longer be asked.
-  The result says so. `reference` names the clip that was used, and
+  was rebuilt, another clip of the same owner that says the same syllables stands in. For
+  a frame that is one on the same carrier, which `expected` names. Among those, it is one
+  of the same voice and pace where the build has it, otherwise one of the same pace,
+  otherwise the first. The lost clip's voice and pace are read from the attempt's prompt,
+  which writes them beside `reference` for this (file 07): the clip itself can no longer
+  be asked. The result says so. `reference` names the clip that was used, and
   `reference_substituted` is true. The boundaries, and with them the verdict, may differ
-  from what the first clip would have given, which is why the result is marked. File
-  02's tool `learner rescore` reports how many of its rescores were made this way.
+  from what the first clip would have given, which is why the result is marked. File 02's
+  tool `learner rescore` reports how many of its rescores were made this way.
 - **With no reference**, because the clip has gone from the content and the owner has no
   other, an answer of several syllables is `unsure`, with the reason `no_reference`. A
   single syllable needs none.
@@ -1093,33 +1092,32 @@ processor core of another make. Nothing has been timed on this machine.
   section 4.15). This file's part is that a recording already submitted is kept and
   stored unscored.
 - **Every request to score names its attempt.** A `score` request carries the attempt's
-  ID, and
-  the core writes a result only for an attempt that is still waiting for one. The wait
-  ends at `score_timeout_ms`. It also ends when the lesson engine leaves the run: it
-  then stores the answer unscored at once (file 07). A reply that comes after the wait
-  has ended is discarded. So a late reply can never be written onto an attempt already
-  stored, or into the profile that was opened next.
-- **Catching up.** When the service is up, the core reads `learner_unscored` and
-  checks each attempt's saved `expected` with the current proof. Score eligible
-  answers on the calibration they name and append results with
-  `learner_record_rescore`. Skip an answer whose proof does not hold, and go on through the
-  later ones. Recheck skipped answers when proof coverage changes or the profile
-  opens. Backfill uses saved audio and needs no microphone.
-  Practice steps, a "don't know", an answer a scorer saw and could not tell, and a take
-  the core's gate refused are not among them: nothing is scored twice this way.
+  ID, and the core writes a result only for an attempt that is still waiting for one. The
+  wait ends at `score_timeout_ms`. It also ends when the lesson engine leaves the run: it
+  then stores the answer unscored at once (file 07). A reply that comes after the wait has
+  ended is discarded. So a late reply can never be written onto an attempt already stored,
+  or into the profile that was opened next.
+- **Catching up.** When the service is up, the core reads `learner_unscored` and checks
+  each attempt's saved `expected` with the current proof. Score eligible answers on the
+  calibration they name and append results with `learner_record_rescore`. Skip an answer
+  whose proof does not hold, and go on through the later ones. Recheck skipped answers
+  when proof coverage changes or the profile opens. Backfill uses saved audio and needs no
+  microphone. Practice steps, a "don't know", an answer a scorer saw and could not tell,
+  and a take the core's gate refused are not among them: nothing is scored twice this way.
   Catching up works on the profile that is open, and stops when that profile is closed.
-  What it had asked and not yet been answered is forgotten, the replies are discarded,
-  and those attempts are still unscored the next time.
+  What it had asked and not yet been answered is forgotten, the replies are discarded, and
+  those attempts are still unscored the next time.
 - **Ending.** The core closes the service's input, waits `shutdown_ms`, then stops it. The
   service also ends itself when its input closes or its parent is gone, because `uv run`
   stands between the two processes and a force-quit of the app would otherwise leave
   Python running.
 
-**The pipeline starts the same program.** File 05's checks need this package's trackers and
-bands, and the package cannot share the pipeline's Python version. So `clips check` starts
-the service too, pointed at `data/speech/`, and asks it for `clip_tone` (the pitch check of file 05 section 4.5 on one
-clip, on that voice's own scale) and `clip_choose` (the forced choice, by the tool named
-in `forced_choice_by`). A clip and a learner are then judged by one piece of code.
+**The pipeline starts the same program.** File 05's checks need this package's trackers
+and bands, and the package cannot share the pipeline's Python version. So `clips check`
+starts the service too, pointed at `data/speech/`, and asks it for `clip_tone` (the pitch
+check of file 05 section 4.5 on one clip, on that voice's own scale) and `clip_choose`
+(the forced choice, by the tool named in `forced_choice_by`). A clip and a learner are
+then judged by one piece of code.
 
 ### 4.12 What comes back to be shown
 
@@ -1344,8 +1342,9 @@ with the bands. Hands-on test 3 then tries them on the learner's own voice.
   - The clip plays again. The curve shows the first syllable flat under the model's rise.
     On the second try it rises 1.4 and passes. Only the first try is evidence (file 02).
 - **A noisy moment.** A kettle is boiling during a take, and the speech stands only 10 dB
-  above the room: enough to be found, and not enough to be judged. The take is `noisy`, is set aside as `…t1.flac`, and the question is
-  recorded again. No try is used, and `retakes` is 1.
+  above the room: enough to be found, and not enough to be judged. The take is `noisy`, is
+  set aside as `…t1.flac`, and the question is recorded again. No try is used, and
+  `retakes` is 1.
 - **吗.** The learner repeats the frame `shì ma`. Only `ma` is asked for. It is 0.6 of the
   length of `shì`, so it is right. Its pitch is not judged. A frame is two syllables, so
   this is judged only in a build whose `connected` proof holds (4.13). In any other the
@@ -1501,16 +1500,16 @@ overview's build order. The rest follow at its step 6.
    observation.
 5. **Syllables.** A two-syllable clip lined up with another voice's clip of the same word
    gives that clip's spans to within 30 ms, also where one voice is low and the other
-   high. Lined up with a different word it is `unsure`
-   with the reason `alignment`. A careful clip with a pause of 300 ms, lined up with the
-   same phrase said without one, still lines up. A recording of three syllables from
-   which the middle one was cut does not: that syllable and the two beside it are
-   `unsure`, as `alignment`. A recording said at half the clip's speed throughout still
-   lines up, since the two are brought to one length first. In 你好吗 with only 吗 asked for, `ma` is
-   measured against `hǎo`. In 妈妈的, `de` is measured against the first `mā`, and at
-   0.64 of its length is `right`. A file that opens in the middle of a word is `unusable`, as
-   `cut_off`, and one that holds a slammed door and no speech is `unusable`, as `silent`,
-   though the core let both through; each is asked again. With no reference clip an answer of two syllables is
+   high. Lined up with a different word it is `unsure` with the reason `alignment`. A
+   careful clip with a pause of 300 ms, lined up with the same phrase said without one,
+   still lines up. A recording of three syllables from which the middle one was cut does
+   not: that syllable and the two beside it are `unsure`, as `alignment`. A recording said
+   at half the clip's speed throughout still lines up, since the two are brought to one
+   length first. In 你好吗 with only 吗 asked for, `ma` is measured against `hǎo`. In 妈妈的,
+   `de` is measured against the first `mā`, and at 0.64 of its length is `right`. A file
+   that opens in the middle of a word is `unusable`, as `cut_off`, and one that holds a
+   slammed door and no speech is `unusable`, as `silent`, though the core let both
+   through; each is asked again. With no reference clip an answer of two syllables is
    `unsure` with `no_reference`, and a single syllable is still judged. Only `ma` is
    judged in `shì ma`.
 6. **Pitch.** On a synthetic glide both trackers stay within half a semitone of the truth.
@@ -1530,14 +1529,14 @@ overview's build order. The rest follow at its step 6.
    - The middle moving by a semitone writes a new row. Speech older than
      `calib_window_ms` of voiced speech counts half. No row is ever changed. A voice
      check writes a `voice_check` row and its recording.
-   - After a restart the pool is the newest row's `hist`, or empty where the newest row
-     is a voice check. A run that ends with one spoken answer heard since the last row
-     writes a `carried` row. No `provisional` row is written
-     once a row is in force. From then on, `calib_carry_ms` of voiced speech adds a
-     `carried` row with the same middle and ends, and after a restart the pool is what
-     that row holds. A voice that sits a little higher in each session, by less than
-     `calib_shift` each time, is followed once the pooled middle has moved by
-     `calib_shift`, although the app was restarted between the sessions.
+   - After a restart the pool is the newest row's `hist`, or empty where the newest row is
+     a voice check. A run that ends with one spoken answer heard since the last row writes
+     a `carried` row. No `provisional` row is written once a row is in force. From then
+     on, `calib_carry_ms` of voiced speech adds a `carried` row with the same middle and
+     ends, and after a restart the pool is what that row holds. A voice that sits a little
+     higher in each session, by less than `calib_shift` each time, is followed once the
+     pooled middle has moved by `calib_shift`, although the app was restarted between the
+     sessions.
    - After a voice check that check's row is in force and the pool is empty. Answers
      whose pooled middle lies under `calib_shift` from the check's write no row.
    - An answer recorded through another device empties the pool and leaves the row in
@@ -1588,8 +1587,8 @@ overview's build order. The rest follow at its step 6.
      2.9 and then creak, asked as a fourth, is `unsure`.
    - On a set scale, 4.4, 3.6, 2.9 and then creak to the end, said alone, is `right` as a
      fourth tone: its end is taken as 2.0. A level 4.0 that ends in creak for a fifth of
-     its length is `right` as a first tone and not as a fourth. Five tracked instants, three of them at or
-     below 2.0, with five more thrown out, have a low share of 0.6.
+     its length is `right` as a first tone and not as a fourth. Five tracked instants,
+     three of them at or below 2.0, with five more thrown out, have a low share of 0.6.
    - In 妈妈的 with the first syllable not found, the last is `unsure`, as `alignment`.
    - A proof made on a build, and then a build that corrects one clip's spans and changes
      no sound: the proof no longer holds.

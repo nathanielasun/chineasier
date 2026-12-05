@@ -195,14 +195,14 @@ which word is meant. A squeezed form whose full character is in the tier shares 
 character's meaning, so nothing can prompt it apart, and it is asked only inside a
 character.
 
-**Asked on its own.** A skill can be put as a question only when something can prompt it: a
-meaning or a sound. A character or part with no one-character word and no hint has neither,
-and is **shape only**. It is introduced inside the character that contains it and never asked
-on its own. Its `write`, where the table above tracks one, is still followed, from what
-the learner does when they write the things that contain it (section 5.5). The same holds
-for a squeezed form whose full character is in the tier. Where no question reaches such a node at all, what is known of
-it rests on inference alone, and the learner model reports its value with a mark that says
-so (file 02).
+**Asked on its own.** A skill can be put as a question only when something can prompt it:
+a meaning or a sound. A character or part with no one-character word and no hint has
+neither, and is **shape only**. It is introduced inside the character that contains it and
+never asked on its own. Its `write`, where the table above tracks one, is still followed,
+from what the learner does when they write the things that contain it (section 5.5). The
+same holds for a squeezed form whose full character is in the tier. Where no question
+reaches such a node at all, what is known of it rests on inference alone, and the learner
+model reports its value with a mark that says so (file 02).
 
 **What a standing claims** is what its questions could show, and no more. Whatever builds
 on a standing may rely on that much only (files 02 and 07).
@@ -495,11 +495,11 @@ Four companion records:
   number of times, and the newest rescore is the one in force.
 - **Rescore parts** (`rescore_part`). `rescore_id`, `ord`, `node_id`, `skill`, `score`,
   `correct`, `whole`, `signals`: the fields of an attempt part, keyed to one rescore
-  instead of to the attempt. A rescore carries its own full set of parts, which stand in place of the
-  attempt's original parts and of any earlier rescore's. Without them a rescored
-  handwritten word would keep its characters' old scores, and a spoken answer scored late
-  could never gain its syllables. Without the key, two rescores of one attempt could not
-  be told apart.
+  instead of to the attempt. A rescore carries its own full set of parts, which stand in
+  place of the attempt's original parts and of any earlier rescore's. Without them a
+  rescored handwritten word would keep its characters' old scores, and a spoken answer
+  scored late could never gain its syllables. Without the key, two rescores of one attempt
+  could not be told apart.
 - **Calibrations.** `calibration_id`, `measured_at`, the input device, the middle of the
   learner's voice and the ends of their pitch scale, and what those rest on (fields in file
   06). A new row each time the scale is set again, and one after each spoken answer until
@@ -619,19 +619,19 @@ Rules:
   writes the new build into `content.new/` beside `content/` and checks it. Then it
   renames `content/` to `content.old/` and `content.new/` to `content/`, and deletes
   `content.old/`. A first install finds no `content/` and makes the second rename alone.
-  `run.lock` is held by one of the two at a time: by the app for as long as
-  it runs, and by `install` for as long as it works. So `install` refuses while the app
-  is running, and the app, started during an install, waits for it and says so. The
-  holder writes what it is into the file, so that an app which finds the lock taken can
-  tell an install from another copy of itself, to which it hands over and then leaves. The lock
-  is of the kind the system drops when its holder ends, so a crash leaves none behind.
-  The Rust core takes it before it opens anything, and then finishes or undoes a swap
-  that was interrupted: where it finds no `content/` and a
-  `content.old/`, it renames that back and deletes `content.new/` (file 01). Where it
-  finds neither, nothing was ever installed, and it says that content must be built and
-  installed (file 01 section 6). A leftover `content.new/`, beside an untouched
-  `content/` or after a first install that was cut short, and a `content.old/` beside a
-  new `content/`, are read by nothing and are removed by the next `install`.
+  `run.lock` is held by one of the two at a time: by the app for as long as it runs, and
+  by `install` for as long as it works. So `install` refuses while the app is running, and
+  the app, started during an install, waits for it and says so. The holder writes what it
+  is into the file, so that an app which finds the lock taken can tell an install from
+  another copy of itself, to which it hands over and then leaves. The lock is of the kind
+  the system drops when its holder ends, so a crash leaves none behind. The Rust core
+  takes it before it opens anything, and then finishes or undoes a swap that was
+  interrupted: where it finds no `content/` and a `content.old/`, it renames that back and
+  deletes `content.new/` (file 01). Where it finds neither, nothing was ever installed,
+  and it says that content must be built and installed (file 01 section 6). A leftover
+  `content.new/`, beside an untouched `content/` or after a first install that was cut
+  short, and a `content.old/` beside a new `content/`, are read by nothing and are removed
+  by the next `install`.
 - **Speech models and proof are published together.** `speech install` holds the same
   `run.lock` while staging and swapping the model files, `installed.json` and optional
   proof as one directory (file 06 section 2.4). The app repairs an interrupted swap under
