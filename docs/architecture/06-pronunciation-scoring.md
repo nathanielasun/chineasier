@@ -199,23 +199,35 @@ On the development side the folder is `data/speech/`, and the pipeline points th
 at it. The installed app holds its own copy beside `content/`. Like `content/`, it can be
 deleted and made again.
 
-**Installing speech.** `speech install` takes the installed app's `run.lock`, the same
-lock used by `pipeline install` (file 00 section 8). It prepares a sibling `speech.new/`
-with the model files, a manifest computed from their actual bytes, and a proof if a
-matching one was supplied. Validate the model hashes against the source lock and the
-proof's model hashes against the staged files. A models-only install is usable for the
-pipeline and has no learner assessment proof. A supplied proof with mismatched model
-hashes fails installation before publication.
+**Installing speech.** `speech install` copies from the development side's `data/speech/`.
+It takes the installed app's `run.lock`, the same lock `pipeline install` uses (file 00
+section 8), and holds it until it has finished.
 
-Flush the staged files and their directory before publication. With the lock still
-held, rename the previous `speech/` to `speech.old/`, rename the staged directory to
-`speech/`, and make the publication durable before removing the old directory. The app and the next
-installer recover the previous complete directory if an interrupted swap left only
-`speech.old/` and a staging directory. If `speech/` exists it is the published
-directory. A first install interrupted before publication leaves speech unavailable.
-Readers use the published directory under the same lock. Before enabling assessment,
-the core verifies the installed model bytes against the manifest and the proof. If a
-file is missing or differs, the core reports unavailable assessment.
+1. It prepares a sibling `speech.new/` with the model files, `installed.json`, which is a
+   manifest computed from the bytes it copied, and the proof where a matching one was
+   supplied.
+2. It checks the model hashes against the source lock, and the proof's model hashes
+   against the staged files. A proof that does not match stops the install before
+   anything is published.
+3. It flushes the staged files and their directory. With the lock still held it renames
+   the previous `speech/` to `speech.old/` and the staged directory to `speech/`, makes
+   that durable, and removes the old directory. A first install has no `speech/` and
+   makes the second rename alone.
+
+- **After an interruption.** If `speech/` exists it is the published directory, and a
+  `speech.new/` or `speech.old/` beside it is read by nothing and is removed by the next
+  `speech install`, as file 00 section 8 has it for content. If only `speech.old/` and a
+  staging directory are left, the previous directory is put back. A first install cut
+  short before publication leaves speech unavailable.
+- **An install without a proof** brings the models only. Nothing spoken is assessed until
+  a proof is installed.
+- **Content and speech are installed separately, in either order.** A proof names the
+  clips it was made on (4.13), so a proof installed ahead of its content, or left behind
+  by newer content, does not hold until the two match. That is found when the app
+  starts, not at install.
+- Readers use the published directory under the same lock. Before enabling assessment,
+  the core verifies the installed model bytes against `installed.json` and the proof. If
+  a file is missing or differs, the core reports unavailable assessment.
 
 ### 2.5 Settings
 
@@ -279,9 +291,12 @@ the service cannot know: the node IDs, the calibration's ID, and the reference's
 and content version.
 
 Inside the `speech/` package the same work is four pure functions: `track(audio, range)`,
-`align(audio, reference)`, `judge(curve, tone, place, scale, params)` and
-`choose(audio, span, candidates, tool)`. None reads a clock or a setting other than what
-is passed in. Rescoring an old attempt is a call with newer parameters.
+`align(audio, reference)`, `judge(curve, tone, place, scale, params)` and `choose(audio,
+span, candidates, tool)`. None reads a clock or a setting other than what is passed in.
+`place` has two values, which choose the row of the bands for a third or a fourth tone:
+`final`, for a syllable said alone, the last of an answer, or followed by a quiet stretch
+of `pause_ms` or more; and `before`, where another syllable follows with no such stretch.
+Rescoring an old attempt is a call with newer parameters.
 
 `speech install` publishes the checked model directory and its optional matching proof
 (2.4). `speech prove` runs the tests of 4.13 and 4.9 and writes `proof.json`.
@@ -1083,8 +1098,11 @@ the answer is known.
     span corrected on a clip whose sound did not change moves it. It is not the content
     version: a new picture or a corrected stroke changes that version and says
     nothing about speech.
-  - The parameters are told by `params_version`, which covers every threshold of 4.15 and
-    the values shared with file 05.
+  - The parameters are told by `params_version`. It covers the values a verdict depends
+    on: the thresholds of 4.15 for the trackers, the judged stretch, the scale, the bands
+    and the neutral tone, and the values shared with file 05. Settings that only time
+    the microphone, the service or the drawing are outside it, so changing one of those
+    does not void a proof.
   - The model hashes must match the verified bytes in the published directory (2.4).
   - For the sound scorer the lists of close sounds must be the same as well. They come
     from `phonology.toml` by way of the content, so the core takes a hash of what

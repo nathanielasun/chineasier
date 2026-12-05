@@ -408,11 +408,12 @@ This check asks whether each syllable was said with the tone it should have.
   `voiced_min` of its voiced length is `unsure`: it cannot be measured, so it cannot pass.
 - **The voice's own scale.** Pitch is put on a scale from 0 to 5 that runs from the bottom
   to the top of that voice's range: the 5th and 95th percentiles of its pitch over its
-  first full batch of clips, held-out recordings apart (below). The range is then fixed,
-  like the voice's gain (4.8), so that
-  curves already stored do not shift when clips are added. A low voice and a high one are
-  judged alike. The scale counts in semitones, not in hertz, so its half-way point is the
-  note half-way between its ends.
+  first full batch of clips, held-out recordings apart (below). A voice's first full batch
+  is everything its first completed run of `clips make` or `clips ingest` produced. The
+  range is then fixed, like the voice's gain (4.8), so that curves already stored do not
+  shift when clips are added. A low voice and a high one are judged alike. The scale
+  counts in semitones, not in hertz, so its half-way point is the note half-way between
+  its ends.
 - **Where the syllables are.** From the engine's own spans. Where an engine gives none,
   and for a human recording of several syllables, from an aligner. For a single syllable,
   the whole voiced stretch. Spans are counted on the processed file: an engine's spans
