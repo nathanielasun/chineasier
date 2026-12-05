@@ -741,14 +741,15 @@ sharing the most words first. At least two, at most eight.
   left the question is not asked.
 
 **Sound tiles**, for `sound_pick`: the sound itself, and the sounds close to it that the
-learner has met, those they have mixed up with it first (`learner_confusables`), then
-file 01's `close_sounds`. At least two tiles, at most eight. A tile carries no mark. It is
-known only by how it sounds. Each tile's clip is chosen by file 05, through `audio_model`
-with the tile's place as its moment (4.14). The tile that holds the answer is asked for
-with the prompt's own clip ruled out (4.4). For a neutral-tone sound the prompt is one
-frame, and every tile is a frame on another carrier that the learner has met: the sound's
-own, and those of the neutral-tone sounds close to it. With one carrier met, the tiles are
-on that carrier. Where there are not two tiles the sound's `listen` is not asked.
+learner has met, as `learner_confusables` orders them: those they have mixed up with it,
+then file 01's close sounds. At least two tiles, at most eight. A tile carries no mark. It
+is known only by how it sounds. Each tile's clip is chosen by file 05, through
+`audio_model` with the tile's place as its moment (4.14). The tile that holds the answer
+is asked for with the prompt's own clip ruled out (4.4). For a neutral-tone sound the
+prompt is one frame, and every tile is a frame on another carrier that the learner has
+met: the sound's own, and those of the neutral-tone sounds close to it. With one carrier
+met, the tiles are on that carrier. Where there are not two tiles the sound's `listen` is
+not asked.
 
 **Pitch shapes**, for `tone_pick`: always the four, always in the same places, so that the
 hand learns them: the first tone at N, the second at E, the third at S, the fourth at W.
@@ -1112,9 +1113,7 @@ step, and the hand-back of step 4 is a `pair` step.
 
 ### 4.9 A building-block loop
 
-`learner_request_loop` returns the loop: its items in teaching order, what each brings,
-which sides of each to teach and which to check first, the nodes marked `keep`, any items
-carried from a loop that was left (4.11), and the cost. File 02 keeps all of that in the
+`learner_request_loop` returns the loop (file 02 section 3.5), and file 02 keeps it in the
 loop's row, so that it can be read back at any time (`learner_loop`). The lesson engine
 decides what to do with it, and says whether the learner took the program's suggestion or
 chose the loop against it. A side of an item that is marked neither `teach` nor `check`
@@ -1551,13 +1550,14 @@ since every introduction begins with a clip.
   teach, a pattern as the strip of its first phrase, a grammar word as the later mark.
   Pictures give away no Mandarin. A loop that was left and can still be resumed is shown
   here in its place, with the items already taught in their colours.
-- **The right half shows available review.** Draw one confidence square for each owed
-  item, up to `offer_squares`, then fade the row. When only extra practice is playable,
-  draw a single outline square as the selectable review offer. A below-gap proof
-  question counts as playable extra practice (file 02). Check the review batch for a
-  playable context and fetch again with the rejected contexts excluded (4.13) before
-  treating the right half as empty. File 02 makes its suggestion without knowing what
-  can be played, so where a suggested review holds nothing playable the suggestion
+- **The right half shows available review.** The offers are fetched with
+  `learner_review_next(offer_squares)`. Draw one confidence square for each owed one that
+  can be played, then fade the row where `learner_propose` counts more owed. When only
+  extra practice is playable, draw a single outline square as the selectable review offer.
+  A below-gap proof question counts as playable extra practice (file 02). Check the review
+  batch for a playable context and fetch again with the rejected contexts excluded (4.13)
+  before treating the right half as empty. File 02 makes its suggestion without knowing
+  what can be played, so where a suggested review holds nothing playable the suggestion
   passes to the loop.
 - **Draw the suggested offer at full strength.** It is the one selected when the screen
   opens. Arrow keys or Tab move among available offers, and "go on" starts the selected
@@ -1633,10 +1633,10 @@ them.
 ### 4.13 Review, a node opened from the map, and a spelling lesson
 
 **Review** is asked for in batches of `review_batch` with `learner_review_next`. Each
-offer carries its node, skill, purpose, owed flag and ordered prompt contexts (file 02).
-Prepare the first playable context for the exercise. After a failure try the remaining
-contexts, and exclude only the one that failed (4.5). An offer is used up by its first
-submitted answer, or excluded for the run when none of its contexts can be played.
+offer carries its node, skill, purpose, owed flag and ordered contexts (file 02 section
+3.5). Prepare the first playable context for the exercise. After a failure try the
+remaining contexts, and exclude only the one that failed (4.5). An offer is used up by its
+first submitted answer, or excluded for the run when none of its contexts can be played.
 
 | Purpose | Asked as |
 |---|---|

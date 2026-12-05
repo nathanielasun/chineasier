@@ -33,7 +33,7 @@ redefine anything below. Changes to this file are in its commit history.
 | Item | One word or one pattern taught in a loop, together with whatever it brings: the characters, parts and sounds it needs that the learner has not met. A word that can only be heard in a frame may also bring the frame's first syllable (file 05). |
 | Shape only | A character or part with no sound and no meaning to prompt it. Introduced inside the character that contains it and never asked on its own. |
 | One-off piece | A piece of a character that no other character of the tier shares and that is not a syllabus character itself. Not a node: it comes with its character, costs nothing and is tracked nowhere (file 01). |
-| Frontier | The unmet words and patterns closest to what the learner has met: those that would bring the fewest unfamiliar elements (file 02). |
+| Frontier | The unmet words and patterns the program could teach next, in the order it ranks them (file 02 section 4.10). |
 | Phrase | A short piece of Mandarin used as practice material. Not a node; it has no memory of its own. |
 | Clip | One reference recording of a sound, a word or a phrase, made or collected ahead of time and checked before use (file 05). |
 | Voice | One speaker, human or generated, with a stable ID. Every clip belongs to one voice. |
