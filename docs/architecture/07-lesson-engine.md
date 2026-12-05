@@ -699,7 +699,7 @@ review.
 
 | Signal | Chosen | Spoken | Handwritten | Built | Typed |
 |---|---|---|---|---|---|
-| `prompt_ms` | File 00 section 5.6. For a prompt clip, subtract `shown_at` from its first presentation's `ended_at`. | The same | The same | The same | The same |
+| `prompt_ms` | File 00 section 5.6. Subtract `shown_at` from the audible end of the initial prompt. While its clip is playing, that end is its reported `started_at` plus the clip's `ms` (file 05 section 4.11). | The same | The same | The same | The same |
 | `first_action_ms` | To the first touch | File 06 | File 03 | File 04 | To the first key |
 | `active_ms` | From the first touch to the lift that chose | File 06 | File 03 | File 04 | From the first key to confirming |
 | `total_ms` | Yes | Yes | Yes | Yes | Yes |
@@ -718,7 +718,8 @@ of the prompt to that moment: `first_action_ms` and `active_ms` together, less
 `prompt_ms`. A finger that lands at once and then hovers has not answered at once. A built
 answer is not of this kind. Like a written one it has working time of its own: its
 thinking time ends at the first touch, and `active_ms` is paced per part placed (file 02
-section 4.6).
+section 4.6). For example, a clip that starts 200 ms after display and lasts 900 ms gives
+`prompt_ms` of 1,100. A choice at 1,400 ms took 300 ms after the prompt ended.
 
 `sound_pick` is the one exception. Its tiles have to be heard before one can be chosen,
 so its time measures listening and not knowing. File 02 sets its timing aside, as it does
