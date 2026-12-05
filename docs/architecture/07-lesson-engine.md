@@ -157,10 +157,11 @@ microphone, as files 03 and 06 lay down.
 A choice is scored by the lesson engine itself. The scorer is `lesson.pick`, version
 `1.0`. The score is 1 when the place chosen is the one the prompt names as the field's
 `answer`, and 0 otherwise. Its `detail` is `{ target, chosen }`: the saved `field.target`
-and the chosen place's `node`. File 02 can use those two IDs as the mix-up pair. The rest
-of the installed graph is irrelevant to replay of this result. For an older attempt
-lacking a recorded answer key or target, retain its stored result and detail. The live web
-view receives the places for drawing. The answer key stays in the core until feedback.
+and the chosen place's `node`. File 02 reads those two IDs as the mix-up pair (its section
+4.13). The rest of the installed graph is irrelevant to replay of this result. For an
+older attempt lacking a recorded answer key or target, retain its stored result and
+detail. The live web view receives the places for drawing. The answer key stays in the
+core until feedback.
 
 A built answer's `response` is file 04's. The lesson engine puts its `steps` together from
 the touches and keys it is sent.

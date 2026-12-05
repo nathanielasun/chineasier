@@ -247,7 +247,7 @@ as the `loop` row keeps it:
 | `unasked` | list of `{ node, skill }` | For a carried item, its skills still unasked. Otherwise empty. |
 | `brings` | list of node IDs | The unmet nodes it brings, a carrier sound included. A node that two items bring is listed with the first. |
 | `sides` | `{ listen, read, write }`, or null for a pattern | Each is `teach` or `check`, or null for a side taught or proved before, which the loop leaves alone. |
-| `keep` | list of `{ node, shown }` | Needed nodes met only by being shown, each with the skill it was shown through. |
+| `keep` | list of `{ node, through }` | Needed nodes met only by being shown, each with the skill it was shown through. |
 | `held_back` | list of word IDs | For a pattern, the words it uses that are held back, which are not named when it is recorded (4.10). |
 
 **`learner_propose()`** records nothing, and returns:
@@ -291,7 +291,10 @@ their fields are equal, and with every field null the node is asked on its own.
 every context of that node and skill.
 
 **`learner_cold_check(node, skill)`** returns `{ node, skill, contexts }`, or
-`{ reason }` with `not_ready` or `no_host` where nothing can be asked (4.11). With
+`{ reason }` with `not_ready` or `no_host` where nothing can be asked (4.11). `not_ready`
+is for a node that is not ready, whatever its gap in file 01's `gaps`: 留, with its
+`host` gap, gives this one. `no_host` is for a ready node that is never asked on its own
+while nothing ready that contains it, or is said with it, can carry the question. With
 `skill` null it takes the first of `listen`, `read` and `write` that the node tracks.
 
 **`learner_record_attempt(attempt, parts)`** takes file 00's attempt record without
@@ -325,9 +328,9 @@ every context of that node and skill.
 | Command | Returns |
 |---|---|
 | `learner_loop(loop)` | `{ loop, session_id, started_at, content_version, app_version, events, attempts, ended }`. The versions are those of the loop's session. `events` are the loop's `introduced`, `recap`, `recap_ended` and `loop_ended` events in order. `attempts` are its attempts as first stored, in order. With `loop` null it is the newest loop that has not ended, or null. |
-| `learner_confidence(node)` | `{ met, shown, stroke_order, spelled, skills }`. `met` is `taught`, `shown` or null, and `shown` is the skill it was shown through. `stroke_order` and `spelled` are true or false where they apply. `skills` has one entry for each skill the node tracks: `{ skill, status, memory, fluency, confidence, proved, firm, step, inferred }`, where `memory` is as adjusted (4.7) and `inferred` is true for a value that rests on inference alone. |
-| `learner_confidence_map(view, nodes)` | A list of `{ node, met, value, inferred }`. `value` is null for an unmet node, and for a family that does not apply to the node (4.8). |
-| `learner_rollup(target)` | `{ share_met, average }`, with `average` null where there is nothing to average. |
+| `learner_confidence(node)` | `{ met, through, stroke_order, spelled, skills }`. `met` is `taught`, `shown` or null, and `through` is the skill a node met by being shown was shown through. `stroke_order` and `spelled` are true or false where they apply. `skills` has one entry for each skill the node tracks: `{ skill, status, memory, fluency, confidence, proved, firm, step, inferred }`, where `memory` is as adjusted (4.7) and `inferred` is true for a value that rests on inference alone. |
+| `learner_confidence_map(view, nodes)` | A list of `{ node, met, value, inferred }`. `met` is as `learner_confidence` gives it. `value` is null for an unmet node, and for a family that does not apply to the node (4.8). |
+| `learner_rollup(target)` | `{ share_met, average }`, with `average` null where there is nothing to average, and both null for a target with no members. `target` is `{ kind, value }`: `kind` is `concept`, `domain`, `category`, `tier`, `tone`, `opening` or `rest`, the targets of 4.8, and `value` is the node's ID, the category's name, the tier's number, or the tone, opening consonant or rest of syllable as file 01 writes it. |
 | `learner_confusables(node, skill, n)` | At most `n` of `{ node, why }`, where `why` is `mixed_up`, `lookalike`, `close_sound` or `not_firm`, in that order. |
 | `learner_unsettled()` | A list of `{ node, skills }`. |
 | `learner_frontier(max_cost)` | A list of `{ item, cost }`. |
@@ -1463,7 +1466,7 @@ the cause. At most one per failure, so it reads as a natural next question.
 | A character written with the right shape in the wrong stroke order | The order shown again, then the same character once more. | `order`: `node` is the character |
 | A word said, for `speak` or `read_aloud`, with one weak syllable | That sound, against a close neighbour. A neutral-tone syllable is put in a frame whose carrier is met. With none met there is no follow-up: the word has just been heard again as the question ended (file 07). | `weak_sound`: `node` is the sound, and `against` its neighbour, the first of file 01's `close_sounds` that is met |
 | A recognition question answered with a specific wrong item | The right and wrong items side by side. | `mixup`: `node` is the right item, and `against` the one chosen |
-| A phrase question | The one word that was new, where the phrase brought one; otherwise the pattern in a shorter ready phrase. | `phrase`: `node` is the word, or `phrase` the shorter phrase |
+| A phrase question | The one word that was new, where the phrase brought one; otherwise the pattern in a shorter ready phrase. | `phrase`: `node` is the word; or `node` is the pattern and `phrase` the shorter phrase |
 | A built character with a wrong piece | The piece given beside the piece expected. | `wrong_piece`: `node` is the character, `for` the piece expected, `against` the piece given |
 | A built character with the right part in the wrong form | The full character narrowing into its squeezed form. | `wrong_form`: `node` is the character, `for` the form expected, `against` the form given |
 | A misspelled sound, where what was typed is another real sound, other than a toned sound left with no tone mark | The two sounds heard and spelled side by side. | `misspelled`: `node` is the sound, and `against` the sound typed |
@@ -1473,7 +1476,9 @@ kind does not use. A character, part or syllable is the weak one when it alone, 
 parts of the answer, did not pass.
 
 A specific wrong answer at a first try also adds to the `mixup` table, with two
-exceptions. A wrong choice at a second or third try adds nothing.
+exceptions. A wrong choice at a second or third try adds nothing. In a choice, the right
+item and the one chosen are the `target` and `chosen` of the result's `detail`, which
+file 07's scorer of choices writes (its section 2.1).
 
 - Either of the two is a one-off piece. Such a piece has no node: no state is kept for
   one, and the `mixup` table never names one (file 04).
