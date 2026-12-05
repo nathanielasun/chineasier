@@ -742,38 +742,11 @@ This is where the first dozen or so syllables of a new learner fall.
 ### 4.7 Judging a tone
 
 **The bands** are the table of file 05 section 4.5, shared by both files, so that a learner
-is held to what the clips are held to. Five of its conditions are there to keep one tone
-from passing as another:
-
-- a second tone must end at 3.0 or above, and must spend less than `t3_low_share` of the
-  judged stretch at or below 2.0;
-- a third tone said alone or at the end must stay at or below 2.0 for at least
-  `t3_low_share` of the judged stretch. The two conditions exclude each other, so a full
-  third tone, which dips and then rises as far as a second tone does, is not taken for
-  one;
-- a third tone said alone or at the end must not be above 3.0 in the first half of the
-  judged stretch. A fourth tone falls from the top into the bottom and stays there, which
-  meets every other condition of a third; its rise, where it has one, comes in the second
-  half and is untouched;
-- a third tone before another syllable must not rise above 3.0 anywhere, for the same
-  reason, unless it is a fuller dip that passes as a third tone said alone;
-- a fourth tone's peak must come in the first half.
-
-With the last three of these, a third tone and a fourth exclude each other: one may not be
-high early, and the other must be.
-
-**No curve passes as two tones.** File 05 section 4.5 lists, for every pair of tones, the
-one measure that keeps them apart. Four more conditions of the table are there for that.
-Each closes an edge that two bands would share, or a gap that neither would close:
-
-- a first tone's range must be under 1.0, and not merely at most 1.0. A rise or a fall
-  of exactly 1.0 is a second tone or a fourth, and not a first as well;
-- a second tone must end less than 1.0 below its highest point, and a fourth tone's fall
-  is measured from its peak to its end, so one number divides the two;
-- creak counts as time at or below 2.0, and a first tone may not be in creak for
-  `t3_low_share` of the judged stretch or more. Otherwise a creaky third tone of which
-  only the last rise could be tracked would pass as a first;
-- an edge belongs to one band (2 below).
+is held to what the clips are held to. That section gives the reason for each condition
+that keeps one tone from passing as another. Two consequences matter here. A third tone
+and a fourth exclude each other: one may not be high early, and the other must be. And
+**no curve passes as two tones**, because every edge belongs to one band (2 below). Three
+curves that sit on an edge show it:
 
 | The curve, as its judged stretch | The edge it sits on | How it is judged |
 |---|---|---|
@@ -781,7 +754,7 @@ Each closes an edge that two bands would share, or a gap that neither would clos
 | 4.2, 3.7, 3.2, before another syllable | Its range and its fall are both exactly 1.0, a first tone's limit and a fourth's | `right` as a fourth. Asked as a first, `unsure`. |
 | 4.7, 4.6, 2.2, 2.3, 3.4, before another syllable | It rises 1.2 from its lowest point and ends at 3.4, as a second does, and it peaks early and falls, as a fourth does | `right` as a fourth, with a margin of 0.3. Asked as a second it ends 1.3 below its highest point: a margin of −0.3, which is `unsure`. |
 
-Six things about a learner are not in that table.
+Six things about a learner are not in file 05's table.
 
 **1. The measures.** For each syllable, over the judged stretch: its values at the start
 and the end; its lowest and highest; its middle value, which is the median; the share of
