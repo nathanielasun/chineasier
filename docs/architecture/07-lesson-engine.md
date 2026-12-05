@@ -1667,9 +1667,10 @@ the suggestion:
   is answered.
 - A learner who knows something is taken further up each ladder. They can leave at any
   point and what was found stands. What remains of the search then comes up in review.
-- **A check that cannot be played** is passed over: the next request names it in
-  `exclude` (4.5).
-  Before the pad can score, no check in writing is asked at all (section 8).
+- **A check that cannot be played** is left out of the run: the next request names it
+  in `exclude` (4.5), and its search goes on from the same rung in a later run (file 02
+  section 4.11). Before the pad can score, no check in writing is asked at all (section
+  8).
 
 **Examples: shown, not told.** No step carries a written instruction.
 

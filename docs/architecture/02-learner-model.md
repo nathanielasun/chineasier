@@ -1202,9 +1202,10 @@ met, and only what can be played.
 
 - A rung whose word has been met since the search began is passed over for the next rung
   above it.
-- A check that cannot be played, which file 07 names in `exclude` (4.12), is passed over
-  in the same way. So
-  no check of a word is left waiting to come back after other words have been asked.
+- A check that cannot be played, which file 07 names in `exclude` (4.12), is not replaced
+  by the rung above it. Nothing in the record says that a check could not be played, so a
+  search that moved on would not be rebuilt by replay. Its search stays on that rung and
+  offers nothing more in that run.
 - While a whole family cannot be asked, its search waits and holds nothing up. That is
   the writing family while the pad cannot yet score, and the oral family while no sound
   can be played. The oral ladder checks `listen`, which needs no microphone. When it runs later, the other
@@ -1353,8 +1354,8 @@ file 07's to decide (its section 4.5), and this file stores nothing about it. A 
 that file 07 rejects comes back in `exclude` with every later request of the same run, or
 the node and skill alone where no context of the pair can be played (3.5). Excluded offers
 are passed over before any offer is selected or counted toward the batch. A rejected
-context uses no answer and leaves the pair's other contexts on offer. Passing over a
-ladder check uses none of its search's allowance and leaves the search in place. A new run
+context uses no answer and leaves the pair's other contexts on offer. An excluded ladder
+check uses none of its search's checks and leaves the search on that rung (4.11). A new run
 begins with nothing excluded, so whatever has changed since is found by asking again: more
 met, a new build, sound that plays again.
 
@@ -2063,9 +2064,10 @@ Exact function names in these crates are confirmed when the project is scaffolde
       the stream offers the two checks of rung 1 before the oral check of rung 2.
     - With all three searches at rung 64 and the oral check of it failed, the stream
       offers the reading and writing checks of rung 64 before the oral check of rung 48.
-    - A search whose next rung's word has been met since takes the rung above it, and so
-      does one whose check is excluded. With the pad unable to score, the writing
-      search waits and the other two run.
+    - A search whose next rung's word has been met since takes the rung above it. One
+      whose check is excluded offers nothing more in that run, and offers the same rung
+      in the next. With the pad unable to score, the writing search waits and the other
+      two run.
     - What `learner_set_askable` leaves out stays out on the opening screen, between
       runs, until it is told otherwise.
     - A loop the learner chose against the program's suggestion has `asked_by` set to
