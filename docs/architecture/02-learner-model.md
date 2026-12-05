@@ -1935,7 +1935,7 @@ Exact function names in these crates are confirmed when the project is scaffolde
   - the control for marking a picture or clip as seeming wrong, which now also takes an
     earlier form and a character's strokes.
 - **For a loop left unfinished**, file 07 relies on three things added here in revision
-  9: carried items (4.10), so that the teaching of an item is not left half done;
+  9: carried items (4.10), so that teaching that was cut short gets one more loop;
   unasked skills in review (4.12); and `learner_loop`, from which it works out where a
   loop stands.
 - **File 08**: how a roll-up with no average is drawn, and a node that cannot be asked

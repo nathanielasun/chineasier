@@ -1442,7 +1442,7 @@ loop is started.
 |---|---|
 | Up to `recap_after` | The loop goes on where it stopped. |
 | Longer, up to `session_gap` | The loop resumes, **with a recap** (below). |
-| Longer than `session_gap` | The loop is **closed as unfinished**, with `learner_end_loop(loop, false, left_out)`. Its items that were never introduced go back to the queue: they were not taught, and they cost nothing. Its items that were introduced and not fully asked are **carried**: file 02 puts them first in the next loop the learner starts that can ask something of them, and counts them toward its five. |
+| Longer than `session_gap` | The loop is **closed as unfinished**, with `learner_end_loop(loop, false, left_out)`. Its items that were never introduced go back to the queue: they were not taught, and they cost nothing. Its items that were introduced and not fully asked are **carried**, once (file 02 section 4.10): file 02 puts them first in the next loop the learner starts that can ask something of them, and counts them toward its five. |
 
 `session_gap` is file 02's, and file 02 now starts a new session only after such a gap,
 whether or not the program was closed in between. A loop therefore never runs across two
@@ -1466,8 +1466,9 @@ character or sound it brought.
 - **A new recap, with a new mark, begins** when a loop that carries items starts, and
   when a loop is resumed after more than `recap_after` with no recap unfinished.
 - **A recap that withholds new items does so for the rest of the loop** (step 4 below).
-  The items it leaves out go back to the queue at once, so a later recap of the same
-  loop has nothing new to decide.
+  The loop introduces none of them, and names them in `left_out` when it ends. A later
+  recap of the same loop, under its own mark, passes `allow_new` false whatever its
+  answers.
 
 So a loop whose recap was cut off, by leaving or by the program being closed, takes it
 up where it stopped, and does not go on to introduce what the recap would have left
@@ -1493,9 +1494,10 @@ a second session with its next answer.
    again from its first question.
 4. **If more than `recap_fail_share` of the recap's first tries were wrong, the loop takes
    on nothing new.** Items not yet introduced are left out, named in `left_out`, and go
-   back to the queue. The loop goes on with what it has. Calculate the share among
-   judged first tries, including "don't know" as wrong. Skip unavailable or unscored
-   questions in that denominator. With no judged tries, allow the remaining introductions.
+   back to the queue. The loop goes on with what it has. Calculate the share among judged
+   first tries, including "don't know" as wrong. Skip unavailable or unscored questions in
+   that denominator. With no judged tries, allow the remaining introductions. Where an
+   earlier recap of the loop withheld them, that stands (above).
 
 This is the answer to the caution on the seventh question. A loop whose material has
 faded is made longer by exactly what was missed, and when most of it was missed the loop
