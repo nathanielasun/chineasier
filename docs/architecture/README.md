@@ -444,6 +444,7 @@ File 08 must settle:
 - Interactions: choosing a branch, inspecting a node, starting study from the map.
 - The renderer, confirmed against the expected node count on this machine.
 - From file 01: what `graph_get_neighbourhood` returns.
+- From file 00: whether the map draws a character and its one-character word as one item.
 - View modes for reading, writing and oral confidence, and a combined view.
 - The colour scale (red to green, dark to light), and distinct looks for inferred items and
   items not yet met.
@@ -477,9 +478,9 @@ File 09 must settle:
   the meaning side.
 - From file 07: how a technical term's English is shown in a lesson, and whether a term
   built from known characters opens with a guess (file 07 section 4.8).
-- From file 04: what counts as opening a technical field, which is one of the two moments
-  the program mentions the pinyin tool, and how looking a term up in English sits beside
-  that tool.
+- From file 04: what counts as opening a technical field, since the program mentions the
+  pinyin tool the first time the learner opens search or such a field; and how looking a
+  term up in English sits beside that tool.
 
 ## Feasibility tests (run only after the architecture is approved)
 
@@ -499,13 +500,14 @@ Each architecture file names its fallback in case its test fails.
    and recognition checks. Also fits the tone bands on recordings whose tones are known,
    and measures how often each check passes a wrong reading. It picks the pair of pitch
    trackers and fits the width of the learner's scale from the reference voices. Decides
-   the generated voice (files 05 and 06). A fixed part of the labelled recordings is
-   kept out of every fit as a hold-out. The test also fits where a first or lone
-   syllable is judged from, sets the length limit for a neutral syllable from recorded
-   words, shows whether the generated voice can give each sound a second recording. What
-   it fits and what it holds out are what `speech prove` runs on later, at build step
-   6: until a proof holds, no spoken answer is judged. Nothing is tuned on the
-   hold-out.
+   the generated voice (files 05 and 06). A fixed part of the labelled recordings is kept
+   out of every fit as a hold-out. The test also fits where a first or lone syllable is
+   judged from, sets the length limit for a neutral syllable from recorded words, sets the
+   limit on the cost of lining one voice up with another's clip of the same word (file
+   06's `align_cost_max`), and shows whether the generated voice can give each sound a
+   second recording. What it fits and what it holds out are what `speech prove` runs on
+   later, at build step 6: until a proof holds, no spoken answer is judged. Nothing is
+   tuned on the hold-out.
 3. Speaking, in your own voice: the microphone at your usual seat, four deliberate pitch
    gestures (high and level, rising, low, falling), the time scoring takes on this machine,
    and how often the scorer cannot tell (file 06). Also how a clip's tail fades in your
