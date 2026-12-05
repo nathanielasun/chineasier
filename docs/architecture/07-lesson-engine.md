@@ -2558,7 +2558,7 @@ Exact versions of Svelte, SvelteKit and Tauri are fixed when the project is scaf
 | A touch at a corner or an edge of the trackpad arrives as an ordinary touch. File 03 takes as its pen a touch that is not resting, and the system may mark touches near the edge as resting. | Hands-on test 1: touches logged at each ring place | Draw the ring's places inward from the edges; or take a resting touch as a choice while the ring is shown |
 | A loop takes about ten minutes | The lengths file 02 works out for real loops | Lower `pick_passes`, or have file 02 lower the number of items |
 | A spoken answer is right by chance about one time in four for each syllable | Score recordings of the wrong word against each prompt, with `speech prove --recordings` | Declare the measured figure |
-| Slow proof of spoken skills does not choke the flow of new material. File 02 asks a skill waiting for proof again in review and does not count it as unsettled while it waits. File 04 no longer waits for a spoken skill to be proved before a word may be spelled, and leaves speaking out while `speech.use` is off. | File 02's simulated learners, with these guess chances: the number of review questions before a one-syllable word's `speak` is proved | Ask spoken skills more often in a loop; or shorten file 02's `prove_gap` |
+| Slow proof of spoken skills does not choke the flow of new material. File 02 asks a skill waiting for proof again in review and does not count it as unsettled while it waits. File 04 does not wait for a spoken skill to be proved before a word may be spelled, and leaves speaking out while `speech.use` is off. | File 02's simulated learners, with these guess chances: the number of review questions before a one-syllable word's `speak` is proved | Ask spoken skills more often in a loop; or shorten file 02's `prove_gap` |
 | One right answer to a loop's check by ear or by sight is a fair sign that a brief presentation will do in place of the full one. It is not counted as proof: three answers with nothing confirmed between them were one guess, not three. | The share of sides so passed whose first questions in the loop are then missed | Teach every side in full |
 | Holding back what was right until a word's last check is answered does not puzzle the learner | The first runs of a learner who knows something | Check one side of a word in a run, and the others in later runs |
 | A learner cannot work out a choice from the other pictures alone | Compare skills proved by choosing with the same word's spoken and written answers | Count only the pictures the learner is not firm on when declaring a field's guess chance |
@@ -2621,13 +2621,12 @@ could not be asked is owed as unasked once it can be.
      was, and is listed in `touches` as cancelled.
    - The window cannot be made smaller than `window_min`.
 2. **Keys** (step 3; the typing keys at step 9). Every action of 4.2 works from either
-   side, and Return goes on as a tap of Shift does. Under another keyboard layout the
-   same physical keys act. Space plays the clip again and no longer divides a slot; `D`
-   and `K` do. A held key acts once. A key with nothing to act on does nothing and makes
-   no sound. With a Chinese input source active every key still acts. In a typing
-   context Escape clears what was typed, and pauses only when nothing is typed. With a
-   card open, Escape closes the card and does not pause. The key card lists the digits
-   for a choosing step.
+   side, and Return goes on as a tap of Shift does. Under another keyboard layout the same
+   physical keys act. Space plays the clip again and does not divide a slot; `D` and `K`
+   do. A held key acts once. A key with nothing to act on does nothing and makes no sound.
+   With a Chinese input source active every key still acts. In a typing context Escape
+   clears what was typed, and pauses only when nothing is typed. With a card open, Escape
+   closes the card and does not pause. The key card lists the digits for a choosing step.
 3. **Turns from the record** (step 3).
    - The same loop record and present state give the same next unstarted turn. A
      late score that changes the closing ranking can change an unstarted closing
@@ -2987,7 +2986,7 @@ could not be asked is owed as unasked once it can be.
 
 ## 9. Carried forward
 
-What this file handed to files 00 to 06 is now stated in those files, and is not repeated
+What this file handed to files 00 to 06 is stated in those files, and is not repeated
 here. What it hands to files 08 and 09 is in the README's lists "File 08 must settle" and
-"File 09 must settle", in the entries that begin "From file 07". What it hands to
-hands-on tests 1 and 5 is in section 7 and in the README's list of feasibility tests.
+"File 09 must settle", in the entries that begin "From file 07". What it hands to hands-on
+tests 1 and 5 is in section 7 and in the README's list of feasibility tests.

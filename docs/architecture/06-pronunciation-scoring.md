@@ -727,12 +727,11 @@ and a scale stretched over whatever range they produce would call it correct.
 - **The first row.** A `running` row is written when the pool holds `calib_min_voiced_ms`
   of voiced speech from at least `calib_min_syllables` syllables, and at least
   `calib_min_tones` tones each hold `calib_tone_min_ms` of it.
-  - Ten third tones, one first and one second were enough for the rule this replaces.
-    Their median lies among the third tones, two semitones or more under the middle of
-    the voice.
-  - Under this rule that pool writes no row. One syllable is about 330 ms of voiced
-    speech, so the first tone and the second each need a second syllable. With those,
-    each of the three tones weighs a third, and the median falls among the second tones.
+  - A pool of ten third tones, one first and one second writes no row. Its median would
+    lie among the third tones, two semitones or more under the middle of the voice. One
+    syllable is about 330 ms of voiced speech, so the first tone and the second each need
+    a second syllable. With those, each of the three tones weighs a third, and the median
+    falls among the second tones.
   - With three tones the middle may still sit a semitone or so from where four would put
     it. It moves there once the fourth has been heard, if that shifts it by `calib_shift`
     or more, by the rule for adjusting, below.

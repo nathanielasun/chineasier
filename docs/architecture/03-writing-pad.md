@@ -881,7 +881,7 @@ been tested on real traces.
 | `resample_n` | 32 | 4.8 | Surveyed tools use 22, 30 and 64 |
 | `tap_length` | 1 mm | 4.8 | Own guess: above the drift of a finger that is not moving, and under the shortest dot of the smallest character still fitted, which is about 1.6 mm on this pad |
 | `noise_length` | 1/32 | 4.8 | Inkstone. A share of the character, never of the pad: of the ink's larger span when its box is measured, and of the fitted frame when unmatched strokes are set aside |
-| `lift_gap_ms`, `lift_gap_dist`, `lift_gap_angle` | 120 ms, 2.5 mm, 30° | 4.8 | Research agent's guess; no published source. The distance is on the pad, as `tap_length` is; 2.5 mm is what the earlier 0.03 of the square came to |
+| `lift_gap_ms`, `lift_gap_dist`, `lift_gap_angle` | 120 ms, 2.5 mm, 30° | 4.8 | Research agent's guess; no published source. The distance is on the pad, as `tap_length` is |
 | `place_max` | 0.35 | 4.8 | Own guess, looser than Hanzi Writer's 0.24 |
 | `frame_min_extent` | 0.2 | 4.7, 4.8 | Own guess. Measured on the ink's larger span. It must stay under half the larger span of the smallest reference character, so that half-size writing is always fitted. Check 6 tests this against the data. |
 | `side_min` | 0.15 | 4.7 | Own guess: under this, two strokes lie over each other and neither is to one side |
