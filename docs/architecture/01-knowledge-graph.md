@@ -635,8 +635,8 @@ the stroke source describes as overlaid or does not describe at all.
    its strokes there, and is shown and used only with that character (files 02 and 04).
 6. Anything left is loose strokes of the character.
 
-The first draft of this rule tested whether a branch "is a character with stroke data". On
-the real data that test never separates anything: every symbol the stroke source uses in a
+A test of whether a branch "is a character with stroke data" would not serve. On the
+real data it never separates anything: every symbol the stroke source uses in a
 description has an entry of its own, reduced forms such as 亻 included. Measured on tier 1,
 the 268 characters that can be built from pieces use 246 distinct pieces. Under the rule
 above 138 of them are tracked parts (54 syllabus characters and 84 shared pieces) and 108
@@ -1210,7 +1210,7 @@ carries it after another syllable (file 05).
 - A reading that does not split under these rules stops the build.
 
 **Close sounds** are computed from the three fields and three lists in the same file.
-Nothing is curated per sound. The lists, as revised by the research for file 06:
+Nothing is curated per sound. The lists:
 
 - Easily confused opening consonants: `b`/`p`, `d`/`t`, `g`/`k`, `j`/`q`, `zh`/`ch`,
   `z`/`c` (with and without a puff of air); `zh`/`z`, `ch`/`c`, `sh`/`s` (tongue curled or

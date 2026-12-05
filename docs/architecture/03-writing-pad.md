@@ -951,7 +951,7 @@ been tested on real traces.
 |---|---|---|
 | Touches reach a native layer above the web view in a Tauri window while the cursor is parked, frozen and hidden, and still do after sleep and after switching apps | Hands-on test 1 | The private framework, or mouse drag |
 | The trackpad delivers points fast enough to keep small hooks, and at a steady rate | Log the rate in the same test | Lower `resample_n`; lighter smoothing |
-| The pad-level pressure value is absent below a click, as an outside review reports | Same test | If it is present after all, use it and leave the force reader out |
+| The pad-level pressure value is absent below a click, as reported and not measured here | Same test | If it is present after all, use it and leave the force reader out |
 | The private framework reports a steady, usable pressure while a finger moves lightly, not only while it rests | The first measurement of the same test: log pressure against speed over real strokes | Ink from speed alone |
 | The force reader's contacts can be matched to the documented path's touches by position | Same test: share of points that find a contact within `force_match_max` | Match by time as well; or take position from the reader too |
 | A resting palm does not change the pressure reported for the writing finger | Same test, palm down and palm up | Ignore force while a second contact is down |

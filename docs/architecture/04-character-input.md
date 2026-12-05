@@ -266,8 +266,8 @@ Rules:
   it: the same tiles in the same places. A wrong tile at the first try is recorded as a
   mix-up at once (4.7), and the first of the preferences above draws on that record. A
   palette chosen afresh for the second try could therefore differ from the one the
-  learner had just answered on. So `build_begin` is called once for a question, and what it returned
-  serves every try (3.1).
+  learner had just answered on. So `build_begin` is called once for a question, and what
+  it returned serves every try (3.1).
 - Tiles are placed in an order that does not depend on which are right. It is a shuffle
   seeded by the question's ID, which all the tries share and no other question has.
 - **No two tiles on a palette look alike.** Tiles are compared by glyph: a tracked part's
@@ -310,9 +310,8 @@ Keys, matching the pad's wherever the action is the same:
 | Show or hide the key card | `` ` `` | `` ` `` |
 | Leave | Escape | Escape |
 
-Space plays the prompt's clip again, as everywhere in a lesson (file 07). Dividing a slot
-was first given to Space and moved to `D` and `K` when file 07 set out the keys as a
-whole.
+Space plays the prompt's clip again, as everywhere in a lesson (file 07), which is why
+dividing a slot is on `D` and `K`.
 
 A filled character is not submitted until the learner marks it done. They may look at it
 and change a piece first.
@@ -508,7 +507,7 @@ evidence for `write` or `assemble`, and gives no credit to reading.
 eligible, plays it, and lets its spelling appear syllable by syllable under the pitch shape
 the learner already knows. The marks of the first, second and fourth tones are those
 shapes drawn small. The third tone's mark shows the full dip and rise, which its pitch
-shape draws only faintly now that a low tone is enough (files 06 and 07), and the neutral
+shape draws only faintly, since a low tone is enough (files 06 and 07), and the neutral
 tone has a shape and no mark. Each mark is shown beside its shape.
 
 **A few new things at a time.** The things to learn are spellings as pinyin writes them:

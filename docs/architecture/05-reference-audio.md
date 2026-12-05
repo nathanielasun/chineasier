@@ -443,12 +443,11 @@ This check asks whether each syllable was said with the tone it should have.
 | Fourth | Its peak is at least 3.5 and comes in the first half of the judged stretch, and from that peak to its end it falls by at least 2.0, or by at least 1.0 when another syllable follows. |
 | Neutral | Not judged on pitch, which is recorded. Judged on its length, as file 06 judges a learner's: it passes when it is no longer than `neutral_len_right` of the nearest syllable before it that has a tone of its own. In a frame that is the carrier. In 妈妈的 the last syllable is measured against the first, not against the short one between. |
 
-- The table is shared with file 06, which holds a learner to the same bands. Five
-  conditions were added there, so that one tone does not pass as another (file 06 section
-  4.7):
+- The table is shared with file 06, which holds a learner to the same bands (its section
+  4.7). Five of the conditions keep one tone from passing as another:
   - where a second tone ends, and that it does not stay low;
   - how long a third tone stays low. This and the one before are opposites: a full third
-    tone dips and then rises as far as a second does, and without them it passed as
+    tone dips and then rises as far as a second does, and without them it would pass as
     either;
   - that a third tone said alone or at the end is not above 3.0 in the first half of the
     judged stretch;
@@ -456,15 +455,15 @@ This check asks whether each syllable was said with the tone it should have.
     it is a fuller dip that passes the row above;
   - where a fourth tone peaks. With the two before it, this keeps a fourth tone, which
     falls from the top into the bottom and stays there, from passing as a third.
-- **No contour passes as two tones.** A second outside check found three that did. Each
-  sat on an edge that two bands shared, or in a gap that neither closed. Four things were
-  changed, here and in file 06:
-  - a first tone's range must be under 1.0, where it had been at most 1.0. A rise or a
-    fall of exactly 1.0 is a second tone or a fourth, and is no longer a first as well;
+- **No contour passes as two tones.** Four more conditions close each edge that two
+  bands would share and each gap that neither would close. File 06 section 4.7 works
+  three such curves through:
+  - a first tone's range must be under 1.0, and not merely at most 1.0. A rise or a
+    fall of exactly 1.0 is a second tone or a fourth, and not a first as well;
   - a second tone must end less than 1.0 below its highest point, and a fourth tone's
-    fall is measured from its peak to its end. One number now divides the two;
+    fall is measured from its peak to its end. One number divides the two;
   - creak counts as low time, and a first tone may not be mostly creak. Otherwise a
-    creaky third tone of which only the last rise can be tracked passed as a first;
+    creaky third tone of which only the last rise can be tracked would pass as a first;
   - **an edge belongs to one band.** A condition worded "at least" or "at most" is met at
     its edge. One worded "under" or "less than" is not. So a syllable that spends exactly
     `t3_low_share` of its stretch at or below 2.0 is a third tone and not a second. A

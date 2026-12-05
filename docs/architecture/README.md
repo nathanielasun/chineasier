@@ -411,7 +411,7 @@ File 07 must settle:
     the model, pointed out after a wrong or can't-tell answer;
   - the settings for speaking, for the judging of consonants and vowels and for the
     microphone, and the voice check;
-  - how a third tone's shape is drawn, now that low is enough;
+  - how a third tone's shape is drawn, given that low is enough;
   - the pass mark of 0.5 that file 06 fixes for every spoken exercise;
   - closing the microphone before a replay, so that the clip is not recorded as the
     learner;
