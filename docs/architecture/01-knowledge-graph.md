@@ -79,6 +79,13 @@ loads to judge clips and the learner's voice (file 06), are of this kind too: th
 are pinned in the lock file, with licences confirmed at fetch, and nothing of theirs is
 built into content.
 
+Three cross-checks name no tool yet: the second source for a character's formation
+(4.3), the tone-change tool (4.8) and the word-segmentation tool (4.9). Each is chosen at
+build step 1 from what runs offline on this machine and is pinned in the lock file like
+the rest. Section 7 says what the build does without each. The official stroke-order
+table, which a person consults to settle between two stroke orders (2.3), is a published
+reference and is not fetched.
+
 Not used: Make Me a Hanzi's own readings (some are toneless), Wikidata's Chinese labels as
 vocabulary, Jun Da's character list, cjk-decomp, ConceptNet, OpenHowNet.
 
@@ -388,7 +395,7 @@ beforehand, so a build never runs a speech model.
 | `pieces(id)` | A character's one-off pieces, each with path, glyph and strokes. |
 | `slots(id)` | A character's arrangement with its slots, and for each slot the tracked part or one-off piece that fills it and where it sits in the box. |
 | `wholes(id)` | Characters that contain this character or part. |
-| `hint(id)` | The concept a character or part suggests in general: the first meaning of its one-character word where one is built; otherwise its own hint; for a reduced part, the hint of the character it is a form of. Nothing, for a shape-only piece. Nothing, either, while the concept has no approved picture: a meaning is only ever shown as a picture, so a hint with none cannot be shown, taught or charged for. A piece with no one-character word is then treated as shape only until its hint has a picture. A character that has a one-character word is never shape only: it is taught and asked through that word, whose own readiness covers its meaning. All this holds for a run in which the picture's file is missing, too. What a part hints at inside one particular character comes from `parts`. |
+| `hint(id)` | The concept a character or part suggests in general: the first meaning of its one-character word where one is built; otherwise its own hint; for a reduced part, the hint of the character it is a form of. Nothing, for a shape-only piece. Nothing, either, while the concept has no approved picture: a meaning is only ever shown as a picture, so a hint with none cannot be shown, taught or charged for. A piece with no one-character word is then treated as shape only until its hint has a picture. A character that has a one-character word is never shape only: it is taught and asked through that word, whose own readiness covers its meaning, and inside a phrase where that word is a grammar word. All this holds for a run in which the picture's file is missing, too. What a part hints at inside one particular character comes from `parts`. |
 | `spelling(word)` / `words_using(char)` | Characters of a word; words written with a character. |
 | `meanings(word)` / `words_for(concept)` | Concepts in sense order, the first meaning first; words that express a concept, each with the rank the concept has among its meanings. |
 | `hinted_by(concept)` | The characters and parts whose `hint` is this concept, as `hint` returns it: those that carry it as a hint of their own, and those whose one-character word has it as its first meaning. A character of the second kind is shown and asked by that picture when its word could not come with it (file 07). A reduced part that has only its full character's hint is left out: it is never asked on its own, so no picture can be asking for it. With the words whose first meaning the concept is, from `words_for`, these are all the answers that its picture, shown alone, could be asking for. File 07 uses the two to keep such a question to one answer. |
@@ -401,7 +408,7 @@ beforehand, so a build never runs a speech model.
 | `assets(id, role)` | Approved media in rank order. For clips, each with its voice and the fields of its `detail`. |
 | `asset(asset_id)` | One asset by its ID: its owner, role, source, the source's own reference, licence and attribution. Nothing, where the build has no such asset. File 02 reads it when a learner marks something as seeming wrong, to record what the mark was made on (section 4.6). |
 | `voices()` | The voices in the build, with what each supplies and covers (file 05). |
-| `credits()` | What a credits page shows, since the UI may not open `content.db`. Two lists. `sources`: every source that contributed rows or media, each with its ID, name, version, licence, address and number of rows, from `source` and `meta.licences`. `media`: for each source of pictures or of earlier forms, and for each of those two roles, its licence and the attribution lines of its approved assets, each line given once, in a fixed order. Voices are credited through `voices` (file 05). |
+| `credits()` | What a credits page shows, since the UI may not open `content.db`. Two lists. `sources`: every source that contributed rows or media, each with its ID, name, version, licence, address and number of rows, from `source` and `meta.licences`. `media`: for each source of pictures or of earlier forms, and for each of those two roles, its licence and the attribution lines of its approved assets, each line given once, in a fixed order. Voices are credited through file 05's `audio_credits`. |
 | `frames(sound)` | For a neutral-tone sound: its frames in the order of their carriers' tones, each with its carrier's sound ID and its clips (file 05). Empty for any other sound. |
 | `gaps(id)` | Why a node or phrase is not ready. |
 | `sounds(word)` / `words_said_with(sound)` | Sounds of a word in order, as actually said, each with its dictionary syllable where a tone change applies; words said with a sound. |
@@ -420,7 +427,8 @@ five edges that file 00 section 3 names as what a node needs: `built_from`,
 other way, so a route, a count of what something unlocks and a list of prerequisites
 always agree. The spread of evidence is a different walk. It follows containment only and
 never `form_of` (file 00 section 5.5), through `parts`, `wholes`, `spelling`,
-`words_using`, `sounds` and `words_said_with`.
+`words_using`, `sounds` and `words_said_with`, and from a phrase to its words through
+`phrase`.
 
 **Order of `prerequisites`.** A node always comes after everything it needs. Among nodes
 with no such relation, the one with the shorter longest chain beneath it comes first, then
@@ -608,7 +616,10 @@ field is unaudited.
 **Curation is read first.** A `whole` line in `components.tsv` keeps a character unsplit
 whatever its description says. A `split` line splits it whatever the rules below say. The
 line names the parts and the strokes that belong to each, so it also works for a character
-the stroke source describes as overlaid or does not describe at all.
+the stroke source describes as overlaid or does not describe at all. A forced split may
+name a piece of one stroke, which the rules below never make. It is a one-off piece of
+its character and never a tracked part, and the character is then fully parted and not
+buildable (2.4).
 
 **Without a curation line, a character is not split** when either of these holds:
 
@@ -852,14 +863,18 @@ disagreements are listed in the report. cnchar itself contributes no rows.
 **Lookalikes.** Two kinds of pair go into `lookalike`, both computed:
 
 - `parts`: two characters with the same arrangement that differ in exactly one part (他 and
-  她; 请 and 清). The score is the share of strokes they have in common.
+  她; 请 and 清). The score is the share of strokes they have in common, from 0 to 1.
 - `strokes`: two characters or parts whose stroke counts differ by at most one and whose
   centre lines, compared stroke by stroke in writing order after resampling, lie within
-  `lookalike_max` of each other on average (土 and 士; 己 and 已; 礻 and 衤). That
-  setting starts at 0.08 of the box, in `config.toml`: an own guess, to be set by
-  reading the closest pairs (section 7). Where the
-  counts differ, the extra stroke that fits worst is left out of the comparison. The score
-  falls as the distance grows.
+  `lookalike_max` of each other on average (土 and 士; 己 and 已; 礻 and 衤). That setting
+  starts at 0.08 of the box, in `config.toml`: an own guess, to be set by reading the
+  closest pairs (section 7). Where the counts differ, the extra stroke that fits worst is
+  left out of the comparison. Each stroke is resampled to file 03's `resample_n` points.
+  The score is 1 minus the average distance divided by `lookalike_max`, so it also runs
+  from 0 to 1.
+
+Both scores mean the same thing, how nearly alike, so `lookalikes` can return the two kinds
+in one order, the highest score first.
 
 Lookalikes are for contrasts and wrong-answer choices. They carry no evidence about what a
 learner knows.
@@ -1113,16 +1128,17 @@ Inheritance is then applied again in memory, and each pattern's ready phrases ar
 again, so a pattern can lose readiness for the run. `node(id).ready`, `gaps(id)`,
 `phrases_for` and `phrase` all report that result. The stored flags are not rewritten.
 
-**Which skills apply.** Readiness says a node can be taught at all. These facts say which of
-the skills in file 00 apply to it:
+**Which skills apply** is file 00's rule (its section 4), and so is which nodes are asked
+on their own. Readiness says a node can be taught at all. This file adds no rule to
+either: it supplies the facts that file 00's rules test.
 
-| Skill | Applies when |
+| File 00's condition | The fact here |
 |---|---|
-| `write` on a part | `comp.writable = 1`. Always for characters. |
-| `assemble` on a character | `buildable = 1` (2.4). Being fully parted with two slots is not enough: a piece of one stroke, or pieces that cross, rule a character out (file 04 section 4.1). |
-| `read` on a character or part | It has its own hint, that hint's concept has an approved picture, and no one-character word is built for it. A squeezed form whose full character is in the tier has that character's hint, not one of its own, and tracks no `read`. |
-| `listen`, `read` and `speak` on a word | Its primary concept is picturable. A grammar word has `read_aloud`, and `write` under the usual rule: on the word if it has several characters, on its character if it has one. |
-| Being asked on its own | A character or part with a one-character word, or with a hint of its own whose concept has an approved picture. A hint with no picture gives a question nothing to show, so until it has one the piece is treated as shape only: taught inside its characters and not asked alone. A squeezed form whose full character is in the tier shares that character's meaning, so nothing can prompt it apart from the full character; it is asked only inside a character. Any other piece is shape only. |
+| A word is a grammar word | Its primary concept is marked `unpicturable` (4.5). Every other ready word has a picture for its primary concept, and tracks `listen`, `read`, `read_aloud` and `speak`. |
+| A part can be written alone | `comp.writable = 1`. |
+| A character can be built | `char.buildable = 1` (2.4). |
+| A character or part carries a hint of its own that has a picture | The hint is its own, and that hint's concept has an approved picture. A squeezed form whose full character is in the tier has that character's hint and none of its own. While a hint has no picture, the piece is shape only. |
+| A character has a one-character word | A built word is spelled with that character alone. Where that word is a grammar word, the character is asked only inside a phrase, as file 00 says of every grammar word. |
 
 ### 4.8 Sounds and tone changes
 
@@ -1538,7 +1554,7 @@ the project is scaffolded; neither changes this design.
    - Every character has strokes. No coordinate was clamped; any outside −0.02 to 1.02 is
      reported.
    - 好 has parts 女 at path 0 and 子 at path 1, and its strokes map 0, 0, 0, 1, 1, 1.
-   - 女 and 子 have no parts. No part anywhere has only one stroke.
+   - 女 and 子 have no parts. No tracked part anywhere has only one stroke.
    - Every `built_from` and `form_of` edge points at an existing node; `comp:亻` points at
      `char:人`.
    - No building block added a node. No `variant_of` edge exists.

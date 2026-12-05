@@ -137,9 +137,10 @@ two purposes:
   node, and how the relation shapes what the program proposes is the learner model's rule
   (file 02).
 - **Indirect evidence.** An answer about a whole says something about its parts, and the
-  reverse (section 5.5). Evidence follows the four containment edges only, never `form_of`:
-  writing 亻 well says little about writing 人. It is the one walk that does not use the
-  needs relation, and it goes through file 01's containment calls instead.
+  reverse (section 5.5). Evidence follows the three containment edges only, `built_from`,
+  `spelled_with` and `said_with`, and from a phrase to its words. It never follows `uses`
+  or `form_of`: writing 亻 well says little about writing 人. It is the one walk that does
+  not use the needs relation, and it goes through file 01's containment calls instead.
 
 ## 4. Skills
 

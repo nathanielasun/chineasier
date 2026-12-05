@@ -186,12 +186,12 @@ The `graph` crate (file 01): `content_version`, `tiers`, `narrower`, `concepts_i
 `meanings`, `words_for`, `kinds`, `near`, `phrases_for`, `phrase`, `contrasts`,
 `tier_nodes`, `asset`, `replaced_by`.
 
-Every walk of what a node needs goes through `prerequisites` and `dependents`, which follow
-that relation as file 00 section 3 defines it. The spread of evidence is the one walk that
-does not: it follows containment only, never `form_of`, and so uses `parts`, `wholes`,
-`spelling`, `words_using`, `sounds` and `words_said_with`. `strokes` gives the reference
-stroke length that handwriting is timed against (4.6). `near` is used only to order cold
-checks.
+Every walk of what a node needs goes through `prerequisites` and `dependents`, which
+follow that relation as file 00 section 3 defines it. The spread of evidence is the one
+walk that does not: it follows containment only, never `form_of`, and so uses `parts`,
+`wholes`, `spelling`, `words_using`, `sounds` and `words_said_with`, and `phrase` for a
+phrase's words. `strokes` gives the reference stroke length that handwriting is timed
+against (4.6). `near` is used only to order cold checks.
 
 The developer tool `learner rescore` (3.4) also calls the scorers themselves: `ink_score`
 (file 03), `build_score` and `spell_score` (file 04), and `speech_score` (file 06).
