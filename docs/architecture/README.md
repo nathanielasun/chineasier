@@ -443,6 +443,7 @@ File 08 must settle:
 - The visual encoding of confidence, frontier and chosen branches.
 - Interactions: choosing a branch, inspecting a node, starting study from the map.
 - The renderer, confirmed against the expected node count on this machine.
+- From file 01: what `graph_get_neighbourhood` returns.
 - View modes for reading, writing and oral confidence, and a combined view.
 - The colour scale (red to green, dark to light), and distinct looks for inferred items and
   items not yet met.

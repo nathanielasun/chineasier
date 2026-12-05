@@ -392,7 +392,7 @@ beforehand, so a build never runs a speech model.
 | `clips_hash()` | The hash over the clips this build contains. It changes only when they do (file 06 ties the proof of its scorers to it). |
 | `node(id)` | Kind, tier, origin, ready flag and the kind's own fields. |
 | `parts(id)` | A character's tracked parts in order, each with path, role, sound match, and the hint it carries in this character: the link's own where it has one, otherwise the part's `hint`, or nothing where the link says `none`. A hint whose concept has no approved picture is held back, like every hint (below). |
-| `pieces(id)` | A character's one-off pieces, each with path, glyph and strokes. |
+| `pieces(id)` | A character's one-off pieces, each with path, glyph and number of strokes. |
 | `slots(id)` | A character's arrangement with its slots, and for each slot the tracked part or one-off piece that fills it and where it sits in the box. |
 | `wholes(id)` | Characters that contain this character or part. |
 | `hint(id)` | The concept a character or part suggests in general: the first meaning of its one-character word where one is built; otherwise its own hint; for a reduced part, the hint of the character it is a form of. Nothing, for a shape-only piece. Nothing, either, while the concept has no approved picture: a meaning is only ever shown as a picture, so a hint with none cannot be shown, taught or charged for. A piece with no one-character word is then treated as shape only until its hint has a picture. A character that has a one-character word is never shape only: it is taught and asked through that word, whose own readiness covers its meaning, and inside a phrase where that word is a grammar word. All this holds for a run in which the picture's file is missing, too. What a part hints at inside one particular character comes from `parts`. |
@@ -404,7 +404,7 @@ beforehand, so a build never runs a speech model.
 | `full_form(part)` / `squeezed_forms(char)` | The character a squeezed form stands for, whether or not that character is in the tier, or both characters where one shape stands for two; the squeezed forms of a character. |
 | `prerequisites(id)` | Every node this one needs (file 00 section 3), directly or through other nodes, ordered as below. |
 | `dependents(id)` | Every node that needs this one, directly or through other nodes. |
-| `strokes(id)` | Reference strokes in order. |
+| `strokes(id)` | Reference strokes in order, as the rows of `stroke` have them. For a `piece:` name, the strokes of its character that carry its path. |
 | `assets(id, role)` | Approved media in rank order. For clips, each with its voice and the fields of its `detail`. |
 | `asset(asset_id)` | One asset by its ID: its owner, role, source, the source's own reference, licence and attribution. Nothing, where the build has no such asset. File 02 reads it when a learner marks something as seeming wrong, to record what the mark was made on (section 4.6). |
 | `voices()` | The voices in the build, with what each supplies and covers (file 05). |
@@ -412,12 +412,12 @@ beforehand, so a build never runs a speech model.
 | `frames(sound)` | For a neutral-tone sound: its frames in the order of their carriers' tones, each with its carrier's sound ID and its clips (file 05). Empty for any other sound. |
 | `gaps(id)` | Why a node or phrase is not ready. |
 | `sounds(word)` / `words_said_with(sound)` | Sounds of a word in order, as actually said, each with its dictionary syllable where a tone change applies; words said with a sound. |
-| `close_sounds(sound)` | Sounds one step away: the same syllable with another tone; the same rest of syllable and tone with an easily confused opening consonant; the same opening consonant and tone with an easily confused ending; or, for the three pairs of consonants made in different places of the mouth, the syllable with the other consonant and the matching rest (section 4.8). Computed, not stored. |
+| `close_sounds(sound)` | Sounds one step away: the same syllable with another tone; the same rest of syllable and tone with an easily confused opening consonant; the same opening consonant and tone with an easily confused ending; or, for the three pairs of consonants made in different places of the mouth, the syllable with the other consonant and the matching rest (section 4.8). Each comes with which of the four it is: `tone`, `opening`, `rest` or `place`. Computed, not stored. |
 | `lookalikes(id)` | Characters or parts easily taken for this one, closest first (section 4.3). |
 | `pinyin(word)` | The word's written pinyin with tone marks, syllable by syllable: the dictionary tones, not the tones as said. A syllable with the `r` ending is written as one, `nǎr`, as pinyin writes it. |
 | `phrases_for(node)` | Ready phrases that contain a word or show a pattern. |
-| `phrase(id)` | A phrase with its text; its items in order, each with its place, its word, whether it is the pattern's word, and the place of its first syllable among the phrase's syllables as said; the pattern it shows, if it shows one; and how it is said: `reading`, `spoken_reading` and `spoken_alt`. |
-| `contrasts(word)` | Phrase pairs that differ only by that word, both ready: the phrase that has the word, the place the word has in it, and the same phrase without it. |
+| `phrase(id)` | A phrase with its text; its items in order, each with its `ord`, its word, whether it is the pattern's word, and the place of its first syllable among the phrase's syllables as said; the pattern it shows, if it shows one; and how it is said: `reading`, `spoken_reading` and `spoken_alt`. |
+| `contrasts(word)` | Phrase pairs that differ only by that word, both ready: the phrase that has the word, the `ord` the word has in it, and the same phrase without it. |
 | `tiers()` / `tier_nodes(n)` | The tiers present in the build; all nodes in a tier. |
 | `replaced_by(id)` | The ID that stands in place of a retired one, from `replaced`. Nothing for any other ID. |
 
@@ -435,12 +435,20 @@ with no such relation, the one with the shorter longest chain beneath it comes f
 the one with fewer strokes (a node without strokes counts as having none), then the smaller
 ID. This is a total order. The relation has no cycles; `build` stops if it finds one.
 
+**Shapes.** An ID is text. A call that returns rows returns objects whose fields are the
+columns of section 2.4 under their own names: a part's `path`, `role`, `sound_match` and
+`hint`, a phrase item's `ord`, the `weight` of a `near` link. Where the table says a call
+returns nothing it returns null, and a list with nothing in it is empty.
+
 Links are loaded into memory when the graph opens; row details are read on demand.
 
 ### 3.3 Commands exposed to the UI
 
 `graph_get_node`, `graph_get_parts`, `graph_get_strokes`, `graph_get_assets`,
-`graph_get_neighbourhood` (a node with its links, for the map).
+`graph_get_neighbourhood` (a node with its links, for the map). The first four take and
+return what the crate's call of that name does, under the rule below.
+`graph_get_neighbourhood` takes a node ID, and the shape of what it returns is file 08's
+to fix.
 
 Rule: the Rust core never sends `concept.label_en` to the UI, and sends `word.gloss_en` only
 when the word is marked `technical`. `domain.name` is interface text and is sent. The

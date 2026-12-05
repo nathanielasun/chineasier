@@ -96,6 +96,9 @@ data/clips/
   voices/{voice}.json      fixed once per voice, from its first full batch: pitch range, median pitch and gain
 ```
 
+`voices/{voice}.json` is `{ pitch_low, pitch_mid, pitch_high, gain_db }`, the pitches in
+hertz, as the `voice` table has them (2.4).
+
 One row of the index:
 
 | Field | Meaning |
@@ -247,11 +250,24 @@ line, as file 00 section 9 lays down for the speech service.
 
 | Command | Does |
 |---|---|
-| `audio_prompt(question_id, owner, purpose)` | Chooses what a question plays (4.10). `purpose` is `ask`, or `cold` for a check of something not yet taught. Returns one clip, or for a neutral-tone sound, and for a one-syllable word said with one, its usable frames in order, each with its asset ID, a URL, its duration, voice and pace. A question plays one of those frames, which file 07 picks by the question's ID. It is asked at the start of each try. The same question, with the same replays behind it, always gets the same answer. |
+| `audio_prompt(question_id, owner, purpose)` | Chooses what a question plays (4.10). `purpose` is `ask`, or `cold` for a check of something not yet taught. Returns `{ clip, frames }`: one clip, or, for a neutral-tone sound and for a one-syllable word said with one, its usable frames, in the order of file 01's `frames`. A question plays one of those frames, which file 07 picks by the question's ID. It is asked at the start of each try. The same question, with the same replays behind it, always gets the same answer. |
 | `audio_replay(question_id)` | What the next replay of that question plays: the same clip, or the careful one of the same voice (4.10). For a question whose prompt was frames it returns them again, and the lesson engine plays again whichever of them it played. Counts the replay. |
 | `audio_model(context_id, owner, other_than?)` | A clip for a moment that is not a question: an introduction, a correction, something to repeat after, a sound tile. Chosen by the same rules, and returned in the same form as `audio_prompt` returns: one clip, or the usable frames of a neutral-tone sound. Of several frames the lesson engine plays all in turn in the `sound` step of an introduction, and one anywhere else (file 07). `other_than` names a clip the answer must differ from, where the owner has another approved one: file 07 uses it so that a sound tile is not the very recording the question played, and is told when there was no other. `context_id` stands in for a question's ID: a stable ID that the lesson engine gives the moment (file 07). |
 | `audio_voices()` | The voices that may be chosen in settings, each with its coverage. |
 | `audio_credits()` | The licence and attribution of every voice in the build. |
+
+**Shapes.** A clip, as these commands return one, is
+`{ asset, url, ms, voice, pace, carrier }`: its asset ID, its URL, its length in
+milliseconds, its voice and pace, and, for a frame, the sound ID of its carrier.
+
+- `owner` is the ID of the sound, word or phrase whose clip is wanted. `purpose` is
+  `ask` or `cold`.
+- `audio_replay` returns as `audio_prompt` does. `audio_model` returns the same with
+  `same`, which is true where `other_than`, an asset ID, was named and the owner had no
+  other clip.
+- `audio_voices()` returns a list of `{ voice, name, coverage }`, and `audio_credits()`
+  a list of `{ voice, name, licence, attribution }`, each as the `voice` table has them
+  (2.4).
 
 The web view plays what it is given. It hands the times a clip started and ended to the
 lesson engine, which writes them into the attempt's prompt and signals (file 07). It never
