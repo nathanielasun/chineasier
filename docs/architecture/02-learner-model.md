@@ -175,7 +175,7 @@ A **scope** is a tier (`tier:1`) or a domain.
 | `learner_confidence_map(view, nodes)` | One value per node for a view: `reading`, `writing`, `oral` or `combined`, with the same mark on a node whose value rests on inference alone. |
 | `learner_rollup(target)` | The share met and the average confidence of what is met, for one target (4.8). Where there is nothing to average it returns no average, and says so. |
 | `learner_frontier(max_cost)` | The unmet words and patterns closest to what the learner has met, each with its cost, for the map. |
-| `learner_unsettled()` | What is still unsettled, for the program to show when a loop is small. |
+| `learner_unsettled()` | The unsettled nodes, least confident first, each with its skills that are not firm, for the program to show when pressure is high (4.9). |
 | `learner_preference_get(key)` / `learner_preference_set(key, value)` | Reads a setting; changes one, recording the change as an event. This is how any module asks whether the pinyin tool is on. |
 
 ### 3.3 What this module calls
@@ -421,8 +421,9 @@ Status, stored per node and skill:
 | Indirect credit crosses `inferred_min`, with no direct try in force | `none` ↔ `inferred` |
 | Restart | → `none` |
 
-A node is **unsettled** when it is a met word, character, sound or pattern with at least one
-practised skill that is not firm. Two things are left out of this count.
+A node is **unsettled** when it is met and has at least one practised skill that is not
+firm. A skill is practised once it has a direct first try in force. Two things are left
+out of this count.
 
 - The tool skill `spell` (file 04): struggling with pinyin never shrinks a lesson.
 - A skill that is only waiting for proof, for as long as its adjusted memory is above
@@ -767,8 +768,13 @@ Every loop has an allowance of unfamiliar elements in three kinds.
   stays within its floor and ceiling. A kind is adjusted only if at least `recall_min_new`
   such answers have arrived since it was last adjusted. Otherwise it holds, so an old
   figure is never applied twice and a kind with no answers yet stays where it started.
-- **Unsettled pressure**: all three allowances are scaled down as the number of unsettled
-  nodes approaches `unsettled_max`, but never below their floors.
+- **Unsettled pressure** is the number of unsettled nodes in the profile (4.4) divided
+  by `unsettled_max`, and never more than 1. It lowers the allowance **in force**, which
+  is what a loop is planned against, and leaves the allowance that recall adjusts as it
+  is. For each kind, the allowance in force is the floor, plus what the allowance holds
+  above its floor multiplied by one less the pressure, rounded to the nearest whole
+  element with a half going up. Pressure is **high** when it is 1: every allowance in
+  force is then at its floor.
 - **A check that fails is not charged again.** A node marked `check` was charged half. If
   its check fails it is taught in full, and the loop then holds half an element more than
   it was charged for. The charge stands as it was made: the loop's row keeps the cost as
@@ -786,8 +792,8 @@ How this answers the three failure modes found when the idea was pressure-tested
 - A new learner starts from fixed values, not from data that does not exist yet.
 
 A loop the learner asks for is granted while there is a candidate the current build
-can teach. When pressure is high it is a floor-sized loop, and `learner_unsettled`
-says why.
+can teach. When pressure is high it is planned against the floors, `learner_propose`
+says that pressure is high, and `learner_unsettled` lists what is unsettled.
 
 ### 4.10 The default path and the two kinds of loop
 
@@ -1019,7 +1025,7 @@ patterns and words alike, so neither kind starves the other.
 current one is met, held-back words apart. There are two exceptions.
 
 - **A destination.** Nodes on its route may come from any tier, and take up to
-  `destination_share` of each allowance, rounded up to a whole element, so that a
+  `destination_share` of each allowance in force, rounded up to a whole element, so that a
   destination still moves when an allowance is at a floor of one.
 - **A word a pattern is waiting for.** When an unmet pattern of the current tier waits on a
   word, because it uses the word or because the phrase it is waiting for contains it, that

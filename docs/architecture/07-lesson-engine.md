@@ -1554,9 +1554,10 @@ since every introduction begins with a clip.
   passes to the loop.
 - **Draw the suggested offer at full strength.** Arrow keys or Tab move among available
   offers. "Go on" starts the selected offer. With review as the sole offer, select it.
-- **When the loop on offer is small because much is unsettled** (file 02), the right half
-  also shows those unsettled items, from `learner_unsettled`, after the owed ones and
-  fainter. That is how the screen says why.
+- **When `learner_propose` says unsettled pressure is high** (file 02 section 4.9), the
+  loop on offer is as small as loops get. The right half then also shows the unsettled
+  nodes, from `learner_unsettled`, after the owed ones and fainter. That is how the
+  screen says why.
 - **With the pinyin tool on**, and either playable word presentations (`spell_next`) or
   playable first spelling questions (`spell_askable`), a third offer
   stands at the lower edge between the halves: a pitch shape over a blank. It starts a
@@ -2697,9 +2698,10 @@ could not be asked is owed as unasked once it can be.
    - Each example of the table in 4.12 plays before the first attempt of any of its
      types and not again. The choosing example does not play a second time before the
      first `see_pick`. An example contains no Mandarin and makes no sound.
-   - The opening screen has no words. The suggested offer is at full strength. A loop
-     that can be resumed stands in place of a new one. With nothing left to teach the
-     left half is empty. A small loop shows the unsettled items on the right, fainter.
+   - The opening screen has no words. The suggested offer is at full strength. A loop that
+     can be resumed stands in place of a new one. With nothing left to teach the left half
+     is empty. With unsettled pressure high, the unsettled nodes stand on the right,
+     fainter.
    - With only below-gap proof work left, the right half shows an outline offer and
      "Go on" begins at the first playable extra question.
    - With trace-only teaching left at step 3, direct loop start returns a refreshed
