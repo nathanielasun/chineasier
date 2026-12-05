@@ -325,7 +325,8 @@ core's clock; `stopped`, with `reason` (`quiet`, `key`, `max_length`, `idle`, `f
 | `carrier` | sound ID, or null | For a frame, the carrier's sound. |
 
 - The syllables asked for are never named by a word or a sound: a word that stands twice
-  in a phrase is then asked for at one place, and the lesson engine says which.
+  in a phrase is then asked for at one place. The lesson engine takes the syllable range
+  of the item at the target `ord` from file 01's `phrase(id)`, starting at `syllable_start`.
 - The lesson engine builds `expected` from file 01's `sounds` and `phrase` and from the
   attempt's prompt, and saves it there.
 - The syllables are a spelling. They pass from the Rust core to the service and never to
