@@ -11,7 +11,7 @@ learner sees and does: how a new thing is introduced, every kind of exercise, ho
 runs and how it is picked up again, every screen outside the map, and how the program
 looks.
 
-Decisions taken for this module, after three research passes and a round of questions:
+Decisions taken for this module:
 
 | Topic | Decision |
 |---|---|

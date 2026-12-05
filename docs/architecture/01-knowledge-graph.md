@@ -1725,7 +1725,7 @@ the project is scaffolded; neither changes this design.
 
 ## 9. Carried forward
 
-What this file handed to files 00 and 02 to 07 is now stated in those files, and is not
+What this file handed to files 00 and 02 to 07 is stated in those files, and is not
 repeated here. Two things are still owed:
 
 - **Before any distribution**, a person reviews the licence mix of section 2, which also

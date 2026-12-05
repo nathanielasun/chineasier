@@ -6,7 +6,7 @@ and confidence is decided in [02-learner-model.md](02-learner-model.md). This fi
 how the trackpad becomes a writing surface, what is recorded, and how a handwritten
 character is judged.
 
-Decisions taken for this module, after two research passes and one round of questions:
+Decisions taken for this module:
 
 | Topic | Decision |
 |---|---|
@@ -1135,6 +1135,6 @@ module, because file 07 chooses by touch from its first lesson. The rest follow 
 
 ## 9. Carried forward
 
-What this file handed to files 00, 01, 02, 04 and 07 is now stated in those files, and is
+What this file handed to files 00, 01, 02, 04 and 07 is stated in those files, and is
 not repeated here. What it hands to the hands-on tests is in section 7, test by test, and
 in the README's list of feasibility tests, where tests 1 and 5 are this file's.

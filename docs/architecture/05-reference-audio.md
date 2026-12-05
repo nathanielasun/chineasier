@@ -9,7 +9,7 @@ and which clip is played when.
 Every clip is made or collected ahead of time by the pipeline. Nothing is synthesised
 during a lesson.
 
-Decisions taken for this module, over two rounds of questions and three research passes:
+Decisions taken for this module:
 
 | Topic | Decision |
 |---|---|
@@ -1116,6 +1116,6 @@ speakers become further voices for sounds.
 
 ## 9. Carried forward
 
-What this file handed to files 00, 01, 02, 04, 06 and 07 is now stated in those files, and
+What this file handed to files 00, 01, 02, 04, 06 and 07 is stated in those files, and
 is not repeated here. What it hands to hands-on test 2 is in section 7, assumption by
 assumption, and in the README's list of feasibility tests.

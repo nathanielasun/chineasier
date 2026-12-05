@@ -2106,6 +2106,6 @@ Exact function names in these crates are confirmed when the project is scaffolde
 
 ## 9. Carried forward
 
-What this file handed to files 03 to 07 is now stated in those files, and is not repeated
+What this file handed to files 03 to 07 is stated in those files, and is not repeated
 here. What it hands to the two files still to be written is in the README's lists "File
 08 must settle" and "File 09 must settle".

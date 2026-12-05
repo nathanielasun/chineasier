@@ -7,7 +7,7 @@ decided in [02-learner-model.md](02-learner-model.md). The trackpad is read as
 a character without handwriting it: building it from its parts, and, much later and only as
 a tool, typing its pinyin.
 
-Decisions taken for this module, after two research passes and two rounds of questions:
+Decisions taken for this module:
 
 | Topic | Decision |
 |---|---|
@@ -864,6 +864,6 @@ this module, because file 07 uses it when it introduces a character. It only rea
 
 ## 9. Carried forward
 
-What this file handed to files 01, 02, 03 and 07 is now stated in those files, and is not
+What this file handed to files 01, 02, 03 and 07 is stated in those files, and is not
 repeated here. What it hands to files 08 and 09 is in the README's lists "File 08 must
 settle" and "File 09 must settle", in the entries that begin "From file 04".

@@ -7,7 +7,7 @@ a learner imitates, its pitch curve and the tone bands come from
 [02-learner-model.md](02-learner-model.md). This file defines how the learner's voice is
 recorded, how a spoken answer is judged, and what comes back to be shown.
 
-Decisions taken for this module, over two rounds of questions and three research passes:
+Decisions taken for this module:
 
 | Topic | Decision |
 |---|---|
@@ -1675,6 +1675,6 @@ overview's build order. The rest follow at its step 6.
 
 ## 9. Carried forward
 
-What this file handed to files 00, 01, 02, 05 and 07 is now stated in those files, and is
+What this file handed to files 00, 01, 02, 05 and 07 is stated in those files, and is
 not repeated here. What it hands to hands-on tests 2 and 3 is in section 7, assumption by
 assumption, and in the README's list of feasibility tests.
