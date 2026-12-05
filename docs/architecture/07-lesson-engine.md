@@ -953,7 +953,7 @@ shown and heard in turn: its picture, its written form where that is met, and it
 |---|---|
 | The weak character or part alone, or the character that contains it | `write` |
 | The order shown again, then the same character once more | `watch`, then `write` |
-| A sound against its closest neighbour | `pair`, then `echo`. |
+| A sound against a close neighbour | `pair`, then `echo`. |
 | The right and wrong items side by side | `pair`, then the question again as a choice between the two |
 | The pattern in a simpler phrase, or the one new word | `phrase_pick` on the shorter phrase, or the word's own `hear_pick` or `see_pick` |
 | The piece given beside the piece expected; the full character narrowing into its squeezed form | What file 04 shows, then `build` again |

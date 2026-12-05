@@ -412,7 +412,7 @@ beforehand, so a build never runs a speech model.
 | `frames(sound)` | For a neutral-tone sound: its frames in the order of their carriers' tones, each with its carrier's sound ID and its clips (file 05). Empty for any other sound. |
 | `gaps(id)` | Why a node or phrase is not ready. |
 | `sounds(word)` / `words_said_with(sound)` | Sounds of a word in order, as actually said, each with its dictionary syllable where a tone change applies; words said with a sound. |
-| `close_sounds(sound)` | Sounds one step away: the same syllable with another tone; the same rest of syllable and tone with an easily confused opening consonant; the same opening consonant and tone with an easily confused ending; or, for the three pairs of consonants made in different places of the mouth, the syllable with the other consonant and the matching rest (section 4.8). Each comes with which of the four it is: `tone`, `opening`, `rest` or `place`. Computed, not stored. |
+| `close_sounds(sound)` | Sounds one step away: the same syllable with another tone; the same rest of syllable and tone with an easily confused opening consonant; the same opening consonant and tone with an easily confused ending; or, for the three pairs of consonants made in different places of the mouth, the syllable with the other consonant and the matching rest (section 4.8). Each comes with which of the four it is, as `kind`: `tone`, `opening`, `rest` or `place`. They are returned in that order of kind, and by ID within one, so "the first" has a meaning for the files that take it. Computed, not stored. |
 | `lookalikes(id)` | Characters or parts easily taken for this one, closest first (section 4.3). |
 | `pinyin(word)` | The word's written pinyin with tone marks, syllable by syllable: the dictionary tones, not the tones as said. A syllable with the `r` ending is written as one, `nǎr`, as pinyin writes it. |
 | `phrases_for(node)` | Ready phrases that contain a word or show a pattern. |
@@ -438,7 +438,12 @@ ID. This is a total order. The relation has no cycles; `build` stops if it finds
 **Shapes.** An ID is text. A call that returns rows returns objects whose fields are the
 columns of section 2.4 under their own names: a part's `path`, `role`, `sound_match` and
 `hint`, a phrase item's `ord`, the `weight` of a `near` link. Where the table says a call
-returns nothing it returns null, and a list with nothing in it is empty.
+returns nothing it returns null, and a list with nothing in it is empty. `slots(id)` is
+computed, so its fields are named here: `{ arrangement, slots }`, the text of
+`char.slots` and, for each slot in the order of that text, `{ path, piece, box }`. `piece`
+is a part's ID or a one-off piece's `piece:` name, and `box` is `{ x, y, w, h }`, the
+rectangle that holds the piece's strokes, in the 0 to 1 coordinates of the character's
+own strokes.
 
 Links are loaded into memory when the graph opens; row details are read on demand.
 
