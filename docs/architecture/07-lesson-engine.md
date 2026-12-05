@@ -790,14 +790,14 @@ question and in every run:
   told from another, by its grammar or its sounds, is not played.
 
 A question that fails is not asked, and nothing is recorded about it. The lesson engine
-keeps the rejected prompt context for the rest of the run, tries the next context of
-the same offer, and names what it has rejected in `exclude` on every later request of
-the run (file 02 section 4.12), so that nothing is offered to it twice. Where no context
-of a node and skill can be played, it excludes the pair. A new run begins with nothing
-excluded. Whatever has changed since is found by checking again: more has been met, the
-build has a picture or a clip it lacked, sound plays again, the layout is another, or
-speech can be scored. A capability that rules out a whole skill is said once, with
-`learner_set_askable`.
+keeps the rejected prompt context for the rest of the run, tries the next context of the
+same offer, and in review names what it has rejected in `exclude` on every later request
+of the run (file 02 section 4.12), so that nothing is offered to it twice. Where no
+context of a node and skill can be played, it excludes the pair. A new run begins with
+nothing excluded. Whatever has changed since is found by checking again: more has been
+met, the build has a picture or a clip it lacked, sound plays again, the layout is
+another, or speech can be scored. A capability that rules out a whole skill is said once,
+with `learner_set_askable`.
 
 ### 4.6 Running a question
 
@@ -1522,14 +1522,15 @@ finished loop could not ask, because the microphone was off or no field could ye
 made, is owed in review and nowhere else. A learner who never reviews keeps such skills
 unasked (file 02).
 
-**What the lesson engine can ask** changes, between runs and during one. It tells file
-02 with `learner_set_askable`, first before the opening screen's offer is built and then
-whenever it changes. Exclude `speak` and `read_aloud` while speech is off or paused,
-the microphone is unavailable, the service is down for the session, or neither tone
-proof holds (file 06 section 4.13). Exclude handwritten and spoken questions while
-their captures cannot be saved. When one proof holds and not the other, check each
-spoken context before offering it (4.5). Exclude `listen` while no sound can be played:
-file 02 then offers no loop, since every introduction begins with a clip.
+**What the lesson engine can ask** changes, between runs and during one. It tells file 02
+with `learner_set_askable`, first before the opening screen's offer is built and then
+whenever it changes. Exclude `speak` and `read_aloud` while speech is off or paused, the
+microphone is unavailable, the service is down for the session, or neither tone proof
+holds (file 06 section 4.13). Exclude handwritten and spoken questions while their
+captures cannot be saved. When one proof holds and not the other, check each spoken
+context before offering it (4.5). Exclude `listen` while no sound can be played, which is
+while the audio output is unavailable (file 05 section 6): file 02 then offers no loop,
+since every introduction begins with a clip.
 
 ### 4.12 The opening screen, the opening checks and the examples
 
@@ -1555,7 +1556,9 @@ file 02 then offers no loop, since every introduction begins with a clip.
   draw a single outline square as the selectable review offer. A below-gap proof
   question counts as playable extra practice (file 02). Check the review batch for a
   playable context and fetch again with the rejected contexts excluded (4.13) before
-  treating the right half as empty.
+  treating the right half as empty. File 02 makes its suggestion without knowing what
+  can be played, so where a suggested review holds nothing playable the suggestion
+  passes to the loop.
 - **Draw the suggested offer at full strength.** Arrow keys or Tab move among available
   offers. "Go on" starts the selected offer. With review as the sole offer, select it.
 - **When the loop on offer is small because much is unsettled** (file 02), the right half
@@ -1649,15 +1652,17 @@ submitted answer, or excluded for the run when none of its contexts can be playe
   the buildable character within that word (4.10, 4.16).
 - **When a batch has no playable offers**, fetch the next batch, with everything
   rejected so far in this run named in `exclude`. Go on until a question can be played
-  or file 02 returns no offer. Review ends when the stream has no playable offer left.
+  or file 02 returns no offer. A run ends when the stream has no playable offer left,
+  and a run of owed work sooner (next).
   The opening screen finds its review offer in the same way, and begins with nothing
   excluded.
-- **A run is owed work or extra practice, and not both.** A run begun from the owed
-  squares ends on its closing screen (4.17) when the next playable offer is not owed:
-  its `owed` flag is false (file 02). Extra practice is a run of its own, begun from
-  the outline square that the opening screen draws once nothing owed can be played
-  (4.12). It goes on until it is left or nothing can be played. Work that falls due in
-  the meantime is asked in its turn like the rest.
+- **A run is owed work or extra practice, and not both.** `lesson_start` with `review`
+  begins whichever the first playable offer is: owed work where its `owed` flag is true
+  (file 02), extra practice where it is false. A run of owed work ends on its closing
+  screen (4.17) when the next playable offer is not owed. Extra practice is begun from
+  the outline square, which the opening screen draws once nothing owed can be played
+  (4.12), and goes on until it is left or nothing can be played. Work that falls due
+  during it is asked when the stream returns it, and does not end the run.
 - Review holds the trackpad as a loop does, and can be left at any moment. Nothing about
   it needs resuming: the stream is worked out afresh each time it is asked.
 
@@ -2415,13 +2420,13 @@ Exact versions of Svelte, SvelteKit and Tauri are fixed when the project is scaf
 | A pattern has no contrast pair | The first phrase is shown once more with the pattern's word lit. |
 | Only one strip can be offered | `phrase_pick` is not asked. The phrase is still shown, and its gap is still asked. |
 | The trackpad cannot be read | The mouse is used, with the cursor visible, and a message says so (file 03). |
-| No sound can be played | A message says so (file 05). No loop is offered meanwhile (file 02 reports `waiting`), and review leaves out the questions that need a clip (4.5). |
+| No sound can be played | A message says so (file 05). No loop is offered or resumed meanwhile (file 02 reports `waiting`), a loop in hand waits as file 05 section 6 says, and review leaves out the questions that need a clip (4.5). |
 | Another trackpad is in use than the one the stage was laid out for | The run's first touch shows it. The stage is laid out again, the new size is kept in `settings.json`, and that touch chooses nothing. |
 | A system gesture or another app takes the focus, or the machine sleeps | The pad lets go, the lesson pauses, and the answer in hand is interrupted. On coming back the time away is tested (4.11). |
 | No microphone, or permission refused | A message says what to allow. The run goes on as 4.15 describes for a lesson without the microphone. |
 | The microphone is left open with nothing said | It closes by itself and the ring goes grey. "Go on" opens it again. |
 | The speech service is down | An already submitted answer is stored unscored and the reference plays. Once the service is marked down for the session, turn off spoken assessment in the offers. Use a practice substitute in a loop. |
-| Proof lacks coverage for the prepared utterance | Defer that context before capture, with a practice substitute in a loop. Other covered contexts remain available. A submitted answer caught by the scoring recheck stays unscored until there is matching coverage (file 06 section 4.13). |
+| Proof lacks coverage for the prepared utterance | That context is not played (4.5): a loop uses a practice substitute, and review excludes it for the run. Other covered contexts remain available. A submitted answer caught by the scoring recheck stays unscored until there is matching coverage (file 06 section 4.13). |
 | Speaking is paused for the session | The card of 4.15. |
 | A recording or a trace cannot be written | Nothing is recorded for that answer (file 02). A message says so. Written and spoken questions are left out until captures can be saved again, and file 02 is told with `learner_set_askable`. |
 | The database cannot be written | The answer is refused (file 02) and the step stays on the screen under a message. |

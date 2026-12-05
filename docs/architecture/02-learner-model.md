@@ -857,14 +857,13 @@ that side and retain the sides already taught or proved. A word stops being a
 candidate once its outstanding teaching conditions are satisfied. Naming a character
 in a phrase loop still leaves its stroke order to be traced.
 
-**Left to teach, and not teachable now.** A word is a candidate only while the lesson
+**Left to teach, and not teachable now.** An item is a candidate only while the lesson
 engine can teach what is left of it, which it says with `learner_set_askable`. A word
 with only its stroke order left is no candidate in a build that cannot yet trace, or
-while traces cannot be saved. No word is a candidate while `listen` cannot be asked,
+while traces cannot be saved. Nothing is a candidate while `listen` cannot be asked,
 which is how file 07 says that no sound plays: every introduction begins with a clip.
-When such words are all that is left, no loop is offered, with the reason `waiting` and
-not `all_met`: something is left, and it cannot be taught now. They are candidates
-again when it can.
+When nothing that is left can be taught, no loop is offered, with the reason `waiting`
+and not `all_met`: something is left, and it cannot be taught now.
 
 **Carried items come first.** They are not ranked. The next loop, of either kind, holds
 the carried items ahead of its own, oldest teaching first. Each is worked out afresh
@@ -1124,9 +1123,8 @@ Cold checks obey the guess rule like everything else. One recognition pass prove
 
 `learner_propose` returns a loop and a review batch. It marks review as the suggestion
 when at least `due_suggest` skills are due, when at least `prove_suggest` skills are
-waiting for proof and can be asked now (below), or when unsettled pressure is high.
-Otherwise suggest the loop when both activities are available. Unasked skills count
-toward neither number.
+waiting for proof and owed (below), or when unsettled pressure is high. Otherwise suggest
+the loop when both activities are available. Unasked skills count toward neither number.
 If only one activity is available, suggest it even if its review consists entirely of
 extra practice. On a new profile the opening checks take priority while they are
 available. The suggestion is only a default.
@@ -1259,11 +1257,11 @@ learner has met that frame's carrier (file 05). Until then it is left out of eve
 and nothing is owed on it. The same holds outside the stream: a follow-up or a cold check
 that would ask about such a sound goes through a word said with it (4.11, 4.13).
 
-Skills are interleaved, and a node is not repeated within `repeat_gap` questions. When fewer
-nodes are available than that allows, the gap shrinks to fit. File 07 ends a run of owed
-work at the first playable offer whose `owed` flag is false, and offers the rest as
-extra practice, a run of its own (its section 4.13). Review remains available while
-there are playable offers.
+Skills are interleaved, and a node is not repeated within `repeat_gap` questions. When
+fewer nodes are available than that allows, the gap shrinks to fit: it never brings an
+offer that is not owed ahead of one that is. File 07 ends a run of owed work at the first
+playable offer whose `owed` flag is false, and offers the rest as extra practice, a run of
+its own (its section 4.13). Review remains available while there are playable offers.
 
 **The stream can run dry while much has been met.** A skill that is firm and not due
 stands in no section. Proof waiting on a currently unavailable question contributes
@@ -1799,8 +1797,10 @@ Exact function names in these crates are confirmed when the project is scaffolde
     `guess_left` at one in eight. A spoken cold check that comes back unscored settles nothing and uses up none of
     the search's checks.
 14. **Proposals and review.** `learner_propose` returns a loop whenever a ready word or
-    pattern that is not held back is unmet or still has something to teach, and `all_met`
-    when none is. A tier whose only unmet word is a held-back grammar word is finished,
+    pattern that is not held back is unmet or still has something to teach that can be
+    taught now. When something is left and none of it can be taught now, as while
+    `listen` is not askable, it returns no loop with `waiting`. When nothing is left it
+    returns `all_met`. A tier whose only unmet word is a held-back grammar word is finished,
     and the next tier opens. A pattern that uses two words, one of them held back, is
     offered once the other is met. A request
     for a phrase loop that cannot be built returns the other kind with a reason. Review
