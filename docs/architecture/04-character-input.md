@@ -64,9 +64,9 @@ A built character is not a capture. It is the attempt's `response`:
 
 | Field | Meaning |
 |---|---|
-| `arrangement` | The arrangement as finally chosen, written as a structure with slot paths when it is nested. |
-| `slots` | What was placed in each slot at the end. |
-| `steps` | Every choice and removal in order, with its time since the first touch. This is where undone pieces and restarts are counted from. |
+| `arrangement` | The arrangement as finally chosen: the diagram alone where no slot was divided, and otherwise in the form of file 01's `slots`, as `⿰[0]⿱[1.0][1.1]` for one piece beside two stacked. |
+| `slots` | What was placed in each slot at the end, by the slot's path in that form. No slot is empty: an answer is not taken with one unfilled (4.5). |
+| `steps` | Every choice and removal in order, each with `t`, its time since the first touch, and its `kind`. `arrange` has `value`, the diagram chosen, and `slot`, the path of the slot it divides, left out for the outer arrangement. `place` has `slot` and `piece`. `remove` takes back the last thing done, and `clear` everything. This is where undone pieces and restarts are counted from. |
 | `palette` | The eight tiles offered, in the order shown: the order of the ring's places in file 07, clockwise from the top left. |
 | `arrangements_shown` | How many arrangement diagrams were on offer, for the guess chance. |
 | `touches` | Every touch of the answer in order, as file 07 section 2.1 defines the field for a chosen answer, a touch the system cancelled included. Left out of the example above. |
@@ -85,10 +85,10 @@ The scorer is `build.parts`. Its `detail`:
 | Field | Meaning |
 |---|---|
 | `arrangement_ok` | Whether the arrangement, nesting included, was right, after flattening (4.2). |
-| Per slot, where the arrangement was right | The piece expected, the piece given, and a verdict: `right`, `wrong_part`, `wrong_form`, or `swapped`. |
-| `pieces`, where the arrangement was wrong | Slots cannot then be compared one for one (4.6). Each piece the character has is listed as `given` or `missing`, as many times as the character has it. Each piece given beyond those is listed as `extra`, or as `wrong_form` where it is the other form of a piece still missing. |
+| `slots`, where the arrangement was right | One `{ path, expected, given, verdict }` for each slot: the piece expected, the piece given, and `right`, `wrong_part`, `wrong_form` or `swapped`. |
+| `pieces`, where the arrangement was wrong | Slots cannot then be compared one for one (4.6). Each entry is `{ piece, status }`. Each piece the character has is listed as `given` or `missing`, as many times as the character has it. Each piece given beyond those is listed as `extra`, or as `wrong_form` where it is the other form of a piece still missing. |
 | `errors` | The kinds present: `arrangement`, `part`, `form`, `swap`. |
-| `mixups` | The pairs to record as mix-ups, each as the piece expected and the piece given (4.7). File 02 records these and no others. |
+| `mixups` | The pairs to record as mix-ups, each as `{ expected, given }` (4.7). File 02 records these and no others. |
 
 `build.parts` returns no attempt parts. A built character is evidence for that character
 alone (4.7), so no part is listed and file 00's `ord` never arises. The same holds for
@@ -100,8 +100,13 @@ Readings are already in the content (file 01). This module adds no table of its 
 
 - The list of misleading spellings (section 4.10) lives in `pipeline/phonology.toml`.
 - That a word's spelling has been shown is an event in the learner's record (file 02).
-- A typed spelling answer is the attempt's `response`: the letters, the tone chosen, and the
-  keys pressed with their times.
+- A typed spelling answer is the attempt's `response`, `{ letters, tone, keys }`:
+  `letters` as they stood at confirming; `tone` from 1 to 4, or 0 for no mark; and
+  `keys`, every key pressed, in order, as `{ t, key }`, with `t` in milliseconds from the
+  start of the prompt and `key` the character typed or the key's name.
+- The scorer is `spell.syllable`. Its `detail` is `{ wrong, typed }`: `wrong` lists which
+  of `beginning`, `rest` and `tone` did not match, and `typed` is the sound that was
+  typed where it is a real one whose mix-up is to be recorded, and otherwise null (4.11).
 
 ### 2.4 Settings
 
@@ -114,9 +119,9 @@ preference `pinyin.use`, `off` by default, kept through file 02's preference com
 
 | Command | Does |
 |---|---|
-| `build_begin(question_id, char)` | Chooses the palette and returns it: eight tiles with the strokes to draw each. Returns the arrangement diagrams in their fixed places, and the guess chance to declare (4.6). Does not return the answer. **Called once for a question**, when it is first shown. Every try of the question uses what that one call returned, which the lesson engine keeps with the step in hand (file 07). |
-| `build_score(response, char)` | Score, correctness and detail for a built answer. A pure function. |
-| `build_reveal(char)` | The character's true arrangement, slots and pieces, for showing after an answer and for introducing a character. |
+| `build_begin(question_id, char)` | For a character ID, chooses the palette and returns `{ tiles, diagrams, guess_chance }`. `tiles` are the eight in the ring's order, each `{ piece, strokes }`, with the strokes to draw it as file 03's `ink_reference` gives a character's. `diagrams` are the twelve places of the two rows, the top row first and each from the left, each a diagram or null for a blank place; the twelfth is always blank. `guess_chance` is the figure to declare (4.6). Does not return the answer. **Called once for a question**, when it is first shown. Every try of the question uses what that one call returned, which the lesson engine keeps with the step in hand (file 07). |
+| `build_score(response, char)` | `{ score, correct, detail }` for a built answer (2.2). A pure function. |
+| `build_reveal(char)` | The character's true arrangement, slots and pieces, for showing after an answer and for introducing a character: `{ arrangement, slots }`, with each slot as `{ path, piece, box, strokes }`. `box` is where the piece sits in the character, as file 01's `slots` call gives it, and `strokes` are the piece's own inside the character. Null for a character that cannot be built (4.1). |
 
 Touches come through file 03's capture layer, which file 07 holds for the whole of a
 lesson with `pad_enter` and `pad_leave`. The layer is the same as for writing; only what
@@ -128,18 +133,19 @@ the same touches on `pad_stream`, and uses them only to light the tile under the
 
 | Command | Does |
 |---|---|
-| `spell_allowed(word, availability)` | Whether the word's spelling may be shown now (section 4.9). |
-| `spell_show(word, availability)` | The permitted word's pinyin with tone marks, syllable by syllable. Preparing this text changes no exposure. |
-| `spell_score(response, sound)` | Score, correctness and detail for a typed syllable. A pure function. |
-| `spell_candidates(letters, tones)` | The words that match what has been typed, for the candidate bar. Only words whose spelling has been shown. |
-| `spell_next(n, availability)` | Up to `n` words whose spelling is eligible and whose prompt can be presented. Uses the budget and one-word fallback in 4.10. |
-| `spell_askable(availability)` | First-time sound questions that meet 4.11 and have playable audio. A neutral-tone sound needs a playable frame with a met carrier. |
+| `spell_allowed(word, availability)` | Whether the word's spelling may be shown now (section 4.9): true or false. |
+| `spell_show(word, availability)` | The permitted word's pinyin with tone marks: a list of its written syllables in order, as text. Null where the spelling may not be shown. Preparing this text changes no exposure. |
+| `spell_score(response, sound)` | `{ score, correct, detail }` for a typed syllable (2.3). The score is the share of beginning, rest and tone that matched, and the answer is correct when all three did. A pure function. |
+| `spell_candidates(letters, tones)` | The IDs of the words that match what has been typed, commonest first, for the candidate bar. Only words whose spelling has been shown. `letters` is the text typed, with any `'`. `tones` has one entry for each syllable typed so far: 1 to 4, or null where the tone is left open (4.12). |
+| `spell_next(n, availability)` | The IDs of up to `n` words, in the order to show them: words whose spelling is eligible and not yet shown, and whose prompt can be presented. Together they bring at most `spell_new_max` new spellings, or it is the one word of the fallback (4.10). |
+| `spell_askable(availability)` | The IDs of the sounds whose first `spell` question meets 4.11 and has playable audio. A neutral-tone sound needs a playable frame with a met carrier. |
 
-The Rust caller supplies read-only availability for presenting a word, playing a
-sound question, and assessing a word's spoken skill. File 07 uses its ordinary
-prompt checks for these lookups, including the utterance's proof, the device and
-the service. Ignore queue priority and the spacing since the last trial for these
-lookups. The spelling module consumes the results without calling the lesson engine.
+`availability` is three tests that the Rust caller passes in, each answering yes or no
+for an ID: whether a word's presentation can be played, whether a sound's question can be
+played, and whether a word's spoken skill can be assessed now (4.9). File 07 answers them
+with its ordinary prompt checks, including the utterance's proof, the device and the
+service, and leaving out queue priority and the spacing since the last trial. The
+spelling module uses the answers without calling the lesson engine.
 
 ### 3.3 What this module calls
 
@@ -207,8 +213,8 @@ two again. The guess chance counts all three (4.6).
 ### 4.3 Slots and their order
 
 - Once an arrangement is chosen the pad shows its slots as plain outlines, in generic
-  proportions. The character's true proportions are shown only after the answer, so the
-  outline does not hint at which pieces fit.
+  proportions, which the web view holds for each diagram. The character's true proportions
+  are shown only after the answer, so the outline does not hint at which pieces fit.
 - Slots are filled in the order they are written. The learner does not pick a slot; the
   next empty one takes the next tile. This teaches the order along the way.
 - A part that is itself a character is placed whole. 想 is 相 over 心. 相 as 木 beside 目 is
@@ -518,9 +524,10 @@ and not the fuller form file 01 keeps for comparing sounds; and the tone marks. 
 in this module works from the written syllable. File 01's normalised fields are never
 shown, never typed and never used to decide what has been learned. A syllable with the `r`
 ending is one written syllable, `nǎr`, which is how file 01's `pinyin` gives it; the `r`
-is one more spelling to learn. `spell_next` orders
-eligible words so that each brings as few new spellings as possible, a word with exactly one
-new spelling first, and no spelling lesson introduces more than `spell_new_max`.
+is one more spelling to learn. A spelling is new until a word that has it has been shown,
+which file 02's `spelled` events say: nothing else is recorded. `spell_next` orders
+eligible words so that each brings as few new spellings as possible, a word with exactly
+one new spelling first, and no spelling lesson introduces more than `spell_new_max`.
 
 **One word always comes.** A first word cannot always keep under that limit. A syllable
 brings its opening letters, its rest and its tone mark, so 好 alone is three new
