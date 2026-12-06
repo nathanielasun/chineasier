@@ -138,6 +138,12 @@ and the attempt's parts.
 | Per syllable | `asked`, `span`, `voiced_ms`, `tone` (the tone expected, 1 to 5), `verdict`, `reasons`, `heard_tone`, `score`, `margin`, `faults`, `features` (4.7), and `curve`: `curve_points` values on the learner's scale, null where the voice had no pitch. Added by the core: `sound`, the node expected, and `heard`, the node of the same syllable in the tone heard. Either is null where no such sound is built. |
 | Per syllable, with the sound scorer on | `sound_verdict`, `sound_heard` (the near-miss that was said), `sound_part` (`opening`, `rest` or `both`), `sound_margin` (4.9). Absent while it is off. |
 
+A syllable that was not asked for (3.2) is not judged. Its entry has `asked` false and
+its own `span`, `voiced_ms`, `tone`, `curve` and `sound`, as an asked syllable's entry
+has them, and null in every other field: the `unsure` of 4.4 and 4.5 is a verdict, and
+only an asked syllable has one. An asked syllable beside one that was not found is
+`unsure` whether or not that one was asked for (4.4).
+
 The time scoring took is not part of `detail`. It comes back beside it and goes to the log
 (4.10), so that the same inputs always give the same detail.
 

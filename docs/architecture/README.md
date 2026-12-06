@@ -243,10 +243,10 @@ File 03 must settle:
 ### 4. Component assembly, then pinyin
 Designed in full in [04-character-input.md](04-character-input.md). In outline:
 
-- **Building.** The learner chooses an arrangement from a fixed set of diagrams, then fills
-  its slots in writing order from a palette of eight tiles: the right pieces and wrong ones
-  chosen to test real confusions. Tiles are chosen with the trackpad: touch, slide, lift.
-  268 of tier 1's 372 characters can be built.
+- **Building.** The learner chooses an arrangement from a fixed set of diagrams, then
+  fills its slots in writing order from a palette of up to eight tiles: the right pieces
+  and wrong ones chosen to test real confusions. Tiles are chosen with the trackpad:
+  touch, slide, lift. 268 of tier 1's 372 characters can be built.
 - A built character is evidence for the building skill alone. A squeezed form in place of
   its full character, or the reverse, is its own milder error.
 - **Pinyin** is a tool, off until the learner wants it. A word's spelling is shown only
