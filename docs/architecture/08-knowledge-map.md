@@ -68,8 +68,12 @@ them, and `build` only reads them. Every value in them is a whole number or a co
 - A word that leaves the build keeps its row, and its cell is not given to another.
 - A region whose anchor names a concept that a later build no longer has keeps its rows
   and its tiles. It is then a region with no concept (2.2).
-- New regions get the next unused codes, in the order of their anchors: concept codes in
-  their own order, then `grammar`, then the categories by name, then `rest`.
+- **The order of anchors** is: the concept codes, then `grammar`, then the categories,
+  then `rest`. Codes are compared with codes, and categories with categories, as text by
+  code point. Sections 4.3 and 4.4 mean this order where they choose between regions by
+  anchor.
+- A run of `layout place` gives codes once it has settled which regions it makes: the next
+  unused codes, in the order of anchors. A candidate that was dropped uses up no code.
 
 ### 2.2 Tables in `content.db`
 
@@ -104,7 +108,7 @@ Section 4.16 lists them with their starting values. Those of the pipeline are in
 
 | Command | Does |
 |---|---|
-| `layout place` | Gives a cell to every built word and pattern that has none, and a region with its span to every group of words that 4.2 or 4.4 makes one. It is run after `registry sync` and before `build`. It runs the stages of `build` as far as `curate` (file 01 section 4.1) and reads what they leave: the built words and patterns, each word's first meaning, which words are grammar words, the kept ancestors with their `kind_of` links, the `near` links, and the concept vectors of file 01 section 4.5. It reads `config.toml` for its settings. It adds rows to the three registries and changes none. Run a second time, it adds nothing. It prints a report: each region with its count of words, each group it declined to make a region and why, and the words that went to `rest`. |
+| `layout place` | Gives a cell to every built word and pattern that has none, and a region with its span to every candidate of 4.2 that 4.3 or 4.4 finds room for. It is run after `registry sync` and before `build`. It runs the stages of `build` as far as `curate` (file 01 section 4.1) and reads what they leave: the built words and patterns, each word's first meaning, which words are grammar words, the kept ancestors with their `kind_of` links, the `near` links, and the concept vectors of file 01 section 4.5. It reads `config.toml` for its settings. It adds rows to the three registries and changes none. Run a second time, it adds nothing. It prints a report: each region with its count of words, each candidate it dropped and why, and the words that went to `rest`. |
 | The `layout` hook | Runs inside `build`. Copies the registry rows of built nodes into `layout`, `region` and `region_span`, works out each region's `marks` and the cell of its mark, and writes the sounds' rows from the two lists in `config.toml` (4.5). It places nothing. Where a built word or pattern has no row, or a built sound's opening consonant or rest of syllable is in neither list, `build` stops and names it, as it does for a missing code. |
 
 ### 3.2 Map commands (UI to Rust)
@@ -254,32 +258,39 @@ A region is a set of words whose meanings are of one kind. Regions come from fil
 hierarchy of meanings and are nested, as that is.
 
 - **The tree.** Each concept, a kept ancestor included, is hung under one kept ancestor
-  (file 01 section 4.5). Where its `kind_of` links name several, it takes the one with
-  the fewest built concepts beneath it, and then the smaller ID. A word goes where its
-  first meaning goes.
-- **An ancestor becomes a region** in the run of `layout place` in which at least
-  `region_min` words that have no place yet stand under it. On the first run that is
-  every ancestor with that many words. On a later run it counts the new words alone,
-  since the old ones are not moved (4.4). The top of the tree is no region.
-- **A word's region** is the deepest region above its first meaning. Where that region
-  has sub-regions and the word is in none of them, it is one of the region's **own**
-  words.
-- **Grammar has a region of its own**, whatever its size. Its sub-regions are the
-  pattern categories, each a region by the same count, of its patterns and grammar words
-  together. A grammar word (file 01) has no picture and no kind, so it stands in the
-  category of the pattern with the smallest `syllabus_number` that uses it. One that no
-  pattern uses is the grammar region's own.
-- **`rest`** is a region of the top level that is always there. It holds the words with
-  no region above them: the meaning has no kept ancestor, or none that became a region.
-  Before such a word goes to `rest`, its first meaning's `near` links are tried, the
-  greatest weight first and then the smaller ID. The word takes the region of the first
-  of those concepts that has one. It is `rest`'s own where none has.
+  (file 01 section 4.5). Where its `kind_of` links name several, it takes the one with the
+  fewest built concepts beneath it along those links, and then the smaller ID. A kept
+  ancestor with none above it stands at the top level, so the tree may have several tops.
+  A word goes where its first meaning goes.
+- **An ancestor is a candidate** for a region in the run of `layout place` in which at
+  least `region_min` words that have no place yet stand under it. On the first run that is
+  every ancestor with that many words. On a later run it counts the new words alone, since
+  the old ones are not moved (4.4). A candidate becomes a region unless there is no room
+  for it (4.3, 4.4).
+- **A word's region** is the deepest region above its first meaning. A region's **own**
+  words are those of its words that are in none of its sub-regions, which is all of them
+  where it has none.
+- **Grammar has a region of its own** at the top level, whatever its size. Its sub-regions
+  are the pattern categories, each a candidate by the same count, of its patterns and
+  grammar words together. A grammar word (file 01) has no picture and no kind, so it
+  stands in the category of the pattern with the smallest `syllabus_number` that uses it.
+  A grammar word that no pattern uses, and a pattern with no category, are the grammar
+  region's own.
+- **`rest`** is a region of the top level that is always there. It holds every other word
+  with no region above it: the word has no meaning yet (file 01's `concept` gap), the
+  meaning has no kept ancestor, or no ancestor above it became a region.
+- **Before a word with a meaning goes to `rest`**, its first meaning's `near` links are
+  tried, the greatest weight first and then the smaller ID. The word takes the deepest
+  region above the first of those concepts that has one in the tree, and is `rest`'s own
+  where none has. This is done once the run's regions are settled (4.3, 4.4), so it
+  changes no count that decides a region or the width of a span.
 - **Marks.** A region is marked by pictures: those of its `mark_count` commonest built
-  words that have one, sub-regions' included. It has no name, since the hierarchy's
-  labels are English. `build` chooses the marks afresh each time, so a mark may change
-  as a region fills. The mark stands on the region's built cell that is nearest the mean
-  of its built cells. The grammar region and its categories have no mark but the pattern
-  sign (4.6).
+  words that have one, sub-regions' included, by `word.zipf` and then by ID. It has no
+  name, since the hierarchy's labels are English. `build` chooses the marks afresh each
+  time, so a mark may change as a region fills. The mark stands on the region's built cell
+  that is nearest the mean of its built cells, and of several such on the first in the
+  order of 4.3. The grammar region and its categories have no mark but the pattern sign
+  (4.6).
 
 ### 4.3 Where a word stands
 
@@ -292,114 +303,146 @@ therefore grows outward, where there is always room.
 **The measures.** All are worked out from a cell's `x` and `y`.
 
 - **Distance** from the middle is compared as `x² + y²`, a whole number.
-- **The angle** of a cell is that of its centre, clockwise from straight up, in ticks
-  from 0 up to and not including 7,200: `atan2(x, −y)`, turned into ticks. The eight
-  directions along the axes and the diagonals are taken as exact multiples of 900. No
-  other cell's centre can lie exactly on a whole tick, so ordinary double-precision
-  arithmetic decides the rest. The cell 0, 0 has the angle 0.
+- **The angle** of a cell is that of its centre, clockwise from straight up, in ticks from
+  0 up to and not including 7,200: `atan2(x, −y)`, turned into ticks. The eight directions
+  along the axes and the diagonals are taken as exact multiples of 900. No other cell's
+  centre can lie exactly on a whole tick, so ordinary double-precision arithmetic decides
+  the rest. The cell 0, 0 has the angle 0.
 
 **A region is a wedge.** It owns a span of angles round the middle of the sheet, and a
 sub-region owns part of its parent's span.
 
-- A cell lies in a span when its angle is at least `from` and less than `to`, and its
-  `x² + y²` is at least `inner`.
+- A cell lies in a span when its angle is at least `from` and less than `to`, and its `x²
+  + y²` is at least `inner`.
 - Spans that hold the same cell are those of a region and of regions inside it. The
   innermost has the cell.
 - The cells of a region's span that no sub-region has are for its own words.
 
-**A word takes the free cell of its region that is nearest the middle**: of the cells
-that are its region's and hold no tile, the one with the least `x² + y²`, and of several
-at that distance the one with the smallest angle.
+**A word takes the free cell of its region that is nearest the middle**: of the cells that
+its region has and that no row of `layout.tsv` holds, the one with the least `x² + y²`,
+and of several at that distance the one with the smallest angle.
 
-- Words are placed commonest first, by file 01's `word.zipf`, a word without one last,
-  and then by ID.
+- Words are placed commonest first, by file 01's `word.zipf`, a word without one last, and
+  then by ID.
 - In the grammar region and its categories the order is not by commonness. Patterns are
-  placed in the order of their `syllabus_number`, each followed by the grammar words
-  that stand with it, and a grammar word that no pattern uses comes last.
-- So the angle says what kind of thing a word means, and the distance says how common
-  it is. What the learner knows starts near the middle and spreads outward, and what
-  comes next lies at its edge.
+  placed in the order of their `syllabus_number`, each followed by the grammar words that
+  stand with it, and a grammar word that no pattern uses comes last. Grammar words that
+  come together are placed in the order of their IDs.
+- So the angle says what kind of thing a word means, and the distance says how common it
+  is. What the learner knows starts near the middle and spreads outward, and what comes
+  next lies at its edge.
 
-**The first placement** divides the full turn among the regions of the top level, and
-each region's span among its sub-regions. A span is divided in four steps.
+**The first placement** works in this order.
 
-1. **The parts.** They are the sub-regions in the order given below, and then, last, a
-   wedge for the region's own words. Each part's weight is its count of words and
-   patterns to be placed. The own wedge is kept even where the region has no own word,
-   because later words and later regions of that kind will need it (4.4). At the top
-   level the own wedge is `rest`.
+1. The candidates of 4.2 are found.
+2. The full turn, from 0 to 7,200, is divided among the candidates of the top level, and
+   then each region's span among the candidates under it, from the top down. Each division
+   is done by the five steps below, and a candidate for which there is no room is dropped
+   there.
+3. The regions that remain get their codes (2.1).
+4. The words left with no region go by their `near` links, or to `rest` (4.2).
+5. Every word and pattern is placed, by the rule above.
+
+**A span is divided in five steps.**
+
+1. **The parts.** They are the candidates directly under the region, and a wedge for the
+   region's own words. A part's weight is its count of words and patterns: for a
+   candidate, all that stand under it. The own wedge is kept even where the region has no
+   own word, because later words and later regions of that kind will need it (4.4). At the
+   top level the own wedge is the span of `rest`, and its words are those that no
+   candidate stands above. A region with no candidate under it is not divided: its whole
+   span is for its own words.
 2. **The least width.** A sub-region gets at least `span_min`, and the own wedge twice
-   that. Where the span is too narrow for all of them, the sub-region with the fewest
-   words, and of two such the greater code, is no region after all: its words become
-   the parent's own. This is repeated until the parts fit.
-3. **The shares.** Each part's share is the span's width times its weight over the sum
-   of the weights. While some part's share is under its least width, one such part is
-   given its least width exactly: the one with the smallest weight, and of two such the
-   later. The others then share what is left in the same proportion.
-4. **Whole ticks.** The boundary after each part is `from` plus the sum of the shares up
+   that. Where the span is too narrow for all of them, the candidate with the fewest
+   words, and of two such the later by anchor, is dropped: it is no region, nor is any
+   candidate under it, and its words are the parent's own. The grammar region is never the
+   one dropped. This is repeated until the parts fit or no candidate is left.
+3. **The order.** The sub-regions are put in the order given below, and the own wedge is
+   last.
+4. **The shares.** Each part's share is the span's width times its weight over the sum of
+   the weights. While some part's share is under its least width, one such part is given
+   its least width exactly: the one with the smallest weight, and of two such the later in
+   the order. The others then share what is left in the same proportion.
+5. **Whole ticks.** The boundary after each part is `from` plus the sum of the shares up
    to it, rounded down. The last boundary is `to`. Shares are kept as exact fractions
    until this step.
 
 Every span of the first placement has `inner` 0.
 
-**The order round the circle** puts like beside like. A region's vector is the mean of
-the vectors of the built concepts under its anchor, made unit length. It has none where
-no concept under it has a vector, or the mean has no length.
+**The order round the circle** puts like beside like. A region's vector is the mean of the
+vectors of the built concepts under its anchor, made unit length. It has none where no
+concept under it has a vector, or the mean has no length.
 
-- Among sibling sub-regions, the one with the most words comes first, and then, each
-  time, the one closest to the last one placed, by cosine, the smaller code breaking a
-  tie. Siblings without a vector follow, in the order of their codes.
-- At the top level the grammar region comes after the regions of meaning, and `rest`
-  is last, as an own wedge is.
-- The categories are in the order of the smallest `syllabus_number` among their
-  patterns.
+- Among sibling regions of meaning that have a vector, the one with the most words comes
+  first, and of two such the earlier by anchor. Then, each time, comes the one closest to
+  the last one placed, by cosine, the earlier by anchor breaking a tie. Siblings without a
+  vector follow, in the order of their anchors.
+- At the top level the grammar region comes after the regions of meaning, and `rest` is
+  last, as an own wedge is.
+- The categories are in the order of the smallest `syllabus_number` among their patterns.
 
-**What this costs.** Near the middle a narrow wedge holds no cell at all: a wedge of four
-degrees first holds one about five cells out. So the very commonest words of a small
-region stand a little way from the middle, and such a region is a thin line of tiles
-there, with its neighbours in meaning along it and not round it. A region with
-sub-regions keeps a wedge that may stay empty for a long time. Inside a region the order
-is by commonness alone: two words of very close meaning share a region, and need not be
-side by side.
+**What this costs.**
+
+- Near the middle a narrow wedge may hold no cell at all: a wedge of four degrees first
+  holds one about five cells out. So the very commonest words of a small region stand a
+  little way from the middle, and such a region is a thin line of tiles there, with its
+  neighbours in meaning along it and not round it.
+- A region with sub-regions keeps a wedge that may stay empty for a long time.
+- Inside a region the order is by commonness alone: two words of very close meaning share
+  a region, and need not be side by side.
+- Room for new regions is angle, which does not grow. The full turn holds ninety wedges of
+  the least width, and a region whose free arc (4.4) has fallen under twice `span_min`
+  takes no more. A group that comes too late for a region of its own stays among its
+  host's own words, and the report of `layout place` names it. `rest`, where every kind of
+  meaning that the first build lacked must find its room, may start with as little as
+  twice `span_min`.
 
 ### 4.4 A later build
 
 `layout place` runs again and adds only what is missing. It works in this order.
 
-1. **Each new word finds the deepest region that exists above it**, by the tree as the
-   new build has it. A new pattern finds its category, or the grammar region where the
-   category is no region. A word with no region above it is held at the top for now.
-2. **New regions are made** among the new words that share one such region, or the top.
-   An ancestor or a category under which at least `region_min` of them stand becomes a
-   region, by the rule of 4.2 applied to those words alone, and may have sub-regions of
-   its own.
-3. **Each new region takes a slice of the region it was made in**, which is `rest` for
-   one made at the top: on the sheet it lies inside `rest`, and it is recorded as a
-   sub-region of it.
-   - The slice comes from that region's **free arc**: the angles of its span that no
+1. **Each new word finds the deepest region that exists above it**, by the tree as the new
+   build has it. A new pattern finds its category, or the grammar region where the
+   category is no region, and a new grammar word goes with its pattern as in 4.2. A word
+   with no region above it is held at the top for now.
+2. **Candidates are found** among the new words and patterns that found one such region,
+   or the top. An ancestor or a category under which at least `region_min` of them stand
+   is a candidate, by the rule of 4.2 applied to them alone, and may have candidates under
+   it.
+3. **Each candidate with none above it asks for a slice of its host**, the region its
+   words found. For one at the top the host is `rest`: on the sheet the new region lies
+   inside `rest`, and it is recorded as a sub-region of it.
+   - The slice comes from the host's **free arc**: the angles of its span that no
      sub-region's span covers. For a region with no sub-region this is its whole span.
-   - New regions are taken in the order of their codes, and each takes its slice from
-     the start of the free arc as it then stands.
-   - The slice's width is the free arc's width times the new region's count of words,
-     over that count and the count of the host region's own words together, placed and
-     new. It is at least `span_min` and at most half the free arc, rounded down to a
-     whole tick.
-   - Its `inner` is one more than the greatest `x² + y²` of a tile already standing in
-     the slice, and 0 where none stands there. So the new region holds no tile placed
-     before, and every cell nearer the middle belongs to whom it did.
-   - Where the free arc is narrower than twice `span_min`, no region is made, and the
-     words are the host region's own.
-   - A new region with sub-regions divides its slice among them as 4.3 divides a span,
-     all with the slice's `inner`.
-4. **A word still held at the top** goes by its `near` links, or to `rest`, as in 4.2.
-5. **Every new word is placed** by the rule of 4.3. A new word of a region that already
-   has tiles lands at its outer edge, or in a cell left free further in.
+     Sub-regions lie first in a span and a slice is taken from the start of the free arc,
+     so the free arc is always one arc, which ends where the span ends.
+   - Candidates are taken in the order of their anchors (2.1), and each takes its slice
+     from the start of the free arc as it then stands.
+   - Where the free arc is narrower than twice `span_min`, the candidate is dropped, as in
+     4.3. Its words are the host's own, and count as such for the slices that follow.
+   - The slice's width is the free arc's width times the candidate's count, over that
+     count and the count of the host's own words together, rounded down to a whole tick.
+     Where that is under `span_min` it is `span_min`, and where it is over half the free
+     arc it is that half, rounded down.
+   - The candidate's count is of the new words and patterns under it. The host's own words
+     are those it has rows for, and the new ones that found it in step 1 and stand under
+     no candidate. For `rest`, the words held at the top count as its own here, though
+     step 5 may send some of them elsewhere.
+   - The slice's `inner` is the host's `inner`, or one more than the greatest `x² + y²` of
+     a row of `layout.tsv` whose cell lies within the slice's angles, where that is
+     greater. So the new region holds no cell that has been given, and every cell nearer
+     the middle belongs to whom it did.
+   - A candidate with candidates under it divides its slice among them by the five steps
+     of 4.3, all with the slice's `inner`.
+4. **The regions made get their codes** (2.1).
+5. **A word still held at the top** goes by its `near` links, or to `rest`, as in 4.2.
+6. **Every new word and pattern is placed** by the rule of 4.3. A new word of a region
+   that already has tiles lands at its outer edge, or in a cell left free further in.
 
 **Nothing is ever moved to make room.** A region that grows faster than its neighbours
-reaches further out than they do, and the sheet's outline stops being round. The words
-of an ancestor that was too small to be a region stay where they were when it becomes
-one later: the new region holds its new words only.
-
+reaches further out than they do, and the sheet's outline stops being round. The words of
+an ancestor that was too small to be a region stay where they were when it becomes one
+later: the new region holds its new words only.
 ### 4.5 The sounds sheet
 
 A table: one row for each opening consonant, with a row for none, and one column for each
@@ -857,26 +900,32 @@ because `build` stops without it.
 1. **Placement** (with step 1 of the build order).
    - `layout place` on tier 1 gives every built word and pattern one row, no two in one
      cell, and each in a cell that its own region has by the rule of 4.3.
-   - The spans of the top level cover the full turn with no gap and no overlap, and so
-     do a region's sub-regions and its free arc within its span. No sub-region's span is
-     narrower than `span_min`. `rest` and the grammar region have rows.
-   - After a first run, the tiles of each region fill exactly the first cells in the
-     order of 4.3: there is no free cell of the region nearer the middle than one of its
-     tiles. Outside the grammar region, no word is nearer the middle than a commoner
-     word of its region, except at equal distance.
-   - In a category, the patterns stand in the order of their `syllabus_number`.
+   - The spans of the top level cover the full turn with no gap and no overlap, and so do
+     a region's sub-regions and its free arc within its span. No sub-region's span is
+     narrower than `span_min`, and none has an `inner` less than its parent's. `rest` and
+     the grammar region have rows.
+   - After a first run, the tiles of each region fill exactly the first cells in the order
+     of 4.3: there is no free cell of the region nearer the middle than one of its tiles.
+     Outside the grammar region, no word is nearer the middle than a commoner word of its
+     region, except at equal distance.
+   - In a category, the patterns stand in the order of their `syllabus_number`, each with
+     its grammar words after it.
    - A made-up word with no kept ancestor and one `near` link takes the region of that
-     concept. One with neither goes to `rest`.
-   - Run again, it adds no row. Run into empty registries twice, it writes the same
-     files.
+     concept. One with neither goes to `rest`, and so does one with no meaning.
+   - With `span_min` made so wide that a region's candidates do not fit, the smallest is
+     dropped and its words are the parent's own, the report names it, and the codes in
+     `regions.tsv` have no gap. The grammar region is still there.
+   - Run again, it adds no row. Run into empty registries twice, it writes the same files.
    - With twenty made-up words added under regions that exist, every earlier row is
-     unchanged, and each new word stands in the free cell of its region nearest the
-     middle.
-   - With `region_min` made-up words under one new ancestor, a new region appears with
-     one new span that holds no tile placed before, and no earlier span row has changed.
-     A second such group under the same region gets a slice that does not overlap the
-     first. With the same done under no region at all, the new region is a sub-region of
-     `rest`.
+     unchanged, and the new words of each region stand in the cells of it that were free
+     and nearest the middle, the commonest nearest.
+   - With `region_min` made-up words under one new ancestor, in a region whose free arc is
+     at least four times `span_min`, a new region appears with one new span that holds no
+     cell given before, and no earlier span row has changed. A second such group under the
+     same region gets a slice that does not overlap the first. With the same done under no
+     region at all, the new region is a sub-region of `rest`.
+   - A new region made inside one that a later build made has an `inner` no less than its
+     host's.
    - Where the free arc is under twice `span_min`, no region is made and the report says
      so.
    - `build` stops and names a built word that has no row.
