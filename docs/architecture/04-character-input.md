@@ -15,7 +15,7 @@ Decisions taken for this module:
 | Choosing | With the trackpad, as on the writing pad: touch, the tile under the finger lights up, slide to adjust, lift to choose. No cursor. A mouse click is the fallback. |
 | Order | The arrangement first, then the slots in the order they are written. One level at a time: a part that is itself a character is placed whole. |
 | Arrangements | The same diagrams every time, in the same places. A nested character is done in two steps. |
-| Palette | Eight tiles: the right pieces and wrong ones chosen to test real confusions. Every tile is a piece already met. |
+| Palette | Up to eight tiles: the right pieces and wrong ones chosen to test real confusions. Every tile is a piece already met. |
 | Squeezed forms | The slot takes the form written there. 水 where 氵 belongs is wrong, recorded as "right part, wrong form", with its own correction. |
 | One-off pieces | A piece that appears in only one tier-1 character is not tracked and costs nothing. It comes with its character and serves as a tile for it. |
 | What pinyin is for | A tool: finding a word, answering exactly which sound was heard, and later typing phrases. Typing never counts toward handwriting or building. |
@@ -250,13 +250,13 @@ lists these characters, by diagram.
 
 ### 4.4 The palette
 
-Eight tiles, set on the ring of file 07's stage: the four corners and the four edges of
-the trackpad, with the character taking shape at the centre. Each tile is drawn from
+Up to eight tiles, set on the ring of file 07's stage: the four corners and the four edges
+of the trackpad, with the character taking shape at the centre. Each tile is drawn from
 strokes: a tracked part from its own reference strokes, a one-off piece from the strokes
 it has inside its character.
 
 The right pieces go in first. The remaining tiles are wrong ones, taken in this order of
-preference until there are eight:
+preference until there are eight or no met piece is left (section 6):
 
 1. Pieces the learner has mixed up with a right piece before (file 02's mix-up record).
 2. Lookalikes of a right piece (file 01).
@@ -741,8 +741,8 @@ elsewhere.
 | Case | What happens |
 |---|---|
 | A character's pieces are not all met | It is not asked by building. Handwriting is used. |
-| Fewer than eight met pieces exist to fill a palette | The palette is smaller, the guess chance is declared from its real size, and the item may need a second right answer to be proved. |
-| A character is written against its diagram's usual order | Where the first tile lands shows that the arrangement was right. The arrangement is left out of the declared guess chance, and a two-piece character of this kind needs a second right build (4.6). |
+| Fewer than eight met pieces exist to fill a palette | The palette is smaller, the guess chance is declared from its real size, and the item may need more than one right answer to be proved (4.6). |
+| A character is written against its diagram's usual order | Where the first tile lands shows that the arrangement was right. The arrangement is left out of the declared guess chance, and a two-piece character of this kind is not proved by one right build (4.6). |
 | The learner chooses a wrong arrangement | Its slots fill in the diagram's fixed order (4.3). The answer is wrong, and the pieces are compared as a multiset, so the result still says which pieces were known. |
 | Two tiles would look the same | The second is passed over when the palette is chosen (4.4). |
 | A wrong tile at the first try changes the mix-up record | The palette does not change: it was chosen once, when the question was first shown. |
@@ -790,9 +790,9 @@ this module, because file 07 uses it when it introduces a character. It only rea
    ring's places, clockwise from the top left.
    - 好 built on the right diagram as 女 and 女 has a `part` error in its second slot
      and scores two of three.
-   - `build_begin` is called once for a question. After a wrong tile at the first try
-     has added a mix-up, the second try shows the same eight tiles in the same places,
-     and its `palette` equals the first try's.
+   - `build_begin` is called once for a question. After a wrong tile at the first try has
+     added a mix-up, the second try shows the same tiles in the same places, and its
+     `palette` equals the first try's.
    - No palette holds two tiles with one glyph. In a test build where a one-off piece is
      given the glyph of a tracked part, that piece is not offered beside the part.
 3. **Choosing.** A touch lights a tile, sliding moves the light, lifting chooses. A second
