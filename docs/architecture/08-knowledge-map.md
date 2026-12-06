@@ -22,7 +22,7 @@ Decisions taken for this module:
 | Steering | A destination, set on any item or region with one key. Its route is ringed and numbered in the program's blue. There is no other way to steer from the map. |
 | One item | Its picture, its characters with their parts, its sound on a key, the met words that use it, and a mark of four segments for ear, eye, hand and voice. No words. |
 | Starting over | From one item's detail view only, on a held key. The same view takes it back until the item is next answered. |
-| Where a word stands | In a wedge for its kind of meaning, the commonest words at the middle of the sheet and rarer ones further out. A place, once given, is never changed. This one is the author's choice, made to meet the rule that nothing moves (4.3). |
+| Where a word stands | In a wedge for its kind of meaning, the commonest words nearest the middle of the sheet and rarer ones further out. A place, once given, is never changed. This one is the author's choice, made to meet the rule that nothing moves (4.3). |
 
 ## 1. Purpose and boundaries
 
@@ -42,10 +42,10 @@ This module owns:
 
 It does not own:
 
-- Any value it draws. Confidence, the frontier, roll-ups, routes and what starting over
-  undoes are file 02's.
+- Any value it draws. Confidence, the frontier, routes and what starting over undoes are
+  file 02's.
 - The question asked when an item is tried, and everything about asking it (file 07).
-- The colours, faces, symbols, motion and the night theme (file 07 section 4.20).
+- The colours, faces, motion and the night theme (file 07 section 4.20).
 - The candidate bar and when a spelling may be shown (file 04).
 - The regions and English names of technical fields (file 09).
 
@@ -53,17 +53,23 @@ It does not own:
 
 ### 2.1 The placement registries
 
-Three files, kept in git beside file 01's registries and under the same rule: a row is
-never deleted and never changed. `layout place` (3.1) adds rows, and `build` only reads
-them.
+Three files, kept in git beside file 01's registries. `layout place` (3.1) adds rows to
+them, and `build` only reads them. Every value in them is a whole number or a code.
 
 | File | Columns | Holds |
 |---|---|---|
-| `registry/regions.tsv` | `region`, `parent`, `anchor` | One row for each region. `region` is a code, `r` and four digits. `parent` is a region's code, or empty for a region of the top level. `anchor` says what the region stands for: a concept code, `category:` and a value of file 01's `pattern.category`, `grammar` for the region that holds the categories, or `rest`. |
-| `registry/spans.tsv` | `region`, `from`, `to`, `inner` | Which cells are a region's (4.3). `from` and `to` are angles in ticks, 7,200 to a full turn, counted clockwise from straight up. `inner` is a distance from the middle, in cells. |
-| `registry/layout.tsv` | `node`, `x`, `y`, `region` | The cell of each word and pattern on the meanings sheet. `x` and `y` are whole numbers, with the middle of the sheet at 0, 0, `x` growing to the right and `y` downward. |
+| `registry/regions.tsv` | `region`, `parent`, `anchor` | One row for each region (4.2). `region` is a code, `r` and four digits. `parent` is a region's code, or empty for a region of the top level. `anchor` says what the region stands for: a concept code, `category:` and a value of file 01's `pattern.category`, `grammar` for the region that holds the categories, or `rest`. File 09 adds a kind of anchor for a technical field. |
+| `registry/spans.tsv` | `region`, `from`, `to`, `inner` | One row for each region: which cells are its (4.3). `from` and `to` are angles in ticks, 7,200 to a full turn, counted clockwise from straight up, with `from` less than `to`. `inner` is the square of a distance from the middle, in cells. |
+| `registry/layout.tsv` | `node`, `x`, `y`, `region` | The cell of each word and pattern on the meanings sheet. The middle of the sheet is the cell 0, 0, with `x` growing to the right and `y` downward. `region` is the region the word was placed in. |
 
-A word that leaves the build keeps its row, and its cell is not given to another.
+- **A row is never deleted and never changed** once a build made from the registries has
+  been installed for use. Until then the three files may be emptied and placed afresh,
+  which is how the settings of placement are tuned (section 7).
+- A word that leaves the build keeps its row, and its cell is not given to another.
+- A region whose anchor names a concept that a later build no longer has keeps its rows
+  and its tiles. It is then a region with no concept (2.2).
+- New regions get the next unused codes, in the order of their anchors: concept codes in
+  their own order, then `grammar`, then the categories by name, then `rest`.
 
 ### 2.2 Tables in `content.db`
 
@@ -71,22 +77,21 @@ The `layout` hook of file 01's `build` writes them (3.1).
 
 | Table | Columns | Holds |
 |---|---|---|
-| `layout` | `node_id`, `x`, `y`, `region` | For a built word or pattern, its row of `registry/layout.tsv`. For a sound, its column and row on the sounds sheet (4.5), with `region` null. |
-| `region` | `region_id`, `parent`, `concept`, `category`, `marks`, `x`, `y` | A region with at least one built word. `concept` is the node its anchor names, or null. `category` is the pattern category, or null. `marks` is a list of up to `mark_count` word IDs, whose pictures mark the region (4.2). `x` and `y` are where the mark stands: the mean of the region's built cells. |
+| `layout` | `node_id`, `x`, `y`, `region` | For a built word or pattern, its row of `registry/layout.tsv`. For a sound, its column and row on the sounds sheet (4.5), counted from 0 at the top left, with `region` null. |
+| `region` | `region_id`, `parent`, `concept`, `category`, `marks`, `x`, `y` | A region with at least one built word or pattern, sub-regions' included. `concept` is the node its anchor names, or null where the anchor names none or the build no longer has it. `category` is the pattern category, or null. `marks` is a JSON list of up to `mark_count` word IDs, whose pictures mark the region (4.2). `x` and `y` are the cell where the mark stands. |
 | `region_span` | `region_id`, `from`, `to`, `inner` | The rows of `registry/spans.tsv` for those regions. |
 
 ### 2.3 In the learner's profile
 
-The map keeps nothing of its own in `user.db`. Three things reach the profile through
+The map keeps nothing of its own in `user.db`. Two things reach the profile through
 file 02:
 
 - a `looked` event for each look (4.9), through `learner_mark_looked`;
-- the preference `map.pointer`, `off` (the default) or `on` (4.8);
-- the preference `map.tool_mentioned`, `off` until the pinyin tool has been mentioned on
-  the map and `on` from then (4.14).
+- the preference `map.pointer`, `off` (the default) or `on` (4.8).
 
-Where the sheet was left, how far in, and which view was showing are held in memory while
-the program runs, and are not kept after it.
+It also sets file 04's preference `pinyin.mentioned` (4.14). Where the sheet was left, how
+far in, which view was showing and what was selected are held in memory while the program
+runs, and are not kept after it.
 
 ### 2.4 Settings
 
@@ -99,8 +104,8 @@ Section 4.16 lists them with their starting values. Those of the pipeline are in
 
 | Command | Does |
 |---|---|
-| `layout place` | Gives a cell to every built word and pattern that has none, and a region and a span to every group that needs one (4.2 to 4.4). It is run after `registry sync` and before `build`. It runs the stages of `build` as far as `curate` (file 01 section 4.1) and reads what they leave: the built words and patterns, each word's first meaning, which words are grammar words, the kept ancestors with their `kind_of` links, and the concept vectors of file 01 section 4.5. It adds rows to the three registries and changes none. Run a second time, it adds nothing. |
-| The `layout` hook | Runs inside `build`. Copies the registry rows of built nodes into `layout`, `region` and `region_span`, works out each region's `marks` and mark position, and writes the sounds' rows (4.5). It places nothing. Where a built word or pattern has no row, `build` stops and names it, as it does for a missing code. |
+| `layout place` | Gives a cell to every built word and pattern that has none, and a region with its span to every group of words that 4.2 or 4.4 makes one. It is run after `registry sync` and before `build`. It runs the stages of `build` as far as `curate` (file 01 section 4.1) and reads what they leave: the built words and patterns, each word's first meaning, which words are grammar words, the kept ancestors with their `kind_of` links, the `near` links, and the concept vectors of file 01 section 4.5. It reads `config.toml` for its settings. It adds rows to the three registries and changes none. Run a second time, it adds nothing. It prints a report: each region with its count of words, each group it declined to make a region and why, and the words that went to `rest`. |
+| The `layout` hook | Runs inside `build`. Copies the registry rows of built nodes into `layout`, `region` and `region_span`, works out each region's `marks` and the cell of its mark, and writes the sounds' rows from the two lists in `config.toml` (4.5). It places nothing. Where a built word or pattern has no row, or a built sound's opening consonant or rest of syllable is in neither list, `build` stops and names it, as it does for a missing code. |
 
 ### 3.2 Map commands (UI to Rust)
 
@@ -115,52 +120,61 @@ has no crate of its own: it works nothing out that needs testing without a windo
 | `map_item(node)` | One item for its card and its detail view: what it is made of, how the learner stands on it, and what may be shown of it now (4.10). |
 | `map_looked(node)` | Reports a look (4.9). Calls `learner_mark_looked` with that node. |
 | `map_spelled()` | The sounds whose spelling may be written on the sounds sheet now (4.5). |
-| `map_try(node, view, rect)` | Tries the item (4.11): gives the trackpad back, chooses the skill, and calls file 07's `lesson_start` with `{ node, skill }` and `rect`. |
-| `graph_get_neighbourhood(node)` | File 01's command, whose shape this file fixes. `map_item` is its only caller. |
+| `map_try(node, view, rect)` | Tries the item (4.11): gives the trackpad back, chooses the skill, and calls file 07's `lesson_start` with `{ node, skill }` and `rect`. Where nothing starts, it takes the trackpad again as `map_enter` does. |
+| `graph_get_neighbourhood(node)` | File 01's command, whose shape this file fixes. The web view does not call it: `map_item` does. |
 
 The web view also calls these commands of other files directly: `learner_confidence_map`,
-`learner_propose`, `learner_frontier`, `learner_rollup`, `learner_destinations`,
-`learner_set_destination`, `learner_clear_destination`, `learner_route`,
-`learner_restart`, `learner_cancel_restart`, `learner_preference_get` and
-`learner_preference_set` (file 02); `spell_candidates` (file 04); `pad_stream` and
-`ink_reference` (file 03); `graph_get_strokes` (file 01), for a part drawn from its
-strokes; and, to come back from an attempt, the lesson commands of file 07.
+`learner_propose`, `learner_frontier`, `learner_destinations`, `learner_set_destination`,
+`learner_clear_destination`, `learner_route`, `learner_restart`, `learner_cancel_restart`,
+`learner_flag`, `learner_preference_get` and `learner_preference_set` (file 02);
+`spell_candidates` (file 04); `pad_stream` and `ink_reference` (file 03);
+`graph_get_strokes` and `graph_get_assets` (file 01), for a character or part drawn from
+its strokes and for a picture; and, to come back from an attempt, the lesson commands of
+file 07.
 
 **Shapes.** A field that does not apply is null, and a list with nothing in it is empty.
+`map_leave` and `map_looked` return nothing.
 
-- `rect` is as file 03's `pad_enter` takes it. `map_enter` returns `{ pointer, device }`:
-  `pointer` is true where the cursor is in use, and `device` is what `pad_enter`
-  returned, or null.
+- `rect` is as file 03's `pad_enter` takes it. `map_enter` returns `{ pointer, device }`.
+  `device` is what `pad_enter` returned, or null where it was not called. `pointer` is
+  true where the map works with the cursor: `map.pointer` is on, or `pad_enter` answered
+  with the kind `mouse`, which means no trackpad can be read. In that second case
+  `map_enter` gives the pad back at once.
 - `sheet` is `meanings` or `sounds`. For `meanings`, `map_sheet` returns
   `{ content_version, tiles, regions, spans }`.
   - A tile is `{ node, kind, x, y, region, written, technical }`. `kind` is `word` or
     `pattern`. `written` is the text the tile draws: a word's `written`, or for a pattern
-    the written forms of the words it uses, in order, as a list.
+    the list of the written forms of the words it uses (4.6). `technical` is the word's,
+    and false for a pattern.
   - A region is `{ region, parent, concept, category, marks, x, y }`, as the table has
     it, with each mark as `{ word, asset }`: the word and the asset ID of the picture of
     its first meaning.
   - A span is `{ region, from, to, inner }`.
-- For `sounds` it returns `{ content_version, cells, rows, columns }`. A cell is
-  `{ node, x, y, tone }`. `rows` and `columns` are the values of file 01's
-  `sound.initial` and `sound.final` in the order of the sheet (4.5). They cross as keys,
-  as a node's ID does (file 01 section 3.3), and are drawn only as 4.5 allows.
-- `map_spelled` returns a list of sound IDs: with the pinyin tool on, the sounds of every
-  word that file 02's `learner_spelled` lists. With the tool off the list is empty.
+- For `sounds` it returns `{ content_version, cells, columns, rows }`. A cell is
+  `{ node, x, y, tone }`, with `x` and `y` as `layout` has them and `tone` from 1 to 5 as
+  file 01's `sound.tone` has it. `columns` and `rows` are how many of each the sheet has.
 - `map_item` returns `{ item, confidence, char, sound, spelling }`.
   - `item` is what `graph_get_neighbourhood` returns, with `statement` set to null until
     every word the pattern uses is met.
   - `confidence` is what `learner_confidence` returns for the node. `char` is the same
     for the character of a one-character word, whose tile stands for both nodes (4.1),
     and null for every other node.
-  - `sound` is `{ clip, frames }`, as file 05's `audio_model` returns them for the
-    context `map:` followed by the node's ID. It is null for a node that is not said, and
-    where nothing can be played.
+  - `sound` is `{ clip, frames }`, as file 05's `audio_model` returns them with the node
+    as `owner` and, as `context_id`, `map:` followed by the node's ID. It is null for a
+    node that is not said, and where nothing can be played. Of several frames the map
+    plays the first, as file 05 lays down for any place but an introduction.
   - `spelling` is a list of written syllables. It is null unless the pinyin tool is on
     and the spelling has been shown. For a word that is `confidence.spelled`, and the
     list is what file 04's `spell_show` returns, called with the `availability` that
     file 07 builds (file 04 section 3.2). For a sound it is that `map_spelled` lists it,
-    and the list is its one syllable, from file 01's `pinyin` of a word said with it.
-    The map never shows a spelling for the first time, so it records no `spelled` event.
+    and the list is the one syllable given there. The map never shows a spelling for the
+    first time, so it records no `spelled` event.
+- `map_spelled` returns a list of `{ sound, syllable }`. With the pinyin tool off it is
+  empty. With it on, a sound is listed when a word that file 02's `learner_spelled`
+  lists is written with it: said with it, at a place where no tone change applies (file
+  01's `sounds` says where one does). `syllable` is that syllable of the word's `pinyin`.
+  A sound that is only ever the changed tone of a spelled word is not listed, which is
+  file 04's rule for when a sound has a spelling (its section 4.11).
 - `graph_get_neighbourhood` returns eleven fields: `node`, `kind`, `tier` and `ready`
   as file 01's `node` gives them, and `written`, `english`, `concepts`, `chars`,
   `sounds`, `used_in` and `statement`.
@@ -176,7 +190,7 @@ strokes; and, to come back from an attempt, the lesson commands of file 07.
   - `used_in` is a list of word IDs. For a word: the other words written with one of its
     characters. For a character or part: the words written with it or with a character
     that contains it. For a sound: the words said with it. For a pattern: the words it
-    uses.
+    uses, in the order of 4.6.
   - `statement` is a pattern's `form`.
 - `view`, of `map_try`, is `reading`, `writing`, `oral` or `combined`. `map_try` returns
   what `lesson_start` returns: `{ step }`, or `{ offer, reason }` where nothing was
@@ -184,13 +198,16 @@ strokes; and, to come back from an attempt, the lesson commands of file 07.
 
 ### 3.3 What this module calls
 
-- The `graph` crate (file 01): `node`, `tier_nodes`, `spelling`, `words_using`, `wholes`,
-  `slots`, `sounds`, `words_said_with`, `pinyin`, `meanings`, `hint`, `assets`, and
-  `prerequisites`, from which the words a pattern uses are read.
+- The `graph` crate (file 01): `content_version`, `node`, `spelling`, `words_using`,
+  `wholes`, `slots`, `sounds`, `words_said_with`, `pinyin`, `meanings`, `hint`, `assets`,
+  and `prerequisites`, among which the words are the words a pattern uses. Two calls are
+  added to the crate for this module: `layout(sheet)`, the rows of `layout` for the
+  meanings sheet or for the sounds sheet, and `regions()`, the rows of `region` and
+  `region_span`.
 - File 02, besides the commands the web view calls: `learner_confidence`,
   `learner_mark_looked` and `learner_spelled`.
-- File 04: `spell_show`.
 - File 03: `pad_enter`, `pad_leave`, and the events of `pad_stream`.
+- File 04: `spell_show`.
 - File 05: `audio_model`.
 - File 07: `lesson_start`.
 
@@ -198,14 +215,18 @@ strokes; and, to come back from an attempt, the lesson commands of file 07.
 
 ```
 M on the opening screen
-   map_enter → map_sheet (once) → learner_confidence_map, learner_frontier,
-                                  learner_destinations
+   map_enter → map_sheet (once) → learner_confidence_map, learner_propose,
+                                  learner_frontier, learner_destinations, learner_route
    a rest on a tile     → map_item → the card → map_looked, for an unmet item
    "go on" on an item   → map_try → file 07's run → { offer, ended } → map_enter
-                          → learner_confidence_map → the tile's colour moves
+                          → the same five calls again → the tile's colour moves
 M or Escape
    map_leave → the opening screen
 ```
+
+`learner_confidence_map` is asked for the tiles' nodes and the sounds when a sheet opens,
+and for the characters and parts of the words in view when the sheet comes near enough
+to draw them (4.7).
 
 ## 4. Internal design
 
@@ -223,34 +244,42 @@ word.
 
 **A character and its one-character word are one tile.** 好 the word and 好 the character
 would be the same drawing twice. The tile is the word's. File 02 already gives such a word
-the writing value of its character, so the one tile has a value in every view.
+the writing value of its character, so the one tile has a value in every view. Where a
+character has two one-character words, as 长 has, each has its tile and both show the
+character's writing.
 
 ### 4.2 Regions
 
 A region is a set of words whose meanings are of one kind. Regions come from file 01's
 hierarchy of meanings and are nested, as that is.
 
-- **The tree.** Each built concept is hung under one kept ancestor (file 01 section 4.5).
-  Where it has several, on different lines of descent, it takes the one with the fewest
-  built concepts beneath it, and then the smaller ID. A word goes where its first meaning
-  goes.
-- **A region has at least `region_min` words.** An ancestor with fewer is no region, and
-  its words belong to the region above it as that region's own. The top of the tree is no
-  region either: its children are the regions of the top level.
-- **Grammar has a region of its own.** Its children are the pattern categories. A grammar
-  word (file 01) has no picture and no kind, so it stands in the category of the first
-  pattern that uses it. Within a category the patterns are placed in the order of the
-  syllabus, each followed by the grammar words that stand with it, and not by commonness
-  (4.3).
-- **`rest`** is a region of the top level for a word with no region above it: its meaning
-  has no kept ancestor, or none that holds `region_min` words. Such a word first goes to
-  the region that holds most of the words its meaning is `near` to, and to `rest` only
-  where it is near to none.
+- **The tree.** Each concept, a kept ancestor included, is hung under one kept ancestor
+  (file 01 section 4.5). Where its `kind_of` links name several, it takes the one with
+  the fewest built concepts beneath it, and then the smaller ID. A word goes where its
+  first meaning goes.
+- **An ancestor becomes a region** in the run of `layout place` in which at least
+  `region_min` words that have no place yet stand under it. On the first run that is
+  every ancestor with that many words. On a later run it counts the new words alone,
+  since the old ones are not moved (4.4). The top of the tree is no region.
+- **A word's region** is the deepest region above its first meaning. Where that region
+  has sub-regions and the word is in none of them, it is one of the region's **own**
+  words.
+- **Grammar has a region of its own**, whatever its size. Its sub-regions are the
+  pattern categories, each a region by the same count, of its patterns and grammar words
+  together. A grammar word (file 01) has no picture and no kind, so it stands in the
+  category of the pattern with the smallest `syllabus_number` that uses it. One that no
+  pattern uses is the grammar region's own.
+- **`rest`** is a region of the top level that is always there. It holds the words with
+  no region above them: the meaning has no kept ancestor, or none that became a region.
+  Before such a word goes to `rest`, its first meaning's `near` links are tried, the
+  greatest weight first and then the smaller ID. The word takes the region of the first
+  of those concepts that has one. It is `rest`'s own where none has.
 - **Marks.** A region is marked by pictures: those of its `mark_count` commonest built
-  words that have one, sub-regions included. It has no name, since the hierarchy's labels
-  are English. `build` chooses the marks afresh each time, so a mark may change as a
-  region fills. The grammar region and its categories have no mark but the pattern sign
-  (4.6).
+  words that have one, sub-regions' included. It has no name, since the hierarchy's
+  labels are English. `build` chooses the marks afresh each time, so a mark may change
+  as a region fills. The mark stands on the region's built cell that is nearest the mean
+  of its built cells. The grammar region and its categories have no mark but the pattern
+  sign (4.6).
 
 ### 4.3 Where a word stands
 
@@ -260,96 +289,182 @@ twenty times the first one without knowing where it will grow. Room set aside in
 would be wrong almost everywhere, and would leave the first sheet nearly empty. The sheet
 therefore grows outward, where there is always room.
 
-- **A region is a wedge.** It owns a span of angles round the middle of the sheet, and a
-  sub-region owns part of its parent's span. A cell belongs to a span when the angle of
-  its centre lies from `from` up to, and not including, `to`, and its distance from the
-  middle is at least `inner`. Spans that hold the same cell are those of a region and of
-  regions inside it, and the innermost has the cell. What is left of a region's span is
-  for its own words. The cell at the middle counts as lying straight up.
-- **A word takes the free cell of its region that is nearest the middle.** Words are
-  placed commonest first, by file 01's `word.zipf`, a word without one last, and then by
-  ID. Between cells at one distance, the one nearer the middle angle of the span is taken,
-  then the smaller `x`, then the smaller `y`. Distance is measured between centres.
-- So the angle says what kind of thing a word means, and the distance says how common
-  it is. The commonest words of every kind meet at the middle. What the learner knows
-  starts there and spreads outward, and what comes next lies at its edge.
+**The measures.** All are worked out from a cell's `x` and `y`.
 
-**The first placement.** The full turn is shared among the regions of the top level, and
-each region's span among its sub-regions and its own words, in proportion to the number of
-words each holds. No span is narrower than `span_min`, the others giving up the difference
-in proportion. Every span of the first placement has `inner` 0.
+- **Distance** from the middle is compared as `x² + y²`, a whole number.
+- **The angle** of a cell is that of its centre, clockwise from straight up, in ticks
+  from 0 up to and not including 7,200: `atan2(x, −y)`, turned into ticks. The eight
+  directions along the axes and the diagonals are taken as exact multiples of 900. No
+  other cell's centre can lie exactly on a whole tick, so ordinary double-precision
+  arithmetic decides the rest. The cell 0, 0 has the angle 0.
+
+**A region is a wedge.** It owns a span of angles round the middle of the sheet, and a
+sub-region owns part of its parent's span.
+
+- A cell lies in a span when its angle is at least `from` and less than `to`, and its
+  `x² + y²` is at least `inner`.
+- Spans that hold the same cell are those of a region and of regions inside it. The
+  innermost has the cell.
+- The cells of a region's span that no sub-region has are for its own words.
+
+**A word takes the free cell of its region that is nearest the middle**: of the cells
+that are its region's and hold no tile, the one with the least `x² + y²`, and of several
+at that distance the one with the smallest angle.
+
+- Words are placed commonest first, by file 01's `word.zipf`, a word without one last,
+  and then by ID.
+- In the grammar region and its categories the order is not by commonness. Patterns are
+  placed in the order of their `syllabus_number`, each followed by the grammar words
+  that stand with it, and a grammar word that no pattern uses comes last.
+- So the angle says what kind of thing a word means, and the distance says how common
+  it is. What the learner knows starts near the middle and spreads outward, and what
+  comes next lies at its edge.
+
+**The first placement** divides the full turn among the regions of the top level, and
+each region's span among its sub-regions. A span is divided in four steps.
+
+1. **The parts.** They are the sub-regions in the order given below, and then, last, a
+   wedge for the region's own words. Each part's weight is its count of words and
+   patterns to be placed. The own wedge is kept even where the region has no own word,
+   because later words and later regions of that kind will need it (4.4). At the top
+   level the own wedge is `rest`.
+2. **The least width.** A sub-region gets at least `span_min`, and the own wedge twice
+   that. Where the span is too narrow for all of them, the sub-region with the fewest
+   words, and of two such the greater code, is no region after all: its words become
+   the parent's own. This is repeated until the parts fit.
+3. **The shares.** Each part's share is the span's width times its weight over the sum
+   of the weights. While some part's share is under its least width, one such part is
+   given its least width exactly: the one with the smallest weight, and of two such the
+   later. The others then share what is left in the same proportion.
+4. **Whole ticks.** The boundary after each part is `from` plus the sum of the shares up
+   to it, rounded down. The last boundary is `to`. Shares are kept as exact fractions
+   until this step.
+
+Every span of the first placement has `inner` 0.
 
 **The order round the circle** puts like beside like. A region's vector is the mean of
-its concepts' vectors, made unit length. Among siblings, the one with the most words
-comes first, and then, each time, the one closest to the last one placed, by cosine, the
-smaller code breaking a tie. A region's own words take the end of its span.
+the vectors of the built concepts under its anchor, made unit length. It has none where
+no concept under it has a vector, or the mean has no length.
 
-**What this costs.** Near the middle a narrow wedge is a cell or two wide, so a small
-region is a thin line of tiles there, and its neighbours in meaning lie along it rather
-than round it. Inside a region the order is by commonness alone: two words of very close
-meaning share a region, and need not be side by side.
+- Among sibling sub-regions, the one with the most words comes first, and then, each
+  time, the one closest to the last one placed, by cosine, the smaller code breaking a
+  tie. Siblings without a vector follow, in the order of their codes.
+- At the top level the grammar region comes after the regions of meaning, and `rest`
+  is last, as an own wedge is.
+- The categories are in the order of the smallest `syllabus_number` among their
+  patterns.
+
+**What this costs.** Near the middle a narrow wedge holds no cell at all: a wedge of four
+degrees first holds one about five cells out. So the very commonest words of a small
+region stand a little way from the middle, and such a region is a thin line of tiles
+there, with its neighbours in meaning along it and not round it. A region with
+sub-regions keeps a wedge that may stay empty for a long time. Inside a region the order
+is by commonness alone: two words of very close meaning share a region, and need not be
+side by side.
 
 ### 4.4 A later build
 
-`layout place` runs again and adds only what is missing.
+`layout place` runs again and adds only what is missing. It works in this order.
 
-- **A new word of a region that exists** takes the free cell of that region nearest the
-  middle, by the rule of 4.3. It lands at the region's outer edge, or in a cell left
-  free further in.
-- **A new region** is made when at least `region_min` of the new words share a kept
-  ancestor that is no region yet. It takes the first part of the span of its parent's own
-  words, from the first distance at which that span holds no tile: a new row with that
-  `inner`. For a new region of the top level, that span is the one of `rest`. The share is
-  the new region's count of words against the count of the parent's own words placed in
-  the same run. The old row stays, so every cell nearer the middle belongs to whom it did.
-- **Nothing is ever moved to make room.** A region that grows faster than its
-  neighbours reaches further out than they do, and the sheet's outline stops being
-  round.
+1. **Each new word finds the deepest region that exists above it**, by the tree as the
+   new build has it. A new pattern finds its category, or the grammar region where the
+   category is no region. A word with no region above it is held at the top for now.
+2. **New regions are made** among the new words that share one such region, or the top.
+   An ancestor or a category under which at least `region_min` of them stand becomes a
+   region, by the rule of 4.2 applied to those words alone, and may have sub-regions of
+   its own.
+3. **Each new region takes a slice of the region it was made in**, which is `rest` for
+   one made at the top: on the sheet it lies inside `rest`, and it is recorded as a
+   sub-region of it.
+   - The slice comes from that region's **free arc**: the angles of its span that no
+     sub-region's span covers. For a region with no sub-region this is its whole span.
+   - New regions are taken in the order of their codes, and each takes its slice from
+     the start of the free arc as it then stands.
+   - The slice's width is the free arc's width times the new region's count of words,
+     over that count and the count of the host region's own words together, placed and
+     new. It is at least `span_min` and at most half the free arc, rounded down to a
+     whole tick.
+   - Its `inner` is one more than the greatest `x² + y²` of a tile already standing in
+     the slice, and 0 where none stands there. So the new region holds no tile placed
+     before, and every cell nearer the middle belongs to whom it did.
+   - Where the free arc is narrower than twice `span_min`, no region is made, and the
+     words are the host region's own.
+   - A new region with sub-regions divides its slice among them as 4.3 divides a span,
+     all with the slice's `inner`.
+4. **A word still held at the top** goes by its `near` links, or to `rest`, as in 4.2.
+5. **Every new word is placed** by the rule of 4.3. A new word of a region that already
+   has tiles lands at its outer edge, or in a cell left free further in.
+
+**Nothing is ever moved to make room.** A region that grows faster than its neighbours
+reaches further out than they do, and the sheet's outline stops being round. The words
+of an ancestor that was too small to be a region stay where they were when it becomes
+one later: the new region holds its new words only.
 
 ### 4.5 The sounds sheet
 
 A table: one row for each opening consonant, with a row for none, and one column for each
-rest of syllable. The order of both is fixed in `pipeline/layout/sounds.toml`: consonants
-by where in the mouth they are made, and the rests by their main vowel. It is the order
-of the usual table of Mandarin syllables, so the sheet matches any printed one.
+rest of syllable. The order of both is fixed by two lists in `config.toml`,
+`layout.sound_rows` and `layout.sound_columns`, which hold the values of file 01's
+`sound.initial`, the empty value first, and of `sound.final`. Consonants are listed by
+where in the mouth they are made, and the rests by their main vowel. It is the order of
+the usual table of Mandarin syllables, so the sheet matches any printed one.
 
-- A place in the table is divided in five: the four tones at its corners, in the order
-  first, second, fourth and third clockwise from the top left, and the neutral tone at
-  its centre. A built sound fills its fifth, and the rest is paper.
-- A sound's cell shows its pitch shape (file 07 section 4.15) on its oral colour, or pale
-  where the sound is unmet. Resting on a cell plays the sound, after `look_ms`, and that
-  is a look at an unmet sound (4.9).
-- A row or a column has no heading. With the pinyin tool on, a heading is written above
-  each column and beside each row that holds a sound `map_spelled` lists: the row's or
-  the column's letters, as pinyin writes them.
+- **A place in the table is divided in five.** The four tones fill its quarters, in the
+  order first, second, fourth and third clockwise from the top left, and the neutral
+  tone is a smaller square laid over the point where they meet. A built sound fills its
+  fifth, and the rest is paper.
+- **A sound's cell** shows its pitch shape (file 07 section 4.15) on its oral colour, or
+  pale where the sound is unmet. A quarter smaller than `lod_char_px` on the screen is a
+  plain square.
+- **The sheet has one view.** A sound has an oral value and no other, so the view keys
+  do nothing here.
+- **A rest on a cell plays the sound**, after `look_ms`, met or not. For an unmet sound
+  that is a look (4.9).
+- **A row or a column has no heading.** The sheet is read by ear.
+- **A spelling** is written under a cell's pitch shape, in the Latin face, for each
+  sound that `map_spelled` lists, once a quarter is `lod_chars_px` on the screen.
+- Sliding, pinching, selecting, "show more", "go on" and the destination key work as on
+  the meanings sheet. Search does not.
 
 ### 4.6 What a tile shows
 
 The colours and faces are file 07's. The map adds no colour, so the night theme that
 file 07 leaves for later (its section 4.20) will be the map's as well.
 
-| State | Ground | Characters | Outline |
+| State | Ground | Characters | The tile's own outline |
 |---|---|---|---|
 | Met, with a value in the view | The scale's colour for that value | Ink | Ink at a quarter strength, as every confidence square has |
 | Met, and the value rests on inference alone (`inferred`) | Paper | Ink | The scale's colour, three times as thick |
 | Met, and the view has no value for it | Paper | Ink | Guide |
 | Unmet | Paper | Ink at `unmet_ink` of full strength | None |
 | Unmet, and on the frontier | Paper | Ink at `unmet_ink` | Ink, thin |
-| On the route to a destination | As above | As above | A ring of Azurite, with its number |
-| Under the finger, or selected | As above | As above | Azurite |
+
+Two more lines are drawn outside a tile's own outline, so that neither hides it:
+
+| Line | Drawn |
+|---|---|
+| On a route that is shown (4.12) | A thin ring of Azurite, with the tile's number on the route at its corner |
+| Under the finger, or selected | A thick line of Azurite. Where the tile is on a shown route too, its number stays. |
 
 - **Filled means answered, hollow means inferred.** A part that no question can reach is
-  only ever hollow (file 02 section 4.8).
+  only ever hollow. A part that tracks no skill at all has no value, and stands on paper
+  with a Guide outline (file 02 section 4.8).
+- **The view has no value** for a node that tracks no skill of that kind: a pattern in
+  the writing view, for one.
 - **A tile's characters** are set in the Chinese face, since thousands are on screen. A
-  word of two to four characters is drawn in one line across the tile, and a longer one
-  in two.
-- **A pattern's tile** shows the words the pattern uses between two corner marks. The
-  corner marks are the sign of a pattern.
+  word of up to four characters is drawn in one line across the tile. A longer one is
+  drawn in two lines, the first holding the larger half.
+- **A pattern's tile** shows the words the pattern uses between two corner marks, in the
+  order in which each first occurs in the pattern's `form`, a word that does not occur
+  there coming last. The corner marks are the sign of a pattern, and a pattern that
+  uses no word shows them alone. A pattern's tile is drawn the same at every distance
+  from `lod_char_px`.
 - **An unmet word is pale and never grey text to be read.** File 07's rule that text is
   not set in Guide stands: `unmet_ink` is Ink made lighter, and such a tile is a place
   on a map before it is a word.
-- **A word that is not ready** (file 01) is drawn as any unmet word. Its card shows
-  file 07's later mark, and it cannot be tried or made a destination.
+- **A word that is not ready** (file 01) is drawn as its state has it, which is nearly
+  always unmet. Its card shows file 07's later mark, and it cannot be tried or made a
+  destination.
 - **The frontier** is what `learner_frontier` returns for `frontier_cost`: the words the
   program would teach next. Where no loop is on offer, nothing is outlined.
 - **After an attempt** the tile's ground moves from the colour it had to the colour it
@@ -366,18 +481,20 @@ What is drawn depends on how large a cell is on the screen.
 
 | A cell's side | What is drawn |
 |---|---|
-| Under `lod_char_px` | Each tile as a plain square in its ground and outline. The marks of the regions. A thin line of Guide along the cell edges between two regions of the top level. |
+| Under `lod_char_px` | Each tile as a plain square in its ground and outline. The marks of the regions. A thin line of Guide along the cell edges between two tiles whose regions of the top level differ. |
 | From `lod_char_px` | Each tile's characters. Marks are no longer drawn. |
 | From `lod_chars_px` | A word of several characters shows each character as a square of its own, in that character's colour. |
 | From `lod_parts_px` | Each character shows its parts beneath it, each a square in its own colour, laid out as the character's slots are (file 01's `slots`). A one-off piece is drawn in Ink on paper, since it is tracked nowhere. |
 
-- **A region's mark** is drawn where the region is at least `mark_px` across. A region's
-  mark gives way to its sub-regions' once they are that large.
+- **A region's mark** is drawn where the box round the region's built cells is at least
+  `mark_px` on its shorter side. A region's mark gives way to its sub-regions' once one
+  of them is that large.
 - **The furthest view** holds the whole sheet, and the nearest has one cell fill the
   stage's square.
-- **How much is on screen.** Plain squares: all of them, up to `draw_max`. Tiles with
-  characters: at most the stage's area divided by a cell of `lod_char_px`, about 6,000 on
-  a large window. Section 4.15 holds the renderer to both.
+- **How much is on screen.** Plain squares: all of them, and on a sheet with more tiles
+  than `draw_max`, the `draw_max` nearest the middle. Tiles with characters: at most the
+  stage's area divided by a cell of `lod_char_px`, about 1,600 on a stage of 1,400 by
+  900 points. Section 4.15 holds the renderer to both.
 - **Pinching and the keys** change the distance continuously, about the point between
   the fingers or the centre of the stage.
 
@@ -386,36 +503,48 @@ What is drawn depends on how large a cell is on the screen.
 **Without a pointer**, which is how the map opens. The sheet is drawn on the stage of
 file 07 section 4.1, and the trackpad is the stage, as in a lesson.
 
-1. Touch anywhere. The tile under the finger is outlined in Azurite.
-2. Slide. The outline follows.
-3. Rest for `look_ms`. The tile's card appears beside it (4.9).
-4. Lift. The tile stays selected, with its card. A lift on paper selects nothing.
+1. Touch anywhere. The tile under the finger is selected, and what was selected before
+   no longer is.
+2. Slide. The selection follows the finger.
+3. Rest for `look_ms` on one tile. Its card appears beside it (4.9).
+4. Lift. The tile stays selected, and its card stays if it had appeared. A lift over
+   paper leaves nothing selected.
 
-- **Two fingers slide the sheet, and a pinch brings it nearer or further.** A second
-  finger ends the first finger's touch, so nothing is selected by a slide or a pinch.
-  File 03's capture layer passes both on as `scroll` and `magnify` events (its section
-  3.1), since the map asked for them in `pad_enter`.
+- **Two fingers slide the sheet, and a pinch brings it nearer or further.** File 03's
+  capture layer passes both on as `scroll` and `magnify` events (its section 4.1), since
+  the map asked for them in `pad_enter`. A second finger ends the first finger's touch
+  with `cancel`. The selection then goes back to what it was when that touch began, and
+  a card the touch brought is closed, so a slide or a pinch chooses nothing.
 - **The web view works out which tile is under a touch**, from the points on the pad's
   channel and from where the sheet stands. Nothing chosen on the map is evidence, so the
   core need not decide it, as it must in a lesson.
-- **Further out than `lod_char_px`** a touch selects the region under it, the smallest
-  whose mark is drawn. Its card shows its marks, a line inked along the share of its words
-  that are met, and a square in the colour of their average confidence in the view. Both
-  are from `learner_rollup`, for the region's concept or category. A region with nothing
-  met has an empty line and an empty square. The grammar region and `rest` are no target
-  of a roll-up, and their cards show their marks alone.
+- **One item is selected at a time on each sheet.** Changing the view leaves the
+  selection alone, and each sheet keeps its own. Back from an attempt, the item that
+  was tried is selected, with no card.
+- **Further out than `lod_char_px`** a touch selects the region under it: the smallest
+  whose mark is drawn and whose span holds the point. Its card shows its marks, a line
+  inked along the share of its tiles that are met, and a square in the colour of the
+  average value, in the view, of those that are. Both are worked out as file 02's
+  roll-ups are (its section 4.8), over the region's tiles, sub-regions' included, so
+  that the card speaks of what is in front of the learner. A region with nothing met has
+  an empty line and an empty square.
+- **Where the pad lets go by itself**, with a `released` event for any reason but
+  `leave` (file 03), the cursor is back, and the map goes on with the pointer. The next
+  key press or click on the sheet takes the pad again with `map_enter`.
+- **Where the first touch comes from a trackpad of another shape**, the map lays its
+  stage out again, as file 07 does.
 
-**With a pointer.** Where `map.pointer` is on, or no trackpad can be read, `map_enter`
-does not take the pad. The cursor shows. The tile under it is outlined, a rest on a tile
-brings its card, a click selects, two fingers or the wheel slide the sheet, and a pinch or
-Command with the wheel changes the distance. Every key is the same.
+**With a pointer.** Where `map_enter` returns `pointer` true, the cursor shows. The tile
+under it is drawn as the tile under a finger is, a rest on a tile brings its card, a
+click selects, two fingers or the wheel slide the sheet, and a pinch or Command with the
+wheel changes the distance. Every key is the same.
 
 **Keys**, read by position as file 07's are, one for each hand where the action is
 common:
 
 | Action | Left side | Right side |
 |---|---|---|
-| "Go on": try the selected item (4.11) | A tap of Shift | Return |
+| "Go on": try the selected item (4.11) | Left Shift, tapped alone | Right Shift, tapped alone; Return |
 | Hear the selected item | Space | Space |
 | Show more: open or close the detail view (4.10) | `W` | `.` |
 | Make it a destination, or drop it (4.12) | `D` | `K` |
@@ -425,13 +554,29 @@ common:
 | The view: reading, writing, oral, combined | `1` to `4` | `1` to `4` |
 | The other sheet | Tab | Tab |
 | Nearer, further | `=`, `-` | `=`, `-` |
-| Move the selection to the next tile; with none, slide the sheet | Arrow keys | Arrow keys |
+| Move the selection; with none, slide the sheet | Arrow keys | Arrow keys |
 | The key card | `` ` `` | `` ` `` |
-| Close a card or a view. With none open, leave the map. | Escape | Escape, `M` |
+| Close what is open (below). With nothing open, leave the map. | Escape | Escape |
+| Leave the map | `M` | `M` |
 
-"Hear" plays `sound` of `map_item` for a met item, and for an unmet one only in its
-detail view. The keys that act are shown as symbols in the band beneath the stage, as in
-a lesson.
+- **An arrow key** moves the selection to the nearest tile that lies within 45 degrees
+  of its direction. A selection moved by a key brings no card: "show more" opens the
+  item.
+- **Escape** closes one thing at a time, the topmost first: the key card, the candidate
+  bar or the card that mentions the pinyin tool, the detail view, which first goes back
+  one item (4.10), and a tile's card. The tile stays selected when its card closes.
+- **"Hear"** plays `sound` of `map_item`. For an unmet word or pattern it works only in
+  the detail view, so that a card gives away the meaning alone. A sound's cell plays on
+  a rest instead (4.5).
+- **While the candidate bar is open** the keys are file 04's (its section 4.12): letters
+  are letters, and none of the keys above is read. Escape with nothing typed closes the
+  bar.
+- **The keys that act are shown as symbols** in the band beneath the stage, as in a
+  lesson. The map adds seven line drawings to file 07's set, in the same hand: a ring,
+  for a destination; a lens, for search; an arrow turned back on itself, for starting
+  over; two sheets, one behind the other, for the other sheet; a plus and a minus, for
+  nearer and further; the eye, the hand and the ear side by side, for the combined view;
+  and a key with a tone mark over it, for the pinyin tool.
 
 ### 4.9 The card and the look
 
@@ -445,74 +590,86 @@ a lesson.
 | A pattern | The corner marks round its words, larger |
 | A sound | Its pitch shape, larger. The sound plays. |
 
-**A look** is the moment an unmet item's meaning or sound was given away: its card showed
-a picture or English, its sound played, or its detail view opened. The web view reports it
-with `map_looked` once that has lasted `look_ms`. File 02 records a `looked` event, and
-from then on takes no answer on that node as a sign of what the learner knew before (its
-section 4.11).
+**A look** is the moment an unmet item's meaning or sound was given away: its card
+appeared with a picture or English on it, its sound played, or its detail view opened.
+The web view reports it with `map_looked` at that moment. File 02 records a `looked`
+event, and from then on takes no answer on that node as a sign of what the learner knew
+before (its section 4.11).
 
 - **A quick touch and "go on" is not a look.** The card has not appeared, nothing was
   given away, and the item is tried cold.
 - **Pale characters on the sheet are not a look.** They say nothing of what a word means
   or how it is said.
+- **A region's mark is not a look.** Its picture stands beside no word.
+- **The look is of the node whose card or view it was.** For a one-character word that
+  is the word.
 - A look teaches nothing in the model's eyes. The word is still unmet, and a loop still
   teaches it in full when its turn comes.
 
 ### 4.10 One item's detail view
 
 "Show more" lays the view over the stage, as file 07's cards are laid: plain paper, and
-the sheet beneath in Guide. For an unmet item this is a look.
+the sheet beneath in Guide. "Show more" again, or Escape, closes it. For an unmet item
+opening it is a look.
 
 | Part | Holds |
 |---|---|
-| The left wing | The picture of the first meaning. "Show more" again steps through the other meanings' pictures. For a technical term, its English beneath (file 09). |
+| The left wing | The picture of the first meaning. A touch on it, or the left and right arrow keys, steps through the other meanings' pictures. For a technical term, its English beneath (file 09). |
 | The square | A word: its characters, drawn from their strokes. A character: itself, with its parts beneath it in their slots, each a square in its own colour. A pattern: its words between the corner marks, and under them its statement in the Chinese face, once every word it uses is met. A sound: its pitch shape. |
 | The right wing | The met words of `used_in`, as small tiles in their colours, commonest first, as many as fit. |
 | The band | The four marks, and the keys that act. |
 
 - **The four marks** are the ear, the eye, the hand and the microphone, each over four
-  segments in Ink. The ear stands for `listen`, the eye for `read`, the hand for `write`
-  and `assemble`, the microphone for `speak` and `read_aloud`. The segments filled are one
-  to four for the `step` that `learner_confidence` gives: `new`, `shaky`, `steady`,
-  `fluent`. Where a mark stands for two skills it shows the lower. A skill not yet
-  practised fills none, and a mark none of whose skills the node tracks is left out. A
-  spoken skill that file 02 leaves out of a node's values while the microphone is off (its
-  section 4.8) is left out here as well. For a one-character word the skills are those of
-  `confidence` and of `char` together, so its hand mark is its character's.
+  segments in Ink. Here the ear stands for `listen` and the eye for `read`, the two that
+  need no voice. The hand stands for `write` and `assemble`, and the microphone for
+  `speak` and `read_aloud`. In the band of the sheet, and on file 07's closing screen,
+  the ear and the eye stand for their whole families.
+  - The segments filled are one to four for the `step` that `learner_confidence` gives:
+    `new`, `shaky`, `steady`, `fluent`. A skill with no step, one not yet practised or
+    known by inference alone, fills none.
+  - Where a mark stands for two skills it shows the lower.
+  - A mark none of whose skills the node tracks is left out. So is a spoken skill that
+    file 02 leaves out of a node's values while the microphone is off (its section 4.8).
+  - For a one-character word the skills are those of `confidence` and of `char`
+    together, so its hand mark is its character's.
 - **No word is written in this view** but Mandarin, and a technical term's English.
 - **A spelling** is written under the characters, in the Latin face, where `map_item`
-  returns one. Outside a spelling lesson a spelling is seen here and in the headings of
-  the sounds sheet (4.5), and nowhere else.
-- **A touch on a character, a part or a small tile** in the view opens that item in its
-  place. Escape goes back one item, and then to the sheet.
+  returns one. Outside a spelling lesson a spelling is seen here and under a cell of the
+  sounds sheet (4.5), and nowhere else.
+- **A character, a part or a small tile in the view** is chosen as a tile on the sheet
+  is: touch, slide, lift. Lifting on one opens that item in the view's place. Escape
+  goes back one item, and then to the sheet.
 - **"Mark as seeming wrong"** works as in a lesson (file 07 section 4.18), on the picture
-  or the strokes shown.
+  or the strokes shown, through `learner_flag`.
 - **A route** to an unmet item is shown along the bottom of the square: the unmet nodes
-  of `learner_route`, in order, as small pale tiles, the last being the item itself.
-  Where there is no route yet, the later mark stands there instead.
+  of `learner_route`, in order, as small pale tiles. The last is the item itself, or,
+  for a character, a part or a sound, the word the route goes through (file 02 section
+  4.14). Where `learner_route` returns no route, the later mark stands there instead.
 
 ### 4.11 Trying an item
 
 "Go on" on a selected word, pattern, character, part or sound calls `map_try`.
 
-- **The skill.** Of the skills the view covers (file 00 section 4), and of all the node's
-  skills in `combined`, `map_try` takes the one with the lowest confidence, an unpractised
-  skill counting as lowest and file 00's order of skills breaking a tie. Where
-  `lesson_start` cannot start that one, it goes on to the next, and returns the last
-  reason where none starts. A one-character word tracks no writing skill of its own (file
-  00 section 4): its writing skills are its character's, and a question of that kind is
-  asked of the character.
+- **The skill.** `map_try` takes the skill of the view's kind (file 00 section 4) with
+  the lowest confidence, an unpractised skill counting as lowest and the order of the
+  table in file 00 section 4 breaking a tie. In `combined`, and where the node tracks no
+  skill of the view's kind, it chooses among all the node's skills. `spell` is never
+  chosen: it is not on the map (file 00). Where `lesson_start` cannot start the skill
+  chosen, `map_try` goes on to the next, and returns the last reason where none starts.
+- **A one-character word** tracks no writing skill of its own (file 00 section 4): its
+  writing skills are its character's, and a question of that kind is asked of the
+  character.
 - **The run** is file 07's (its section 4.13): one question, three tries on a node that
   has been taught and one on a node that has not, with the context `free`.
 - **Coming back.** The run's last report is `{ offer, ended }`. The web view calls
-  `map_enter` again, reads the values afresh for the whole sheet, and moves the colour of
-  the tile it tried. Indirect evidence may have changed others, which change at once.
+  `map_enter` again, reads the values, the frontier and the routes afresh, and moves the
+  colour of the tile it tried. Indirect evidence may have changed others, which change
+  at once. A run that is left with Escape comes back the same way (file 07).
 - **After a wrong answer on an unmet item** the map shows the route to it, from
   `learner_route`, drawn as a destination's is until the selection changes. Nothing is
   set by this. The destination key sets it.
-- **Where nothing was started**, the card shows the later mark for `not_ready` and
-  `no_host`, and the mark of no sound or of the microphone, as file 07 draws them, for
-  `unplayable`.
+- **Where nothing was started**, whatever the reason, the item's card shows the later
+  mark: this cannot be asked now.
 
 ### 4.12 Destinations and routes
 
@@ -520,45 +677,50 @@ The destination key on a selected item calls `learner_set_destination`, and on a
 that is one already, `learner_clear_destination`. Several may be active (file 02 section
 4.14).
 
-- **What can be one.** Any word, pattern, character, part or sound. A region whose
-  anchor is a concept, through that concept. Not the grammar region, a category or
-  `rest`, which are no nodes. Not a met item with nothing unmet on its route.
-- **The route** is ringed in Azurite: each word and pattern on it, numbered in the order
-  it will be taught. A character, part or sound on the route has no tile, and is ringed
-  inside its word once the sheet is near enough.
+- **What the map offers as one.** A word or a pattern that is ready, and any character,
+  part or sound. A region whose `concept` is not null, through that concept. Not the
+  grammar region, a category or `rest`, which are no nodes. Not a met item with nothing
+  unmet on its route.
+- **Where there is no way to it yet**, `learner_set_destination` returns no route. The
+  map then drops it again with `learner_clear_destination`, and the card shows the later
+  mark: a destination with no route would steer nothing.
+- **The route** is ringed in Azurite: each word and pattern on it, numbered in the
+  route's own order. A character or part on the route has no tile, and is ringed inside
+  its word once the sheet is near enough. A sound on it is ringed on the sounds sheet.
 - **Setting a destination** from the detail view closes the view and shows the sheet at
   the distance that holds the whole route. This is a cut with a fade over `fade_ms`, since
   nothing slides across the stage (file 07 section 4.20).
-- **Several destinations** each keep their rings. Numbers are shown for the selected one
-  only.
+- **Several destinations** each keep their rings. Numbers are shown for one route at a
+  time: that of the selected item, where it is a destination or was just tried.
 
 ### 4.13 Starting over
 
 In an item's detail view, the start-over key held for `restart_hold_ms` starts the item
 over in the view's kind of skill, or in every skill in `combined`. It calls
-`learner_restart` with the node and the skills of that kind that the node tracks. A
-one-character word's tile stands for two nodes: the writing view names its character, the
-reading and oral views its word, and `combined` both.
+`learner_restart` with the node and the skills of that kind that the node tracks, and
+does nothing where the node tracks none. A one-character word's tile stands for two
+nodes: the writing view names its character, the reading and oral views its word, and
+`combined` both.
 
-- **What the learner sees.** While the key is held, the item's square drains from its
-  colour toward paper, and comes back if the key is let go early. Afterwards the item
-  stands as file 02 section 4.16 leaves it: unmet where every skill was started over, and
-  otherwise met, with no value in the views that were.
+- **What the learner sees.** While the key is held, the item's square moves from its
+  colour toward the one it will have, and goes back if the key is let go early. File 02
+  section 4.16 says what that is. An item started over in every skill is unmet, and
+  pale. One started over in one kind is still met, and its value in that view is zero,
+  the lowest colour of the scale.
 - **What is not undone** shows in the same view, because nothing else changes: the other
   marks keep their segments, and the item's parts and the words that use it keep their
   colours.
-- **Taking it back.** `learner_confidence` lists the `restarts` that can still be taken
-  back: those naming the node that no answer on the node has followed (file 02 section
-  4.16). Where one of them names a skill of the view's kind, the same key, held, calls
-  `learner_cancel_restart` with the newest such one, and the colour returns. Where none
-  does, the key starts the item over.
+- **Taking it back.** `learner_confidence` lists the `restarts` the map may still take
+  back (file 02 section 4.16). Where one of them names a skill of the view's kind, the
+  same key, held, calls `learner_cancel_restart` with the newest such one, and the
+  colour returns. Where none does, the key starts the item over.
 - **One item at a time.** A region cannot be started over, and nothing on the sheet
   starts anything over. A whole new start is a new profile (file 02).
 
 ### 4.14 Search and the pinyin tool
 
-Search finds a tile by typing. It uses file 04's candidate bar, drawn along the bottom
-edge of the stage (file 07 section 4.13), with the keys of file 04 section 4.12.
+Search finds a tile on the meanings sheet by typing. It uses file 04's candidate bar,
+drawn along the bottom edge of the stage (file 07 section 4.13).
 
 - **With the pinyin tool on**, the search key opens the bar. The candidates are
   `spell_candidates`: the words whose spelling the learner has been shown. Taking one
@@ -566,10 +728,10 @@ edge of the stage (file 07 section 4.13), with the keys of file 04 section 4.12.
   readable, and selects it.
 - **With the tool off**, a word is found by browsing. The first time the search key is
   pressed, a card shows the tool's symbol and the "go on" key. "Go on" turns the tool
-  on, and Escape leaves it off. Either way `map.tool_mentioned` is set and the card
-  never comes again: afterwards the key does nothing while the tool is off. This is the
-  one mention of the tool that file 04 section 4.9 allows, and the one place besides
-  settings where it is offered.
+  on, and Escape leaves it off. Either way file 04's preference `pinyin.mentioned` is
+  set and the card never comes again: afterwards the key does nothing while the tool is
+  off. This is the one mention of the tool that file 04 section 4.9 allows. The card is
+  not shown where that preference is already set.
 - **A destination is not set by typing.** Search selects a tile, and the destination key
   then works on it as on any other.
 - An unmet word cannot be found by typing, since its spelling has not been shown. It is
@@ -599,57 +761,59 @@ under a camera that the map sets itself from the touches and events it receives.
 | Setting | Start | Used in | Basis |
 |---|---|---|---|
 | `region_min` | 8 words | 4.2 | Own guess: a region smaller than this is a line of tiles too short to mark |
-| `span_min` | 80 ticks, which is 4 degrees | 4.3 | Own guess: two cells wide at the edge of the first sheet |
+| `span_min` | 80 ticks, which is 4 degrees | 4.3, 4.4 | Own guess: about one cell wide at the edge of tier 1's sheet |
 | `mark_count` | 3 | 4.2 | Design |
+| `layout.sound_rows`, `layout.sound_columns` | The order of the usual table of syllables | 4.5 | Design |
 | `mark_px` | 96 px | 4.7 | Design: three pictures of 32 px |
-| `look_ms` | 600 ms | 4.8, 4.9 | Own guess. File 07's `tile_dwell_ms` is the like value for a sound tile |
+| `look_ms` | 600 ms | 4.5, 4.8 | Own guess. File 07's `tile_dwell_ms` is the like value for a sound tile |
 | `unmet_ink` | 0.35 | 4.6 | Design: plainly paler than Ink, and still a shape |
 | `frontier_cost` | The allowances in force, summed over the three kinds, as `learner_propose` returns them with the loop on offer (file 02 section 4.9) | 4.6 | What the next loop could teach |
-| `lod_char_px` | 14 px | 4.7 | The smallest size at which the face is still a character |
-| `lod_chars_px` | 120 px | 4.7 | Design |
+| `lod_char_px` | 28 px | 4.7 | A word of two characters then has glyphs of 14 px, the smallest at which the face is still a character. Longer words are read from nearer. |
+| `lod_chars_px` | 120 px | 4.5, 4.7 | Design |
 | `lod_parts_px` | 320 px | 4.7 | Design |
 | `draw_max` | 60,000 squares | 4.7 | The size the sheet is designed for, with room |
 | `zoom_step` | 1.5 times for each press | 4.8 | Design |
 | `restart_hold_ms` | 1,000 ms | 4.13 | Long enough not to happen by a slip |
 
-`fade_ms` is file 07's.
+The first four are the pipeline's, in `config.toml`. `fade_ms` is file 07's.
 
 ### 4.17 The shared example
 
 - **Placing.** `layout place` runs on tier 1. The concept of 好, "good", hangs under a
   kept ancestor that holds eleven words, so it has a region, `r0031`, inside the region
   of qualities. 好 is the commonest word of `r0031` and takes its cell nearest the
-  middle, at 2, -3. 你好 means a greeting, and stands in a region of things said, at
+  middle, at 2, -5. 你好 means a greeting, and stands in a region of things said, at
   -4, 1. Both rows go into `registry/layout.tsv`.
 - **A later build** adds tier 2. Three new words fall in `r0031` and take the next free
-  cells outward. 好 is still at 2, -3.
-- **The first day.** The sheet shows about five hundred pale tiles in a rough disc. From
-  far out, three pictures mark each region. Nothing is coloured.
+  cells outward. 好 is still at 2, -5.
+- **The first day.** The sheet shows about 650 pale tiles in a rough disc. From far out,
+  three pictures mark each region. Nothing is coloured.
 - **A look.** The learner rests a finger on 你好. After 600 ms its card shows two people
-  greeting. `map_looked` records a `looked` event for `word:你好:ni3hao3`. When the
+  greeting, and `map_looked` records a `looked` event for `word:你好:ni3hao3`. When the
   reading search next reaches 你好 on its ladder, it checks the next word along instead.
 - **After a loop** that taught 你好 and 好, both tiles stand on colour. Nearer in, 你好
   divides into 你 and 好, each in its own colour, and the 好 inside it is the colour of
-  the tile 好. Nearer still, 好 shows 女 and 子 beneath it. 子 has been written only
-  inside 好, so its square is hollow.
+  the tile 好. Nearer still, 好 shows 女 and 子 beneath it, and 你 shows 亻 beside its
+  one-off piece. 亻 is never asked on its own, so its square is hollow, and the piece
+  is in Ink on paper.
 - **Trying.** In the writing view the learner selects 好 and presses Return. `map_try`
-  takes `write`, file 07 asks for 好 by hand, and the answer is wrong. Back on the map
-  the tile's colour moves toward red.
+  takes `write` on `char:好`, file 07 asks for 好 by hand, and the answer is wrong. Back
+  on the map the tile's colour moves toward red.
 - **A destination.** The learner finds the picture of a computer among the marks, goes
-  nearer, rests on 电脑 and presses `D`. Its tile is ringed. Nearer in, 电 and 脑 are ringed
-  inside it, since neither has been met.
+  nearer, rests on 电脑 and presses `D`. Its tile is ringed. Nearer in, 电 and 脑 are
+  ringed inside it, since neither has been met.
 
 ## 5. Technology choices
 
 | Choice | Why | Evidence checked | Fallback |
 |---|---|---|---|
 | PixiJS 8, on its WebGL back end, drawing textured rectangles | The sheet is tiles on a grid, with no lines between them. A scene of sprites under a camera set from code is what it needs. | Version 8.23 of November 2026; MIT, from the repository's licence file. Its makers' benchmark moves 100,000 sprites. No figure for the web view of an app was found. | Canvas 2D with the same atlas, drawing only the cells in view. It is the surest in a web view and loses smoothness far out. |
-| Not Sigma.js, which the overview named | It draws dots joined by lines, and lays labels over them. Tiles, nested squares and regions would all be custom work on top. | Version 4 of November 2026, whose own site calls it a beta | |
+| Not Sigma.js, which the first plan named | It draws dots joined by lines, and lays labels over them. Tiles, nested squares and regions would all be custom work on top. | Version 4 of November 2026, whose own site calls it a beta | |
 | WebGL 2 and not WebGPU | Whether an app's web view has WebGPU switched on is stated nowhere | Safari 15's release notes for WebGL 2; Safari 26's for WebGPU, which do not speak of a web view | |
 | A glyph atlas drawn with Canvas 2D from the bundled face | No tool in the build, and the face is used as it is | A signed-distance atlas was considered: its tools say nothing of Chinese, and fine brush strokes blur in it | Text drawn straight to the canvas, in the fallback |
 | The layout written by our own rule, in plain Python | The rule is a sort and a search for the nearest free cell. No library places points and promises never to move them. | UMAP's and t-SNE's ways of adding points were read: both fit new points to a stored embedding, and UMAP is reported to push them to the edge of a cluster | Rectangles set aside for each region with room to spare, which leaves the first sheet sparse |
 | Region vectors from file 01's word vectors, with NumPy alone | A mean and a cosine | NumPy is already file 01's | |
-| Scrolling and pinching taken from the system's own events | They carry the system's speed and the learner's own scrolling direction | AppKit sends both to the view under the cursor; whether it still does with the cursor frozen is not documented | Work both out from the touches the capture layer already sees |
+| Scrolling and pinching taken from the system's own events | They carry the system's speed and the learner's own scrolling direction | AppKit sends both to the view under the cursor; whether it still does with the cursor frozen is not documented | File 03's layer works both out from the touches it sees (its section 7) |
 | No map crate | Nothing here is a pure function worth testing without a window, except the pipeline's placement, which is Python | Design choice | A `map` module in the `lesson` crate |
 
 A web view inside an app draws at no more than 60 frames a second on macOS. The request
@@ -662,9 +826,10 @@ to lift that is open in WebKit's tracker, and no setting does it.
 | The build has no `layout` rows, as in a build made before this module | The map key does nothing. |
 | A profile holds a node the content no longer has | It is on neither sheet (file 01 section 6). Its history is kept. |
 | The trackpad cannot be read | The map opens with the pointer, and file 03's message says the mouse is in use. |
+| The pad lets go by itself: the window loses focus, or the machine sleeps | The cursor is back and the map works with it. The next key or click takes the pad again (4.8). |
 | WebGL cannot be started, or its context is lost and does not come back | The sheet is drawn with the fallback of section 5. Nothing is said. |
 | A picture is missing for a mark or a card | The mark is left out. The card shows the later mark. |
-| Nothing can be played for an item that was tried | The card shows why (4.11), and the learner is still on the map. |
+| Nothing can be played for an item that was tried | The card shows the later mark (4.11), and the learner is still on the map. |
 | A run started from the map is left with Escape | The learner is back on the map. Nothing was recorded but what file 07 records. |
 | The content changes while the map is open | It cannot: an install waits for the program to end (file 01). |
 | A region has no picture for any of its words | It has no mark, and is found only from nearer in. |
@@ -674,13 +839,13 @@ to lift that is open in WebKit's tracker, and no setting does it.
 
 | Assumption | Test | If it fails |
 |---|---|---|
-| The web view of the app draws 60,000 squares, and 6,000 tiles with their characters, at a steady 60 frames a second while the sheet is slid and pinched | Hands-on test 6: a made-up sheet of that size on this machine, with frame times logged | The Canvas 2D fallback; then fewer tiles with characters, by raising `lod_char_px` |
+| The web view of the app draws 60,000 squares, and 1,600 tiles with their characters, at a steady 60 frames a second while the sheet is slid and pinched | Hands-on test 6: a made-up sheet of 60,000 tiles on this machine, with frame times logged | The Canvas 2D fallback; then fewer tiles with characters, by raising `lod_char_px` |
 | WebGL 2 in the app's web view behaves as in Safari: its largest texture holds the atlas, and a lost context comes back after sleep | Hands-on test 6 | A smaller atlas in several pages; redraw from scratch on return |
-| Scroll and magnify events still arrive while the cursor is frozen and hidden | Hands-on test 1 | Work them out from the raw touches |
+| Scroll and magnify events still arrive while the cursor is frozen and hidden | Hands-on test 1 | File 03's layer works them out from the touches (its section 7) |
 | A tile can be chosen by where the finger lands, at the smallest size at which characters are drawn | Hands-on test 1: time to select a named tile, and the share of slides needed | Raise `lod_char_px`; or select on lift only after a rest |
-| A reply holding every tile of a large sheet, as JSON, reaches the web view without a visible wait | Hands-on test 6, with 50,000 tiles | Send it in parts, or as bytes, through the binary reply Tauri offers |
-| Wedges read as regions: a learner can say where a kind of meaning lives | The owner's judgement of tier 1's sheet | Wider `span_min`, a larger `region_min`, or the fallback layout of section 5 |
-| `region_min` and the tree give tier 1 regions of useful size | The report of `layout place`: the count of regions and their sizes | Tune `region_min`; add to `curation/hierarchy_stop.tsv` |
+| A reply holding every tile of a large sheet, as JSON, reaches the web view without a visible wait | Hands-on test 6 | Send it in parts, or as bytes, through the binary reply Tauri offers |
+| Wedges read as regions: a learner can say where a kind of meaning lives | The owner's judgement of tier 1's sheet, before any build is installed for use | Wider `span_min`, a larger `region_min`, or the fallback layout of section 5, each by placing afresh (2.1) |
+| `region_min` and the tree give tier 1 regions of useful size, and few words go to `rest` | The report of `layout place` | Tune `region_min`; add to `curation/hierarchy_stop.tsv` |
 | `layout place` gives the same rows on every run from the same inputs | Run twice into empty registries and compare | Find the unordered step; nothing else in it is random |
 | A look of 600 ms is long enough to mean the picture was seen, and short enough not to be waited for | The owner's use of the first build | Change `look_ms` |
 
@@ -691,44 +856,68 @@ because `build` stops without it.
 
 1. **Placement** (with step 1 of the build order).
    - `layout place` on tier 1 gives every built word and pattern one row, no two in one
-     cell, and each in a cell of its own region's span.
-   - Within a region, no word is nearer the middle than a commoner one, except at equal
-     distance.
+     cell, and each in a cell that its own region has by the rule of 4.3.
+   - The spans of the top level cover the full turn with no gap and no overlap, and so
+     do a region's sub-regions and its free arc within its span. No sub-region's span is
+     narrower than `span_min`. `rest` and the grammar region have rows.
+   - After a first run, the tiles of each region fill exactly the first cells in the
+     order of 4.3: there is no free cell of the region nearer the middle than one of its
+     tiles. Outside the grammar region, no word is nearer the middle than a commoner
+     word of its region, except at equal distance.
+   - In a category, the patterns stand in the order of their `syllabus_number`.
+   - A made-up word with no kept ancestor and one `near` link takes the region of that
+     concept. One with neither goes to `rest`.
    - Run again, it adds no row. Run into empty registries twice, it writes the same
      files.
-   - With twenty made-up words added to the staging data, every earlier row is unchanged
-     and the new rows lie in cells that were free.
-   - With `region_min` made-up words under one new ancestor, a new region appears with one
-     new span that holds no tile placed before, and no earlier span row has changed.
+   - With twenty made-up words added under regions that exist, every earlier row is
+     unchanged, and each new word stands in the free cell of its region nearest the
+     middle.
+   - With `region_min` made-up words under one new ancestor, a new region appears with
+     one new span that holds no tile placed before, and no earlier span row has changed.
+     A second such group under the same region gets a slice that does not overlap the
+     first. With the same done under no region at all, the new region is a sub-region of
+     `rest`.
+   - Where the free arc is under twice `span_min`, no region is made and the report says
+     so.
    - `build` stops and names a built word that has no row.
 2. **The hook.** `layout` has one row for each built word, pattern and sound. Every
    `region` row has between one and `mark_count` marks, or none where no word of it has a
-   picture. No mark names a word without an approved picture.
+   picture. No mark names a word without an approved picture. `build` stops for a sound
+   whose opening consonant is not in `layout.sound_rows`.
 3. **The sheet, drawn** (step 5). With the pointer on:
    - On a new profile every tile is pale, the frontier's tiles are outlined, and nothing
      has a colour of the scale.
    - After a recorded loop is replayed, each met tile's ground is the scale's colour for
      the value `learner_confidence_map` returns, in each of the four views.
    - A node whose value is `inferred` is hollow. A node with no value in the view stands
-     on paper with a Guide outline.
+     on paper with a Guide outline: a pattern in the writing view does.
+   - A selected tile that is hollow, or on the frontier, or on a shown route, still
+     shows its own outline inside the line of the selection.
    - At each of the four distances of 4.7 the sheet shows what the table says, and a
      region's mark gives way to its sub-regions'.
    - 好 inside 你好 has the colour of the tile 好 in every view.
-   - The sounds sheet has no heading while the pinyin tool is off. With it on, a row or a
-     column has one only where it holds a sound of a word whose spelling has been shown.
+   - The sounds sheet has no heading. With the pinyin tool off no cell shows a spelling.
+     With it on, a cell shows one only where a word whose spelling has been shown is
+     written with that sound: with 你好 shown, `sound:hao3` has one and `sound:ni2` has
+     none.
 4. **The hand.** With the pad taken:
-   - A touch outlines the tile under it, a slide moves the outline, and a lift selects.
-   - A second finger selects nothing. Two fingers slide the sheet and a pinch changes the
-     distance about the point between them.
-   - A `cancel` from file 03 selects nothing.
+   - A touch selects the tile under it, a slide moves the selection, and a lift keeps
+     it. A lift over paper leaves nothing selected.
+   - A second finger restores the selection the touch began with. Two fingers slide the
+     sheet and a pinch changes the distance about the point between them.
    - With `map.pointer` on, `map_enter` does not call `pad_enter`, and the cursor shows.
      Turning it on changes nothing in a lesson.
+   - After a `released` event with the reason `focus`, the map works with the pointer,
+     and the next key press takes the pad again.
+   - Escape closes the topmost of the key card, the bar, the detail view and a card,
+     one at a time, and leaves the map only with none open.
 5. **The look.**
-   - A rest of `look_ms` on an unmet word shows its card and appends one `looked` event. A
-     second rest appends none.
+   - A rest of `look_ms` on an unmet word shows its card and appends one `looked` event
+     at that moment. A second rest appends none.
    - A touch and "go on" within `look_ms` appends none, and the attempt that follows is
      read as a cold check.
-   - A rest on a met word appends none.
+   - A rest on a met word appends none. Selecting a region, whose card shows its marks,
+     appends none.
    - After a look at a ladder word, a correct `free` answer on it does not move the edge
      (file 02).
 6. **The detail view.**
@@ -736,28 +925,35 @@ because `build` stops without it.
    - With the tool on, a word whose `spelled` is true shows its spelling, and one whose
      `spelled` is false shows none.
    - A pattern's statement is absent while one of its words is unmet.
-   - The four marks follow `learner_confidence`: an unpractised skill fills no segment,
+   - The four marks follow `learner_confidence`: a skill with no step fills no segment,
      and a mark for two skills shows the lower. The hand mark of the tile 好 follows the
      skills of `char:好`.
+   - "Show more" closes the view. A touch on the picture of a word with two meanings
+     shows the second.
 7. **Trying.**
-   - In the writing view "go on" on 好 starts a `write` question. In `combined` it starts
-     the skill of lowest confidence.
+   - In the writing view "go on" on 好 starts a `write` question on `char:好`. In
+     `combined` it starts the skill of lowest confidence, and never `spell`. In the
+     writing view on a pattern it chooses among the pattern's skills.
    - After the run the tile's colour is the new value, and with motion on it is seen to
-     move.
-   - On a node that is not ready the card shows the later mark and no run starts.
-8. **Destinations.** Setting one rings and numbers the tiles of its route in the order
-   `learner_set_destination` returned. Dropping it removes the rings. A region's key sets
-   its concept.
+     move. A run left with Escape comes back to the map.
+   - On a node that is not ready the card shows the later mark, no run starts, and the
+     map still holds the pad.
+8. **Destinations.** Setting one rings the tiles of its route and numbers them in the
+   order `learner_set_destination` returned. Dropping it removes the rings. A region's
+   key sets its concept. On a character that no ready word needs, the key leaves no
+   destination set. A sound on a route is ringed on the sounds sheet.
 9. **Starting over.** A hold shorter than `restart_hold_ms` records nothing. A full hold
-   in the writing view on 好 records one `restart` naming `char:好` and its writing skills,
-   and the tile has no value in the writing view and keeps its others. The same key then
-   records a `restart_cancelled`. After a written answer on 好, the key starts over again
-   and cannot take the first back. In the reading view, where that restart names no skill,
-   the key starts over and takes nothing back.
-10. **Search.** With the tool off, the first press shows the card once and never again.
-    With it on, typing `nih` offers 你好 once its spelling has been shown, and Space
-    puts its tile at the centre, selected.
-11. **Size.** Hands-on test 6 passes on a sheet of 50,000 made-up words.
+   in the writing view on 好 records one `restart` naming `char:好` and its writing
+   skills. The tile then shows the lowest colour of the scale in the writing view and
+   keeps its others. The same key then records a `restart_cancelled`. After a written
+   answer on 好, the key starts over again and cannot take the first back. In the
+   reading view, where that restart names no skill, the key starts over and takes
+   nothing back.
+10. **Search.** With the tool off, the first press shows the card once and never again,
+    and not at all where `pinyin.mentioned` is already set. With the tool on, typing
+    `nih` offers 你好 once its spelling has been shown, and Space puts its tile at the
+    centre, selected. While the bar is open, `D` types a letter and sets no destination.
+11. **Size.** Hands-on test 6 passes on a sheet of 60,000 made-up tiles.
 
 ## 9. Carried forward
 
