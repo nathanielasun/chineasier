@@ -33,8 +33,8 @@ This module owns:
 
 - The place of every word, pattern and sound on its sheet, and the rule by which a later
   build adds places without changing one.
-- What is drawn at each distance, and how confidence, the frontier, a destination and a
-  look are shown.
+- What is drawn at each distance, how confidence, the frontier and a destination are
+  shown, and what counts as a look.
 - The hand and the keys on the map, with and without a pointer.
 - One item's detail view, and what may be started from it: an attempt, a destination,
   starting over.
@@ -81,8 +81,9 @@ The map keeps nothing of its own in `user.db`. Three things reach the profile th
 file 02:
 
 - a `looked` event for each look (4.9), through `learner_mark_looked`;
-- the preference `map.pointer`, `off` by default (4.8);
-- the preference `map.tool_mentioned`, set once the pinyin tool has been mentioned (4.14).
+- the preference `map.pointer`, `off` (the default) or `on` (4.8);
+- the preference `map.tool_mentioned`, `off` until the pinyin tool has been mentioned on
+  the map and `on` from then (4.14).
 
 Where the sheet was left, how far in, and which view was showing are held in memory while
 the program runs, and are not kept after it.
@@ -98,7 +99,7 @@ Section 4.16 lists them with their starting values. Those of the pipeline are in
 
 | Command | Does |
 |---|---|
-| `layout place` | Gives a cell to every built word and pattern that has none, and a region and a span to every group that needs one (4.2 to 4.4). It reads the staging data that `build` reads: the built words and patterns, each word's first meaning, the kept ancestors with their `kind_of` links, and the concept vectors of file 01 section 4.5. It adds rows to the three registries and changes none. Run a second time, it adds nothing. |
+| `layout place` | Gives a cell to every built word and pattern that has none, and a region and a span to every group that needs one (4.2 to 4.4). It is run after `registry sync` and before `build`. It runs the stages of `build` as far as `curate` (file 01 section 4.1) and reads what they leave: the built words and patterns, each word's first meaning, which words are grammar words, the kept ancestors with their `kind_of` links, and the concept vectors of file 01 section 4.5. It adds rows to the three registries and changes none. Run a second time, it adds nothing. |
 | The `layout` hook | Runs inside `build`. Copies the registry rows of built nodes into `layout`, `region` and `region_span`, works out each region's `marks` and mark position, and writes the sounds' rows (4.5). It places nothing. Where a built word or pattern has no row, `build` stops and names it, as it does for a missing code. |
 
 ### 3.2 Map commands (UI to Rust)
@@ -113,6 +114,7 @@ has no crate of its own: it works nothing out that needs testing without a windo
 | `map_sheet(sheet)` | Everything about a sheet that the content fixes: its tiles and regions, or its sound cells. The web view asks once for each sheet and content version. |
 | `map_item(node)` | One item for its card and its detail view: what it is made of, how the learner stands on it, and what may be shown of it now (4.10). |
 | `map_looked(node)` | Reports a look (4.9). Calls `learner_mark_looked` with that node. |
+| `map_spelled()` | The sounds whose spelling may be written on the sounds sheet now (4.5). |
 | `map_try(node, view, rect)` | Tries the item (4.11): gives the trackpad back, chooses the skill, and calls file 07's `lesson_start` with `{ node, skill }` and `rect`. |
 | `graph_get_neighbourhood(node)` | File 01's command, whose shape this file fixes. `map_item` is its only caller. |
 
@@ -140,17 +142,25 @@ strokes; and, to come back from an attempt, the lesson commands of file 07.
   - A span is `{ region, from, to, r0 }`.
 - For `sounds` it returns `{ content_version, cells, rows, columns }`. A cell is
   `{ node, x, y, tone }`. `rows` and `columns` are the values of file 01's
-  `sound.initial` and `sound.final` in the order of the sheet (4.5).
-- `map_item` returns `{ item, confidence, sound, spelling }`.
+  `sound.initial` and `sound.final` in the order of the sheet (4.5). They cross as keys,
+  as a node's ID does (file 01 section 3.3), and are drawn only as 4.5 allows.
+- `map_spelled` returns a list of sound IDs: with the pinyin tool on, the sounds of every
+  word that file 02's `learner_spelled` lists. With the tool off the list is empty.
+- `map_item` returns `{ item, confidence, char, sound, spelling }`.
   - `item` is what `graph_get_neighbourhood` returns, with `statement` set to null until
     every word the pattern uses is met.
-  - `confidence` is what `learner_confidence` returns.
+  - `confidence` is what `learner_confidence` returns for the node. `char` is the same
+    for the character of a one-character word, whose tile stands for both nodes (4.1),
+    and null for every other node.
   - `sound` is `{ clip, frames }`, as file 05's `audio_model` returns them for the
     context `map:` followed by the node's ID. It is null for a node that is not said, and
     where nothing can be played.
-  - `spelling` is a list of written syllables, as file 04's `spell_show` returns one. It
-    is null unless the pinyin tool is on and the spelling has been shown: for a word,
-    `confidence.spelled`; for a sound, a word said with it whose spelling has been shown.
+  - `spelling` is a list of written syllables. It is null unless the pinyin tool is on
+    and the spelling has been shown. For a word that is `confidence.spelled`, and the
+    list is what file 04's `spell_show` returns, called with the `availability` that
+    file 07 builds (file 04 section 3.2). For a sound it is that `map_spelled` lists it,
+    and the list is its one syllable, from file 01's `pinyin` of a word said with it.
+    The map never shows a spelling for the first time, so it records no `spelled` event.
 - `graph_get_neighbourhood` returns eleven fields: `node`, `kind`, `tier` and `ready`
   as file 01's `node` gives them, and `written`, `english`, `concepts`, `chars`,
   `sounds`, `used_in` and `statement`.
@@ -175,10 +185,11 @@ strokes; and, to come back from an attempt, the lesson commands of file 07.
 ### 3.3 What this module calls
 
 - The `graph` crate (file 01): `node`, `tier_nodes`, `spelling`, `words_using`, `wholes`,
-  `slots`, `sounds`, `words_said_with`, `meanings`, `hint`, `assets`, and `prerequisites`,
-  from which the words a pattern uses are read.
-- File 02, besides the commands the web view calls: `learner_confidence` and
-  `learner_mark_looked`.
+  `slots`, `sounds`, `words_said_with`, `pinyin`, `meanings`, `hint`, `assets`, and
+  `prerequisites`, from which the words a pattern uses are read.
+- File 02, besides the commands the web view calls: `learner_confidence`,
+  `learner_mark_looked` and `learner_spelled`.
+- File 04: `spell_show`.
 - File 03: `pad_enter`, `pad_leave`, and the events of `pad_stream`.
 - File 05: `audio_model`.
 - File 07: `lesson_start`.
@@ -305,11 +316,13 @@ of the usual table of Mandarin syllables, so the sheet matches any printed one.
   where the sound is unmet. Resting on a cell plays the sound, after `look_ms`, and that
   is a look at an unmet sound (4.9).
 - A row or a column has no heading. With the pinyin tool on, a heading is written above
-  each column and beside each row that holds a sound whose spelling may be shown (3.2).
+  each column and beside each row that holds a sound `map_spelled` lists: the row's or
+  the column's letters, as pinyin writes them.
 
 ### 4.6 What a tile shows
 
-The colours and faces are file 07's. The map adds no colour.
+The colours and faces are file 07's. The map adds no colour, so the night theme that
+file 07 leaves for later (its section 4.20) will be the map's as well.
 
 | State | Ground | Characters | Outline |
 |---|---|---|---|
@@ -426,11 +439,11 @@ a lesson.
 | A pattern | The corner marks round its words, larger |
 | A sound | Its pitch shape, larger. The sound plays. |
 
-**A look** is the moment an unmet item's meaning or sound was given away: its card
-showed a picture or English, its sound played, or its detail view opened. The web view
-reports it with `map_looked` once that has lasted `look_ms`. File 02 records a `looked`
-event and from then on never reads an answer on that node as a cold check (its section
-4.11).
+**A look** is the moment an unmet item's meaning or sound was given away: its card showed
+a picture or English, its sound played, or its detail view opened. The web view reports it
+with `map_looked` once that has lasted `look_ms`. File 02 records a `looked` event, and
+from then on takes no answer on that node as a sign of what the learner knew before (its
+section 4.11).
 
 - **A quick touch and "go on" is not a look.** The card has not appeared, nothing was
   given away, and the item is tried cold.
@@ -453,13 +466,17 @@ the sheet beneath in Guide. For an unmet item this is a look.
 
 - **The four marks** are the ear, the eye, the hand and the microphone, each over four
   segments in Ink. The ear stands for `listen`, the eye for `read`, the hand for `write`
-  and `assemble`, the microphone for `speak` and `read_aloud`. The segments filled are
-  one to four for the `step` that `learner_confidence` gives: `new`, `shaky`, `steady`,
+  and `assemble`, the microphone for `speak` and `read_aloud`. The segments filled are one
+  to four for the `step` that `learner_confidence` gives: `new`, `shaky`, `steady`,
   `fluent`. Where a mark stands for two skills it shows the lower. A skill not yet
-  practised fills none, and a mark none of whose skills the node tracks is left out.
+  practised fills none, and a mark none of whose skills the node tracks is left out. A
+  spoken skill that file 02 leaves out of a node's values while the microphone is off (its
+  section 4.8) is left out here as well. For a one-character word the skills are those of
+  `confidence` and of `char` together, so its hand mark is its character's.
 - **No word is written in this view** but Mandarin, and a technical term's English.
 - **A spelling** is written under the characters, in the Latin face, where `map_item`
-  returns one. This is the one place outside a spelling lesson where a spelling is seen.
+  returns one. Outside a spelling lesson a spelling is seen here and in the headings of
+  the sounds sheet (4.5), and nowhere else.
 - **A touch on a character, a part or a small tile** in the view opens that item in its
   place. Escape goes back one item, and then to the sheet.
 - **"Mark as seeming wrong"** works as in a lesson (file 07 section 4.18), on the picture
@@ -473,10 +490,12 @@ the sheet beneath in Guide. For an unmet item this is a look.
 "Go on" on a selected word, pattern, character, part or sound calls `map_try`.
 
 - **The skill.** Of the skills the view covers (file 00 section 4), and of all the node's
-  skills in `combined`, `map_try` takes the one with the lowest confidence, an
-  unpractised skill counting as lowest and file 00's order of skills breaking a tie.
-  Where `lesson_start` cannot start that one, it goes on to the next, and returns the
-  last reason where none starts.
+  skills in `combined`, `map_try` takes the one with the lowest confidence, an unpractised
+  skill counting as lowest and file 00's order of skills breaking a tie. Where
+  `lesson_start` cannot start that one, it goes on to the next, and returns the last
+  reason where none starts. A one-character word tracks no writing skill of its own (file
+  00 section 4): its writing skills are its character's, and a question of that kind is
+  asked of the character.
 - **The run** is file 07's (its section 4.13): one question, three tries on a node that
   has been taught and one on a node that has not, with the context `free`.
 - **Coming back.** The run's last report is `{ offer, ended }`. The web view calls
@@ -511,8 +530,9 @@ that is one already, `learner_clear_destination`. Several may be active (file 02
 
 In an item's detail view, the start-over key held for `restart_hold_ms` starts the item
 over in the view's kind of skill, or in every skill in `combined`. It calls
-`learner_restart` with the node and the skills of that kind that the node tracks. For a
-one-character word in the writing view, the node is its character.
+`learner_restart` with the node and the skills of that kind that the node tracks. A
+one-character word's tile stands for two nodes: the writing view names its character, the
+reading and oral views its word, and `combined` both.
 
 - **What the learner sees.** While the key is held, the item's square drains from its
   colour toward paper, and comes back if the key is let go early. Afterwards the item
@@ -521,10 +541,11 @@ one-character word in the writing view, the node is its character.
 - **What is not undone** shows in the same view, because nothing else changes: the other
   marks keep their segments, and the item's parts and the words that use it keep their
   colours.
-- **Taking it back.** `learner_confidence` returns the `restart` that can still be taken
-  back: the newest one naming the node, while no answer on the node has followed it.
-  While there is one, the same key, held, calls `learner_cancel_restart` and the colour
-  returns.
+- **Taking it back.** `learner_confidence` lists the `restarts` that can still be taken
+  back: those naming the node that no answer on the node has followed (file 02 section
+  4.16). Where one of them names a skill of the view's kind, the same key, held, calls
+  `learner_cancel_restart` with the newest such one, and the colour returns. Where none
+  does, the key starts the item over.
 - **One item at a time.** A region cannot be started over, and nothing on the sheet
   starts anything over. A whole new start is a new profile (file 02).
 
@@ -543,6 +564,8 @@ edge of the stage (file 07 section 4.13), with the keys of file 04 section 4.12.
   never comes again: afterwards the key does nothing while the tool is off. This is the
   one mention of the tool that file 04 section 4.9 allows, and the one place besides
   settings where it is offered.
+- **A destination is not set by typing.** Search selects a tile, and the destination key
+  then works on it as on any other.
 - An unmet word cannot be found by typing, since its spelling has not been shown. It is
   found through the marks of its region. A technical term is found by its English, as
   file 09 lays down.
@@ -686,6 +709,8 @@ because `build` stops without it.
    - At each of the four distances of 4.7 the sheet shows what the table says, and a
      region's mark gives way to its sub-regions'.
    - 好 inside 你好 has the colour of the tile 好 in every view.
+   - The sounds sheet has no heading while the pinyin tool is off. With it on, a row or a
+     column has one only where it holds a sound of a word whose spelling has been shown.
 4. **The hand.** With the pad taken:
    - A touch outlines the tile under it, a slide moves the outline, and a lift selects.
    - A second finger selects nothing. Two fingers slide the sheet and a pinch changes the
@@ -707,7 +732,8 @@ because `build` stops without it.
      `spelled` is false shows none.
    - A pattern's statement is absent while one of its words is unmet.
    - The four marks follow `learner_confidence`: an unpractised skill fills no segment,
-     and a mark for two skills shows the lower.
+     and a mark for two skills shows the lower. The hand mark of the tile 好 follows the
+     skills of `char:好`.
 7. **Trying.**
    - In the writing view "go on" on 好 starts a `write` question. In `combined` it starts
      the skill of lowest confidence.
@@ -718,10 +744,11 @@ because `build` stops without it.
    `learner_set_destination` returned. Dropping it removes the rings. A region's key sets
    its concept.
 9. **Starting over.** A hold shorter than `restart_hold_ms` records nothing. A full hold
-   in the writing view on 好 records one `restart` naming `char:好` and its writing
-   skills, and the tile has no value in the writing view and keeps its others. The same
-   key then records a `restart_cancelled`. After an answer on 好, the key starts over
-   again and cannot take the first back.
+   in the writing view on 好 records one `restart` naming `char:好` and its writing skills,
+   and the tile has no value in the writing view and keeps its others. The same key then
+   records a `restart_cancelled`. After a written answer on 好, the key starts over again
+   and cannot take the first back. In the reading view, where that restart names no skill,
+   the key starts over and takes nothing back.
 10. **Search.** With the tool off, the first press shows the card once and never again.
     With it on, typing `nih` offers 你好 once its spelling has been shown, and Space
     puts its tile at the centre, selected.
