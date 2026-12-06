@@ -115,6 +115,7 @@ Event kinds:
 | `preference_changed` | A setting changed. |
 | `flagged` | The learner marked a picture, a clip, an earlier form or a character's strokes as seeming wrong (section 4.13). `data` says what was marked, fully enough to find it again after the content has been rebuilt: the asset's ID, or none for strokes; its role (`picture`, `clip`, `origin_form`, or `strokes`); the `source` and `source_ref` of the asset's row as they then stood; and the content version. |
 | `spelled` | A word's pinyin spelling was shown for the first time (file 04). |
+| `looked` | The learner looked at an unmet node on the map: its picture or its English was shown, its sound was played, or its detail view was opened (file 08 section 4.9). `data` names the node. |
 
 ### 2.2 Derived state
 
@@ -122,7 +123,7 @@ Rebuilt from the lasting record by replay (section 4.15). Safe to delete.
 
 | Table | Key | Holds |
 |---|---|---|
-| `exposure` | `node_id` | Whether the node is met, and whether by being taught or by being shown, with the skill it was shown through. For a character or part, whether its stroke order has been introduced (4.5). For a word, whether its spelling has been shown (a `spelled` event). |
+| `exposure` | `node_id` | Whether the node is met, and whether by being taught or by being shown, with the skill it was shown through. For a character or part, whether its stroke order has been introduced (4.5). For a word, whether its spelling has been shown (a `spelled` event). Whether the learner has looked at it on the map (a `looked` event, 4.11). |
 | `state` | `node_id`, `skill` | `status`, the memory engine's three state values, `last_direct_at`, `guess_left`, the sessions the current run of correct answers spans, the phrase IDs in that run for a pattern skill, `params_id`. |
 | `fluency` | `node_id`, `skill` | The skill's pace record, kept as a time, and the kind of device it was made with (4.6); `last_at`; count of observations; count of fluent ones. |
 | `indirect` | `node_id`, `skill` | Accumulated indirect credit from −1 to 1, `updated_at`. |
@@ -170,6 +171,7 @@ The shape of what each takes and returns is in 3.5.
 | `learner_restart(nodes, skills)` / `learner_cancel_restart(event)` | Starts over on part of the graph; takes a restart back. |
 | `learner_flag(node, asset)` | Records that a picture, a clip or an earlier form seemed wrong, or, with no asset, a character's strokes. It reads the asset's role, source and source reference from the content, through file 01's `asset`, and keeps them in the event (2.1). Changes nothing else. |
 | `learner_mark_spelled(words)` | Appends a `spelled` event for each previously unseen word after file 07 acknowledges its display. Repeating the acknowledgement leaves one event per word. |
+| `learner_mark_looked(nodes)` | Appends a `looked` event for each of these nodes that is unmet and has none, when file 08's map reports a look. A node that is met, or was looked at before, gets no event. What a look changes is in 4.11. |
 | `learner_calibration(id?)` / `learner_record_calibration(row)` | With no ID, the voice calibration in force, or, while none is, the newest provisional row. With an ID, that row, so that an old attempt can be scored on the scale it was made under. The second appends one. Rows are never changed (file 06). |
 | `learner_attempt(attempt_id)` | One attempt as stored: its record, its parts, and its newest rescore where it has one. |
 | `learner_unscored(capture_kind)` | Attempts of that capture kind with no scorer on the attempt or any rescore, oldest first. Excludes practice and "don't know". File 06 filters the returned speech rows by current proof coverage before backfill. A take marked `speech.gate` has already been settled. |
@@ -315,6 +317,7 @@ while nothing ready that contains it, or is said with it, can carry the question
 | `learner_mark_recap(loop, items)` | `items`: a list of item IDs | Returns `recap`, the ID of the `recap` event. File 07 calls it the recap's mark. |
 | `learner_finish_recap(loop, recap, skipped, allow_new)` | `skipped`: a list of item IDs. `allow_new`: boolean, worked out by file 07 (its section 4.11) | Returns `{ skipped, allow_new }` as first recorded for that `recap`, whatever a later call passes. |
 | `learner_mark_spelled(words)` | a list of word IDs | |
+| `learner_mark_looked(nodes)` | a list of node IDs | |
 | `learner_set_askable(skills)` | a list of skills | |
 | `learner_set_destination(node)`, `learner_route(node)` | a node ID | Each returns `{ route, cost }`: the unmet nodes in order and their cost, with `route` null where no ready word needs the node (4.14). |
 | `learner_restart(nodes, skills)` | two lists | Returns the ID of its `restart` event, which `learner_cancel_restart` takes. |
@@ -1214,13 +1217,13 @@ context `cold`, or with the context `free` on a node that had not then been taug
 is how file 07 stores the check of a node the learner opened (its section 4.13). While a
 search is running, a cold check by its family's skill of the word of the rung it is
 waiting on is that rung's answer, whoever asked for it. The ladder and the rule say which
-rung that is at every point, so replay rebuilds the `edge` table from the attempts alone.
+rung that is at every point, so replay rebuilds the `edge` table from the record alone.
 
 **A rung that cannot be asked.** The search asks only about words the learner has not
 met, and only what can be played.
 
-- A rung whose word has been met since the search began is passed over for the next rung
-  above it.
+- A rung whose word has been met since the search began, or looked at on the map
+  (below), is passed over for the next rung above it.
 - A check that cannot be played, which file 07 names in `exclude` (4.12), is not replaced
   by the rung above it. Nothing in the record says that a check could not be played, so a
   search that moved on would not be rebuilt by replay. Its search stays on that rung and
@@ -1230,6 +1233,22 @@ met, and only what can be played.
   played. The oral ladder checks `listen`, which needs no microphone. When it runs later,
   the other families' checks of the same words were answered and confirmed long before, so
   nothing is being held back on its account.
+
+**A node the learner has looked at.** On the map an unmet node can be looked at: its
+picture is shown or its sound is played, and a `looked` event records it (file 08 section
+4.9). A look meets nothing and gives no credit. The node stays unmet, and a loop teaches
+it in full. What a look changes is what a right answer can show. From then on a right
+answer may come from the look, so it says nothing of what the learner knew before:
+
+- No search asks about a word that has been looked at, and no answer on it is a rung's
+  answer. Its rung is passed over (above).
+- An answer on it does not move the running estimate (below).
+- It is not queued for a cold check, and as a loop item none of its sides is marked
+  `check`.
+
+In every other way an answer on such a node counts as any answer does. The learner may
+try it from the map, and what they prove there is proved. A `looked` event is never taken
+back, and starting over (4.16) leaves it in force.
 
 A beginner answers "don't know" once in each family, three answers in all, and the first
 loop starts. The search is not a test to sit through: it can be left at any point, what it
@@ -1288,7 +1307,7 @@ likely an unmet word above the edge is to be known already.
   estimate)`.
 - **What does not.** The checks of the search, and of words at or below the edge, say
   what lies under the edge and not above it. An answer that comes back unscored moves
-  nothing.
+  nothing, and nor does an answer on a word the learner had looked at (above).
 - **What it changes.** While the estimate is at or under `prior_skip`, new items are
   taught directly. Above it, the side the family covers is marked `check`, as it is for
   a word under the edge. From zero, one item breezed through brings the estimate to 0.1,
@@ -2007,7 +2026,10 @@ Exact function names in these crates are confirmed when the project is scaffolde
     not come back as a candidate: it was named as taught, its sounds with it. Three right
     answers to one cold check asked three times with nothing confirmed between them leave
     `guess_left` at one in eight. A spoken cold check that comes back unscored settles
-    nothing and uses up none of the search's checks.
+    nothing and uses up none of the search's checks. A word with a `looked` event is
+    passed over by every search, has no side marked `check` in a loop, and a right answer
+    on it leaves the running estimate where it was. `learner_mark_looked` appends nothing
+    for a met node, and nothing the second time for an unmet one.
 14. **Proposals and review.** `learner_propose` returns a loop whenever a ready word or
     pattern that is not held back is unmet or still has something to teach that can be
     taught now. When something is left and none of it can be taught now, as while `listen`
