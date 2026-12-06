@@ -341,11 +341,11 @@ while nothing ready that contains it, or is said with it, can carry the question
 | `learner_calibration(id)` | A row of file 06 section 2.2, or null. `id` may be null (3.2). |
 | `learner_preference_get(key)` | The value as text: the key's default where it was never changed. |
 
-`answered_elsewhere` lists distinct `{ node, skill }` pairs with a direct first try in force
-from an attempt recorded after the loop row in `seq` order and outside that loop. This includes
-attempts with a null `loop_id`. Apply section 4.2 to the effective score and parts, so a
-character written within a word counts and a practice or unscored answer contributes nothing.
-File 07 reads this list afresh when choosing a turn.
+`answered_elsewhere` lists distinct `{ node, skill }` pairs with a direct first try in
+force from an attempt recorded after the loop row in `seq` order and outside that loop.
+This includes attempts with a null `loop_id`. Apply section 4.2 to the effective score and
+parts, so a character written within a word counts and a practice or unscored answer
+contributes nothing. File 07 reads this list afresh when choosing a turn.
 
 ## 4. Internal design
 

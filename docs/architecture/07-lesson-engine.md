@@ -690,11 +690,11 @@ together must fall under one in a hundred:
 | Building two slots with eight tiles when the filling order gives away the arrangement | 2 |
 
 For any other build, file 04 declares the chance from the choices actually shown. With
-only two tiles and two slots whose filling order gives away the arrangement, the chance
-is one in four. Four such right answers take the product below one in a hundred. A loop
-does not always ask as many times as this table calls for (4.9). The run of right answers is kept by file 02 across loops and sessions, so
-a skill not proved when its loop ends goes on toward proof whenever it is next asked, in
-review.
+only two tiles and two slots whose filling order gives away the arrangement, the chance is
+one in four. Four such right answers take the product below one in a hundred. A loop does
+not always ask as many times as this table calls for (4.9). The run of right answers is
+kept by file 02 across loops and sessions, so a skill not proved when its loop ends goes
+on toward proof whenever it is next asked, in review.
 
 **Signals.** Which of the signals of file 00 section 5.6 each kind of answer produces:
 
@@ -1239,8 +1239,8 @@ was taught or proved before, and the loop leaves it alone.
   always so by the time it is asked. A cold check is the one exception.
 - **Before a first question the loop checks that review has not asked it meanwhile.**
   Where `learner_loop` lists that node and skill in `answered_elsewhere`, the question is
-  skipped. A check of this loop that failed is not such a
-  try: its side is then taught and asked like any other.
+  skipped. A check of this loop that failed is not such a try: its side is then taught and
+  asked like any other.
 - **A recognition skill's own questions are at most five in one loop**: `pick_passes` and
   `reask_max` together, however often it is missed. Three things are not counted in the
   five: the one check of a side marked `check`; the closing question; and questions asked
