@@ -478,10 +478,10 @@ run, in its colour (4.17). At its right are the keys that act in the step in han
 symbols. Nothing stands above the stage.
 
 **Touch.** `lesson_start` takes file 03's capture layer for the stage with `pad_enter`,
-and the lesson engine gives it back with `pad_leave` when the run ends. In between the
-cursor is parked, frozen and hidden, whatever the step. This is how a lesson has no
-pointer: write mode lasts as long as the lesson engine holds the pad (file 03 section
-4.4).
+asking for no gestures, and the lesson engine gives it back with `pad_leave` when the run
+ends. In between the cursor is parked, frozen and hidden, whatever the step. This is how a
+lesson has no pointer: write mode lasts as long as the lesson engine holds the pad (file
+03 section 4.4).
 
 **The proportions** have to be known before the pad is taken, since the opening screen
 already draws the stage. `lesson_offer` returns them as last known, kept in
@@ -1766,8 +1766,7 @@ is: one try, and nothing shown after "don't know". A node about which nothing ca
 played is not started, and the map is told why. After the answer the run ends and the
 learner is back on the map. The run's last report says whether the answer was right (3.1),
 and after a failure the map can show the route to the node, from file 02's
-`learner_route`. How it is shown is file 08's to settle, and is in the README's list for
-it.
+`learner_route`. File 08 section 4.11 says how it is shown.
 
 **A spelling lesson** exists only while the pinyin tool is on (file 04). It is its own
 kind of run.
@@ -1820,8 +1819,9 @@ asked before.
   shows the full dip and rise, which its pitch shape draws only faintly (4.15), and the
   neutral tone has a shape and no mark. The `spelling` step shows each mark beside its
   shape, so the learner sees which stands for which.
-- **A spelling appears nowhere else in a lesson**: not in a loop, not in review of
-  another skill, not on the closing screen. Where else it may be seen is file 08's.
+- **A spelling appears nowhere else in a lesson**: not in a loop, not in review of another
+  skill, not on the closing screen. Outside a lesson it is seen only on the map, in the
+  two places file 08 allows (its sections 4.5 and 4.10).
 - **The candidate bar**, which file 04 defines and file 08 uses for search, runs along
   the bottom edge of the stage. What has been typed is at its left, in the Latin face.
   The candidates follow in the Chinese face, each with its number, which is a key here
@@ -2209,7 +2209,7 @@ word is not in the tier keeps its symbol.
 | The closing screen | 4.17 | Mandarin only |
 | Settings, with the voice check, the profiles and the credits | 4.21 | English, and names as the licences require |
 | Messages | No content installed (file 01). A damaged profile, or recordings that cannot be saved (file 02). The trackpad cannot be read, so the mouse is in use (file 03). The input-method notice (file 04). No sound can be played (file 05). Microphone permission (file 06). | English |
-| The map, and one item's detail view | File 08 | |
+| The map, and one item's detail view | File 08 | Mandarin only; a spelling where file 08 allows one; a technical term's English (file 09) |
 
 A profile picker is shown at the start only when more than one profile exists (file 02).
 
@@ -2325,7 +2325,8 @@ Settings are the one part of the program written in English. They open with Comm
 | Writing | Practice grid in the square | `lesson.grid` |
 | Lessons | A guess first, where a word's parts are known | `lesson.guess` |
 | | Motion: as the system, or reduced | `lesson.motion` |
-| Pinyin | The pinyin tool. File 08 decides where else it is offered. | `pinyin.use` (file 04) |
+| Pinyin | The pinyin tool. The map's search offers it as well, once (file 08 section 4.14). | `pinyin.use` (file 04) |
+| Map | Use a pointer on the map. It changes nothing in a lesson. | `map.pointer` (file 08 section 4.8) |
 | Profiles | Create, switch, rename, duplicate, archive, export, import, delete, and a guest | The profile commands of file 02 |
 | About | The content version, the state of the speech service and of its proof, and the credits | |
 
@@ -2985,6 +2986,7 @@ could not be asked is owed as unasked once it can be.
 ## 9. Carried forward
 
 What this file handed to files 00 to 06 is stated in those files, and is not repeated
-here. What it hands to files 08 and 09 is in the README's lists "File 08 must settle" and
-"File 09 must settle", in the entries that begin "From file 07". What it hands to hands-on
-tests 1 and 5 is in section 7 and in the README's list of feasibility tests.
+here. What it handed to file 08 is settled there. What it hands to file 09 is in the
+README's list "File 09 must settle", in the entries that begin "From file 07". What it
+hands to hands-on tests 1 and 5 is in section 7 and in the README's list of feasibility
+tests.

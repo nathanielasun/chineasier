@@ -42,7 +42,7 @@ Decisions taken for this module:
 - What an answer means for memory and confidence, and the mix-up record (file 02).
 - Reading the trackpad and controlling the cursor (file 03).
 - When a building or spelling question is asked, and how every screen looks (file 07).
-- Search and destinations on the map, which use the candidate bar (file 08).
+- Search on the map, which uses the candidate bar (file 08 section 4.14).
 
 ## 2. Data it owns
 
@@ -866,5 +866,5 @@ this module, because file 07 uses it when it introduces a character. It only rea
 ## 9. Carried forward
 
 What this file handed to files 01, 02, 03 and 07 is stated in those files, and is not
-repeated here. What it hands to files 08 and 09 is in the README's lists "File 08 must
-settle" and "File 09 must settle", in the entries that begin "From file 04".
+repeated here. What it handed to file 08 is settled there. What it hands to file 09 is in
+the README's list "File 09 must settle", in the entries that begin "From file 04".

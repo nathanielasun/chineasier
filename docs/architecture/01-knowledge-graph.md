@@ -123,6 +123,7 @@ holds, it stops and names what lacks one. The table says who adds a row to each 
 | `registry/components.tsv` | `code`, `description`, `status` | Codes for parts Unicode does not encode. Same rules. A row is added by hand, together with the line of `curation/components.tsv` that forces the part in and names it by this code. |
 | `registry/patterns.tsv` | `code`, `syllabus_number`, `status` | Codes for grammar patterns. Same rules. `registry sync` adds a row for each grammar point of the syllabus that has none, matched by `syllabus_number`. |
 | `registry/phrases.tsv` | `code`, `source`, `text`, `status` | Codes for phrases. Same rules. `resolve phrases` adds a row for each phrase it accepts, matched by `source` and `text`. |
+| `registry/regions.tsv`, `registry/spans.tsv`, `registry/layout.tsv` | In file 08 section 2.1 | The map's regions, and the place of each word and pattern on it. A row is never deleted or changed. File 08's `layout place` adds the rows. |
 | `curation/words.tsv` | `written`, `reading`, `gloss_en`, `bound`, `origin`, `basis` | Words the dictionary lacks, and building-block words deliberately added. |
 | `curation/readings.tsv` | `written`, `reading`, `basis` | Which dictionary reading a syllabus word uses when matching fails. |
 | `curation/tone_changes.tsv` | `item`, `spoken_reading`, `basis`, `verified_by` | Words and phrases whose spoken tones the rules of section 4.8 get wrong. A Mandarin speaker's corrections. |
@@ -342,7 +343,9 @@ smaller ID in `from_id`.
 **`voice`**: one row for each voice that has clips in the build. Its columns are defined in
 file 05, whose `clips` hook writes it.
 
-**`layout`**: `node_id`, `x`, `y`. Reserved for file 08.
+**`layout`**, **`region`** and **`region_span`**: where each word, pattern and sound
+stands on the map, and the map's regions. Their columns are defined in file 08, whose
+`layout` hook writes them.
 
 **`gap`**: why a node or phrase is not ready.
 
@@ -382,7 +385,9 @@ Other modules add stages through named hooks: `clips` (file 05), `layout` (file 
 `domains` (file 09). A hook reads the staging data and writes rows to tables this file
 defines or lists. File 05 also adds commands of its own under `clips`, and a `review
 clips` page. Its hook only copies in clips that were made, checked and approved
-beforehand, so a build never runs a speech model.
+beforehand, so a build never runs a speech model. File 08 adds the command `layout place`,
+which is run before `build` and gives each new word its place on the map. Its hook copies
+those places in, and places nothing.
 
 ### 3.2 Rust `graph` crate (used by the other crates)
 
@@ -457,8 +462,7 @@ Links are loaded into memory when the graph opens; row details are read on deman
 `graph_get_node`, `graph_get_parts`, `graph_get_strokes`, `graph_get_assets`,
 `graph_get_neighbourhood` (a node with its links, for the map). The first four take and
 return what the crate's call of that name does, under the rule below.
-`graph_get_neighbourhood` takes a node ID, and the shape of what it returns is file 08's
-to fix.
+`graph_get_neighbourhood` takes a node ID and returns what file 08 section 3.2 lays down.
 
 Rule: the Rust core never sends `concept.label_en` to the UI, and sends `word.gloss_en` only
 when the word is marked `technical`. `domain.name` is interface text and is sent. The

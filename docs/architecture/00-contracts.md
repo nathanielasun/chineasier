@@ -61,10 +61,10 @@ redefine anything below. Changes to this file are in its commit history.
 | `domain` | A subject area that groups concepts. | `domain:food` |
 
 Form and sound are deliberately separate. `char:好` is the shape. `word:好:hao3` is the
-spoken word "good" that happens to be written with that one shape. This keeps characters with
-several readings simple: `char:长` is one shape used by two words, `word:长:chang2` (long)
-and `word:长:zhang3` (to grow). The map may draw a character and its one-character word as a
-single item; that is a display choice for file 08.
+spoken word "good" that happens to be written with that one shape. This keeps characters
+with several readings simple: `char:长` is one shape used by two words, `word:长:chang2`
+(long) and `word:长:zhang3` (to grow). The map draws a character and its one-character word
+as one tile (file 08 section 4.1), which is a matter of display and changes neither node.
 
 Phrases are not nodes. A phrase is material that exercises the words and the pattern inside
 it; the learner is meant to learn the pattern, not the sentence. Phrases have IDs of the form
