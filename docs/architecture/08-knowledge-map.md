@@ -352,14 +352,16 @@ and of several at that distance the one with the smallest angle.
    region's own words. A part's weight is its count of words and patterns: for a
    candidate, all that stand under it. The own wedge is kept even where the region has no
    own word, because later words and later regions of that kind will need it (4.4). At the
-   top level the own wedge is the span of `rest`, and its words are those that no
-   candidate stands above. A region with no candidate under it is not divided: its whole
-   span is for its own words.
+   top level the grammar region is a part as a candidate is, with its patterns and grammar
+   words for its weight. The own wedge there is the span of `rest`, and its words are
+   those that neither a candidate nor the grammar region stands above. A region with no
+   candidate under it is not divided: its whole span is for its own words.
 2. **The least width.** A sub-region gets at least `span_min`, and the own wedge twice
    that. Where the span is too narrow for all of them, the candidate with the fewest
    words, and of two such the later by anchor, is dropped: it is no region, nor is any
-   candidate under it, and its words are the parent's own. The grammar region is never the
-   one dropped. This is repeated until the parts fit or no candidate is left.
+   candidate under it, and its words are the parent's own, which adds them to the weight
+   of the own wedge. The grammar region is never the one dropped. This is repeated until
+   the parts fit or no candidate is left.
 3. **The order.** The sub-regions are put in the order given below, and the own wedge is
    last.
 4. **The shares.** Each part's share is the span's width times its weight over the sum of
@@ -409,9 +411,10 @@ concept under it has a vector, or the mean has no length.
    category is no region, and a new grammar word goes with its pattern as in 4.2. A word
    with no region above it is held at the top for now.
 2. **Candidates are found** among the new words and patterns that found one such region,
-   or the top. An ancestor or a category under which at least `region_min` of them stand
-   is a candidate, by the rule of 4.2 applied to them alone, and may have candidates under
-   it.
+   or the top. An ancestor that lies below that region in the tree, or for the top any
+   ancestor, is a candidate where at least `region_min` of them stand under it, and so is
+   a category that is no region yet, by the rule of 4.2 applied to them alone. A candidate
+   may have candidates under it.
 3. **Each candidate with none above it asks for a slice of its host**, the region its
    words found. For one at the top the host is `rest`: on the sheet the new region lies
    inside `rest`, and it is recorded as a sub-region of it.
@@ -506,9 +509,11 @@ Two more lines are drawn outside a tile's own outline, so that neither hides it:
   tiles are further out (4.7).
 - **A pattern's tile** shows the words the pattern uses between two corner marks, in the
   order in which each first occurs in the pattern's `form`, a word that does not occur
-  there coming last. The corner marks are the sign of a pattern, and a pattern that
-  uses no word shows them alone. A pattern's tile is drawn the same at every distance
-  from `lod_char_px`.
+  there coming last. The corner marks are the sign of a pattern, and a pattern that uses
+  no word shows them alone. The words' characters are set between the marks as one word's
+  are, in one line or two and by the same rule of height, and the marks stand alone until
+  the characters are large enough. From `lod_char_px` a pattern's tile changes in no other
+  way: it does not divide into characters and parts as a word's does (4.7).
 - **An unmet word is pale and never grey text to be read.** File 07's rule that text is
   not set in Guide stands: `unmet_ink` is Ink made lighter, and such a tile is a place
   on a map before it is a word.
