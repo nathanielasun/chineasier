@@ -457,8 +457,8 @@ the usual table of Mandarin syllables, so the sheet matches any printed one.
   tone is a smaller square laid over the point where they meet. A built sound fills its
   fifth, and the rest is paper.
 - **A sound's cell** shows its pitch shape (file 07 section 4.15) on its oral colour, or
-  pale where the sound is unmet. A quarter smaller than `lod_char_px` on the screen is a
-  plain square.
+  pale where the sound is unmet. A quarter smaller than `lod_char_px` on the screen is
+  drawn as a tile of that size is (4.7).
 - **The sheet has one view.** A sound has an oral value and no other, so the view keys
   do nothing here.
 - **A rest on a cell plays the sound**, after `look_ms`, met or not. For an unmet sound
@@ -495,8 +495,12 @@ Two more lines are drawn outside a tile's own outline, so that neither hides it:
 - **The view has no value** for a node that tracks no skill of that kind: a pattern in
   the writing view, for one.
 - **A tile's characters** are set in the Chinese face, since thousands are on screen. A
-  word of up to four characters is drawn in one line across the tile. A longer one is
-  drawn in two lines, the first holding the larger half.
+  word of one or two characters is drawn in one line across the tile. A longer one is
+  drawn in two lines, the first holding the larger half. A character's height is the
+  tile's side divided by the count of characters in the first line. Characters are drawn
+  only where that height is at least half of `lod_char_px`. So a word of five characters
+  or more shows them from nearer than the others do, and until then its tile is drawn as
+  tiles are further out (4.7).
 - **A pattern's tile** shows the words the pattern uses between two corner marks, in the
   order in which each first occurs in the pattern's `form`, a word that does not occur
   there coming last. The corner marks are the sign of a pattern, and a pattern that
@@ -524,8 +528,8 @@ What is drawn depends on how large a cell is on the screen.
 
 | A cell's side | What is drawn |
 |---|---|
-| Under `lod_char_px` | Each tile as a plain square in its ground and outline. The marks of the regions. A thin line of Guide along the cell edges between two tiles whose regions of the top level differ. |
-| From `lod_char_px` | Each tile's characters. Marks are no longer drawn. |
+| Under `lod_char_px` | Each tile as a plain square in its ground and outline. An unmet tile has paper for its ground, so a dot of Guide a third of the cell wide stands at its centre, and the sheet's extent can be seen. The marks of the regions. A thin line of Guide along the cell edges between two tiles whose regions of the top level differ. |
+| From `lod_char_px` | Each tile's characters, where they are large enough (4.6). Marks are no longer drawn. |
 | From `lod_chars_px` | A word of several characters shows each character as a square of its own, in that character's colour. |
 | From `lod_parts_px` | Each character shows its parts beneath it, each a square in its own colour, laid out as the character's slots are (file 01's `slots`). A one-off piece is drawn in Ink on paper, since it is tracked nowhere. |
 
@@ -811,7 +815,7 @@ under a camera that the map sets itself from the touches and events it receives.
 | `look_ms` | 600 ms | 4.5, 4.8 | Own guess. File 07's `tile_dwell_ms` is the like value for a sound tile |
 | `unmet_ink` | 0.35 | 4.6 | Design: plainly paler than Ink, and still a shape |
 | `frontier_cost` | The allowances in force, summed over the three kinds, as `learner_propose` returns them with the loop on offer (file 02 section 4.9) | 4.6 | What the next loop could teach |
-| `lod_char_px` | 28 px | 4.7 | A word of two characters then has glyphs of 14 px, the smallest at which the face is still a character. Longer words are read from nearer. |
+| `lod_char_px` | 28 px | 4.6, 4.7 | A word of two to four characters then has characters 14 px high, the smallest at which the face is still a character. Longer words show theirs from nearer (4.6). |
 | `lod_chars_px` | 120 px | 4.5, 4.7 | Design |
 | `lod_parts_px` | 320 px | 4.7 | Design |
 | `draw_max` | 60,000 squares | 4.7 | The size the sheet is designed for, with room |
@@ -943,7 +947,9 @@ because `build` stops without it.
    - A selected tile that is hollow, or on the frontier, or on a shown route, still
      shows its own outline inside the line of the selection.
    - At each of the four distances of 4.7 the sheet shows what the table says, and a
-     region's mark gives way to its sub-regions'.
+     region's mark gives way to its sub-regions'. Further out than `lod_char_px` an unmet
+     tile is a dot of Guide. At `lod_char_px` a word of four characters shows them in two
+     lines, and a word of five does not show its characters yet.
    - 好 inside 你好 has the colour of the tile 好 in every view.
    - The sounds sheet has no heading. With the pinyin tool off no cell shows a spelling.
      With it on, a cell shows one only where a word whose spelling has been shown is
