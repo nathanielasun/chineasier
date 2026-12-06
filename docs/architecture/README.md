@@ -42,6 +42,7 @@ planning pass that produces an architecture file in this folder.
 | In a lesson | No pointer: a choice is made by touching the trackpad where the thing is. Instructions are shown by example, never written. No sound effects: the only sounds are Mandarin. |
 | Introducing | Sound with picture first, then the character alone, then both. The first question comes a few turns later. A picture character is shown through its real earlier forms, with nothing invented. A new character is watched, traced, written with guidance, and then written only from memory. A guess comes first only where a word's parts are known, and never counts. |
 | The look | Paper, ink, one blue for the program's hand, and the confidence scale, whose colours mean nothing else. A brush-style script for Chinese and Gentium for Latin. The stage is the trackpad. |
+| The map | One sheet of words laid out by meaning, each drawn as its characters: on its confidence colour once met, pale until then. A word's place never changes. Pictures mark the regions and appear on a card. A second sheet holds the sounds. No pointer, unless a setting gives the map one. The only steering from the map is a destination. |
 
 ## Working defaults
 
@@ -429,12 +430,28 @@ File 07 must settle:
   numbers: the colour shift and the weak part.
 
 ### 8. Knowledge map
-- Stable layout computed once from semantic similarity, so the map has fixed geography.
-- Known territory is lit, shaded by confidence; the frontier shows as dim outlines at the
-  edge; selecting a region adds that branch to study.
-- Zoom levels: domains → words → characters → components. A second view shows one
-  character's build tree.
-- Candidate renderer: Sigma.js with graphology (WebGL, framework-neutral).
+Designed in full in [08-knowledge-map.md](08-knowledge-map.md). In outline:
+
+- **A sheet of meanings.** Every word of the build has a tile from the first day, drawn
+  as its characters. A character or part has no place of its own: it appears inside each
+  word that uses it, on going nearer. A character and its one-character word are one
+  tile. Sounds have a second sheet, laid out as the usual table of syllables.
+- **A place never changes.** A region of meaning is a wedge round the middle of the
+  sheet. Each word takes the free cell of its region nearest the middle, commonest first,
+  so the sheet grows outward and a later build moves nothing. The places are kept in git.
+- **What a tile shows.** A met word stands on its confidence colour, filled where it has
+  been answered and hollow where it is known by inference alone. An unmet word is pale,
+  and the words the next loop could teach are outlined. Four views: reading, writing,
+  oral and combined. Regions are marked by pictures and have no names.
+- **The hand.** No pointer: one finger chooses, and two fingers slide and pinch the
+  sheet. A setting gives the map, and only the map, an ordinary pointer.
+- **Looking.** Resting on an unmet tile shows its picture, and opening it shows
+  everything. That is recorded, and such a word is never used to find the learner's
+  edge. It is still taught in full.
+- **From the map:** trying any item with one question, setting a destination and seeing
+  its route, and one item's detail view with marks for ear, eye, hand and voice. Starting
+  over is offered in that view only, on a held key, and can be taken back there.
+- Drawn with PixiJS on WebGL, with Canvas 2D as the fallback.
 
 File 08 must settle:
 - How the layout is computed, and how new nodes are placed without moving old ones.
@@ -479,6 +496,9 @@ File 09 must settle:
 - From file 04: what counts as opening a technical field, since the program mentions the
   pinyin tool the first time the learner opens search or such a field; and how looking a
   term up in English sits beside that tool.
+- From file 08: where the regions of a technical field stand on the map's sheet, and how
+  the field's English name reaches a region's mark; and how a technical term is found on
+  the map by its English.
 
 ## Feasibility tests (run only after the architecture is approved)
 
@@ -487,12 +507,14 @@ Each architecture file names its fallback in case its test fails.
 1. Absolute trackpad capture inside a Tauri window, with the cursor parked, frozen and
    hidden: both capture paths logged side by side, the sample rate, the pressure value at
    writing force, ink latency, the Shift tap, whether touches at the corners and edges
-   arrive as resting, choosing by touch on the ring of the stage (files 04 and 07), the
-   trackpad held through a whole loop, the window moved and resized from the keyboard
-   while the pad is held, and recovery after sleep or a crash: the app is killed outright
-   while writing, and the cursor must be visible and move. Its first measurement is the
-   private framework's pressure during light, moving strokes, which decides whether the
-   ink can follow force. Decides module 3.
+   arrive as resting, choosing by touch on the ring of the stage (files 04 and 07),
+   choosing a tile on the map by touch and whether scrolling and pinching still arrive
+   while the cursor is frozen (file 08), the trackpad held through a whole loop, the
+   window moved and resized from the keyboard while the pad is held, and recovery after
+   sleep or a crash: the app is killed outright while writing, and the cursor must be
+   visible and move. Its first measurement is the private framework's pressure during
+   light, moving strokes, which decides whether the ink can follow force. Decides module
+   3.
 2. Local speech models for Mandarin on an M1 with 16 GB: each candidate voice run over
    everything tier 1 needs, at both paces, and the share of its clips that pass the pitch
    and recognition checks. Also fits the tone bands on recordings whose tones are known,
@@ -518,6 +540,10 @@ Each architecture file names its fallback in case its test fails.
    written with care by a finger on the trackpad is refused (files 03 and 07). Its
    traces of whole words give the gaps before "done" from which file 03's
    `lookover_max_ms` is set.
+6. The map at full size, in the app's own web view: a made-up sheet of 50,000 words, with
+   frame times logged while it is slid and pinched, the largest texture the web view
+   allows, what happens to the drawing after sleep, and how long the reply that holds
+   every tile takes to arrive (file 08).
 
 ## Build order
 
@@ -538,7 +564,8 @@ Each architecture file names its fallback in case its test fails.
    choosing is by touch, and file 04's `build_reveal`, which an introduction uses. File
    07 section 8 has a table of what each step can teach, ask and capture.
 4. Writing pad.
-5. Knowledge map.
+5. Knowledge map. Its placement, `layout place`, is built with step 1, since `build`
+   stops for a word that has no place (file 08 section 8).
 6. Reference audio second pass: the natural pace and further voices. Scoring the learner's
    voice adds the microphone, the learner's scale, and tone verdicts. Install verified
    models and proof together (file 06). Enable assessment only for utterances whose
@@ -572,6 +599,7 @@ the files (`AGENTS.md`, rule 7).
 | The provisional scale puts a recording's median at 2.5, which is the middle only while `scale_below` and `scale_above` are equal | File 06 section 4.6 | Equal widths, as now. If a fit makes them unequal, put the median at the scale's own middle. |
 | A ladder word whose check can never be played on this installation, as with a damaged clip | File 02 section 4.11 | Its family's search waits on that rung, and words are taught without a check first. Let the search pass the rung only if this is seen to happen. |
 | A learner with a trackpad who wants to use the mouse | File 03 section 4.2 | No way to choose it: the mouse stays the fallback for a machine with no trackpad. |
+| A later build makes a new region where its parent's own span is too narrow to divide | File 08 section 4.4 | Make no region: its words stay the parent's own. |
 
 ## Status
 
@@ -590,7 +618,7 @@ was recorded in this table revision by revision. That record is in this file's h
 | [05-reference-audio.md](05-reference-audio.md) | Written. Under review: not yet on `main`. |
 | [06-pronunciation-scoring.md](06-pronunciation-scoring.md) | Written. Under review: not yet on `main`. |
 | [07-lesson-engine.md](07-lesson-engine.md) | Written. Under review: not yet on `main`. |
-| 08-knowledge-map.md | Not started |
+| [08-knowledge-map.md](08-knowledge-map.md) | Written. Under review: not yet on `main`. |
 | 09-technical-vocabulary.md | Not started |
 
 Records, which change no rule:
@@ -637,5 +665,7 @@ Code starts only after the full set is accepted.
   review, review of a two-phrase pattern until proof, and an interrupted last
   spelling presentation. Verify the stored answer key for choices and the declared
   guess chance for each exercise, including the projected accepted speech readings.
-- **Map:** confidence shown matches the learner model for sampled nodes; selecting a frontier
-  region changes the next study queue.
+- **Map:** adding words to a build changes no row of the placement registries; the colour
+  of sampled tiles matches the learner model in each view; a look is recorded once and
+  the word is then passed over by the search for the edge; setting a destination rings
+  its route.
