@@ -540,7 +540,7 @@ Each architecture file names its fallback in case its test fails.
    written with care by a finger on the trackpad is refused (files 03 and 07). Its
    traces of whole words give the gaps before "done" from which file 03's
    `lookover_max_ms` is set.
-6. The map at full size, in the app's own web view: a made-up sheet of 50,000 words, with
+6. The map at full size, in the app's own web view: a made-up sheet of 60,000 tiles, with
    frame times logged while it is slid and pinched, the largest texture the web view
    allows, what happens to the drawing after sleep, and how long the reply that holds
    every tile takes to arrive (file 08).
@@ -599,7 +599,6 @@ the files (`AGENTS.md`, rule 7).
 | The provisional scale puts a recording's median at 2.5, which is the middle only while `scale_below` and `scale_above` are equal | File 06 section 4.6 | Equal widths, as now. If a fit makes them unequal, put the median at the scale's own middle. |
 | A ladder word whose check can never be played on this installation, as with a damaged clip | File 02 section 4.11 | Its family's search waits on that rung, and words are taught without a check first. Let the search pass the rung only if this is seen to happen. |
 | A learner with a trackpad who wants to use the mouse | File 03 section 4.2 | No way to choose it: the mouse stays the fallback for a machine with no trackpad. |
-| A later build makes a new region where its parent's own span is too narrow to divide | File 08 section 4.4 | Make no region: its words stay the parent's own. |
 
 ## Status
 
