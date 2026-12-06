@@ -122,7 +122,7 @@ has no crate of its own: it works nothing out that needs testing without a windo
 | `map_leave()` | Gives the trackpad back with `pad_leave`. |
 | `map_sheet(sheet)` | Everything about a sheet that the content fixes: its tiles and regions, or its sound cells. The web view asks once for each sheet and content version. |
 | `map_item(node)` | One item for its card and its detail view: what it is made of, how the learner stands on it, and what may be shown of it now (4.10). |
-| `map_looked(node)` | Reports a look (4.9). Calls `learner_mark_looked` with that node. |
+| `map_looked(node)` | Reports a look (4.9). Calls `learner_mark_looked` with a list of that one node. |
 | `map_spelled()` | The sounds whose spelling may be written on the sounds sheet now (4.5). |
 | `map_try(node, view, rect)` | Tries the item (4.11): gives the trackpad back, chooses the skill, and calls file 07's `lesson_start` with `{ node, skill }` and `rect`. Where nothing starts, it takes the trackpad again as `map_enter` does. |
 | `graph_get_neighbourhood(node)` | File 01's command, whose shape this file fixes. The web view does not call it: `map_item` does. |
@@ -174,11 +174,13 @@ file 07.
     and the list is the one syllable given there. The map never shows a spelling for the
     first time, so it records no `spelled` event.
 - `map_spelled` returns a list of `{ sound, syllable }`. With the pinyin tool off it is
-  empty. With it on, a sound is listed when a word that file 02's `learner_spelled`
-  lists is written with it: said with it, at a place where no tone change applies (file
-  01's `sounds` says where one does). `syllable` is that syllable of the word's `pinyin`.
-  A sound that is only ever the changed tone of a spelled word is not listed, which is
-  file 04's rule for when a sound has a spelling (its section 4.11).
+  empty. With it on, a sound is listed when a word that file 02's `learner_spelled` lists
+  is written with it: said with it, at a place where no tone change applies (file 01's
+  `sounds` says where one does). `syllable` is that syllable of the word's `pinyin`. A
+  sound that is only ever the changed tone of a spelled word is not listed, which is file
+  04's rule for when a sound has a spelling (its section 4.11). With 你好 the only word
+  spelled, `sound:hao3` is listed. `sound:ni2` is not, being said there and not written,
+  and neither is `sound:ni3`, being written there and not said.
 - `graph_get_neighbourhood` returns eleven fields: `node`, `kind`, `tier` and `ready`
   as file 01's `node` gives them, and `written`, `english`, `concepts`, `chars`,
   `sounds`, `used_in` and `statement`.
@@ -571,10 +573,11 @@ file 07 section 4.1, and the trackpad is the stage, as in a lesson.
 - **Further out than `lod_char_px`** a touch selects the region under it: the smallest
   whose mark is drawn and whose span holds the point. Its card shows its marks, a line
   inked along the share of its tiles that are met, and a square in the colour of the
-  average value, in the view, of those that are. Both are worked out as file 02's
-  roll-ups are (its section 4.8), over the region's tiles, sub-regions' included, so
-  that the card speaks of what is in front of the learner. A region with nothing met has
-  an empty line and an empty square.
+  average value, in the view, of those that are. Both are worked out as file 02's roll-ups
+  are (its section 4.8), over the region's tiles, sub-regions' included, so that the card
+  speaks of what is in front of the learner. A region with nothing met has an empty line
+  and an empty square, and one whose met tiles have no value in the view has an empty
+  square.
 - **Where the pad lets go by itself**, with a `released` event for any reason but
   `leave` (file 03), the cursor is back, and the map goes on with the pointer. The next
   key press or click on the sheet takes the pad again with `map_enter`.
@@ -697,15 +700,16 @@ opening it is a look.
 
 "Go on" on a selected word, pattern, character, part or sound calls `map_try`.
 
-- **The skill.** `map_try` takes the skill of the view's kind (file 00 section 4) with
-  the lowest confidence, an unpractised skill counting as lowest and the order of the
-  table in file 00 section 4 breaking a tie. In `combined`, and where the node tracks no
-  skill of the view's kind, it chooses among all the node's skills. `spell` is never
-  chosen: it is not on the map (file 00). Where `lesson_start` cannot start the skill
-  chosen, `map_try` goes on to the next, and returns the last reason where none starts.
-- **A one-character word** tracks no writing skill of its own (file 00 section 4): its
-  writing skills are its character's, and a question of that kind is asked of the
-  character.
+- **The skill.** `map_try` takes, among the node's skills of the view's kind (file 00
+  section 4), the one with the lowest confidence, an unpractised skill counting as lowest
+  and the order of the table in file 00 section 4 breaking a tie. In `combined`, and where
+  the node has no skill of the view's kind, it chooses among all the node's skills.
+  `spell` is never chosen: it is not on the map (file 00). Where `lesson_start` cannot
+  start the skill chosen, `map_try` goes on to the next, and returns the last reason where
+  none starts.
+- **A one-character word's skills** are, for this choice, its own and its character's
+  writing skills together, as in the detail view (4.10). The word tracks no writing skill
+  of its own (file 00 section 4), and a question of that kind is asked of the character.
 - **The run** is file 07's (its section 4.13): one question, three tries on a node that
   has been taught and one on a node that has not, with the context `free`.
 - **Coming back.** The run's last report is `{ offer, ended }`. The web view calls
@@ -725,7 +729,8 @@ that is one already, `learner_clear_destination`. Several may be active (file 02
 4.14).
 
 - **What the map offers as one.** A word or a pattern that is ready, and any character,
-  part or sound. A region whose `concept` is not null, through that concept. Not the
+  part or sound. A region whose `concept` is not null, through that concept: the route is
+  to the concept's words (file 02 section 4.14), wherever on the sheet they stand. Not the
   grammar region, a category or `rest`, which are no nodes. Not a met item with nothing
   unmet on its route.
 - **Where there is no way to it yet**, `learner_set_destination` returns no route. The
@@ -936,7 +941,8 @@ because `build` stops without it.
 2. **The hook.** `layout` has one row for each built word, pattern and sound. Every
    `region` row has between one and `mark_count` marks, or none where no word of it has a
    picture. No mark names a word without an approved picture. `build` stops for a sound
-   whose opening consonant is not in `layout.sound_rows`.
+   whose opening consonant is not in `layout.sound_rows`, or whose rest of syllable is not
+   in `layout.sound_columns`.
 3. **The sheet, drawn** (step 5). With the pointer on:
    - On a new profile every tile is pale, the frontier's tiles are outlined, and nothing
      has a colour of the scale.
