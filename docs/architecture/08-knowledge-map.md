@@ -60,7 +60,7 @@ them.
 | File | Columns | Holds |
 |---|---|---|
 | `registry/regions.tsv` | `region`, `parent`, `anchor` | One row for each region. `region` is a code, `r` and four digits. `parent` is a region's code, or empty for a region of the top level. `anchor` says what the region stands for: a concept code, `category:` and a value of file 01's `pattern.category`, `grammar` for the region that holds the categories, or `rest`. |
-| `registry/spans.tsv` | `region`, `from`, `to`, `r0` | Which cells are a region's (4.3). `from` and `to` are angles in ticks, 7,200 to a full turn, counted clockwise from straight up. `r0` is a distance from the middle, in cells. |
+| `registry/spans.tsv` | `region`, `from`, `to`, `inner` | Which cells are a region's (4.3). `from` and `to` are angles in ticks, 7,200 to a full turn, counted clockwise from straight up. `inner` is a distance from the middle, in cells. |
 | `registry/layout.tsv` | `node`, `x`, `y`, `region` | The cell of each word and pattern on the meanings sheet. `x` and `y` are whole numbers, with the middle of the sheet at 0, 0, `x` growing to the right and `y` downward. |
 
 A word that leaves the build keeps its row, and its cell is not given to another.
@@ -73,7 +73,7 @@ The `layout` hook of file 01's `build` writes them (3.1).
 |---|---|---|
 | `layout` | `node_id`, `x`, `y`, `region` | For a built word or pattern, its row of `registry/layout.tsv`. For a sound, its column and row on the sounds sheet (4.5), with `region` null. |
 | `region` | `region_id`, `parent`, `concept`, `category`, `marks`, `x`, `y` | A region with at least one built word. `concept` is the node its anchor names, or null. `category` is the pattern category, or null. `marks` is a list of up to `mark_count` word IDs, whose pictures mark the region (4.2). `x` and `y` are where the mark stands: the mean of the region's built cells. |
-| `region_span` | `region_id`, `from`, `to`, `r0` | The rows of `registry/spans.tsv` for those regions. |
+| `region_span` | `region_id`, `from`, `to`, `inner` | The rows of `registry/spans.tsv` for those regions. |
 
 ### 2.3 In the learner's profile
 
@@ -139,7 +139,7 @@ strokes; and, to come back from an attempt, the lesson commands of file 07.
   - A region is `{ region, parent, concept, category, marks, x, y }`, as the table has
     it, with each mark as `{ word, asset }`: the word and the asset ID of the picture of
     its first meaning.
-  - A span is `{ region, from, to, r0 }`.
+  - A span is `{ region, from, to, inner }`.
 - For `sounds` it returns `{ content_version, cells, rows, columns }`. A cell is
   `{ node, x, y, tone }`. `rows` and `columns` are the values of file 01's
   `sound.initial` and `sound.final` in the order of the sheet (4.5). They cross as keys,
@@ -237,12 +237,15 @@ hierarchy of meanings and are nested, as that is.
 - **A region has at least `region_min` words.** An ancestor with fewer is no region, and
   its words belong to the region above it as that region's own. The top of the tree is no
   region either: its children are the regions of the top level.
-- **Grammar has a region of its own.** Its children are the pattern categories. A pattern
-  stands in its category, in the order of the syllabus. A grammar word (file 01) has no
-  picture and no kind, so it stands with the first pattern that uses it.
-- **`rest`** is a region of the top level for a word whose meaning has no kept ancestor.
-  Such a word first goes to the region that holds most of the words its meaning is `near`
-  to, and to `rest` only where it is near to none.
+- **Grammar has a region of its own.** Its children are the pattern categories. A grammar
+  word (file 01) has no picture and no kind, so it stands in the category of the first
+  pattern that uses it. Within a category the patterns are placed in the order of the
+  syllabus, each followed by the grammar words that stand with it, and not by commonness
+  (4.3).
+- **`rest`** is a region of the top level for a word with no region above it: its meaning
+  has no kept ancestor, or none that holds `region_min` words. Such a word first goes to
+  the region that holds most of the words its meaning is `near` to, and to `rest` only
+  where it is near to none.
 - **Marks.** A region is marked by pictures: those of its `mark_count` commonest built
   words that have one, sub-regions included. It has no name, since the hierarchy's labels
   are English. `build` chooses the marks afresh each time, so a mark may change as a
@@ -260,8 +263,9 @@ therefore grows outward, where there is always room.
 - **A region is a wedge.** It owns a span of angles round the middle of the sheet, and a
   sub-region owns part of its parent's span. A cell belongs to a span when the angle of
   its centre lies from `from` up to, and not including, `to`, and its distance from the
-  middle is at least `r0`. Where several spans hold a cell, the one with the greatest
-  `r0` has it. The cell at the middle counts as lying straight up.
+  middle is at least `inner`. Spans that hold the same cell are those of a region and of
+  regions inside it, and the innermost has the cell. What is left of a region's span is
+  for its own words. The cell at the middle counts as lying straight up.
 - **A word takes the free cell of its region that is nearest the middle.** Words are
   placed commonest first, by file 01's `word.zipf`, a word without one last, and then by
   ID. Between cells at one distance, the one nearer the middle angle of the span is taken,
@@ -271,9 +275,9 @@ therefore grows outward, where there is always room.
   starts there and spreads outward, and what comes next lies at its edge.
 
 **The first placement.** The full turn is shared among the regions of the top level, and
-each region's span among its sub-regions and its own words, in proportion to the number
-of words each holds. No span is narrower than `span_min`, the others giving up the
-difference in proportion. Every span of the first placement has `r0` 0.
+each region's span among its sub-regions and its own words, in proportion to the number of
+words each holds. No span is narrower than `span_min`, the others giving up the difference
+in proportion. Every span of the first placement has `inner` 0.
 
 **The order round the circle** puts like beside like. A region's vector is the mean of
 its concepts' vectors, made unit length. Among siblings, the one with the most words
@@ -293,11 +297,11 @@ meaning share a region, and need not be side by side.
   middle, by the rule of 4.3. It lands at the region's outer edge, or in a cell left
   free further in.
 - **A new region** is made when at least `region_min` of the new words share a kept
-  ancestor that is no region yet. It takes part of the span of its parent's own words,
-  from the first distance at which that span holds no tile: a new row with that `r0`.
-  The share is the new region's count of words against the count of the parent's own
-  words placed in the same run. The old row stays, so every cell nearer the middle
-  belongs to whom it did.
+  ancestor that is no region yet. It takes the first part of the span of its parent's own
+  words, from the first distance at which that span holds no tile: a new row with that
+  `inner`. For a new region of the top level, that span is the one of `rest`. The share is
+  the new region's count of words against the count of the parent's own words placed in
+  the same run. The old row stays, so every cell nearer the middle belongs to whom it did.
 - **Nothing is ever moved to make room.** A region that grows faster than its
   neighbours reaches further out than they do, and the sheet's outline stops being
   round.
@@ -395,9 +399,11 @@ file 07 section 4.1, and the trackpad is the stage, as in a lesson.
   channel and from where the sheet stands. Nothing chosen on the map is evidence, so the
   core need not decide it, as it must in a lesson.
 - **Further out than `lod_char_px`** a touch selects the region under it, the smallest
-  whose mark is drawn. Its card shows its marks, a line inked along the share of its
-  words that are met, and a square in the colour of their average confidence, both from
-  `learner_rollup`. A region with nothing met has an empty line and an empty square.
+  whose mark is drawn. Its card shows its marks, a line inked along the share of its words
+  that are met, and a square in the colour of their average confidence in the view. Both
+  are from `learner_rollup`, for the region's concept or category. A region with nothing
+  met has an empty line and an empty square. The grammar region and `rest` are no target
+  of a roll-up, and their cards show their marks alone.
 
 **With a pointer.** Where `map.pointer` is on, or no trackpad can be read, `map_enter`
 does not take the pad. The cursor shows. The tile under it is outlined, a rest on a tile
@@ -692,9 +698,8 @@ because `build` stops without it.
      files.
    - With twenty made-up words added to the staging data, every earlier row is unchanged
      and the new rows lie in cells that were free.
-   - With `region_min` made-up words under one new ancestor, a new region appears with
-     one new span whose `r0` is beyond its parent's outermost own tile, and no earlier
-     span row has changed.
+   - With `region_min` made-up words under one new ancestor, a new region appears with one
+     new span that holds no tile placed before, and no earlier span row has changed.
    - `build` stops and names a built word that has no row.
 2. **The hook.** `layout` has one row for each built word, pattern and sound. Every
    `region` row has between one and `mark_count` marks, or none where no word of it has a
