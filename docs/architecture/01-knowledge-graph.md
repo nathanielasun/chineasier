@@ -425,6 +425,7 @@ those places in, and places nothing.
 | `phrase(id)` | A phrase with its text; its items in order, each with its `ord`, its word, whether it is the pattern's word, and `syllable_start`, the zero-based index of its first syllable in `spoken_reading`; the pattern it shows, if it shows one; and how it is said: `reading`, `spoken_reading` and `spoken_alt`. |
 | `contrasts(word)` | Phrase pairs that differ only by that word, both ready: the phrase that has the word, the `ord` the word has in it, and the same phrase without it. |
 | `tiers()` / `tier_nodes(n)` | The tiers present in the build; all nodes in a tier. |
+| `layout(sheet)` / `regions()` | The rows of `layout` for one of the map's two sheets; the rows of `region` and `region_span`. File 08 defines them (its sections 2.2 and 3.3). |
 | `replaced_by(id)` | The ID that stands in place of a retired one, from `replaced`. Nothing for any other ID. |
 
 **One relation for what a node needs.** `prerequisites` and `dependents` follow exactly the
@@ -509,11 +510,11 @@ fetch → parse → select → link → curate → assets → emit → check
   marked (4.5), settles which words are grammar words (4.6), and writes every gap of a
   node's own that rests on a missing decision or on structure (4.7).
 - **assets**: collects approved pictures and earlier forms, from `pictures.tsv`,
-  `origins.tsv` and `curation/generated/`, then runs the hooks. The `clips` hook reads
-  file 05's store, and through it `clips.tsv` and `voices.toml`. The gaps that rest on
-  media, `picture` and `clip`, are written here. What depends on other gaps is worked out
-  last of all, once those are known: the inherited gaps, and a pattern's `phrases` gap
-  (4.7).
+  `origins.tsv` and `curation/generated/`, then runs the hooks. The `layout` hook reads
+  the three placement registries and `config.toml` (file 08). The `clips` hook reads file
+  05's store, and through it `clips.tsv` and `voices.toml`. The gaps that rest on media,
+  `picture` and `clip`, are written here. What depends on other gaps is worked out last of
+  all, once those are known: the inherited gaps, and a pattern's `phrases` gap (4.7).
 - **emit**: writes `content.db` and media. It reads `licences.toml`, which decides
   `meta.redistributable` (2.2).
 - **check**: the checks in section 8.

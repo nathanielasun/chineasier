@@ -112,6 +112,8 @@ Readings are already in the content (file 01). This module adds no table of its 
 
 Named values in one table (section 4.14). Whether the pinyin tool is on is the
 preference `pinyin.use`, `off` by default, kept through file 02's preference commands.
+The preference `pinyin.mentioned`, `off` by default, is set to `on` by whichever screen
+makes the one mention of the tool (4.9), so that it is made once.
 
 ## 3. Interfaces
 

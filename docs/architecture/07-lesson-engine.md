@@ -187,8 +187,8 @@ profile.
 | `lesson.grid` | `off` (the default) or `on`. On, the writing square shows a practice grid (file 03 section 4.3). |
 | `lesson.motion` | `system` (the default) or `reduced`. |
 
-The settings screen also shows the preferences of files 04, 05 and 06, which stay theirs
-(4.21). A night theme, when it is designed, adds a preference of its own (4.20).
+The settings screen also shows the preferences of files 04, 05, 06 and 08, which stay
+theirs (4.21). A night theme, when it is designed, adds a preference of its own (4.20).
 
 ### 2.4 Inside the app
 
@@ -1766,7 +1766,8 @@ is: one try, and nothing shown after "don't know". A node about which nothing ca
 played is not started, and the map is told why. After the answer the run ends and the
 learner is back on the map. The run's last report says whether the answer was right (3.1),
 and after a failure the map can show the route to the node, from file 02's
-`learner_route`. File 08 section 4.11 says how it is shown.
+`learner_route`. File 08 section 4.11 says how it is shown. A run begun on the map and
+left with `lesson_leave` goes back to the map as well.
 
 **A spelling lesson** exists only while the pinyin tool is on (file 04). It is its own
 kind of run.
@@ -2271,8 +2272,8 @@ of the trackpad, with everything a step needs inside it and one band beneath.
 
 **Symbols.** One set of line drawings, in Ink, at one stroke weight, with no fill: the
 controls of 4.2, the microphone and its six reasons, the mark of a sound, the ear, eye and
-hand, the empty mark, the later mark and the wave of a sound part. No emoji and no icons
-from a kit.
+hand, the empty mark, the later mark and the wave of a sound part. The map adds seven of
+its own, in the same hand (file 08 section 4.8). No emoji and no icons from a kit.
 
 **Motion.** These move by themselves, and nothing else does: a stroke being written by the
 program; a square's colour shifting; the earlier forms of a character giving way to each

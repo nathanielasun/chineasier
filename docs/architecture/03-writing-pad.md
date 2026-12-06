@@ -977,7 +977,7 @@ been tested on real traces.
 | The app loses focus, or a system gesture fires, while writing | Write mode ends, the cursor returns, strokes are kept, and the answer is marked interrupted. |
 | The window is moved or resized while the pad is held | The cursor is parked again at the centre of the capture layer, still detached and hidden. Touches keep arriving (4.1). |
 | The app crashes or is killed with the cursor hidden and detached | The guard restores it where it runs. Killed outright, the system is expected to show the cursor and attach it again, since both belong to the process (4.1). Untested. The app also attaches the cursor each time it starts. |
-| A second finger or a palm touches the pad | Ignored and noted. |
+| A second finger or a palm touches the pad | Ignored and noted. On the map, which asks for gestures, a second finger ends the pen's touch instead (4.1). |
 | The force reader cannot start, or its first scans make no sense | It switches itself off for the session. Force is null and the ink follows speed. Nothing else changes, and the log says why. |
 | The force reader's scan is stale, or no contact lies near the pen | That point's force is null, and the ink carries on from the stroke's last force. |
 | A system update changes the private framework | The same as the reader failing to start. Capture and scoring do not depend on it. |
@@ -1003,6 +1003,7 @@ been tested on real traces.
 | Reading the private framework while a character is being written does not disturb system gestures or other apps | Use over a week | Leave the reader out |
 | The cursor comes back after the app is killed: visible, and moving with the trackpad. Hiding and detaching are both expected to end with the process (4.1). | Hands-on test 1: kill the app outright in write mode, once in a step that chooses and once in the middle of a character | A small watchdog process, which shows the cursor and attaches it when the app's process ends |
 | Parking the cursor again when the window moves keeps touches arriving, with no flash of the cursor | The same test: move and resize the window from the keyboard, and go to and from full screen, with the pad held | Give the pad back when the window moves, and take it again at the next touch on the stage |
+| Where gestures are asked for, the system's scroll and magnify events still reach the layer while the cursor is parked, frozen and hidden | Hands-on test 1 | The layer works both out from the two touches it sees, and sends the same `scroll` and `magnify` events |
 | One-finger writing rarely triggers a system gesture | Count interruptions over a week of use | Suggest turning the gestures off in System Settings |
 | Ink through a channel to a canvas keeps up with the finger | Measure in the same test | Live ink in the native layer |
 | A tap of Shift is reported cleanly to the web view | Same test | Detect keys in the native layer |
