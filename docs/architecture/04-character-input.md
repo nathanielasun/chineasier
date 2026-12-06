@@ -608,9 +608,9 @@ standing carries it. That is a neutral-tone sound for which the build holds fewe
 two frames (file 01's `frames`): its listening question needs two carriers. Without the
 waiver such a sound could never be spelled, whatever the learner studied.
 
-The second condition matters for tone changes. 你好 is said with `ní` and written `nǐ`.
-Unless some spelled word is actually written with `ní`, the learner is never asked to spell
-it.
+The second condition matters for tone changes. 你好 is said with `ní` and written `nǐ`. Its
+spelling therefore counts for the sound `nǐ` and not for `ní`: unless some spelled word is
+actually written with `ní`, the learner is never asked to spell it.
 
 **Scoring** (`spell.syllable`). The typed letters must be exactly the syllable as pinyin
 writes it, and the tone must match. `liou` for `liu` is wrong, and so is `jv` for `ju`. `ü`

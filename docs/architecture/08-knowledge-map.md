@@ -175,12 +175,13 @@ file 07.
     first time, so it records no `spelled` event.
 - `map_spelled` returns a list of `{ sound, syllable }`. With the pinyin tool off it is
   empty. With it on, a sound is listed when a word that file 02's `learner_spelled` lists
-  is written with it: said with it, at a place where no tone change applies (file 01's
-  `sounds` says where one does). `syllable` is that syllable of the word's `pinyin`. A
-  sound that is only ever the changed tone of a spelled word is not listed, which is file
-  04's rule for when a sound has a spelling (its section 4.11). With 你好 the only word
-  spelled, `sound:hao3` is listed. `sound:ni2` is not, being said there and not written,
-  and neither is `sound:ni3`, being written there and not said.
+  is written with it, which is file 04's second condition for spelling a sound (its
+  section 4.11). At each place in such a word, the sound it is written with is the sound
+  said there, or, where a tone change applies, the sound of the dictionary syllable that
+  file 01's `sounds` gives for that place, if the build has that sound. `syllable` is that
+  syllable of the word's `pinyin`. With 你好 the only word spelled, `sound:hao3` is listed
+  with `hǎo` and `sound:ni3` with `nǐ`. `sound:ni2` is not listed: it is said there and
+  never written.
 - `graph_get_neighbourhood` returns eleven fields: `node`, `kind`, `tier` and `ready`
   as file 01's `node` gives them, and `written`, `english`, `concepts`, `chars`,
   `sounds`, `used_in` and `statement`.
@@ -959,8 +960,8 @@ because `build` stops without it.
    - 好 inside 你好 has the colour of the tile 好 in every view.
    - The sounds sheet has no heading. With the pinyin tool off no cell shows a spelling.
      With it on, a cell shows one only where a word whose spelling has been shown is
-     written with that sound: with 你好 shown, `sound:hao3` has one and `sound:ni2` has
-     none.
+     written with that sound: with 你好 shown, `sound:hao3` and `sound:ni3` have one and
+     `sound:ni2` has none.
 4. **The hand.** With the pad taken:
    - A touch selects the tile under it, a slide moves the selection, and a lift keeps
      it. A lift over paper leaves nothing selected.
