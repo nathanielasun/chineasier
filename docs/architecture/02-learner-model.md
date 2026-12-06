@@ -178,7 +178,7 @@ The shape of what each takes and returns is in 3.5.
 | `learner_unscored(capture_kind)` | Attempts of that capture kind with no scorer on the attempt or any rescore, oldest first. Excludes practice and "don't know". File 06 filters the returned speech rows by current proof coverage before backfill. A take marked `speech.gate` has already been settled. |
 | `learner_confidence(node)` | How the node stands: whether and how it is met, whether its stroke order has been introduced and its spelling shown, how each of its skills stands, and which restarts of it the map may still take back (4.16). A value that rests on inference alone carries a mark (4.8). |
 | `learner_confidence_map(view, nodes)` | One value per node for a view: `reading`, `writing`, `oral` or `combined`, with the same mark on a node whose value rests on inference alone. |
-| `learner_rollup(target)` | The share met and the average confidence of what is met, for one target (4.8). Where there is nothing to average it returns no average, and says so. |
+| `learner_rollup(target, view)` | The share met and the average confidence of what is met, for one target in one view (4.8). Where there is nothing to average it returns no average, and says so. |
 | `learner_frontier(max_cost)` | The frontier of 4.10, for the map. |
 | `learner_unsettled()` | The unsettled nodes, least confident first, for the program to show when pressure is high (4.9). |
 | `learner_preference_get(key)` / `learner_preference_set(key, value)` | Reads a setting; changes one, recording the change as an event. This is how any module asks whether the pinyin tool is on. |
@@ -334,7 +334,7 @@ while nothing ready that contains it, or is said with it, can carry the question
 | `learner_loop(loop)` | `{ loop, session_id, started_at, content_version, app_version, events, attempts, ended, answered_elsewhere }`. The versions are those of the loop's session. `events` are the loop's `introduced`, `recap`, `recap_ended` and `loop_ended` events in order. `attempts` are its attempts as first stored, in order. With `loop` null it is the newest loop that has not ended, or null. |
 | `learner_confidence(node)` | `{ met, through, stroke_order, spelled, skills, restarts }`. `met` is `taught`, `shown` or null, and `through` is the skill a node met by being shown was shown through. `stroke_order` and `spelled` are true or false where they apply. `skills` has one entry for each skill the node tracks: `{ skill, status, memory, fluency, confidence, proved, firm, step, inferred }`, where `memory` is as adjusted (4.7) and `inferred` is true for a value that rests on inference alone. `restarts` is a list of `{ event, skills }`, newest first: the restarts of the node that the map may still take back (4.16). |
 | `learner_confidence_map(view, nodes)` | A list of `{ node, met, value, inferred }`. `met` is as `learner_confidence` gives it. `value` is null for an unmet node, and for a family that does not apply to the node (4.8). |
-| `learner_rollup(target)` | `{ share_met, average }`, with `average` null where there is nothing to average, and both null for a target with no members. `target` is `{ kind, value }`: `kind` is `concept`, `domain`, `category`, `tier`, `tone`, `initial` or `final`, the targets of 4.8, the last three under the names of file 01's `sound` columns. `value` is the node's ID, the category's name, the tier's number, or that column's value. |
+| `learner_rollup(target, view)` | `{ share_met, average }`, with `average` null where there is nothing to average, and both null for a target with no members. `view` is as `learner_confidence_map` takes it. `target` is `{ kind, value }`: `kind` is `concept`, `domain`, `category`, `tier`, `tone`, `initial` or `final`, the targets of 4.8, the last three under the names of file 01's `sound` columns. `value` is the node's ID, the category's name, the tier's number, or that column's value. |
 | `learner_confusables(node, skill, n)` | At most `n` of `{ node, why }`, where `why` is `mixed_up`, `lookalike`, `close_sound` or `not_firm`, in that order. |
 | `learner_unsettled()` | A list of `{ node, skills }`. |
 | `learner_frontier(max_cost)` | A list of `{ item, cost }`. |
@@ -872,8 +872,9 @@ characters that contain it, as indirect credit for `write`.
   it.
 
 **Roll-ups** return two numbers: the share of member nodes met, and the average confidence
-of those met. Coverage and strength are kept apart so that a small, strong region and a
-large, weak one do not look alike. The targets:
+of those met, taken over their values in the view asked for. Coverage and strength are
+kept apart so that a small, strong region and a large, weak one do not look alike. The
+targets:
 
 | Target | Members |
 |---|---|
@@ -2143,5 +2144,5 @@ Exact function names in these crates are confirmed when the project is scaffolde
 ## 9. Carried forward
 
 What this file handed to files 03 to 07 is stated in those files, and is not repeated
-here. What it hands to the two files still to be written is in the README's lists "File
-08 must settle" and "File 09 must settle".
+here. What it handed to file 08 is settled there. What it hands to file 09 is in the
+README's list "File 09 must settle".
