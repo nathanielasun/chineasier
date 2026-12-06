@@ -81,11 +81,12 @@ table takes the next number from one counter, `seq`, so the whole record has a s
 - **A new session starts** with a profile's first row; with the first learner row written
   more than `session_gap` after the last one; and with the first row written after the
   content version or the app's version has changed.
-- **A learner row** is an attempt, an event of the learner's own choosing, or a teaching
-  act they went through: `introduced`, `recap`, `recap_ended` and `spelled`. Rows the
-  program writes by itself, a `loop_ended`, a rescore, a parameter set adopted or a
-  calibration carried forward, neither start a session nor keep one going: a rescore
-  written in the middle of a long break must not join the two sides of it.
+- **A learner row** is an attempt, an event of the learner's own choosing, a look on the
+  map among them (`looked`), or a teaching act they went through: `introduced`, `recap`,
+  `recap_ended` and `spelled`. Rows the program writes by itself, a `loop_ended`, a
+  rescore, a parameter set adopted or a calibration carried forward, neither start a
+  session nor keep one going: a rescore written in the middle of a long break must not
+  join the two sides of it.
 - **The gap is wall time**, which runs while the machine sleeps. Closing the program and
   opening it again inside that time continues the session.
 - **A loop stays in one session.** While a loop is open its rows go to its session,
@@ -890,7 +891,9 @@ members and none met returns a share of zero and no average. In a family view wh
 met member has a value, the share is returned and no average.
 
 **Adjective steps** for the detail view, per skill: `new` (status `learning`), then `shaky`,
-`steady`, `fluent` by confidence once known, split at `step_shaky` and `step_fluent`.
+`steady`, `fluent` by confidence once known, split at `step_shaky` and `step_fluent`. A
+skill whose status is `none` or `inferred` has no step, and `learner_confidence` gives
+its `step` as null.
 
 ### 4.9 The allowance
 
@@ -1263,8 +1266,9 @@ sides. A word below the edge that is not known costs one failed check, and is th
 taught. A word above it that is known is found by the running estimate described under
 "During study".
 
-**What the edge changes.** Words at or below it are not marked as probably known and get no
-credit. They stay unmet. They are expected to be known, which has two effects:
+**What the edge changes.** Words at or below it are not marked as probably known and get
+no credit. They stay unmet. They are expected to be known, which has two effects, on every
+such word but one the learner has looked at (above):
 
 - They are queued for cold checks in the review stream, commonest first.
 - When one comes up as a loop item, the side of it that the family covers is marked `check`
@@ -1364,10 +1368,10 @@ The review stream, in order:
 3. **Speed**: proved skills that are not firm, the least fluent first. One is offered
    only when at least `prove_gap` first tries, of any node, have been made since its own
    last one.
-4. **Ahead**: cold checks of words at or below an edge, then of `inferred` items that a
-   question can reach. A character that is never asked on its own is checked through a
-   word spelled with it. A node that no question reaches (4.8) is left out: its `inferred`
-   status is final, and nothing is owed on it.
+4. **Ahead**: cold checks of words at or below an edge that the learner has not looked at
+   (4.11), then of `inferred` items that a question can reach. A character that is never
+   asked on its own is checked through a word spelled with it. A node that no question
+   reaches (4.8) is left out: its `inferred` status is final, and nothing is owed on it.
 
 **Sections 2 to 4 take turns.** Once nothing is owed, the stream deals one thing from
 each of the three in rotation, passing over a section that has nothing. Taken strictly
