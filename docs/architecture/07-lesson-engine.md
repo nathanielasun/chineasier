@@ -685,13 +685,14 @@ together must fall under one in a hundred:
 | Speaking two syllables with tones | 2 |
 | Speaking one syllable with a tone and one neutral | 3 |
 | Speaking a neutral syllable alone, in a frame or a phrase | 7 |
-| Writing, spelling, and building on a full palette | 1 |
-| Building a two-piece character that is written against its diagram's usual order | 2 |
+| Writing or spelling | 1 |
+| Building two ordinary slots with ten diagrams and eight tiles | 1 |
+| Building two slots with eight tiles when the filling order gives away the arrangement | 2 |
 
-A character built from a short palette, as in the first loops, may need a second right
-answer: file 04 declares the chance from the tiles really shown. So may one written
-against its diagram's usual order. A loop does not always ask as many times as this table
-calls for (4.9). The run of right answers is kept by file 02 across loops and sessions, so
+For any other build, file 04 declares the chance from the choices actually shown. With
+only two tiles and two slots whose filling order gives away the arrangement, the chance
+is one in four. Four such right answers take the product below one in a hundred. A loop
+does not always ask as many times as this table calls for (4.9). The run of right answers is kept by file 02 across loops and sessions, so
 a skill not proved when its loop ends goes on toward proof whenever it is next asked, in
 review.
 
@@ -699,7 +700,7 @@ review.
 
 | Signal | Chosen | Spoken | Handwritten | Built | Typed |
 |---|---|---|---|---|---|
-| `prompt_ms` | The length of the prompt's clip. 0 where nothing played. | The same | The same | The same | The same |
+| `prompt_ms` | File 00 section 5.6. Subtract `shown_at` from the audible end of the initial prompt. While its clip is playing, that end is its reported `started_at` plus the clip's `ms` (file 05 section 4.11). | The same | The same | The same | The same |
 | `first_action_ms` | To the first touch | File 06 | File 03 | File 04 | To the first key |
 | `active_ms` | From the first touch to the lift that chose | File 06 | File 03 | File 04 | From the first key to confirming |
 | `total_ms` | Yes | Yes | Yes | Yes | Yes |
@@ -718,7 +719,8 @@ of the prompt to that moment: `first_action_ms` and `active_ms` together, less
 `prompt_ms`. A finger that lands at once and then hovers has not answered at once. A built
 answer is not of this kind. Like a written one it has working time of its own: its
 thinking time ends at the first touch, and `active_ms` is paced per part placed (file 02
-section 4.6).
+section 4.6). For example, a clip that starts 200 ms after display and lasts 900 ms gives
+`prompt_ms` of 1,100. A choice at 1,400 ms took 300 ms after the prompt ended.
 
 `sound_pick` is the one exception. Its tiles have to be heard before one can be chosen,
 so its time measures listening and not knowing. File 02 sets its timing aside, as it does
@@ -849,7 +851,7 @@ once that is at least two. In a first loop whose sounds all have one tone it is 
 asked.
 
 **The palette and the arrangements** of a building question are chosen as file 04 lays
-down. The eight tiles stand on the ring in the ring's order, and the diagrams in the
+down. The tiles stand on the ring in the ring's order, and the diagrams in the
 rows (4.16).
 
 **Whether a question can be played** is checked before it is asked, for every kind of
@@ -1053,8 +1055,9 @@ sides: by ear, by sight and in writing (its section 4.11). Each step belongs to 
   is repeated, as 4.14 describes.
 - Where the item brings a carrier with it, as file 02 lets a one-syllable word in the
   neutral tone do, that carrier's sound is introduced first, like any new sound: heard
-  alone and repeated. Then the frames. The carrier counts as usable from the moment it
-  has been heard in the item.
+  alone and repeated before the first step that plays a frame. Once the carrier has been
+  heard, pass its sound ID as `introduced_carrier` to `audio_model` for this item's frames.
+  If the introduction starts over, the carrier is heard again.
 - Where the sound comes inside a longer word and no carrier is met, as the second
   syllable of 妈妈 may, it is heard only inside that word. Nothing is asked about it
   until a carrier is met.
@@ -1235,8 +1238,8 @@ was taught or proved before, and the loop leaves it alone.
   introduced** (file 00 section 5.7). In a loop that teaches the word's writing that is
   always so by the time it is asked. A cold check is the one exception.
 - **Before a first question the loop checks that review has not asked it meanwhile.**
-  Where a first try for that node and skill was recorded outside the loop after the loop
-  began, the question is not asked again. A check of this loop that failed is not such a
+  Where `learner_loop` lists that node and skill in `answered_elsewhere`, the question is
+  skipped. A check of this loop that failed is not such a
   try: its side is then taught and asked like any other.
 - **A recognition skill's own questions are at most five in one loop**: `pick_passes` and
   `reask_max` together, however often it is missed. Three things are not counted in the
@@ -2061,7 +2064,7 @@ takes their place for the rest of the question. Neither has wings.
   did to the learner's record of mix-ups (file 04). The rows show the arrangement
   diagrams. Each diagram is a small square divided by thin lines into its slots, with
   nothing in them. A touch chooses one.
-- The ring then shows the eight tiles, each drawn from its strokes, in the order file 04
+- The ring then shows the offered tiles, each drawn from its strokes, in the order file 04
   gives them.
 - **The centre holds everything else.** The picture stands small at its top. Under it the
   word stands in a row: characters already built in black, the character being built as
@@ -2782,6 +2785,9 @@ could not be asked is owed as unasked once it can be.
      afresh. Kill it after the attempt commit and verify the answer is present once.
    - A loop that was left is closed when the content has changed, however short the
      time.
+   - Leave a loop before a character's first writing question. Write that character in a
+     word during review and reopen the loop. Its first writing question for the character
+     is skipped. With only a guided trace in between, the question is still due.
    - A lesson left untouched for `recap_after` pauses itself.
    - A pause begun four minutes into an answer and lifted two minutes later keeps the
      answer and owes no recap: the time away is counted from the key that paused.

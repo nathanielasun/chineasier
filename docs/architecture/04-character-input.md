@@ -67,7 +67,7 @@ A built character is not a capture. It is the attempt's `response`:
 | `arrangement` | The arrangement as finally chosen: the diagram alone where no slot was divided, and otherwise in the form of file 01's `slots`, as `⿰[0]⿱[1.0][1.1]` for one piece beside two stacked. |
 | `slots` | What was placed in each slot at the end, by the slot's path in that form. No slot is empty: an answer is not taken with one unfilled (4.5). |
 | `steps` | Every choice and removal in order, each with `t`, its time since the first touch, and its `kind`. `arrange` has `value`, the diagram chosen, and `slot`, the path of the slot it divides, left out for the outer arrangement. `place` has `slot` and `piece`. `remove` takes back the last thing done, and `clear` everything. This is where undone pieces and restarts are counted from. |
-| `palette` | The eight tiles offered, in the order shown: the order of the ring's places in file 07, clockwise from the top left. |
+| `palette` | The tiles offered, up to eight, in the order shown around file 07's ring, clockwise from the top left. |
 | `arrangements_shown` | How many arrangement diagrams were on offer, for the guess chance. |
 | `touches` | Every touch of the answer in order, as file 07 section 2.1 defines the field for a chosen answer, a touch the system cancelled included. Left out of the example above. |
 
@@ -119,7 +119,7 @@ preference `pinyin.use`, `off` by default, kept through file 02's preference com
 
 | Command | Does |
 |---|---|
-| `build_begin(question_id, char)` | For a character ID, chooses the palette and returns `{ tiles, diagrams, guess_chance }`. `tiles` are the eight in the ring's order, each `{ piece, strokes }`, with the strokes to draw it as file 03's `ink_reference` gives a character's. `diagrams` are the twelve places of the two rows, the top row first and each from the left, each a diagram or null for a blank place; the twelfth is always blank. `guess_chance` is the figure to declare (4.6). Does not return the answer. **Called once for a question**, when it is first shown. Every try of the question uses what that one call returned, which the lesson engine keeps with the step in hand (file 07). |
+| `build_begin(question_id, char)` | For a character ID, chooses the palette and returns `{ tiles, diagrams, guess_chance }`. `tiles` are the tiles actually offered, up to eight, in the ring's order, each `{ piece, strokes }`, with the strokes to draw it as file 03's `ink_reference` gives a character's. `diagrams` are the twelve places of the two rows, the top row first and each from the left, each a diagram or null for a blank place; the twelfth is always blank. `guess_chance` is the figure to declare (4.6). Does not return the answer. **Called once for a question**, when it is first shown. Every try of the question uses what that one call returned, which the lesson engine keeps with the step in hand (file 07). |
 | `build_score(response, char)` | `{ score, correct, detail }` for a built answer (2.2). A pure function. |
 | `build_reveal(char)` | The character's true arrangement, slots and pieces, for showing after an answer and for introducing a character: `{ arrangement, slots }`, with each slot as `{ path, piece, box, strokes }`. `path`, `piece` and `box` are as file 01's `slots` call gives them, and `strokes` are the piece's own inside the character: the rows of file 01's `strokes(char)` whose `part_path` is the slot's `path` or lies beneath it. Null for a character that cannot be built (4.1). |
 
@@ -384,9 +384,10 @@ result still says which pieces the learner knew.
 
 `build_begin` works the chance out from what it is about to show and returns it, and the
 lesson engine declares it on each attempt. One correct build then proves the item under
-file 00 section 5.4, with two exceptions: a character built on a short palette (section
-6), and a two-piece character written against its diagram's order, whose 1 in 64 is
-above that section's one in a hundred. Each needs a second right build.
+file 00 section 5.4 whenever that chance is below one in a hundred. For example, with ten
+diagrams and four tiles, two ordinary slots give one in 160. If the filling order gives
+away the arrangement, the same tiles give one in 16. Each later correct first try uses
+the chance of its own palette.
 
 **Signals.**
 

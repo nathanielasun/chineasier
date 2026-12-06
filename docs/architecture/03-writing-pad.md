@@ -73,7 +73,7 @@ fixes every field.
 |---|---|
 | `mode` | `recall`, `guided` or `trace`. |
 | `first_action_ms` | From the moment the prompt reached the screen to the first contact. It is the attempt's signal of the same name (file 00 section 5.6). The pad cannot see the prompt, so the holder gives its time to `pad_finish` (3.1). Null in a trace written without it: an unfinished one, or one kept after "don't know". |
-| `prompt_ms` | How long the prompt's first presentation ran: again the attempt's own signal, as the holder gave it. The two are kept in the trace so that the scorer can time the first character from the file alone (4.9). Null as above. |
+| `prompt_ms` | The attempt's `prompt_ms` from file 00 section 5.6, as the holder gave it. Together with `first_action_ms` it lets the scorer time the first character from the trace alone (4.9). Null as above. |
 | `device.kind` | `trackpad` or `mouse`. The attempt carries the same value as its `device` signal (file 00 section 5.6), so that file 02 can keep a pace for each without opening the trace. |
 | `device.source` | `appkit-touch`, `multitouch-private` or `pointer`. |
 | `device.width_mm`, `height_mm` | Physical size of the surface, read from the device. With a mouse there is no surface, and this is the size the stage was laid out for (4.2). |

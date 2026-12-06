@@ -306,9 +306,8 @@ fluently an item is recalled, so a learner who takes something in at once is not
 wait. A skill that has been answered right, and not yet often enough to be proved, is
 asked again without waiting for its memory to fade (file 02).
 
-Handwriting has a guess chance near zero, and so has building, with two exceptions that
-need a second right build: a short palette, and a two-piece character written against its
-diagram's order (file 04 section 4.6). A spoken answer is judged on its tones (section
+Handwriting has a guess chance near zero. Building uses the chance of the arrangement and
+tiles actually offered (file 04 section 4.6). A spoken answer is judged on its tones (section
 5.8), so it can pass when the learner says a different word. File 07 section 4.4 declares
 the chance of every kind of answer and tables how many right answers each needs: three on
 a field of eight pictures, four for one syllable said with its tone. Two things belong to
@@ -358,7 +357,7 @@ is submitted.
 
 | Signal | Meaning |
 |---|---|
-| `prompt_ms` | Length of the prompt's first presentation: how long the clip or animation ran. Zero for a still prompt. |
+| `prompt_ms` | Elapsed milliseconds from display of the prompt to the end of its first presentation, including any delay before its clip or animation starts. Zero for a still, silent prompt. Replays leave this value unchanged. |
 | `first_action_ms` | Time from the start of the prompt to the first stroke, sound, touch or key. For an answer that is chosen or typed, the learner commits only at the lift or at confirming, so file 02 takes thinking time to that moment (file 07). |
 | `active_ms` | Time from that first action to the last one: the last lift, the last part placed, the end of speech. For an answer given in several parts, such as a word written one character at a time, the sum of each part's active time. |
 | `total_ms` | Time from the start of the prompt to submission. |

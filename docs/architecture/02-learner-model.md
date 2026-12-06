@@ -327,7 +327,7 @@ while nothing ready that contains it, or is said with it, can carry the question
 
 | Command | Returns |
 |---|---|
-| `learner_loop(loop)` | `{ loop, session_id, started_at, content_version, app_version, events, attempts, ended }`. The versions are those of the loop's session. `events` are the loop's `introduced`, `recap`, `recap_ended` and `loop_ended` events in order. `attempts` are its attempts as first stored, in order. With `loop` null it is the newest loop that has not ended, or null. |
+| `learner_loop(loop)` | `{ loop, session_id, started_at, content_version, app_version, events, attempts, ended, answered_elsewhere }`. The versions are those of the loop's session. `events` are the loop's `introduced`, `recap`, `recap_ended` and `loop_ended` events in order. `attempts` are its attempts as first stored, in order. With `loop` null it is the newest loop that has not ended, or null. |
 | `learner_confidence(node)` | `{ met, through, stroke_order, spelled, skills }`. `met` is `taught`, `shown` or null, and `through` is the skill a node met by being shown was shown through. `stroke_order` and `spelled` are true or false where they apply. `skills` has one entry for each skill the node tracks: `{ skill, status, memory, fluency, confidence, proved, firm, step, inferred }`, where `memory` is as adjusted (4.7) and `inferred` is true for a value that rests on inference alone. |
 | `learner_confidence_map(view, nodes)` | A list of `{ node, met, value, inferred }`. `met` is as `learner_confidence` gives it. `value` is null for an unmet node, and for a family that does not apply to the node (4.8). |
 | `learner_rollup(target)` | `{ share_met, average }`, with `average` null where there is nothing to average, and both null for a target with no members. `target` is `{ kind, value }`: `kind` is `concept`, `domain`, `category`, `tier`, `tone`, `initial` or `final`, the targets of 4.8, the last three under the names of file 01's `sound` columns. `value` is the node's ID, the category's name, the tier's number, or that column's value. |
@@ -340,6 +340,12 @@ while nothing ready that contains it, or is said with it, can carry the question
 | `learner_unscored(capture_kind)` | A list of attempts as stored. `capture_kind` is `strokes` or `audio`. |
 | `learner_calibration(id)` | A row of file 06 section 2.2, or null. `id` may be null (3.2). |
 | `learner_preference_get(key)` | The value as text: the key's default where it was never changed. |
+
+`answered_elsewhere` lists distinct `{ node, skill }` pairs with a direct first try in force
+from an attempt recorded after the loop row in `seq` order and outside that loop. This includes
+attempts with a null `loop_id`. Apply section 4.2 to the effective score and parts, so a
+character written within a word counts and a practice or unscored answer contributes nothing.
+File 07 reads this list afresh when choosing a turn.
 
 ## 4. Internal design
 

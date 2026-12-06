@@ -417,7 +417,7 @@ beforehand, so a build never runs a speech model.
 | `lookalikes(id)` | Characters or parts easily taken for this one, closest first (section 4.3). |
 | `pinyin(word)` | The word's written pinyin with tone marks, syllable by syllable: the dictionary tones, not the tones as said. A syllable with the `r` ending is written as one, `nǎr`, as pinyin writes it. |
 | `phrases_for(node)` | Ready phrases that contain a word or show a pattern. |
-| `phrase(id)` | A phrase with its text; its items in order, each with its `ord`, its word, whether it is the pattern's word, and the place of its first syllable among the phrase's syllables as said; the pattern it shows, if it shows one; and how it is said: `reading`, `spoken_reading` and `spoken_alt`. |
+| `phrase(id)` | A phrase with its text; its items in order, each with its `ord`, its word, whether it is the pattern's word, and `syllable_start`, the zero-based index of its first syllable in `spoken_reading`; the pattern it shows, if it shows one; and how it is said: `reading`, `spoken_reading` and `spoken_alt`. |
 | `contrasts(word)` | Phrase pairs that differ only by that word, both ready: the phrase that has the word, the `ord` the word has in it, and the same phrase without it. |
 | `tiers()` / `tier_nodes(n)` | The tiers present in the build; all nodes in a tier. |
 | `replaced_by(id)` | The ID that stands in place of a retired one, from `replaced`. Nothing for any other ID. |
@@ -445,6 +445,10 @@ computed, so its fields are named here: `{ arrangement, slots }`, the text of
 is a part's ID or a one-off piece's `piece:` name, and `box` is `{ x, y, w, h }`, the
 rectangle that holds the piece's strokes, in the 0 to 1 coordinates of the character's
 own strokes.
+
+`phrase(id)` computes each item's `syllable_start` from the number of spoken syllables
+in the preceding items after section 4.8 joins the `r` ending. Its syllables run up to
+the next item's start, or the end of `spoken_reading` for the last word.
 
 Links are loaded into memory when the graph opens; row details are read on demand.
 
