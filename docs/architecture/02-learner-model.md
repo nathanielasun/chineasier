@@ -175,7 +175,7 @@ The shape of what each takes and returns is in 3.5.
 | `learner_calibration(id?)` / `learner_record_calibration(row)` | With no ID, the voice calibration in force, or, while none is, the newest provisional row. With an ID, that row, so that an old attempt can be scored on the scale it was made under. The second appends one. Rows are never changed (file 06). |
 | `learner_attempt(attempt_id)` | One attempt as stored: its record, its parts, and its newest rescore where it has one. |
 | `learner_unscored(capture_kind)` | Attempts of that capture kind with no scorer on the attempt or any rescore, oldest first. Excludes practice and "don't know". File 06 filters the returned speech rows by current proof coverage before backfill. A take marked `speech.gate` has already been settled. |
-| `learner_confidence(node)` | How the node stands: whether and how it is met, whether its stroke order has been introduced and its spelling shown, and how each of its skills stands. A value that rests on inference alone carries a mark (4.8). |
+| `learner_confidence(node)` | How the node stands: whether and how it is met, whether its stroke order has been introduced and its spelling shown, how each of its skills stands, and which restarts of it the map may still take back (4.16). A value that rests on inference alone carries a mark (4.8). |
 | `learner_confidence_map(view, nodes)` | One value per node for a view: `reading`, `writing`, `oral` or `combined`, with the same mark on a node whose value rests on inference alone. |
 | `learner_rollup(target)` | The share met and the average confidence of what is met, for one target (4.8). Where there is nothing to average it returns no average, and says so. |
 | `learner_frontier(max_cost)` | The frontier of 4.10, for the map. |
@@ -331,7 +331,7 @@ while nothing ready that contains it, or is said with it, can carry the question
 | Command | Returns |
 |---|---|
 | `learner_loop(loop)` | `{ loop, session_id, started_at, content_version, app_version, events, attempts, ended, answered_elsewhere }`. The versions are those of the loop's session. `events` are the loop's `introduced`, `recap`, `recap_ended` and `loop_ended` events in order. `attempts` are its attempts as first stored, in order. With `loop` null it is the newest loop that has not ended, or null. |
-| `learner_confidence(node)` | `{ met, through, stroke_order, spelled, skills }`. `met` is `taught`, `shown` or null, and `through` is the skill a node met by being shown was shown through. `stroke_order` and `spelled` are true or false where they apply. `skills` has one entry for each skill the node tracks: `{ skill, status, memory, fluency, confidence, proved, firm, step, inferred }`, where `memory` is as adjusted (4.7) and `inferred` is true for a value that rests on inference alone. |
+| `learner_confidence(node)` | `{ met, through, stroke_order, spelled, skills, restarts }`. `met` is `taught`, `shown` or null, and `through` is the skill a node met by being shown was shown through. `stroke_order` and `spelled` are true or false where they apply. `skills` has one entry for each skill the node tracks: `{ skill, status, memory, fluency, confidence, proved, firm, step, inferred }`, where `memory` is as adjusted (4.7) and `inferred` is true for a value that rests on inference alone. `restarts` is a list of `{ event, skills }`, newest first: the restarts of the node that the map may still take back (4.16). |
 | `learner_confidence_map(view, nodes)` | A list of `{ node, met, value, inferred }`. `met` is as `learner_confidence` gives it. `value` is null for an unmet node, and for a family that does not apply to the node (4.8). |
 | `learner_rollup(target)` | `{ share_met, average }`, with `average` null where there is nothing to average, and both null for a target with no members. `target` is `{ kind, value }`: `kind` is `concept`, `domain`, `category`, `tier`, `tone`, `initial` or `final`, the targets of 4.8, the last three under the names of file 01's `sound` columns. `value` is the node's ID, the category's name, the tier's number, or that column's value. |
 | `learner_confusables(node, skill, n)` | At most `n` of `{ node, why }`, where `why` is `mixed_up`, `lookalike`, `close_sound` or `not_firm`, in that order. |
@@ -1630,6 +1630,11 @@ for them. Nothing is deleted.
   that restart had never been made. The earlier evidence counts again, and so does
   whatever was answered in between: those attempts are in the record like any others, in
   their place in its order.
+- **Which restarts the map offers to take back.** Any restart can be cancelled, whenever
+  it was made. The map offers it only until the node is next answered (file 08 section
+  4.13). So `learner_confidence` lists, for a node, the restarts that name it, that have
+  not been cancelled, and that no attempt on that node has followed in the record. Each
+  is given with the skills it names that the node tracks.
 
 ### 4.17 Profile lifecycle
 
@@ -1865,20 +1870,21 @@ Exact function names in these crates are confirmed when the project is scaffolde
 2. **Lasting record.** No lasting row is ever updated or deleted; a second write to the same
    attempt is rejected. `seq` has no gaps or repeats. A capture exists on disk before its
    row does, and when the capture cannot be written no row appears.
-3. **Replay.** Replaying the same record twice gives identical derived tables. Deleting the
-   derived tables and reopening restores them. State built row by row equals state built by
-   a full rebuild. Adding a rescore row triggers a rebuild that uses the new score. An
-   attempt rescored twice is read with the parts of its second rescore only. `learner
-   rescore` run with unchanged scorers appends nothing; after a scorer changes it appends
-   one rescore for each attempt whose result differs, a built answer among them. A rebuild
-   stopped halfway is detected and run again. A restart followed by its cancellation gives
-   the state from before the restart, with whatever was answered in between counted as
-   well. Restarting `write` on a word's character leaves the word met and its `listen`
-   still reviewed; the character has no stroke order on record, and the word is a
-   candidate again. A part's `write` restarted after its character was proved has no
-   stroke order on record either. A concept code retired with a replacement is read as
-   that replacement. A part that a new build adds beneath a taught character is unmet,
-   and its word is a candidate.
+3. **Replay.** Replaying the same record twice gives identical derived tables. Deleting
+   the derived tables and reopening restores them. State built row by row equals state
+   built by a full rebuild. Adding a rescore row triggers a rebuild that uses the new
+   score. An attempt rescored twice is read with the parts of its second rescore only.
+   `learner rescore` run with unchanged scorers appends nothing; after a scorer changes it
+   appends one rescore for each attempt whose result differs, a built answer among them. A
+   rebuild stopped halfway is detected and run again. A restart followed by its
+   cancellation gives the state from before the restart, with whatever was answered in
+   between counted as well. `learner_confidence` lists a restart of a node until an
+   attempt on that node is recorded or the restart is cancelled, and not after. Restarting
+   `write` on a word's character leaves the word met and its `listen` still reviewed; the
+   character has no stroke order on record, and the word is a candidate again. A part's
+   `write` restarted after its character was proved has no stroke order on record either.
+   A concept code retired with a replacement is read as that replacement. A part that a
+   new build adds beneath a taught character is unmet, and its word is a candidate.
 4. **Interpretation and memory.** A wrong fast answer gives `again`. A slow correct answer
    gives `hard`. Only first tries reach the engine. A first try in the introducing loop is
    never `easy`. A pause changes the pace ratio and is not counted as a mark. A right
