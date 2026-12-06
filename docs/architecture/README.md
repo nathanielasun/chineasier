@@ -496,9 +496,10 @@ File 09 must settle:
 - From file 04: what counts as opening a technical field, since the program mentions the
   pinyin tool the first time the learner opens search or such a field; and how looking a
   term up in English sits beside that tool.
-- From file 08: where the regions of a technical field stand on the map's sheet, and how
-  the field's English name reaches a region's mark; and how a technical term is found on
-  the map by its English.
+- From file 08: where the regions of a technical field stand on the map's sheet, given how
+  little room a region made in a later build finds at the top level (file 08 section 4.3),
+  and how the field's English name reaches a region's mark; and how a technical term is
+  found on the map by its English.
 
 ## Feasibility tests (run only after the architecture is approved)
 
