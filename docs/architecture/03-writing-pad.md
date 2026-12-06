@@ -145,7 +145,7 @@ a round trip through the interface.
 |---|---|
 | `pad_begin(attempt_id, mode, characters)` | Opens an empty trace for an attempt and says which characters it will hold. A touch that began before the call is not a stroke of it. Where there is a force reader, this starts it (4.1). |
 | `pad_stream(channel)` | Opens the channel on which live events arrive (below). |
-| `pad_enter(rect, gestures)` | Starts write mode over the given rectangle of the window. `gestures` says whether two-finger sliding and pinching are passed on (4.1): a lesson does not ask for them, and file 08's map does. Returns the kind and size of the device last used. The device itself is settled by the first touch that follows (4.2). While the pad is held it parks the cursor again whenever the window moves or changes size (4.1), so no second call is needed for that. |
+| `pad_enter(rect, gestures)` | Starts write mode over the given rectangle of the window. `gestures` says whether two-finger sliding and pinching are passed on (4.1): a lesson does not ask for them, and file 08's map does. Returns the kind and size of the device the pad expects: `mouse` where no trackpad can be read (4.2), and otherwise the trackpad last used. The trackpad itself is settled by the first touch that follows (4.2). While the pad is held it parks the cursor again whenever the window moves or changes size (4.1), so no second call is needed for that. |
 | `pad_leave()` | Ends write mode. |
 | `pad_undo()` / `pad_clear()` | Marks the last stroke, or every stroke of the current character, as removed. Returns how many strokes that was. |
 | `pad_next()` | Marks the current character done and starts the next. Refused on the last character, which `pad_finish` ends. |
