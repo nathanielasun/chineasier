@@ -171,6 +171,7 @@ The shape of what each takes and returns is in 3.5.
 | `learner_restart(nodes, skills)` / `learner_cancel_restart(event)` | Starts over on part of the graph; takes a restart back. |
 | `learner_flag(node, asset)` | Records that a picture, a clip or an earlier form seemed wrong, or, with no asset, a character's strokes. It reads the asset's role, source and source reference from the content, through file 01's `asset`, and keeps them in the event (2.1). Changes nothing else. |
 | `learner_mark_spelled(words)` | Appends a `spelled` event for each previously unseen word after file 07 acknowledges its display. Repeating the acknowledgement leaves one event per word. |
+| `learner_spelled()` | The words whose spelling has been shown, for file 08's sounds sheet. |
 | `learner_mark_looked(nodes)` | Appends a `looked` event for each of these nodes that is unmet and has none, when file 08's map reports a look. A node that is met, or was looked at before, gets no event. What a look changes is in 4.11. |
 | `learner_calibration(id?)` / `learner_record_calibration(row)` | With no ID, the voice calibration in force, or, while none is, the newest provisional row. With an ID, that row, so that an old attempt can be scored on the scale it was made under. The second appends one. Rows are never changed (file 06). |
 | `learner_attempt(attempt_id)` | One attempt as stored: its record, its parts, and its newest rescore where it has one. |
@@ -339,6 +340,7 @@ while nothing ready that contains it, or is said with it, can carry the question
 | `learner_frontier(max_cost)` | A list of `{ item, cost }`. |
 | `learner_exercises_seen()` | A list of exercise type names. |
 | `learner_destinations()` | A list of node IDs. |
+| `learner_spelled()` | A list of word IDs: every word with a `spelled` event. |
 | `learner_attempt(attempt_id)` | `{ attempt, parts, rescore }`: the rows as stored, with `rescore` null where there is none. |
 | `learner_unscored(capture_kind)` | A list of attempts as stored. `capture_kind` is `strokes` or `audio`. |
 | `learner_calibration(id)` | A row of file 06 section 2.2, or null. `id` may be null (3.2). |
