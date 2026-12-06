@@ -123,7 +123,7 @@ holds, it stops and names what lacks one. The table says who adds a row to each 
 | `registry/components.tsv` | `code`, `description`, `status` | Codes for parts Unicode does not encode. Same rules. A row is added by hand, together with the line of `curation/components.tsv` that forces the part in and names it by this code. |
 | `registry/patterns.tsv` | `code`, `syllabus_number`, `status` | Codes for grammar patterns. Same rules. `registry sync` adds a row for each grammar point of the syllabus that has none, matched by `syllabus_number`. |
 | `registry/phrases.tsv` | `code`, `source`, `text`, `status` | Codes for phrases. Same rules. `resolve phrases` adds a row for each phrase it accepts, matched by `source` and `text`. |
-| `registry/regions.tsv`, `registry/spans.tsv`, `registry/layout.tsv` | In file 08 section 2.1 | The map's regions, and the place of each word and pattern on it. A row is never deleted or changed. File 08's `layout place` adds the rows. |
+| `registry/regions.tsv`, `registry/spans.tsv`, `registry/layout.tsv` | In file 08 section 2.1 | The map's regions, and the place of each word and pattern on it. File 08's `layout place` adds the rows, and its section 2.1 says from when a row may no longer be changed. |
 | `curation/words.tsv` | `written`, `reading`, `gloss_en`, `bound`, `origin`, `basis` | Words the dictionary lacks, and building-block words deliberately added. |
 | `curation/readings.tsv` | `written`, `reading`, `basis` | Which dictionary reading a syllabus word uses when matching fails. |
 | `curation/tone_changes.tsv` | `item`, `spoken_reading`, `basis`, `verified_by` | Words and phrases whose spoken tones the rules of section 4.8 get wrong. A Mandarin speaker's corrections. |
@@ -464,6 +464,8 @@ Links are loaded into memory when the graph opens; row details are read on deman
 `graph_get_neighbourhood` (a node with its links, for the map). The first four take and
 return what the crate's call of that name does, under the rule below.
 `graph_get_neighbourhood` takes a node ID and returns what file 08 section 3.2 lays down.
+The map's web view reaches it through file 08's `map_item`, which holds back what may not
+be shown yet.
 
 Rule: the Rust core never sends `concept.label_en` to the UI, and sends `word.gloss_en` only
 when the word is marked `technical`. `domain.name` is interface text and is sent. The
