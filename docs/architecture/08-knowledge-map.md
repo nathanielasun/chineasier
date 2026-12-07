@@ -278,7 +278,8 @@ hierarchy of meanings and are nested, as that is.
   grammar words together. A grammar word (file 01) has no picture and no kind, so it
   stands in the category of the pattern with the smallest `syllabus_number` that uses it.
   A grammar word that no pattern uses, and a pattern with no category, are the grammar
-  region's own.
+  region's own. Where 4.3 and 4.4 speak of a region's words, the patterns of the grammar
+  region and of its categories are counted among them.
 - **`rest`** is a region of the top level that is always there. It holds every other word
   with no region above it: the word has no meaning yet (file 01's `concept` gap), the
   meaning has no kept ancestor, or no ancestor above it became a region.
@@ -338,10 +339,10 @@ and of several at that distance the one with the smallest angle.
 **The first placement** works in this order.
 
 1. The candidates of 4.2 are found.
-2. The full turn, from 0 to 7,200, is divided among the candidates of the top level, and
-   then each region's span among the candidates under it, from the top down. Each division
-   is done by the five steps below, and a candidate for which there is no room is dropped
-   there.
+2. The full turn, from 0 to 7,200, is divided among the candidates of the top level, the
+   grammar region and `rest`, and then each region's span among the candidates under it,
+   from the top down. Each division is done by the five steps below, and a candidate for
+   which there is no room is dropped there.
 3. The regions that remain get their codes (2.1).
 4. The words left with no region go by their `near` links, or to `rest` (4.2).
 5. Every word and pattern is placed, by the rule above.
@@ -355,13 +356,15 @@ and of several at that distance the one with the smallest angle.
    top level the grammar region is a part as a candidate is, with its patterns and grammar
    words for its weight. The own wedge there is the span of `rest`, and its words are
    those that neither a candidate nor the grammar region stands above. A region with no
-   candidate under it is not divided: its whole span is for its own words.
-2. **The least width.** A sub-region gets at least `span_min`, and the own wedge twice
-   that. Where the span is too narrow for all of them, the candidate with the fewest
-   words, and of two such the later by anchor, is dropped: it is no region, nor is any
-   candidate under it, and its words are the parent's own, which adds them to the weight
-   of the own wedge. The grammar region is never the one dropped. This is repeated until
-   the parts fit or no candidate is left.
+   candidate under it is not divided: its whole span is for its own words. The full turn
+   is divided even where the top level has no candidate, between the grammar region and
+   `rest`.
+2. **The least width.** Every part but the own wedge gets at least `span_min`, and the own
+   wedge twice that. Where the span is too narrow for all of them, the candidate of the
+   least weight, and of two such the later by anchor, is dropped: it is no region, nor is
+   any candidate under it, and its words are the parent's own, which adds them to the
+   weight of the own wedge. The grammar region is never the one dropped. This is repeated
+   until the parts fit or no candidate is left.
 3. **The order.** The sub-regions are put in the order given below, and the own wedge is
    last.
 4. **The shares.** Each part's share is the span's width times its weight over the sum of
@@ -916,9 +919,9 @@ because `build` stops without it.
    - `layout place` on tier 1 gives every built word and pattern one row, no two in one
      cell, and each in a cell that its own region has by the rule of 4.3.
    - The spans of the top level cover the full turn with no gap and no overlap, and so do
-     a region's sub-regions and its free arc within its span. No sub-region's span is
-     narrower than `span_min`, and none has an `inner` less than its parent's. `rest` and
-     the grammar region have rows.
+     a region's sub-regions and its free arc within its span. No region's span is narrower
+     than `span_min`, and none has an `inner` less than its parent's. `rest` and the
+     grammar region have rows.
    - After a first run, the tiles of each region fill exactly the first cells in the order
      of 4.3: there is no free cell of the region nearer the middle than one of its tiles.
      Outside the grammar region, no word is nearer the middle than a commoner word of its
@@ -927,9 +930,9 @@ because `build` stops without it.
      its grammar words after it.
    - A made-up word with no kept ancestor and one `near` link takes the region of that
      concept. One with neither goes to `rest`, and so does one with no meaning.
-   - With `span_min` made so wide that a region's candidates do not fit, the smallest is
-     dropped and its words are the parent's own, the report names it, and the codes in
-     `regions.tsv` have no gap. The grammar region is still there.
+   - With `span_min` made so wide that a region's candidates do not fit, the one of the
+     least weight is dropped and its words are the parent's own, the report names it, and
+     the codes in `regions.tsv` have no gap. The grammar region is still there.
    - Run again, it adds no row. Run into empty registries twice, it writes the same files.
    - With twenty made-up words added under regions that exist, every earlier row is
      unchanged, and the new words of each region stand in the cells of it that were free
