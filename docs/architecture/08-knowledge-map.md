@@ -270,9 +270,9 @@ hierarchy of meanings and are nested, as that is.
   every ancestor with that many words. On a later run it counts the new words alone, since
   the old ones are not moved (4.4). A candidate becomes a region unless there is no room
   for it (4.3, 4.4).
-- **A word's region** is the deepest region above its first meaning. A region's **own**
-  words are those of its words that are in none of its sub-regions, which is all of them
-  where it has none.
+- **A word's region** is the deepest region above its first meaning, or the one that the
+  search described below finds for it. A region's **own** words are those of its words
+  that are in none of its sub-regions, which is all of them where it has none.
 - **Grammar has a region of its own** at the top level, whatever its size. Its sub-regions
   are the pattern categories, each a candidate by the same count, of its patterns and
   grammar words together. A grammar word (file 01) has no picture and no kind, so it
@@ -291,9 +291,9 @@ hierarchy of meanings and are nested, as that is.
   has a cosine of at least `near_floor` with the word's, the `near_k` closest are tried,
   the closest first and then the smaller ID. The vectors, and those two settings, are file
   01's (its section 4.5). The word takes the deepest region above the first of those
-  concepts that has one in the tree, and is `rest`'s own where none has, or where the word
-  has no vector. This is done once the run's regions are settled (4.3, 4.4), so it changes
-  no count that decides a region or the width of a span.
+  concepts that has one in the tree, and is `rest`'s own where none has. A word with no
+  meaning and no vector is `rest`'s own as well. This is done once the run's regions are
+  settled (4.3, 4.4), so it changes no count that decides a region or the width of a span.
 - **A word placed before its meaning is settled keeps its place** when a later build
   settles it, as every tile does. File 01 will not teach a word on less than two sources
   that agree, but where a word stands asks less than that: its vector says well enough
@@ -415,8 +415,8 @@ concept under it has a vector, or the mean has no length.
   host's own words, and the report of `layout place` names it. `rest`, where every kind of
   meaning that the first build lacked must find its room, may start with as little as
   twice `span_min`.
-- A word placed by its vector stays where it was put, even where the meaning a later build
-  settles for it is of another kind.
+- A word placed by its vector (4.2) may prove, once its meaning is settled, to stand with
+  the wrong kind.
 
 ### 4.4 A later build
 
@@ -954,9 +954,9 @@ because `build` stops without it.
      its grammar words after it.
    - A made-up word with no kept ancestor and one `near` link takes the region of that
      concept, and one with neither goes to `rest`. A made-up word with no meaning takes
-     the region above the concept its vector is closest to, and the report lists it. One
-     with no vector, or with no concept at `near_floor`, goes to `rest`. Given a meaning
-     of another kind in a later run, the word keeps its row.
+     the deepest region above the closest concept to its vector that has one, and the
+     report lists it. One with no vector, or with no concept at `near_floor`, goes to
+     `rest`. Given a meaning of another kind in a later run, the word keeps its row.
    - With `span_min` made so wide that a region's candidates do not fit, the one of the
      least weight is dropped and its words are the parent's own, the report names it, and
      the codes in `regions.tsv` have no gap. The grammar region is still there.

@@ -950,7 +950,9 @@ selection alone: only the reading the syllabus lists.
    links, and `near(concept, k)` returns its own closest `k` of them. Starting values are
    8 and 0.40, both in `config.toml`, to be tuned by the spot-check in section 7. A
    concept with no vector, or none close enough, has no `near` edges and is listed in the
-   report.
+   report. The unit vector of a built word that has no meaning yet is kept by this step as
+   well: file 08's `layout place` finds such a word its place on the map by it, under the
+   same `near_k` and `near_floor` (its section 4.2).
 
 Limit accepted for now: confidence is tracked per word, not per sense. A word's secondary
 meanings are linked in the graph but not separately tested.
