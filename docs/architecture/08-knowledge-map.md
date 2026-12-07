@@ -350,8 +350,8 @@ and of several at that distance the one with the smallest angle.
 **The first placement** works in this order.
 
 1. The candidates of 4.2 are found.
-2. The full turn, from 0 to 7,200, is divided among the candidates of the top level, the
-   grammar region and `rest`, and then each region's span among the candidates under it,
+2. The full turn, from 0 to 7,200, is divided among the grammar region, `rest` and the
+   candidates of the top level, and then each region's span among the candidates under it,
    from the top down. Each division is done by the five steps below, and a candidate for
    which there is no room is dropped there.
 3. The regions that remain get their codes (2.1).
@@ -381,7 +381,8 @@ and of several at that distance the one with the smallest angle.
 4. **The shares.** Each part's share is the span's width times its weight over the sum of
    the weights. While some part's share is under its least width, one such part is given
    its least width exactly: the one with the smallest weight, and of two such the later in
-   the order. The others then share what is left in the same proportion.
+   the order. The others then share what is left in the same proportion. Where no part has
+   any weight, each is given its least width, and step 5 leaves the remainder to the last.
 5. **Whole ticks.** The boundary after each part is `from` plus the sum of the shares up
    to it, rounded down. The last boundary is `to`. Shares are kept as exact fractions
    until this step.
