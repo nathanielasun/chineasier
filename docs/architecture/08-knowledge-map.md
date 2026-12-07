@@ -519,21 +519,24 @@ Two more lines are drawn outside a tile's own outline, so that neither hides it:
   the writing view, for one.
 - **A tile's characters** are set in the Chinese face, since thousands are on screen. A
   word of one or two characters is drawn in one line across the tile. A longer one is
-  drawn in two lines, the first holding the larger half. A character's height is the
-  tile's side divided by the count of characters in the first line. Characters are drawn
-  only where that height is at least half of `lod_char_px`. So a word of five characters
-  or more shows them from nearer than the others do, and until then its tile is drawn as
-  tiles are further out (4.7).
-- **A pattern's tile** shows the words the pattern uses between two corner marks, in the
-  order in which each first occurs in the pattern's `form`. A word that does not occur
-  there comes last, and of several such the one with the smaller ID first.
+  drawn in two lines, the first holding the larger half. Each line is centred across the
+  tile, and the lines together down it. A character's height is the tile's side divided by
+  the count of characters in the first line. Characters are drawn only where that height
+  is at least half of `lod_char_px`. So a word of five characters or more shows them from
+  nearer than the others do, and until then its tile is drawn as tiles are further out
+  (4.7).
+- **A pattern's tile** shows the words the pattern uses between two corner marks. They are
+  ordered by the place in the pattern's `form` where each one's written form first
+  appears, counted in characters. Of two at one place the longer comes first, and then the
+  one with the smaller ID. A word whose written form does not appear there comes last, and
+  of several such the one with the smaller ID first.
   - The corner marks are the sign of a pattern: two short lines that meet at the tile's
     upper left corner and two at its lower right, each a fifth of the tile's side long,
-    drawn along the tile's edges in the ink of its characters. A pattern that uses no word
-    shows them alone.
+    drawn along the tile's edges in the ink of its characters and as thin as the outline
+    of a tile on the frontier. A pattern that uses no word shows them alone.
   - Each word has a line of its own, so that two words are not read as one. The lines are
-    set in a square four fifths of the tile's side, in the middle of the tile, which
-    leaves the marks clear.
+    set in a square four fifths of the tile's side, in the middle of the tile, and are
+    centred in it as a word's lines are in its tile. That leaves the marks clear.
   - A character's height is that square's side divided by the count of lines, or by the
     count of characters in the longest word where that is greater. As on a word's tile,
     characters are drawn only where that height is at least half of `lod_char_px`, and
