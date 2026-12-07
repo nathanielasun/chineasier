@@ -511,12 +511,21 @@ Two more lines are drawn outside a tile's own outline, so that neither hides it:
   or more shows them from nearer than the others do, and until then its tile is drawn as
   tiles are further out (4.7).
 - **A pattern's tile** shows the words the pattern uses between two corner marks, in the
-  order in which each first occurs in the pattern's `form`, a word that does not occur
-  there coming last. The corner marks are the sign of a pattern, and a pattern that uses
-  no word shows them alone. The words' characters are set between the marks as one word's
-  are, in one line or two and by the same rule of height, and the marks stand alone until
-  the characters are large enough. From `lod_char_px` a pattern's tile changes in no other
-  way: it does not divide into characters and parts as a word's does (4.7).
+  order in which each first occurs in the pattern's `form`. A word that does not occur
+  there comes last, and of several such the one with the smaller ID first.
+  - The corner marks are the sign of a pattern: two short lines that meet at the tile's
+    upper left corner and two at its lower right, each a fifth of the tile's side long,
+    drawn along the tile's edges in the ink of its characters. A pattern that uses no word
+    shows them alone.
+  - Each word has a line of its own, so that two words are not read as one. The lines are
+    set in a square four fifths of the tile's side, in the middle of the tile, which
+    leaves the marks clear.
+  - A character's height is that square's side divided by the count of lines, or by the
+    count of characters in the longest word where that is greater. As on a word's tile,
+    characters are drawn only where that height is at least half of `lod_char_px`, and
+    until then the marks stand alone.
+  - From `lod_char_px` a pattern's tile changes in no other way: it does not divide into
+    characters and parts as a word's does (4.7).
 - **An unmet word is pale and never grey text to be read.** File 07's rule that text is
   not set in Guide stands: `unmet_ink` is Ink made lighter, and such a tile is a place
   on a map before it is a word.
@@ -964,7 +973,9 @@ because `build` stops without it.
    - At each of the four distances of 4.7 the sheet shows what the table says, and a
      region's mark gives way to its sub-regions'. Further out than `lod_char_px` an unmet
      tile is a dot of Guide. At `lod_char_px` a word of four characters shows them in two
-     lines, and a word of five does not show its characters yet.
+     lines, and a word of five does not show its characters yet. A pattern that uses two
+     words shows them one above the other between its corner marks, and from `lod_char_px`
+     until its characters are large enough it shows the marks alone.
    - 好 inside 你好 has the colour of the tile 好 in every view.
    - The sounds sheet has no heading. With the pinyin tool off no cell shows a spelling.
      With it on, a cell shows one only where a word whose spelling has been shown is
