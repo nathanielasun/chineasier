@@ -108,7 +108,7 @@ Section 4.16 lists them with their starting values. Those of the pipeline are in
 
 | Command | Does |
 |---|---|
-| `layout place` | Gives a cell to every built word and pattern that has none, and a region with its span to every candidate of 4.2 that 4.3 or 4.4 finds room for. It is run after `registry sync` and before `build`. It runs the stages of `build` as far as `curate` (file 01 section 4.1) and reads what they leave: the built words and patterns, each word's first meaning, which words are grammar words, the kept ancestors with their `kind_of` links, the `near` links, and the concept vectors of file 01 section 4.5. It reads `config.toml` for its settings. It adds rows to the three registries and changes none. Run a second time, it adds nothing. It prints a report: each region with its count of words, each candidate it dropped and why, and the words that went to `rest`. |
+| `layout place` | Gives a cell to every built word and pattern that has none, and a region with its span to every candidate of 4.2 that 4.3 or 4.4 finds room for. It is run after `registry sync` and before `build`. It runs the stages of `build` as far as `curate` (file 01 section 4.1) and reads what they leave: the built words and patterns, each word's first meaning, which words are grammar words, the kept ancestors with their `kind_of` links, the `near` links, the concept vectors of file 01 section 4.5, and the word vector of each word that has no meaning yet. It reads `config.toml` for its settings. It adds rows to the three registries and changes none. Run a second time, it adds nothing. It prints a report: each region with its count of words, each candidate it dropped and why, the words placed by their own vectors with the region each took, and the words that went to `rest`. |
 | The `layout` hook | Runs inside `build`. Copies the registry rows of built nodes into `layout`, `region` and `region_span`, works out each region's `marks` and the cell of its mark, and writes the sounds' rows from the two lists in `config.toml` (4.5). It places nothing. Where a built word or pattern has no row, or a built sound's opening consonant or rest of syllable is in neither list, `build` stops and names it, as it does for a missing code. |
 
 ### 3.2 Map commands (UI to Rust)
@@ -281,13 +281,24 @@ hierarchy of meanings and are nested, as that is.
   region's own. Where 4.3 and 4.4 speak of a region's words, the patterns of the grammar
   region and of its categories are counted among them.
 - **`rest`** is a region of the top level that is always there. It holds every other word
-  with no region above it: the word has no meaning yet (file 01's `concept` gap), the
-  meaning has no kept ancestor, or no ancestor above it became a region.
-- **Before a word with a meaning goes to `rest`**, its first meaning's `near` links are
-  tried, the greatest weight first and then the smaller ID. The word takes the deepest
-  region above the first of those concepts that has one in the tree, and is `rest`'s own
-  where none has. This is done once the run's regions are settled (4.3, 4.4), so it
-  changes no count that decides a region or the width of a span.
+  for which no region is found. Such a word has no region above it, because it has no
+  meaning yet (file 01's `concept` gap), or its meaning has no kept ancestor, or no
+  ancestor above it became a region, and the search of the next rule finds it none.
+- **Before such a word goes to `rest`, a region is sought through the concepts closest to
+  it.** For a word with a meaning these are its first meaning's `near` links, the greatest
+  weight first and then the smaller ID. A word with no meaning yet has no such links, so
+  its own word vector stands in for them. Of the concepts of origin `meaning` whose vector
+  has a cosine of at least `near_floor` with the word's, the `near_k` closest are tried,
+  the closest first and then the smaller ID. The vectors, and those two settings, are file
+  01's (its section 4.5). The word takes the deepest region above the first of those
+  concepts that has one in the tree, and is `rest`'s own where none has, or where the word
+  has no vector. This is done once the run's regions are settled (4.3, 4.4), so it changes
+  no count that decides a region or the width of a span.
+- **A word placed before its meaning is settled keeps its place** when a later build
+  settles it, as every tile does. File 01 will not teach a word on less than two sources
+  that agree, but where a word stands asks less than that: its vector says well enough
+  what kind of word it is. The report of `layout place` lists the words placed this way,
+  so that they can be read over before a build is installed for use.
 - **Marks.** A region is marked by pictures: those of its `mark_count` commonest built
   words that have one, sub-regions' included, by `word.zipf` and then by ID. It has no
   name, since the hierarchy's labels are English. `build` chooses the marks afresh each
@@ -344,7 +355,7 @@ and of several at that distance the one with the smallest angle.
    from the top down. Each division is done by the five steps below, and a candidate for
    which there is no room is dropped there.
 3. The regions that remain get their codes (2.1).
-4. The words left with no region go by their `near` links, or to `rest` (4.2).
+4. The words left with no region go by the concepts closest to them, or to `rest` (4.2).
 5. Every word and pattern is placed, by the rule above.
 
 **A span is divided in five steps.**
@@ -404,6 +415,8 @@ concept under it has a vector, or the mean has no length.
   host's own words, and the report of `layout place` names it. `rest`, where every kind of
   meaning that the first build lacked must find its room, may start with as little as
   twice `span_min`.
+- A word placed by its vector stays where it was put, even where the meaning a later build
+  settles for it is of another kind.
 
 ### 4.4 A later build
 
@@ -444,7 +457,8 @@ concept under it has a vector, or the mean has no length.
    - A candidate with candidates under it divides its slice among them by the five steps
      of 4.3, all with the slice's `inner`.
 4. **The regions made get their codes** (2.1).
-5. **A word still held at the top** goes by its `near` links, or to `rest`, as in 4.2.
+5. **A word still held at the top** goes by the concepts closest to it, or to `rest`, as
+   in 4.2.
 6. **Every new word and pattern is placed** by the rule of 4.3. A new word of a region
    that already has tiles lands at its outer edge, or in a cell left free further in.
 
@@ -916,6 +930,7 @@ to lift that is open in WebKit's tracker, and no setting does it.
 | A reply holding every tile of a large sheet, as JSON, reaches the web view without a visible wait | Hands-on test 6 | Send it in parts, or as bytes, through the binary reply Tauri offers |
 | Wedges read as regions: a learner can say where a kind of meaning lives | The owner's judgement of tier 1's sheet, before any build is installed for use | Wider `span_min`, a larger `region_min`, or the fallback layout of section 5, each by placing afresh (2.1) |
 | `region_min` and the tree give tier 1 regions of useful size, and few words go to `rest` | The report of `layout place` | Tune `region_min`; add to `curation/hierarchy_stop.tsv` |
+| A word's vector alone says what kind of word it is, for the words whose meaning is not settled | Read those words and the regions they took, in the report of `layout place` on tier 1, before any build is installed for use | A stricter floor of their own for these words, or send them to `rest` |
 | `layout place` gives the same rows on every run from the same inputs | Run twice into empty registries and compare | Find the unordered step; nothing else in it is random |
 | A look of 600 ms is long enough to mean the picture was seen, and short enough not to be waited for | The owner's use of the first build | Change `look_ms` |
 
@@ -938,7 +953,10 @@ because `build` stops without it.
    - In a category, the patterns stand in the order of their `syllabus_number`, each with
      its grammar words after it.
    - A made-up word with no kept ancestor and one `near` link takes the region of that
-     concept. One with neither goes to `rest`, and so does one with no meaning.
+     concept, and one with neither goes to `rest`. A made-up word with no meaning takes
+     the region above the concept its vector is closest to, and the report lists it. One
+     with no vector, or with no concept at `near_floor`, goes to `rest`. Given a meaning
+     of another kind in a later run, the word keeps its row.
    - With `span_min` made so wide that a region's candidates do not fit, the one of the
      least weight is dropped and its words are the parent's own, the report names it, and
      the codes in `regions.tsv` have no gap. The grammar region is still there.
