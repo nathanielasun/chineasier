@@ -14,7 +14,7 @@ planning pass that produces an architecture file in this folder.
 |---|---|
 | Interface | Svelte 5 inside Tauri 2. No React. |
 | Backend | Rust for the app core; Python for content preparation and speech scoring. |
-| Network | Fully local. No hosted services at any stage, including content preparation. |
+| Network | Fully local. Neither the program nor a build of its content calls a hosted service or a model. One thing is made elsewhere: the text of the passages, which models outside the program write and review, and which arrives as files that are checked before use (file 09). |
 | Writing | Trackpad handwriting is a primary skill, on a cursor-free pad that maps the trackpad 1:1. One character at a time; either Shift marks it done. |
 | Handwriting judged | Stroke order, direction and count strictly; the shape of each stroke firmly; placement loosely; size and position not at all, except that ink too small to be a character is wrong and a one-stroke character is compared at the size written. A grade says how close the character is to an acceptable read. Force shapes the ink and is never scored. |
 | Typing | Build characters from their pieces first, choosing tiles with the trackpad. Building counts only as building, never as handwriting. |
@@ -42,7 +42,9 @@ planning pass that produces an architecture file in this folder.
 | In a lesson | No pointer: a choice is made by touching the trackpad where the thing is. Instructions are shown by example, never written. No sound effects: the only sounds are Mandarin. |
 | Introducing | Sound with picture first, then the character alone, then both. The first question comes a few turns later. A picture character is shown through its real earlier forms, with nothing invented. A new character is watched, traced, written with guidance, and then written only from memory. A guess comes first only where a word's parts are known, and never counts. |
 | The look | Paper, ink, one blue for the program's hand, and the confidence scale, whose colours mean nothing else. A brush-style script for Chinese and Gentium for Latin. The stage is the trackpad. |
-| The map | One sheet of words laid out by meaning, each drawn as its characters: on its confidence colour once met, pale until then. A word's place never changes. Pictures mark the regions and appear on a card. A second sheet holds the sounds. No pointer, unless a setting gives the map one. The only steering from the map is a destination. |
+| The map | One sheet of words laid out by meaning, each drawn as its characters: on its confidence colour once met, pale until then. A word's place never changes. Pictures mark the regions and appear on a card. A second sheet holds the sounds, and a third the technical fields. No pointer, unless a setting gives the map one. The only steering from the map is a destination. |
+| Fields | Computing, mathematics, physics with laser physics and with plasma and fusion, and daily speech. A technical term is a word that no built tier of the syllabus lists. Its English stands where a picture would, and it is offered only once the learner has set a destination in its field. Rude expressions are marked, and are never on a route. |
+| Passages | Once about 150 words are met, short texts made only of met words: read, asked about with one question that needs two sentences, read aloud, and heard through. A passage is given at most twice, each time with a different question. Models outside the program write and review them under written rules. The program checks only that the learner has met a passage's words. |
 
 ## Working defaults
 
@@ -95,7 +97,7 @@ Files, written in this order:
 ```
 00-contracts.md             shared names and formats every module relies on
 01-knowledge-graph.md       05-reference-audio.md        08-knowledge-map.md
-02-learner-model.md         06-pronunciation-scoring.md  09-technical-vocabulary.md
+02-learner-model.md         06-pronunciation-scoring.md  09-fields-and-texts.md
 03-writing-pad.md           07-lesson-engine.md
 04-character-input.md
 ```
@@ -478,11 +480,41 @@ File 08 must settle:
   what starting over on one skill of a node does and does not undo.
 - From file 04: search, and setting a destination by typing, through the candidate bar.
 
-### 9. Technical vocabulary
-- Domains as subgraphs layered on the everyday graph, from Wikidata, CC-CEDICT and field
-  glossaries.
-- Each term shown as built from known characters (电 + 脑), with its English equivalent.
-- Which fields come first is decided when this module is planned.
+### 9. Fields and texts
+Designed in full in [09-fields-and-texts.md](09-fields-and-texts.md). In outline:
+
+- **Fields.** Computing, mathematics, physics with laser physics and with plasma and
+  fusion beneath it, and daily speech, which is there so that the program does not teach
+  academic Mandarin alone. A field's list proposes its terms, and sources on the machine
+  bear them out: the dictionary, the field's pages of Chinese Wikipedia, and a table of
+  converted terms.
+- **A technical term** is a word that no built tier of the syllabus lists. Its English
+  stands wherever an everyday word's picture would: in its introduction, in its questions
+  and on its card. English that no source confirms is shown with a question mark. No other
+  word is given English.
+- **When a term is offered.** Only once the learner has set a destination in its field.
+  The field's terms then come in the field's own order, and a term made of terms comes
+  after its parts. Nothing is locked.
+- **A term whose meaning in the field is not its everyday one**, as 约束 is, is first met
+  inside a passage and not alone.
+- **Rude expressions** are marked as rude. They are never on a route and never a wrong
+  choice, and one may stand in a passage of daily speech.
+- **A third sheet of the map** holds the fields, each marked by its English name. A term
+  is found there by typing its English.
+- **Passages.** Once about 150 words are met, the learner can read short texts made only
+  of words they have met: five to eight sentences that tell one connected thing. A reading
+  shows the passage, asks one question that needs two of its sentences, has a sentence or
+  two read aloud and judged tone by tone, and plays the passage through. A word may be
+  touched for its card, and a word looked up that way is asked again in review.
+- **Against memorising.** A passage is given at most twice, each time with a different
+  question, and only after thirty other passage questions have been answered. The bank is
+  sized so that each word is met in ten passages, which is 204 passages for tier 1.
+- **Who writes them.** Models outside the program, under written instructions: one writes
+  and another reviews. Checks by rule come first, and a reviewer must first prove itself
+  on sentences damaged on purpose. The program runs no model. It checks one thing: that
+  the learner has met a passage's words.
+- **Voices.** Each passage is voiced beforehand in one generated voice, at both paces, and
+  its clips are approved on the two automatic checks without being heard through first.
 
 File 09 must settle:
 - The source for each field and the filter for term quality.
@@ -500,6 +532,10 @@ File 09 must settle:
   little room a region made in a later build finds at the top level (file 08 section 4.3),
   and how the field's English name reaches a region's mark; and how a technical term is
   found on the map by its English.
+- From the owner, while the module was planned: longer texts for reading and speaking, in
+  place of more single-word cards; how large a passage is, what is asked on it, and how
+  large the bank must be for a passage not to be learned by heart; and the rules under
+  which models outside the program write, voice and review the texts.
 
 ## Feasibility tests (run only after the architecture is approved)
 
@@ -545,6 +581,12 @@ Each architecture file names its fallback in case its test fails.
    frame times logged while it is slid and pinched, the largest texture the web view
    allows, what happens to the drawing after sleep, and how long the reply that holds
    every tile takes to arrive (file 08).
+7. Texts written by models (file 09): the briefs of the first step, of 150 words, given to
+   a candidate writer, with the share of its passages that end accepted; and candidate
+   reviewers put through `texts prove`, on sentences by native speakers and on the same
+   sentences damaged by rule. Decides whether the first passages can be as short as
+   planned, and which models may review. The models are run outside the program, by
+   whoever makes the bank.
 
 ## Build order
 
@@ -573,7 +615,10 @@ Each architecture file names its fallback in case its test fails.
    proof holds: one proof for a single syllable said alone, and one for everything
    longer (file 06 section 4.13).
 7. Building characters from pieces.
-8. Technical vocabulary.
+8. Fields and texts: the fields' terms and the fields sheet first, then readings. The bank
+   of passages is written and reviewed outside the program. It can be begun once step 1's
+   build gives the usual order of teaching, and it needs file 05's voices before a passage
+   is in a build (file 09 section 8).
 9. The pinyin tool.
 
 ## Settled during the build
@@ -600,6 +645,9 @@ the files (`AGENTS.md`, rule 7).
 | The provisional scale puts a recording's median at 2.5, which is the middle only while `scale_below` and `scale_above` are equal | File 06 section 4.6 | Equal widths, as now. If a fit makes them unequal, put the median at the scale's own middle. |
 | A ladder word whose check can never be played on this installation, as with a damaged clip | File 02 section 4.11 | Its family's search waits on that rung, and words are taught without a check first. Let the search pass the rung only if this is seen to happen. |
 | A learner with a trackpad who wants to use the mouse | File 03 section 4.2 | No way to choose it: the mouse stays the fallback for a machine with no trackpad. |
+| A term that two fields list with different English | File 09 section 4.3 | The English of the field named first in `fields.tsv`, and the report of `resolve terms` lists the term. |
+| How a click names a word of a passage, where no trackpad can be read | File 09 section 4.18 | A click on a word opens its card, as a lift on it does. |
+| A sentence read aloud whose first word could not be told, while other words of it could | File 09 section 4.20, file 06 section 2.3 | The whole answer counts for nothing. Let the other words count only if this is seen to waste many answers. |
 
 ## Status
 
@@ -619,7 +667,7 @@ was recorded in this table revision by revision. That record is in this file's h
 | [06-pronunciation-scoring.md](06-pronunciation-scoring.md) | Written. Under review: not yet on `main`. |
 | [07-lesson-engine.md](07-lesson-engine.md) | Written. Under review: not yet on `main`. |
 | [08-knowledge-map.md](08-knowledge-map.md) | Written. Under review: not yet on `main`. |
-| 09-technical-vocabulary.md | Not started |
+| [09-fields-and-texts.md](09-fields-and-texts.md) | Written. Under review: not yet on `main`. |
 
 Records, which change no rule:
 
@@ -669,3 +717,9 @@ Code starts only after the full set is accepted.
   of sampled tiles matches the learner model in each view; a look is recorded once and
   the word is then passed over by the search for the edge; setting a destination rings
   its route.
+- **Fields and texts:** a made-up term that fails each test of acceptance is refused by
+  name; English stands in every place where a term's picture would, and nowhere else; no
+  passage is given that holds a word the learner has not met, and none with a question
+  already used; a right answer on a passage credits only the words of the sentences it
+  rests on, and a wrong one changes no memory; a text damaged by rule is refused by the
+  checks or by a proved reviewer.
