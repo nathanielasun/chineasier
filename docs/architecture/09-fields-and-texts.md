@@ -220,7 +220,8 @@ The `domains` hook of file 01's `build` writes them (3.1).
 - **`phrase_item.short`**, a column of file 01, is 1 where the item is written with a
   term's short form (4.4).
 - **`node.tier`** is null for a word that only a field brings, and for a character, part
-  or sound that only such words need. **`node.origin`** is `field` for them.
+  or sound that only such words need. **`node.origin`** is `field` for them. A technical
+  term that a later tier lists counts as such a word (4.2).
 - A passage is not a node, as a phrase is not. Its ID is there so that a record can name
   it.
 
@@ -263,7 +264,7 @@ Section 4.25 lists them with their starting values. Those of the pipeline are in
 | Command | Does |
 |---|---|
 | `resolve terms` | Reads the files of 2.2, and of `terms.tsv` only the `technical` of the rows already there, which it keeps (4.2). Reads the sources of 2.1, and the parsed syllabus, which says which words a built tier lists. Writes `curation/terms.tsv`, and for each technical term the concept code and the line of `senses.tsv` that 4.5 gives it. Prints a report: for each field its terms accepted, those accepted with their English unconfirmed, those that need their context, those refused with the reason of 4.3, and those whose list gives them a lower level than one of their parts (4.7); and the dictionary entries and conversion-group rows of the field that no list holds, as suggestions for the list. It is run before `build`, like file 01's resolvers, and a build never reads the dumps. |
-| The stage `select` (file 01) | Reads `terms.tsv` and `names.tsv`, and adds each term and each name to the build as a word, as it adds the words of `words.tsv`. |
+| The stage `select` (file 01) | Reads `terms.tsv` and `names.tsv`, and adds each term and each name to the build as a word, as it adds the words of `words.tsv`. A word that `terms.tsv` holds as technical is built as a word of its field alone, with no tier, even where a tier's list has since come to hold it (4.2). |
 | The stage `link` (file 01) | Builds a term's `made_of` edges from its `parts`, and each accepted text's sentences and statements as phrases with `lesson` 0, split by file 01's three conditions as every phrase is. |
 | The `domains` hook | Runs inside `build`, last of the hooks (file 01 section 3.1). Writes the tables of 2.4, with a `passage` row for every accepted passage, the `domain` nodes with their `sub_domain` and `in_domain` edges, and the `technical` and `gloss_en` of each technical term. |
 | `layout place` (file 08) | Places the fields sheet as well (4.9), into the registries of 2.5. For that it also reads `fields.tsv` and `terms.tsv`, and works out the field's order itself (4.7), since no table holds it yet. |
@@ -371,8 +372,11 @@ technical word ever shows English.
   field's order. It keeps its picture, and its English is never shown.
 - **Once technical, always.** A row of `terms.tsv` keeps its `technical` value on every
   later run. A learner who met a term with its English must not find the English gone
-  because a later tier happens to list the word. Such a word then takes that tier and
-  stays technical, with its English.
+  because a later tier happens to list the word. Such a word stays technical, with its
+  English, and stays a word of its field alone. The build gives it no tier, so every rule
+  for a technical term goes on holding for it: no loop offers it unasked (4.7), and it
+  stands on the fields sheet only (4.9). The tier that lists it is then taught without it,
+  and the report of `resolve terms` names each such word.
 - **The other direction needs no rule.** A word that was in a built tier before any list
   named it was never technical.
 
@@ -410,8 +414,8 @@ A term that passes is accepted. Its English is then **confirmed**, or not:
   out by test 3. Its English came from the list alone, and is shown with a question mark
   (4.5).
 
-A term that a built tier lists is accepted with `technical` 0. Its English is checked like
-any other, for the report, and is never shown.
+A term that a built tier lists, and that is not technical already (4.2), is accepted with
+`technical` 0. Its English is checked like any other, for the report, and is never shown.
 
 ### 4.4 The full term, its short form, and a term made of terms
 
@@ -1769,7 +1773,9 @@ for connected speech.
      normal form.
    - A row whose English nothing confirms is accepted with `confirmed` 0.
    - 电脑 is accepted with `technical` 0. With tier 1 taken out of the build, it is accepted
-     with 1, and with tier 1 put back it stays 1.
+     with 1, and with tier 1 put back it stays 1. It then has no tier in the build and no
+     tile on the meanings sheet, no loop holds it while no destination is set, and the
+     report names it.
    - 约束 with the English "confinement" has `context` 1. With "constraint" it has 0. A 0 or
      1 in the list's own column wins over the rule.
    - 聚变反应堆, with 聚变 and 反应堆 on the list, has those two as its parts. With `-` in the
