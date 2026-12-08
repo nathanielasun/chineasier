@@ -174,7 +174,7 @@ and are not kept in git.
 | File | Fields |
 |---|---|
 | A sheet, in `data/texts/sheets/` | `sheet`, its ID; `role`, which is `writer` or `reviewer`; `task`, which is `write`, `rewrite`, `read`, `compare` or `answer`; `instructions`, the version of the role's instructions it was made under; `text` and `revision`, the code of the text the task is about and the revision it was made from, both null on a `write` sheet, whose text does not exist yet; and `input`, what the task gives: a brief, and for a `rewrite` the earlier text with its findings; or what 4.14 says each of the reviewer's tasks is given. |
-| An answer, wherever the model's runner leaves it | `sheet`, the ID of the sheet it answers; `by`, the model and its version; and `answer`. For `write` and `rewrite` that is `{ sentences, facts, questions }`, with each sentence and question as the text's file has it, or `{ refused }` with the writer's reason. For a reviewer's task it is the list 4.14 gives for the task. |
+| An answer, wherever the model's runner leaves it | `sheet`, the ID of the sheet it answers; `by`, the model and its version, or for a text that a person wrote `{ source, licence, attribution }`: where the text was taken from or who wrote it, the licence it is under, and the line of attribution to be printed; and `answer`. For `write` and `rewrite` that is `{ sentences, facts, questions }`, with each sentence and question as the text's file has it, or `{ refused }` with the writer's reason. For a reviewer's task it is the list 4.14 gives for the task. |
 
 ### 2.4 Tables in `content.db`
 
@@ -202,7 +202,9 @@ The `domains` hook of file 01's `build` writes them (3.1).
   for a contrast partner, and 0 for a sentence of the bank: a sentence of a passage, a
   question's statement, or a sentence that describes a term. File 01's `phrases_for`
   returns phrases with `lesson` 1 alone, so no loop and no review question is ever put
-  through a sentence of the bank.
+  through a sentence of the bank. Such a phrase has the text's code as its `source_ref`.
+  Its `licence` and `attribution` are those of the text's head for a person's text, and
+  for a model's text this repository's licence and the writer's name.
 - **`phrase_item.short`**, a column of file 01, is 1 where the item is written with a
   term's short form (4.4).
 - **`node.tier`** is null for a word that only a field brings, and for a character, part
@@ -256,7 +258,7 @@ Section 4.25 lists them with their starting values. Those of the pipeline are in
 | `texts plan` | Reads the build and the bank, works out what the bank lacks (4.11), and writes one brief for each text wanted into `data/texts/briefs/` (4.12). It writes no text. |
 | `texts check` | Runs the checks by rule on every text that has no `rule` record under the current checker since its last `write` record (4.13), and adds the record. It also withdraws each text that file 01's `curation/flags.tsv` holds an open line of the kind `text` for (4.12). |
 | `texts sheet ROLE` | Writes, into `data/texts/sheets/`, the task sheets that a model outside the program is to answer: for the reviewer, every task of 4.14 that the present revision of a text has no record of yet, and the second review of each withdrawn text (4.12); for the writer, each brief still unanswered, and each text sent back with its findings. A sheet holds only what its role may see. |
-| `texts take FILE` | Files an answer to a sheet (2.3). It refuses an answer whose sheet is not in `data/texts/sheets/`, one whose sheet was answered before, and one whose sheet was made from an earlier revision than the text now has. A writer's answer to a `write` sheet becomes a new file of `curation/texts/`, under a new code, with the status `proposed`. Its answer to a `rewrite` sheet replaces the sentences, facts and questions of the text's file and keeps its records. Either adds a `write` record. A person's text is taken through the same door, as an answer written by hand. A reviewer's answer is refused if the reviewer is not proved (4.14) or wrote the text, and otherwise adds its records. The record that settles a withdrawn text also closes the marks that withdrew it (4.12). A text that then meets the rule of 4.12 becomes `accepted` in the registry, and its sentences and the statements of its passed questions get their codes in file 01's `registry/phrases.tsv`. |
+| `texts take FILE` | Files an answer to a sheet (2.3). It refuses an answer whose sheet is not in `data/texts/sheets/`, one whose sheet was answered before, and one whose sheet was made from an earlier revision than the text now has. A writer's answer to a `write` sheet becomes a new file of `curation/texts/`, under a new code, with the status `proposed`. Its answer to a `rewrite` sheet replaces the sentences, facts and questions of the text's file and keeps its records. Either adds a `write` record. A person's text is taken through the same door, as an answer written by hand whose `by` gives its source, licence and attribution. The head's `origin` and `writer` are set from `by`. A reviewer's answer is refused if the reviewer is not proved (4.14) or wrote the text, and otherwise adds its records. The record that settles a withdrawn text also closes the marks that withdrew it (4.12). A text that then meets the rule of 4.12 becomes `accepted` in the registry, and its sentences and the statements of its passed questions get their codes in file 01's `registry/phrases.tsv`. |
 | `texts prove REVIEWER` | Makes the proving sheets for a reviewer, or, given its answers to them, scores them and adds a row to `reviewers.tsv` (4.14). |
 | `texts report` | For each step and each field: the passages accepted and those still wanted; each word's count of passages against `encounters_min`; the measured share of target words; how often each check refused, by writer and by reviewer; and the texts withdrawn in use. |
 | `clips make` and `clips check` (file 05) | Voice the sentences of the bank (4.16). |
@@ -867,12 +869,12 @@ and a question written again under the same number has to pass again.
 | `term`, `english`, `short`, `sources` | For a text about a term: the term, its accepted English, its short form, and up to `brief_sources` stretches of text, written by people, in which the term occurs. They are taken from the field's pages. The text may say of the term only what they say. |
 
 **A person's text first.** Where a sentence of a field's pages says what a term is and
-passes the checks by rule as it stands, `texts plan` writes it out as an answer, and
-`texts take` files it as that term's describing sentence, with its source, licence and
-attribution in its file. A passage that a person writes is taken the same way. Every text
-passes the same checks, whoever wrote it: a person who adds one need not be a Mandarin
-speaker. For passages the sources on the machine offer nothing (4.10), so nearly all are a
-model's.
+passes the checks by rule as it stands, `texts plan` writes it out as an answer whose `by`
+names the page, the licence of the dump and the attribution that licence asks for, and
+`texts take` files it as that term's describing sentence. A passage that a person writes
+is taken the same way. Every text passes the same checks, whoever wrote it: a person who
+adds one need not be a Mandarin speaker. For passages the sources on the machine offer
+nothing (4.10), so nearly all are a model's.
 
 **A text marked in use.** In a reading the learner can mark the sentence in hand (4.18) as
 seeming wrong, with the key that marks a picture or a clip in a lesson (file 07).
@@ -1809,6 +1811,9 @@ for connected speech.
    - A clip of the bank is approved with the screens and both checks passed and no
      decision of the learner's. A lesson's clip in the same state is not.
    - Every clip of one passage is in one voice.
+- A describing sentence taken from a field's page, and a passage that a person wrote, are
+  each filed from an answer whose `by` gives a source, a licence and an attribution. Their
+  phrases carry that licence and attribution in the build.
 10. **A reading.**
     - With one word of a passage unmet, the passage is not given, unless it is an
       introducing passage and that word is the term it teaches. A name in it changes
