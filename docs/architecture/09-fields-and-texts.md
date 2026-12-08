@@ -162,7 +162,7 @@ Not used, and why:
 | `pipeline/texts/writer.md`, `pipeline/texts/reviewer.md` | The instructions to the two roles, in full in 4.15. Each opens with a line `version:` and a whole number, which is raised with every change to the text. |
 | `curation/texts/`, with a file for each text named by its code | One text as it was proposed, and everything that has happened to it since (below). |
 | `curation/texts/reviewers.tsv` | `reviewer`, `task`, `instructions`, `proved_at`, `sound`, `damaged`, `passed_sound`, `refused_damaged`: one row for each time a reviewer was proved (4.14). `reviewer` names the model and its version. `task` is `read` or `source`, the task the proof was made on. `sound` and `damaged` are how many sentences of each kind it was given, and the last two are the shares it judged rightly. |
-| `registry/passages.tsv` | `code`, `status`: the passages' codes, `t` and six digits. A code is given when `texts take` files a text (3.1), and is never reused, as with every registry of file 01. `status` is `proposed`, `accepted`, `refused` or `withdrawn`. A build takes the texts that are `accepted` here and works nothing out from their records: each command that adds a record sets the status as it does so (4.12). |
+| `registry/passages.tsv` | `code`, `status`: the passages' codes, `t` and six digits. A code is given when `texts take` files a text (3.1), and is never reused, as with every registry of file 01. `status` is `proposed`, `accepted`, `refused` or `withdrawn`. A build takes the texts that are `accepted` here and works no status out from their records: each command that adds a record sets the status as it does so (4.12). It makes sure of one thing first, that `texts check` has run under the checker in use (3.1). |
 
 Only the statements of questions that pass in the present revision are linked, voiced or
 counted for passage readiness. A sentence of a passage is a phrase, and takes its code
@@ -268,7 +268,7 @@ Section 4.25 lists them with their starting values. Those of the pipeline are in
 |---|---|
 | `resolve terms` | Reads the files of 2.2. Of `terms.tsv` it reads only which words are technical, and of file 01's registry of concepts which words were given a term's concept: a word keeps what was first decided (4.2). Reads the sources of 2.1, and the parsed syllabus, which says which words a built tier lists. Writes `curation/terms.tsv`, and for each technical term the concept code and the line of `senses.tsv` that 4.5 gives it. Prints a report: for each field its terms accepted, those accepted with their English unconfirmed, those that need their context, those that share their English with another term (4.6), those refused with the reason of 4.3, and those whose list gives them a lower level than one of their parts (4.7); and the dictionary entries and conversion-group rows of the field that no list holds, as suggestions for the list. It is run before `build`, like file 01's resolvers, and a build never reads the dumps. |
 | The stage `select` (file 01) | Reads `terms.tsv` and `names.tsv`, and adds each term and each name to the build as a word, as it adds the words of `words.tsv`. A word that `terms.tsv` holds as technical is built as a word of its field alone, with no tier, even where a tier's list has since come to hold it (4.2). |
-| The stage `link` (file 01) | Builds a term's `made_of` edges from its `parts`, and each accepted text's sentences and the statements of its passed questions as phrases with `lesson` 0, split by file 01's three conditions as every phrase is. |
+| The stage `link` (file 01) | Builds a term's `made_of` edges from its `parts`, and each accepted text's sentences and the statements of its passed questions as phrases with `lesson` 0, split by file 01's three conditions as every phrase is. It stops the build, and names `texts check`, where an accepted text has no `rule` record under the version of the checker in use: a build made after the checker changed and before that command ran would carry texts that the new version has not read (4.12). |
 | The `domains` hook | Runs inside `build`, last of the hooks (file 01 section 3.1). Writes the tables of 2.4, with a `passage` row for every accepted passage, the `domain` nodes with their `sub_domain` and `in_domain` edges, the `technical` and `gloss_en` of each technical term, and the spelling table of 4.3 into `meta`. |
 | `layout place` (file 08) | Places the fields sheet as well (4.9), into the registries of 2.5. For that it also reads `fields.tsv` and `terms.tsv`, and works out the field's order itself (4.7), since no table holds it yet. |
 | `texts plan` | Reads the build and the bank, works out what the bank lacks (4.11), with every text that is not `refused` counted as written (4.12), and writes one brief for each text wanted into `data/texts/briefs/` (4.12), which then holds this plan's briefs and no other. It writes no text of its own. Where a page of a field already holds a sentence that says what a term is, it writes that sentence out as an answer, with the `write` sheet of its brief (4.12). |
@@ -946,16 +946,17 @@ condition (below). A rewrite therefore starts every check again. A verdict on an
 revision accepts nothing of a later one, and a question written again under the same
 number has to pass again.
 
-**An accepted text stays accepted only while that holds.** The registry's `status` is what
-a build reads (2.3), so it must never say `accepted` of a text whose records no longer do.
-A learner's mark is one way a text leaves the build (below). A new version of the checker
-is the other: `texts check` runs it on every text that is not `refused`, and a text that
-is `accepted` or `withdrawn` and fails it becomes `refused`. Such a text is not sent back
-to be written again, for the reason that one which failed in use is not: a build has
-carried it under its code, and learners' records name that passage and its questions. A
-text still `proposed` goes back to its writer, as at step 3. The registry and the texts
-are in git, so a version of the checker that refused in error is undone by reverting what
-its run wrote.
+**An accepted text can stop being accepted.** The registry's `status` is what a build
+reads (2.3), so it must never say `accepted` of a text whose records no longer meet the
+rule above. A learner's mark is one way a text leaves the build (below). A new version of
+the checker is the other: `texts check` runs it on every text that is not `refused`, and a
+text that is `accepted` or `withdrawn` and fails it becomes `refused`. Such a text is not
+sent back to be written again, for the reason that one which failed in use is not: a build
+has carried it under its code, and learners' records name that passage and its questions.
+A text still `proposed` is dealt with as at step 3. A build does not go ahead of that run:
+`link` stops where an accepted text has no `rule` record under the checker in use (3.1).
+The registry and the texts are in git, so a version of the checker that refused in error
+is undone by reverting what its run wrote.
 
 **The brief** is a JSON file. It holds:
 
@@ -1863,7 +1864,7 @@ really gives each word.
 | A passage's clip is missing or cannot be played | Steps 3 and 4 leave that sentence out. The page and the question are as they were. |
 | The microphone is off, or no proof of `connected` holds | No sentence is read aloud. The rest of the reading is the same. |
 | The learner leaves a reading | The opening screen. What was answered stands, and an unanswered question may come again. |
-| A passage in a profile is no longer in the build, because it was withdrawn | It is never given. Attempts that name it are kept. |
+| A passage in a profile is no longer in the build, because it was withdrawn or refused | It is never given. Attempts that name it are kept. |
 | The learner marks a sentence | The reading goes on. That passage is not given to them again. |
 | The content changes while a reading is open | The open program holds `run.lock`, so `install` refuses (file 01 section 3.1). |
 | A word of a passage was met and has since gone back to unmet (file 02 section 4.5) | The passage can no longer be read, and is not given until the word is met again. |
@@ -1877,7 +1878,7 @@ In the pipeline:
 | An answer arrives for a sheet that was made before its text was written again, or for a sheet answered before | The same. A verdict counts for the revision it was given on and for no other (4.12). |
 | A sheet's answers do not have the format asked | The same, with the line at fault. |
 | A text is refused a third time | It is `refused` in the registry. The next plan writes a new brief for what the bank still lacks. |
-| A new version of the checker fails a text that is already accepted or withdrawn | The text is `refused` and the next build leaves it out (4.12). `texts check` prints each such text, and the next plan writes a brief for what the bank then lacks. |
+| A new version of the checker fails a text that is already accepted or withdrawn | The text is `refused` and the next build leaves it out (4.12). `texts check` prints each such text, and the next plan writes a brief for what the bank then lacks. A build started before that run stops at `link` and names `texts check` (3.1). |
 | A writer answers that a brief, or a rewrite, cannot be done in natural sentences | The answer is filed with the writer's reason, and the text is `refused` (3.1). The next plan writes a brief for what the bank still lacks, under a new ID, and `texts report` counts each writer's refusals. |
 | Too few sentences fit a proving sheet's needs: of Tatoeba at the build's size, or of the fields' pages with two terms in one sentence | `texts prove` says how many it found, and makes no sheet with fewer than `prove_n`. |
 | The order of teaching, or a field's order, has changed since a passage was written | Nothing. A passage's step is a note of when it was planned, and the report counts it under that step. |
@@ -2015,8 +2016,10 @@ for connected speech.
    - A text with a pair found nowhere passes, and the pair is on the reviewer's sheet.
    - A new version of the checker that fails an accepted text with no mark against it sets
      it to `refused`: the next build has no row for it, and no `rewrite` sheet is written.
-     The same version sends a text that is still `proposed` back to its writer, and adds
-     no record to a text that is `refused`.
+     The same version sends a model's text that is still `proposed` back to its writer,
+     and adds no record to a text that is `refused`. A build started after the checker's
+     version is raised, and before `texts check` has run, stops at `link` and names that
+     command.
    - A term's short form before its full form is refused at check 4, also where its
      characters are built words of their own. After it, the short form is an item of the
      term with `short` 1. With 包层 standing for 增殖包层, the sentence's `spoken_reading` holds
