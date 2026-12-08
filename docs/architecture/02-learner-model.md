@@ -1622,7 +1622,7 @@ A destination is any node. Several may be active; they share `destination_share`
 
 | Destination | Route |
 |---|---|
-| A word or pattern | The unmet nodes it needs, in the order of file 01's `prerequisites`, then itself. A term that needs its context comes after the unmet words of its introducing passage as well (file 09 section 4.7). |
+| A word or pattern | The unmet nodes it needs, in the order of file 01's `prerequisites`, then itself. A term that needs its context also comes after the unmet words that its introduction in a passage waits for (file 09 section 4.7). |
 | A character, part or sound | The commonest ready word that needs it, then as for a word. |
 | A concept | Its words. |
 | A domain | The words of its concepts, commonest first, up to `route_max`. For a field of file 09, that file's route: the field's words in the field's order (its section 4.7). |

@@ -550,8 +550,9 @@ file. The words on a route have file 02's route bonus, so among the candidates o
 field they are favoured.
 
 **The route to one term** is file 02's route to a word: what it needs, then itself. For a
-term that needs its context it also holds the unmet words of its introducing passage,
-since the term cannot be met until that passage can be read.
+term that needs its context it also holds the unmet words that must be met before its
+introducing passage can be read (4.17): those of the passage, and those of its first
+describing sentence. The term cannot be met until then.
 
 **What must be known first** is no more than this. A term brings its unmet characters,
 parts and sounds as any word does, a term made of terms waits for its parts, and a term
@@ -559,9 +560,9 @@ that needs its context waits for the words of its passage. Nothing else is asked
 learner before a field, and nothing is locked.
 
 **A term that needs its context is never an item of a loop while it is unmet.** When its
-field is open and every other word of its introducing passage is met, the reading on offer
-is that passage (4.17). Until then the field's other words are taught as usual. On a route
-it stands after the unmet words of that passage, as after anything it needs.
+field is open and its introducing passage can be read (4.17), the reading on offer is that
+passage. Until then the field's other words are taught as usual. On a route it stands
+after the unmet words that reading waits for, as after anything it needs.
 
 **The search for the edge.** A learner who sets a destination in a field may know part of
 it already. The first `destination_set` event that names a field, or a technical term of a
@@ -1622,7 +1623,8 @@ for connected speech.
      and 反应堆.
    - A technical term with no picture is ready, and its concept is marked `english`. A
      term that needs its context and has no introducing passage in the build is in no
-     route. With one, it is in the route after the unmet words of that passage.
+     route. With one, it is in the route after the unmet words of that passage and of its
+     first describing sentence.
    - A name is a word with `name` 1, no meaning and no row of `layout`.
 3. **Offering.**
    - With no destination set, no loop holds a word of no tier, after any number of loops.
