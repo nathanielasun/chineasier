@@ -262,7 +262,7 @@ Section 4.25 lists them with their starting values. Those of the pipeline are in
 
 | Command | Does |
 |---|---|
-| `resolve terms` | Reads the files of 2.2, and of `terms.tsv` only the `technical` of the rows already there, which it keeps (4.2). Reads the sources of 2.1, and the parsed syllabus, which says which words a built tier lists. Writes `curation/terms.tsv`, and for each technical term the concept code and the line of `senses.tsv` that 4.5 gives it. Prints a report: for each field its terms accepted, those accepted with their English unconfirmed, those that need their context, and those refused with the reason of 4.3; and the dictionary entries and conversion-group rows of the field that no list holds, as suggestions for the list. It is run before `build`, like file 01's resolvers, and a build never reads the dumps. |
+| `resolve terms` | Reads the files of 2.2, and of `terms.tsv` only the `technical` of the rows already there, which it keeps (4.2). Reads the sources of 2.1, and the parsed syllabus, which says which words a built tier lists. Writes `curation/terms.tsv`, and for each technical term the concept code and the line of `senses.tsv` that 4.5 gives it. Prints a report: for each field its terms accepted, those accepted with their English unconfirmed, those that need their context, those refused with the reason of 4.3, and those whose list gives them a lower level than one of their parts (4.7); and the dictionary entries and conversion-group rows of the field that no list holds, as suggestions for the list. It is run before `build`, like file 01's resolvers, and a build never reads the dumps. |
 | The stage `select` (file 01) | Reads `terms.tsv` and `names.tsv`, and adds each term and each name to the build as a word, as it adds the words of `words.tsv`. |
 | The stage `link` (file 01) | Builds a term's `made_of` edges from its `parts`, and each accepted text's sentences and statements as phrases with `lesson` 0, split by file 01's three conditions as every phrase is. |
 | The `domains` hook | Runs inside `build`, last of the hooks (file 01 section 3.1). Writes the tables of 2.4, with a `passage` row for every accepted passage, the `domain` nodes with their `sub_domain` and `in_domain` edges, and the `technical` and `gloss_en` of each technical term. |
@@ -546,7 +546,9 @@ leaves: the levels in `terms.tsv`, the `made_of` edges, `zipf` and the IDs. `lay
 calls it to place the fields sheet, and the `domains` hook calls it to write
 `domain_term.ord`. The order is:
 
-1. by `level`, lowest first;
+1. by `level`, lowest first, with a term made of terms taken at the highest level among
+   itself and those of its parts that the field holds, so that this rule never sets it
+   before a part;
 2. a term made of terms after each of its parts;
 3. the commoner first, by file 01's `zipf`, a word with none coming after every word that
    has one;
@@ -1777,8 +1779,9 @@ for connected speech.
   rows, and 21 rows of daily speech have `rude` 1.
 2. **The build.**
    - `domain_term.ord` follows the four rules of 4.7 on a made-up field: levels in order,
-     a term after its parts, commoner first, then by ID. A word that a field lists at
-     level 2 and its sub-field at level 1 has each level in that field's own row.
+     a term after its parts, commoner first, then by ID. A term of level 1 with a part of
+     level 2 stands after that part, among the words of level 2. A word that a field lists
+     at level 2 and its sub-field at level 1 has each level in that field's own row.
    - A term's first meaning has `in_domain` to its field and to each field above it, and a
      term made of terms has `made_of` edges in order. `prerequisites` of 聚变反应堆 holds 聚变
      and 反应堆.
