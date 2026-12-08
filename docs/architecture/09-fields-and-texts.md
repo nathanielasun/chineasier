@@ -177,7 +177,7 @@ that a change shows as a small diff. It holds:
 | `sentence`, once for each | `text`; `meaning`, what the writer says it means, in English, which a model always gives and which is null where a person's text came with none, as a sentence taken from a page does; for a sentence taken from a source, `source_ref`; and `picks`, which `texts check` writes: for each place where the sentence holds a written form that two built words share, the word that stands there (4.13). |
 | `facts` | The separate facts the writer says the passage states, in English. |
 | `question`, at most two | `statement`, the whole true statement in Mandarin; `gap`, the word or phrase of it that is left out; `wrong`, three other choices; `rests_on`, the numbers of the sentences it rests on; and `meaning` and `picks`, each as a sentence has it. |
-| `record`, one for each thing done to the text | `step`, which is `write`, `rule`, `read`, `compare`, `answer`, `source` or `use`; `by`, the checker and its version, or the model and its version; `instructions`, for a model; `at`; `outcome`, which is `pass` or `refuse`; `findings`; `sheets`, the IDs of the sheets whose answers the record was made from, whoever gave them, a person included, and empty for a `rule` and a `use` record, which answer no sheet; and, for an `answer`, `question`, the number of the question it is about. A `write` record is added each time a writer's answer is filed. Its outcome is `pass` where the answer holds a text, and `refuse`, with the writer's reason as its `findings`, where the writer refused the task (3.1). The text's **revision** is the number of its `write` records that are `pass`: the first writing is revision 1, and each rewrite makes the next. What became of a sentence's clips is file 05's to record, and the text's file holds none of it. |
+| `record`, one for each thing done to the text | `step`, which is `write`, `rule`, `read`, `compare`, `answer`, `source` or `use`; `by`, the checker and its version, or the model and its version; `instructions`, for a model; `at`; `outcome`, which is `pass` or `refuse`; `findings`; `sheets`, the IDs of the sheets whose answers the record was made from, whoever gave them, a person included, and empty for a `rule` and a `use` record, which answer no sheet; for an `answer`, `question`, the number of the question it is about; and, for a `read`, `says`, what the reviewer wrote that each sentence and statement says, in English, from which the `compare` sheet is made (4.14). A `write` record is added each time a writer's answer is filed. Its outcome is `pass` where the answer holds a text, and `refuse`, with the writer's reason as its `findings`, where the writer refused the task (3.1). The text's **revision** is the number of its `write` records that are `pass`: the first writing is revision 1, and each rewrite makes the next. What became of a sentence's clips is file 05's to record, and the text's file holds none of it. |
 
 The English in such a file is for the checks. No build carries it, and no learner sees it.
 
@@ -1110,12 +1110,13 @@ it and neither can refuse it.
 
 **`compare`: whether the reviewer read what the writer meant.** The sheet gives, for each
 sentence and each statement, two English renderings with nothing to say whose they are:
-the reviewer's from `read`, and the writer's. A proved reviewer other than the writer says
-`same` or `differ`. One `differ` refuses the text. A sentence that two readers take
-differently is a sentence a learner may take wrongly. A sentence or statement with no
-`meaning` (2.3) is left out, and a text with none at all is given no `compare` task: there
-is no second rendering to set beside the reviewer's. Such a text was written by a person
-for readers of Chinese, and is held to every other task asked of its kind.
+the reviewer's, from the `says` of its `read` record (2.3), and the writer's. A proved
+reviewer other than the writer says `same` or `differ`. One `differ` refuses the text. A
+sentence that two readers take differently is a sentence a learner may take wrongly. A
+sentence or statement with no `meaning` (2.3) is left out, and a text with none at all is
+given no `compare` task: there is no second rendering to set beside the reviewer's. Such a
+text was written by a person for readers of Chinese, and is held to every other task asked
+of its kind.
 
 **`answer`: whether a question needs the passage, and all of it.** The sheet gives a
 statement with its gap, the four choices in an order set by the sheet, and some text. The
@@ -2044,6 +2045,8 @@ for connected speech.
      them is filed, a new plan holds no brief for what that text supplies, while it is
      under review as after it is accepted, and `texts take` refuses an answer to a `write`
      sheet whose brief the new plan does not hold.
+   - With `data/texts/` emptied after a `read` is filed, `texts sheet reviewer` still
+     writes the `compare` sheet, with the reviewer's English from the `read` record.
    - `texts take` refuses an answer to a sheet made from an earlier revision, and a second
      answer to one sheet. A text whose first revision passed `read` and was then written
      again is not accepted until the new revision has passed every review, and a question
