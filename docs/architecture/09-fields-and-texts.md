@@ -161,7 +161,7 @@ that a change shows as a small diff. It holds:
 | `sentence`, once for each | `text`; `meaning`, what the writer says it means, in English; for a sentence taken from a source, `source_ref`; and `picks`, which `texts check` writes: for each place where the sentence holds a written form that two built words share, the word that stands there (4.13). |
 | `facts` | The separate facts the writer says the passage states, in English. |
 | `question`, at most two | `statement`, the whole true statement in Mandarin; `gap`, the word or phrase of it that is left out; `wrong`, three other choices; `rests_on`, the numbers of the sentences it rests on; `meaning`; and `picks`, as a sentence has them. |
-| `record`, one for each thing done to the text | `step`, which is `write`, `rule`, `read`, `compare`, `answer`, `voice` or `use`; `by`, the checker and its version, or the model and its version; `instructions`, for a model; `at`; `outcome`, which is `pass` or `refuse`; `findings`; and, for an `answer`, `question`, the number of the question it is about. A `write` record is added each time the writer returns the text, and its outcome is `pass`. |
+| `record`, one for each thing done to the text | `step`, which is `write`, `rule`, `read`, `compare`, `answer` or `use`; `by`, the checker and its version, or the model and its version; `instructions`, for a model; `at`; `outcome`, which is `pass` or `refuse`; `findings`; and, for an `answer`, `question`, the number of the question it is about. A `write` record is added each time the writer returns the text, and its outcome is `pass`. What became of a sentence's clips is file 05's to record, and the text's file holds none of it. |
 
 The English in such a file is for the checks. No build carries it, and no learner sees it.
 
@@ -251,7 +251,7 @@ Section 4.25 lists them with their starting values. Those of the pipeline are in
 | `texts plan` | Reads the build and the bank, works out what the bank lacks (4.11), and writes one brief for each text wanted into `data/texts/briefs/` (4.12). It writes no text. |
 | `texts check` | Runs the checks by rule on every text that has no `rule` record under the current checker since its last `write` record (4.13), and adds the record. It also withdraws each text that file 01's `curation/flags.tsv` holds an open line of the kind `text` for (4.12). |
 | `texts sheet ROLE` | Writes, into `data/texts/sheets/`, the task sheets that a model outside the program is to answer: for the reviewer, every task of 4.14 still open; for the writer, each brief still unanswered, and each text sent back with its findings. A sheet holds only what its role may see. |
-| `texts take FILE` | Files an answer to a sheet (2.3). A writer's answer to a `write` sheet becomes a new file of `curation/texts/`, under a new code, with the status `proposed`. Its answer to a `rewrite` sheet replaces the sentences, facts and questions of the text's file and keeps its records. Either adds a `write` record. A person's text is taken through the same door, as an answer written by hand. A reviewer's answer is refused if the reviewer is not proved (4.14) or wrote the text, and otherwise adds its records. A text that then meets the rule of 4.12 becomes `accepted` in the registry, and its sentences and the statements of its passed questions get their codes in file 01's `registry/phrases.tsv`. |
+| `texts take FILE` | Files an answer to a sheet (2.3). A writer's answer to a `write` sheet becomes a new file of `curation/texts/`, under a new code, with the status `proposed`. Its answer to a `rewrite` sheet replaces the sentences, facts and questions of the text's file and keeps its records. Either adds a `write` record. A person's text is taken through the same door, as an answer written by hand. A reviewer's answer is refused if the reviewer is not proved (4.14) or wrote the text, and otherwise adds its records. A verdict on a withdrawn text also closes the mark that withdrew it (4.12). A text that then meets the rule of 4.12 becomes `accepted` in the registry, and its sentences and the statements of its passed questions get their codes in file 01's `registry/phrases.tsv`. |
 | `texts prove REVIEWER` | Makes the proving sheets for a reviewer, or, given its answers to them, scores them and adds a row to `reviewers.tsv` (4.14). |
 | `texts report` | For each step and each field: the passages accepted and those still wanted; each word's count of passages against `encounters_min`; the measured share of target words; how often each check refused, by writer and by reviewer; and the texts withdrawn in use. |
 | `clips make` and `clips check` (file 05) | Voice the sentences of the bank (4.16). |
@@ -872,7 +872,10 @@ seeming wrong, with the key that marks a picture or a clip in a lesson (file 07)
   and adds a `use` record to its file. The next build leaves it out.
 - `texts sheet reviewer` puts a withdrawn text before a proved reviewer other than the one
   whose verdict accepted it. A pass makes it `accepted` again, and a refusal leaves it out
-  for good.
+  for good. When `texts take` files that verdict, whichever it is, it also sets the line
+  of `flags.tsv` to `resolved`: the verdict is the decision that file 01 asks for before a
+  line is closed, and without it the next `texts check` would withdraw the text again for
+  the same mark.
 - A sentence's clip is marked apart, as any clip is, and goes file 05's way.
 
 ### 4.13 The checks by rule

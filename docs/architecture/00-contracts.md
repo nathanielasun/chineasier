@@ -592,7 +592,7 @@ Development (inside the repo, ignored by git):
 data/sources/        downloaded datasets, untouched
 data/work/           the pipeline's staging tables, made again by any build (file 01)
 data/order.tsv       the usual order of teaching, written by `learner order` (file 09)
-data/texts/          briefs, task sheets and their answers, on the way to the bank (file 09)
+data/texts/          briefs, task sheets and the table of word pairs, for the bank (file 09)
 data/clips/          reference clips made or collected, kept across builds (file 05)
 data/build/          content.db and media/, one content version
 data/speech/         the speech service's models and proof (file 06)
