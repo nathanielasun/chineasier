@@ -590,10 +590,11 @@ Each architecture file names its fallback in case its test fails.
    every tile takes to arrive (file 08).
 7. Texts written by models (file 09): the briefs of the first step, of 150 words, given to
    a candidate writer, with the share of its passages that end accepted; and candidate
-   reviewers put through `texts prove`, on sentences by native speakers and on the same
-   sentences damaged by rule. Decides whether the first passages can be as short as
-   planned, and which models may review. The models are run outside the program, by
-   whoever makes the bank.
+   reviewers put through `texts prove` for both of its tasks: for `read`, on sentences by
+   native speakers and on the same sentences damaged by rule; for `source`, on sentences
+   of the fields' pages as they stand and with two of their terms exchanged. Decides
+   whether the first passages can be as short as planned, and which models may review, and
+   for which task. The models are run outside the program, by whoever makes the bank.
 
 ## Build order
 
