@@ -955,6 +955,9 @@ with `learner_set_askable`.
 
 **"Don't know"** ends the question at once and goes to step 4.
 
+**In a reading** steps 4 and 5 differ, as file 09 section 4.18 lays down: the passage
+stays on the stage through `confirm`, and no verdict squares are drawn.
+
 **What `confirm` shows.** The prompt and the right answer, always. To those it adds the
 item's other side only where the learner has met it: the written form where the word's
 characters are met, and the sound where its sounds are.
@@ -1973,7 +1976,8 @@ opens again: the same guard as for a replay.
    assessment has become unavailable before the opening, or fails afterwards, the table
    at the end of this section applies.
 4. **The open microphone is a blue ring around the centre**, whose thickness follows the
-   `level` event. Blue is the program's hand, and here its ear.
+   `level` event. Blue is the program's hand, and here its ear. On a page, which has no
+   centre, it is a blue line round the sentence being read.
 5. The answer ends by quiet (file 06), by "go on", which is `voice_end`, or by "don't
    know", which is `voice_give_up`. These are the pad's keys. The lesson engine gives
    each of the two calls the time the prompt reached the screen, on the core's clock:
@@ -2233,7 +2237,7 @@ step, each at a place on the ring:
 | W | The picture that is lit or shown |
 | E | The clip last played, as the mark of a sound. Lighting it plays it again. |
 | N | The character on the stage. In an `origin` step that is whichever form stood on the stage when the card was opened: the oldest form or the seal form, each marked by its own asset, or the strokes once the modern character is being written. Anywhere else, its strokes. |
-| N, in a reading | The sentence that is lit, as a text (file 09 section 4.12) |
+| N, in a reading | The sentence in hand, as a text (file 09 section 4.18 says which sentence that is) |
 
 A touch and a lift marks one, through `lesson_flag`. Lifting on the centre marks nothing.
 A mark changes nothing in the lesson and nothing in the learner's progress (file 02). It

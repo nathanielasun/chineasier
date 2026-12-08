@@ -838,7 +838,7 @@ passes the same checks, whoever wrote it: a person who adds one need not be a Ma
 speaker. For passages the sources on the machine offer nothing (4.10), so nearly all are a
 model's.
 
-**A text marked in use.** In a reading the learner can mark the sentence in hand as
+**A text marked in use.** In a reading the learner can mark the sentence in hand (4.18) as
 seeming wrong, with the key that marks a picture or a clip in a lesson (file 07).
 
 - `learner_flag_text(passage, phrase)` records a `flagged` event with the role `text`.
@@ -1206,22 +1206,31 @@ A reading is a run of the lesson engine. Its steps are these.
 2. **The question** (4.19). The passage stays where it is. The statement appears beneath
    it with its gap, and the four choices beneath that, in a row along the lower edge of
    the stage (file 07 section 4.1). After the answer, a `confirm` step shows the statement
-   complete, and lights the sentences it rests on.
+   complete, plays its clip, and lights the sentences it rests on. The passage stays on
+   the stage through it, and no verdict squares are drawn: the answer is about no one
+   item.
 3. **Reading aloud** (4.20). For each sentence chosen, at most `reading_says`: the
-   sentence is lit and the learner reads it aloud. The result is drawn tone by tone over
-   its characters, as file 07 draws any spoken answer's, and the sentence's clip then
+   sentence is lit, a blue line round it shows the open microphone, and the learner reads
+   it aloud. The result is drawn in the foot of the stage, as file 07 draws a spoken
+   answer's (its section 4.15): the learner's curve over the clip's, a box to each
+   syllable asked, with each syllable at fault outlined. It is drawn whatever the first
+   word's verdict was, since a sentence's result is its words'. The sentence's clip then
    plays.
 4. **Hearing it through.** One `repeat` step for each sentence, in order: its clip plays,
    each word lighting as it is said, by the clip's spans, as in file 07's `strip` step.
    The learner may say the sentence after it, as practice that nothing judges, or go on.
 5. **The end.** The run ends without a closing screen: no score, no count. The opening
-   screen returns.
+   screen returns. The row beneath the stage is empty throughout: a reading has no items.
 
-- **Leaving.** Escape leaves at any step. What was answered stands.
+- **Leaving.** A reading is paused and left as any run is (file 07 section 4.11). What was
+  answered stands.
 - **A reading that introduces a term** has step 1, the term's card (4.22) and step 4. It
   asks nothing.
-- **Marking.** The marking key marks the sentence that is lit, or its clip while that
-  plays (4.12).
+- **Marking.** The marking key offers the sentence in hand, as a text, and the clip last
+  played (4.12; file 07 section 4.18). On the page the sentence in hand is that of the
+  word a finger last lit, and there is none until a word has been lit. In the question and
+  its `confirm` it is the statement. In steps 3 and 4 it is the sentence being read or
+  played.
 - **Where the learner touches the stage** is read by the core, as every touch is in a
   lesson: a finger lights the word under it, a slide moves the light, and a lift on a word
   asks for its card. How a click names a word where no trackpad can be read is on the
@@ -1309,8 +1318,8 @@ exercise the one case.
 - **Each other asked word is an attempt part** with the skill `read_aloud`, its own score
   and correctness by the same rule over its own syllables, and `whole` 1: the learner said
   that word in full. File 02 takes it as a direct first try for the word, as it takes a
-  character handwritten inside a word. A word any of whose syllables could not be judged
-  gives no part.
+  character handwritten inside a word. A word that file 06's rule cannot tell gives no
+  part.
 - **The syllables' own parts** follow as file 06 lists them, for the sounds. The order is
   fixed: the syllables in order, then the words in the order of their items.
 - **The guess chance of each word** is worked out by file 07's rule for a spoken answer,
@@ -1470,9 +1479,10 @@ old.
   touch 好: nothing opens, since their `read` of 好 is firm. The statement rests on the
   sentence with 好 and on one other. They choose rightly, and 好 gains 0.1 of indirect
   credit for `read` with the other words of those two sentences.
-- **Aloud.** The sentence with 你好 is lit. They read it, and each syllable is judged. 你好
-  was said rightly: its part has `whole` 1, and file 02 takes a direct first try for its
-  `read_aloud`, graded `good`.
+- **Aloud.** The sentence with 你好 is lit. They read it, and each syllable is judged. 你好 is
+  the first word asked, so the attempt names it. It was said rightly, and file 02 takes a
+  direct first try for its `read_aloud`, graded `good`. Each other asked word has a part
+  with `whole` 1, and is taken in the same way.
 
 ## 5. Technology choices
 
@@ -1656,7 +1666,8 @@ for connected speech.
       first try.
     - A `sentence_say` on a sentence of three asked words gives one attempt and two parts
       with `whole` 1, each right word graded `good` with no observation of pace. A word
-      with a syllable that could not be judged gives no part.
+      that file 06's rule cannot tell gives no part, and one with a syllable judged wrong
+      is wrong whatever its other syllables were.
     - Replay of the record rebuilds the same state.
 12. **Cards.**
     - A touch on a word firm for `read` opens nothing. On one not firm it opens the card
