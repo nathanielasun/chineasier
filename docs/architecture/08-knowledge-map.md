@@ -776,9 +776,10 @@ that is one already, `learner_clear_destination`. Several may be active (file 02
 
 - **What the map offers as one.** A word or a pattern that is ready, and any character,
   part or sound. A region whose `concept` is not null, through that concept: the route is
-  to the concept's words (file 02 section 4.14), wherever on the sheet they stand. Not the
-  grammar region, a category or `rest`, which are no nodes. Not a met item with nothing
-  unmet on its route.
+  to the concept's words (file 02 section 4.14), wherever on the sheet they stand. A
+  region of the fields sheet, through its `domain`: the route is the field's (file 09
+  section 4.7). Not the grammar region, a category or `rest`, which are no nodes. Not a
+  met item with nothing unmet on its route.
 - **Where there is no way to it yet**, `learner_set_destination` returns no route. The
   map then drops it again with `learner_clear_destination`, and the card shows the later
   mark: a destination with no route would steer nothing.

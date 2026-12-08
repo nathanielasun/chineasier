@@ -612,20 +612,31 @@ region.
 - **Which words.** Every built word of a field's own list, technical or not, rude or not.
   A technical term stands on this sheet alone. A word of the syllabus that a field lists
   stands on the meanings sheet too, which is why `layout` carries the sheet.
-- **Regions are fields.** Each field of the top level is a wedge, and a sub-field is a
-  region inside its parent's, by file 08's rule for a sub-region (its section 4.2). A word
-  stands in the region of the deepest field whose own list holds it. A word that two
-  fields list stands in the one named first in `fields.tsv`.
+- **Regions are fields.** The regions of this sheet are the fields of `fields.tsv` that
+  have a built word, and no others: file 08's tree of meanings and its `region_min` play
+  no part here. Each field of the top level is a wedge, and a sub-field is a region inside
+  its parent's. A span is divided as file 08 divides one (its section 4.3), with the count
+  of the words under a field as its weight and a wedge kept for the field's own words.
+  Among the fields whose own lists hold a word, the one named first in `fields.tsv` is
+  taken, and the word stands in the region of the deepest field at or beneath that one
+  whose own list holds it.
 - **Where a word stands.** By file 08's rule of placement (its section 4.3), with one
   change: where that rule takes the commonest word first, the fields sheet takes words in
   the field's order. A field's most basic terms are then nearest the middle. A place once
   given is never changed.
-- **Room for later fields.** At the first placement a wedge of `field_reserve` ticks is
-  left free. A field added later takes its span from that wedge, so no span given before
-  is narrowed.
+- **Room for later fields.** At the first placement the last `field_reserve` ticks of the
+  turn are kept as a reserve that holds no word, and the fields of the top level divide
+  what comes before it. A field of the top level that is added later takes a slice from
+  the start of the reserve's free arc, by file 08's rule for a later build (its section
+  4.4): the reserve has no words of its own, so the slice is half of what is free. It is
+  recorded with no parent. A sub-field added later takes its slice from its parent's free
+  arc by the same rule. No span given before is narrowed. What becomes of a field for
+  which the reserve is too narrow is on the README's list for the build.
 - **A region's mark is its field's English name**, in the Latin face, where the meanings
   sheet marks a region with pictures. From nearer in, the sub-fields' names appear inside
-  it, as a sub-region's marks do in file 08.
+  it, as a sub-region's marks do in file 08. In the table `region` such a row has an empty
+  list for `marks`, and its `x` and `y` are the cell where the name stands, chosen as file
+  08 chooses the cell of a mark (its section 4.2).
 - **A tile** shows its characters, as every tile does. A rude expression's tile is drawn
   like any other: the mark is on its card.
 - **A card** on the fields sheet is file 08's card. For a technical term it holds the row
@@ -643,8 +654,12 @@ on the meanings sheet. Here the letters typed are English.
   of `fields.tsv`. At most `finder_max` are returned, each with its shown English.
 - A space is part of the text typed. Return takes the highlighted candidate, and a digit
   takes one by its place.
-- Taking one closes the bar, shows the sheet with that tile at the centre, and selects it.
-  Nothing is set by typing: the destination key then works on the tile as on any other.
+- A candidate is drawn as its English alone, so a list of candidates gives nothing away.
+  Taking one closes the bar, shows the sheet with that tile at the centre and its
+  characters readable, as file 08's search does (its section 4.14), and selects it. Taking
+  the candidate of an unmet term is a look (file 08 section 4.9), since it shows which
+  characters that English belongs to. Nothing is set by typing: the destination key then
+  works on the tile as on any other.
 - **A rude expression is listed only when the text typed is the whole of its English.**
 - A word of a field that is not technical shows no English, and cannot be found this way.
   It is found on the meanings sheet, as file 08 has it.
@@ -1604,11 +1619,12 @@ for connected speech.
    - A term made of terms shows its parts in turn before it is shown whole.
 5. **The fields sheet.**
    - `layout place` gives every word of a field's own list one row on the sheet `fields`,
-     in the region of its deepest field, and leaves `field_reserve` ticks free. Run again
-     it adds nothing.
+     in the region that 4.9 gives it, and leaves the last `field_reserve` ticks of the
+     turn free. Run again it adds nothing.
    - In a region, no word is nearer the middle than a word before it in the field's order,
      except at equal distance.
-   - A field added later takes a span inside the reserve, and no earlier row has changed.
+- A field of the top level added later takes a span inside the reserve, a sub-field added
+  later one inside its parent's, and no earlier row has changed.
    - A region's mark is its field's name. A term's card shows its shown English, and a
      syllabus word's card its picture.
    - `field_find("las")` returns the terms whose English begins with it before those in

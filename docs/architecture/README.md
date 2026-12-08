@@ -645,6 +645,7 @@ the files (`AGENTS.md`, rule 7).
 | The provisional scale puts a recording's median at 2.5, which is the middle only while `scale_below` and `scale_above` are equal | File 06 section 4.6 | Equal widths, as now. If a fit makes them unequal, put the median at the scale's own middle. |
 | A ladder word whose check can never be played on this installation, as with a damaged clip | File 02 section 4.11 | Its family's search waits on that rung, and words are taught without a check first. Let the search pass the rung only if this is seen to happen. |
 | A learner with a trackpad who wants to use the mouse | File 03 section 4.2 | No way to choose it: the mouse stays the fallback for a machine with no trackpad. |
+| A field of the top level added when the reserve of the fields sheet is too narrow for another wedge | File 09 section 4.9 | Its words stand in the reserve with no region of their own, and the report of `layout place` names the field. |
 | A term that two fields list with different English | File 09 section 4.3 | The English of the field named first in `fields.tsv`, and the report of `resolve terms` lists the term. |
 | How a click names a word of a passage, where no trackpad can be read | File 09 section 4.18 | A click on a word opens its card, as a lift on it does. |
 | A sentence read aloud whose first word could not be told, while other words of it could | File 09 section 4.20, file 06 section 2.3 | The whole answer counts for nothing. Let the other words count only if this is seen to waste many answers. |
