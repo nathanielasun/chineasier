@@ -1296,11 +1296,11 @@ holds all three, and they apply to a sentence of the bank as to any phrase.
 
 Three things differ for the bank.
 
-- **One voice to a passage.** Every sentence of a passage, and its questions' statements,
-  are made in one generated voice, and the bank's passages are dealt among the generated
-  voices that have both paces by their codes. A passage read by two voices in turn would
-  be a strange thing to hear, and making every sentence in every voice would double a
-  store that is already large.
+- **One voice to a passage.** Every sentence of a passage, and the statement of each of
+  its built questions, are made in one generated voice, and the bank's passages are dealt
+  among the generated voices that have both paces by their codes. A passage read by two
+  voices in turn would be a strange thing to hear, and making every sentence in every
+  voice would double a store that is already large.
 - **Approved without a hearing.** A clip of a lesson is approved only after the learner
   has heard it through and found no damage. A clip of the bank is approved on file 05's
   screens and its two checks alone, by the rule of file 05 section 4.7. The owner's
