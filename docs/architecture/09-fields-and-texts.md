@@ -164,8 +164,9 @@ Not used, and why:
 | `curation/texts/reviewers.tsv` | `reviewer`, `task`, `instructions`, `proved_at`, `sound`, `damaged`, `passed_sound`, `refused_damaged`: one row for each time a reviewer was proved (4.14). `reviewer` names the model and its version. `task` is `read` or `source`, the task the proof was made on. `sound` and `damaged` are how many sentences of each kind it was given, and the last two are the shares it judged rightly. |
 | `registry/passages.tsv` | `code`, `status`: the passages' codes, `t` and six digits. A code is given when `texts take` files a text (3.1), and is never reused, as with every registry of file 01. `status` is `proposed`, `accepted`, `refused` or `withdrawn`. A build takes the texts that are `accepted` here and works no status out from their records: each command that adds a record sets the status as it does so (4.12). It makes sure of one thing first, that `texts check` has run under the checker in use (3.1). |
 
-Only the statements of questions that pass in the present revision are linked, voiced or
-counted for passage readiness. A sentence of a passage is a phrase, and takes its code
+A question has **passed** when its latest `answer` record is `pass` and belongs to the
+text's present revision (4.12). Only the statements of passed questions are linked, voiced
+or counted for passage readiness. A sentence of a passage is a phrase, and takes its code
 from file 01's `registry/phrases.tsv` with the source `bank`.
 
 **One text's file** is JSON, written with one field to a line and its Chinese as it is, so
@@ -198,7 +199,7 @@ The `domains` hook of file 01's `build` writes them (3.1).
 | `domain` | `node_id`, `name` | File 01's table: one row for each field that has at least one built word, sub-fields' included. |
 | `domain_term` | `domain_id`, `word_id`, `ord`, `level`, `own`, `confirmed`, `rude`, `context`, `short`, `english_key` | One row for each built word of the field, sub-fields' included. `ord` is the word's place in the field's order (4.7), from 0. `own` is 1 where the field's own list holds the word, and 0 where it comes from a sub-field alone. `level` is the level in the field's own list, and for a word that comes from sub-fields alone the level in the list of the first of them in `fields.tsv`. `confirmed`, `rude`, `context` and `short`, the term's short form or null, are the word's own and the same in each of its rows: which list gives them where two differ is on the README's list for the build. `english_key` is the word's own too: a technical term's accepted English in normal form (4.3), and null for any other word. Two terms share an English where their keys are the same (4.6). |
 | `term_line` | `word_id`, `ord`, `phrase_id` | The sentences in Mandarin that say what a term is (4.5), in order. |
-| `passage` | `passage_id`, `step`, `domain_id`, `teaches`, `origin` | One row for each accepted passage. A passage is **in the build** when its sentences and the statements of its built questions are all ready, which file 01 works out after the hooks have run (its section 4.7). `passages()`, `passage(id)` and `introducing` return no other. `passage_id` is `passage:` and the code. `step` is the step the passage was planned for: one of the usual order where `domain_id` is null, and one of the field's order otherwise. It is null for an introducing passage. `domain_id` is null for a passage of no field. `teaches` is the term a passage introduces, or null. |
+| `passage` | `passage_id`, `step`, `domain_id`, `teaches`, `origin` | One row for each accepted passage. A passage is **in the build** when its sentences and the statements of its passed questions (2.3) are all ready, which file 01 works out after the hooks have run (its section 4.7). `passages()`, `passage(id)` and `introducing` return no other. `passage_id` is `passage:` and the code. `step` is the step the passage was planned for: one of the usual order where `domain_id` is null, and one of the field's order otherwise. It is null for an introducing passage. `domain_id` is null for a passage of no field. `teaches` is the term a passage introduces, or null. |
 | `passage_item` | `passage_id`, `ord`, `phrase_id` | The passage's sentences, in order from 0. |
 | `passage_question` | `passage_id`, `ord`, `phrase_id`, `gap_from`, `gap_to`, `rests_on` | A question: the statement, which is a phrase like any sentence of the bank; the first and last of its items that are left out, by their `ord`; and the `ord`s of the passage's sentences it rests on, as a JSON list. `ord` is the question's number in its text's file, 0 or 1, and only a question whose latest `answer` record is `pass` has a row. |
 | `passage_choice` | `passage_id`, `question`, `ord`, `text` | The three wrong choices of a question. The right one is the text of the statement's gap. |
@@ -1394,7 +1395,7 @@ holds all three, and they apply to a sentence of the bank as to any phrase.
 Three things differ for the bank.
 
 - **One voice to a passage.** Every sentence of a passage, and the statement of each of
-  its built questions, are made in one generated voice, and the bank's passages are dealt
+  its passed questions, are made in one generated voice, and the bank's passages are dealt
   among the generated voices that have both paces by their codes. A passage read by two
   voices in turn would be a strange thing to hear, and making every sentence in every
   voice would double a store that is already large.
