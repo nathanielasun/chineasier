@@ -1226,10 +1226,10 @@ usefulness for each unit of one plus cost, and the building-block loop where the
 level. A phrase loop that would bring nothing new is not proposed. Ageing applies to
 patterns and words alike, so neither kind starves the other.
 
-**Tiers.** Candidates come from the next tier only when every ready word and pattern of the
-current one is met, held-back words apart. A pattern whose only usable lines require an
-unmet technical term kept outside the tier waits without holding the tier closed, as the
-README's build decision on such lines specifies. Its lines can be used once their words
+**Tiers.** Candidates come from the next tier only when every ready word and pattern of
+the current one is met, held-back words apart. A pattern whose only usable lines require
+an unmet technical term kept outside the tier (file 09 section 4.2) waits, and like a
+held-back word it does not keep the tier closed. Its lines can be used once their words
 meet the phrase-loop rules above. Two exceptions let a word be offered ahead of its tier.
 
 - **A destination.** Nodes on its route may come from any tier, and take up to
