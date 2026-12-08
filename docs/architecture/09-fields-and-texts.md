@@ -175,7 +175,7 @@ that a change shows as a small diff. It holds:
 | The head | `code`; `kind`, which is `passage`, `introduce` or `describe` (4.10); `step`, the step it was planned for (4.11), which is a step of the usual order, or for a text of a field a step of that field's order; `domain`, for a text of a field; `term`, where the text is about one term, as an `introduce` or a `describe` is, and such a text has no step; `origin`, which is `human` or `model`; `writer`, the model and its version, or for a person's text the source, its licence and its line of attribution; `instructions`, the version of the writer's instructions; and `brief`, the brief it answers, copied in whole. |
 | `sentence`, once for each | `text`; `meaning`, what the writer says it means, in English, which a model always gives and which is null where a person's text came with none, as a sentence taken from a page does; for a sentence taken from a source, `source_ref`; and `picks`, which `texts check` writes: for each place where the sentence holds a written form that two built words share, the word that stands there (4.13). |
 | `facts` | The separate facts the writer says the passage states, in English. |
-| `question`, at most two | `statement`, the whole true statement in Mandarin; `gap`, the word or phrase of it that is left out; `wrong`, three other choices; `rests_on`, the numbers of the sentences it rests on; `meaning`; and `picks`, as a sentence has them. |
+| `question`, at most two | `statement`, the whole true statement in Mandarin; `gap`, the word or phrase of it that is left out; `wrong`, three other choices; `rests_on`, the numbers of the sentences it rests on; and `meaning` and `picks`, each as a sentence has it. |
 | `record`, one for each thing done to the text | `step`, which is `write`, `rule`, `read`, `compare`, `answer`, `source` or `use`; `by`, the checker and its version, or the model and its version; `instructions`, for a model; `at`; `outcome`, which is `pass` or `refuse`; `findings`; `sheets`, for a record made from a model's answers, the IDs of the sheets answered; and, for an `answer`, `question`, the number of the question it is about. A `write` record is added each time the writer returns the text, and its outcome is `pass`. The text's **revision** is the number of its `write` records: the first writing is revision 1, and each rewrite makes the next. What became of a sentence's clips is file 05's to record, and the text's file holds none of it. |
 
 The English in such a file is for the checks. No build carries it, and no learner sees it.
@@ -869,8 +869,8 @@ accepted passages by the rules of 4.17.
 3. **Check by rule.** `texts check` (4.13). A text that fails goes back to the writer with
    the findings.
 4. **Review.** A proved reviewer, following `reviewer.md`, reads the Chinese and answers a
-   fixed list (4.14). Its reading of each sentence is then compared with the writer's. A
-   text about a term is also held against its sources.
+   fixed list (4.14). Its reading of each sentence is then compared with the writer's,
+   where the writer gave one. A text about a term is also held against its sources.
 5. **Revise or drop.** A text refused at step 3 or 4 may be written again `rewrites_max`
    times, which its `write` records count. The writer is given the findings and never a
    corrected text: a reviewer does not repair. After one refusal more the text is
@@ -1048,7 +1048,7 @@ the reviewer's from `read`, and the writer's. A proved reviewer other than the w
 differently is a sentence a learner may take wrongly. A sentence or statement with no
 `meaning` (2.3) is left out, and a text with none at all is given no `compare` task: there
 is no second rendering to set beside the reviewer's. Such a text was written by a person
-for readers of Chinese, and is held to `read` and, where it is about a term, to `source`.
+for readers of Chinese, and is held to every other task asked of its kind.
 
 **`answer`: whether a question needs the passage, and all of it.** The sheet gives a
 statement with its gap, the four choices in an order set by the sheet, and some text. The
