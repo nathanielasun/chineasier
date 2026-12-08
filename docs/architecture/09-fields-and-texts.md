@@ -139,9 +139,21 @@ Not used, and why:
   exception: a row that is already there keeps its `technical` value (4.2).
 - **The first lists** are the six files of the branch `research/field-terms`: 181 rows for
   computing, 175 for mathematics, 239 for physics, 134 for laser physics, 178 for plasma
-  and fusion, and 225 for daily speech. They are moved into `curation/terms/` when this
-  module is built. Their README states what they took from Chinese Wikipedia and from
-  CC-CEDICT, which the repository's MIT licence does not cover.
+  and fusion, and 225 for daily speech. Their README states what they took from Chinese
+  Wikipedia and from CC-CEDICT, which the repository's MIT licence does not cover.
+- **Those lists have other columns**, so each is converted, row for row, into a file of
+  `curation/terms/` named by its field's slug when this module is built. No row is
+  dropped: 4.3 decides what is built.
+  - The five technical lists have `zh_cn`, `en`, `zh_tw`, `level`, `source_page` and
+    `note`. `zh_cn` becomes `written`, `en` becomes `english`, and `level` is kept.
+    `source_page` and `note` together become `source`. `zh_tw` is not carried, since the
+    test `form` of 4.3 works from its own sources. `rude` is 0.
+  - The list of daily speech has `zh`, `en`, `register`, `currency`, `year`, `vulgar`,
+    `source` and `note`. `zh` becomes `written` and `en` becomes `english`. `level` is 1
+    for the register `filler`, 2 for `colloquial`, and 3 for `internet` and
+    `chat-shorthand`, by the reading of 4.8. `rude` is 1 where `vulgar` is `yes`, as it is
+    in 21 rows. `currency`, `year`, `source` and `note` together become `source`.
+  - `reading`, `short`, `parts` and `context` start empty in all six.
 
 ### 2.3 The texts (kept in git)
 
@@ -1761,6 +1773,8 @@ for connected speech.
    - 聚变反应堆, with 聚变 and 反应堆 on the list, has those two as its parts. With `-` in the
      list's `parts` it has none.
    - Run twice, it writes the same file.
+- The six first lists, converted as 2.2 lays down, hold 181, 175, 239, 134, 178 and 225
+  rows, and 21 rows of daily speech have `rude` 1.
 2. **The build.**
    - `domain_term.ord` follows the four rules of 4.7 on a made-up field: levels in order,
      a term after its parts, commoner first, then by ID.
