@@ -1639,8 +1639,9 @@ A text about people needs names, and a name is not vocabulary.
   and a name earns nothing.
 - **A text with a name outside the set is refused.** A name that is no built word does not
   split, so check 2 of 4.13 refuses it, and check 3 refuses a speaker who is not of the
-  set. A name written with built words, as 小明 is with 小 and 明, splits into those words and
-  passes both, so the reviewer is asked to list any name that was not given to it (4.14).
+  set. A name written with built words, as 小明 is with 小 and 明, splits into those words,
+  and where it is no speaker it passes both, so the reviewer is asked to list any name
+  that was not given to it (4.14).
 
 ### 4.24 The offer on the opening screen
 
