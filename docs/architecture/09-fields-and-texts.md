@@ -1612,7 +1612,7 @@ really gives each word.
 | The learner leaves a reading | The opening screen. What was answered stands, and an unanswered question may come again. |
 | A passage in a profile is no longer in the build, because it was withdrawn | It is never given. Attempts that name it are kept. |
 | The learner marks a sentence | The reading goes on. That passage is not given to them again. |
-| The content changes while a reading is open | It cannot: an install waits for the program to end (file 01). |
+| The content changes while a reading is open | The open program holds `run.lock`, so `install` refuses (file 01 section 3.1). |
 | A word of a passage was met and has since gone back to unmet (file 02 section 4.5) | The passage can no longer be read, and is not given until the word is met again. |
 
 In the pipeline:
