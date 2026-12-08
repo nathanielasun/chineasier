@@ -174,7 +174,7 @@ The `domains` hook of file 01's `build` writes them (3.1).
 | `domain` | `node_id`, `name` | File 01's table: one row for each field that has at least one built word, sub-fields' included. |
 | `domain_term` | `domain_id`, `word_id`, `ord`, `level`, `own`, `confirmed`, `rude`, `context`, `short` | One row for each built word of the field, sub-fields' included. `ord` is the word's place in the field's order (4.7), from 0. `own` is 1 where the field's own list holds the word, and 0 where it comes from a sub-field alone. `short` is the term's short form, or null. |
 | `term_line` | `word_id`, `ord`, `phrase_id` | The sentences in Mandarin that say what a term is (4.5), in order. |
-| `passage` | `passage_id`, `step`, `domain_id`, `teaches`, `origin` | One row for each accepted passage whose sentences and questions are all ready. `passage_id` is `passage:` and the code. `step` is null for a passage of a field, and `domain_id` null for any other. `teaches` is the term a passage introduces, or null. |
+| `passage` | `passage_id`, `step`, `domain_id`, `teaches`, `origin` | One row for each accepted passage. A passage is **in the build** when its sentences and its questions' statements are all ready, which file 01 works out after the hooks have run (its section 4.7). `passages()` and `passage(id)` return no other. `passage_id` is `passage:` and the code. `step` is null for a passage of a field, and `domain_id` null for any other. `teaches` is the term a passage introduces, or null. |
 | `passage_item` | `passage_id`, `ord`, `phrase_id` | The passage's sentences, in order from 0. |
 | `passage_question` | `passage_id`, `ord`, `phrase_id`, `gap_from`, `gap_to`, `rests_on` | A question: the statement, which is a phrase like any sentence of the bank; the first and last of its items that are left out, by their `ord`; and the `ord`s of the passage's sentences it rests on, as a JSON list. `ord` is 0 or 1. |
 | `passage_choice` | `passage_id`, `question`, `ord`, `text` | The three wrong choices of a question. The right one is the text of the statement's gap. |
@@ -212,7 +212,9 @@ never deleted and never changed once a build made from them has been installed f
 
 In `content.db`, file 08's tables `layout` and `region` gain a column `sheet`, which is
 `meanings`, `sounds` or `fields`, since one word may now stand on two sheets. `region`
-gains a column `domain`: the field's node, or null.
+gains a column `domain`: the field's node, or null. The `layout` hook runs before the
+`domains` hook, and writes that ID before the node has its row: a field's ID follows from
+its slug in `fields.tsv`.
 
 ### 2.6 In the learner's profile
 
@@ -236,8 +238,8 @@ Section 4.25 lists them with their starting values. Those of the pipeline are in
 | `resolve terms` | Reads the files of 2.2 other than `terms.tsv`, the sources of 2.1, and the parsed syllabus, which says which words a built tier lists. Writes `curation/terms.tsv`, and for each technical term the concept code and the line of `senses.tsv` that 4.5 gives it. Prints a report: for each field its terms accepted, those accepted with their English unconfirmed, those that need their context, and those refused with the reason of 4.3; and the dictionary entries and conversion-group rows of the field that no list holds, as suggestions for the list. It is run before `build`, like file 01's resolvers, and a build never reads the dumps. |
 | The stage `select` (file 01) | Reads `terms.tsv` and `names.tsv`, and adds each term and each name to the build as a word, as it adds the words of `words.tsv`. |
 | The stage `link` (file 01) | Builds a term's `made_of` edges from its `parts`, and each accepted text's sentences and statements as phrases with `lesson` 0, split by file 01's three conditions as every phrase is. |
-| The `domains` hook | Runs inside `build`, after the `clips` hook, since a passage is in the build only when its sentences have their clips. Writes the tables of 2.4, the `domain` nodes with their `sub_domain` and `in_domain` edges, and the `technical` and `gloss_en` of each technical term. |
-| `layout place` (file 08) | Places the fields sheet as well (4.9), into the registries of 2.5. |
+| The `domains` hook | Runs inside `build`, last of the hooks (file 01 section 3.1). Writes the tables of 2.4, with a `passage` row for every accepted passage, the `domain` nodes with their `sub_domain` and `in_domain` edges, and the `technical` and `gloss_en` of each technical term. |
+| `layout place` (file 08) | Places the fields sheet as well (4.9), into the registries of 2.5. For that it also reads `fields.tsv` and `terms.tsv`, and works out the field's order itself (4.7), since no table holds it yet. |
 | `texts plan` | Reads the build and the bank, works out what the bank lacks (4.11), and writes one brief for each text wanted into `data/texts/briefs/` (4.12). It writes no text. |
 | `texts check` | Gives a code to each new file of `curation/texts/`, runs the checks by rule on every text that has no `rule` record under the current checker (4.13), and adds the record. |
 | `texts sheet ROLE` | Writes, into `data/texts/sheets/`, the task sheets that a model outside the program is to answer: for the reviewer, every task of 4.14 still open; for the writer, each brief still unanswered, and each text sent back with its findings. A sheet holds only what its role may see. |
@@ -260,7 +262,7 @@ These join the functions of file 01 section 3.2.
 | `field_terms(domain)` | The rows of `domain_term` for that field, in the field's order. |
 | `term(word)` | `{ technical, english, short, parts, context, lines, domains }`. `english` is the shown English of 4.5, and null unless the word is technical. `parts` is the words it is made of, and `lines` the phrases that describe it, each a list that may be empty. `domains` lists the fields whose own lists hold the word. |
 | `find_english(text, limit)` | The technical terms that 4.9 finds for the text typed, as word IDs, at most `limit`. |
-| `passages()` | Every passage, as `{ passage, step, domain, teaches, words }`. `words` is the distinct words of its sentences, names left out, with a short form counted as its term. |
+| `passages()` | Every passage in the build (2.4), as `{ passage, step, domain, teaches, words }`. `words` is the distinct words of its sentences, names left out, with a short form counted as its term. |
 | `passage(id)` | `{ passage, step, domain, teaches, sentences, questions }`. `sentences` is the phrase IDs in order. A question is `{ ord, phrase, gap_from, gap_to, rests_on, wrong, words }`, with `words` the distinct words of its statement. |
 | `introducing(word)` | The passages whose `teaches` is that word. |
 
@@ -500,8 +502,11 @@ show the picture of the word's meaning, it shows the term's English.
 
 ### 4.7 When a term is offered
 
-**The field's order** is the one order of a field's words. It is `domain_term.ord`, and is
-worked out from the content alone:
+**The field's order** is the one order of a field's words. It is worked out from the
+content alone, by one function of the pipeline that needs only what the stage `link`
+leaves: the levels in `terms.tsv`, the `made_of` edges, `zipf` and the IDs. `layout place`
+calls it to place the fields sheet, and the `domains` hook calls it to write
+`domain_term.ord`. The order is:
 
 1. by `level`, lowest first;
 2. a term made of terms after each of its parts;
