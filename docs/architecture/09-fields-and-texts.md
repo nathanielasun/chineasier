@@ -173,7 +173,7 @@ that a change shows as a small diff. It holds:
 | Part | Fields |
 |---|---|
 | The head | `code`; `kind`, which is `passage`, `introduce` or `describe` (4.10); `step`, the step it was planned for (4.11), which is a step of the usual order, or for a text of a field a step of that field's order; `domain`, for a text of a field; `term`, where the text is about one term, as an `introduce` or a `describe` is, and such a text has no step; `origin`, which is `human` or `model`; `writer`, the model and its version, or for a person's text the source, its licence and its line of attribution; `instructions`, the version of the writer's instructions; and `brief`, the brief it answers, copied in whole. |
-| `sentence`, once for each | `text`; `meaning`, what the writer says it means, in English; for a sentence taken from a source, `source_ref`; and `picks`, which `texts check` writes: for each place where the sentence holds a written form that two built words share, the word that stands there (4.13). |
+| `sentence`, once for each | `text`; `meaning`, what the writer says it means, in English, which a model always gives and which is null where a person's text came with none, as a sentence taken from a page does; for a sentence taken from a source, `source_ref`; and `picks`, which `texts check` writes: for each place where the sentence holds a written form that two built words share, the word that stands there (4.13). |
 | `facts` | The separate facts the writer says the passage states, in English. |
 | `question`, at most two | `statement`, the whole true statement in Mandarin; `gap`, the word or phrase of it that is left out; `wrong`, three other choices; `rests_on`, the numbers of the sentences it rests on; `meaning`; and `picks`, as a sentence has them. |
 | `record`, one for each thing done to the text | `step`, which is `write`, `rule`, `read`, `compare`, `answer`, `source` or `use`; `by`, the checker and its version, or the model and its version; `instructions`, for a model; `at`; `outcome`, which is `pass` or `refuse`; `findings`; `sheets`, for a record made from a model's answers, the IDs of the sheets answered; and, for an `answer`, `question`, the number of the question it is about. A `write` record is added each time the writer returns the text, and its outcome is `pass`. The text's **revision** is the number of its `write` records: the first writing is revision 1, and each rewrite makes the next. What became of a sentence's clips is file 05's to record, and the text's file holds none of it. |
@@ -882,14 +882,15 @@ accepted passages by the rules of 4.17.
 
 **When a text is accepted.** Only the records of its present revision count: those made
 since its last `write` record (2.3). Among them its latest `rule`, `read` and `compare`
-records are all `pass`, and, where it is a `passage`, the latest `answer` record of at
-least one of its questions is `pass`. A text about a term, which is an `introduce` or a
-`describe` text, also needs its latest `source` record to be `pass`. A question whose
-latest `answer` record is `refuse` stays in the file with that record, and is not built: a
-passage may go into a build with one question. A text that a learner marked in use has a
-further condition (below). A rewrite therefore starts every check again. A verdict on an
-earlier revision accepts nothing of a later one, and a question written again under the
-same number has to pass again.
+records are all `pass`, a text with no `meaning` to compare needing no `compare` record
+(4.14), and, where it is a `passage`, the latest `answer` record of at least one of its
+questions is `pass`. A text about a term, which is an `introduce` or a `describe` text,
+also needs its latest `source` record to be `pass`. A question whose latest `answer`
+record is `refuse` stays in the file with that record, and is not built: a passage may go
+into a build with one question. A text that a learner marked in use has a further
+condition (below). A rewrite therefore starts every check again. A verdict on an earlier
+revision accepts nothing of a later one, and a question written again under the same
+number has to pass again.
 
 **The brief** is a JSON file. It holds:
 
@@ -930,24 +931,25 @@ seeming wrong, with the key that marks a picture or a clip in a lesson (file 07)
   `refused`, the command sets the line to `resolved`: nothing is left to decide.
 - **The second review.** For a withdrawn text `texts sheet reviewer` writes each of these
   tasks that has no record after the text's latest `use` record: the `read`, once more;
-  the `compare`, once that `read` is filed, which sets the new reading beside the writer's
-  as in any review; and, for each question whose statement that `use` record names, its
-  `answer` runs. The `read` sheet names the marked sentences and statements as places to
-  look, as it names the pairs of check 7, and does not say that a learner marked them. One
-  second review answers every mark that the `use` record names.
+  the `compare`, once that `read` is filed and where the text has a `meaning` to compare
+  (4.14), which sets the new reading beside the writer's as in any review; and, for each
+  question whose statement that `use` record names, its `answer` runs. The `read` sheet
+  names the marked sentences and statements as places to look, as it names the pairs of
+  check 7, and does not say that a learner marked them. One second review answers every
+  mark that the `use` record names.
 - **Another reviewer reads it.** A sheet is written for a role and not for one reviewer,
   so the rule is kept where the answer is filed: `texts take` refuses the `read` of a
   withdrawn text from the reviewer whose `read` record last passed it. That is the
   reviewer that accepted the text, and after a second review that put it back, the
   reviewer of that one.
 - **What settles it.** The records that count are those made after the text's latest `use`
-  record: a `read`, a `compare`, and an `answer` for each question whose statement that
-  record names. The text is `refused` for good as soon as the `read` or the `compare` is
-  `refuse`: a text that failed in use is not written again. It is `accepted` again when
-  both are `pass` and every such `answer` record is filed, so that no passage goes back
-  into a build while a marked question is still unjudged. A question whose new `answer`
-  record is `refuse` is dropped as 4.14 drops any, and a passage left with no question is
-  `refused` as well.
+  record: a `read`, a `compare` where one is made, and an `answer` for each question whose
+  statement that record names. The text is `refused` for good as soon as the `read` or the
+  `compare` is `refuse`: a text that failed in use is not written again. It is `accepted`
+  again when the `read` is `pass`, the `compare` is `pass` where one is made, and every
+  such `answer` record is filed, so that no passage goes back into a build while a marked
+  question is still unjudged. A question whose new `answer` record is `refuse` is dropped
+  as 4.14 drops any, and a passage left with no question is `refused` as well.
 - **Closing the marks.** When `texts take` files the record that settles the text either
   way, it also sets to `resolved` every line of `flags.tsv` that the latest `use` record
   names. That record is the decision file 01 asks for before a line is closed, and without
@@ -1043,7 +1045,10 @@ it and neither can refuse it.
 sentence and each statement, two English renderings with nothing to say whose they are:
 the reviewer's from `read`, and the writer's. A proved reviewer other than the writer says
 `same` or `differ`. One `differ` refuses the text. A sentence that two readers take
-differently is a sentence a learner may take wrongly.
+differently is a sentence a learner may take wrongly. A sentence or statement with no
+`meaning` (2.3) is left out, and a text with none at all is given no `compare` task: there
+is no second rendering to set beside the reviewer's. Such a text was written by a person
+for readers of Chinese, and is held to `read` and, where it is about a term, to `source`.
 
 **`answer`: whether a question needs the passage, and all of it.** The sheet gives a
 statement with its gap, the four choices in an order set by the sheet, and some text. The
@@ -1896,8 +1901,9 @@ for connected speech.
    - A passage both of whose questions are refused is refused.
 - A `describe` text of one sound sentence is filed by `texts take`, passes `texts check`
   and a review that lists no fact, and stands in the build as its term's describing
-  sentence. One that says the reverse of what its source says is refused at `source`, with
-  every other task passed.
+  sentence. One that `texts plan` took from a page has no `meaning`, is given no `compare`
+  task, and is accepted without a `compare` record. One that says the reverse of what its
+  source says is refused at `source`, with every other task passed.
    - `texts prove`, given made-up answers, writes the two shares it should, and a reviewer
      under either bar is not proved. A `source` answer from a reviewer proved on sentences
      alone is refused.
