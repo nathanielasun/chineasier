@@ -572,7 +572,7 @@ that needs its context waits until its introducing passage can be read (4.17). N
 else is asked of the learner before a field, and nothing is locked.
 
 **A term that needs its context is never an item of a loop while it is unmet.** When its
-field is open and its introducing passage can be read (4.17), the reading on offer is that
+introducing passage is wanted and can be read (4.17), the reading on offer is that
 passage. Until then the field's other words are taught as usual. On a route it stands
 after the unmet words that reading waits for, as after anything it needs.
 
@@ -611,7 +611,8 @@ English.
   - It is on no route to its field, on no ladder, and among no question's wrong choices.
   - It comes up when the learner chooses it: by a destination set on its own tile, or by
     trying it from the map. A destination set on it makes it a candidate, which it is in
-    no other case (file 02 section 4.10).
+    no other case (file 02 section 4.10). Where it needs its context, that destination is
+    likewise the one thing that makes its introducing passage wanted (4.17).
   - It may stand in a passage of daily speech where the context fits. `texts plan` puts it
     in a brief's `allowed`, marked `rude`, only for a passage of this field, and never
     among the words to carry. The writer's instructions say where one may stand (4.15). On
@@ -938,7 +939,8 @@ what failed. The checker has a version, which the record carries.
    `read`. The gap is whole items of the statement. The right choice and the three wrong
    ones are four different texts, and each stands in the passage as whole items. The right
    choice stands in a sentence the question rests on. It rests on at least two sentences.
-   Where there are two questions, their right choices differ.
+   Neither the statement nor any choice holds a rude expression (4.6). Where there are two
+   questions, their right choices differ.
 7. **Pairs to look at.** This one refuses nothing. For each two words that stand side by
    side in a sentence or a statement, the checker looks for the same two side by side in
    text written by people: Tatoeba's sentences and the first `pair_pages` pages of Chinese
@@ -1127,7 +1129,8 @@ For a `passage`:
 8. Where the brief's `domain` is `speech`, the passage may be a conversation. Begin each
    turn with one of `names` and a colon.
 9. Use a word marked `rude` only as something one person says to another in a
-   conversation, where a speaker might well say it. Never use one otherwise.
+   conversation, where a speaker might well say it. Never use one otherwise, and never
+   in a question or among its choices.
 
 For an `introduce` text: write a passage as above, with these changes. Use `term` exactly
 once, in full, in a sentence whose other words show what kind of thing it is. Use no other
@@ -1320,8 +1323,10 @@ able to say what the term is.
 `lesson_start("reading")` takes the first of these that exists:
 
 1. **An introducing passage that is wanted**: one that can be read, whose term is unmet
-   and belongs to an open field (4.7). Among several, the one whose term comes first in
-   its field's order, and of two for one term the one with the smaller ID.
+   and belongs to an open field (4.7). The passage of a rude expression is wanted only
+   while the expression is itself a destination, as a loop would bring it in no other case
+   (4.8). Among several, the one whose term comes first in its field's order, and of two
+   for one term the one with the smaller ID.
 2. **A passage never asked**: one that can be read, with no question used and a question
    that can be asked. Its first such question is the one asked.
 3. **A passage asked once, long enough ago**: one that can be read, with one question used
@@ -1798,7 +1803,8 @@ for connected speech.
   text filed for it keeps both, and so does its row of `passage`.
 7. **`texts check`.**
    - For each of checks 1 to 6, a made-up text that breaks that check alone is refused
-     with it, and the same text mended passes.
+     with it, and the same text mended passes. A question with a rude expression in its
+     statement or among its choices breaks check 6.
    - A text with a pair found nowhere passes, and the pair is on the reviewer's sheet.
    - A term's short form before its full form is refused. After it, the short form is an
      item of the term with `short` 1.
@@ -1855,7 +1861,10 @@ for connected speech.
     - With every question used, the offer's `reading` is null.
     - A reading left at the page gives the same passage and question next time.
     - A wanted introducing passage is given before any other, and of two in one field the
-      one whose term comes first in the field's order.
+      one whose term comes first in the field's order. With daily speech open, the
+      introducing passage of a rude expression is given only while that expression is
+      itself a destination. A passage that holds a rude expression the learner has met is
+      given like any other.
     - Among passages never asked, the one given has the most words not firm for `read`.
     - A clip stretched to each step of `reading_speeds` lasts its own length over the
       speed, to within 20 ms, and passes file 05's pitch check on every syllable with its
