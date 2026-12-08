@@ -1201,15 +1201,17 @@ learner can change, by stretching the clip in time with its pitch kept.
 - The choice is kept as the preference `reading.speed`, which starts at 1. It holds in
   this reading and the next, until the learner changes it. Settings show it too (file 07
   section 4.21).
-- **What it changes** is every sentence and statement that a step of the reading plays:
-  the statement in the `confirm` after the question, the sentence after it is read aloud,
-  and each sentence heard through (4.18).
-- **What it does not change.** Nothing a card plays is stretched: a word's clip, a
-  describing sentence, or a name's clip. Nothing outside a reading is. And no answer is
-  ever lined up with a stretched sound: file 06 judges a sentence read aloud against the
-  clip as it was made, the curve drawn is that clip's, and "hear yourself" (file 07
-  section 4.15) plays that clip as it was made after the learner's own recording, so that
-  what is heard keeps time with the curve.
+- **What it changes** is every play of a sentence of the passage or of a question's
+  statement, at whichever of file 07's moments it comes (its section 4.14): the statement
+  at `confirm` after the question, the sentence at `model` after it is read aloud, each
+  `sentence` heard through (4.18), and the sentence that "hear yourself" plays after the
+  learner's own recording (file 07 section 4.15).
+- **What it does not change.** Nothing a card plays is stretched, and nor is the clip of a
+  name that was touched (the moments `card` and `name`): a card's word clip and its
+  describing sentences play as they were made. Nothing outside a reading is. And no answer
+  is ever lined up with a stretched sound: file 06 judges a sentence read aloud against
+  the clip as it was made, and the curve drawn is that clip's, whatever speed the sentence
+  is then heard at.
 - A change is heard from the next step, and "hear it again" plays the sentence in hand at
   the new speed: the core makes that sound when the key is pressed, and it plays once it
   is decoded.
@@ -1764,8 +1766,9 @@ for connected speech.
       spans divided by the speed.
     - With `reading.speed` at `0.85`, every sentence and statement of a reading plays at
       that speed, each word of a sentence heard through lights at its span divided by
-      0.85, nothing a card plays is stretched, a sentence read aloud is judged against the
-      clip as it was made, and the next reading starts at `0.85`.
+      0.85, "hear yourself" plays the sentence at that speed, nothing a card plays is
+      stretched, a sentence read aloud is judged against the clip as it was made, and the
+      next reading starts at `0.85`.
     - "Slower" at 0.75 and "faster" at 1.3 change nothing. Where a clip cannot be
       stretched, its sentence plays at its own speed and its words light by its own spans.
 11. **What a reading records.**
