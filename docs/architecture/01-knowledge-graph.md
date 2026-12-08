@@ -33,7 +33,8 @@ Decisions taken for this module:
 
 - Which voices and clips exist (file 05). This module provides the asset table they go into.
 - Map positions (file 08). This module provides the table and the build hook.
-- Technical vocabulary sources (file 09). They add nodes through the same schema.
+- The sources of the technical fields, and the texts of the bank of passages (file 09).
+  They add nodes and phrases through the same schema.
 - Teaching order, scheduling, confidence, and how strictly a building block must be known
   before the character that contains it (files 02 and 07). This module states structure; it
   does not set a curriculum.
@@ -54,7 +55,7 @@ Decisions taken for this module:
 | `ucd` | Unicode Character Database | Its table of equivalents for radical-block codepoints, taken only where the shapes agree (section 4.3) | Unicode License V3 |
 | `cedict` | CC-CEDICT | Words, word readings, internal English gloss | CC BY-SA 4.0 |
 | `hsk` | 2025 syllabus lists, read from the `ofou/hsk` mirror | Tier membership, syllabus levels, grammar points and their example phrases | None stated for the official lists. The mirror's MIT line covers its packaging only. |
-| `tatoeba` | Tatoeba Mandarin sentences | Further phrases, after the first build | CC BY 2.0 FR |
+| `tatoeba` | Tatoeba Mandarin sentences | Further phrases, after the first build. Sentences written by people, for the checks of file 09. | CC BY 2.0 FR |
 | `wordfreq` | `wordfreq` 3.1.1 data | Word frequency | CC BY-SA 4.0 |
 | `subtlex` | SUBTLEX-CH | Character frequency rank | No formal licence; free for research |
 | `cow` | Chinese Open Wordnet 1.1 | Concepts and the kind-of hierarchy | WordNet-style permissive |
@@ -67,6 +68,7 @@ Decisions taken for this module:
 | `commons-acc` | Wikimedia Commons, its collection of ancient Chinese characters | Drawings of the earlier forms of picture characters: oracle-bone, bronze and seal (section 4.6) | Declared public domain by the collection's own template. The site the drawings were made from reserves its rights, so this is confirmed at fetch. |
 | `generated` | Local image model | Pictures made on this machine | Own work; model, prompt and seed recorded |
 | `audio-cmn` | The `audio-cmn` collection of recorded syllables | Clips of single sounds (file 05) | CC BY-SA |
+| `zhwiki`, `zhwiki-langlinks`, `opencc` | Chinese Wikipedia's dumps, and OpenCC | What bears out a field's terms. Defined in file 09 section 2.1. | In file 09 |
 | `shtooka` | Shtooka Mandarin word collections | Clips of words in further voices (file 05) | CC BY-SA 3.0 US; CC BY 2.0 FR |
 | `voice-models` | Weights of the speech models chosen in file 05 | Generated clips | Each model's own; recorded per voice |
 | `curated` | Hand decisions in this repo | Corrections and choices | See 2.3 |
@@ -122,8 +124,10 @@ holds, it stops and names what lacks one. The table says who adds a row to each 
 | `registry/concepts.tsv` | `code`, `anchor`, `label_en`, `status`, `replaced_by` | Concept codes. Rows are never deleted or renumbered. A mistaken code is set to `retired`, optionally naming its replacement. A retired code has no node in any later build. A replacement that is named goes into the build's `replaced` table (2.4), which is the only trace of a retired code that reaches the app. Rows are added as section 4.5 says. |
 | `registry/components.tsv` | `code`, `description`, `status` | Codes for parts Unicode does not encode. Same rules. A row is added by hand, together with the line of `curation/components.tsv` that forces the part in and names it by this code. |
 | `registry/patterns.tsv` | `code`, `syllabus_number`, `status` | Codes for grammar patterns. Same rules. `registry sync` adds a row for each grammar point of the syllabus that has none, matched by `syllabus_number`. |
-| `registry/phrases.tsv` | `code`, `source`, `text`, `status` | Codes for phrases. Same rules. `resolve phrases` adds a row for each phrase it accepts, matched by `source` and `text`. |
+| `registry/phrases.tsv` | `code`, `source`, `text`, `status` | Codes for phrases. Same rules. `resolve phrases` adds a row for each phrase it accepts, matched by `source` and `text`. File 09's `texts take` adds one, with the source `bank`, for each sentence of a text it accepts. |
 | `registry/regions.tsv`, `registry/spans.tsv`, `registry/layout.tsv` | In file 08 section 2.1 | The map's regions, and the place of each word and pattern on it. File 08's `layout place` adds the rows, and its section 2.1 says from when a row may no longer be changed. |
+| `registry/passages.tsv`, `registry/field_regions.tsv`, `registry/field_spans.tsv`, `registry/field_layout.tsv` | In file 09 sections 2.3 and 2.5 | The codes of the passages, and the fields sheet of the map. File 09's `texts check` and file 08's `layout place` add the rows. |
+| `curation/fields.tsv`, `curation/field_pages.tsv`, `curation/terms/`, `curation/terms.tsv`, `curation/names.tsv`, `curation/texts/` | In file 09 sections 2.2 and 2.3 | The fields with their lists of terms, the names, and the texts of the bank with their records. |
 | `curation/words.tsv` | `written`, `reading`, `gloss_en`, `bound`, `origin`, `basis` | Words the dictionary lacks, and building-block words deliberately added. |
 | `curation/readings.tsv` | `written`, `reading`, `basis` | Which dictionary reading a syllabus word uses when matching fails. |
 | `curation/tone_changes.tsv` | `item`, `spoken_reading`, `basis`, `verified_by` | Words and phrases whose spoken tones the rules of section 4.8 get wrong. A Mandarin speaker's corrections. |
@@ -136,7 +140,7 @@ holds, it stops and names what lacks one. The table says who adds a row to each 
 | `curation/phrases.tsv` | `phrase`, `decision`, `picks`, `basis`, `verified_by` | Phrases accepted or rejected, and why. `picks` is empty unless the phrase holds a written form that two built words share: then it gives, for each such place, the word that stands there (section 4.9). |
 | `curation/pictures.tsv` | `concept`, `decision`, `source`, `source_ref`, `rank` | `approve`; `reject`; `unpicturable`, allowed only for a concept every one of whose words a pattern uses (section 4.6); or `refer` for a concept English cannot name well enough to judge. Source columns are empty for the last two. |
 | `curation/origins.tsv` | `char`, `script`, `decision`, `source_ref` | Which earlier forms of a picture character are used: `approve` or `reject` for each drawing, by the learner (section 4.6). |
-| `curation/flags.tsv` | `event_id`, `kind` (`picture`, `clip`, `origin_form` or `strokes`), `node`, `asset`, `source`, `source_ref`, `flagged_at`, `state` (`open` or `resolved`) | Pictures, clips, earlier forms and stroke data a learner marked in a lesson as seeming wrong. Written by `flags`: one line for each mark, under the mark's own `event_id` (file 02), with what the mark says it was made on. The open lines are the queue of things to be looked at again. A line is never removed: when a decision on its item is saved after it, its state becomes `resolved`. A mark whose `event_id` is already in the file is never added again, so a flag that was dealt with does not come back when the same marks are read in a second time (section 4.6). A flag changes nothing by itself: the item stays approved and in use. |
+| `curation/flags.tsv` | `event_id`, `kind` (`picture`, `clip`, `origin_form`, `strokes`, or `text` for a sentence of a passage, which file 09 section 4.12 deals with), `node`, `asset`, `source`, `source_ref`, `flagged_at`, `state` (`open` or `resolved`) | Pictures, clips, earlier forms and stroke data a learner marked in a lesson as seeming wrong. Written by `flags`: one line for each mark, under the mark's own `event_id` (file 02), with what the mark says it was made on. The open lines are the queue of things to be looked at again. A line is never removed: when a decision on its item is saved after it, its state becomes `resolved`. A mark whose `event_id` is already in the file is never added again, so a flag that was dealt with does not come back when the same marks are read in a second time (section 4.6). A flag changes nothing by itself: the item stays approved and in use. |
 | `curation/clips.tsv` | `clip_id`, `decision`, `basis`, `verified_by` | The learner's verdict on whether a clip is clean, and a Mandarin speaker's on whether it is right. Defined in file 05. |
 | `voices.toml` | | The voices, human and generated, with their sources and licences. Defined in file 05. |
 | `curation/hierarchy_stop.tsv` | `anchor` | Over-general ancestors to leave out of the hierarchy. |
@@ -185,7 +189,7 @@ All copied from the lock file.
 |---|---|---|
 | `node_id` | text, key | ID as defined in file 00. |
 | `kind` | text | `char`, `comp`, `word`, `sound`, `concept`, `pattern`, `domain`. |
-| `tier` | integer | 1 for the first slice. |
+| `tier` | integer or null | 1 for the first slice. Null for a node that only a field brings (file 09). |
 | `origin` | text | Why the node is in the build (below). |
 | `ready` | integer or null | 1 when the node can be taught (section 4.7). Null where readiness does not apply. |
 
@@ -196,6 +200,7 @@ All copied from the lock file.
 | `meaning` | concept | A built word means it. |
 | `hint` | concept | Only a part hints at it. |
 | `hierarchy` | concept | An ancestor kept to give the concepts structure. Never taught, no picture. |
+| `field` | word, char, comp, sound, concept, domain | A field of file 09, or something only a field's list brings: a term, a name, and the characters, parts, sounds and concept that only they need. |
 
 Where a node qualifies in two ways, the earlier row in this table wins.
 
@@ -258,13 +263,18 @@ handwriting analysis.
 | `hsk_level` | integer or null | |
 | `zipf` | real or null | Frequency on the Zipf scale, from `wordfreq`. |
 | `gloss_en` | text | Internal English gloss. |
-| `technical` | integer | 1 for technical terms, the only words whose English may be shown. |
+| `technical` | integer | 1 for technical terms, the only words whose English may be shown. File 09 section 4.2 says which words those are. |
+| `name` | integer | 1 for a personal name of file 09's set: a word with a reading and clips, which means nothing, tracks no skill and is never taught. |
 
 **`concept`** †: `node_id`, `ili` (interlingual index ID, or null for a local concept),
 `wn30`, `wn31` (WordNet identifiers; the second matches pictures), `wikidata`, `pos`,
-`label_en` (internal), `picturable` (`yes`, `no`, `unset`).
+`label_en` (internal), `picturable` (`yes`, `no`, `unset`, or `english` for the concept of
+a technical term, which is shown by its word's English and needs no picture: file 09
+section 4.5).
 
-**`domain`**: `node_id`, `name` (interface text, shown to the user). Extended by file 09.
+**`domain`**: `node_id`, `name` (interface text, shown to the user). File 09 section 2.4
+defines the tables of its fields and passages: `domain_term`, `term_line`, `passage`,
+`passage_item`, `passage_question` and `passage_choice`.
 
 **`sound`**: `node_id`, `initial`, `final`, `tone`. The opening consonant (or none), the
 rest of the syllable, and the tone from 1 to 5.
@@ -279,14 +289,17 @@ last three are the syllabus's own Mandarin headings and statement of the pattern
 | `phrase_id` | text, key | `phrase:` plus a registry code. |
 | `text` | text | The phrase, simplified, with the closing punctuation its source prints. File 07 shows it. `phrase_item` lists the words only. |
 | `reading`, `spoken_reading`, `spoken_alt` | text, text, JSON | As for words. |
-| `pattern_id` | text or null | The pattern it was written to show. Null for a phrase written to show none: a contrast partner made by leaving a word out (section 4.9), or a later top-up sentence. |
+| `pattern_id` | text or null | The pattern it was written to show. Null for a phrase written to show none: a contrast partner made by leaving a word out (section 4.9), a later top-up sentence, or a sentence of file 09's bank. |
+| `lesson` | integer | 1 for a phrase that lessons and review may use. 0 for a sentence of file 09's bank, which only a reading shows. |
 | `hsk_level` | integer or null | |
 | `source_ref` | text | The source's own identifier for it. |
 | `licence`, `attribution` | text | |
 | `ready` | integer | 1 exactly when the phrase has no row in `gap` (section 4.7). |
 
-**`phrase_item`**: `phrase_id`, `ord`, `node_id`, `is_pattern_word`. The ordered
-word occurrences, with the pattern's words marked.
+**`phrase_item`**: `phrase_id`, `ord`, `node_id`, `is_pattern_word`, `short`. The ordered
+word occurrences, with the pattern's words marked. `short` is 1 where the item is written
+with a technical term's short form, which happens only in a sentence of file 09's bank
+(its section 4.4), and 0 everywhere else.
 
 - `ord` counts from 0. A word that stands twice in a phrase is two items, and an
   occurrence is named by its `ord`.
@@ -311,7 +324,7 @@ once, with the smaller ID in `a`.
 |---|---|---|
 | `kind` | text | Edge name from file 00. |
 | `from_id`, `to_id` | text | Node IDs. Both must exist in `node`. |
-| `ord` | integer or null | Part order for `built_from`, position for `spelled_with` and for `said_with`, sense rank for `means`. All count from 0, so a word's first meaning is its `means` link with the role `sense` and `ord` 0. |
+| `ord` | integer or null | Part order for `built_from`, position for `spelled_with`, for `said_with` and for `made_of`, sense rank for `means`. All count from 0, so a word's first meaning is its `means` link with the role `sense` and `ord` 0. |
 | `path` | text or null | `built_from` only. Position in the structure tree: `0`, `1`, `1.0`. |
 | `role` | text or null | `built_from`: `meaning`, `sound`, `picture`, `shape`, `unknown`. `means`: `sense` or `hint`. |
 | `hint` | text or null | `built_from` only. Null in the usual case: the piece's general hint applies, the one `hint` returns. A concept ID where the piece hints at something else in this character (月 as flesh in 脑). `none` where it hints at nothing here (section 4.3). |
@@ -382,12 +395,14 @@ Run with `uv run pipeline <command>` from `pipeline/`.
 | `install` | Puts a build into the app's data folder so that the app never finds it half-replaced. It writes the build into `content.new/` beside `content/` and checks that copy: the database opens, its `content_version` is the one in `build.json`, and every file named in `asset` is there with the hash its row gives. Then it renames `content/` to `content.old/` and `content.new/` to `content/`, and deletes `content.old/`. A first install finds no `content/` and makes the second rename alone. It takes the lock `run.lock`, in the app's data folder, before it touches anything, and holds it until it has finished. The app takes the same lock when it starts and holds it for as long as it runs (file 00 section 8). So `install` refuses while the app is running, and the app does not open anything while an install is at work: it waits, and says so. The holder writes what it is into the file, so that an app which finds the lock taken can tell an install, which it waits for, from another copy of itself, to which it hands over and then leaves. The lock is of the kind the system drops when its holder ends, so a crash or a kill leaves none behind. It refuses a build whose checks failed, and one below a launch minimum unless it is given `--partial` (section 4.1). Before it begins, it clears up after a run of itself that was cut short (section 6). |
 
 Other modules add stages through named hooks: `clips` (file 05), `layout` (file 08),
-`domains` (file 09). A hook reads the staging data and writes rows to tables this file
-defines or lists. File 05 also adds commands of its own under `clips`, and a `review
-clips` page. Its hook only copies in clips that were made, checked and approved
-beforehand, so a build never runs a speech model. File 08 adds the command `layout place`,
-which is run before `build` and gives each new word its place on the map. Its hook copies
-those places in, and places nothing.
+`domains` (file 09), which run in that order. A hook reads the staging data and writes
+rows to tables this file defines or lists. File 05 also adds commands of its own under
+`clips`, and a `review clips` page. Its hook only copies in clips that were made, checked
+and approved beforehand, so a build never runs a speech model. File 08 adds the command
+`layout place`, which is run before `build` and gives each new word its place on the map.
+Its hook copies those places in, and places nothing. File 09 adds `resolve terms` and the
+commands under `texts`, all run before `build`. Its hook writes the fields and the
+passages from what those commands accepted, and a build runs no model.
 
 ### 3.2 Rust `graph` crate (used by the other crates)
 
@@ -421,21 +436,22 @@ those places in, and places nothing.
 | `close_sounds(sound)` | Sounds one step away: the same syllable with another tone; the same rest of syllable and tone with an easily confused opening consonant; the same opening consonant and tone with an easily confused ending; or, for the three pairs of consonants made in different places of the mouth, the syllable with the other consonant and the matching rest (section 4.8). Each is returned as `{ sound, kind }`, where `kind` says which of the four it is: `tone`, `opening`, `rest` or `place`. They are returned in that order of kind, and by ID within one, so "the first" has a meaning for the files that take it. Computed, not stored. |
 | `lookalikes(id)` | Characters or parts easily taken for this one, closest first (section 4.3). |
 | `pinyin(word)` | The word's written pinyin with tone marks, syllable by syllable: the dictionary tones, not the tones as said. A syllable with the `r` ending is written as one, `nǎr`, as pinyin writes it. |
-| `phrases_for(node)` | Ready phrases that contain a word or show a pattern. |
+| `phrases_for(node)` | Ready phrases that contain a word or show a pattern, among those with `lesson` 1. A sentence of file 09's bank is never returned. |
 | `phrase(id)` | A phrase with its text; its items in order, each with its `ord`, its word, whether it is the pattern's word, and `syllable_start`, the zero-based index of its first syllable in `spoken_reading`; the pattern it shows, if it shows one; and how it is said: `reading`, `spoken_reading` and `spoken_alt`. |
 | `contrasts(word)` | Phrase pairs that differ only by that word, both ready: the phrase that has the word, the `ord` the word has in it, and the same phrase without it. |
 | `tiers()` / `tier_nodes(n)` | The tiers present in the build; all nodes in a tier. |
-| `layout(sheet)` / `regions()` | The rows of `layout` for one of the map's two sheets; the rows of `region` and `region_span`. File 08 defines them (its sections 2.2 and 3.3). |
+| `layout(sheet)` / `regions()` | The rows of `layout` for one of the map's sheets; the rows of `region` and `region_span`. File 08 defines them (its sections 2.2 and 3.3). |
+| `fields()`, `field_terms(domain)`, `term(word)`, `find_english(text, limit)`, `passages()`, `passage(id)`, `introducing(word)` | The fields, their terms and the passages. File 09 defines them (its section 3.2). |
 | `replaced_by(id)` | The ID that stands in place of a retired one, from `replaced`. Nothing for any other ID. |
 
-**One relation for what a node needs.** `prerequisites` and `dependents` follow exactly the
-five edges that file 00 section 3 names as what a node needs: `built_from`,
-`spelled_with`, `said_with`, `uses` and `form_of`. No module asks what a node needs in any
-other way, so a route, a count of what something unlocks and a list of prerequisites
-always agree. The spread of evidence is a different walk. It follows containment only and
-never `form_of` (file 00 section 5.5), through `parts`, `wholes`, `spelling`,
-`words_using`, `sounds` and `words_said_with`, and from a phrase to its words through
-`phrase`.
+**One relation for what a node needs.** `prerequisites` and `dependents` follow exactly
+the six edges that file 00 section 3 names as what a node needs: `built_from`,
+`spelled_with`, `said_with`, `uses`, `made_of` and `form_of`. No module asks what a node
+needs in any other way, so a route, a count of what something unlocks and a list of
+prerequisites always agree. The spread of evidence is a different walk. It follows
+containment only and never `form_of` (file 00 section 5.5), through `parts`, `wholes`,
+`spelling`, `words_using`, `sounds` and `words_said_with`, and from a phrase to its words
+through `phrase`.
 
 **Order of `prerequisites`.** A node always comes after everything it needs. Among nodes
 with no such relation, the one with the shorter longest chain beneath it comes first, then
@@ -497,16 +513,17 @@ fetch → parse → select → link → curate → assets → emit → check
 - **parse**: each source into its own staging tables in `data/work/stage.db`, unchanged in
   meaning, normalised in form (NFC, readings in the notation of file 00). It reads no
   curation file.
-- **select**: which rows of the syllabus are in the tier (4.2): its words, its
-  characters, its grammar points with their example lines, and the words that
-  `words.tsv` adds. It reads `readings.tsv`, `words.tsv` and `phonology.toml`. The rest
-  of tier membership follows from structure and is settled in `link`: building blocks,
-  concepts, sounds and accepted phrases.
+- **select**: which rows of the syllabus are in the tier (4.2): its words, its characters,
+  its grammar points with their example lines, the words that `words.tsv` adds, and the
+  terms and names of file 09. It reads `readings.tsv`, `words.tsv`, `terms.tsv`,
+  `names.tsv` and `phonology.toml`. The rest of tier membership follows from structure and
+  is settled in `link`: building blocks, concepts, sounds and accepted phrases.
 - **link**: nodes and edges (4.3 to 4.5), how each word and phrase is actually said (4.8),
   and patterns, phrases and contrasts (4.9). It reads the four registries,
   `components.tsv`, `part_ids.tsv`, `strokes.tsv`, `formation.tsv`, `senses.tsv`,
   `hints.tsv`, `phrases.tsv`, `tone_changes.tsv`, `hierarchy_stop.tsv`, `config.toml` and
-  `phonology.toml`.
+  `phonology.toml`, and, for the `made_of` edges and the sentences of the bank, file 09's
+  `terms.tsv` and accepted texts.
 - **curate**: the decisions that are not structure. It reads `pictures.tsv` for the
   concepts a curator marked unpicturable, which, with the particles `link` has already
   marked (4.5), settles which words are grammar words (4.6), and writes every gap of a
@@ -514,9 +531,10 @@ fetch → parse → select → link → curate → assets → emit → check
 - **assets**: collects approved pictures and earlier forms, from `pictures.tsv`,
   `origins.tsv` and `curation/generated/`, then runs the hooks. The `layout` hook reads
   the three placement registries and `config.toml` (file 08). The `clips` hook reads file
-  05's store, and through it `clips.tsv` and `voices.toml`. The gaps that rest on media,
-  `picture` and `clip`, are written here. What depends on other gaps is worked out last of
-  all, once those are known: the inherited gaps, and a pattern's `phrases` gap (4.7).
+  05's store, and through it `clips.tsv` and `voices.toml`. The `domains` hook reads file
+  09's curation files and registries. The gaps that rest on media, `picture` and `clip`,
+  are written here. What depends on other gaps is worked out last of all, once those are
+  known: the inherited gaps, and a pattern's `phrases` gap (4.7).
 - **emit**: writes `content.db` and media. It reads `licences.toml`, which decides
   `meta.redistributable` (2.2).
 - **check**: the checks in section 8.
@@ -935,7 +953,9 @@ selection alone: only the reading the syllabus lists.
    and those keep their meanings and their pictures. Section 4.6 gives the one other way a
    word becomes a grammar word.
 4. **A concept's code is issued when the decision that needs it is saved**, by a resolver
-   or a review page as it writes `senses.tsv`. The one exception is a hierarchy ancestor,
+   or a review page as it writes `senses.tsv`. For a technical term that resolver is file
+   09's `resolve terms`, which gives the term a concept of its own, marked `english`, and
+   `resolve senses` passes such a term over. The one exception is a hierarchy ancestor,
    which rests on no decision and gets its code from `registry sync` (step 5). `build`
    issues none and stops if a decision refers to a concept without an active code.
 5. **Hierarchy.** An ancestor is kept when it is the lowest shared ancestor of at least one
@@ -1123,8 +1143,9 @@ Loose strokes are not a gap.
 - A reduced part waits on the character it is a form of, where a `form_of` edge exists.
 - A phrase waits on each of its words.
 - A pattern waits on each word it uses, and on having a ready phrase.
+- A term made of terms waits on each of them (file 09).
 
-The waits between nodes in this list run along the same five links that `prerequisites`
+The waits between nodes in this list run along the same six links that `prerequisites`
 follows, so nothing that is ready can need something that is not. Three waits are added to
 them: a word on its concept's picture, a pattern on having a ready phrase, and a phrase,
 which is not a node, on its words. A grammar word does not wait on a pattern being ready,
@@ -1155,7 +1176,7 @@ either: it supplies the facts that file 00's rules test.
 
 | File 00's condition | The fact here |
 |---|---|
-| A word is a grammar word | Its primary concept is marked `unpicturable` (4.5). Every other ready word has a picture for its primary concept, and tracks `listen`, `read`, `read_aloud` and `speak`. |
+| A word is a grammar word | Its primary concept is marked `unpicturable` (4.5). Every other ready word has a picture for its primary concept, or for a technical term its English (file 09), and tracks `listen`, `read`, `read_aloud` and `speak`. A name tracks nothing. |
 | A part can be written alone | `comp.writable = 1`. |
 | A character can be built | `char.buildable = 1` (2.4). |
 | A character or part carries a hint of its own that has a picture | The hint is its own, and that hint's concept has an approved picture. A squeezed form whose full character is in the tier has that character's hint and none of its own. While a hint has no picture, the piece is shape only. |
@@ -1359,8 +1380,11 @@ patterns is ready, and marks those that no ready phrase contains.
 
 The official examples need no judgement from the curator and each is tied to a named
 pattern, which is why they come first. Tatoeba sentences are a later top-up under the same
-three conditions, restricted to short sentences written by native speakers, and only after a
-Mandarin speaker or a second automatic check has passed them.
+three conditions, restricted to short sentences written by native speakers, and only after
+a Mandarin speaker or a second automatic check has passed them. The sentences of file 09's
+bank are phrases too, made under the same three conditions and checked as that file lays
+down. They have `lesson` 0, so nothing in this section's counts of a pattern's phrases
+includes them.
 
 **Contrasts.** A pair of accepted phrases, one of which is the other with one word left
 out, is stored in `contrast`. These are how a grammar word is taught: the same phrase with
@@ -1654,7 +1678,7 @@ the project is scaffolded; neither changes this design.
      part of one build and part of another.
 10. **Rust read side.**
     - For every node in tier 1, `prerequisites` returns exactly the nodes it needs under
-      file 00 section 3, through all five edges, each after its own prerequisites, in the
+      file 00 section 3, through all six edges, each after its own prerequisites, in the
       order defined in 3.2.
     - For 你好 the result is 你, 好, 亻, 女, 子, 人, `sound:ni2` and `sound:hao3`. It does not
       contain 尔, which `pieces(char:你)` returns.
