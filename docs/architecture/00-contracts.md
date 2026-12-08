@@ -70,6 +70,9 @@ Phrases are not nodes. A phrase is material that exercises the words and the pat
 it; the learner is meant to learn the pattern, not the sentence. Phrases have IDs of the form
 `phrase:p000123` so that attempts can name the one that was shown.
 
+A passage is a text of several sentences, each of them a phrase (file 09). It is not a
+node either, and has an ID of the form `passage:t000123` for the same reason.
+
 A piece of a character that is not a node (file 01's one-off pieces) has no ID of these
 kinds. Where a record has to name one, it is written `piece:你:1`: the character, then
 the piece's path in it. That is a label inside a record. It is never a node, and nothing
@@ -115,6 +118,7 @@ to the general.
 | `spelled_with` | `word` → `char` | The word is written with this character. Ordered. |
 | `said_with` | `word` → `sound` | The word is said with this syllable, as actually spoken after any tone change. Ordered. |
 | `uses` | `pattern` → `word` | The pattern turns on this word. It may be a grammar word (吗, 的, 了) or an ordinary one (是, 想); the edge does not decide which. |
+| `made_of` | `word` → `word` | The word is a technical term written as two or more terms set end to end, and this is one of them (file 09). Ordered. |
 | `means` | `word`, `char` or `comp` → `concept` | The word expresses the concept. From a character or part, it is the meaning that piece hints at inside other characters. |
 | `kind_of` | `concept` → `concept` | Dog is a kind of animal. |
 | `near` | `concept` ↔ `concept` | Close in meaning. Symmetric, weighted. |
@@ -124,23 +128,24 @@ to the general.
 A part that carries a character's sound is a `built_from` edge with its role set to sound,
 not a separate edge type. Edge attributes (order, role, weight) are defined in file 01.
 
-**What a node needs.** `built_from`, `spelled_with`, `said_with` and `uses` say that one
-node contains another. `form_of` says that a reduced part is understood through its full
-character. A node **needs** every node it reaches through these five edges, directly or
-through other nodes. Every module that asks what a node needs, or what needs it, uses
-exactly this relation, through file 01's `prerequisites` and `dependents`. The edges serve
-two purposes:
+**What a node needs.** `built_from`, `spelled_with`, `said_with`, `uses` and `made_of` say
+that one node contains another. `form_of` says that a reduced part is understood through
+its full character. A node **needs** every node it reaches through these six edges,
+directly or through other nodes. Every module that asks what a node needs, or what needs
+it, uses exactly this relation, through file 01's `prerequisites` and `dependents`. The
+edges serve two purposes:
 
-- **Prerequisites.** A word needs its characters and the sounds it is actually said with, a
-  character needs its parts, a reduced part needs its full character, a pattern needs its
-  words. These edges state structure. They do not lock anything: the learner may attempt any
-  node, and how the relation shapes what the program proposes is the learner model's rule
-  (file 02).
+- **Prerequisites.** A word needs its characters and the sounds it is actually said with,
+  a character needs its parts, a reduced part needs its full character, a pattern needs
+  its words, and a term made of terms needs those terms. These edges state structure. They
+  do not lock anything: the learner may attempt any node, and how the relation shapes what
+  the program proposes is the learner model's rule (file 02).
 - **Indirect evidence.** An answer about a whole says something about its parts, and the
   reverse (section 5.5). Evidence follows the three containment edges only, `built_from`,
-  `spelled_with` and `said_with`, and from a phrase to its words. It never follows `uses`
-  or `form_of`: writing 亻 well says little about writing 人. It is the one walk that does
-  not use the needs relation, and it goes through file 01's containment calls instead.
+  `spelled_with` and `said_with`, and from a phrase to its words. It never follows `uses`,
+  `made_of` or `form_of`: writing 亻 well says little about writing 人. It is the one walk
+  that does not use the needs relation, and it goes through file 01's containment calls
+  instead.
 
 ## 4. Skills
 
@@ -161,7 +166,7 @@ Which skills are tracked for which kind of node:
 
 | Kind | Tracked skills |
 |---|---|
-| `word` | `listen`, `read`, `read_aloud`, `speak`, and `write` when it has more than one character. A grammar word: `read_aloud`, and `write` under the same condition. |
+| `word` | `listen`, `read`, `read_aloud`, `speak`, and `write` when it has more than one character. A grammar word: `read_aloud`, and `write` under the same condition. A name (file 09): none. |
 | `char` | `write`; `assemble` when it can be built, by the one rule of file 04 section 4.1, whose outcome file 01 stores for each character; `read` when it carries a hint of its own that has a picture, and has no one-character word |
 | `comp` | `write` when it can be written alone; `read` when it carries a hint of its own that has a picture. A squeezed form whose full character is in the tier has only that character's hint, and tracks no `read`. |
 | `sound` | `listen` (hearing which sound it is), `speak` (producing it), and `spell` once the pinyin tool is on |
@@ -322,9 +327,11 @@ belong to the rule itself:
 
 ### 5.5 Direct and indirect evidence
 
-Direct evidence is an answer about the node itself. One case extends it: a character
-handwritten in full inside a word was produced from memory as itself, so it
-counts as a direct answer for that character as well as part of the answer for the word.
+Direct evidence is an answer about the node itself. Two cases extend it. A character
+handwritten in full inside a word was produced from memory as itself, so it counts as a
+direct answer for that character as well as part of the answer for the word. A word said
+in full inside a sentence that is read aloud counts in the same way, as a direct answer
+for that word (file 09).
 
 Indirect evidence reaches a node from an answer about something else:
 
@@ -341,7 +348,9 @@ Indirect evidence reaches a node from an answer about something else:
 
 For these rules a phrase counts as a whole of its words: an answer about following a
 phrase says something about the other words in it. Words that are only shown, around a gap
-the learner fills, earn nothing.
+the learner fills, earn nothing. A question on a passage (file 09) is a whole of the words
+in the sentences it rests on, with one difference: answered wrongly, it takes nothing back
+from any of them.
 
 Indirect evidence is weaker than direct evidence, is stored apart from it, and is overridden
 by it. It never enters the direct review history that the memory engine is fitted to. It
@@ -444,10 +453,10 @@ One row per try, written once and never changed.
 | `try` | integer | 1, 2 or 3. |
 | `session_id` | text | The study session it belongs to. |
 | `loop_id` | text or null | The loop it belongs to, if any. |
-| `context` | text | `loop`, `review`, `cold`, `diagnosis` (a follow-up, or the question after a mix-up is shown: coaching, recorded as a correction and never evidence, file 02), `free` (the learner opened the item themselves), or `practice` (a guided, traced or repeated step, a guess made before an item is taught, or a speaking step made where speech cannot be assessed: recorded, never evidence). |
+| `context` | text | `loop`, `review`, `cold`, `diagnosis` (a follow-up, or the question after a mix-up is shown: coaching, recorded as a correction and never evidence, file 02), `free` (the learner opened the item themselves), `reading` (a question of a reading, file 09), or `practice` (a guided, traced or repeated step, a guess made before an item is taught, or a speaking step made where speech cannot be assessed: recorded, never evidence). |
 | `started_at` | integer | When the prompt was shown. UTC milliseconds since 1970. |
 | `answered_at` | integer | When the answer was submitted. |
-| `node_id` | text | The node being tested. For a `practice` step on a whole phrase, which is not a node, that phrase's own pattern (file 07). A phrase may have no pattern (file 01), and is then never practised as a whole. |
+| `node_id` | text | The node being tested. For a `practice` step on a whole phrase, which is not a node, that phrase's own pattern (file 07). A phrase may have no pattern (file 01), and is then never practised as a whole, with one exception: a sentence of a passage that is repeated in a reading is stored under its first word that is not a name. For a question on a passage, which is not a node either, the first word of its right choice, from which file 02 takes no direct result (file 09). |
 | `skill` | text | One of the skills of section 4. |
 | `exercise` | text | Exercise type, from the catalogue in file 07. |
 | `guess_chance` | real | The exercise's guess chance as presented. For a choice it depends on the number of choices shown, and for a choice of tone on the tones the learner has met (file 07). |
@@ -475,18 +484,20 @@ Four companion records:
 
 - **Attempt parts.** `attempt_id`, `ord`, `node_id`, `skill`, `score`, `correct`, `whole`,
   `signals`. What the scorer reported about nodes other than the target: each character
-  when a word was handwritten, each part of a character, each syllable of a spoken word.
-  `signals` is `{ thinking_ms, working_ms }` for a character of a handwritten word (file
-  03 section 4.9), and null for any other part. `ord` is the part's place in the list the
-  scorer returned, counted from 0, and with `attempt_id` it is the row's key. One answer
-  can hold the same node twice, as 妈妈 holds 妈 and 朋 holds 月, so the node and skill alone
-  would not tell two parts apart. Each scorer that returns parts lists them in a fixed
-  order that it states (files 03 and 06; file 04's scorers return none): a spoken answer's
-  are in the order of its syllables. File 02 reads two parts that name one node and skill
-  as one piece of evidence. `whole` is 1 when the learner produced that node in full as
-  part of the answer, which is the case for a character handwritten inside a word. Such a
-  part carries its own correctness and timing and counts as a direct answer for its node.
-  Every other part has `whole` 0 and gives indirect evidence only (section 5.5).
+  when a word was handwritten, each part of a character, each syllable of a spoken word,
+  each word of a sentence read aloud (file 09). `signals` is `{ thinking_ms, working_ms }`
+  for a character of a handwritten word (file 03 section 4.9), and null for any other
+  part. `ord` is the part's place in the list the scorer returned, counted from 0, and
+  with `attempt_id` it is the row's key. One answer can hold the same node twice, as 妈妈
+  holds 妈 and 朋 holds 月, so the node and skill alone would not tell two parts apart. Each
+  scorer that returns parts lists them in a fixed order that it states (files 03 and 06;
+  file 04's scorers return none): a spoken answer's are in the order of its syllables,
+  with the words of a sentence read aloud after them. File 02 reads two parts that name
+  one node and skill as one piece of evidence. `whole` is 1 when the learner produced that
+  node in full as part of the answer, which is the case for a character handwritten inside
+  a word and for a word said inside a sentence read aloud. Such a part carries its own
+  correctness and timing and counts as a direct answer for its node. Every other part has
+  `whole` 0 and gives indirect evidence only (section 5.5).
 - **Rescores** (`rescore`). `rescore_id`, `attempt_id`, `scorer`, `scorer_version`, `score`,
   `correct`, `detail`, `content_version`, `scored_at`. Appended when an old attempt is
   scored again. The original row stays as it was. `rescore_id` is a unique ID of the same
@@ -737,9 +748,9 @@ stable string of the form `module.reason`.
 These bind every screen (files 07 and 08).
 
 - **Immersion over coursework.** Controls are symbols wherever a symbol will do. Once the
-  learner knows the Mandarin for a control (好, 再, 不知道), the control may show the
-  Mandarin instead. English appears only in settings, where the credits are, in error messages and
-  in the glosses of technical terms.
+  learner knows the Mandarin for a control (好, 再, 不知道), the control may show the Mandarin
+  instead. English appears only in settings, where the credits are, in error messages, and
+  in the glosses of technical terms and the names of their fields (file 09).
 - **No English for everyday vocabulary.** Meaning is carried by pictures, sound and
   structure. Memory aids are pictures and structure only. Where a part carries no real
   meaning the program says so with a "shape only" mark; it does not invent a story. The
