@@ -14,7 +14,7 @@ planning pass that produces an architecture file in this folder.
 |---|---|
 | Interface | Svelte 5 inside Tauri 2. No React. |
 | Backend | Rust for the app core; Python for content preparation and speech scoring. |
-| Network | Fully local. Neither the program nor a build of its content calls a hosted service or a model. One thing is made elsewhere: the text of the passages, which models outside the program write and review, and which arrives as files that are checked before use (file 09). |
+| Network | Fully local. Neither the program nor a build of its content calls a hosted service or a model. Two things may be made elsewhere, and both arrive as files that are checked before use (file 09): the text of the passages, which models outside the program write and review, and a field's list of terms, which a model may draft and which only proposes. |
 | Writing | Trackpad handwriting is a primary skill, on a cursor-free pad that maps the trackpad 1:1. One character at a time; either Shift marks it done. |
 | Handwriting judged | Stroke order, direction and count strictly; the shape of each stroke firmly; placement loosely; size and position not at all, except that ink too small to be a character is wrong and a one-stroke character is compared at the size written. A grade says how close the character is to an acceptable read. Force shapes the ink and is never scored. |
 | Typing | Build characters from their pieces first, choosing tiles with the trackpad. Building counts only as building, never as handwriting. |
@@ -44,7 +44,7 @@ planning pass that produces an architecture file in this folder.
 | The look | Paper, ink, one blue for the program's hand, and the confidence scale, whose colours mean nothing else. A brush-style script for Chinese and Gentium for Latin. The stage is the trackpad. |
 | The map | One sheet of words laid out by meaning, each drawn as its characters: on its confidence colour once met, pale until then. A word's place never changes. Pictures mark the regions and appear on a card. A second sheet holds the sounds, and a third the technical fields. No pointer, unless a setting gives the map one. The only steering from the map is a destination. |
 | Fields | Computing, mathematics, physics with laser physics and with plasma and fusion, and daily speech. A technical term is a word that no built tier of the syllabus lists. Its English stands where a picture would, and it is offered only once the learner has set a destination in its field. Rude expressions are marked, and are on no route but their own. |
-| Passages | Once about 150 words are met, short texts made only of met words: read, asked about with one question that needs two sentences, read aloud, and heard through. A passage is given at most twice, each time with a different question. Models outside the program write and review them under written rules. The program checks only that the learner has met a passage's words. |
+| Passages | Once about 150 words are met, short texts made only of met words, but for the one new term that a passage of a field may introduce: read, asked about with one question that needs two sentences, read aloud, and heard through. A passage is given at most twice, each time with a different question. Models outside the program write and review them under written rules. The program checks only that the learner has met a passage's words. |
 
 ## Working defaults
 
@@ -545,6 +545,7 @@ Each architecture file names its fallback in case its test fails.
    hidden: both capture paths logged side by side, the sample rate, the pressure value at
    writing force, ink latency, the Shift tap, whether touches at the corners and edges
    arrive as resting, choosing by touch on the ring of the stage (files 04 and 07),
+   choosing one word by touch in a paragraph of 150 characters set on the stage (file 09),
    choosing a tile on the map by touch and whether scrolling and pinching still arrive
    while the cursor is frozen (file 08), the trackpad held through a whole loop, the
    window moved and resized from the keyboard while the pad is held, and recovery after
@@ -616,9 +617,9 @@ Each architecture file names its fallback in case its test fails.
    longer (file 06 section 4.13).
 7. Building characters from pieces.
 8. Fields and texts: the fields' terms and the fields sheet first, then readings. The bank
-   of passages is written and reviewed outside the program. It can be begun once step 1's
-   build gives the usual order of teaching, and it needs file 05's voices before a passage
-   is in a build (file 09 section 8).
+   of passages is written and reviewed outside the program. It can be begun once step 2's
+   tool `learner order` has worked out the usual order of teaching over step 1's build,
+   and it needs file 05's voices before a passage is in a build (file 09 section 8).
 9. The pinyin tool.
 
 ## Settled during the build
@@ -719,8 +720,9 @@ Code starts only after the full set is accepted.
   the word is then passed over by the search for the edge; setting a destination rings
   its route.
 - **Fields and texts:** a made-up term that fails each test of acceptance is refused by
-  name; English stands in every place where a term's picture would, and nowhere else; no
-  passage is given that holds a word the learner has not met, and none with a question
-  already used; a right answer on a passage credits only the words of the sentences it
-  rests on, and a wrong one changes no memory; a text damaged by rule is refused by the
-  checks or by a proved reviewer.
+  name; a term's English stands in every place where its picture would, and no everyday
+  word shows any; no passage is given that holds a word the learner has not met, but for
+  the one term an introducing passage teaches, and none with a question already used; a
+  right answer on a passage credits only the words of the sentences it rests on, and a
+  wrong one changes no memory; a text damaged by rule is refused by the checks or by a
+  proved reviewer.
