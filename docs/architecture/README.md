@@ -529,9 +529,9 @@ File 09 must settle:
   the meaning side.
 - From file 07: how a technical term's English is shown in a lesson, and whether a term
   built from known characters opens with a guess (file 07 section 4.8).
-- From file 04: what counts as opening a technical field, since the program mentions the
-  pinyin tool the first time the learner opens search or such a field; and how looking a
-  term up in English sits beside that tool.
+- From file 04: whether opening a technical field calls for the program's one mention of
+  the pinyin tool, which is otherwise made at the search of the meanings sheet; and how
+  looking a term up in English sits beside that tool.
 - From file 08: where the regions of a technical field stand on the map's sheet, given how
   little room a region made in a later build finds at the top level (file 08 section 4.3),
   and how the field's English name reaches a region's mark; and how a technical term is
@@ -641,7 +641,7 @@ the files (`AGENTS.md`, rule 7).
 | The closing screen of a review run that asked about many nodes, or that ended before any question | File 07 section 4.17 | The loop's layout with the most recent items, and no closing screen for a run that asked nothing. |
 | How unasked skills and skills waiting for proof take turns inside their one place in three | File 02 section 4.12 | Strict alternation, the one that has waited longest first. |
 | A building-block loop whose first word shares no brought part or sound with any other candidate | File 02 section 4.10, step 3 | Fill it with the next best-ranked candidates that fit, up to five items. |
-| The opening screen with no loop, no review and no spelling lesson on offer | File 07 section 4.12 | An empty stage with the map and settings keys live, and nothing for "go on" to start. |
+| The opening screen with no loop, no review, no spelling lesson and no reading on offer | File 07 section 4.12 | An empty stage with the map and settings keys live, and nothing for "go on" to start. |
 | What a step's `show` holds for each of the step kinds | File 07 section 3.2 | The entries of file 07 section 2.1, each with where it stands on the stage. Each kind's list is fixed as its screen is built. |
 | A word the learner has met gets another first meaning in a new build | File 02 section 4.5, file 07 section 4.7 | Present it again as a refresher is, with the new picture, the next time a loop or a review reaches it. |
 | Sound is lost in the middle of a loop | File 05 section 6, file 07 section 6 | The loop pauses itself under the message, as a lesson left alone does. |
