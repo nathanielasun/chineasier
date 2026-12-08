@@ -1742,7 +1742,7 @@ for them. Nothing is deleted.
 | Duplicate | The database is copied first, with SQLite's backup mechanism, and the captures folder after it, so that every row in the copy has its capture. No run is in hand while this is done: profiles are managed from settings, which opens only from the opening screen. The copy gets a new ID and `copied_from`. |
 | Archive | `archived_at` is set. The profile is hidden, not removed. |
 | Export | The folder is packed into one file, an archive with a format number, in the same order: the database, then the captures. Before it is written the learner is told, in settings, that the file holds every recording of their voice and every stroke they have drawn. |
-| Import | The file is checked before anything is unpacked. Its format number is one this program reads. It holds a `profile.json` and a `user.db`, and nothing outside the layout of file 00 section 8. No name in it is absolute or climbs out of the folder. The database opens, and its schema version is no newer than the program's. Then it is unpacked into a new folder and migrated. If its ID is already present, it gets a new one and `copied_from`. A file that fails any check is refused whole, with the reason. |
+| Import | The file is checked before anything is unpacked. Its format number is one this program reads. It holds a `profile.json` and a `user.db`, and nothing outside the layout of file 00 section 8. No name in it is absolute or climbs out of the folder. The database opens, and its schema version is no newer than the program's. Every capture that a row of the database names is in the file: the capture of each attempt whose `capture_path` is not null, and the recording `{calibration_id}.flac` of each calibration whose `basis` is `voice_check` (file 06 section 2.1). An attempt that has no capture, as a choice has none, is in order, and so is a capture that no row names (below). Then the file is unpacked into a new folder and migrated. If its ID is already present, it gets a new one and `copied_from`. A file that fails any check is refused whole, with the reason. |
 | Delete | After explicit confirmation, the folder is removed. |
 | Guest | A profile of kind `guest` is created and removed when the guest session ends. Any left behind by a crash are removed at the next start. |
 
@@ -1972,11 +1972,13 @@ Exact function names in these crates are confirmed when the project is scaffolde
 1. **Profile store.** Create, duplicate, export and import. An exported and re-imported
    profile replays to identical derived state. Every attempt row in a duplicate or an
    export has its capture. An import file that names a path outside its folder, or holds a
-   database newer than the program, is refused and nothing is unpacked. A capture with no
-   row is left where it is and read by nothing. A guest folder left behind is removed at
-   start. A duplicate stopped after its database is copied and before its captures are is
-   in no list of profiles, and its folder is gone after the next start. A failed migration
-   leaves the original intact.
+   database newer than the program, is refused and nothing is unpacked. So is one whose
+   database names a capture, of an attempt or of a voice check, that the file does not
+   hold. One that holds an attempt with no capture and a capture that no row names is
+   taken. A capture with no row is left where it is and read by nothing. A guest folder
+   left behind is removed at start. A duplicate stopped after its database is copied and
+   before its captures are is in no list of profiles, and its folder is gone after the
+   next start. A failed migration leaves the original intact.
 2. **Lasting record.** No lasting row is ever updated or deleted; a second write to the same
    attempt is rejected. `seq` has no gaps or repeats. A capture exists on disk before its
    row does, and when the capture cannot be written no row appears.
