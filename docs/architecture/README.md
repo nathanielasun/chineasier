@@ -43,7 +43,7 @@ planning pass that produces an architecture file in this folder.
 | Introducing | Sound with picture first, then the character alone, then both. The first question comes a few turns later. A picture character is shown through its real earlier forms, with nothing invented. A new character is watched, traced, written with guidance, and then written only from memory. A guess comes first only where a word's parts are known, and never counts. |
 | The look | Paper, ink, one blue for the program's hand, and the confidence scale, whose colours mean nothing else. A brush-style script for Chinese and Gentium for Latin. The stage is the trackpad. |
 | The map | One sheet of words laid out by meaning, each drawn as its characters: on its confidence colour once met, pale until then. A word's place never changes. Pictures mark the regions and appear on a card. A second sheet holds the sounds, and a third the fields. No pointer, unless a setting gives the map one. The only steering from the map is a destination. |
-| Fields | Computing, mathematics, physics with laser physics and with plasma and fusion, and daily speech. A technical term is a word that no built tier of the syllabus lists. Its English stands where a picture would, and it is offered only once the learner has set a destination in its field. Rude expressions are marked, and are on no route but their own. |
+| Fields | Computing, mathematics, physics with laser physics and with plasma and fusion, and daily speech. A technical term is a word that a field brought before any built tier of the syllabus listed it. Its English stands where a picture would, and it is offered only once the learner has set a destination in its field. Rude expressions are marked, and are on no route but their own. |
 | Passages | Once about 150 words are met, short texts made only of met words, but for the one new term that a passage of a field may introduce: read, asked about with one question that needs two sentences, read aloud, and heard through. A passage is given at most twice, each time with a different question. Models outside the program write and review them under written rules. The program checks only that the learner has met a passage's words. |
 
 ## Working defaults
@@ -489,10 +489,10 @@ Designed in full in [09-fields-and-texts.md](09-fields-and-texts.md). In outline
   academic Mandarin alone. A field's list proposes its terms, and sources on the machine
   bear them out: the dictionary, the field's pages of Chinese Wikipedia, and a table of
   converted terms.
-- **A technical term** is a word that no built tier of the syllabus lists. Its English
-  stands wherever an everyday word's picture would: in its introduction, in its questions
-  and on its card. English that no source confirms is shown with a question mark. No other
-  word is given English.
+- **A technical term** is a word that a field brought before any built tier of the
+  syllabus listed it. Its English stands wherever an everyday word's picture would: in its
+  introduction, in its questions and on its card. English that no source confirms is shown
+  with a question mark. No other word is given English.
 - **When a term is offered.** Only once the learner has set a destination in its field.
   The field's terms then come in the field's own order, and a term made of terms comes
   after its parts. Nothing is locked.
