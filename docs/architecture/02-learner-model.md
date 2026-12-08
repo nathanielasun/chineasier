@@ -1226,12 +1226,12 @@ current one is met, held-back words apart. There are two exceptions.
   tier that the pattern itself keeps closed.
 
 **Fields.** A word that only a field of file 09 brings has no tier. It is a candidate only
-while its field is open: an active destination is the field, a field above it, or a word
-of the field's own list (file 09 section 4.7). Two kinds of word of an open field are
-never candidates: a rude expression, unless it is itself an active destination, and an
-unmet term that needs its context, which a reading introduces and no loop does. Where such
-a term's introducing passage is not in the build, it is held back like a grammar word with
-no phrase.
+while its field is open: an active destination is the field, a field above it, or a
+technical term of the field's own list (file 09 section 4.7). Two kinds of word of an open
+field are never candidates: a rude expression, unless it is itself an active destination,
+and an unmet term that needs its context, which a reading introduces and no loop does.
+Where such a term's introducing passage is not in the build, it is held back like a
+grammar word with no phrase.
 
 ### 4.11 Cold checks and finding the edge
 
@@ -1360,8 +1360,8 @@ likely an unmet word above the edge is to be known already.
 A learner who absorbs material quickly is thereby moved along faster without anyone
 declaring a level.
 
-The same search runs whenever the learner enters a technical domain or sets a destination in
-unfamiliar territory.
+The same search runs in the scope of a field of file 09, when the learner first sets a
+destination in that field (file 09 section 4.7).
 
 **Attempt anything.** `learner_cold_check` works on any node. A pass counts like any
 other. After a failure `learner_route` gives the route through what the node needs. A

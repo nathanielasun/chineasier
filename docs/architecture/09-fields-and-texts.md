@@ -527,11 +527,13 @@ sheet and the choices of 4.6.
 
 **No loop offers a term unasked.** A word that only a field brings has no tier, and file
 02's candidates are words of the open tiers. A field is **open** while the learner has an
-active destination that is the field itself, a field above it, or a word of the field's
-own list. The ready words of an open field are candidates on file 02's conditions, as the
-words of an open tier are, with two kinds left out: a rude expression that is not itself a
-destination, and an unmet term that needs its context (below). When the destination is
-cleared the field is closed again, and its unmet words are offered no longer.
+active destination that is the field itself, a field above it, or a technical term of the
+field's own list. A destination on a word of the syllabus that a field also lists, as 电脑
+is, opens nothing: it is an everyday word, reached as one. The ready words of an open
+field are candidates on file 02's conditions, as the words of an open tier are, with two
+kinds left out: a rude expression that is not itself a destination, and an unmet term that
+needs its context (below). When the destination is cleared the field is closed again, and
+its unmet words are offered no longer.
 
 **The route to a field** is the field's words in the field's order, sub-fields' included,
 each after what it needs, up to `route_max` words that are unmet. Rude expressions are
@@ -555,9 +557,9 @@ is that passage (4.17). Until then the field's other words are taught as usual. 
 it stands after the unmet words of that passage, as after anything it needs.
 
 **The search for the edge.** A learner who sets a destination in a field may know part of
-it already. The first `destination_set` event that names a field, or a word of a field's
-own list, starts file 02's search (its section 4.11) in the scope of that field, for each
-of the three families.
+it already. The first `destination_set` event that names a field, or a technical term of a
+field's own list, starts file 02's search (its section 4.11) in the scope of that field,
+for each of the three families.
 
 - The ladder is the field's ready words that can be checked cold, in the field's order,
   rude expressions left out.
