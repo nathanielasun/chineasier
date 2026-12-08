@@ -129,14 +129,14 @@ Not used, and why:
 | `curation/fields.tsv` | `domain`, `name`, `groups` | One row for each field. `domain` is the slug of file 00, such as `physics.plasma`: a field is a sub-field of the field whose slug it extends by one part. `name` is the field's English name, which is interface text. `groups` names the conversion groups that may confirm the field's terms, with `;` between them, and may be empty. |
 | `curation/field_pages.tsv` | `domain`, `kind`, `title` | The pages of Chinese Wikipedia that count as the field's text. `kind` is `page` or `category`, and `title` is the title as the dump has it. A category stands for every page whose text names it. |
 | `curation/terms/`, with a file for each field named by its slug | `written`, `english`, `level`, `rude`, `reading`, `short`, `parts`, `context`, `source` | The field's list. `written` is the term in full, in Simplified characters as the mainland writes it. `english` is one English equivalent. `level` is 1 for a term a school leaver knows, 2 for one a first-year student of the field knows, and 3 for one used daily in the field and unknown outside it. `rude` is 1 for an expression that is vulgar or offensive, and otherwise 0. `reading` is empty unless 4.3 asks for it. `short` is the short form people use once the term has been named, or empty. `parts` and `context` are empty unless a person overrides the rules of 4.4 and 4.5. `source` says where the row came from, for whoever reads the list later, and no stage reads it. |
-| `curation/terms.tsv` | `domain`, `written`, `reading`, `english`, `level`, `rude`, `short`, `parts`, `context`, `technical`, `confirmed`, `basis` | What `resolve terms` accepted (4.3), one row for each term in each field that lists it. `technical`, `confirmed` and `context` are 1 or 0. `parts` is the words the term is made of, with `+` between them, or empty. `basis` names what bore the term out, as file 01's resolvers do. |
+| `curation/terms.tsv` | `domain`, `written`, `reading`, `english`, `level`, `rude`, `short`, `parts`, `context`, `technical`, `confirmed`, `basis` | What `resolve terms` accepted (4.3), one row for each term in each field that lists it. `technical`, `confirmed` and `context` are 1 or 0. `technical` is the word's own, the same in every field that lists it (4.2). `parts` is the words the term is made of, with `+` between them, or empty. `basis` names what bore the term out, as file 01's resolvers do. |
 | `curation/names.tsv` | `written`, `reading` | The names (4.23). |
 
 - **A list proposes and proves nothing.** A row may come from a person, from a page, or
   from a model's own knowledge, and the research for this file found all three in one
   list. Nothing is built from a list directly.
 - `resolve terms` writes `terms.tsv` afresh from the lists on every run, with one
-  exception: a row that is already there keeps its `technical` value (4.2).
+  exception: a word keeps the `technical` value it was first given (4.2).
 - **The first lists** are the six files of the branch `research/field-terms`: 181 rows for
   computing, 175 for mathematics, 239 for physics, 134 for laser physics, 178 for plasma
   and fusion, and 225 for daily speech. Their README states what they took from Chinese
@@ -266,7 +266,7 @@ Section 4.25 lists them with their starting values. Those of the pipeline are in
 
 | Command | Does |
 |---|---|
-| `resolve terms` | Reads the files of 2.2, and of `terms.tsv` only the `technical` of the rows already there, which it keeps (4.2). Reads the sources of 2.1, and the parsed syllabus, which says which words a built tier lists. Writes `curation/terms.tsv`, and for each technical term the concept code and the line of `senses.tsv` that 4.5 gives it. Prints a report: for each field its terms accepted, those accepted with their English unconfirmed, those that need their context, those refused with the reason of 4.3, and those whose list gives them a lower level than one of their parts (4.7); and the dictionary entries and conversion-group rows of the field that no list holds, as suggestions for the list. It is run before `build`, like file 01's resolvers, and a build never reads the dumps. |
+| `resolve terms` | Reads the files of 2.2. Of `terms.tsv` it reads only which words are technical, and of file 01's registry of concepts which words were given a term's concept: a word keeps what was first decided (4.2). Reads the sources of 2.1, and the parsed syllabus, which says which words a built tier lists. Writes `curation/terms.tsv`, and for each technical term the concept code and the line of `senses.tsv` that 4.5 gives it. Prints a report: for each field its terms accepted, those accepted with their English unconfirmed, those that need their context, those refused with the reason of 4.3, and those whose list gives them a lower level than one of their parts (4.7); and the dictionary entries and conversion-group rows of the field that no list holds, as suggestions for the list. It is run before `build`, like file 01's resolvers, and a build never reads the dumps. |
 | The stage `select` (file 01) | Reads `terms.tsv` and `names.tsv`, and adds each term and each name to the build as a word, as it adds the words of `words.tsv`. A word that `terms.tsv` holds as technical is built as a word of its field alone, with no tier, even where a tier's list has since come to hold it (4.2). |
 | The stage `link` (file 01) | Builds a term's `made_of` edges from its `parts`, and each accepted text's sentences and the statements of its passed questions as phrases with `lesson` 0, split by file 01's three conditions as every phrase is. |
 | The `domains` hook | Runs inside `build`, last of the hooks (file 01 section 3.1). Writes the tables of 2.4, with a `passage` row for every accepted passage, the `domain` nodes with their `sub_domain` and `in_domain` edges, and the `technical` and `gloss_en` of each technical term. |
@@ -373,13 +373,20 @@ technical word ever shows English.
 - **A syllabus word of a field stays an everyday word.** 电脑 is on the list for computing
   and in tier 1. It belongs to the field, stands on the fields sheet, and counts in the
   field's order. It keeps its picture, and its English is never shown.
-- **Once technical, always.** A row of `terms.tsv` keeps its `technical` value on every
-  later run. A learner who met a term with its English must not find the English gone
-  because a later tier happens to list the word. Such a word stays technical, with its
-  English, and stays a word of its field alone. The build gives it no tier, so every rule
-  for a technical term goes on holding for it: no loop offers it unasked (4.7), and it
-  stands on the fields sheet only (4.9). The tier that lists it is then taught without it,
-  and the report of `resolve terms` names each such word.
+- **Once technical, always.** A learner who met a term with its English must not find the
+  English gone because a later tier happens to list the word. Such a word stays technical,
+  with its English, and stays a word of its field alone. The build gives it no tier, so
+  every rule for a technical term goes on holding for it: no loop offers it unasked (4.7),
+  and it stands on the fields sheet only (4.9). The tier that lists it is then taught
+  without it, and the report of `resolve terms` names each such word.
+- **Where the first answer is kept.** `technical` is the word's own: one value, in every
+  field that lists the word. A word that `terms.tsv` already holds keeps the value it has
+  there, so a second field that comes to list it takes that value over. A technical word
+  is remembered beyond its rows as well. The concept that `resolve terms` issued for it
+  (4.5) stays in file 01's registry of concepts, whose rows are never deleted, with the
+  word's ID as its `anchor`. A word that left every list and comes back is technical where
+  the registry holds such a row, and has the concept it had. Any other word is judged as
+  new.
 - **The other direction needs no rule.** A word that was in a built tier before any list
   named it was never technical.
 
@@ -468,14 +475,16 @@ to end, each of them a term of one of its fields. 聚变反应堆 is 聚变 and 
 ### 4.5 A term's meaning, its English, and a term that needs its context
 
 **Meaning.** A technical term means a concept of its own. `resolve terms` issues the
-concept's code as it accepts the term, with the accepted English as its label, and writes
-the term's line of file 01's `senses.tsv`. File 01's `resolve senses` passes over
-technical terms. The concept is marked `english` in file 01's `concept.picturable`: it is
-shown by its word's English, needs no picture and never has the `picture` gap, and its
-word is not a grammar word. The concept has no parent: no `kind_of` link is made for it,
-and it has no place in file 01's hierarchy of meanings. That hierarchy lays out the
-meanings sheet, where a technical term does not stand (4.9). A term is joined to the
-everyday graph through its characters and its parts, and to its field by `in_domain`.
+concept's code when it first accepts the term, with the term's word ID as the `anchor` of
+the registry's row and the accepted English as its label, and writes the term's line of
+file 01's `senses.tsv`. The term keeps that code on every later run (4.2). File 01's
+`resolve senses` passes over technical terms. The concept is marked `english` in file 01's
+`concept.picturable`: it is shown by its word's English, needs no picture and never has
+the `picture` gap, and its word is not a grammar word. The concept has no parent: no
+`kind_of` link is made for it, and it has no place in file 01's hierarchy of meanings.
+That hierarchy lays out the meanings sheet, where a technical term does not stand (4.9). A
+term is joined to the everyday graph through its characters and its parts, and to its
+field by `in_domain`.
 
 **The shown English** is the one string the program ever shows for a term: the accepted
 English, followed by ` ?` where it is not confirmed, and by ` (rude)` for a rude
@@ -1834,7 +1843,9 @@ for connected speech.
    - On a first import with tier 1 present, 电脑 has `technical` 0. In a separate fixture
      its first import is with tier 1 absent, so it has 1. Adding tier 1 keeps it at 1. It
      then has no tier in the build and no tile on the meanings sheet, no loop holds it
-     while no destination is set, and the report names it.
+     while no destination is set, and the report names it. Taken off its list for one run
+     and put back with tier 1 present, it has `technical` 1 and the concept code it had.
+     Added then to the list of a second field, it has 1 in that field's row too.
    - 约束 with the English "confinement" has `context` 1. With "constraint" it has 0. A 0 or
      1 in the list's own column wins over the rule.
    - 聚变反应堆, with 聚变 and 反应堆 on the list, has those two as its parts. With `-` in the

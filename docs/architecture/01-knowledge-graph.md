@@ -962,10 +962,11 @@ selection alone: only the reading the syllabus lists.
    grammar word.
 4. **A concept's code is issued when the decision that needs it is saved**, by a resolver
    or a review page as it writes `senses.tsv`. For a technical term that resolver is file
-   09's `resolve terms`, which gives the term a concept of its own, marked `english`, and
-   `resolve senses` passes such a term over. The one exception is a hierarchy ancestor,
-   which rests on no decision and gets its code from `registry sync` (step 5). `build`
-   issues none and stops if a decision refers to a concept without an active code.
+   09's `resolve terms`, which gives the term a concept of its own, marked `english`, with
+   the term's word ID as the `anchor` of its row in the registry (file 09 section 4.2),
+   and `resolve senses` passes such a term over. The one exception is a hierarchy
+   ancestor, which rests on no decision and gets its code from `registry sync` (step 5).
+   `build` issues none and stops if a decision refers to a concept without an active code.
 5. **Hierarchy.** An ancestor is kept when it is the lowest shared ancestor of at least one
    pair of built concepts and is not in `hierarchy_stop.tsv`. Each concept gets a `kind_of`
    edge to its nearest kept ancestor on each line of descent. Kept ancestors are concept
