@@ -762,7 +762,7 @@ back under a new ID with nothing behind it (file 07), so nothing has to be rebui
 |---|---|---|
 | A word | Until `listen` on the word is firm | While it is firm |
 | A grammar word that has clips of its own, such as 不 | Until `listen` is firm on a pattern that uses it. It has no `listen` of its own. | While one is |
-| A phrase | Until `listen` is firm on its pattern, if it has one, and on each of its words | When all are. A grammar word inside it is judged through the pattern. A name inside it (file 09) is passed over. |
+| A phrase | Until `listen` is firm on its pattern, if it has one, and on each of its words | When all are. A grammar word inside it is judged through the phrase's pattern. In a phrase with no pattern, as a sentence of file 09's bank is, it is judged as the row above judges it: through any one pattern that uses it. A name inside it (file 09) is passed over. |
 | A name (file 09) | Always | Never. It tracks no `listen`. |
 | A sound or a frame | One pace only | |
 
@@ -1131,9 +1131,11 @@ speakers become further voices for sounds.
 11. **Picking.**
     - A word not firm by ear plays careful in the introducing voice. Firm, it plays
       natural, and under `by_strength` another voice may take the turn.
-    - A phrase plays natural only when its pattern and all its words are firm by ear. 不,
-      a grammar word with clips of its own, plays natural once a pattern that uses it is
-      firm by ear.
+    - A phrase plays natural only when its pattern and all its words are firm by ear. 不, a
+      grammar word with clips of its own, plays natural once a pattern that uses it is
+      firm by ear. A sentence of file 09's bank, which has no pattern, plays natural when
+      its words are firm by ear and each grammar word in it has one such pattern,
+      whichever it is.
     - With the introducing voice lacking a careful clip that another voice has, the other
       voice's careful clip plays, not the introducing voice's natural one.
     - `audio.pace` overrides both ways, and everywhere: set to `natural`, a word plays
