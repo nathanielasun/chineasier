@@ -179,7 +179,7 @@ The shape of what each takes and returns is in 3.5.
 | `learner_readings()` | What the record holds about readings: the passage questions used, the passages marked, and the words whose cards were opened. File 09 chooses a passage from it (its section 4.17). |
 | `learner_mark_looked(nodes)` | Appends a `looked` event for each of these nodes that is unmet and has none, when file 08's map reports a look. A node that is met, or was looked at before, gets no event. What a look changes is in 4.11. |
 | `learner_calibration(id?)` / `learner_record_calibration(row)` | With no ID, the voice calibration in force, or, while none is, the newest provisional row. With an ID, that row, so that an old attempt can be scored on the scale it was made under. The second appends one. Rows are never changed (file 06). |
-| `learner_attempt(attempt_id)` | One attempt as stored: its record, its parts, and its newest rescore where it has one. |
+| `learner_attempt(attempt_id)` | One attempt as stored: its record, its own parts, and its newest rescore with that rescore's parts, where it has one. |
 | `learner_unscored(capture_kind)` | Attempts of that capture kind with no scorer on the attempt or any rescore, oldest first. Excludes practice and "don't know". File 06 filters the returned speech rows by current proof coverage before backfill. A take marked `speech.gate` has already been settled. |
 | `learner_confidence(node)` | How the node stands: whether and how it is met, whether its stroke order has been introduced and its spelling shown, how each of its skills stands, and which restarts of it the map may still take back (4.16). A value that rests on inference alone carries a mark (4.8). |
 | `learner_confidence_map(view, nodes)` | One value per node for a view: `reading`, `writing`, `oral` or `combined`, with the same mark on a node whose value rests on inference alone. |
@@ -355,7 +355,7 @@ while nothing ready that contains it, or is said with it, can carry the question
 | `learner_destinations()` | A list of node IDs. |
 | `learner_readings()` | `{ used, marked, consulted }`. `used` is a list of `{ passage, question }`, one for each passage question with an attempt of the type `passage_pick`, in the order of those attempts. `marked` is a list of passage IDs: those a `flagged` event of the role `text` names. `consulted` is a list of `{ passage, word }`, one for each `consulted` event. |
 | `learner_spelled()` | A list of word IDs: every word with a `spelled` event. |
-| `learner_attempt(attempt_id)` | `{ attempt, parts, rescore }`: the rows as stored, with `rescore` null where there is none. |
+| `learner_attempt(attempt_id)` | `{ attempt, parts, rescore }`: the rows as stored. `parts` is the attempt's own parts, as it was first scored. `rescore` is null where there is none. Otherwise it is the newest rescore's row with a field `parts` added: the `rescore_part` rows that carry its ID, which may be none. Where `rescore` is not null, its score, its correctness and its parts are the ones in force (4.15), and the attempt's own are history. |
 | `learner_unscored(capture_kind)` | A list of attempts as stored. `capture_kind` is `strokes` or `audio`. |
 | `learner_calibration(id)` | A row of file 06 section 2.2, or null. `id` may be null (3.2). |
 | `learner_preference_get(key)` | The value as text: the key's default where it was never changed. |
@@ -1967,18 +1967,20 @@ Exact function names in these crates are confirmed when the project is scaffolde
 3. **Replay.** Replaying the same record twice gives identical derived tables. Deleting
    the derived tables and reopening restores them. State built row by row equals state
    built by a full rebuild. Adding a rescore row triggers a rebuild that uses the new
-   score. An attempt rescored twice is read with the parts of its second rescore only.
-   `learner rescore` run with unchanged scorers appends nothing; after a scorer changes it
-   appends one rescore for each attempt whose result differs, a built answer among them. A
-   rebuild stopped halfway is detected and run again. A restart followed by its
-   cancellation gives the state from before the restart, with whatever was answered in
-   between counted as well. `learner_confidence` lists a restart of a node until an
-   attempt on that node is recorded or the restart is cancelled, and not after. Restarting
-   `write` on a word's character leaves the word met and its `listen` still reviewed; the
-   character has no stroke order on record, and the word is a candidate again. A part's
-   `write` restarted after its character was proved has no stroke order on record either.
-   A concept code retired with a replacement is read as that replacement. A part that a
-   new build adds beneath a taught character is unmet, and its word is a candidate.
+   score. An attempt rescored twice is read with the parts of its second rescore only. For
+   a recording whose rescore drops a syllable, `learner_attempt` returns the attempt's own
+   parts in `parts` and the shorter list in `rescore.parts`. `learner rescore` run with
+   unchanged scorers appends nothing; after a scorer changes it appends one rescore for
+   each attempt whose result differs, a built answer among them. A rebuild stopped halfway
+   is detected and run again. A restart followed by its cancellation gives the state from
+   before the restart, with whatever was answered in between counted as well.
+   `learner_confidence` lists a restart of a node until an attempt on that node is
+   recorded or the restart is cancelled, and not after. Restarting `write` on a word's
+   character leaves the word met and its `listen` still reviewed; the character has no
+   stroke order on record, and the word is a candidate again. A part's `write` restarted
+   after its character was proved has no stroke order on record either. A concept code
+   retired with a replacement is read as that replacement. A part that a new build adds
+   beneath a taught character is unmet, and its word is a candidate.
 4. **Interpretation and memory.** A wrong fast answer gives `again`. A slow correct answer
    gives `hard`. Only first tries reach the engine. A first try in the introducing loop is
    never `easy`. A pause changes the pace ratio and is not counted as a mark. A right
