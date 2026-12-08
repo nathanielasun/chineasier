@@ -606,7 +606,8 @@ approve one.
 
 **The learner's page.** `review clips` plays every clip that passed the screens and is
 held to be right: both checks passed, a Mandarin speaker marked it `pass`, or it passed on
-tone alone under 4.6. It takes one voice at a time, in shuffled order within the voice.
+tone alone under 4.6. The clips of file 09's bank are left out (4.7). It takes one voice
+at a time, in shuffled order within the voice.
 
 **A sitting has a fixed order**: clips the learner flagged in a lesson or a reading; then
 the rejected clips of any group that stands out, as described below; then, for a voice not
@@ -683,11 +684,10 @@ not matter: a speaker's `pass` puts a clip on the learner's page, and the learne
 **The clips of file 09's bank** are approved differently. A clip whose owner is a phrase
 with `lesson` 0 is `approved` when the screens pass and both checks pass. It needs no
 `clean` from the learner, it is not played on the learner's page, and the approval on tone
-alone does not apply to it. A speaker's `pass` approves it as it does any clip. The bank
-is several times the size of the lessons' clips, and the owner decided that nobody should
-have to hear it through first (file 09 section 4.16). One of these clips that the learner
-flags in a reading is played on their page like any flagged clip, and is made again if
-they reject it.
+alone does not apply to it. A speaker's `pass` approves it as it does any clip. File 09
+section 4.16 has the owner's reason. One of these clips that the learner flags in a
+reading is played on their page like any flagged clip, and is made again if they reject
+it.
 
 **What counts for readiness** (file 01 section 4.7): an owner has the clip it needs when
 it has an approved clip, of an active voice, that an introduction can use.

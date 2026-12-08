@@ -1110,14 +1110,13 @@ the tone changes dictated to it. Three things differ.
   be a strange thing to hear, and making every sentence in every voice would double a
   store that is already large.
 - **Approved without a hearing.** A clip of a lesson is approved only after the learner
-  has heard it through and found no damage (file 05 section 4.7). A clip of the bank is
-  approved when file 05's screens pass and both of its checks pass, the pitch check
-  syllable by syllable and the check by recognition. Neither the hearing nor the approval
-  on tone alone applies. The owner's decision: for tier 1 the bank is about four hours of
-  sound, against one hour for the lessons' clips, and nobody should have to sit through
-  it.
-- **A sentence none of whose clips is approved** after file 05's `make_tries` is not
-  ready. Its passage is left out of the build, and `texts report` lists it.
+  has heard it through and found no damage. A clip of the bank is approved on file 05's
+  screens and its two checks alone, by the rule of file 05 section 4.7. The owner's
+  decision: for tier 1 the bank is about four hours of sound, against one hour for the
+  lessons' clips, and nobody should have to sit through it.
+- **A sentence with no approved clip at the careful pace** after file 05's `make_tries` is
+  not ready, as file 05 has it for any phrase. Its passage is then not in the build, and
+  `texts report` lists it.
 
 **What stands in for the hearing** is the learner's mark in use. A clip marked in a
 reading is played first on the learner's review page, as file 05 has it for a clip marked
