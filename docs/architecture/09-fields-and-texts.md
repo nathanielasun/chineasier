@@ -21,7 +21,7 @@ Decisions taken for this module:
 | Daily speech | A field like the others, though it is no science: what people say in conversation today and a syllabus leaves out. It keeps the learner from ending with textbook Mandarin alone. A rude expression is built and marked as rude. It is on no route but its own, and comes up only when the learner chooses it. It may stand in a passage of daily speech where the context fits, marked as rude there too. |
 | Which words are technical | Only a word that a field brings and no built tier of the syllabus lists. A syllabus word such as 电脑 belongs to its field too, and it keeps its picture and never shows English. |
 | English | A technical term's English stands where an everyday word's picture stands: in its introduction, among the choices of a question, and on its card. By the time a learner reaches a field, English beside a term confuses nothing. |
-| A guess first | A term whose characters the learner has all met opens with a guess among four English terms of its field. It counts for nothing, and the setting of file 07 turns it off. |
+| A guess first | A term whose characters the learner has all met opens with a guess among up to four English terms of its field. It counts for nothing, and the setting of file 07 turns it off. |
 | When a term is offered | Never by the ordinary loop. A field's terms come only once the learner has set a destination in that field. |
 | A field partly known | Setting a first destination in a field starts the usual search for the learner's edge, over that field's terms. |
 | The map | A third sheet, for the fields. Each field is a wedge with its English name, its sub-fields inside it, and its most basic terms nearest the middle. |
@@ -498,13 +498,13 @@ show the picture of the word's meaning, it shows the term's English.
   in a cold check of one they have not. No two choices show the same English. With fewer
   than two there is no question.
 - **A rude expression is never a wrong choice**, in any question.
-- **A guess first** (file 07 section 4.8) is offered for a technical term on that
-  section's own conditions, read for a term: the setting is on, its side by sight is to be
-  taught, no side is marked `check`, and the learner has met every character it is spelled
-  with. The ring shows the term's English and that of up to three met terms of its field,
-  nearest in the field's order. With no met term in the field there is no guess. All else
-  is as file 07 has it: the answer follows at once, and an English wrongly chosen is
-  handed back to its own term, written and spoken.
+- **A guess first** is offered for a technical term on the four conditions of file 07
+  section 4.8, with a term standing where that section has a word with a picture. The ring
+  shows the term's English and that of up to three met terms of its field, nearest in the
+  field's order: two to four choices. With no met term in the field there is no guess. All
+  else is as file 07 has it: the answer follows at once, each character then lights with
+  its own picture, and an English wrongly chosen is handed back to its own term, written
+  and spoken.
 - **A term that needs its context has no guess and no `meet` step.** It is introduced in a
   passage (4.22).
 - **What an attempt records.** A picture entry of the prompt, `{ concept, asset, target
@@ -1598,8 +1598,9 @@ for connected speech.
      would.
    - A field of choices for a term holds English in every place, no two alike, none of a
      rude expression.
-   - With three met terms in the field, a term whose characters are all met opens with a
-     guess among four. With none, it opens without one.
+- With three met terms in the field, a term that meets file 07's conditions for a guess
+  opens with a guess among four, and with one met term, among two. With none, it opens
+  without one.
    - A term made of terms shows its parts in turn before it is shown whole.
 5. **The fields sheet.**
    - `layout place` gives every word of a field's own list one row on the sheet `fields`,
