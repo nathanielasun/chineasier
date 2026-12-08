@@ -653,7 +653,7 @@ the files (`AGENTS.md`, rule 7).
 | A ladder word whose check can never be played on this installation, as with a damaged clip | File 02 section 4.11 | Its family's search waits on that rung, and words are taught without a check first. Let the search pass the rung only if this is seen to happen. |
 | A learner with a trackpad who wants to use the mouse | File 03 section 4.2 | No way to choose it: the mouse stays the fallback for a machine with no trackpad. |
 | A field of the top level added when the reserve of the fields sheet is too narrow for another wedge | File 09 section 4.9 | Its words stand in the reserve with no region of their own, and the report of `layout place` names the field. |
-| A term that two fields list with different English | File 09 section 4.3 | The English of the field named first in `fields.tsv`, and the report of `resolve terms` lists the term. |
+| A term that two fields list with different English, or with a different short form, parts or mark of `rude` or `context` | File 09 sections 2.4 and 4.3 | Those of the field named first in `fields.tsv`, and the report of `resolve terms` lists the term. |
 | Two wanted introducing passages whose terms belong to different open fields | File 09 section 4.17 | The term with the smaller place in its own field's order, then the field named first in `fields.tsv`. |
 | A learner marks every introducing passage of a term before the term is taught | File 09 sections 4.7 and 4.17 | The term is held back for that learner, as file 09 section 4.5 holds one back, until a build brings another passage. It can still be tried from the map. |
 | How a click names a word of a passage, where no trackpad can be read | File 09 section 4.18 | A click on a word opens its card, as a lift on it does. |
