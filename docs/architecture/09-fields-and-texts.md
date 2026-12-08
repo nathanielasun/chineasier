@@ -1213,8 +1213,8 @@ learner can change, by stretching the clip in time with its pitch kept.
   the clip as it was made, and the curve drawn is that clip's, whatever speed the sentence
   is then heard at.
 - A change is heard from the next step, and "hear it again" plays the sentence in hand at
-  the new speed: the core makes that sound when the key is pressed, and it plays once it
-  is decoded.
+  the new speed: the core makes that sound when "hear it again" is pressed, and the step
+  that file 07's `lesson_key` returns carries its clip.
 - The sound is made by file 05's `audio_stretched` (its sections 3.3 and 4.10). Where the
   words light as they are said, in step 4 of 4.18, the lesson engine divides the clip's
   spans by the speed that command returns before it sets when each word lights.

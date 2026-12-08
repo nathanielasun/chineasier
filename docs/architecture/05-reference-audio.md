@@ -837,10 +837,11 @@ says and where its syllables fall are read from the clip it was made from, by th
 asset ID. Whoever sets a time from that row against the stretched sound divides it by the
 speed that `audio_stretched` returned, as the lesson engine does with the spans by which a
 sentence's words light. The stretched sound is made when the step that plays it is built,
-and that step is shown once the sound is decoded, as 4.11 has it for any step whose clips
-could not be named ahead. No question's prompt is ever a stretched clip, so no thinking
-time is measured from one. A pace is never made this way: the careful clip stays the
-voice's own speech (4.3).
+or when "hear it again" asks for a step's clip at a speed it was not yet made at. The step
+is shown, or the clip played again, once the sound is decoded, as 4.11 has it for any step
+whose clips could not be named ahead. No question's prompt is ever a stretched clip, so no
+thinking time is measured from one. A pace is never made this way: the careful clip stays
+the voice's own speech (4.3).
 
 ### 4.11 Playing with known timing
 

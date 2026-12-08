@@ -1959,8 +1959,9 @@ one. Some steps cannot be listed ahead: the first of a run, a check that is fetc
 after the answer before it, and a follow-up. Such a step arrives once its own pictures and
 clips are ready. Until then the stage holds what it had, and `lesson:busy` says so. A clip
 that a reading plays at another speed (file 09 section 4.16) is no asset, so it is not in
-`ahead`: the core makes the stretched sound when it builds the step that plays it, and
-that step is shown once the sound is decoded.
+`ahead`: the core makes the stretched sound when it builds the step that plays it, or when
+"hear it again" asks for it at a new speed, and the step is shown, or the clip played
+again, once the sound is decoded.
 
 **After a reload of the web view**, a step is shown again from its start. Where the
 microphone was open it is closed first with `voice_hold`, then the prompt plays, then it
