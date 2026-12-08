@@ -1333,7 +1333,9 @@ The item is the word both point at. `resolve phrases` records it in the phrase's
 `picks`, and `link` reads it there. Where the two readers point at different words, or
 either says nothing, the phrase is rejected with the reason recorded, and waits for a
 Mandarin speaker like any other. Their decision is recorded in the same column. An
-accepted phrase that holds such a form and has no pick stops the build.
+accepted phrase that holds such a form and has no pick stops the build. For a sentence of
+file 09's bank the same two readers are run by that file's `texts check`, which keeps the
+pick in the text's own file (its section 4.13), and `link` reads it there.
 
 The same holds for a pattern whose statement names a written form that two built words
 share. Its `uses` edge goes to the word whose part of speech the grammar point gives.

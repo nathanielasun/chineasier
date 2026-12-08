@@ -158,9 +158,9 @@ that a change shows as a small diff. It holds:
 | Part | Fields |
 |---|---|
 | The head | `code`; `kind`, which is `passage`, `introduce` or `describe` (4.10); `step`, or `domain` and `term` for a text of a field; `origin`, which is `human` or `model`; `writer`, the model and its version, or for a person's text the source, its licence and its line of attribution; `instructions`, the version of the writer's instructions; and `brief`, the brief it answers, copied in whole. |
-| `sentence`, once for each | `text`; `meaning`, what the writer says it means, in English; and, for a sentence taken from a source, `source_ref`. |
+| `sentence`, once for each | `text`; `meaning`, what the writer says it means, in English; for a sentence taken from a source, `source_ref`; and `picks`, which `texts check` writes: for each place where the sentence holds a written form that two built words share, the word that stands there (4.13). |
 | `facts` | The separate facts the writer says the passage states, in English. |
-| `question`, at most two | `statement`, the whole true statement in Mandarin; `gap`, the word or phrase of it that is left out; `wrong`, three other choices; `rests_on`, the numbers of the sentences it rests on; and `meaning`. |
+| `question`, at most two | `statement`, the whole true statement in Mandarin; `gap`, the word or phrase of it that is left out; `wrong`, three other choices; `rests_on`, the numbers of the sentences it rests on; `meaning`; and `picks`, as a sentence has them. |
 | `record`, one for each thing done to the text | `step`, which is `write`, `rule`, `read`, `compare`, `answer`, `voice` or `use`; `by`, the checker and its version, or the model and its version; `instructions`, for a model; `at`; `outcome`, which is `pass` or `refuse`; `findings`; and, for an `answer`, `question`, the number of the question it is about. A `write` record is added each time the writer returns the text, and its outcome is `pass`. |
 
 The English in such a file is for the checks. No build carries it, and no learner sees it.
@@ -856,7 +856,11 @@ what failed. The checker has a version, which the record carries.
    within the brief's limits.
 2. **Split.** Every sentence, and every question's statement, splits into built words by
    file 01's three conditions for a phrase. Names are in the lexicon for this. So is a
-   term's short form, after its full form has occurred in the text.
+   term's short form, after its full form has occurred in the text. Where an item is a
+   written form that two built words share, as 过 is, the two readers of file 01 section
+   4.9 must point at the same one of them. The check writes that word into the sentence's
+   `picks`, where `link` reads it, and fails where the readers differ or either says
+   nothing.
 3. **Allowed.** Every word of the split is in the brief's `allowed`, is a name of the set,
    or is the brief's `term`. Every word of `carry` occurs.
 4. **Terms.** The first mention of any technical term is its full form. In an `introduce`
