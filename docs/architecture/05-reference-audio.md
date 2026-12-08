@@ -16,7 +16,7 @@ Decisions taken for this module:
 | Sources | A human recording where an openly licensed one passes the checks. Generated voices for full coverage. A non-commercial licence is acceptable and is recorded on every clip. |
 | Who decides a clip is right | Two automatic checks decide whether it says the right thing: pitch, syllable by syllable, and recognition. Both must pass, with one exception for short clips where no tool can check their consonants and vowels (4.6). The learner judges only whether it is clean, which asks for no Mandarin. A clip that fails waits, and a Mandarin speaker can overrule either way. |
 | A Mandarin speaker | Never required. Nothing in this module waits for one. A speaker who is at hand raises coverage, by passing clips the checks refused, and settles the open points of section 7. |
-| Hearing clips before use | The learner hears every clip once before it is used, the introducing voices first: about an hour for tier 1, in as many sittings as they like. |
+| Hearing clips before use | The learner hears every clip of a lesson once before it is used, the introducing voices first: about an hour for tier 1, in as many sittings as they like. The clips of file 09's passages are the one exception: they are approved on the checks alone (4.7). |
 | Sounds that cannot be said alone | A neutral-tone syllable is never played alone. Its reference is a set of two-syllable frames, one after each of the four tones. |
 | Who introduces | One open human recording introduces single sounds. One generated voice introduces words and phrases. Other voices join an item once the learner is firm on it by ear. |
 | Choosing the generated voice | In the hands-on test, by the share of clips that pass both checks, with open licences preferred. Shortlist: Piper and Kokoro to introduce. VoxCPM can only be an extra voice, because it cannot slow itself. |
@@ -251,7 +251,7 @@ line, as file 00 section 9 lays down for the speech service.
 |---|---|
 | `audio_prompt(question_id, owner, purpose)` | Chooses what a question plays (4.10). `purpose` is `ask`, or `cold` for a check of something not yet taught. Returns `{ clip, frames }`: one clip, or, for a neutral-tone sound and for a one-syllable word said with one, its usable frames, in the order of file 01's `frames`. A question plays one of those frames, which file 07 picks by the question's ID. It is asked at the start of each try. The same question, with the same replays behind it, always gets the same answer. |
 | `audio_replay(question_id)` | What the next replay of that question plays: the same clip, or the careful one of the same voice (4.10). For a question whose prompt was frames it returns them again, and the lesson engine plays again whichever of them it played. Counts the replay. |
-| `audio_model(context_id, owner, other_than?, introduced_carrier?)` | A clip for a moment that is not a question: an introduction, a correction, something to repeat after, a sound tile. Chosen by the same rules, and returned in the same form as `audio_prompt` returns: one clip, or the usable frames of a neutral-tone sound. Of several frames the lesson engine plays all in turn in the `sound` step of an introduction, and one anywhere else (file 07). `other_than` names a clip the answer must differ from, where the owner has another approved one: file 07 uses it so that a sound tile is not the very recording the question played, and is told when there was no other. `context_id` stands in for a question's ID: a stable ID that the lesson engine gives the moment (file 07). |
+| `audio_model(context_id, owner, other_than?, introduced_carrier?, pace?)` | A clip for a moment that is not a question: an introduction, a correction, something to repeat after, a sound tile. Chosen by the same rules, and returned in the same form as `audio_prompt` returns: one clip, or the usable frames of a neutral-tone sound. Of several frames the lesson engine plays all in turn in the `sound` step of an introduction, and one anywhere else (file 07). `other_than` names a clip the answer must differ from, where the owner has another approved one: file 07 uses it so that a sound tile is not the very recording the question played, and is told when there was no other. `context_id` stands in for a question's ID: a stable ID that the lesson engine gives the moment (file 07). |
 | `audio_voices()` | The voices that may be chosen in settings, each with its coverage. |
 | `audio_credits()` | The licence and attribution of every voice in the build. |
 
@@ -261,6 +261,9 @@ for a frame, the sound ID of its carrier.
 
 - `owner` is the ID of the sound, word or phrase whose clip is wanted. `purpose` is
   `ask` or `cold`.
+- `pace` is optional: `careful` or `natural`. Where it is given, the clip returned is at
+  that pace, in the voice the rules choose, if the owner has one. File 09 uses it to play
+  a sentence of a passage again more slowly (its section 4.16).
 - `introduced_carrier` is an optional sound ID. During the introduction that brings it,
   file 07 can include that carrier among the usable frames as soon as its sound has
   played. The item's lasting exposure is recorded at the end of the introduction.
@@ -305,6 +308,7 @@ spelling and may be sent.
 | A neutral-tone sound | Its frames (4.2), in the generated introducing voice | `single` |
 | A word | Two for each generated voice that has both paces, and one for a generated voice that has only the natural pace. One for each human collection that has the word. | `careful` and `natural`; a human collection, `natural` only |
 | A phrase | The same, from generated voices only | `careful` and `natural` |
+| A sentence of file 09's bank, which is a phrase with `lesson` 0 | Two, in one generated voice that has both paces. All the sentences of one passage are in one voice, and the passages are dealt among such voices by their codes (file 09 section 4.16). | `careful` and `natural` |
 | A one-syllable word said in the neutral tone, such as 的 or 吗 | None of its own. It is voiced through its sound's frames. | |
 
 Frames are made in the introducing voice alone, and need no second voice. They serve
@@ -604,9 +608,9 @@ approve one.
 held to be right: both checks passed, a Mandarin speaker marked it `pass`, or it passed on
 tone alone under 4.6. It takes one voice at a time, in shuffled order within the voice.
 
-**A sitting has a fixed order**: clips the learner flagged in a lesson; then the rejected
-clips of any group that stands out, as described below; then, for a voice not yet begun,
-its opening examples; then that voice's clips.
+**A sitting has a fixed order**: clips the learner flagged in a lesson or a reading; then
+the rejected clips of any group that stands out, as described below; then, for a voice not
+yet begun, its opening examples; then that voice's clips.
 
 - **It asks for no Mandarin.** Whether a clip says the right thing is settled before the
   clip reaches this page, and the learner is not asked. They judge one thing: whether the
@@ -675,6 +679,15 @@ or it is a short clip that passed on tone alone under 4.6. A clip marked `wrong`
 `not_clean` is `rejected`. Only approved clips reach a build. The order does
 not matter: a speaker's `pass` puts a clip on the learner's page, and the learner's
 `clean` then approves it.
+
+**The clips of file 09's bank** are approved differently. A clip whose owner is a phrase
+with `lesson` 0 is `approved` when the screens pass and both checks pass. It needs no
+`clean` from the learner, it is not played on the learner's page, and the approval on tone
+alone does not apply to it. A speaker's `pass` approves it as it does any clip. The bank
+is several times the size of the lessons' clips, and the owner decided that nobody should
+have to hear it through first (file 09 section 4.16). One of these clips that the learner
+flags in a reading is played on their page like any flagged clip, and is made again if
+they reject it.
 
 **What counts for readiness** (file 01 section 4.7): an owner has the clip it needs when
 it has an approved clip, of an active voice, that an introduction can use.
@@ -745,7 +758,8 @@ back under a new ID with nothing behind it (file 07), so nothing has to be rebui
 |---|---|---|
 | A word | Until `listen` on the word is firm | While it is firm |
 | A grammar word that has clips of its own, such as 不 | Until `listen` is firm on a pattern that uses it. It has no `listen` of its own. | While one is |
-| A phrase | Until `listen` is firm on its pattern, if it has one, and on each of its words | When all are. A grammar word inside it is judged through the pattern. |
+| A phrase | Until `listen` is firm on its pattern, if it has one, and on each of its words | When all are. A grammar word inside it is judged through the pattern. A name inside it (file 09) is passed over. |
+| A name (file 09) | Always | Never. It tracks no `listen`. |
 | A sound or a frame | One pace only | |
 
 - A check of something not yet taught uses the careful clip. The check asks whether the
