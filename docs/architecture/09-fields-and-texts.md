@@ -1052,6 +1052,7 @@ reviewer chooses, or says the text does not settle it.
 | None | `blind_runs`, the choices in a new order each time | The right choice is made in two or more: the question can be answered without reading |
 | One sentence of the passage, for each sentence in turn | `single_runs` each | The right choice is made in every run on any one sentence: the question does not need the passage joined |
 | The sentences the question rests on, and no others | `blind_runs` | The right choice is not made in every run: the sentences the writer named do not settle it |
+| Where it rests on more than two sentences: those sentences with one left out, for each in turn | `single_runs` each | The right choice is made in every run with any one left out: that sentence is not needed |
 | The whole passage | `blind_runs` | The right choice is not made in every run: the question is unclear, or its answer is wrong |
 
 - The first test is the standard one for whether a reading question depends on its passage
@@ -1060,7 +1061,9 @@ reviewer chooses, or says the text does not settle it.
   sentence is divided (Shanahan, Kamil and Tobin 1982). The third is there because of what
   an answer counts for: a right answer credits the words of the sentences named, and a
   wrong one sends them to review (4.19), so those sentences must be the ones that settle
-  it. Check 6 of 4.13 can see only that two are named.
+  it. Check 6 of 4.13 can see only that two are named. The fourth is the third turned
+  round: a sentence that is named and not needed would have its words credited for
+  nothing. Where two are named, the second test has asked this already.
 - Each run is a sheet of its own. `texts take` keeps a run's answer beside its sheet, and
   when the last run of a question has been filed it adds that question's one `answer`
   record, which names every run in `sheets`.
@@ -1884,7 +1887,9 @@ for connected speech.
    - A question answered rightly in two of three runs with no text is refused. So is one
      answered rightly in both runs on a single sentence, and one missed in any run on the
      whole passage. A question that names two sentences, and is settled only by one of
-     them with a third, is refused on the runs that give it the two it names.
+     them with a third, is refused on the runs that give it the two it names. One that
+     names three sentences and is settled by two of them is refused on the runs that leave
+     the third out.
    - A passage both of whose questions are refused is refused.
 - A `describe` text of one sound sentence is filed by `texts take`, passes `texts check`
   and a review that lists no fact, and stands in the build as its term's describing
