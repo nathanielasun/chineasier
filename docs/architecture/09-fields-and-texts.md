@@ -1734,7 +1734,7 @@ In the pipeline:
 | The dictionary's glosses, in normal form, sort terms that need their context from those that do not | Read the report's list for each field | Mark the list's `context` by hand |
 | File 06's proof `connected`, which is made mostly on words, holds for a sentence of fifteen to twenty-five syllables read by a learner who pauses where they like | The share of syllables left `unsure` for the reason `alignment` in sentences read aloud, beside the same share in words. Where a build has phrases in two voices, file 06's pair test counted on those alone. | Reading aloud asks for one word of the sentence, as file 06's `phrase_word` does, or step 3 is left out |
 | A sentence of the bank passes both of file 05's checks as often as a lesson's phrase | `clips report` | Shorter sentences, by the writer's instructions |
-| The store stays a reasonable size past tier 1 | Measured on tier 1 | Passages at the natural pace alone, or a smaller format when file 05 has one |
+| The store stays a reasonable size past tier 1 | Measured on tier 1 | Passages at the careful pace alone, which is the pace a passage needs to be in the build (4.16), with the speed keys for hearing it faster; or a smaller format when file 05 has one |
 | The dots and the line are drawn by the web view as in a browser | The scaffold | The page draws them |
 | Tatoeba holds enough sentences by native speakers, readable with tier 1, for proofs to be drawn afresh | Count them. With the first two levels of the 2021 standard's list (4.10), 3,763 sentences of eight characters or more could be read in full, native or not. | A lower floor on length |
 | Learners want a second showing of a passage at all | The owner's use | Set `reading_again` beyond reach |
