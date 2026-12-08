@@ -12,10 +12,10 @@ Decisions taken for this module:
 
 | Topic | Decision |
 |---|---|
-| What the map is of | Meanings. One sheet lays the words out by meaning. Characters and parts have no place of their own: they appear inside each word that uses them. Sounds have a sheet of their own, and so have the technical fields (file 09). |
+| What the map is of | Meanings. One sheet lays the words out by meaning. Characters and parts have no place of their own: they appear inside each word that uses them. Sounds have a sheet of their own, and so have the fields (file 09). |
 | One-character words | A character and its one-character word are one tile. |
 | What a tile shows | Its characters, always. A met word stands on its confidence colour. An unmet word is pale, on paper. Every word of the build is on the sheet from the first day. |
-| Pictures | They mark regions from far out and appear on a card beside a tile. A region has no name. A technical field keeps its English name (file 09). |
+| Pictures | They mark regions from far out and appear on a card beside a tile. A region has no name. A field keeps its English name (file 09). |
 | Looking | Resting on an unmet tile shows its picture, and opening it shows everything. Either is a look. A look is recorded, and a word that was looked at is never used to find the learner's edge. |
 | The hand | No pointer, as in a lesson: one finger chooses, two fingers slide and pinch the sheet. A setting gives the map an ordinary pointer. It applies to the map alone. |
 | Trying | "Go on" on a selected item asks one question on it and comes back to the map. |

@@ -31,7 +31,7 @@ Decisions taken for this module:
 | The full term | The term is its full form, as "lithium blanket" is and "blanket" is not. In a passage its first mention is the full form and can be touched for its card. Later mentions may use the short form people use. |
 | A term made of other terms | It is built from them, and they are learned first: 聚变反应堆 from 聚变 and 反应堆. |
 | A term that needs its context | A term whose meaning in the field is not what its words mean elsewhere, as 包层 is a blanket only in fusion, is not introduced on a card. It is met in a passage of its field that holds that one new term, in full and marked, with its English once and one or two sentences in Mandarin that say what it is. Every other term keeps the ordinary introduction in a loop. |
-| Passages | Reading a passage is a practice of its own, apart from the loop and never part of one. A passage is built only from words the learner has already met, and teaches no word. The one exception is the passage that introduces a term, in the row above. It tells the program how well the words learned so far are understood in running text. |
+| Passages | Reading a passage is a practice of its own, apart from the loop and never part of one. A passage is built only from words the learner has already met, and teaches no word. The one exception is the passage that introduces a term, in the row above. A passage tells the program how well the words learned so far are understood in running text. |
 | When reading begins | At about 150 words, with passages of full length from the first. Passages are written in steps of 50 words along the usual order of teaching. The first steps' passages are held to 80 to 100 characters, and later ones run to 150. |
 | How many passages | Enough that nothing can be answered from memory of an earlier reading: about one passage for every three words taught (4.11). |
 | The question | A statement about the passage with a word or phrase left out. Every choice is taken from the passage, and the statement cannot be completed from any one sentence. |
@@ -626,7 +626,7 @@ region.
   of the words under a field as its weight and a wedge kept for the field's own words.
   Among the fields whose own lists hold a word, the one named first in `fields.tsv` is
   taken, and the word stands in the region of the deepest field at or beneath that one
-  whose own list holds it, and of two equally deep in the one named first.
+  whose own list holds it. Of two equally deep, it is the one named first.
 - **Where a word stands.** By file 08's rule of placement (its section 4.3), with one
   change: where that rule takes the commonest word first, the fields sheet takes words in
   the field's order. A field's most basic terms are then nearest the middle. A place once
@@ -1267,8 +1267,8 @@ A reading is a run of the lesson engine. Its steps are these.
 
 - **Leaving.** A reading is paused and left as any run is (file 07 section 4.11). What was
   answered stands.
-- **A reading that introduces a term** has step 1, the term's card (4.22) and step 4. It
-  asks nothing.
+- **A reading that introduces a term** has steps 1 and 4, with the term's card opened
+  within step 1 (4.22). It asks nothing.
 - **Marking.** The marking key offers the sentence in hand, as a text, and the clip last
   played (4.12; file 07 section 4.18). On the page the sentence in hand is that of the
   word a finger last lit, and there is none until a word has been lit. In the question and
@@ -1396,7 +1396,8 @@ A card opens at any step of a reading, except while a sentence waits to be read 
 
 **Consulting.** Opening a card in a reading is recorded. `learner_mark_consulted(passage,
 phrase, ord)` appends a `consulted` event that names the word, once for each word in each
-passage.
+passage. The one card that is not recorded is that of the term an introducing passage
+teaches (4.22).
 
 - **Nothing in memory changes.** A card opened is not an answer.
 - **The word is owed.** Its `read` and its `read_aloud`, where it tracks them, are owed in
@@ -1413,10 +1414,10 @@ A term that needs its context (4.5) is met in an introducing passage of its fiel
 
 1. The passage is shown as any other. Every other word of it is met. The term stands once,
    in full, with the dots of a first mention under it, in the program's blue.
-2. "Go on" opens the term's card by itself, laid over the page as any card is (file 07
-   section 4.18): its shown English, its short form where it has one, and its describing
-   sentences. Its clip plays. A describing sentence plays when touched. The reading is
-   still in its `page` step.
+2. "Go on" opens the term's card by itself, laid beside the term as a touch on it would
+   lay it (file 07 section 4.18): its shown English, its short form where it has one, and
+   its describing sentences. Its clip plays. A describing sentence plays when touched. The
+   reading is still in its `page` step.
 3. "Go on" again closes the card, ends the `page` step and records the term as taught:
    `learner_mark_introduced`, called with the passage in place of a loop, names the term
    and everything it brings, as a loop names a word's. No stroke order was traced, and
