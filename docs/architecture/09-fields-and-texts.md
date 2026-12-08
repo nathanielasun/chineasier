@@ -18,7 +18,7 @@ Decisions taken for this module:
 | Topic | Decision |
 |---|---|
 | The fields | Computing; mathematics; physics, with laser physics and plasma and fusion beneath it; and daily speech. Any other field is added as data, with no change to the program. |
-| Daily speech | A field like the others, though it is no science: what people say in conversation today and a syllabus leaves out. It keeps the learner from ending with textbook Mandarin alone. A rude expression is built and marked as rude. It is never on a route, and comes up only when the learner chooses it. It may stand in a passage of daily speech where the context fits, marked as rude there too. |
+| Daily speech | A field like the others, though it is no science: what people say in conversation today and a syllabus leaves out. It keeps the learner from ending with textbook Mandarin alone. A rude expression is built and marked as rude. It is on no route but its own, and comes up only when the learner chooses it. It may stand in a passage of daily speech where the context fits, marked as rude there too. |
 | Which words are technical | Only a word that a field brings and no built tier of the syllabus lists. A syllabus word such as 电脑 belongs to its field too, and it keeps its picture and never shows English. |
 | English | A technical term's English stands where an everyday word's picture stands: in its introduction, among the choices of a question, and on its card. By the time a learner reaches a field, English beside a term confuses nothing. |
 | A guess first | A term whose characters the learner has all met opens with a guess among four English terms of its field. It counts for nothing, and the setting of file 07 turns it off. |
@@ -529,9 +529,9 @@ sheet and the choices of 4.6.
 02's candidates are words of the open tiers. A field is **open** while the learner has an
 active destination that is the field itself, a field above it, or a word of the field's
 own list. The ready words of an open field are candidates on file 02's conditions, as the
-words of an open tier are, with two kinds left out: a rude expression, and an unmet term
-that needs its context (below). When the destination is cleared the field is closed again,
-and its unmet words are offered no longer.
+words of an open tier are, with two kinds left out: a rude expression that is not itself a
+destination, and an unmet term that needs its context (below). When the destination is
+cleared the field is closed again, and its unmet words are offered no longer.
 
 **The route to a field** is the field's words in the field's order, sub-fields' included,
 each after what it needs, up to `route_max` words that are unmet. Rude expressions are
@@ -588,11 +588,14 @@ English.
   it and should know what was said. Its shown English ends ` (rude)`.
   - It is on no route to its field, on no ladder, and among no question's wrong choices.
   - It comes up when the learner chooses it: by a destination set on its own tile, or by
-    trying it from the map.
-  - It may stand in a passage of daily speech where the context fits (4.12). There every
-    mention of it is marked as a term's first mention is, and its card shows its English
-    with ` (rude)`. Such a passage is readable only once the learner has met the
-    expression, which they will have done only by choosing it.
+    trying it from the map. A destination set on it makes it a candidate, which it is in
+    no other case (file 02 section 4.10).
+  - It may stand in a passage of daily speech where the context fits. `texts plan` puts it
+    in a brief's `allowed`, marked `rude`, only for a passage of this field, and never
+    among the words to carry. The writer's instructions say where one may stand (4.15). On
+    the page every mention of it carries the dots of a term's first mention (4.18), and
+    its card shows its English with ` (rude)`. Such a passage is readable only once the
+    learner has met the expression, which they will have done only by choosing it.
 
 ### 4.9 The fields sheet, and finding a term by its English
 
@@ -814,7 +817,7 @@ record, and is not built: a passage may go into a build with one question.
 |---|---|
 | `brief`, `kind` | Its ID, and the kind of text wanted. |
 | `step`, or `domain` | The step, or the field. |
-| `allowed` | Every word the text may use, each with the meaning it was taught with, in English. |
+| `allowed` | Every word the text may use, each with the meaning it was taught with, in English. A technical term's entry also gives its short form, where it has one, and a rude expression's is marked `rude` (4.8). |
 | `carry` | The words the text must use. |
 | `names` | The names it may use (4.23). |
 | `patterns` | The patterns that stand in the usual order before the step, each with its statement and one example line from the syllabus. |
@@ -978,7 +981,8 @@ Your brief gives you:
 
 - `allowed`: every word you may use, each with the meaning the learner was taught. Use no
   other word, and use each word only in that meaning. A word is not allowed because it
-  seems easy.
+  seems easy. A technical term's entry may give a short form. An entry may be marked
+  `rude`.
 - `carry`: words the text must use at least once. Use them more than once where that is
   natural.
 - `names`: the only personal names you may use.
@@ -1006,16 +1010,21 @@ For a `passage`:
    what the passage is about. A reader must have to join sentences: who did what before
    what, why someone changed a plan, how two people's choices differ.
 3. Where the brief has a `domain`, the first time you use a technical term write its full
-   form. After that you may use the short form the brief gives for it.
+   form. After that you may use the short form its entry in `allowed` gives.
 4. Then write two questions. Each is a true statement about the passage, in Mandarin, made
-   of `allowed` words. It must not be a sentence of the passage or a part of one. It must
-   be true only because of what two or more sentences say together. Mark one word or
-   phrase of it as the gap.
+   of `allowed` words. It must not be a sentence of the passage, hold one whole, or be a
+   part of one. It must be true only because of what two or more sentences say together.
+   Mark one word or phrase of it as the gap.
 5. For each question give three wrong choices. The right choice and the wrong ones must
    all be words or phrases that stand in the passage, and of one kind: four people, four
    places, four times, four things. Each wrong choice must make the statement false.
 6. The two questions must have different right choices.
-7. Name the sentences each question rests on.
+7. Name the sentences each question rests on, at least two. The right choice must stand in
+   one of them.
+8. Where the brief's `domain` is `speech`, the passage may be a conversation. Begin each
+   turn with one of `names` and a colon.
+9. Use a word marked `rude` only as something one person says to another in a
+   conversation, where a speaker might well say it. Never use one otherwise.
 
 For an `introduce` text: write a passage as above, with these changes. Use `term` exactly
 once, in full, in a sentence whose other words show what kind of thing it is. Use no other
@@ -1179,8 +1188,9 @@ A reading is a run of the lesson engine. Its steps are these.
    Chinese face, as a paragraph. A conversation starts each turn on a line of its own.
    There is no picture, no spelling and no English. A name carries the line that Chinese
    print sets under a proper name. The first mention of a technical term carries the dots
-   that Chinese print sets under a word to mark it. The learner reads at their own pace,
-   and nothing is timed. A word may be touched for its card (4.21). "Go on" ends the step.
+   that Chinese print sets under a word to mark it, and so does every mention of a rude
+   expression (4.8). The learner reads at their own pace, and nothing is timed. A word may
+   be touched for its card (4.21). "Go on" ends the step.
 2. **The question** (4.19). The passage stays where it is. The statement appears beneath
    it with its gap, and the four choices beneath that, in a row along the lower edge of
    the stage (file 07 section 4.1). After the answer, a `confirm` step shows the statement

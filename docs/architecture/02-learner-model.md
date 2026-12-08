@@ -1228,9 +1228,10 @@ current one is met, held-back words apart. There are two exceptions.
 **Fields.** A word that only a field of file 09 brings has no tier. It is a candidate only
 while its field is open: an active destination is the field, a field above it, or a word
 of the field's own list (file 09 section 4.7). Two kinds of word of an open field are
-never candidates: a rude expression, and an unmet term that needs its context, which a
-reading introduces and no loop does. Where such a term's introducing passage is not in the
-build, it is held back like a grammar word with no phrase.
+never candidates: a rude expression, unless it is itself an active destination, and an
+unmet term that needs its context, which a reading introduces and no loop does. Where such
+a term's introducing passage is not in the build, it is held back like a grammar word with
+no phrase.
 
 ### 4.11 Cold checks and finding the edge
 

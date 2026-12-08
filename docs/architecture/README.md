@@ -43,7 +43,7 @@ planning pass that produces an architecture file in this folder.
 | Introducing | Sound with picture first, then the character alone, then both. The first question comes a few turns later. A picture character is shown through its real earlier forms, with nothing invented. A new character is watched, traced, written with guidance, and then written only from memory. A guess comes first only where a word's parts are known, and never counts. |
 | The look | Paper, ink, one blue for the program's hand, and the confidence scale, whose colours mean nothing else. A brush-style script for Chinese and Gentium for Latin. The stage is the trackpad. |
 | The map | One sheet of words laid out by meaning, each drawn as its characters: on its confidence colour once met, pale until then. A word's place never changes. Pictures mark the regions and appear on a card. A second sheet holds the sounds, and a third the technical fields. No pointer, unless a setting gives the map one. The only steering from the map is a destination. |
-| Fields | Computing, mathematics, physics with laser physics and with plasma and fusion, and daily speech. A technical term is a word that no built tier of the syllabus lists. Its English stands where a picture would, and it is offered only once the learner has set a destination in its field. Rude expressions are marked, and are never on a route. |
+| Fields | Computing, mathematics, physics with laser physics and with plasma and fusion, and daily speech. A technical term is a word that no built tier of the syllabus lists. Its English stands where a picture would, and it is offered only once the learner has set a destination in its field. Rude expressions are marked, and are on no route but their own. |
 | Passages | Once about 150 words are met, short texts made only of met words: read, asked about with one question that needs two sentences, read aloud, and heard through. A passage is given at most twice, each time with a different question. Models outside the program write and review them under written rules. The program checks only that the learner has met a passage's words. |
 
 ## Working defaults
@@ -497,8 +497,8 @@ Designed in full in [09-fields-and-texts.md](09-fields-and-texts.md). In outline
   after its parts. Nothing is locked.
 - **A term whose meaning in the field is not its everyday one**, as 约束 is, is first met
   inside a passage and not alone.
-- **Rude expressions** are marked as rude. They are never on a route and never a wrong
-  choice, and one may stand in a passage of daily speech.
+- **Rude expressions** are marked as rude. They are on no route but their own and never a
+  wrong choice, and one may stand in a passage of daily speech.
 - **A third sheet of the map** holds the fields, each marked by its English name. A term
   is found there by typing its English.
 - **Passages.** Once about 150 words are met, the learner can read short texts made only
