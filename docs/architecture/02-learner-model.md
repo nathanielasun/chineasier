@@ -1208,6 +1208,8 @@ marked `keep`, with the skill it was shown through. It is not brought and costs 
   reviews is therefore never left with nothing new on offer. Where every phrase of the
   pattern contains a word that is unmet, or that still needs something unmet, the pattern
   waits for the phrase that lacks the fewest such words, the smaller ID breaking a tie.
+  Before this comparison, leave out lines containing an unmet technical term that the
+  pattern cannot bring. Where every line is left out, the tier rule below applies.
   Those words are candidates for a building-block loop.
 - **One new thing.** Each phrase brings at most one new thing: the pattern, or a new word
   whose characters are met along with everything those characters need. Such a word brings
@@ -2153,7 +2155,9 @@ Exact function names in these crates are confirmed when the project is scaffolde
     `all_met`. A tier whose only unmet word is a held-back grammar word is finished, and
     the next tier opens. The same happens when the only unmet pattern has just one example
     and that example needs an unmet technical term in a closed field. The term is offered
-    under the field rules. A pattern that uses two words, one of them held back, is offered
+    under the field rules. Give the pattern a second line waiting for a later-tier
+    ordinary word. That word becomes a candidate even when the field term's line has the
+    smaller ID. A pattern that uses two words, one of them held back, is offered
     once the other is met. Review distinguishes owed work from extra practice even with
     three met nodes. With every met skill firm and nothing due it is empty, and says so. A
     learner who never reviews is never blocked, and their loops shrink to the floor. With
