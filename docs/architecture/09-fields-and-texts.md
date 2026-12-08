@@ -199,7 +199,7 @@ The `domains` hook of file 01's `build` writes them (3.1).
 | `term_line` | `word_id`, `ord`, `phrase_id` | The sentences in Mandarin that say what a term is (4.5), in order. |
 | `passage` | `passage_id`, `step`, `domain_id`, `teaches`, `origin` | One row for each accepted passage. A passage is **in the build** when its sentences and its questions' statements are all ready, which file 01 works out after the hooks have run (its section 4.7). `passages()`, `passage(id)` and `introducing` return no other. `passage_id` is `passage:` and the code. `step` is the step the passage was planned for: one of the usual order where `domain_id` is null, and one of the field's order otherwise. It is null for an introducing passage. `domain_id` is null for a passage of no field. `teaches` is the term a passage introduces, or null. |
 | `passage_item` | `passage_id`, `ord`, `phrase_id` | The passage's sentences, in order from 0. |
-| `passage_question` | `passage_id`, `ord`, `phrase_id`, `gap_from`, `gap_to`, `rests_on` | A question: the statement, which is a phrase like any sentence of the bank; the first and last of its items that are left out, by their `ord`; and the `ord`s of the passage's sentences it rests on, as a JSON list. `ord` is the question's number in its text's file, 0 or 1, and only a question that passed has a row. |
+| `passage_question` | `passage_id`, `ord`, `phrase_id`, `gap_from`, `gap_to`, `rests_on` | A question: the statement, which is a phrase like any sentence of the bank; the first and last of its items that are left out, by their `ord`; and the `ord`s of the passage's sentences it rests on, as a JSON list. `ord` is the question's number in its text's file, 0 or 1, and only a question whose latest `answer` record is `pass` has a row. |
 | `passage_choice` | `passage_id`, `question`, `ord`, `text` | The three wrong choices of a question. The right one is the text of the statement's gap. |
 
 - **Edges.** File 00's `sub_domain` joins a field to the field it is a sub-field of. Its
@@ -882,10 +882,10 @@ accepted passages by the rules of 4.17.
 
 **When a text is accepted.** Only the records of its present revision count: those made
 since its last `write` record (2.3). Among them its latest `rule`, `read` and `compare`
-records are all `pass`, and, where it is a `passage`, at least one of its questions has an
-`answer` record that is `pass`. A text about a term, which is an `introduce` or a
+records are all `pass`, and, where it is a `passage`, the latest `answer` record of at
+least one of its questions is `pass`. A text about a term, which is an `introduce` or a
 `describe` text, also needs its latest `source` record to be `pass`. A question whose
-`answer` record is `refuse` stays in the file with that record, and is not built: a
+latest `answer` record is `refuse` stays in the file with that record, and is not built: a
 passage may go into a build with one question. A text that a learner marked in use has a
 further condition (below). A rewrite therefore starts every check again. A verdict on an
 earlier revision accepts nothing of a later one, and a question written again under the
