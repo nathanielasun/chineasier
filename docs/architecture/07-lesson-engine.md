@@ -323,7 +323,10 @@ the next step arrives, as that event or as a command's return.
 
 **Every report names the step it belongs to.** One that names a step no longer in hand is
 ignored. A late key, click or clip can then never land on the step after the one it was
-meant for.
+meant for. The core takes reports one at a time, in the order the web view sent them. The
+ID does not guard a step that changes while it keeps its ID (3.2): a choice sent before
+the web view has drawn such a change names a place of the earlier layout. What is done if
+that is ever seen is on the README's list for the build.
 
 The pad's and the microphone's own commands stay as files 03 and 06 define them. In a
 lesson the web view opens their live channels, `pad_stream` and `voice_stream`, to draw
