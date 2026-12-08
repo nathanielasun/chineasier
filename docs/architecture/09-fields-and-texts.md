@@ -1822,8 +1822,8 @@ for connected speech.
    - 聚变反应堆, with 聚变 and 反应堆 on the list, has those two as its parts. With `-` in the
      list's `parts` it has none.
    - Run twice, it writes the same file.
-- The six first lists, converted as 2.2 lays down, hold 181, 175, 239, 134, 178 and 225
-  rows, and 21 rows of daily speech have `rude` 1.
+   - The six first lists, converted as 2.2 lays down, hold 181, 175, 239, 134, 178 and 225
+     rows, and 21 rows of daily speech have `rude` 1.
 2. **The build.**
    - `domain_term.ord` follows the four rules of 4.7 on a made-up field: levels in order,
      a term after its parts, commoner first, then by ID. A term of level 1 with a part of
@@ -1874,8 +1874,8 @@ for connected speech.
    - A brief's `allowed` is the first words of the order up to its step, each with its
      taught meaning, and its `carry` holds the words with the fewest passages.
    - With every word at `encounters_min`, it writes no brief.
-- The brief for a passage of a field holds the field and a step of the field's order. The
-  text filed for it keeps both, and so does its row of `passage`.
+   - The brief for a passage of a field holds the field and a step of the field's order. The
+     text filed for it keeps both, and so does its row of `passage`.
 7. **`texts check`.**
    - For each of checks 1 to 6, a made-up text that breaks that check alone is refused
      with it, and the same text mended passes. A question with a rude expression in its
@@ -1900,32 +1900,32 @@ for connected speech.
      names three sentences and is settled by two of them is refused on the runs that leave
      the third out.
    - A passage both of whose questions are refused is refused.
-- A `describe` text of one sound sentence is filed by `texts take`, passes `texts check`
-  and a review that lists no fact, and stands in the build as its term's describing
-  sentence. One that `texts plan` took from a page has no `meaning`, is given no `compare`
-  task, and is accepted without a `compare` record. One that says the reverse of what its
-  source says is refused at `source`, with every other task passed.
+   - A `describe` text of one sound sentence is filed by `texts take`, passes `texts check`
+     and a review that lists no fact, and stands in the build as its term's describing
+     sentence. One that `texts plan` took from a page has no `meaning`, is given no `compare`
+     task, and is accepted without a `compare` record. One that says the reverse of what its
+     source says is refused at `source`, with every other task passed.
    - `texts prove`, given made-up answers, writes the two shares it should, and a reviewer
      under either bar is not proved. A `source` answer from a reviewer proved on `read`
      alone is refused.
    - A text refused three times is `refused`, and the next plan holds a brief for what it
      was to carry.
-- `texts take` refuses an answer to a sheet made from an earlier revision, and a second
-  answer to one sheet. A text whose first revision passed `read` and was then written
-  again is not accepted until the new revision has passed every review, and a question
-  that passed under the same number is not built until it passes again.
-- A passage with two sentences marked in use is `withdrawn`, and one `read` sheet names
-  both. `texts take` refuses that sheet's answer from the reviewer whose `read` accepted
-  the passage, and takes another proved reviewer's. With `read` and `compare` passed after
-  the `use` record it is `accepted` again and both lines of `flags.tsv` are `resolved`.
-  With either refused it is `refused`, and the lines are `resolved` all the same. A marked
-  passage that introduces a term needs a `source` record that is `pass` after the `use`
-  record as well. A second run of `texts check` before the review adds no `use` record.
-  Where a statement was marked, the passage stays `withdrawn` until its question's new
-  `answer` record is filed. A mark on a passage that is `refused` already is `resolved`
-  and changes nothing else. A third mark that arrives before the review's answers are
-  filed adds no record, is still open when the passage is put back, and withdraws it again
-  at the next `texts check`.
+   - `texts take` refuses an answer to a sheet made from an earlier revision, and a second
+     answer to one sheet. A text whose first revision passed `read` and was then written
+     again is not accepted until the new revision has passed every review, and a question
+     that passed under the same number is not built until it passes again.
+   - A passage with two sentences marked in use is `withdrawn`, and one `read` sheet names
+     both. `texts take` refuses that sheet's answer from the reviewer whose `read` accepted
+     the passage, and takes another proved reviewer's. With `read` and `compare` passed after
+     the `use` record it is `accepted` again and both lines of `flags.tsv` are `resolved`.
+     With either refused it is `refused`, and the lines are `resolved` all the same. A marked
+     passage that introduces a term needs a `source` record that is `pass` after the `use`
+     record as well. A second run of `texts check` before the review adds no `use` record.
+     Where a statement was marked, the passage stays `withdrawn` until its question's new
+     `answer` record is filed. A mark on a passage that is `refused` already is `resolved`
+     and changes nothing else. A third mark that arrives before the review's answers are
+     filed adds no record, is still open when the passage is put back, and withdraws it again
+     at the next `texts check`.
 9. **The bank in a build.**
    - A sentence of the bank is a phrase with `lesson` 0, and `phrases_for` never returns
      it.
@@ -1936,9 +1936,9 @@ for connected speech.
    - A clip of the bank is approved with the screens and both checks passed and no
      decision of the learner's. A lesson's clip in the same state is not.
    - Every clip of one passage is in one voice.
-- A describing sentence taken from a field's page, and a passage that a person wrote, are
-  each filed from an answer whose `by` gives a source, a licence and an attribution. Their
-  phrases carry that licence and attribution in the build.
+   - A describing sentence taken from a field's page, and a passage that a person wrote, are
+     each filed from an answer whose `by` gives a source, a licence and an attribution. Their
+     phrases carry that licence and attribution in the build.
 10. **A reading.**
     - With one word of a passage unmet, the passage is not given, unless it is an
       introducing passage and that word is the term it teaches. A name in it changes
