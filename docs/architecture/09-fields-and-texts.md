@@ -1763,7 +1763,8 @@ for connected speech.
     - Among passages never asked, the one given has the most words not firm for `read`.
     - A clip stretched to each step of `reading_speeds` lasts its own length over the
       speed, to within 20 ms, and passes file 05's pitch check on every syllable with its
-      spans divided by the speed.
+      spans divided by the speed. The clip returned names the asset it was made from, and
+      its `url` serves the stretched sound until the run ends.
     - With `reading.speed` at `0.85`, every sentence and statement of a reading plays at
       that speed, each word of a sentence heard through lights at its span divided by
       0.85, "hear yourself" plays the sentence at that speed, nothing a card plays is
