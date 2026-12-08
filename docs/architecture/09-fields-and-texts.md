@@ -164,7 +164,7 @@ that a change shows as a small diff. It holds:
 | `sentence`, once for each | `text`; `meaning`, what the writer says it means, in English; for a sentence taken from a source, `source_ref`; and `picks`, which `texts check` writes: for each place where the sentence holds a written form that two built words share, the word that stands there (4.13). |
 | `facts` | The separate facts the writer says the passage states, in English. |
 | `question`, at most two | `statement`, the whole true statement in Mandarin; `gap`, the word or phrase of it that is left out; `wrong`, three other choices; `rests_on`, the numbers of the sentences it rests on; `meaning`; and `picks`, as a sentence has them. |
-| `record`, one for each thing done to the text | `step`, which is `write`, `rule`, `read`, `compare`, `answer` or `use`; `by`, the checker and its version, or the model and its version; `instructions`, for a model; `at`; `outcome`, which is `pass` or `refuse`; `findings`; and, for an `answer`, `question`, the number of the question it is about. A `write` record is added each time the writer returns the text, and its outcome is `pass`. What became of a sentence's clips is file 05's to record, and the text's file holds none of it. |
+| `record`, one for each thing done to the text | `step`, which is `write`, `rule`, `read`, `compare`, `answer` or `use`; `by`, the checker and its version, or the model and its version; `instructions`, for a model; `at`; `outcome`, which is `pass` or `refuse`; `findings`; `sheets`, for a record made from a model's answers, the IDs of the sheets answered; and, for an `answer`, `question`, the number of the question it is about. A `write` record is added each time the writer returns the text, and its outcome is `pass`. The text's **revision** is the number of its `write` records: the first writing is revision 1, and each rewrite makes the next. What became of a sentence's clips is file 05's to record, and the text's file holds none of it. |
 
 The English in such a file is for the checks. No build carries it, and no learner sees it.
 
@@ -173,7 +173,7 @@ and are not kept in git.
 
 | File | Fields |
 |---|---|
-| A sheet, in `data/texts/sheets/` | `sheet`, its ID; `role`, which is `writer` or `reviewer`; `task`, which is `write`, `rewrite`, `read`, `compare` or `answer`; `instructions`, the version of the role's instructions it was made under; and `input`, what the task gives: a brief, and for a `rewrite` the earlier text with its findings; or what 4.14 says each of the reviewer's tasks is given. |
+| A sheet, in `data/texts/sheets/` | `sheet`, its ID; `role`, which is `writer` or `reviewer`; `task`, which is `write`, `rewrite`, `read`, `compare` or `answer`; `instructions`, the version of the role's instructions it was made under; `text` and `revision`, the code of the text the task is about and the revision it was made from, both null on a `write` sheet, whose text does not exist yet; and `input`, what the task gives: a brief, and for a `rewrite` the earlier text with its findings; or what 4.14 says each of the reviewer's tasks is given. |
 | An answer, wherever the model's runner leaves it | `sheet`, the ID of the sheet it answers; `by`, the model and its version; and `answer`. For `write` and `rewrite` that is `{ sentences, facts, questions }`, with each sentence and question as the text's file has it, or `{ refused }` with the writer's reason. For a reviewer's task it is the list 4.14 gives for the task. |
 
 ### 2.4 Tables in `content.db`
@@ -255,8 +255,8 @@ Section 4.25 lists them with their starting values. Those of the pipeline are in
 | `layout place` (file 08) | Places the fields sheet as well (4.9), into the registries of 2.5. For that it also reads `fields.tsv` and `terms.tsv`, and works out the field's order itself (4.7), since no table holds it yet. |
 | `texts plan` | Reads the build and the bank, works out what the bank lacks (4.11), and writes one brief for each text wanted into `data/texts/briefs/` (4.12). It writes no text. |
 | `texts check` | Runs the checks by rule on every text that has no `rule` record under the current checker since its last `write` record (4.13), and adds the record. It also withdraws each text that file 01's `curation/flags.tsv` holds an open line of the kind `text` for (4.12). |
-| `texts sheet ROLE` | Writes, into `data/texts/sheets/`, the task sheets that a model outside the program is to answer: for the reviewer, every task of 4.14 still open; for the writer, each brief still unanswered, and each text sent back with its findings. A sheet holds only what its role may see. |
-| `texts take FILE` | Files an answer to a sheet (2.3). A writer's answer to a `write` sheet becomes a new file of `curation/texts/`, under a new code, with the status `proposed`. Its answer to a `rewrite` sheet replaces the sentences, facts and questions of the text's file and keeps its records. Either adds a `write` record. A person's text is taken through the same door, as an answer written by hand. A reviewer's answer is refused if the reviewer is not proved (4.14) or wrote the text, and otherwise adds its records. A verdict on a withdrawn text also closes the mark that withdrew it (4.12). A text that then meets the rule of 4.12 becomes `accepted` in the registry, and its sentences and the statements of its passed questions get their codes in file 01's `registry/phrases.tsv`. |
+| `texts sheet ROLE` | Writes, into `data/texts/sheets/`, the task sheets that a model outside the program is to answer: for the reviewer, every task of 4.14 that the present revision of a text has no record of yet; for the writer, each brief still unanswered, and each text sent back with its findings. A sheet holds only what its role may see. |
+| `texts take FILE` | Files an answer to a sheet (2.3). It refuses an answer whose sheet is not in `data/texts/sheets/`, one whose sheet was answered before, and one whose sheet was made from an earlier revision than the text now has. A writer's answer to a `write` sheet becomes a new file of `curation/texts/`, under a new code, with the status `proposed`. Its answer to a `rewrite` sheet replaces the sentences, facts and questions of the text's file and keeps its records. Either adds a `write` record. A person's text is taken through the same door, as an answer written by hand. A reviewer's answer is refused if the reviewer is not proved (4.14) or wrote the text, and otherwise adds its records. A verdict on a withdrawn text also closes the mark that withdrew it (4.12). A text that then meets the rule of 4.12 becomes `accepted` in the registry, and its sentences and the statements of its passed questions get their codes in file 01's `registry/phrases.tsv`. |
 | `texts prove REVIEWER` | Makes the proving sheets for a reviewer, or, given its answers to them, scores them and adds a row to `reviewers.tsv` (4.14). |
 | `texts report` | For each step and each field: the passages accepted and those still wanted; each word's count of passages against `encounters_min`; the measured share of target words; how often each check refused, by writer and by reviewer; and the texts withdrawn in use. |
 | `clips make` and `clips check` (file 05) | Voice the sentences of the bank (4.16). |
@@ -844,10 +844,14 @@ accepted passages by the rules of 4.17.
 7. **In use.** A learner can mark a text as seeming wrong (below). It is withdrawn until
    it has been reviewed again.
 
-**When a text is accepted.** Its latest `rule`, `read` and `compare` records are all
-`pass`, and, where it is a `passage`, at least one of its questions has an `answer` record
-that is `pass`. A question whose `answer` record is `refuse` stays in the file with that
-record, and is not built: a passage may go into a build with one question.
+**When a text is accepted.** Only the records of its present revision count: those made
+since its last `write` record (2.3). Among them its latest `rule`, `read` and `compare`
+records are all `pass`, and, where it is a `passage`, at least one of its questions has an
+`answer` record that is `pass`. A question whose `answer` record is `refuse` stays in the
+file with that record, and is not built: a passage may go into a build with one question.
+A rewrite therefore starts every check again. A verdict on an earlier revision accepts
+nothing of a later one, and a question written again under the same number has to pass
+again.
 
 **The brief** is a JSON file. It holds:
 
@@ -978,6 +982,9 @@ reviewer chooses, or says the text does not settle it.
   (Tuinman 1973 to 1974; Katz and others 1990; both read in summary only). The second is
   this design's own rule, and published work on whether such items measure more than one
   sentence is divided (Shanahan, Kamil and Tobin 1982).
+- Each run is a sheet of its own. `texts take` keeps a run's answer beside its sheet, and
+  when the last run of a question has been filed it adds that question's one `answer`
+  record, which names every run in `sheets`.
 - A passage keeps the questions that pass (4.12). A passage with none is refused.
 
 **Proving a reviewer.** `texts prove REVIEWER` writes `prove_n` sheets, each a `read` task
@@ -1622,6 +1629,7 @@ In the pipeline:
 | What happens | What `texts` does |
 |---|---|
 | A reviewer's answers arrive with no proof in force, or from the model that wrote the text | `texts take` refuses the file and changes nothing. |
+| An answer arrives for a sheet that was made before its text was written again, or for a sheet answered before | The same. A verdict counts for the revision it was given on and for no other (4.12). |
 | A sheet's answers do not have the format asked | The same, with the line at fault. |
 | A text is refused a third time | It is `refused` in the registry. The next plan writes a new brief for what the bank still lacks. |
 | No sentence of Tatoeba fits a proving sheet's needs at the build's size | `texts prove` says how many it found, and makes no sheet with fewer than `prove_n`. |
@@ -1740,6 +1748,10 @@ for connected speech.
      under either bar is not proved.
    - A text refused three times is `refused`, and the next plan holds a brief for what it
      was to carry.
+- `texts take` refuses an answer to a sheet made from an earlier revision, and a second
+  answer to one sheet. A text whose first revision passed `read` and was then written
+  again is not accepted until the new revision has passed every review, and a question
+  that passed under the same number is not built until it passes again.
 9. **The bank in a build.**
    - A sentence of the bank is a phrase with `lesson` 0, and `phrases_for` never returns
      it.
