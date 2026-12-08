@@ -160,7 +160,7 @@ that a change shows as a small diff. It holds:
 
 | Part | Fields |
 |---|---|
-| The head | `code`; `kind`, which is `passage`, `introduce` or `describe` (4.10); `step`, the step of the teaching order it was planned for (4.11), or for a text of a field its `domain`, with `term` where the text is about one term, as an `introduce` or a `describe` is; `origin`, which is `human` or `model`; `writer`, the model and its version, or for a person's text the source, its licence and its line of attribution; `instructions`, the version of the writer's instructions; and `brief`, the brief it answers, copied in whole. |
+| The head | `code`; `kind`, which is `passage`, `introduce` or `describe` (4.10); `step`, the step it was planned for (4.11), which is a step of the usual order, or for a text of a field a step of that field's order; `domain`, for a text of a field; `term`, where the text is about one term, as an `introduce` or a `describe` is, and such a text has no step; `origin`, which is `human` or `model`; `writer`, the model and its version, or for a person's text the source, its licence and its line of attribution; `instructions`, the version of the writer's instructions; and `brief`, the brief it answers, copied in whole. |
 | `sentence`, once for each | `text`; `meaning`, what the writer says it means, in English; for a sentence taken from a source, `source_ref`; and `picks`, which `texts check` writes: for each place where the sentence holds a written form that two built words share, the word that stands there (4.13). |
 | `facts` | The separate facts the writer says the passage states, in English. |
 | `question`, at most two | `statement`, the whole true statement in Mandarin; `gap`, the word or phrase of it that is left out; `wrong`, three other choices; `rests_on`, the numbers of the sentences it rests on; `meaning`; and `picks`, as a sentence has them. |
@@ -185,7 +185,7 @@ The `domains` hook of file 01's `build` writes them (3.1).
 | `domain` | `node_id`, `name` | File 01's table: one row for each field that has at least one built word, sub-fields' included. |
 | `domain_term` | `domain_id`, `word_id`, `ord`, `level`, `own`, `confirmed`, `rude`, `context`, `short` | One row for each built word of the field, sub-fields' included. `ord` is the word's place in the field's order (4.7), from 0. `own` is 1 where the field's own list holds the word, and 0 where it comes from a sub-field alone. `short` is the term's short form, or null. |
 | `term_line` | `word_id`, `ord`, `phrase_id` | The sentences in Mandarin that say what a term is (4.5), in order. |
-| `passage` | `passage_id`, `step`, `domain_id`, `teaches`, `origin` | One row for each accepted passage. A passage is **in the build** when its sentences and its questions' statements are all ready, which file 01 works out after the hooks have run (its section 4.7). `passages()`, `passage(id)` and `introducing` return no other. `passage_id` is `passage:` and the code. `step` is null for a passage of a field, and `domain_id` null for any other. `teaches` is the term a passage introduces, or null. |
+| `passage` | `passage_id`, `step`, `domain_id`, `teaches`, `origin` | One row for each accepted passage. A passage is **in the build** when its sentences and its questions' statements are all ready, which file 01 works out after the hooks have run (its section 4.7). `passages()`, `passage(id)` and `introducing` return no other. `passage_id` is `passage:` and the code. `step` is the step the passage was planned for: one of the usual order where `domain_id` is null, and one of the field's order otherwise. It is null for an introducing passage. `domain_id` is null for a passage of no field. `teaches` is the term a passage introduces, or null. |
 | `passage_item` | `passage_id`, `ord`, `phrase_id` | The passage's sentences, in order from 0. |
 | `passage_question` | `passage_id`, `ord`, `phrase_id`, `gap_from`, `gap_to`, `rests_on` | A question: the statement, which is a phrase like any sentence of the bank; the first and last of its items that are left out, by their `ord`; and the `ord`s of the passage's sentences it rests on, as a JSON list. `ord` is the question's number in its text's file, 0 or 1, and only a question that passed has a row. |
 | `passage_choice` | `passage_id`, `question`, `ord`, `text` | The three wrong choices of a question. The right one is the text of the statement's gap. |
@@ -260,7 +260,7 @@ Section 4.25 lists them with their starting values. Those of the pipeline are in
 | `texts sheet ROLE` | Writes, into `data/texts/sheets/`, the task sheets that a model outside the program is to answer: for the reviewer, every task of 4.14 that the present revision of a text has no record of yet, and the second review of each withdrawn text (4.12); for the writer, each brief still unanswered, and each text sent back with its findings. A sheet holds only what its role may see. |
 | `texts take FILE` | Files an answer to a sheet (2.3). It refuses an answer whose sheet is not in `data/texts/sheets/`, one whose sheet was answered before, and one whose sheet was made from an earlier revision than the text now has. A writer's answer to a `write` sheet becomes a new file of `curation/texts/`, under a new code, with the status `proposed`. Its answer to a `rewrite` sheet replaces the sentences, facts and questions of the text's file and keeps its records. Either adds a `write` record. A person's text is taken through the same door, as an answer written by hand whose `by` gives its source, licence and attribution. The head's `origin` and `writer` are set from `by`. A reviewer's answer is refused if the reviewer has no proof in force for the task (4.14) or wrote the text, and otherwise adds its records. The record that settles a withdrawn text also closes the marks that withdrew it (4.12). A text that then meets the rule of 4.12 becomes `accepted` in the registry, and its sentences and the statements of its passed questions get their codes in file 01's `registry/phrases.tsv`. |
 | `texts prove REVIEWER` | Makes the proving sheets for a reviewer, on sentences or for the task `source`, or, given its answers to them, scores them and adds a row to `reviewers.tsv` (4.14). |
-| `texts report` | For each step and each field: the passages accepted and those still wanted; each word's count of passages against `encounters_min`; the measured share of target words; how often each check refused, by writer and by reviewer; and the texts withdrawn in use. |
+| `texts report` | For each step of the usual order and of each field's order: the passages accepted and those still wanted; each word's count of passages against `encounters_min`; the measured share of target words; how often each check refused, by writer and by reviewer; and the texts withdrawn in use. |
 | `clips make` and `clips check` (file 05) | Voice the sentences of the bank (4.16). |
 
 The bank's writer and reviewer run separately. Whoever makes the bank gives each its
@@ -863,7 +863,7 @@ same number has to pass again.
 | Field | Holds |
 |---|---|
 | `brief`, `kind` | Its ID, and the kind of text wanted. |
-| `step`, or `domain` | The step, or the field. |
+| `step`, `domain` | The step. For a text of a field, the field as well, and the step is then one of the field's order. A text about one term has no step. |
 | `allowed` | Every word the text may use, each with the meaning it was taught with, in English: file 01's `concept.label_en` for the concept of its first meaning, which for a technical term is its accepted English (4.5). A technical term's entry also gives its short form, where it has one, and a rude expression's is marked `rude` (4.8). |
 | `carry` | The words the text must use. |
 | `names` | The names it may use (4.23). |
@@ -1699,7 +1699,7 @@ In the pipeline:
 | A sheet's answers do not have the format asked | The same, with the line at fault. |
 | A text is refused a third time | It is `refused` in the registry. The next plan writes a new brief for what the bank still lacks. |
 | Too few sentences fit a proving sheet's needs: of Tatoeba at the build's size, or of the fields' pages with two terms in one sentence | `texts prove` says how many it found, and makes no sheet with fewer than `prove_n`. |
-| The order of teaching has changed since a passage was written | Nothing. A passage's step is a note of when it was planned, and the report counts it under that step. |
+| The order of teaching, or a field's order, has changed since a passage was written | Nothing. A passage's step is a note of when it was planned, and the report counts it under that step. |
 
 ## 7. Untested assumptions
 
@@ -1794,6 +1794,8 @@ for connected speech.
    - A brief's `allowed` is the first words of the order up to its step, each with its
      taught meaning, and its `carry` holds the words with the fewest passages.
    - With every word at `encounters_min`, it writes no brief.
+- The brief for a passage of a field holds the field and a step of the field's order. The
+  text filed for it keeps both, and so does its row of `passage`.
 7. **`texts check`.**
    - For each of checks 1 to 6, a made-up text that breaks that check alone is refused
      with it, and the same text mended passes.
