@@ -410,8 +410,8 @@ never drawn: file 01's rule is about what is shown.
 - Building and spelling (file 04): `build_begin`, `build_score`, `build_reveal`,
   `spell_next`, `spell_show`, `spell_askable`, `spell_score`. Supply availability
   from the same checks used to prepare a question, without changing scheduler state.
-- Audio (file 05): `audio_prompt`, `audio_replay`, `audio_model`, `audio_voices`,
-  `audio_credits`.
+- Audio (file 05): `audio_prompt`, `audio_replay`, `audio_model`, `audio_stretched`,
+  `audio_voices`, `audio_credits`.
 - Speech (file 06): the voice commands of its section 3.1, `speech_prepare`,
   `speech_can_score`, `speech_score`, `speech_rest`, `speech_status`, `speech_calibration`,
   `speech_set_sounds`.
@@ -530,13 +530,15 @@ One hand is on the trackpad, so every action has a key under each hand.
 | Hear yourself, then the model | `E` | `,` | After a spoken answer |
 | Mark as seeming wrong | `F` | `J` | Where a picture or a character is shown, or a clip has played |
 | Choose a place on the ring, or on a page | `1` to `8` | `1` to `8` | A choosing question, where the trackpad is not in use (4.3) |
+| Slower, faster | `-`, `=` | `-`, `=` | In a reading: the speed of its sentences (file 09 section 4.16) |
 | The key card, with the example | `` ` `` | `` ` `` | Everywhere |
 | Close a card. With none open: pause; pressed again, leave. On a closing screen, leave at once (4.17). | Escape | Escape | Everywhere |
 
-- These are the keys file 03 lists for the pad, with six actions added: hear again,
-  divide, show more, hear yourself, mark, and the digits that choose. Return is added as a
-  second "go on" for the right hand. A tap of Shift is as file 03 defines it. Keys are
-  read by position, so another keyboard layout moves nothing.
+- These are the keys file 03 lists for the pad, with seven actions added: hear again,
+  divide, show more, hear yourself, mark, the digits that choose, and the pair that
+  changes speed in a reading, which are the map's keys for nearer and further (file 08).
+  Return is added as a second "go on" for the right hand. A tap of Shift is as file 03
+  defines it. Keys are read by position, so another keyboard layout moves nothing.
 - **Space is "hear it again".** It is the commonest action after "go on" and the one key
   either thumb reaches. Dividing a slot, which seventeen characters of tier 1 need, is
   on `D` and `K` (file 04).
@@ -2384,6 +2386,7 @@ Settings are the one part of the program written in English. They open with Comm
 |---|---|---|
 | Sound | Pace: follow my progress, always careful, always natural | `audio.pace` (file 05) |
 | | Play the careful clip on a second "hear it again" | `audio.replay_slows` |
+| | Speed of a passage's sentences: one of five steps | `reading.speed` (file 09) |
 | | Introducing voice. Shown only when more than one voice qualifies. | `audio.intro_voice` |
 | | Other voices: as I get stronger, only where needed, from the start | `audio.variety` |
 | | Output device | `settings.json` |

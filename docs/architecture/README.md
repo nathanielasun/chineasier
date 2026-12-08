@@ -36,7 +36,7 @@ planning pass that produces an architecture file in this folder.
 | Immersion | Symbols for controls, Mandarin once known, no timers, streaks or numeric grades. Confidence is a colour. |
 | Who curates | The learner judges whether a picture clearly shows its concept, named in English, whether a clip is clean, and whether the drawing of an earlier form looks like the thing in its picture. English appears in review only, never in a lesson. Meanings, hints and phrases come from sources that agree, or wait for a Mandarin speaker. |
 | Voices | A human recording introduces single sounds and one generated voice introduces words and phrases. Other voices join an item once the learner is firm on it by ear. Two automatic checks, pitch and recognition, decide whether a clip is right. |
-| Pace | Words and phrases are recorded at a careful pace and a natural one. The program chooses by how well the learner knows the item by ear: careful while it is new, natural once it is firm. No control in a lesson sets the pace; a setting does. A second replay of a natural clip plays the careful one, unless that is switched off. |
+| Pace | Words and phrases are recorded at a careful pace and a natural one. The program chooses by how well the learner knows the item by ear: careful while it is new, natural once it is firm. No control in a lesson sets the pace; a setting does. A second replay of a natural clip plays the careful one, unless that is switched off. In a reading the learner can also make a sentence slower or faster with two keys: the clip is stretched in time with its pitch kept (file 09). |
 | Speaking | A spoken answer is right, wrong, or one the scorer could not tell, and wrong only when the scorer is confident. Tone is judged first, on one fixed bar: its height in the learner's voice counts, and a third tone need only be low, so long as it does not begin high. Consonants and vowels are not judged until their scorer is proven. There is no voice set-up step. |
 | A sitting | The loop, of about ten minutes, is the unit of study: no daily goal and no session length. The program opens on one quiet screen that offers the next loop and review. The map is a tool for seeing what you know, one key away. A loop that was left resumes within half an hour, asking before it goes on; after that its loose ends open the next one. |
 | In a lesson | No pointer: a choice is made by touching the trackpad where the thing is. Instructions are shown by example, never written. No sound effects: the only sounds are Mandarin. |
@@ -286,7 +286,8 @@ Designed in full in [05-reference-audio.md](05-reference-audio.md). In outline:
 - A neutral-tone syllable is never played alone. It is heard in two-syllable frames, one
   after each of the four tones.
 - Two paces, careful and natural, chosen by the learner's standing by ear. The careful one
-  is the voice speaking slower, never a stretched recording. A replay repeats the clip; a
+  is the voice speaking slower, never a stretched recording. Only a passage's sentences
+  are ever stretched, at the learner's asking (file 09). A replay repeats the clip; a
   second replay of a natural clip plays the careful one.
 
 File 05 must settle:
@@ -515,7 +516,9 @@ Designed in full in [09-fields-and-texts.md](09-fields-and-texts.md). In outline
   on sentences damaged on purpose. The program runs no model. It checks one thing: that
   the learner has met a passage's words.
 - **Voices.** Each passage is voiced beforehand in one generated voice, at both paces, and
-  its clips are approved on the two automatic checks without being heard through first.
+  its clips are approved on the two automatic checks without being heard through first. In
+  a reading the learner can make a sentence slower or faster: the clip is stretched in
+  time with its pitch kept.
 
 File 09 must settle:
 - The source for each field and the filter for term quality.
@@ -559,14 +562,16 @@ Each architecture file names its fallback in case its test fails.
    and recognition checks. Also fits the tone bands on recordings whose tones are known,
    and measures how often each check passes a wrong reading. It picks the pair of pitch
    trackers and fits the width of the learner's scale from the reference voices. Decides
-   the generated voice (files 05 and 06). A fixed part of the labelled recordings is kept
-   out of every fit as a hold-out. The test also fits where a first or lone syllable is
-   judged from, sets the length limit for a neutral syllable from recorded words, sets the
-   limit on the cost of lining one voice up with another's clip of the same word (file
-   06's `align_cost_max`), and shows whether the generated voice can give each sound a
-   second recording. What it fits and what it holds out are what `speech prove` runs on
-   later, at build step 6: until a proof holds, no spoken answer is judged. Nothing is
-   tuned on the hold-out.
+   the generated voice (files 05 and 06). It also stretches a sample of generated
+   sentences to each speed a reading offers and puts them through the same pitch check,
+   which decides whether a passage's speed can be changed (file 09). A fixed part of the
+   labelled recordings is kept out of every fit as a hold-out. The test also fits where a
+   first or lone syllable is judged from, sets the length limit for a neutral syllable
+   from recorded words, sets the limit on the cost of lining one voice up with another's
+   clip of the same word (file 06's `align_cost_max`), and shows whether the generated
+   voice can give each sound a second recording. What it fits and what it holds out are
+   what `speech prove` runs on later, at build step 6: until a proof holds, no spoken
+   answer is judged. Nothing is tuned on the hold-out.
 3. Speaking, in your own voice: the microphone at your usual seat, four deliberate pitch
    gestures (high and level, rising, low, falling), the time scoring takes on this machine,
    and how often the scorer cannot tell (file 06). Also how a clip's tail fades in your

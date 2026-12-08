@@ -45,7 +45,7 @@ Decisions taken for this module:
 | Names | A small fixed set of personal names. A name is not a word to learn: it has no picture, no card and earns nothing. It carries the underline Chinese print gives a proper name, and is touched to be heard. A sentence with a name outside the set is left out. |
 | Who writes the passages | A text written by a person is used where one fits. The rest are written by a model and kept in this repository with their origin marked. Models write and review outside the program, before a build. The program runs no model: it only chooses among accepted passages, by checking that the learner has met their words. |
 | How a text is checked | Four rules. Nobody checks their own work: writer and reviewer are different models, and the reviewer who reads a text sees only its Chinese. What can be checked exactly is checked by the pipeline and not by a model. A checker counts only once it has been proved on known answers. Each text keeps its record. Nothing waits on a Mandarin speaker. |
-| The voice | A generated voice speaks every sentence of a passage. The clips are made beforehand, with the engine file 05 already chooses, and pass its automatic checks. The learner does not listen through them first, as they do for the clips of lessons. A passage can be heard slower or at speed. |
+| The voice | A generated voice speaks every sentence of a passage. The clips are made beforehand, with the engine file 05 already chooses, and pass its automatic checks. The learner does not listen through them first, as they do for the clips of lessons. A sentence plays at the careful pace or the natural one, as file 05 chooses for any phrase, and the learner can make it slower or faster still: the clip is then stretched in time with its pitch kept. |
 | Saying an unmet character from its sound part | Left out of this design. The record of why is in section 9. |
 
 ## 1. Purpose and boundaries
@@ -233,7 +233,9 @@ This module adds no table. File 02 keeps what a reading leaves behind: its attem
 name the passage in their `prompt`; a `consulted` event for a card opened in a reading
 (4.21); an `introduced` event for a term met in a passage (4.22); and a `flagged` event
 for a text marked as seeming wrong (4.12). Which passages have been shown, and how long
-ago, is read from the attempts (4.17).
+ago, is read from the attempts (4.17). One preference is kept through file 02's preference
+commands: `reading.speed`, whose values are the steps of `reading_speeds` written as text,
+and whose default is `1` (4.16).
 
 ### 2.7 Settings
 
@@ -309,7 +311,8 @@ Two commands are this module's own:
   the lesson engine; and three commands of file 02 that exist for this module,
   `learner_readings` (4.17), `learner_mark_consulted` (4.21) and `learner_flag_text`
   (4.12). File 02's developer tool `learner order` serves `texts plan` (4.11).
-- File 05: `audio_model`, for a sentence's clip, a name's and a card's.
+- File 05: `audio_model`, for a sentence's clip, a name's and a card's, and
+  `audio_stretched`, for a sentence at the learner's speed (4.16).
 - File 06, through the lesson engine: what `see_say` calls.
 - File 07: the stage, the keys, the running of a question and the card of a word.
 
@@ -1176,9 +1179,9 @@ in a lesson, and is made again if they reject it there.
 others, fetched and decoded a step ahead as file 07 does for a lesson. The owner's
 condition was that voicing must not slow the program, and it adds no work to it.
 
-**Speed.** A passage can be heard slower or at speed, and both are the voice's own: file
-05's careful and natural clips. No recording is stretched, so the pitch that carries the
-tones is as the engine made it and as the pitch check measured it.
+**Speed.** Two things set how fast a sentence of a passage is heard.
+
+**The pace is file 05's**, as for any phrase, and both paces are the voice's own speech.
 
 - The pace a sentence plays at is file 05's rule for a phrase: careful until the learner
   is firm by ear on each of its words, natural after.
@@ -1187,6 +1190,32 @@ tones is as the engine made it and as the pitch check measured it.
   answered there, so the slower clip comes at the first asking. It is asked of
   `audio_model` with the pace named.
 - File 05's setting `audio.pace` fixes one pace for everything, passages included.
+
+**The speed is the learner's.** The owner's decision: a passage is to play at a speed the
+learner can change, by stretching the clip in time with its pitch kept.
+
+- In a reading two keys, "slower" and "faster", step through `reading_speeds`: 0.75, 0.85,
+  1, 1.15 and 1.3 times the clip's own speed. The band under the stage shows the two keys
+  and no number.
+- The choice is kept as the preference `reading.speed`, which starts at 1. It holds for
+  every sentence and statement played in a reading, in this reading and the next, until
+  the learner changes it. Settings show it too (file 07 section 4.21).
+- A change is heard from the next clip, and "hear it again" plays the sentence in hand at
+  the new speed.
+- The sound is made by file 05's `audio_stretched` (its sections 3.3 and 4.10). Where the
+  words light as they are said, in step 4 of 4.18, the clip's spans are divided by the
+  speed.
+- A word's clip on a card and a name's clip are not stretched. Neither is anything outside
+  a reading.
+- **The tones must come through unchanged**, since pitch carries them. Section 8 tests
+  that: a clip stretched to each speed has to pass file 05's pitch check as the clip
+  itself did.
+- **Why the steps stop where they do.** The library's author says it sounds best between
+  0.75 and 1.5 times (file 05 section 5). File 05 also records a study in which speech at
+  0.84 of its speed helped learners and at 0.5 did not, and one in which a longer Mandarin
+  syllable was more often heard as a third tone. So the slowest step is 0.75, and the
+  careful clip, with its pauses, stays the better way to hear a sentence slowly. The
+  careful clip at the slowest step is 0.6 of natural speed, and nothing plays slower.
 
 **Size.** As an order of size, tier 1's 204 passages hold about 26,000 syllables with
 their questions. At both paces that is about four hours, and about 0.4 GB as the FLAC
@@ -1269,6 +1298,7 @@ A reading is a run of the lesson engine. Its steps are these.
 
 - **Leaving.** A reading is paused and left as any run is (file 07 section 4.11). What was
   answered stands.
+- **Speed.** The keys "slower" and "faster" act at every step of a reading (4.16).
 - **A reading that introduces a term** has steps 1 and 4, with the term's card opened
   within step 1 (4.22). It asks nothing.
 - **Marking.** The marking key offers the sentence in hand, as a text, and the clip last
@@ -1499,6 +1529,7 @@ In the program:
 |---|---|---|
 | `finder_max` | 9 | 4.9 |
 | `reading_says` | 2 | 4.18, 4.20 |
+| `reading_speeds` | 0.75, 0.85, 1, 1.15, 1.3 | 4.16 |
 | `reading_again` | 30 | 4.17 |
 | `passage_credit` | 0.1, kept with file 02's weights | 4.19 |
 
@@ -1549,7 +1580,7 @@ really gives each word.
 | OpenCC, for turning Traditional and Taiwan forms into the mainland's | It ships phrase tables as well as character tables | Apache 2.0, from its repository. Its conversion `tw2sp` is the one used. | The conversion groups alone |
 | The dumps are read as a stream by `resolve terms` and `texts check`, never by `build` | A build must not need 4 GB of sources | Sizes measured in December 2026 | A cut of the dump kept beside it |
 | A text's file is JSON, one field to a line, with its Chinese written as it is | Python's standard library reads and writes it, and a change shows as a small diff | Design choice | |
-| A passage is heard at file 05's two paces. No recording is stretched. | The pitch carries the tones. A clip slowed by its playback rate through Web Audio is lowered in pitch as well. | MDN's page for the buffer source node says it applies no pitch correction | A third pace from the engine, if two prove too few. An audio element that keeps pitch at any rate, if the owner wants a free choice of speed. |
+| A passage's pace is one of file 05's two, and its speed is the learner's, changed by file 05's `audio_stretched` | The owner's decision. The careful clip is kept because its pauses help and no stretching makes them (file 05 section 4.4). | File 05 section 5 has what was read about stretching sound with its pitch kept | The two paces alone, if no method keeps the tones |
 | The dots under a term and the line under a name are set by CSS | The web view sets text, and both are ordinary marks of Chinese print | MDN lists `text-emphasis-style` as available in all current browsers since March 2022. A W3C table of tests shows WebKit placing the marks over and under. Not tried in this app's web view. | The page draws them itself, from the positions of the characters |
 | No new crate | A reading is a run of the `lesson` crate, and terms and passages are read through the `graph` crate | Design choice | |
 | A term is found by a scan of the English strings in memory | A few thousand short strings | Design choice | An index, if a field ever holds far more |
@@ -1565,6 +1596,7 @@ really gives each word.
 | A field has fewer than two met terms | A question about a term cannot make a field of choices. Its skill stays unasked until it can, as file 07 has it for pictures. |
 | The learner sets a destination in a field at a few dozen words | The route teaches the terms with their characters, as any word is taught. Reading in the field waits until the words of its passages are met. Nothing is refused. |
 | Every readable passage has been asked | The reading offer is absent from the opening screen. |
+| A clip cannot be stretched to the speed asked | It plays at its own speed. |
 | A passage's clip is missing or cannot be played | Steps 3 and 4 leave that sentence out. The page and the question are as they were. |
 | The microphone is off, or no proof of `connected` holds | No sentence is read aloud. The rest of the reading is the same. |
 | The learner leaves a reading | The opening screen. What was answered stands, and an unanswered question may come again. |
@@ -1593,6 +1625,7 @@ In the pipeline:
 | The `answer` task errs toward refusing a question, so a question it passes does need the passage | A sample of passed questions put to a second proved reviewer | More runs, by `blind_runs` and `single_runs` |
 | Writing under control reaches a share of 0.4 for target words | `texts report` | More passages to a step, by the formula of 4.11 |
 | The usual order is close enough to a real learner's that the first passages can be read near 150 words | File 02's simulated learners: the number of words met when the first passage can be read | Plan each step against fewer words than its count, by a margin |
+| A clip stretched to 0.75 or to 1.3 of its speed keeps its tones, and sounds like the same voice | Hands-on test 2: file 05's pitch check on a sample of generated sentences stretched to each step of `reading_speeds`, and the owner's ear on the slowest and the fastest | Fewer or narrower steps. Then the fallbacks of file 05 section 5. |
 | A passage with the most words not yet firm is not too hard to follow | The share of right answers, by how many such words the passage held | A ceiling on that number in the choice of 4.17 |
 | A credit of 0.1 from a right answer moves confidence toward the truth | File 02's simulated learners | Tune `passage_credit` |
 | A word in a paragraph of 150 characters can be chosen by where a finger lands | Hands-on test 1 | Larger characters and a passage that slides; or choosing the sentence first |
@@ -1716,6 +1749,12 @@ for connected speech.
     - A reading left at the page gives the same passage and question next time.
     - A wanted introducing passage is given before any other.
     - Among passages never asked, the one given has the most words not firm for `read`.
+    - A clip stretched to each step of `reading_speeds` lasts its own length over the
+      speed, to within 20 ms, and passes file 05's pitch check on every syllable with its
+      spans divided by the speed.
+    - With `reading.speed` at `0.85`, every sentence and statement of a reading plays at
+      that speed, a word's clip on a card plays at its own, and the next reading starts
+      at `0.85`.
 11. **What a reading records.**
     - A right `passage_pick` adds `passage_credit` to the `read` of each word in the
       sentences rested on, and nothing to any other word, to a name, or to a word
