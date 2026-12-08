@@ -1486,8 +1486,7 @@ mixes them with a new word's questions as 4.9 mixes items.
 
 **Nothing is explained.** The lesson shows no statement of the pattern. The syllabus's own
 statement of it (file 01's `pattern.form`) is in Mandarin that the learner may not have
-met, and English is not shown in a lesson. A pattern is therefore learned from phrases
-set against each other.
+met. The learner sees the pattern in phrases set against each other.
 
 **What `phrase_pick` shows, and what it cannot.** A right answer shows that the learner
 caught the phrase's words in their order and noticed the pattern's word, well enough to

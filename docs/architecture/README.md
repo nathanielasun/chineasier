@@ -3,8 +3,8 @@
 ## Context
 
 chineasier teaches Mandarin from zero through sound, pictures and characters, organised as a
-knowledge graph rather than a word list. English is the interface language only; everyday
-vocabulary is never glossed in English. This document fixes the overall architecture and
+knowledge graph rather than a word list. The interface is in English. Everyday vocabulary is learned through
+Mandarin, pictures and structure. This document fixes the overall architecture and
 splits the work into nine modules. Before any code is written, each module gets its own
 planning pass that produces an architecture file in this folder.
 
@@ -34,7 +34,7 @@ planning pass that produces an architecture file in this folder.
 | Strength, not days | What comes next depends on how strongly and fluently an item is recalled, never on days waited. |
 | Stroke order | Part of writing a character correctly. Introduced with every character, and corrected even when the finished shape looks right. |
 | Immersion | Symbols for controls, Mandarin once known, no timers, streaks or numeric grades. Confidence is a colour. |
-| Who curates | The learner judges whether a picture clearly shows its concept, named in English, whether a clip is clean, and whether the drawing of an earlier form looks like the thing in its picture. English appears in review only, never in a lesson. Meanings, hints and phrases come from sources that agree, or wait for a Mandarin speaker. |
+| Who curates | The learner judges whether a picture clearly shows its concept, named in English, whether a clip is clean, and whether the drawing of an earlier form looks like the thing in its picture. Meanings, hints and phrases come from sources that agree, or wait for a Mandarin speaker. |
 | Voices | A human recording introduces single sounds and one generated voice introduces words and phrases. Other voices join an item once the learner is firm on it by ear. Two automatic checks, pitch and recognition, decide whether a clip is right. |
 | Pace | Words and phrases are recorded at a careful pace and a natural one. The program chooses by how well the learner knows the item by ear: careful while it is new, natural once it is firm. No control in a lesson sets the pace; a setting does. A second replay of a natural clip plays the careful one, unless that is switched off. In a reading the learner can also make its sentences and statements slower or faster with two keys: each clip is stretched in time with its pitch kept (file 09). |
 | Speaking | A spoken answer is right, wrong, or one the scorer could not tell, and wrong only when the scorer is confident. Tone is judged first, on one fixed bar: its height in the learner's voice counts, and a third tone need only be low, so long as it does not begin high. Consonants and vowels are not judged until their scorer is proven. There is no voice set-up step. |

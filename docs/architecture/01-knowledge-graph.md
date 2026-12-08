@@ -12,7 +12,7 @@ Decisions taken for this module:
 | First slice | The current HSK syllabus levels 1 and 2 (500 rows of the word list, which make 498 words, since two pairs of rows share a written form and a reading; 372 characters once the word list and the character list are combined) plus the parts that at least two of those characters share. Called tier 1. |
 | Picture gaps | Emoji-style drawings, photos and locally generated images may all fill gaps. Every picture is reviewed before use. |
 | Writing as evidence | Stroke and writing analysis feeds confidence, so reference strokes carry what part-level and stroke-level analysis needs. |
-| Who curates | The curator is also the learner. They judge what needs no Mandarin: whether a picture clearly shows its concept, with the concept named in English, and whether a clip is clean. Meanings, formations, hints and phrases come from authoritative sources with automatic cross-checks, or wait for a Mandarin speaker. English appears in review only, never in a lesson. |
+| Who curates | The curator is also the learner. They judge what needs no Mandarin: whether a picture clearly shows its concept, with the concept named in English, and whether a clip is clean. Meanings, formations, hints and phrases come from authoritative sources with automatic cross-checks, or wait for a Mandarin speaker. |
 | Sounds | Each spoken syllable with its tone is a node, linked from the words said with it. |
 | Patterns and phrases | Grammar patterns are nodes. Phrases are practice material taken first from the syllabus's own examples. |
 
@@ -155,8 +155,8 @@ clean.
 **Who decides what.** The person curating is the person learning. They cannot yet judge
 Mandarin. English is their own language, so review may use it: seeing the English name of a
 concept while approving its picture is review work, not learning. The picture page shows no
-Mandarin, so it never pairs a Mandarin word with an English one. English still never appears
-in a lesson.
+Mandarin, so it never pairs a Mandarin word with an English one. File 00 section 12 gives the rule for
+English on learning screens.
 
 | Decision | Made by | `verified_by` |
 |---|---|---|
