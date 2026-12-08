@@ -549,7 +549,7 @@ show the picture of the word's meaning, it shows the term's English.
 - **The same rules of a field hold.** Every choice is of a term the learner has met, and
   in a cold check of one they have not. No two choices show the same English. With fewer
   than two there is no question.
-- **A rude expression is never a wrong choice**, in any question.
+- **A rude expression is never a wrong choice**, in any question. 4.8 has the whole rule.
 - **A guess first** is offered for a technical term on the four conditions of file 07
   section 4.8, with a term standing where that section has a word with a picture. The ring
   shows the term's English and that of up to three met terms of its field, nearest in the
@@ -651,7 +651,13 @@ English.
 - **An expression of several words is one word node**, as file 01 builds any word.
 - **A rude expression** has `rude` 1 in its list. It is built, since a learner will hear
   it and should know what was said. Its shown English ends ` (rude)`.
-  - It is on no route to its field, on no ladder, and among no question's wrong choices.
+  - It is on no route to its field and on no ladder.
+  - **In questions.** It is never a wrong choice, in any question. In a question about the
+    expression itself, which only a learner who chose it is asked, it is the right answer
+    and stands in the ring as that. A reading's question holds none at all, in its
+    statement or among its four choices, the right one included: a passage may let a
+    speaker say one, and the question about the passage is not to turn on it (check 6 of
+    4.13).
   - It comes up when the learner chooses it: by a destination set on its own tile, or by
     trying it from the map. A destination set on it makes it a candidate, which it is in
     no other case (file 02 section 4.10). Where it needs its context, that destination is
@@ -1013,7 +1019,7 @@ what failed. The checker has a version, which the record carries.
    `read`. The gap is whole items of the statement. The right choice and the three wrong
    ones are four different texts, and each stands in the passage as whole items. The right
    choice stands in a sentence the question rests on. It rests on at least two sentences.
-   Neither the statement nor any choice holds a rude expression (4.6). Where there are two
+   Neither the statement nor any choice holds a rude expression (4.8). Where there are two
    questions, their right choices differ.
 7. **Pairs to look at.** This one refuses nothing. For each two words that stand side by
    side in a sentence or a statement, the checker looks for the same two side by side in
@@ -1902,8 +1908,8 @@ for connected speech.
 4. **Teaching a term.**
    - Each row of the table of 4.6 holds on the stage: English stands where the picture
      would.
-   - A field of choices for a term holds English in every place, no two alike, none of a
-     rude expression.
+   - A field of choices for a term holds English in every place, no two alike, and none of
+     a rude expression unless that expression is the term asked.
    - With three met terms in the field, a term that meets file 07's conditions for a
      guess opens with a guess among four, and with one met term, among two. With none, it
      opens without one.
