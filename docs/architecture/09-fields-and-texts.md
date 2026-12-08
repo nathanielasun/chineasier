@@ -177,7 +177,7 @@ that a change shows as a small diff. It holds:
 | `sentence`, once for each | `text`; `meaning`, what the writer says it means, in English, which a model always gives and which is null where a person's text came with none, as a sentence taken from a page does; for a sentence taken from a source, `source_ref`; and `picks`, which `texts check` writes: for each place where the sentence holds a written form that two built words share, the word that stands there (4.13). |
 | `facts` | The separate facts the writer says the passage states, in English. |
 | `question`, at most two | `statement`, the whole true statement in Mandarin; `gap`, the word or phrase of it that is left out; `wrong`, three other choices; `rests_on`, the numbers of the sentences it rests on; and `meaning` and `picks`, each as a sentence has it. |
-| `record`, one for each thing done to the text | `step`, which is `write`, `rule`, `read`, `compare`, `answer`, `source` or `use`; `by`, the checker and its version, or the model and its version; `instructions`, for a model; `at`; `outcome`, which is `pass` or `refuse`; `findings`; `sheets`, for a record made from a model's answers, the IDs of the sheets answered; and, for an `answer`, `question`, the number of the question it is about. A `write` record is added each time the writer returns the text, and its outcome is `pass`. The text's **revision** is the number of its `write` records: the first writing is revision 1, and each rewrite makes the next. What became of a sentence's clips is file 05's to record, and the text's file holds none of it. |
+| `record`, one for each thing done to the text | `step`, which is `write`, `rule`, `read`, `compare`, `answer`, `source` or `use`; `by`, the checker and its version, or the model and its version; `instructions`, for a model; `at`; `outcome`, which is `pass` or `refuse`; `findings`; `sheets`, the IDs of the sheets whose answers the record was made from, whoever gave them, a person included, and empty for a `rule` and a `use` record, which answer no sheet; and, for an `answer`, `question`, the number of the question it is about. A `write` record is added each time a writer's answer is filed. Its outcome is `pass` where the answer holds a text, and `refuse`, with the writer's reason as its `findings`, where the writer refused the task (3.1). The text's **revision** is the number of its `write` records that are `pass`: the first writing is revision 1, and each rewrite makes the next. What became of a sentence's clips is file 05's to record, and the text's file holds none of it. |
 
 The English in such a file is for the checks. No build carries it, and no learner sees it.
 
@@ -271,12 +271,12 @@ Section 4.25 lists them with their starting values. Those of the pipeline are in
 | The stage `link` (file 01) | Builds a term's `made_of` edges from its `parts`, and each accepted text's sentences and the statements of its passed questions as phrases with `lesson` 0, split by file 01's three conditions as every phrase is. |
 | The `domains` hook | Runs inside `build`, last of the hooks (file 01 section 3.1). Writes the tables of 2.4, with a `passage` row for every accepted passage, the `domain` nodes with their `sub_domain` and `in_domain` edges, and the `technical` and `gloss_en` of each technical term. |
 | `layout place` (file 08) | Places the fields sheet as well (4.9), into the registries of 2.5. For that it also reads `fields.tsv` and `terms.tsv`, and works out the field's order itself (4.7), since no table holds it yet. |
-| `texts plan` | Reads the build and the bank, works out what the bank lacks (4.11), and writes one brief for each text wanted into `data/texts/briefs/` (4.12). It writes no text of its own. Where a page of a field already holds a sentence that says what a term is, it writes that sentence out as an answer, with the `write` sheet of its brief (4.12). |
+| `texts plan` | Reads the build and the bank, works out what the bank lacks (4.11), and writes one brief for each text wanted into `data/texts/briefs/` (4.12), which then holds this plan's briefs and no other. It writes no text of its own. Where a page of a field already holds a sentence that says what a term is, it writes that sentence out as an answer, with the `write` sheet of its brief (4.12). |
 | `texts check` | Runs the checks by rule on every text that has no `rule` record under the current checker since its last `write` record (4.13), and adds the record. It also withdraws each accepted text that file 01's `curation/flags.tsv` holds an open line of the kind `text` for, with a `use` record that names those lines, and closes such a line on a text already refused (4.12). |
-| `texts sheet ROLE` | Writes, into `data/texts/sheets/`, the task sheets that a model outside the program is to answer: for the reviewer, every task of 4.14 that the present revision of a text has no record of yet, a `compare` only once the `read` it sets beside the writer's is filed, and the second review of each withdrawn text (4.12); for the writer, each brief still unanswered, and each text sent back with its findings. A sheet holds only what its role may see. |
-| `texts take FILE` | Files an answer to a sheet (2.3). It refuses an answer whose sheet is not in `data/texts/sheets/`, one whose sheet was answered before, one whose sheet was made from an earlier revision than the text now has, and one for a text that is `refused`. A writer's answer to a `write` sheet becomes a new file of `curation/texts/`, under a new code, with the status `proposed`. Its answer to a `rewrite` sheet replaces the sentences, facts and questions of the text's file and keeps its records. Either adds a `write` record. A person's text is taken through the same door, as an answer to the `write` sheet of its brief, written by hand or by `texts plan` (4.12), whose `by` gives its source, licence and attribution. The head's `origin` and `writer` are set from `by`. A reviewer's answer is refused if the reviewer has no proof in force for the task (4.14) or wrote the text. So is the `read` of a withdrawn text from the reviewer whose `read` record last passed it (4.12). Any other answer adds its records. The record that settles a withdrawn text also closes the marks that withdrew it (4.12). A text that then meets the rule of 4.12 becomes `accepted` in the registry, and its sentences and the statements of its passed questions get their codes in file 01's `registry/phrases.tsv`. A text that 4.12 refuses for good becomes `refused` there. |
+| `texts sheet ROLE` | Writes, into `data/texts/sheets/`, the task sheets that a model outside the program is to answer: for the reviewer, every task of 4.14 that the present revision of a text has no record of yet, a `compare` only once the `read` it sets beside the writer's is filed, and the second review of each withdrawn text (4.12); for the writer, each brief of `data/texts/briefs/` that no text holds in its head, and each text sent back with its findings. A sheet holds only what its role may see. |
+| `texts take FILE` | Files an answer to a sheet (2.3). It refuses an answer whose sheet is not in `data/texts/sheets/`, one whose sheet was answered before, one whose sheet was made from an earlier revision than the text now has, and one for a text that is `refused`. A sheet was answered before where a record of a text names it in `sheets`, or, for a run of the task `answer` whose record is not yet made, where its answer is kept beside it (4.14). The first of these is in git, so it still holds after the working files have been removed and made again. A writer's answer to a `write` sheet becomes a new file of `curation/texts/`, under a new code, with the status `proposed`. Its answer to a `rewrite` sheet replaces the sentences, facts and questions of the text's file and keeps its records. Either adds a `write` record. A writer may answer `{ refused }` instead, having written nothing (4.15). For a `write` sheet the new file then holds its head, with the brief, and no sentence. For a `rewrite` sheet the text's file is left as it is. In both cases the `write` record is `refuse` and the text is `refused`. A person's text is taken through the same door, as an answer to the `write` sheet of its brief, written by hand or by `texts plan` (4.12), whose `by` gives its source, licence and attribution. The head's `origin` and `writer` are set from `by`. A reviewer's answer is refused if the reviewer has no proof in force for the task (4.14) or wrote the text. So is the `read` of a withdrawn text from the reviewer whose `read` record last passed it (4.12). Any other answer adds its records. The record that settles a withdrawn text also closes the marks that withdrew it (4.12). A text that then meets the rule of 4.12 becomes `accepted` in the registry, and its sentences and the statements of its passed questions get their codes in file 01's `registry/phrases.tsv`. A text that 4.12 refuses for good becomes `refused` there. |
 | `texts prove REVIEWER TASK [DIR]` | `TASK` is `read` or `source`. With no `DIR` it makes the proving sheets of that task for the reviewer. With `DIR`, a folder that holds the reviewer's answers to them, it scores the answers and adds a row to `reviewers.tsv` (4.14). A proof on `read` is also the one that `compare` and `answer` need. |
-| `texts report` | For each step of the usual order and of each field's order: the passages accepted and those still wanted; each word's count of passages against `encounters_min`; the measured share of target words; how often each check refused, by writer and by reviewer, with each reviewer's two shares from its proof (4.14); the texts withdrawn in use, counted by the reviewer whose `read` passed them, with those among them that no proved reviewer may read again (4.12); the passages left out of the build for a sentence with no approved clip (4.16); and the terms held back, each with what it lacks (4.5). |
+| `texts report` | For each step of the usual order and of each field's order: the passages accepted and those still wanted; each word's count of passages against `encounters_min`; the measured share of target words; how often each check refused, by writer and by reviewer, with each reviewer's two shares from its proof (4.14); how often each writer refused a brief or a rewrite; the texts withdrawn in use, counted by the reviewer whose `read` passed them, with those among them that no proved reviewer may read again (4.12); the passages left out of the build for a sentence with no approved clip (4.16); and the terms held back, each with what it lacks (4.5). |
 | `clips make` and `clips check` (file 05) | Voice the sentences of the bank (4.16). |
 
 The bank's writer and reviewer run separately. Whoever makes the bank gives each its
@@ -872,7 +872,10 @@ accepted passages by the rules of 4.17.
    wanted.
 2. **Write.** A person's text is taken where one fits the brief (below). Otherwise the
    writer, a model following `writer.md`, answers the brief. It states in English what
-   each sentence means. That English is used in review and nowhere else.
+   each sentence means. That English is used in review and nowhere else. A writer that
+   cannot meet the brief with natural sentences says so and writes nothing. That answer is
+   filed as a text with no sentence, which is `refused`, and the next plan asks again for
+   what is still lacking.
 3. **Check by rule.** `texts check` (4.13). A text that fails goes back to the writer with
    the findings.
 4. **Review.** A proved reviewer, following `reviewer.md`, reads the Chinese and answers a
@@ -881,8 +884,7 @@ accepted passages by the rules of 4.17.
 5. **Revise or drop.** A text refused at step 3 or 4 may be written again `rewrites_max`
    times, which its `write` records count. The writer is given the findings and never a
    corrected text: a reviewer does not repair. After one refusal more the text is
-   `refused` for good, and the next plan writes a different brief for what is still
-   lacking.
+   `refused` for good, and the next plan writes a new brief for what is still lacking.
 6. **Voice.** The sentences of an accepted text are made into clips and checked (4.16).
 7. **In use.** A learner can mark a text as seeming wrong (below). It is withdrawn until
    it has been reviewed again.
@@ -903,7 +905,7 @@ number has to pass again.
 
 | Field | Holds |
 |---|---|
-| `brief`, `kind` | Its ID, and the kind of text wanted. |
+| `brief`, `kind` | Its ID, and the kind of text wanted. The ID is made from what the brief asks and a number: the first that no earlier brief of the plan has, and that no text of `curation/texts/` has in the brief of its head, for the same asking. Two briefs that ask the same are then two briefs, with two sheets. A plan made again from the same bank gives each brief the ID it had. A brief asked again, after the text written for it was refused, has a new one. |
 | `step`, `domain` | The step. For a text of a field, the field as well, and the step is then one of the field's order. A text about one term has no step. |
 | `allowed` | Every word the text may use, each with the meaning it was taught with, in English: file 01's `concept.label_en` for the concept of its first meaning, which for a technical term is its accepted English (4.5). A technical term's entry also gives its short form, where it has one, and a rude expression's is marked `rude` (4.8). |
 | `carry` | The words the text must use. |
@@ -1786,6 +1788,7 @@ In the pipeline:
 | An answer arrives for a sheet that was made before its text was written again, or for a sheet answered before | The same. A verdict counts for the revision it was given on and for no other (4.12). |
 | A sheet's answers do not have the format asked | The same, with the line at fault. |
 | A text is refused a third time | It is `refused` in the registry. The next plan writes a new brief for what the bank still lacks. |
+| A writer answers that a brief, or a rewrite, cannot be done in natural sentences | The answer is filed with the writer's reason, and the text is `refused` (3.1). The next plan writes a brief for what the bank still lacks, under a new ID, and `texts report` counts each writer's refusals. |
 | Too few sentences fit a proving sheet's needs: of Tatoeba at the build's size, or of the fields' pages with two terms in one sentence | `texts prove` says how many it found, and makes no sheet with fewer than `prove_n`. |
 | The order of teaching, or a field's order, has changed since a passage was written | Nothing. A passage's step is a note of when it was planned, and the report counts it under that step. |
 
@@ -1932,6 +1935,14 @@ for connected speech.
      alone is refused.
    - A text refused three times is `refused`, and the next plan holds a brief for what it
      was to carry.
+   - A writer's `{ refused }` to a `write` sheet files a text with the brief in its head
+     and no sentence. It is `refused`, and its one `write` record is `refuse` and names
+     the sheet. The next plan holds a brief that asks the same under another ID, and an
+     answer to that brief's sheet is taken.
+   - A person's answer to a `write` sheet leaves a `write` record that names the sheet.
+   - Two briefs of one plan that ask the same have two IDs, and their sheets two.
+   - With `data/texts/` emptied, `texts plan` and `texts sheet` write again each brief
+     and sheet that has no answer on record, under the ID it had, and none that has one.
    - `texts take` refuses an answer to a sheet made from an earlier revision, and a second
      answer to one sheet. A text whose first revision passed `read` and was then written
      again is not accepted until the new revision has passed every review, and a question
