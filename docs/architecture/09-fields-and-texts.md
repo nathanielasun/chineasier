@@ -26,8 +26,8 @@ Decisions taken for this module:
 | A field partly known | Setting a first destination in a field starts the usual search for the learner's edge, over that field's terms. |
 | The map | A third sheet, for the fields. Each field is a wedge with its English name, its sub-fields inside it, and its most basic terms nearest the middle. |
 | Finding a term | By typing its English on the fields sheet. No pinyin tool is needed. |
-| Where terms come from | Each field has a list kept in this repository, which anybody may add to. The list only proposes. A term is built when sources downloaded once bear it out: it is in the mainland's form, it is in the dictionary or occurs in the field's pages of Chinese Wikipedia, and its reading can be worked out. |
-| A term that only its list vouches for | It is taught, and its English is shown with a question mark. |
+| Where terms come from | Each field has a list kept in this repository, which anybody may add to. The list only proposes. A term is built when sources downloaded once bear it out: it is written in characters alone, it is in the mainland's form, it is in the dictionary or occurs in the field's pages of Chinese Wikipedia, and its reading can be worked out. |
+| A term whose English only its list vouches for | It is taught, and its English is shown with a question mark. |
 | The full term | The term is its full form, as "lithium blanket" is and "blanket" is not. In a passage its first mention is the full form and can be touched for its card. Later mentions may use the short form people use. |
 | A term made of other terms | It is built from them, and they are learned first: 聚变反应堆 from 聚变 and 反应堆. |
 | A term that needs its context | A term whose meaning in the field is not what its words mean elsewhere, as 包层 is a blanket only in fusion, is not introduced on a card. It is met in a passage of its field that holds that one new term, in full and marked, with its English once and one or two sentences in Mandarin that say what it is. Every other term keeps the ordinary introduction in a loop. |
@@ -157,7 +157,7 @@ that a change shows as a small diff. It holds:
 
 | Part | Fields |
 |---|---|
-| The head | `code`; `kind`, which is `passage`, `introduce` or `describe` (4.10); `step`, or `domain` and `term` for a text of a field; `origin`, which is `human` or `model`; `writer`, the model and its version, or for a person's text the source, its licence and its line of attribution; `instructions`, the version of the writer's instructions; and `brief`, the brief it answers, copied in whole. |
+| The head | `code`; `kind`, which is `passage`, `introduce` or `describe` (4.10); `step`, the step of the teaching order it was planned for (4.11), or for a text of a field its `domain`, with `term` where the text is about one term, as an `introduce` or a `describe` is; `origin`, which is `human` or `model`; `writer`, the model and its version, or for a person's text the source, its licence and its line of attribution; `instructions`, the version of the writer's instructions; and `brief`, the brief it answers, copied in whole. |
 | `sentence`, once for each | `text`; `meaning`, what the writer says it means, in English; for a sentence taken from a source, `source_ref`; and `picks`, which `texts check` writes: for each place where the sentence holds a written form that two built words share, the word that stands there (4.13). |
 | `facts` | The separate facts the writer says the passage states, in English. |
 | `question`, at most two | `statement`, the whole true statement in Mandarin; `gap`, the word or phrase of it that is left out; `wrong`, three other choices; `rests_on`, the numbers of the sentences it rests on; `meaning`; and `picks`, as a sentence has them. |
@@ -243,7 +243,7 @@ Section 4.25 lists them with their starting values. Those of the pipeline are in
 
 | Command | Does |
 |---|---|
-| `resolve terms` | Reads the files of 2.2 other than `terms.tsv`, the sources of 2.1, and the parsed syllabus, which says which words a built tier lists. Writes `curation/terms.tsv`, and for each technical term the concept code and the line of `senses.tsv` that 4.5 gives it. Prints a report: for each field its terms accepted, those accepted with their English unconfirmed, those that need their context, and those refused with the reason of 4.3; and the dictionary entries and conversion-group rows of the field that no list holds, as suggestions for the list. It is run before `build`, like file 01's resolvers, and a build never reads the dumps. |
+| `resolve terms` | Reads the files of 2.2, and of `terms.tsv` only the `technical` of the rows already there, which it keeps (4.2). Reads the sources of 2.1, and the parsed syllabus, which says which words a built tier lists. Writes `curation/terms.tsv`, and for each technical term the concept code and the line of `senses.tsv` that 4.5 gives it. Prints a report: for each field its terms accepted, those accepted with their English unconfirmed, those that need their context, and those refused with the reason of 4.3; and the dictionary entries and conversion-group rows of the field that no list holds, as suggestions for the list. It is run before `build`, like file 01's resolvers, and a build never reads the dumps. |
 | The stage `select` (file 01) | Reads `terms.tsv` and `names.tsv`, and adds each term and each name to the build as a word, as it adds the words of `words.tsv`. |
 | The stage `link` (file 01) | Builds a term's `made_of` edges from its `parts`, and each accepted text's sentences and statements as phrases with `lesson` 0, split by file 01's three conditions as every phrase is. |
 | The `domains` hook | Runs inside `build`, last of the hooks (file 01 section 3.1). Writes the tables of 2.4, with a `passage` row for every accepted passage, the `domain` nodes with their `sub_domain` and `in_domain` edges, and the `technical` and `gloss_en` of each technical term. |
@@ -439,7 +439,10 @@ concept's code as it accepts the term, with the accepted English as its label, a
 the term's line of file 01's `senses.tsv`. File 01's `resolve senses` passes over
 technical terms. The concept is marked `english` in `concept.picturable`, a value this
 file adds: it is shown by its word's English, needs no picture and never has the `picture`
-gap, and its word is not a grammar word.
+gap, and its word is not a grammar word. The concept has no parent: no `kind_of` link is
+made for it, and it has no place in file 01's hierarchy of meanings. That hierarchy lays
+out the meanings sheet, where a technical term does not stand (4.9). A term is joined to
+the everyday graph through its characters and its parts, and to its field by `in_domain`.
 
 **The shown English** is the one string the program ever shows for a term: the accepted
 English, followed by ` ?` where it is not confirmed, and by ` (rude)` for a rude
@@ -1602,8 +1605,9 @@ for connected speech.
 2. **The build.**
    - `domain_term.ord` follows the four rules of 4.7 on a made-up field: levels in order,
      a term after its parts, commoner first, then by ID.
-   - A term has `in_domain` to its field and to each field above it, and a term made of
-     terms has `made_of` edges in order. `prerequisites` of 聚变反应堆 holds 聚变 and 反应堆.
+   - A term's first meaning has `in_domain` to its field and to each field above it, and a
+     term made of terms has `made_of` edges in order. `prerequisites` of 聚变反应堆 holds 聚变
+     and 反应堆.
    - A technical term with no picture is ready, and its concept is marked `english`. A
      term that needs its context and has no introducing passage in the build is in no
      route. With one, it is in the route after the unmet words of that passage.
@@ -1696,8 +1700,8 @@ for connected speech.
       is wrong whatever its other syllables were.
     - Replay of the record rebuilds the same state.
 12. **Cards.**
-    - A touch on a word firm for `read` opens nothing. On one not firm it opens the card
-      and writes one `consulted` event. A second touch writes none.
+    - A touch on an everyday word firm for `read` opens nothing. On one not firm it opens
+      the card and writes one `consulted` event. A second touch writes none.
     - The consulted word's `read` and `read_aloud` are owed with the purpose `consulted`,
       and its syllables are not asked for in that passage.
     - A touch on a name plays its clip and writes nothing.
