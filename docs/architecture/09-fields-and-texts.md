@@ -303,9 +303,9 @@ Two commands are this module's own:
 - File 02: `learner_set_destination`, `learner_route`, `learner_cold_check` and
   `learner_confidence`, through the map, as file 08 calls them; `learner_confidence`,
   `learner_destinations`, `learner_record_attempt` and `learner_mark_introduced`, through
-  the lesson engine; and two commands that this file asks file 02 to add,
-  `learner_mark_consulted` (4.21) and `learner_flag_text` (4.12). File 02 also gains a
-  developer tool, `learner order` (4.11).
+  the lesson engine; and three commands that this file asks file 02 to add,
+  `learner_readings` (4.17), `learner_mark_consulted` (4.21) and `learner_flag_text`
+  (4.12). File 02 also gains a developer tool, `learner order` (4.11).
 - File 05: `audio_model`, for a sentence's clip, a name's and a card's.
 - File 06, through the lesson engine: what `see_say` calls.
 - File 07: the stage, the keys, the running of a question and the card of a word.
@@ -1186,8 +1186,11 @@ text has ensured is different (4.13).
 
 - **A reading left before its question is answered uses nothing.** The same passage and
   question may be given next time.
-- **"Shown" is read from the record.** The attempts of `passage_pick` name their passage
-  and question in the prompt, so no table is kept and replay needs none.
+- **What was shown is read from the record.** File 02's `learner_readings` returns the
+  questions used, in order, the passages this learner marked, and the words whose cards
+  were opened (its section 3.5). The attempts of `passage_pick` name their passage and
+  question in the prompt, and the events name theirs, so no table is kept and replay needs
+  none.
 
 ### 4.18 A reading, step by step
 
@@ -1288,7 +1291,9 @@ exercise the one case.
 
 - **The words asked** are the words of the sentence that track `read_aloud`, with three
   kinds left out: names, short forms, and any word whose card the learner opened in this
-  passage. Every syllable of an asked word is asked for, and no other syllable is.
+  passage. Every syllable of an asked word is asked for, and no other syllable is. A word
+  that stands more than once in the sentence is asked at its first place alone, so that
+  each word asked has one part and one chance.
 - **Which sentences.** Those with at least one asked word, ranked by how many of their
   asked words are not firm for `read_aloud`, then by how many asked words they have, then
   by their place in the passage. The first `reading_says` are read aloud, in the order of
@@ -1311,7 +1316,8 @@ exercise the one case.
 - **The guess chance of each word** is worked out by file 07's rule for a spoken answer,
   from that word's judged syllables. The attempt's own `guess_chance` is the first word's.
   The prompt records every asked word in a field `said`, as `{ word, ord, guess_chance }`,
-  and file 02 reads a part's chance there.
+  where `ord` is the `ord` of the word's item in the sentence (file 01). File 02 reads a
+  part's chance there, by its word.
 - **A right word is graded `good` and gives no observation of pace.** The time taken is
   the time to read a sentence, and says nothing of one word.
 - **Where it cannot be judged**, because no proof holds or the microphone is not in use,

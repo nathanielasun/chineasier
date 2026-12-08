@@ -176,6 +176,7 @@ The shape of what each takes and returns is in 3.5.
 | `learner_spelled()` | The words whose spelling has been shown, for file 08's sounds sheet. |
 | `learner_mark_consulted(passage, phrase, ord)` | Appends a `consulted` event for the word at that place of that phrase, unless the record already holds one for that word in that passage. Returns nothing. |
 | `learner_flag_text(passage, phrase)` | Records that a sentence of a passage seemed wrong, as a `flagged` event with the role `text`. Changes nothing else. File 09 does not give that passage to the learner again. |
+| `learner_readings()` | What the record holds about readings: the passage questions used, the passages marked, and the words whose cards were opened. File 09 chooses a passage from it (its section 4.17). |
 | `learner_mark_looked(nodes)` | Appends a `looked` event for each of these nodes that is unmet and has none, when file 08's map reports a look. A node that is met, or was looked at before, gets no event. What a look changes is in 4.11. |
 | `learner_calibration(id?)` / `learner_record_calibration(row)` | With no ID, the voice calibration in force, or, while none is, the newest provisional row. With an ID, that row, so that an old attempt can be scored on the scale it was made under. The second appends one. Rows are never changed (file 06). |
 | `learner_attempt(attempt_id)` | One attempt as stored: its record, its parts, and its newest rescore where it has one. |
@@ -285,7 +286,7 @@ order:
 | Field | Shape | Meaning |
 |---|---|---|
 | `node`, `skill` | a node ID and a skill | What the offer is about. Where it is asked through a whole, the context names the whole. |
-| `purpose` | `due`, `unasked`, `unproved`, `passage`, `consulted`, `mixup`, `speed`, `ahead` or `edge` | 4.12. A skill that is due and also waiting for proof is offered as `due`. |
+| `purpose` | `due`, `unasked`, `unproved`, `passage`, `consulted`, `mixup`, `speed`, `ahead` or `edge` | 4.12, which also says which purpose an offer carries where several apply. |
 | `owed` | boolean | True for `due`, for `unasked`, for `passage`, for `consulted`, and for `unproved` once its gap has passed. False for every other offer. |
 | `partner` | node ID or null | The other node of a mix-up's pair. |
 | `contexts` | list of contexts | In the order to try (4.12). |
@@ -323,7 +324,7 @@ while nothing ready that contains it, or is said with it, can carry the question
 
 | Command | Takes | Notes |
 |---|---|---|
-| `learner_mark_introduced(loop, nodes)` | `nodes`: a list of `{ node, traced }` | `traced` is true or false for a character or part, and null for any other node. |
+| `learner_mark_introduced(loop, nodes)` | `loop`: a loop's ID, or a passage's ID for a term met in a reading (file 09 section 4.22). `nodes`: a list of `{ node, traced }` | `traced` is true or false for a character or part, and null for any other node. |
 | `learner_end_loop(loop, completed, left_out)` | `completed`: boolean. `left_out`: a list of item IDs | `completed` is false for a loop closed as unfinished. A second call for a loop that has ended records nothing. |
 | `learner_mark_recap(loop, items)` | `items`: a list of item IDs | Returns `recap`, the ID of the `recap` event. File 07 calls it the recap's mark. |
 | `learner_finish_recap(loop, recap, skipped, allow_new)` | `skipped`: a list of item IDs. `allow_new`: boolean, worked out by file 07 (its section 4.11) | Returns `{ skipped, allow_new }` as first recorded for that `recap`, whatever a later call passes. |
@@ -335,6 +336,8 @@ while nothing ready that contains it, or is said with it, can carry the question
 | `learner_record_rescore(attempt_id, result, parts)` | `result`: `{ scorer, scorer_version, score, correct, detail }`. `parts`: as for an attempt | File 02 stamps the rest of file 00's rescore row. |
 | `learner_record_calibration(row)` | a row of file 06 section 2.2 | |
 | `learner_flag(node, asset)` | `asset`: an asset ID, or null for a character's strokes | |
+| `learner_flag_text(passage, phrase)` | a passage ID, and the phrase ID of one of its sentences or statements | |
+| `learner_mark_consulted(passage, phrase, ord)` | a passage ID, the phrase ID of one of its sentences, and the `ord` of one of that phrase's items (file 01) | The event names the word of that item. |
 | `learner_preference_set(key, value)` | both text | A key or a value that no file lists is refused. |
 
 **What the queries return.**
@@ -350,6 +353,7 @@ while nothing ready that contains it, or is said with it, can carry the question
 | `learner_frontier(max_cost)` | A list of `{ item, cost }`. |
 | `learner_exercises_seen()` | A list of exercise type names. |
 | `learner_destinations()` | A list of node IDs. |
+| `learner_readings()` | `{ used, marked, consulted }`. `used` is a list of `{ passage, question }`, one for each passage question with an attempt of the type `passage_pick`, in the order of those attempts. `marked` is a list of passage IDs: those a `flagged` event of the role `text` names. `consulted` is a list of `{ passage, word }`, one for each `consulted` event. |
 | `learner_spelled()` | A list of word IDs: every word with a `spelled` event. |
 | `learner_attempt(attempt_id)` | `{ attempt, parts, rescore }`: the rows as stored, with `rescore` null where there is none. |
 | `learner_unscored(capture_kind)` | A list of attempts as stored. `capture_kind` is `strokes` or `audio`. |
@@ -1432,7 +1436,15 @@ happened in a reading, each until its next first try.
   in three.
 
 Both are read from the record: the first from the attempt's prompt and the state as it
-stood, the second from the event.
+stood, the second from the event. Among themselves, the skills of the first kind stand in
+the order of the attempts that left them, and then in the order of the prompt's list.
+Those of the second stand in the order of their events, `read` before `read_aloud`.
+
+A skill owed for more than one reason is offered once, under the first of these purposes
+that applies: `passage`, `due`, `unproved`, `consulted`, `unasked`. A skill owed with the
+purpose `passage` counts toward `due_suggest` (above) as a due skill does. One owed with
+the purpose `consulted` counts toward neither number, like the unasked skills whose place
+it shares.
 
 Each thing the stream returns carries its purpose: `due`, `unasked`, `unproved`, `passage`
 or `consulted` from section 1, `mixup` from section 2 with the partner it was taken for,
@@ -1474,7 +1486,8 @@ that was off.
   character before its stroke order has been introduced, a cold check apart (file 00
   section 5.7). The word is a candidate instead (4.10), and a loop teaches its writing.
 - A skill is unasked only once the loop that taught its node has ended. Inside that loop,
-  asking it is the loop's business.
+  asking it is the loop's business. A term taught in a reading (file 09 section 4.22) has
+  no loop: its skills are unasked from its `introduced` event.
 - `spell` is never unasked. Its first questions come from file 04's spelling lessons.
 - A grammar word's unasked or due skills use ready phrases that meet the conditions of
   4.10. For assembly the target character must be buildable. A context with an absent
@@ -1597,9 +1610,11 @@ learner knows (file 07), so there is nothing to set beside the answer. A `free` 
 a taught node is read like any other answer about it.
 
 **Flags.** Separately from any answer, the learner can mark a picture, a clip, an earlier
-form or a character's strokes as seeming wrong (file 07). `learner_flag` records a
-`flagged` event and changes nothing about their progress. `learner flags` exports these so
-the pipeline can put those items back in front of a reviewer (file 01).
+form or a character's strokes as seeming wrong (file 07), and in a reading a sentence of
+the text (file 09 section 4.12). `learner_flag` records a `flagged` event for the first
+four and `learner_flag_text` one for a sentence, and neither changes anything about their
+progress. `learner flags` exports these so the pipeline can put those items back in front
+of a reviewer (file 01).
 
 ### 4.14 Destinations
 
@@ -2118,7 +2133,7 @@ Exact function names in these crates are confirmed when the project is scaffolde
       writing is returned only when a ready phrase can carry it, and that phrase comes
       with it. The `write` of a word whose character has no stroke order on record is
       not returned: the word is a candidate for a loop instead.
-    - Every item `learner_review_next` returns names one of the seven purposes. A mix-up
+    - Every item `learner_review_next` returns names one of the nine purposes. A mix-up
       comes with its partner.
     - A skill answered right once at one chance in four is returned as `unproved` once
       `prove_gap` first tries have passed, with its memory still above

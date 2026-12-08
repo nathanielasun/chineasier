@@ -139,7 +139,7 @@ example the learner hears 女 and chooses its picture.
 | `against` | For a question asked straight after two things were set side by side, the node the answer was set beside. That is a question after a `pair` step, in a follow-up or in the drill of a mix-up in review, and also the `build` or `spell` that follows file 04's showing of one piece beside another, or of two sounds heard and spelled together (4.6, 4.13). In a `build` asked again after a wrong piece, that is the piece given. File 02 reads it, with `for` or else the attempt's own node, to know which pair has been drilled. Otherwise null. |
 | `recap` | For a recap question, `{ recap, item }`: the ID that `learner_mark_recap` returned, and the loop item the question counts for. The item ID can differ from the node being tested. Null otherwise. |
 | `passage` | For a question on a passage, `{ passage, question, rests_on, words }`: the passage, the question's `ord`, the sentences it rests on and the words a right answer credits, as file 09 section 4.19 defines them. Null otherwise. |
-| `said` | For a sentence read aloud, the words asked for, each as `{ word, ord, guess_chance }` (file 09 section 4.20). Null otherwise. |
+| `said` | For a sentence read aloud, the words asked for, each as `{ word, ord, guess_chance }`, `ord` being the `ord` of the word's item in the sentence (file 09 section 4.20). Null otherwise. |
 | `closing` | True for a loop's closing question (4.9), false for every other. The lesson engine reads it back when it works out where a loop stands, so that a closing question already answered is never asked twice. |
 
 **`response`**, for an answer given by choosing:
@@ -417,7 +417,7 @@ never drawn: file 01's rule is about what is shown.
   `speech_set_sounds`.
 - For technical terms and readings (file 09): the `graph` crate's `fields`, `field_terms`,
   `term`, `passages`, `passage` and `introducing`, and file 02's `learner_destinations`,
-  `learner_mark_consulted` and `learner_flag_text`.
+  `learner_readings`, `learner_mark_consulted` and `learner_flag_text`.
 
 ### 3.4 Order of work for one question
 
