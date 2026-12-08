@@ -147,7 +147,7 @@ Not used, and why:
 | `pipeline/texts/writer.md`, `pipeline/texts/reviewer.md` | The instructions to the two roles, in full in 4.15. Each opens with a line `version:` and a whole number, which is raised with every change to the text. |
 | `curation/texts/`, with a file for each text named by its code | One text as it was proposed, and everything that has happened to it since (below). |
 | `curation/texts/reviewers.tsv` | `reviewer`, `instructions`, `proved_at`, `sound`, `damaged`, `passed_sound`, `refused_damaged`: one row for each time a reviewer was proved (4.14). `reviewer` names the model and its version. `sound` and `damaged` are how many sentences of each kind it was given, and the last two are the shares it judged rightly. |
-| `registry/passages.tsv` | `code`, `status`: the passages' codes, `t` and six digits. A code is given when a text is first checked, and is never reused, as with every registry of file 01. `status` is `proposed`, `accepted`, `refused` or `withdrawn`. |
+| `registry/passages.tsv` | `code`, `status`: the passages' codes, `t` and six digits. A code is given when `texts take` files a text (3.1), and is never reused, as with every registry of file 01. `status` is `proposed`, `accepted`, `refused` or `withdrawn`. |
 
 A sentence of a passage is a phrase, and takes its code from file 01's
 `registry/phrases.tsv` with the source `bank`.
@@ -161,9 +161,17 @@ that a change shows as a small diff. It holds:
 | `sentence`, once for each | `text`; `meaning`, what the writer says it means, in English; and, for a sentence taken from a source, `source_ref`. |
 | `facts` | The separate facts the writer says the passage states, in English. |
 | `question`, at most two | `statement`, the whole true statement in Mandarin; `gap`, the word or phrase of it that is left out; `wrong`, three other choices; `rests_on`, the numbers of the sentences it rests on; and `meaning`. |
-| `record`, one for each thing done to the text | `step`, which is `rule`, `read`, `compare`, `answer`, `voice` or `use`; `by`, the checker and its version, or the model and its version; `instructions`, for a model; `at`; `outcome`, which is `pass` or `refuse`; and `findings`. |
+| `record`, one for each thing done to the text | `step`, which is `write`, `rule`, `read`, `compare`, `answer`, `voice` or `use`; `by`, the checker and its version, or the model and its version; `instructions`, for a model; `at`; `outcome`, which is `pass` or `refuse`; `findings`; and, for an `answer`, `question`, the number of the question it is about. A `write` record is added each time the writer returns the text, and its outcome is `pass`. |
 
 The English in such a file is for the checks. No build carries it, and no learner sees it.
+
+**A sheet and its answer** are JSON files too. They are working files under `data/texts/`,
+and are not kept in git.
+
+| File | Fields |
+|---|---|
+| A sheet, in `data/texts/sheets/` | `sheet`, its ID; `role`, which is `writer` or `reviewer`; `task`, which is `write`, `rewrite`, `read`, `compare` or `answer`; `instructions`, the version of the role's instructions it was made under; and `input`, what the task gives: a brief, and for a `rewrite` the earlier text with its findings; or what 4.14 says each of the reviewer's tasks is given. |
+| An answer, wherever the model's runner leaves it | `sheet`, the ID of the sheet it answers; `by`, the model and its version; and `answer`. For `write` and `rewrite` that is `{ sentences, facts, questions }`, with each sentence and question as the text's file has it, or `{ refused }` with the writer's reason. For a reviewer's task it is the list 4.14 gives for the task. |
 
 ### 2.4 Tables in `content.db`
 
@@ -176,7 +184,7 @@ The `domains` hook of file 01's `build` writes them (3.1).
 | `term_line` | `word_id`, `ord`, `phrase_id` | The sentences in Mandarin that say what a term is (4.5), in order. |
 | `passage` | `passage_id`, `step`, `domain_id`, `teaches`, `origin` | One row for each accepted passage. A passage is **in the build** when its sentences and its questions' statements are all ready, which file 01 works out after the hooks have run (its section 4.7). `passages()` and `passage(id)` return no other. `passage_id` is `passage:` and the code. `step` is null for a passage of a field, and `domain_id` null for any other. `teaches` is the term a passage introduces, or null. |
 | `passage_item` | `passage_id`, `ord`, `phrase_id` | The passage's sentences, in order from 0. |
-| `passage_question` | `passage_id`, `ord`, `phrase_id`, `gap_from`, `gap_to`, `rests_on` | A question: the statement, which is a phrase like any sentence of the bank; the first and last of its items that are left out, by their `ord`; and the `ord`s of the passage's sentences it rests on, as a JSON list. `ord` is 0 or 1. |
+| `passage_question` | `passage_id`, `ord`, `phrase_id`, `gap_from`, `gap_to`, `rests_on` | A question: the statement, which is a phrase like any sentence of the bank; the first and last of its items that are left out, by their `ord`; and the `ord`s of the passage's sentences it rests on, as a JSON list. `ord` is the question's number in its text's file, 0 or 1, and only a question that passed has a row. |
 | `passage_choice` | `passage_id`, `question`, `ord`, `text` | The three wrong choices of a question. The right one is the text of the statement's gap. |
 
 - **Edges.** File 00's `sub_domain` joins a field to the field it is a sub-field of. Its
@@ -241,10 +249,10 @@ Section 4.25 lists them with their starting values. Those of the pipeline are in
 | The `domains` hook | Runs inside `build`, last of the hooks (file 01 section 3.1). Writes the tables of 2.4, with a `passage` row for every accepted passage, the `domain` nodes with their `sub_domain` and `in_domain` edges, and the `technical` and `gloss_en` of each technical term. |
 | `layout place` (file 08) | Places the fields sheet as well (4.9), into the registries of 2.5. For that it also reads `fields.tsv` and `terms.tsv`, and works out the field's order itself (4.7), since no table holds it yet. |
 | `texts plan` | Reads the build and the bank, works out what the bank lacks (4.11), and writes one brief for each text wanted into `data/texts/briefs/` (4.12). It writes no text. |
-| `texts check` | Gives a code to each new file of `curation/texts/`, runs the checks by rule on every text that has no `rule` record under the current checker (4.13), and adds the record. |
+| `texts check` | Runs the checks by rule on every text that has no `rule` record under the current checker since its last `write` record (4.13), and adds the record. It also withdraws each text that file 01's `curation/flags.tsv` holds an open line of the kind `text` for (4.12). |
 | `texts sheet ROLE` | Writes, into `data/texts/sheets/`, the task sheets that a model outside the program is to answer: for the reviewer, every task of 4.14 still open; for the writer, each brief still unanswered, and each text sent back with its findings. A sheet holds only what its role may see. |
-| `texts take FILE` | Reads a reviewer's answers to a sheet, refuses them if the reviewer is not proved (4.14) or wrote the text, and adds the records. A text whose records are then all `pass` becomes `accepted` in the registry, and its sentences and statements get their codes in file 01's `registry/phrases.tsv`. |
-| `texts prove REVIEWER` | Makes a proving sheet for a reviewer, or, given its answers, scores them and adds a row to `reviewers.tsv` (4.14). |
+| `texts take FILE` | Files an answer to a sheet (2.3). A writer's answer to a `write` sheet becomes a new file of `curation/texts/`, under a new code, with the status `proposed`. Its answer to a `rewrite` sheet replaces the sentences, facts and questions of the text's file and keeps its records. Either adds a `write` record. A person's text is taken through the same door, as an answer written by hand. A reviewer's answer is refused if the reviewer is not proved (4.14) or wrote the text, and otherwise adds its records. A text that then meets the rule of 4.12 becomes `accepted` in the registry, and its sentences and the statements of its passed questions get their codes in file 01's `registry/phrases.tsv`. |
+| `texts prove REVIEWER` | Makes the proving sheets for a reviewer, or, given its answers to them, scores them and adds a row to `reviewers.tsv` (4.14). |
 | `texts report` | For each step and each field: the passages accepted and those still wanted; each word's count of passages against `encounters_min`; the measured share of target words; how often each check refused, by writer and by reviewer; and the texts withdrawn in use. |
 | `clips make` and `clips check` (file 05) | Voice the sentences of the bank (4.16). |
 
@@ -784,13 +792,19 @@ whether the learner has met its words (4.17).
    the findings.
 4. **Review.** A proved reviewer, following `reviewer.md`, reads the Chinese and answers a
    fixed list (4.14). Its reading of each sentence is then compared with the writer's.
-5. **Revise or drop.** A text refused at step 3 or 4 may be written again twice. The
-   writer is given the findings and never a corrected text: a reviewer does not repair.
-   After a third refusal the text is `refused` for good, and the next plan writes a
-   different brief for what is still lacking.
+5. **Revise or drop.** A text refused at step 3 or 4 may be written again `rewrites_max`
+   times, which its `write` records count. The writer is given the findings and never a
+   corrected text: a reviewer does not repair. After one refusal more the text is
+   `refused` for good, and the next plan writes a different brief for what is still
+   lacking.
 6. **Voice.** The sentences of an accepted text are made into clips and checked (4.16).
 7. **In use.** A learner can mark a text as seeming wrong (below). It is withdrawn until
    it has been reviewed again.
+
+**When a text is accepted.** Its latest `rule`, `read` and `compare` records are all
+`pass`, and, where it is a `passage`, at least one of its questions has an `answer` record
+that is `pass`. A question whose `answer` record is `refuse` stays in the file with that
+record, and is not built: a passage may go into a build with one question.
 
 **The brief** is a JSON file. It holds:
 
@@ -806,20 +820,22 @@ whether the learner has met its words (4.17).
 | `term`, `english`, `short`, `sources` | For a text about a term: the term, its accepted English, its short form, and up to `brief_sources` stretches of text, written by people, in which the term occurs. They are taken from the field's pages. The text may say of the term only what they say. |
 
 **A person's text first.** Where a sentence of a field's pages says what a term is and
-passes the checks by rule as it stands, it is taken as that term's describing sentence,
-with its source, licence and attribution in its file. A passage that a person adds to
-`curation/texts/` is taken the same way. Every text passes the same checks, whoever wrote
-it: a person who adds one need not be a Mandarin speaker. For passages the sources on the
-machine offer nothing (4.10), so nearly all are a model's.
+passes the checks by rule as it stands, `texts plan` writes it out as an answer, and
+`texts take` files it as that term's describing sentence, with its source, licence and
+attribution in its file. A passage that a person writes is taken the same way. Every text
+passes the same checks, whoever wrote it: a person who adds one need not be a Mandarin
+speaker. For passages the sources on the machine offer nothing (4.10), so nearly all are a
+model's.
 
 **A text marked in use.** In a reading the learner can mark the sentence in hand as
 seeming wrong, with the key that marks a picture or a clip in a lesson (file 07).
 
 - `learner_flag_text(passage, phrase)` records a `flagged` event with the role `text`.
 - That learner is not given the passage again.
-- File 02's tool `learner flags` exports it, and file 01's `flags` command then sets the
-  passage to `withdrawn` and adds a `use` record to its file. The next build leaves it
-  out.
+- File 02's tool `learner flags` exports it, and file 01's `flags` command writes it into
+  `curation/flags.tsv` as a line of the kind `text`, with the passage as its `node` and
+  the sentence's phrase as its `asset`. `texts check` then sets the passage to `withdrawn`
+  and adds a `use` record to its file. The next build leaves it out.
 - `texts sheet reviewer` puts a withdrawn text before a proved reviewer other than the one
   whose verdict accepted it. A pass makes it `accepted` again, and a refusal leaves it out
   for good.
@@ -912,10 +928,10 @@ reviewer chooses, or says the text does not settle it.
   (Tuinman 1973 to 1974; Katz and others 1990; both read in summary only). The second is
   this design's own rule, and published work on whether such items measure more than one
   sentence is divided (Shanahan, Kamil and Tobin 1982).
-- A passage keeps the questions that pass. A passage with none is refused.
+- A passage keeps the questions that pass (4.12). A passage with none is refused.
 
-**Proving a reviewer.** `texts prove REVIEWER` writes a sheet of `prove_n` `read` tasks of
-one sentence each, and nothing on it says which is which.
+**Proving a reviewer.** `texts prove REVIEWER` writes `prove_n` sheets, each a `read` task
+of one sentence, and nothing on a sheet says which kind its sentence is.
 
 - **Half are sound**: sentences from Tatoeba that split in full into built words, have
   eight characters or more, and were written by contributors Tatoeba lists as native
