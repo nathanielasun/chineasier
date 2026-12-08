@@ -310,8 +310,9 @@ with `not_ready`, `no_host` or `shared_meaning` where nothing can be asked (4.11
 its `host` gap, gives this one. `no_host` is for a ready node that is never asked on its
 own while nothing ready that contains it, or is said with it, can carry the question.
 `shared_meaning` is for the `write` of an untaught word whose first meaning another built
-word shares. With `skill` null it takes the first of `listen`, `read` and `write` that the
-node tracks.
+word shares, and of the character of such a word that is written with one character, whose
+writing is the character's. With `skill` null it takes the first of `listen`, `read` and
+`write` that the node tracks.
 
 **`learner_record_attempt(attempt, parts)`** takes file 00's attempt record without
 `session_id` and `content_version`, which it stamps. It returns:
@@ -1353,9 +1354,10 @@ outside a phrase (file 00 section 4). It is taught, and without the microphone i
 check comes inside a phrase. A word whose first meaning another built word shares is on no
 writing ladder, and its writing side is never marked `check`: a cold check in writing
 shows the picture alone, which would ask for either word (file 07 section 4.5).
-`learner_cold_check` gives no question for its writing either while it is untaught, and
-says `shared_meaning`, so the map goes on to another of its skills (file 08 section 4.11).
-Its checks by ear and by sight are as any word's.
+`learner_cold_check` gives no question for its writing either while it is untaught, nor
+for that of its character where it is written with one, and says `shared_meaning`, so the
+map goes on to another of its skills (file 08 section 4.11). Its checks by ear and by
+sight are as any word's.
 
 **During study.** For each family and scope the model keeps a running estimate of how
 likely an unmet word above the edge is to be known already.
