@@ -1730,6 +1730,15 @@ for them. Nothing is deleted.
 | Delete | After explicit confirmation, the folder is removed. |
 | Guest | A profile of kind `guest` is created and removed when the guest session ends. Any left behind by a crash are removed at the next start. |
 
+**A copy becomes a profile only when it is whole.** Duplicate and Import write into a
+folder that is not yet a profile: one named by the new ID with `.partial` after it. The
+database goes in first, then the captures, then `profile.json`, and the folder is renamed
+to the ID only when all of it is there and, for an import, migrated. Only a folder named
+by an ID is listed or opened. Where the copying fails, as when the disk fills, the
+unfinished folder is removed and the learner is told. One left behind by a crash is
+removed at the next start, as a guest's folder is. The original is untouched in every
+case.
+
 **Captures come first.** A capture is written to disk before its attempt is scored or
 stored. If it cannot be written, for any reason, nothing is recorded: no attempt and no
 evidence. The learner is told that recording has stopped, and exercises that need a capture
@@ -1919,6 +1928,7 @@ Exact function names in these crates are confirmed when the project is scaffolde
 | What is left to teach cannot be taught in this build, or with what is switched on | No loop is offered, with the reason `waiting` (4.10). |
 | A cold check is asked again with nothing confirmed in between | Its right answers count as one (4.4). |
 | An import file fails a check | It is refused whole, with the reason. Nothing is unpacked. |
+| A duplicate or an import is cut short, by a full disk or a crash | Its unfinished folder is removed, at once or at the next start (4.17). No profile is listed for it, and the original is as it was. |
 | A skill is right every time it is asked and still not proved | It is waiting for proof (4.4). Review asks it again after `prove_gap`, and it is not counted as unsettled while its memory holds. |
 
 ## 7. Untested assumptions
@@ -1948,7 +1958,9 @@ Exact function names in these crates are confirmed when the project is scaffolde
    export has its capture. An import file that names a path outside its folder, or holds a
    database newer than the program, is refused and nothing is unpacked. A capture with no
    row is left where it is and read by nothing. A guest folder left behind is removed at
-   start. A failed migration leaves the original intact.
+   start. A duplicate stopped after its database is copied and before its captures are is
+   in no list of profiles, and its folder is gone after the next start. A failed migration
+   leaves the original intact.
 2. **Lasting record.** No lasting row is ever updated or deleted; a second write to the same
    attempt is rejected. `seq` has no gaps or repeats. A capture exists on disk before its
    row does, and when the capture cannot be written no row appears.
