@@ -1380,9 +1380,9 @@ phrase, ord)` appends a `consulted` event that names the word, once for each wor
 passage.
 
 - **Nothing in memory changes.** A card opened is not an answer.
-- **The word is owed.** Its `read` and its `read_aloud` stand in the first section of the
-  review stream, with the purpose `consulted`, until each has its next first try. They
-  share the place in three that unasked skills have there.
+- **The word is owed.** Its `read` and its `read_aloud` are owed in review, with the
+  purpose `consulted`, until each has its next first try. Where they stand in the stream
+  is file 02's to say (its section 4.12).
 - **The word is not asked in this passage.** It earns nothing from the passage's question,
   and its syllables are not asked for when its sentence is read aloud, in this reading or
   in a later one of the same passage. An answer given just after the picture was seen and
