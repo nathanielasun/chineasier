@@ -707,9 +707,9 @@ Code starts only after the full set is accepted.
 - **Learner model:** replaying a recorded attempt log reproduces the same confidences and
   frontier.
 - **Writing pad:** saved traces of correct and deliberately wrong characters score as expected.
-- **Audio:** every clip in a build passed both automatic checks, or carries a Mandarin
-  speaker's decision, or is a short clip marked as passed on tone alone; and each was
-  heard through by the learner. Flagged clips return to review.
+- **Audio:** check each clip against file 05's approval rules. Lesson clips require a
+  hearing. Bank clips can pass the screens and both automatic checks without one (file
+  09 section 4.16). Flagged clips return to review.
 - **Pronunciation:** test the unfiltered hold-out and paired reference recordings
   against their positive and negative limits, once for each of the two proofs. Verify that
   unsupported utterances stay in practice, isolated assessment can run on its own,
