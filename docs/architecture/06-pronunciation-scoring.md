@@ -177,10 +177,20 @@ takes them as one piece of evidence.
 - A syllable with no node gives none. A tone that changes only where two words of a
   phrase meet has no sound node (file 01).
 - A question about a sound itself has no parts.
-- **A phrase is never the subject of a spoken question.** It is spoken either as practice,
-  recorded under its pattern and never interpreted, or to ask about one word inside it.
-  Then the question's node is that word, only that word's syllables are asked for, and the
-  parts are those syllables' sounds, which is the case file 02 already has a rule for.
+- **A phrase is the subject of a spoken question in one case only**, the sentence read
+  aloud that follows this list. Anywhere else it is spoken either as practice, recorded
+  under its pattern and never interpreted, or to ask about one word inside it. Then the
+  question's node is that word, only that word's syllables are asked for, and the parts
+  are those syllables' sounds, which is the case file 02 already has a rule for.
+
+**A sentence read aloud** in a reading (file 09 section 4.20) asks for several words at
+once. Its `expected` has the kind `sentence` and lists those words in `words` (3.2). Each
+word is judged by the rule of 4.8, taken over its own syllables. The answer's verdict,
+score and correctness are those of the first word, which is the attempt's node. Its parts
+are the syllables' as above, and after them one for each other word that came out `right`
+or `wrong`, in the order of `words`: `node_id` is the word, `skill` is `read_aloud`, with
+that word's score and correctness, and `whole` 1. Where the first word cannot be told, the
+answer is a can't-tell answer like any other and has no parts.
 
 ### 2.4 In the learner's profile, and in the installation
 
@@ -322,11 +332,12 @@ core's clock; `stopped`, with `reason` (`quiet`, `key`, `max_length`, `idle`, `f
 | Field | Shape | Meaning |
 |---|---|---|
 | `node`, `skill` | a node ID and a skill | The attempt's. |
-| `kind` | `isolated`, `word`, `frame` or `phrase_word` | The kind of utterance. |
+| `kind` | `isolated`, `word`, `frame`, `phrase_word` or `sentence` | The kind of utterance. |
 | `syllables` | list of text, as `ni2` | The syllables of the utterance as said, in order. |
 | `sounds` | list of sound IDs | The sound node of each syllable, null where none is built. |
 | `alts` | list of lists of syllables | The other accepted sayings. |
 | `asked` | list of integers | The syllables asked for, by their place in `syllables`, counted from 0. |
+| `words` | list of `{ word, from, to }`, or absent | For a `sentence` only: the words asked, in the order of their items in the phrase. `word` is the word's node ID, and `from` and `to` are the places in `syllables` of its first and last syllable. `asked` then holds every syllable of every one of them. |
 | `reference` | `{ asset, voice, pace }` | The clip the answer is compared with, as the prompt's `reference` has it (file 07 section 2.1). |
 | `carrier` | sound ID, or null | For a frame, the carrier's sound. |
 
@@ -971,6 +982,7 @@ Only the syllables asked for count.
 
 - The answer's score is the lowest among its asked syllables that were judged, so a word
   is as good as its weakest syllable.
+- For a sentence read aloud, the table and the score are taken word by word (2.3).
 - A can't-tell answer is stored with no score and no parts. File 02 treats it as it treats
   any attempt no scorer could judge: no grade, no fluency, nothing learned. Its recording
   is kept, and a better scorer may judge it later through a rescore.
@@ -1196,12 +1208,13 @@ the answer is known.
   - A proof that no longer holds is ignored, and its scorer counts as unproven.
 - **Two proofs, by what is said.** A single syllable said alone needs the proof
   `isolated`. Every other spoken answer needs the proof `connected`: a word of several
-  syllables, a frame, a word read inside a phrase. All of these take a step that a lone
-  syllable does not: the learner's syllables are first found by lining the recording up
-  with a clip (4.4), and only then judged. The number of syllables in the utterance
-  decides, not the number judged, so a frame of which one syllable is asked for needs
-  `connected`. Where the accepted sayings of an answer differ in length, the longest
-  decides. The same rule is applied to a saved attempt, from its saved `expected`.
+  syllables, a frame, a word read inside a phrase, a sentence read aloud. All of these
+  take a step that a lone syllable does not: the learner's syllables are first found by
+  lining the recording up with a clip (4.4), and only then judged. The number of syllables
+  in the utterance decides, not the number judged, so a frame of which one syllable is
+  asked for needs `connected`. Where the accepted sayings of an answer differ in length,
+  the longest decides. The same rule is applied to a saved attempt, from its saved
+  `expected`.
 - **What each is measured on.** `isolated` uses the single syllables of the unfiltered
   hold-out, by the first two tests of the table below. `connected` uses pairs, by the
   same two tests: one utterance of several syllables recorded by two different voices,
