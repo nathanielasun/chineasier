@@ -1343,11 +1343,12 @@ with the bands. Hands-on test 3 then tries them on the learner's own voice.
 
 ### 4.16 The shared example
 
-- **The scale.** Over their first loops the learner's spoken answers add to the pool,
-  each syllable under the tone it was meant to have. What they repeat as practice in an
-  introduction does not. The first loop is all third tones, so no row can be written in
-  it. Later loops bring a second tone and a first. Once the pool holds four seconds of
-  voiced speech from twelve syllables, with two syllables or more in each of three
+- **The scale.** Over their first loops the learner's spoken answers add to the pool, each
+  syllable under the tone it was meant to have. What they repeat as practice in an
+  introduction does not. The first loop is all third tones, so no row that sets the scale
+  can be written in it: each spoken answer adds a `provisional` row, which only carries
+  the pool. Later loops bring a second tone and a first. Once the pool holds four seconds
+  of voiced speech from twelve syllables, with two syllables or more in each of three
   tones, the three are weighed alike and their median is 131 Hz. A `running` row is
   written: the scale runs from 93 Hz to 185 Hz, six semitones each side. Before that,
   their second and fourth tones were judged on shape, and their first tones came back
