@@ -2273,7 +2273,7 @@ word is not in the tier keeps its symbol.
 | The closing screen | 4.17 | Mandarin only |
 | Settings, with the voice check, the profiles and the credits | 4.21 | English, and names as the licences require |
 | Messages | No content installed (file 01). A damaged profile, or recordings that cannot be saved (file 02). The trackpad cannot be read, so the mouse is in use (file 03). The input-method notice (file 04). No sound can be played (file 05). Microphone permission (file 06). | English |
-| The map, and one item's detail view | File 08 | Mandarin only; a spelling where file 08 allows one; a technical term's English (file 09) |
+| The map, and one item's detail view | File 08 | Mandarin only; a spelling where file 08 allows one; on the fields sheet a field's English name, a technical term's English, and what the learner types to find a term (file 09) |
 
 A profile picker is shown at the start only when more than one profile exists (file 02).
 

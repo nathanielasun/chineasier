@@ -483,8 +483,9 @@ return what the crate's call of that name does, under the rule below.
 The map's web view reaches it through file 08's `map_item`, which holds back what may not
 be shown yet.
 
-Rule: the Rust core never sends `concept.label_en` to the UI, and sends `word.gloss_en` only
-when the word is marked `technical`. `domain.name` is interface text and is sent. The
+Rule: the Rust core never sends `concept.label_en` to the UI, and sends a word's English
+only when the word is marked `technical`, and then only as the shown English that file 09
+section 4.5 makes of `word.gloss_en`. `domain.name` is interface text and is sent. The
 no-English rule is enforced at this boundary, not left to each screen.
 
 The same boundary keeps spellings back. The rule is about what is shown. A node's ID,
