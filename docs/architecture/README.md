@@ -513,8 +513,8 @@ Designed in full in [09-fields-and-texts.md](09-fields-and-texts.md). In outline
   tier 1.
 - **Who writes them.** Models outside the program, under written instructions: one writes
   and another reviews. Checks by rule come first, and a reviewer must first prove itself
-  on sentences damaged on purpose. The program runs no model. It checks one thing: that
-  the learner has met a passage's words.
+  on sentences damaged on purpose. At reading time the program selects a passage from
+  the accepted bank using file 09's rules.
 - **Voices.** Each passage is voiced beforehand in one generated voice, at both paces, and
   its clips are approved on the two automatic checks without being heard through first. In
   a reading the learner can make a sentence slower or faster: the clip is stretched in
