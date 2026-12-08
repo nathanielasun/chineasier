@@ -840,6 +840,10 @@ full length at every step of a field, `passage_chars`, so `L` is 75.
 - Each term that needs its context also gets one introducing passage and one or two
   describing sentences. An introducing passage may use the first `field_base` words of the
   usual order, the term, and the terms before it in the field's order.
+- **The grammar of a field's text** stops where its everyday words stop. A field's step
+  counts terms and says nothing of grammar. So the brief of every text of a field, whether
+  a passage of a step, an introducing passage or a describing sentence, gives the patterns
+  that stand in the usual order before its `field_base`th word.
 
 ### 4.12 The making of a text
 
@@ -904,7 +908,7 @@ number has to pass again.
 | `allowed` | Every word the text may use, each with the meaning it was taught with, in English: file 01's `concept.label_en` for the concept of its first meaning, which for a technical term is its accepted English (4.5). A technical term's entry also gives its short form, where it has one, and a rude expression's is marked `rude` (4.8). |
 | `carry` | The words the text must use. |
 | `names` | The names it may use (4.23). |
-| `patterns` | The patterns that stand in the usual order before the step, each with its statement and one example line from the syllabus. |
+| `patterns` | The patterns that stand in the usual order before the last of its words that the text may use: before the word that the step counts to, and for any text of a field before the `field_base`th word (4.11). Each comes with its statement and one example line from the syllabus. |
 | `length`, `sentences`, `facts_min` | The least and most characters and sentences, and the least facts. A `describe` brief asks for one sentence and for no facts, and sets no length. |
 | `term`, `english`, `short`, `sources` | For a text about a term: the term, its accepted English, its short form, and up to `brief_sources` stretches of text, written by people, in which the term occurs. They are taken from the field's pages. The text may say of the term only what they say. |
 
@@ -1884,6 +1888,9 @@ for connected speech.
    - With every word at `encounters_min`, it writes no brief.
    - The brief for a passage of a field holds the field and a step of the field's order.
      The text filed for it keeps both, and so does its row of `passage`.
+   - The brief of a passage of a field's step 50, and the `describe` brief of a term of
+     that field, hold the same patterns: those before the `field_base`th word of the
+     order, and none after it.
 7. **`texts check`.**
    - For each of checks 1 to 6, a made-up text that breaks that check alone is refused
      with it, and the same text mended passes. A question with a rude expression in its
