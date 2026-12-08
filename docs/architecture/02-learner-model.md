@@ -1229,9 +1229,10 @@ current one is met, held-back words apart. There are two exceptions.
 while its field is open: an active destination is the field, a field above it, or a
 technical term of the field's own list (file 09 section 4.7). Two kinds of word of an open
 field are never candidates: a rude expression, unless it is itself an active destination,
-and an unmet term that needs its context, which a reading introduces and no loop does.
-Where such a term's introducing passage is not in the build, it is held back like a
-grammar word with no phrase.
+and an unmet term that needs its context, which a reading introduces and no loop does. A
+term made of terms is not a candidate either while one of its parts is such a term and
+unmet (file 09 section 4.4). Where such a term's introducing passage is not in the build,
+it is held back like a grammar word with no phrase.
 
 ### 4.11 Cold checks and finding the edge
 
@@ -1613,7 +1614,8 @@ A destination is any node. Several may be active; they share `destination_share`
 
 `learner_set_destination` and `learner_route` return the route and its cost, so the
 learner can see how far away it is. Where no ready word needs the node, there is no route
-yet, and they say so.
+yet, and they say so. There is none to a word that is held back either (4.10; file 09
+section 4.5).
 
 ### 4.15 Replay
 

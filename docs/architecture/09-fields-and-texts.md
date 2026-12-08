@@ -423,10 +423,14 @@ to end, each of them a term of one of its fields. 聚变反应堆 is 聚变 and 
 - **The edge `made_of`** joins the term to each part, in order. It joins file 00's needs
   relation: a term needs its parts, so they come before it on every route, and a loop that
   teaches the term brings a part that is still unmet. Evidence does not follow it, as it
-  does not follow `uses`: reading 聚变反应堆 rightly says nothing sure about 反应堆 alone.
+  does not follow `uses`: reading 聚变反应堆 rightly says nothing sure about 反应堆 alone. One
+  kind of part no loop can bring: a term that needs its context, which only a reading
+  introduces (4.5). A term with such a part still unmet is not a candidate until the part
+  is met, and where the part is held back the term is held back with it.
 - **In its introduction** the term is shown divided into its parts, each lit in turn with
-  its own English, which the learner knows, and then whole with its own. This is file 07's
-  `parts` step, used on words.
+  what it means, which the learner knows: its English, or its picture where the part is a
+  word of the syllabus. Then the term is shown whole, with its own English. This is file
+  07's `parts` step, used on words.
 
 ### 4.5 A term's meaning, its English, and a term that needs its context
 
@@ -466,10 +470,10 @@ hold two things for it:
 
 A term that needs its context and has no introducing passage in the build is **held
 back**, as file 02 holds back a grammar word that has no phrase to be used in: no loop
-teaches it, no reading can, and a route passes over it. It is ready all the same, so it
-can be checked cold and tried from the map. `texts report` lists the terms held back.
-Describing sentences are shown where the build has them, and no other term has any in this
-design.
+teaches it, no reading can, and it is on no route, its own included: set as a destination
+it has no route yet (file 02 section 4.14). It is ready all the same, so it can be checked
+cold and tried from the map. `texts report` lists the terms held back. Describing
+sentences are shown where the build has them, and no other term has any in this design.
 
 ### 4.6 How a term is taught and asked
 
@@ -540,7 +544,7 @@ each after what it needs, up to `route_max` words that are unmet. Rude expressio
 left out, and so are terms that are held back (4.5). As its words are met the route
 reaches further along the order. This is the route file 02 section 4.14 leaves to this
 file. The words on a route have file 02's route bonus, so among the candidates of an open
-field they come first.
+field they are favoured.
 
 **The route to one term** is file 02's route to a word: what it needs, then itself. For a
 term that needs its context it also holds the unmet words of its introducing passage,
@@ -1488,7 +1492,7 @@ old.
 | A build has no field | The fields sheet is not offered, and the map has two sheets. |
 | A build has no passage | No reading is on offer. Nothing else changes. |
 | A term's English is not confirmed | The English with a question mark, on every screen that shows it. |
-| A term that needs its context has no introducing passage in the build | The term is held back (4.5). Its tile is on the fields sheet and its card shows its English. A route passes over it. It can be tried from the map. |
+| A term that needs its context has no introducing passage in the build | The term is held back (4.5). Its tile is on the fields sheet and its card shows its English. It is on no route, and set as a destination it has no route yet. It can be tried from the map. |
 | A field has fewer than two met terms | A question about a term cannot make a field of choices. Its skill stays unasked until it can, as file 07 has it for pictures. |
 | The learner sets a destination in a field at a few dozen words | The route teaches the terms with their characters, as any word is taught. Reading in the field waits until the words of its passages are met. Nothing is refused. |
 | Every readable passage has been asked | The reading offer is absent from the opening screen. |
