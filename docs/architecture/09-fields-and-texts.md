@@ -562,9 +562,11 @@ field they are favoured.
 
 **The route to one term** is file 02's route to a word: what it needs, then itself. For a
 term that needs its context it also holds the unmet words that must be met before its
-introducing passage can be read (4.17): those of that passage, the one 4.17 would give
-first where the term has two, and those of its first describing sentence. The term cannot
-be met until then. A held-back term has no route (4.5).
+introducing passage can be read (4.17): those of that passage and those of its first
+describing sentence. Where the term has two introducing passages, the one meant is the one
+with the smaller ID among those this learner has not marked (4.12): 4.17 gives that one
+first once it can be read. The term cannot be met until then. A held-back term has no
+route (4.5).
 
 **What must be known first** is no more than this. A term brings its unmet characters,
 parts and sounds as any word does, a term made of terms waits for its parts, and a term

@@ -655,6 +655,7 @@ the files (`AGENTS.md`, rule 7).
 | A field of the top level added when the reserve of the fields sheet is too narrow for another wedge | File 09 section 4.9 | Its words stand in the reserve with no region of their own, and the report of `layout place` names the field. |
 | A term that two fields list with different English | File 09 section 4.3 | The English of the field named first in `fields.tsv`, and the report of `resolve terms` lists the term. |
 | Two wanted introducing passages whose terms belong to different open fields | File 09 section 4.17 | The term with the smaller place in its own field's order, then the field named first in `fields.tsv`. |
+| A learner marks every introducing passage of a term before the term is taught | File 09 sections 4.7 and 4.17 | The term is held back for that learner, as file 09 section 4.5 holds one back, until a build brings another passage. It can still be tried from the map. |
 | How a click names a word of a passage, where no trackpad can be read | File 09 section 4.18 | A click on a word opens its card, as a lift on it does. |
 | A sentence read aloud whose first word could not be told, while other words of it could | File 09 section 4.20, file 06 section 2.3 | The whole answer counts for nothing. Let the other words count only if this is seen to waste many answers. |
 
