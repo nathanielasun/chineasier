@@ -855,7 +855,7 @@ record, and is not built: a passage may go into a build with one question.
 |---|---|
 | `brief`, `kind` | Its ID, and the kind of text wanted. |
 | `step`, or `domain` | The step, or the field. |
-| `allowed` | Every word the text may use, each with the meaning it was taught with, in English: file 01's `concept.label_en` for the concept of its first meaning, or, for a technical term, the English its card shows (4.5). A technical term's entry also gives its short form, where it has one, and a rude expression's is marked `rude` (4.8). |
+| `allowed` | Every word the text may use, each with the meaning it was taught with, in English: file 01's `concept.label_en` for the concept of its first meaning, which for a technical term is its accepted English (4.5). A technical term's entry also gives its short form, where it has one, and a rude expression's is marked `rude` (4.8). |
 | `carry` | The words the text must use. |
 | `names` | The names it may use (4.23). |
 | `patterns` | The patterns that stand in the usual order before the step, each with its statement and one example line from the syllabus. |
