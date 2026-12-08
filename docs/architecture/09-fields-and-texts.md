@@ -37,7 +37,7 @@ Decisions taken for this module:
 | The question | A statement about the passage with a word or phrase left out. Every choice is taken from the passage, and the statement cannot be completed from any one sentence. The passage stays in view while the question is asked, and there is one try. |
 | Which passage is given | Of the passages the learner can read, one that introduces a wanted term comes first, then the passages never asked, then those asked once long enough ago. Among several that introduce a term, the one given is the one whose term comes first in its field. Among several of either other kind, it is the one with the most words that are not yet firm. |
 | What an answer counts for | A right answer credits every word of the sentences the statement rests on, as indirect evidence. A wrong answer changes no word's memory: the words of those sentences that are not yet firm go to the front of review. Words read past earn nothing. |
-| Once only | A passage is shown with a given question once. It may come back once more, after at least 30 other passage questions have been used (4.17), with a different question whose answer differs. When everything readable has been shown, reading is not on offer until more words are learned. |
+| Once only | A passage is shown with a given question once, counted from the answer: a reading left before its question is answered may come again. It may come back once more, after at least 30 other passage questions have been used (4.17), with a different question whose answer differs. When everything readable has been shown, reading is not on offer until more words are learned. |
 | Reading aloud | A sentence of the passage is read aloud and judged tone by tone. A sentence may also be repeated after its clip, as practice that is not judged. No free answer is ever judged. |
 | What a reading shows of its results | No score, no colour squares and no closing screen. After a sentence is read aloud its pitch curve is drawn, whatever the result. |
 | Cards | A technical term in a passage can always be touched for its card. An everyday word can be until the program holds it as firm, and after that it has no card. A card that is opened is recorded, and brings the word back sooner in review. A card opens at any step of a reading except while a sentence waits to be read aloud. |
@@ -741,9 +741,13 @@ a small bank would turn reading into one more deck of cards. The owner's two bou
 prevent it. Let `N` be the number of passages in the bank.
 
 - **`N ≥ E / r`.** `E` is the number of readings a learner does in all, and `r` the most
-  times any one passage is shown with any one question. This design sets `r` to 1, and
-  enforces it in the program (4.17). Nothing published sets `r`. What is known is that
-  practice effects are largest when the same form is met again.
+  times any one passage is answered with any one question. This design sets `r` to 1, and
+  enforces it in the program (4.17). What is counted is an answer, a "don't know"
+  included. A reading left before its question is answered has told the learner nothing
+  about any choice, with the passage in view all the while, and may come again. The bound
+  counts passages and not questions: a passage's second question, which may be asked once
+  much later, is room to spare and is not counted on. Nothing published sets `r`. What is
+  known is that practice effects are largest when the same form is met again.
 - **`N ≥ max(V × m / (L × p), V_new / k)`.** `V` is the number of words to be practised
   and `m` the number of times each should be met in running text. `L` is the words in a
   passage, and `p` the share of them that are words still being practised and not the
