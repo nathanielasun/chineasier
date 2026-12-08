@@ -1130,7 +1130,7 @@ settings and checks of 4.16.
 **`writer.md`**
 
 ```
-version: 1
+version: 2
 
 You are writing a short text in Mandarin for a learner who can read only the words listed
 in your brief. Nobody who speaks Mandarin will correct your text before a learner reads
@@ -1210,7 +1210,7 @@ Do not judge your own text, and do not say it is good. Others check it.
 **`reviewer.md`**
 
 ```
-version: 1
+version: 2
 
 You are checking Mandarin written for learners. Nobody who speaks Mandarin checks after
 you, and your answers decide whether a learner reads this text. You are not told who wrote
