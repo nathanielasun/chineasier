@@ -385,8 +385,10 @@ technical word ever shows English.
   is remembered beyond its rows as well. The concept that `resolve terms` issued for it
   (4.5) stays in file 01's registry of concepts, whose rows are never deleted, with the
   word's ID as its `anchor`. A word that left every list and comes back is technical where
-  the registry holds such a row, and has the concept it had. Any other word is judged as
-  new.
+  the registry holds such a row, whatever the row's status. It has the concept it had, or
+  a new one where that code was retired (file 01 section 2.3). While no list holds it, it
+  is no term and no field brings it, so a tier that lists it in the meantime builds it as
+  an everyday word. Any other word is judged as new.
 - **The other direction needs no rule.** A word that was in a built tier before any list
   named it was never technical.
 
@@ -482,14 +484,15 @@ to end, each of them a term of one of its fields. 聚变反应堆 is 聚变 and 
 **Meaning.** A technical term means a concept of its own. `resolve terms` issues the
 concept's code when it first accepts the term, with the term's word ID as the `anchor` of
 the registry's row and the accepted English as its label, and writes the term's line of
-file 01's `senses.tsv`. The term keeps that code on every later run (4.2). File 01's
-`resolve senses` passes over technical terms. The concept is marked `english` in file 01's
-`concept.picturable`: it is shown by its word's English, needs no picture and never has
-the `picture` gap, and its word is not a grammar word. The concept has no parent: no
-`kind_of` link is made for it, and it has no place in file 01's hierarchy of meanings.
-That hierarchy lays out the meanings sheet, where a technical term does not stand (4.9). A
-term is joined to the everyday graph through its characters and its parts, and to its
-field by `in_domain`.
+file 01's `senses.tsv`. The term keeps that code on every later run (4.2), and a run that
+accepts another English for it writes that into the row's label, which the briefs give as
+the term's taught meaning (4.12). File 01's `resolve senses` passes over technical terms.
+The concept is marked `english` in file 01's `concept.picturable`: it is shown by its
+word's English, needs no picture and never has the `picture` gap, and its word is not a
+grammar word. The concept has no parent: no `kind_of` link is made for it, and it has no
+place in file 01's hierarchy of meanings. That hierarchy lays out the meanings sheet,
+where a technical term does not stand (4.9). A term is joined to the everyday graph
+through its characters and its parts, and to its field by `in_domain`.
 
 **The shown English** is the one string the program ever shows for a term: the accepted
 English, followed by ` ?` where it is not confirmed, and by ` (rude)` for a rude
@@ -1914,7 +1917,10 @@ for connected speech.
      then has no tier in the build and no tile on the meanings sheet, no loop holds it
      while no destination is set, and the report names it. Taken off its list for one run
      and put back with tier 1 present, it has `technical` 1 and the concept code it had.
-     Added then to the list of a second field, it has 1 in that field's row too.
+     Added then to the list of a second field, it has 1 in that field's row too. In the
+     one run between, with a tier's list holding it, it is built as an everyday word. A
+     term whose list changes its English keeps its concept's code, and the row's label is
+     the new English.
    - 约束 with the English "confinement" has `context` 1. With "constraint" it has 0. A 0 or
      1 in the list's own column wins over the rule.
    - 聚变反应堆, with 聚变 and 反应堆 on the list, has those two as its parts. With `-` in the
