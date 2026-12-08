@@ -164,7 +164,8 @@ Not used, and why:
 | `curation/texts/reviewers.tsv` | `reviewer`, `task`, `instructions`, `proved_at`, `sound`, `damaged`, `passed_sound`, `refused_damaged`: one row for each time a reviewer was proved (4.14). `reviewer` names the model and its version. `task` is `read` or `source`, the task the proof was made on. `sound` and `damaged` are how many sentences of each kind it was given, and the last two are the shares it judged rightly. |
 | `registry/passages.tsv` | `code`, `status`: the passages' codes, `t` and six digits. A code is given when `texts take` files a text (3.1), and is never reused, as with every registry of file 01. `status` is `proposed`, `accepted`, `refused` or `withdrawn`. |
 
-A sentence of a passage is a phrase, and takes its code from file 01's
+Only the statements of questions that pass in the present revision are linked, voiced
+or counted for passage readiness. A sentence of a passage is a phrase, and takes its code from file 01's
 `registry/phrases.tsv` with the source `bank`.
 
 **One text's file** is JSON, written with one field to a line and its Chinese as it is, so
@@ -197,7 +198,7 @@ The `domains` hook of file 01's `build` writes them (3.1).
 | `domain` | `node_id`, `name` | File 01's table: one row for each field that has at least one built word, sub-fields' included. |
 | `domain_term` | `domain_id`, `word_id`, `ord`, `level`, `own`, `confirmed`, `rude`, `context`, `short` | One row for each built word of the field, sub-fields' included. `ord` is the word's place in the field's order (4.7), from 0. `own` is 1 where the field's own list holds the word, and 0 where it comes from a sub-field alone. `level` is the level in the field's own list, and for a word that comes from sub-fields alone the level in the list of the first of them in `fields.tsv`. `confirmed`, `rude`, `context` and `short`, the term's short form or null, are the word's own and the same in each of its rows: which list gives them where two differ is on the README's list for the build. |
 | `term_line` | `word_id`, `ord`, `phrase_id` | The sentences in Mandarin that say what a term is (4.5), in order. |
-| `passage` | `passage_id`, `step`, `domain_id`, `teaches`, `origin` | One row for each accepted passage. A passage is **in the build** when its sentences and its questions' statements are all ready, which file 01 works out after the hooks have run (its section 4.7). `passages()`, `passage(id)` and `introducing` return no other. `passage_id` is `passage:` and the code. `step` is the step the passage was planned for: one of the usual order where `domain_id` is null, and one of the field's order otherwise. It is null for an introducing passage. `domain_id` is null for a passage of no field. `teaches` is the term a passage introduces, or null. |
+| `passage` | `passage_id`, `step`, `domain_id`, `teaches`, `origin` | One row for each accepted passage. A passage is **in the build** when its sentences and the statements of its built questions are all ready, which file 01 works out after the hooks have run (its section 4.7). `passages()`, `passage(id)` and `introducing` return no other. `passage_id` is `passage:` and the code. `step` is the step the passage was planned for: one of the usual order where `domain_id` is null, and one of the field's order otherwise. It is null for an introducing passage. `domain_id` is null for a passage of no field. `teaches` is the term a passage introduces, or null. |
 | `passage_item` | `passage_id`, `ord`, `phrase_id` | The passage's sentences, in order from 0. |
 | `passage_question` | `passage_id`, `ord`, `phrase_id`, `gap_from`, `gap_to`, `rests_on` | A question: the statement, which is a phrase like any sentence of the bank; the first and last of its items that are left out, by their `ord`; and the `ord`s of the passage's sentences it rests on, as a JSON list. `ord` is the question's number in its text's file, 0 or 1, and only a question whose latest `answer` record is `pass` has a row. |
 | `passage_choice` | `passage_id`, `question`, `ord`, `text` | The three wrong choices of a question. The right one is the text of the statement's gap. |
@@ -267,7 +268,7 @@ Section 4.25 lists them with their starting values. Those of the pipeline are in
 |---|---|
 | `resolve terms` | Reads the files of 2.2, and of `terms.tsv` only the `technical` of the rows already there, which it keeps (4.2). Reads the sources of 2.1, and the parsed syllabus, which says which words a built tier lists. Writes `curation/terms.tsv`, and for each technical term the concept code and the line of `senses.tsv` that 4.5 gives it. Prints a report: for each field its terms accepted, those accepted with their English unconfirmed, those that need their context, those refused with the reason of 4.3, and those whose list gives them a lower level than one of their parts (4.7); and the dictionary entries and conversion-group rows of the field that no list holds, as suggestions for the list. It is run before `build`, like file 01's resolvers, and a build never reads the dumps. |
 | The stage `select` (file 01) | Reads `terms.tsv` and `names.tsv`, and adds each term and each name to the build as a word, as it adds the words of `words.tsv`. A word that `terms.tsv` holds as technical is built as a word of its field alone, with no tier, even where a tier's list has since come to hold it (4.2). |
-| The stage `link` (file 01) | Builds a term's `made_of` edges from its `parts`, and each accepted text's sentences and statements as phrases with `lesson` 0, split by file 01's three conditions as every phrase is. |
+| The stage `link` (file 01) | Builds a term's `made_of` edges from its `parts`, and each accepted text's sentences and the statements of its passed questions as phrases with `lesson` 0, split by file 01's three conditions as every phrase is. |
 | The `domains` hook | Runs inside `build`, last of the hooks (file 01 section 3.1). Writes the tables of 2.4, with a `passage` row for every accepted passage, the `domain` nodes with their `sub_domain` and `in_domain` edges, and the `technical` and `gloss_en` of each technical term. |
 | `layout place` (file 08) | Places the fields sheet as well (4.9), into the registries of 2.5. For that it also reads `fields.tsv` and `terms.tsv`, and works out the field's order itself (4.7), since no table holds it yet. |
 | `texts plan` | Reads the build and the bank, works out what the bank lacks (4.11), and writes one brief for each text wanted into `data/texts/briefs/` (4.12). It writes no text of its own. Where a page of a field already holds a sentence that says what a term is, it writes that sentence out as an answer, with the `write` sheet of its brief (4.12). |
@@ -1937,6 +1938,9 @@ for connected speech.
 9. **The bank in a build.**
    - A sentence of the bank is a phrase with `lesson` 0, and `phrases_for` never returns
      it.
+   - Give a passage one passed question and one refused question. With the passage and
+     the passed statement ready, the passage is available even though the refused
+     statement has no phrase code or clip.
    - Every accepted passage has a row, and a withdrawn one has none. A passage with a
      sentence or a statement that is not ready is in no result of `passages()`,
      `passage(id)` or `introducing`, and a describing sentence that is not ready is in no
