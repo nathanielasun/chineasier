@@ -1317,9 +1317,9 @@ A reading is a run of the lesson engine. Its steps are these.
 - **A wrong answer, or "don't know", changes nothing in memory.** A learner can miss the
   point of a passage with every word of it known, so the miss is laid on no word. Each
   word in `words` whose `read` is not firm becomes owed in review, with the purpose
-  `passage`, until its next first try, and comes before everything else the stream holds
-  (file 02 section 4.12). That is how the miss reaches the words that may have caused it:
-  each is asked on its own, soon.
+  `passage`, until its next first try, at the front of the stream, where file 02 section
+  4.12 places it. That is how the miss reaches the words that may have caused it: each is
+  asked on its own, soon.
 - **The words of the statement itself earn nothing**, and neither do words in sentences
   the statement does not rest on. They were read past, and file 00 gives nothing for that.
 - **The weight is small.** A right choice among four may be a guess, and some twenty words
@@ -1399,9 +1399,9 @@ phrase, ord)` appends a `consulted` event that names the word, once for each wor
 passage.
 
 - **Nothing in memory changes.** A card opened is not an answer.
-- **The word is owed.** Its `read` and its `read_aloud` are owed in review, with the
-  purpose `consulted`, until each has its next first try. Where they stand in the stream
-  is file 02's to say (its section 4.12).
+- **The word is owed.** Its `read` and its `read_aloud`, where it tracks them, are owed in
+  review, with the purpose `consulted`, until each has its next first try. Where they
+  stand in the stream is file 02's to say (its section 4.12).
 - **The word is not asked in this passage.** It earns nothing from the passage's question,
   and its syllables are not asked for when its sentence is read aloud, in this reading or
   in a later one of the same passage. An answer given just after the picture was seen and

@@ -1818,7 +1818,10 @@ and after a failure the map can show the route to the node, from file 02's
 left with `lesson_leave` goes back to the map as well.
 
 **A reading** is a run of its own kind, and file 09 section 4.18 lays out its steps. It
-holds the trackpad as a loop does, ends on the opening screen, and needs no resuming.
+holds the trackpad as a loop does, ends on the opening screen, and needs no resuming. It
+is paused as a loop is (4.11), with no recap: a pause lifted after `recap_after` drops an
+answer in hand and goes on from the step in hand, and one lifted after `session_gap`
+leaves the reading.
 
 **A spelling lesson** exists only while the pinyin tool is on (file 04). It is its own
 kind of run.
@@ -2009,7 +2012,9 @@ opens again: the same guard as for a replay.
   a flat band along the floor of the box, with no rise in it. The model's own rise at the
   end, where it has one, is drawn dotted: it is there, and it is not asked for. That is
   how "low is enough" is drawn.
-- After a right answer the curve is shown only when the learner presses "hear yourself".
+- After a right answer the curve is shown only when the learner presses "hear yourself". A
+  sentence read aloud in a reading is the exception: it has one try, so no next try opens,
+  and its curve is drawn after every answer (file 09 section 4.18).
 
 **Pitch shapes** are the program's way of writing a tone. Each is a small drawing in a
 box: a level line near the top for the first tone; a line rising from the middle to the
