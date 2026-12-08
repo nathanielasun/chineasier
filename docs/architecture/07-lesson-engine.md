@@ -273,9 +273,9 @@ along the bottom, each from the left. On a page the four places of the choices a
 - `at`, of `lesson_pick` and `lesson_key`, is the time of the click or the key press,
   in the web view's own time (4.22).
 - `action`, of `lesson_key`, names an action of 4.2: `go_on`, `again`, `remove`, `clear`,
-  `divide`, `dont_know`, `more`, `hear_self`, `mark`, `card` or `escape`. The web view
-  turns a key into its action, by position or, in a typing context, by the character it
-  types (file 04 section 4.13).
+  `divide`, `dont_know`, `more`, `hear_self`, `mark`, `card`, `slower`, `faster` or
+  `escape`. The web view turns a key into its action, by position or, in a typing context,
+  by the character it types (file 04 section 4.13).
 - `keys`, of `lesson_typed`, is the keys pressed since the last report, each as
   `{ t, key }` in the web view's own time. In the stored response `t` is counted from
   the start of the prompt (file 04 section 2.3).
@@ -1902,7 +1902,7 @@ chosen by `audio_model`, which needs an ID for the moment (file 05).
 | `pair` | Each side of a mix-up (4.6) |
 | `tile` | A sound tile, with its place |
 | `spelling` | A word, in a spelling lesson |
-| `sentence`, `card`, `name` | In a reading (file 09): a sentence heard through, the word of a card, and a name that was touched |
+| `sentence`, `card`, `name` | In a reading (file 09): a sentence heard through, the word of a card, and a name that was touched. A `sentence` plays at the learner's speed, and the other two at the clip's own (file 09 section 4.16). |
 
 - **The ID of a moment** names what the moment belongs to, then the moment, then a count
   where one moment comes more than once. An introduction's moment belongs to the loop and
@@ -1956,8 +1956,11 @@ own recording: no chime for a right answer, no tone for a wrong one, no click on
 section 4.11). Every step lists, as `ahead`, what the next two turns may need: their
 fields and clips, the next item's introduction, and the careful clip beside each natural
 one. Some steps cannot be listed ahead: the first of a run, a check that is fetched only
-after the answer before it, and a follow-up. Such a step arrives once its own pictures
-and clips are ready. Until then the stage holds what it had, and `lesson:busy` says so.
+after the answer before it, and a follow-up. Such a step arrives once its own pictures and
+clips are ready. Until then the stage holds what it had, and `lesson:busy` says so. A
+sentence that a reading plays at another speed (file 09 section 4.16) is no asset, so it
+is not in `ahead`: the core makes the stretched sound when it builds the step that plays
+it, and that step is shown once the sound is decoded.
 
 **After a reload of the web view**, a step is shown again from its start. Where the
 microphone was open it is closed first with `voice_hold`, then the prompt plays, then it

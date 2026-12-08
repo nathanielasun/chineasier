@@ -18,7 +18,7 @@ Decisions taken for this module:
 | Topic | Decision |
 |---|---|
 | The fields | Computing; mathematics; physics, with laser physics and plasma and fusion beneath it; and daily speech. Any other field is added as data, with no change to the program. |
-| Daily speech | A field like the others, though it is no science: what people say in conversation today and a syllabus leaves out. It keeps the learner from ending with textbook Mandarin alone. A rude expression is built and marked as rude. It is on no route but its own, and comes up only when the learner chooses it. It may stand in a passage of daily speech where the context fits, set there like any other expression: its card is what says that it is rude. |
+| Daily speech | A field like the others, though it is no science: what people say in conversation today and a syllabus leaves out. It keeps the learner from ending with textbook Mandarin alone. A rude expression is built and marked as rude. It is on no route but its own, and comes up only when the learner chooses it. It may stand in a passage of daily speech where the context fits, set there like any other expression: its shown English, which ends "(rude)", is what says that it is rude. |
 | Which words are technical | Only a word that a field brings and no built tier of the syllabus lists. A syllabus word such as 电脑 belongs to its field too, and it keeps its picture and never shows English. |
 | English | A technical term's English stands where an everyday word's picture stands: in its introduction, among the choices of a question, and on its card. By the time a learner reaches a field, English beside a term confuses nothing. |
 | A guess first | A term whose characters the learner has all met opens with a guess among up to four English terms of its field. It counts for nothing, and the setting of file 07 turns it off. |
@@ -35,7 +35,7 @@ Decisions taken for this module:
 | When reading begins | At about 150 words, with passages of full length from the first. Passages are written in steps of 50 words along the usual order of teaching. The first steps' passages are held to 80 to 100 characters, and later ones run to 150. |
 | How many passages | Enough that nothing can be answered from memory of an earlier reading: about one passage for every three words taught (4.11). |
 | The question | A statement about the passage with a word or phrase left out. Every choice is taken from the passage, and the statement cannot be completed from any one sentence. The passage stays in view while the question is asked, and there is one try. |
-| Which passage is given | Of those the learner can read, the one with the most words that are not yet firm. |
+| Which passage is given | A passage that introduces a wanted term comes first, then the passages never asked, then those asked once long enough ago. Among several of one kind, the one given has the most words that are not yet firm. |
 | What an answer counts for | A right answer credits every word of the sentences the statement rests on, as indirect evidence. A wrong answer changes no word's memory: the words of those sentences that are not yet firm go to the front of review. Words read past earn nothing. |
 | Once only | A passage is shown with a given question once. It may come back once more, after at least 30 other passage questions have been used (4.17), with a different question whose answer differs. When everything readable has been shown, reading is not on offer until more words are learned. |
 | Reading aloud | A sentence of the passage is read aloud and judged tone by tone. A sentence may also be repeated after its clip, as practice that is not judged. No free answer is ever judged. |
@@ -1197,25 +1197,33 @@ learner can change, by stretching the clip in time with its pitch kept.
 - In a reading two keys, "slower" and "faster", step through `reading_speeds`: 0.75, 0.85,
   1, 1.15 and 1.3 times the clip's own speed. The band under the stage shows the two keys
   and no number.
-- The choice is kept as the preference `reading.speed`, which starts at 1. It holds for
-  every sentence and statement played in a reading, in this reading and the next, until
-  the learner changes it. Settings show it too (file 07 section 4.21).
-- A change is heard from the next clip, and "hear it again" plays the sentence in hand at
+- The choice is kept as the preference `reading.speed`, which starts at 1. It holds in
+  this reading and the next, until the learner changes it. Settings show it too (file 07
+  section 4.21).
+- **What it changes** is every sentence and statement that a step of the reading plays:
+  the statement in the `confirm` after the question, the sentence after it is read aloud,
+  and each sentence heard through (4.18).
+- **What it does not change.** Nothing a card plays is stretched: a word's clip, a
+  describing sentence, or a name's clip. Nothing outside a reading is. And no answer is
+  ever lined up with a stretched sound: file 06 judges a sentence read aloud against the
+  clip as it was made, and the curve drawn is that clip's.
+- A change is heard from the next step, and "hear it again" plays the sentence in hand at
   the new speed.
 - The sound is made by file 05's `audio_stretched` (its sections 3.3 and 4.10). Where the
   words light as they are said, in step 4 of 4.18, the clip's spans are divided by the
-  speed.
-- A word's clip on a card and a name's clip are not stretched. Neither is anything outside
-  a reading.
+  speed that command returns.
 - **The tones must come through unchanged**, since pitch carries them. Section 8 tests
   that: a clip stretched to each speed has to pass file 05's pitch check as the clip
   itself did.
-- **Why the steps stop where they do.** The library's author says it sounds best between
-  0.75 and 1.5 times (file 05 section 5). File 05 also records a study in which speech at
-  0.84 of its speed helped learners and at 0.5 did not, and one in which a longer Mandarin
-  syllable was more often heard as a third tone. So the slowest step is 0.75, and the
-  careful clip, with its pauses, stays the better way to hear a sentence slowly. The
-  careful clip at the slowest step is 0.6 of natural speed, and nothing plays slower.
+- **Why the steps stop where they do, and what the speed is for.** The library's author
+  says it sounds best between 0.75 and 1.5 times (file 05 section 5), so the slowest step
+  is 0.75. File 05 also records what is known of slowed speech: two studies found no gain
+  for learners from speech slowed by machine, one found that 0.84 of normal speed helped
+  where 0.5 did not, and one found that a longer Mandarin syllable is more often heard as
+  a third tone (its sections 4.3 and 4.12). Nothing there says a stretched sentence
+  teaches more. The speed is the learner's convenience, and the careful clip, with its
+  pauses, stays the better way to hear a sentence slowly. The careful clip at the slowest
+  step is 0.6 of natural speed, and nothing plays slower.
 
 **Size.** As an order of size, tier 1's 204 passages hold about 26,000 syllables with
 their questions. At both paces that is about four hours, and about 0.4 GB as the FLAC
@@ -1389,7 +1397,8 @@ exercise the one case.
   README's list for the build.
 - **The clip the answer is lined up with** is the sentence's own, chosen as file 07
   chooses it for any spoken question that plays nothing first (its section 4.15). It is
-  the clip that plays after the answer.
+  the clip that plays after the answer, and it plays at the learner's speed, though the
+  answer is lined up with it as it was made (4.16).
 - **Each other asked word is an attempt part** with the skill `read_aloud`, its own score
   and correctness by the same rule over its own syllables, and `whole` 1: the learner said
   that word in full. File 02 takes it as a direct first try for the word, as it takes a
@@ -1596,7 +1605,7 @@ really gives each word.
 | A field has fewer than two met terms | A question about a term cannot make a field of choices. Its skill stays unasked until it can, as file 07 has it for pictures. |
 | The learner sets a destination in a field at a few dozen words | The route teaches the terms with their characters, as any word is taught. Reading in the field waits until the words of its passages are met. Nothing is refused. |
 | Every readable passage has been asked | The reading offer is absent from the opening screen. |
-| A clip cannot be stretched to the speed asked | It plays at its own speed. |
+| A clip cannot be stretched to the speed asked | It plays at its own speed, and its words light by its own spans. |
 | A passage's clip is missing or cannot be played | Steps 3 and 4 leave that sentence out. The page and the question are as they were. |
 | The microphone is off, or no proof of `connected` holds | No sentence is read aloud. The rest of the reading is the same. |
 | The learner leaves a reading | The opening screen. What was answered stands, and an unanswered question may come again. |

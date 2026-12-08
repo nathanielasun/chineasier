@@ -252,7 +252,7 @@ line, as file 00 section 9 lays down for the speech service.
 | `audio_prompt(question_id, owner, purpose)` | Chooses what a question plays (4.10). `purpose` is `ask`, or `cold` for a check of something not yet taught. Returns `{ clip, frames }`: one clip, or, for a neutral-tone sound and for a one-syllable word said with one, its usable frames, in the order of file 01's `frames`. A question plays one of those frames, which file 07 picks by the question's ID. It is asked at the start of each try. The same question, with the same replays behind it, always gets the same answer. |
 | `audio_replay(question_id)` | What the next replay of that question plays: the same clip, or the careful one of the same voice (4.10). For a question whose prompt was frames it returns them again, and the lesson engine plays again whichever of them it played. Counts the replay. |
 | `audio_model(context_id, owner, other_than?, introduced_carrier?, pace?)` | A clip for a moment that is not a question: an introduction, a correction, something to repeat after, a sound tile. Chosen by the same rules, and returned in the same form as `audio_prompt` returns: one clip, or the usable frames of a neutral-tone sound. Of several frames the lesson engine plays all in turn in the `sound` step of an introduction, and one anywhere else (file 07). `other_than` names a clip the answer must differ from, where the owner has another approved one: file 07 uses it so that a sound tile is not the very recording the question played, and is told when there was no other. `context_id` stands in for a question's ID: a stable ID that the lesson engine gives the moment (file 07). |
-| `audio_stretched(asset, speed)` | The clip of that asset at `speed` times its own speed, stretched in time with its pitch kept (4.10). Returns a clip in the form below, with a `url` that serves the stretched sound for as long as the run lasts, and the `ms` it now lasts. With `speed` 1 it returns the clip as it is. A reading is its one caller (file 09 section 4.16). |
+| `audio_stretched(asset, speed)` | The clip of that asset at `speed` times its own speed, stretched in time with its pitch kept (4.10). Returns `{ clip, speed }`: a clip in the form below, with a `url` that serves the stretched sound for as long as the run lasts and the `ms` it now lasts, and the speed that clip has. Asked for speed 1, or where the sound cannot be stretched, it returns the clip as it is, with `speed` 1. A reading is its one caller (file 09 section 4.16). |
 | `audio_voices()` | The voices that may be chosen in settings, each with its coverage. |
 | `audio_credits()` | The licence and attribution of every voice in the build. |
 
@@ -831,11 +831,12 @@ need a careful version.
 than its clip, and file 09 section 4.16 says when and by how much. `audio_stretched` makes
 the sound. The core decodes the clip, stretches it in time by a method that leaves the
 pitch of every instant where it was (section 5), and holds the result in memory until the
-run ends. Every time within the clip, its spans included, is divided by the speed. The
-stretched sound is made ahead of the step that plays it, as a clip is decoded ahead
-(4.11). No question's prompt is ever a stretched clip, so no thinking time is measured
-from one. A pace is never made this way: the careful clip stays the voice's own speech
-(4.3).
+run ends. Every time within the clip, its spans included, is divided by the speed that
+`audio_stretched` returns. The stretched sound is made when the step that plays it is
+built, and that step is shown once the sound is decoded, as 4.11 has it for any step whose
+clips could not be named ahead. No question's prompt is ever a stretched clip, so no
+thinking time is measured from one. A pace is never made this way: the careful clip stays
+the voice's own speech (4.3).
 
 ### 4.11 Playing with known timing
 
@@ -954,6 +955,7 @@ speakers become further voices for sounds.
 | The speech service will not start in the pipeline | `clips check` stops and names it. No clip is checked, so none is approved. A build is unaffected: it reads the store. |
 | An engine's environment is missing or will not start | `clips make` stops for that voice and names it. Other voices are unaffected. A build is unaffected: it reads the store. |
 | No rendering of a key passes within `make_tries` | The key waits and is listed. If it is the only clip an owner could be introduced with, the owner keeps its `clip` gap. |
+| A clip cannot be stretched to the speed a reading asks for | `audio_stretched` returns the clip as it is, with `speed` 1, and it plays at its own speed. |
 | The two trackers disagree through most of a syllable | The clip is `unsure`. It does not pass. |
 | The two checks disagree | The clip does not pass. It goes to the speaker's page with both findings. |
 | A neutral syllable in a clip is longer than `neutral_len_right` of the full syllable before it | The clip fails the pitch check, as a learner who copied it would be marked down (4.5). Another rendering is tried. A frame that never passes is missing, and one approved frame is enough for its sound. |
