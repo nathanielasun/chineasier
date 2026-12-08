@@ -472,11 +472,13 @@ hold two things for it:
   met every other word of it.
 
 A term that needs its context and has no introducing passage in the build is **held
-back**, as file 02 holds back a grammar word that has no phrase to be used in: no loop
-teaches it, no reading can, and it is on no route, its own included: set as a destination
-it has no route yet (file 02 section 4.14). It is ready all the same, so it can be checked
-cold and tried from the map. `texts report` lists the terms held back. Describing
-sentences are shown where the build has them, and no other term has any in this design.
+back**, and so is a term made of terms while one of its parts is held back (4.4). File 02
+holds back a grammar word that has no phrase to be used in, and this is the same. No loop
+teaches the term and no reading can. It is on no route, its own included: set as a
+destination it has no route yet (file 02 section 4.14). It is ready all the same, so it
+can be checked cold and tried from the map. `texts report` lists the terms held back.
+Describing sentences are shown where the build has them, and no other term has any in this
+design.
 
 ### 4.6 How a term is taught and asked
 
@@ -551,13 +553,14 @@ field they are favoured.
 
 **The route to one term** is file 02's route to a word: what it needs, then itself. For a
 term that needs its context it also holds the unmet words that must be met before its
-introducing passage can be read (4.17): those of the passage, and those of its first
-describing sentence. The term cannot be met until then.
+introducing passage can be read (4.17): those of that passage, the one 4.17 would give
+first where the term has two, and those of its first describing sentence. The term cannot
+be met until then. A held-back term has no route (4.5).
 
 **What must be known first** is no more than this. A term brings its unmet characters,
 parts and sounds as any word does, a term made of terms waits for its parts, and a term
-that needs its context waits for the words of its passage. Nothing else is asked of the
-learner before a field, and nothing is locked.
+that needs its context waits until its introducing passage can be read (4.17). Nothing
+else is asked of the learner before a field, and nothing is locked.
 
 **A term that needs its context is never an item of a loop while it is unmet.** When its
 field is open and its introducing passage can be read (4.17), the reading on offer is that
