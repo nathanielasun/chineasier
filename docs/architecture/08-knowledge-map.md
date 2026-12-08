@@ -250,9 +250,9 @@ to draw them (4.7).
   of square cells, and a tile fills one cell. Where a word stands says what kind of thing
   it means and how common it is (4.2, 4.3).
 - **The sounds sheet** holds one cell for each built sound, in a table (4.5).
-- **The fields sheet** holds one tile for each built word of a technical field's own list.
-  It is drawn and worked as the meanings sheet is, and file 09 section 4.9 says what
-  differs. A build with no field has no such sheet.
+- **The fields sheet** holds one tile for each built word of a field's own list, technical
+  or not. It is drawn and worked as the meanings sheet is, and file 09 section 4.9 says
+  what differs. A build with no field has no such sheet.
 
 Tab changes sheet, in that order. A character or part has no tile. It is drawn inside each
 word written with it, once the sheet is close enough (4.7), in one colour everywhere. A

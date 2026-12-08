@@ -507,8 +507,9 @@ Designed in full in [09-fields-and-texts.md](09-fields-and-texts.md). In outline
   two read aloud and judged tone by tone, and plays the passage through. A word may be
   touched for its card, and a word looked up that way is asked again in review.
 - **Against memorising.** A passage is given at most twice, each time with a different
-  question, and only after thirty other passage questions have been asked. The bank is
-  sized so that each word is met in ten passages, which is 204 passages for tier 1.
+  question, and only after thirty other passage questions have been answered or given up.
+  The bank is sized so that each word is met in ten passages, which is 204 passages for
+  tier 1.
 - **Who writes them.** Models outside the program, under written instructions: one writes
   and another reviews. Checks by rule come first, and a reviewer must first prove itself
   on sentences damaged on purpose. The program runs no model. It checks one thing: that

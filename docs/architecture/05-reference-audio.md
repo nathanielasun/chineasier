@@ -606,7 +606,7 @@ approve one.
 
 **The learner's page.** `review clips` plays every clip that passed the screens and is
 held to be right: both checks passed, a Mandarin speaker marked it `pass`, or it passed on
-tone alone under 4.6. The clips of file 09's bank are left out (4.7). It takes one voice
+tone alone under 4.6. The clips of file 09's bank are left out (below). It takes one voice
 at a time, in shuffled order within the voice.
 
 **A sitting has a fixed order**: clips the learner flagged in a lesson or a reading; then

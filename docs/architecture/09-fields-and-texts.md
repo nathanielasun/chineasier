@@ -36,7 +36,7 @@ Decisions taken for this module:
 | How many passages | Enough that nothing can be answered from memory of an earlier reading: about one passage for every three words taught (4.11). |
 | The question | A statement about the passage with a word or phrase left out. Every choice is taken from the passage, and the statement cannot be completed from any one sentence. |
 | What an answer counts for | A right answer credits every word of the sentences the statement rests on, as indirect evidence. A wrong answer changes no word's memory: the words of those sentences that are not yet firm go to the front of review. Words read past earn nothing. |
-| Once only | A passage is shown with a given question once. It may come back once more, after at least 30 other passage questions have been asked, with a different question whose answer differs. When everything readable has been shown, reading is not on offer until more words are learned. |
+| Once only | A passage is shown with a given question once. It may come back once more, after at least 30 other passage questions have been used (4.17), with a different question whose answer differs. When everything readable has been shown, reading is not on offer until more words are learned. |
 | Reading aloud | A sentence of the passage is read aloud and judged tone by tone. A sentence may also be repeated after its clip, as practice that is not judged. No free answer is ever judged. |
 | Cards | A technical term in a passage can always be touched for its card. An everyday word can be until the program holds it as firm, and after that it has no card. A card that is opened is recorded, and brings the word back sooner in review. |
 | Names | A small fixed set of personal names. A name is not a word to learn: it has no picture, no card and earns nothing. It carries the underline Chinese print gives a proper name, and is touched to be heard. A sentence with a name outside the set is left out. |
@@ -189,19 +189,19 @@ The `domains` hook of file 01's `build` writes them (3.1).
 
 - **Edges.** File 00's `sub_domain` joins a field to the field it is a sub-field of. Its
   `in_domain` joins the first meaning of each built word of a field to that field and to
-  every field above it. `made_of`, which this file adds to file 00, joins a term to each
-  word it is made of, in order (4.4).
+  every field above it. Its `made_of` joins a term to each word it is made of, in order
+  (4.4).
 - **`word.technical`** is 1 for a technical term (4.2), and `word.gloss_en` then holds the
   English that 4.3 accepted, and not the dictionary's whole entry. Both columns are file
   01's.
-- **`word.name`**, a new column, is 1 for a name (4.23).
-- **`phrase.lesson`**, a new column, is 1 for an example line of the syllabus and for a
-  contrast partner, and 0 for a sentence of the bank: a sentence of a passage, a
+- **`word.name`**, a column of file 01, is 1 for a name (4.23).
+- **`phrase.lesson`**, a column of file 01, is 1 for an example line of the syllabus and
+  for a contrast partner, and 0 for a sentence of the bank: a sentence of a passage, a
   question's statement, or a sentence that describes a term. File 01's `phrases_for`
   returns phrases with `lesson` 1 alone, so no loop and no review question is ever put
   through a sentence of the bank.
-- **`phrase_item.short`**, a new column, is 1 where the item is written with a term's
-  short form (4.4).
+- **`phrase_item.short`**, a column of file 01, is 1 where the item is written with a
+  term's short form (4.4).
 - **`node.tier`** is null for a word that only a field brings, and for a character, part
   or sound that only such words need. **`node.origin`** is `field` for them.
 - A passage is not a node, as a phrase is not. Its ID is there so that a record can name
@@ -218,11 +218,11 @@ never deleted and never changed once a build made from them has been installed f
 | `registry/field_spans.tsv` | `region`, `from`, `to`, `inner` | As file 08's `spans.tsv`. |
 | `registry/field_layout.tsv` | `node`, `x`, `y`, `region` | The cell of each word on the fields sheet. |
 
-In `content.db`, file 08's tables `layout` and `region` gain a column `sheet`, which is
-`meanings`, `sounds` or `fields`, since one word may now stand on two sheets. `region`
-gains a column `domain`: the field's node, or null. The `layout` hook runs before the
-`domains` hook, and writes that ID before the node has its row: a field's ID follows from
-its slug in `fields.tsv`.
+In `content.db`, file 08's tables `layout` and `region` have a column `sheet`, which is
+`meanings`, `sounds` or `fields`, since one word may stand on two sheets. `region` has a
+column `domain`: the field's node, or null. The `layout` hook runs before the `domains`
+hook, and writes that ID before the node has its row: a field's ID follows from its slug
+in `fields.tsv`.
 
 ### 2.6 In the learner's profile
 
@@ -280,9 +280,9 @@ the web view only for a technical term, and only the shown English of 4.5.
 ### 3.3 Commands for the UI
 
 A reading is a run of the lesson engine, started and reported through file 07's lesson
-commands. This file adds to them:
+commands. Four parts of them serve a reading, and file 07 defines each:
 
-| Addition | What it is |
+| Part | What it is |
 |---|---|
 | `reading`, as a value of `what` in `lesson_start` | Starts a reading (4.18). It returns `{ step }`, or `{ offer, reason }` with the reason `unplayable` where no passage can be given. |
 | `reading`, a field of the offer that `lesson_offer` returns | `{ introduces }`, or null where no reading is on offer (4.24). `introduces` is true where the reading would introduce a term of an open field. |
@@ -303,9 +303,9 @@ Two commands are this module's own:
 - File 02: `learner_set_destination`, `learner_route`, `learner_cold_check` and
   `learner_confidence`, through the map, as file 08 calls them; `learner_confidence`,
   `learner_destinations`, `learner_record_attempt` and `learner_mark_introduced`, through
-  the lesson engine; and three commands that this file asks file 02 to add,
+  the lesson engine; and three commands of file 02 that exist for this module,
   `learner_readings` (4.17), `learner_mark_consulted` (4.21) and `learner_flag_text`
-  (4.12). File 02 also gains a developer tool, `learner order` (4.11).
+  (4.12). File 02's developer tool `learner order` serves `texts plan` (4.11).
 - File 05: `audio_model`, for a sentence's clip, a name's and a card's.
 - File 06, through the lesson engine: what `see_say` calls.
 - File 07: the stage, the keys, the running of a question and the card of a word.
@@ -437,12 +437,12 @@ to end, each of them a term of one of its fields. 聚变反应堆 is 聚变 and 
 **Meaning.** A technical term means a concept of its own. `resolve terms` issues the
 concept's code as it accepts the term, with the accepted English as its label, and writes
 the term's line of file 01's `senses.tsv`. File 01's `resolve senses` passes over
-technical terms. The concept is marked `english` in `concept.picturable`, a value this
-file adds: it is shown by its word's English, needs no picture and never has the `picture`
-gap, and its word is not a grammar word. The concept has no parent: no `kind_of` link is
-made for it, and it has no place in file 01's hierarchy of meanings. That hierarchy lays
-out the meanings sheet, where a technical term does not stand (4.9). A term is joined to
-the everyday graph through its characters and its parts, and to its field by `in_domain`.
+technical terms. The concept is marked `english` in file 01's `concept.picturable`: it is
+shown by its word's English, needs no picture and never has the `picture` gap, and its
+word is not a grammar word. The concept has no parent: no `kind_of` link is made for it,
+and it has no place in file 01's hierarchy of meanings. That hierarchy lays out the
+meanings sheet, where a technical term does not stand (4.9). A term is joined to the
+everyday graph through its characters and its parts, and to its field by `in_domain`.
 
 **The shown English** is the one string the program ever shows for a term: the accepted
 English, followed by ` ?` where it is not confirmed, and by ` (rude)` for a rude
@@ -626,7 +626,7 @@ region.
   of the words under a field as its weight and a wedge kept for the field's own words.
   Among the fields whose own lists hold a word, the one named first in `fields.tsv` is
   taken, and the word stands in the region of the deepest field at or beneath that one
-  whose own list holds it.
+  whose own list holds it, and of two equally deep in the one named first.
 - **Where a word stands.** By file 08's rule of placement (its section 4.3), with one
   change: where that rule takes the commonest word first, the fields sheet takes words in
   the field's order. A field's most basic terms are then nearest the middle. A place once
@@ -1144,9 +1144,9 @@ holds all three, and they apply to a sentence of the bank as to any phrase.
 
 | Part of the loop | The rule | Where |
 |---|---|---|
-| What the voice is given | The sentence as pinyin as it is said, tone changes included, and never its characters, once at each pace | File 05 sections 4.3 and 4.4 |
+| What the voice is given | The sentence as pinyin as it is said, tone changes included, and never its characters, once at each pace | File 05 sections 4.1, 4.3 and 4.4 |
 | What is checked | The pitch of every syllable against its tone, and what a recogniser hears against what was dictated, after the screens for damage | File 05 sections 4.5 to 4.7 |
-| On a failure | Up to `make_tries` renderings are made, and the first that passes is kept. With none, the sentence has no clip and is not ready. | File 05 section 4.3 |
+| On a failure | Where the engine can vary a rendering, up to `make_tries` are made, and the first that passes is kept. A sentence with no approved clip at the careful pace is not ready. | File 05 sections 4.3 and 4.7 |
 | In use | The learner's mark, which stands in for a hearing beforehand (below) | File 05 section 4.7 |
 
 Three things differ for the bank.
@@ -1293,7 +1293,7 @@ A reading is a run of the lesson engine. Its steps are these.
 | Guess chance | One in four |
 | Scorer | `lesson.pick` |
 | Tries | One |
-| Context | `reading`, which this file adds to file 00's list |
+| Context | `reading` (file 00 section 6) |
 
 - **The statement is not in the passage.** It says something that is true because of two
   or more sentences together (4.13, 4.14). A learner who finds the choices in the text has
@@ -1584,7 +1584,7 @@ In the pipeline:
 
 | Assumption | Test | If it fails |
 |---|---|---|
-| A model can write a natural passage of 80 to 100 characters, with six facts and two questions, from the first 150 words | Hands-on test 7, which this file adds to the README: the briefs of step 150 given to a writer, and the share that end accepted | Raise `reading_start`. Put the shape of the first passages to the owner again. |
+| A model can write a natural passage of 80 to 100 characters, with six facts and two questions, from the first 150 words | Hands-on test 7 of the README: the briefs of step 150 given to a writer, and the share that end accepted | Raise `reading_start`. Put the shape of the first passages to the owner again. |
 | A model can be proved as a reviewer at 0.85 and 0.8 | Hands-on test 7: `texts prove` on candidate models | Another model. The bars are lowered only with the owner's say. |
 | Sentences damaged by rule are like a writer's real faults, so that a proved reviewer catches those too | Not testable without a Mandarin speaker. The learner's marks in use are the later sign, and `texts report` counts them by reviewer. | More kinds of damage. A Mandarin speaker's reading of a sample, where one is at hand. |
 | The `answer` task errs toward refusing a question, so a question it passes does need the passage | A sample of passed questions put to a second proved reviewer | More runs, by `blind_runs` and `single_runs` |
@@ -1650,9 +1650,9 @@ for connected speech.
      would.
    - A field of choices for a term holds English in every place, no two alike, none of a
      rude expression.
-- With three met terms in the field, a term that meets file 07's conditions for a guess
-  opens with a guess among four, and with one met term, among two. With none, it opens
-  without one.
+   - With three met terms in the field, a term that meets file 07's conditions for a
+     guess opens with a guess among four, and with one met term, among two. With none, it
+     opens without one.
    - A term made of terms shows its parts in turn before it is shown whole.
 5. **The fields sheet.**
    - `layout place` gives every word of a field's own list one row on the sheet `fields`,
@@ -1660,8 +1660,8 @@ for connected speech.
      turn free. Run again it adds nothing.
    - In a region, no word is nearer the middle than a word before it in the field's order,
      except at equal distance.
-- A field of the top level added later takes a span inside the reserve, a sub-field added
-  later one inside its parent's, and no earlier row has changed.
+   - A field of the top level added later takes a span inside the reserve, a sub-field
+     added later one inside its parent's, and no earlier row has changed.
    - A region's mark is its field's name. A term's card shows its shown English, and a
      syllabus word's card its picture.
    - `field_find("las")` returns the terms whose English begins with it before those in

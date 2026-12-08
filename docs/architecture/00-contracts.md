@@ -754,13 +754,14 @@ These bind every screen (files 07 and 08).
   instead. English appears only in settings, where the credits are, in error messages, and
   in the glosses of technical terms and the names of their fields (file 09).
 - **No English for everyday vocabulary.** Everyday vocabulary is every word of the
-  syllabus. A technical term is a word that only a field brings (file 09 section 4.2):
-  daily speech is one of the fields, so an expression of it that no tier lists is shown
-  with its English like any other term. For everyday vocabulary, meaning is carried by
-  pictures, sound and structure. Memory aids are pictures and structure only. Where a part
-  carries no real meaning the program says so with a "shape only" mark; it does not invent
-  a story. The content review tools are not lessons: the picture review names each concept
-  in English for the person curating, and shows no Mandarin beside it (file 01).
+  syllabus that file 09 has not marked as technical. A technical term is a word that a
+  field brought before any built tier listed it (file 09 section 4.2): daily speech is one
+  of the fields, so an expression of it that no tier lists is shown with its English like
+  any other term. For everyday vocabulary, meaning is carried by pictures, sound and
+  structure. Memory aids are pictures and structure only. Where a part carries no real
+  meaning the program says so with a "shape only" mark; it does not invent a story. The
+  content review tools are not lessons: the picture review names each concept in English
+  for the person curating, and shows no Mandarin beside it (file 01).
 - **Pinyin stays out of the way.** The program teaches sound by ear and never proposes
   pinyin on its default path. It is a tool the learner turns on when they have a practical
   use for it. Even then a word's spelling appears only once that word has high oral
