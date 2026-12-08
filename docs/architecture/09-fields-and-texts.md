@@ -1202,10 +1202,10 @@ learner can change, by stretching the clip in time with its pitch kept.
   this reading and the next, until the learner changes it. Settings show it too (file 07
   section 4.21).
 - **What it changes** is every play of a sentence of the passage or of a question's
-  statement, at whichever of file 07's moments it comes (its section 4.14): the statement
-  at `confirm` after the question, the sentence at `model` after it is read aloud, each
-  `sentence` heard through (4.18), and the sentence that "hear yourself" plays after the
-  learner's own recording (file 07 section 4.15).
+  statement. By file 07's moments (its section 4.14) these are the statement at `confirm`
+  after the question, the sentence at `model` after it is read aloud, and each `sentence`
+  heard through (4.18). The sentence that "hear yourself" plays after the learner's own
+  recording, which is no moment, follows the speed too (file 07 section 4.15).
 - **What it does not change.** Nothing a card plays is stretched, and nor is the clip of a
   name that was touched (the moments `card` and `name`): a card's word clip and its
   describing sentences play as they were made. Nothing outside a reading is. And no answer

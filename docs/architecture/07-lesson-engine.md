@@ -1902,7 +1902,7 @@ chosen by `audio_model`, which needs an ID for the moment (file 05).
 | `pair` | Each side of a mix-up (4.6) |
 | `tile` | A sound tile, with its place |
 | `spelling` | A word, in a spelling lesson |
-| `sentence`, `card`, `name` | In a reading (file 09): a sentence heard through, the word of a card, and a name that was touched. Which of a reading's clips play at the learner's speed, at these moments and at `confirm` and `model`, is file 09's rule (its section 4.16). |
+| `sentence`, `card`, `name` | In a reading (file 09): a sentence heard through, the word of a card or a describing sentence on it, and a name that was touched. Which of a reading's clips play at the learner's speed, at these moments and at `confirm` and `model`, is file 09's rule (its section 4.16). |
 
 - **The ID of a moment** names what the moment belongs to, then the moment, then a count
   where one moment comes more than once. An introduction's moment belongs to the loop and
@@ -2033,7 +2033,8 @@ and eye together and never explained.
 
 **"Hear yourself."** `E` or `,` plays the learner's own recording, from `voice_play`, and
 then the reference, at one loudness (file 06), with both curves on the stage. It never
-plays by itself.
+plays by itself. In a reading the reference plays at the learner's speed (file 09 section
+4.16).
 
 **When a spoken answer cannot be assessed.** The model clip may still be playable, so the
 learner can still say the word and hear it. What the lesson does depends on how much is
