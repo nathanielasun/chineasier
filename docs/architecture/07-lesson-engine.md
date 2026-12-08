@@ -78,7 +78,8 @@ Three words are used in one sense throughout this file:
 - The pictures, strokes, earlier forms, phrases and contrasts themselves (file 01).
 - The map, the detail view of one item, and starting over on part of the graph (file
   08).
-- Technical terms and their English (file 09).
+- Technical terms and their English, and the passages of a reading: which passage is
+  given, what is asked on it, and what a touch on one of its words opens (file 09).
 
 ## 2. Data it owns
 
@@ -117,13 +118,15 @@ example the learner hears 女 and chooses its picture.
   "for": null,
   "against": null,
   "recap": null,
+  "passage": null,
+  "said": null,
   "closing": false
 }
 ```
 
 | Field | Meaning |
 |---|---|
-| `pictures` | Prompt pictures, each as `{ concept, asset, target }`. `target` is the node the picture cues, for a picture that cues the direct answer, and null for an incidental one. A spoken or written prompt may have an empty list. |
+| `pictures` | Prompt pictures, each as `{ concept, asset, target }`. `target` is the node the picture cues, for a picture that cues the direct answer, and null for an incidental one. A spoken or written prompt may have an empty list. For a technical term the entry's `asset` is null: its English stood where the picture would (file 09 section 4.6). |
 | `written` | The characters shown as the prompt, as text, or null. A phrase with a word left out is written with one `□` for each character of the gap. |
 | `word` | When the node is a character and the question was put through a word, the word that was asked for (file 00). Otherwise null. |
 | `phrase` | The phrase the question was asked through, or null. |
@@ -131,10 +134,12 @@ example the learner hears 女 and chooses its picture.
 | `clips` | Every clip played up to the answer, in order, each as `{ asset, voice, pace, at, replay }`: its asset, its voice and its pace written out (file 05), the time it started in milliseconds from the start of the prompt, and whether the learner asked for it. |
 | `reference` | For a spoken answer, the clip it is to be compared with, as `{ asset, voice, pace }`. It is the clip last heard before the take that was kept, or, where the question played none, the clip of 4.15. The voice and the pace are written out because a later build may no longer hold the clip, and a rescore then needs them to choose the clip that stands in (file 06). Null for any other answer. |
 | `expected` | The saved speech specification from file 06 section 3.2, including utterance kind, accepted readings, judged positions and reference. Its judged positions come from `phrase_target` where applicable. This is core-only scoring data. Null for other exercises. |
-| `field` | The fixed layout, which is always `ring`, its places, the correct place as `answer`, and the expected learner node as `target`. Each entry of `places` has its `place` and what stands there: a picture's `concept` and `asset`; a strip's `phrase`; a sound tile's `clip`, as `{ asset, voice, pace }`; or a pitch shape's `tone`, from 1 to 4. It also records `node` for mix-up attribution when an identifiable learner node applies. For a picture this is the named word of that first meaning or the character or part represented. For a strip it is the strip's pattern, if any. For a pitch shape it is the built sound with the asked syllable and chosen tone, if any. A cold distractor or other unattributed place has a null node. A field stays fixed for every try and is null for written, built, typed or spoken answers. A built response holds its own palette (file 04). |
+| `field` | The layout, which is `ring`, or `page` for a question on a passage (4.1), its places, the correct place as `answer`, and the expected learner node as `target`. Each entry of `places` has its `place` and what stands there: a picture's `concept` and `asset`; a strip's `phrase`; a sound tile's `clip`, as `{ asset, voice, pace }`; a pitch shape's `tone`, from 1 to 4; or, on a page, a written choice's `text`. A technical term stands as a picture does, with a null `asset`. It also records `node` for mix-up attribution when an identifiable learner node applies. For a picture this is the named word of that first meaning or the character or part represented. For a strip it is the strip's pattern, if any. For a pitch shape it is the built sound with the asked syllable and chosen tone, if any. A cold distractor or other unattributed place has a null node. So has every place of a question on a passage, whose `target` is null as well, so that nothing there is read as a mix-up. A field stays fixed for every try and is null for written, built, typed or spoken answers. A built response holds its own palette (file 04). |
 | `for` | For a check, a follow-up or the drill of a mix-up that is put through a whole containing the node (file 02), the node it was made for. In a `build` asked again after a wrong piece, that is the piece expected. The attempt's `node_id` is then that whole. The lesson engine reads it back when it works out where a loop stands (4.11). Otherwise null. |
 | `against` | For a question asked straight after two things were set side by side, the node the answer was set beside. That is a question after a `pair` step, in a follow-up or in the drill of a mix-up in review, and also the `build` or `spell` that follows file 04's showing of one piece beside another, or of two sounds heard and spelled together (4.6, 4.13). In a `build` asked again after a wrong piece, that is the piece given. File 02 reads it, with `for` or else the attempt's own node, to know which pair has been drilled. Otherwise null. |
 | `recap` | For a recap question, `{ recap, item }`: the ID that `learner_mark_recap` returned, and the loop item the question counts for. The item ID can differ from the node being tested. Null otherwise. |
+| `passage` | For a question on a passage, `{ passage, question, rests_on, words }`: the passage, the question's `ord`, the sentences it rests on and the words a right answer credits, as file 09 section 4.19 defines them. Null otherwise. |
+| `said` | For a sentence read aloud, the words asked for, each as `{ word, ord, guess_chance }` (file 09 section 4.20). Null otherwise. |
 | `closing` | True for a loop's closing question (4.9), false for every other. The lesson engine reads it back when it works out where a loop stands, so that a closing question already answered is never asked twice. |
 
 **`response`**, for an answer given by choosing:
@@ -217,7 +222,7 @@ reports what happened. It decides nothing about what comes next.
 | Command | Does |
 |---|---|
 | `lesson_offer()` | The opening offer built from `learner_propose`, the available activities, their suggestion, the resumable loop if any, and the last known trackpad proportions. Review availability includes playable extra practice. Before returning, close a loop that was left for longer than `session_gap`, or that was begun under another content or app version (4.11). |
-| `lesson_start(what, rect)` | Starts `loop`, `review`, `checks`, `spelling`, or a free check identified by `{ node, skill }`. Recheck availability before taking the pad. Resume a resumable loop. For an absent loop return the refreshed offer and the model's `waiting` or `all_met` reason. For an available run, take the pad for `rect`, prepare speech where needed and return the first step. |
+| `lesson_start(what, rect)` | Starts `loop`, `review`, `checks`, `spelling`, `reading` (file 09 section 4.18), or a free check identified by `{ node, skill }`. Recheck availability before taking the pad. Resume a resumable loop. For an absent loop return the refreshed offer and the model's `waiting` or `all_met` reason. For an available run, take the pad for `rect`, prepare speech where needed and return the first step. |
 | `lesson_step()` | The step in hand, in full (3.2), or null where no run is on the screen. It may be asked at any time and changes nothing. It is how the screen is rebuilt after the web view reloads. |
 | `lesson_shown(step, times)` | Reports when the prompt appeared and each clip started and ended. For a spelling step, a report with `spelling_visible_at` acknowledges that all of the spelling was drawn. For the current step only, this calls the idempotent `learner_mark_spelled`. |
 | `lesson_pick(step, place, at)` | A choice made without the trackpad: a click with a mouse, or a digit key (4.3). A choice made by touch needs no command: the core reads the touches itself. Returns the step now in hand, or the offer where the run has ended. |
@@ -226,7 +231,7 @@ reports what happened. It decides nothing about what comes next.
 | `lesson_resume(rect)` | Lifts a pause, taking the trackpad again. Where the loop was closed in the meantime (4.11), it returns the opening screen's offer instead of a step. |
 | `lesson_leave()` | Leaves the run. Nothing is ended by it (4.11). |
 | `lesson_more(step, place?)` | The pictures for "show more" (4.18): for the picture at that place of the step in hand, or, with no place, for the step's one picture. The core knows which concept the picture is of, so nothing has to be looked up from an asset. |
-| `lesson_flag(node, asset?)` | Marks a picture, a clip or an earlier form as seeming wrong, or, with no asset, a character's strokes. Passed to `learner_flag`. |
+| `lesson_flag(node, asset?)` | Marks a picture, a clip or an earlier form as seeming wrong, or, with no asset, a character's strokes. Passed to `learner_flag`. In a reading `node` may be a sentence's phrase ID, with no asset: the sentence is then marked as a text, through `learner_flag_text` (file 09 section 4.12). |
 | `lesson_example(example)` | One of the examples, as a step of the kind `example`, for the key card to play again (4.18). The step in hand stays as it is. |
 | `lesson_clock()` | The core's time in milliseconds, for the round trip that measures how far the web view's clock stands from it (4.22). |
 | `lesson_summary()` | What the closing screen shows (4.17). |
@@ -243,11 +248,12 @@ preferences go through file 02 instead.
 
 **Shapes.** A field that does not apply is null. A place is one of the ring's eight, or
 `centre` (4.1). In the rows the places are `T1` to `T6` along the top and `B1` to `B6`
-along the bottom, each from the left.
+along the bottom, each from the left. On a page the four places of the choices are `B1` to
+`B4`, from the left.
 
-- `what`, of `lesson_start`, is `loop`, `review`, `checks`, `spelling` or `{ node, skill
-  }`, where `skill` may be null as file 02's `learner_cold_check` allows. `rect` is as
-  file 03's `pad_enter` takes it.
+- `what`, of `lesson_start`, is `loop`, `review`, `checks`, `spelling`, `reading` or `{
+  node, skill }`, where `skill` may be null as file 02's `learner_cold_check` allows.
+  `rect` is as file 03's `pad_enter` takes it.
 - `lesson_start` and `lesson_resume` return `{ step }`, or `{ offer, reason }` where no
   step could be started. The reason is file 02's: `all_met` or `waiting` for a loop,
   `not_ready` or `no_host` for a node. It is `unplayable` where nothing of the run can
@@ -276,15 +282,15 @@ along the bottom, each from the left.
 - `lesson_more` returns `{ same, kind, others }`: lists of pictures as `{ concept, asset
   }`, with at most one in `kind` (4.18).
 - `example`, of `lesson_example`, is `ring`, `shapes`, `tiles`, `pad`, `build`, `speak`,
-  `gap` or `typing`, in the order of the table of 4.12. It returns `{ step }`. That step
-  is not put in hand, and nothing is reported for it. An example that a run plays before
-  a first use is an ordinary step of the run, and needs no call.
+  `gap`, `typing` or `page`, in the order of the table of 4.12. It returns `{ step }`.
+  That step is not put in hand, and nothing is reported for it. An example that a run
+  plays before a first use is an ordinary step of the run, and needs no call.
 - `lesson_summary()` returns `{ items, offer }`. Each item is `{ item, written, picture,
   ear, eye, hand }`: its written form as text, its picture as `{ concept, asset }`, and
   file 02's values for the `oral`, `reading` and `writing` families, each null where the
   family does not apply (4.17). `offer` is as `lesson_offer` returns it.
 - `lesson_leave`, `lesson_flag` and `lesson_shown` return nothing. `asset`, of
-  `lesson_flag`, is null for a character's strokes.
+  `lesson_flag`, is null for a character's strokes and for a sentence.
 - `lesson_credits()` returns `{ sources, media, voices, app }`. The first two are the
   lists of file 01's `credits` and the third is the list of file 05's `audio_credits`,
   each as its own file returns it. `app` is the app's own list, with each entry as
@@ -303,7 +309,8 @@ along the bottom, each from the left.
 | `more_owed` | boolean | Whether more is owed than the squares show, so that the row fades. |
 | `unsettled` | list of `{ node, value }` | The unsettled nodes, while pressure is high, each with the same combined value, from `learner_confidence_map`. Otherwise empty. |
 | `checks`, `spelling` | boolean each | `checks` is true on a new profile, where nothing has been met, while a check of the edge search can be played: that is when file 02 can suggest `checks`. `spelling` says whether a spelling lesson can be played. |
-| `selected` | `loop`, `review`, `checks`, `spelling` or null | The offer selected when the screen opens (4.12). |
+| `reading` | `{ introduces }`, or null | The reading on offer (file 09 section 4.24), or null where no passage can be given. `introduces` is true where it would introduce a term of an open field. |
+| `selected` | `loop`, `review`, `checks`, `spelling` or null | The offer selected when the screen opens (4.12). A reading is on offer without ever being the one selected. |
 | `stage` | `{ width_mm, height_mm }` | The trackpad's size as last known. |
 
 Events: `lesson:step`, when the step in hand changes without the web view having asked, as
@@ -336,7 +343,7 @@ A step is the one thing the web view is ever told to show. `lesson_step` returns
 | `kind` | a kind of the table below | |
 | `item`, `node` | IDs, or null | The loop item and the node the step concerns. |
 | `exercise` | an exercise type of 4.4, or null | For a `question`. |
-| `layout` | `square`, `ring` or `rows` | How the stage is laid out (4.1). |
+| `layout` | `square`, `ring`, `rows` or `page` | How the stage is laid out (4.1). |
 | `show` | by kind | What to draw: pictures, characters, strokes, a field's places, pitch shapes and marks, each as section 2.1 writes such an entry, and without a field's `answer`, `target` and `node`. |
 | `clips` | list of `{ moment, clip, frames }` | What to play, in order: the moment's name (4.14), and its clip or its frames as file 05 returns them. |
 | `waits` | `go_on`, `choice`, `pad`, `speech`, `build` or `typing` | The answer it waits for. A step that waits for speech as practice takes "go on" as well. |
@@ -361,7 +368,7 @@ whole step. As an argument, and in `lesson:busy`, it means the step's ID.
 | `say` | Something to say with nobody listening, where a spoken answer cannot be assessed (4.15) | Go on |
 | `form` | A character alone | Go on |
 | `origin` | The earlier forms of a character, then its strokes (4.7) | Go on |
-| `parts` | A character's pieces pointed out in turn (4.7) | Go on |
+| `parts` | A character's pieces pointed out in turn (4.7), or the words a technical term is made of (file 09 section 4.4) | Go on |
 | `watch` | A character written stroke by stroke by the program, from file 03's `ink_reference` | Go on |
 | `trace`, `guided` | The learner writes over an outline, then without one (file 03) | The pad |
 | `bind` | Character, picture and sound together. For a piece that is shown with a meaning and has no word the learner has met: the piece and its picture, with no sound (4.7). | Go on |
@@ -372,13 +379,15 @@ whole step. As an argument, and in `lesson:busy`, it means the step's ID.
 | `pair` | Two things that were taken for each other, each shown and heard in turn (4.6) | Go on |
 | `strip`, `contrast` | A phrase with its pictures; two phrases set against each other (4.10) | Go on |
 | `spelling`, `tones`, `sounds` | A word's spelling; tones as said beside tones as written; sound tiles with their spellings (4.13) | Go on |
+| `page` | A passage on the stage, to be read (file 09 section 4.18) | Go on |
 | `closing` | The run's items in their colours (4.17) | Go on |
 
 A step that only shows something is not recorded. An item's introduction is recorded when
 its last step ends, by `learner_mark_introduced`.
 
 A step carries no English, and no spelling outside a spelling lesson, under the rule of
-file 01 section 3.3. A sound is named by its node and its tone, and is drawn as a pitch
+file 01 section 3.3. The one English a step may carry is a technical term's, where file 09
+section 4.6 puts it. A sound is named by its node and its tone, and is drawn as a pitch
 shape. In a spelling lesson a step carries what `spell_show` has allowed. Node IDs do
 cross to the web view, and some hold a reading in their key. They cross as keys and are
 never drawn: file 01's rule is about what is shown.
@@ -406,6 +415,9 @@ never drawn: file 01's rule is about what is shown.
 - Speech (file 06): the voice commands of its section 3.1, `speech_prepare`,
   `speech_can_score`, `speech_score`, `speech_rest`, `speech_status`, `speech_calibration`,
   `speech_set_sounds`.
+- For technical terms and readings (file 09): the `graph` crate's `fields`, `field_terms`,
+  `term`, `passages`, `passage` and `introducing`, and file 02's `learner_destinations`,
+  `learner_mark_consulted` and `learner_flag_text`.
 
 ### 3.4 Order of work for one question
 
@@ -429,7 +441,7 @@ the trackpad, read from the device: 132 by 82 mm on this laptop. It is the pad o
 in use for the whole of a lesson and not only for writing. A spot on the trackpad is the
 same spot on the stage.
 
-The stage is laid out in one of two ways, and never both at once.
+The stage is laid out in one of three ways, and never two at once.
 
 **The square and its wings**, for showing and for writing:
 
@@ -471,6 +483,15 @@ The stage is laid out in one of two ways, and never both at once.
   top edge and six along the bottom. The band between them is the centre, and holds the
   same things.
 
+**The page**, for a passage to be read (file 09 section 4.18):
+
+- **The text** fills the stage from its upper edge, set as a paragraph in the Chinese
+  face. A finger on it lights the word under it, the light follows a slide, and a lift on
+  a lit word asks for that word's card (4.18).
+- **The foot of the stage** holds a question, while one is asked: the statement on a line
+  of its own, and under it four places in a row along the lower edge, each holding one
+  written choice. A choice is made as on the ring (4.3).
+
 **The window.** The stage is centred and takes `stage_width` of the window's width, or as
 much as its height allows. The window cannot be made smaller than `window_min`. Beneath
 the stage runs one band. At its left is the **row**: a small square for each item of the
@@ -508,7 +529,7 @@ One hand is on the trackpad, so every action has a key under each hand.
 | Show more | `W` | `.` | Where a picture is on the stage |
 | Hear yourself, then the model | `E` | `,` | After a spoken answer |
 | Mark as seeming wrong | `F` | `J` | Where a picture or a character is shown, or a clip has played |
-| Choose a place on the ring | `1` to `8` | `1` to `8` | A choosing question, where the trackpad is not in use (4.3) |
+| Choose a place on the ring, or on a page | `1` to `8` | `1` to `8` | A choosing question, where the trackpad is not in use (4.3) |
 | The key card, with the example | `` ` `` | `` ` `` | Everywhere |
 | Close a card. With none open: pause; pressed again, leave. On a closing screen, leave at once (4.17). | Escape | Escape | Everywhere |
 
@@ -573,11 +594,12 @@ As file 04 section 4.5 defines it for tiles, so for every choice:
 - **A touch counts for a step only if it began after the web view reported that step as
   shown** (`lesson_shown`). One that began earlier chooses nothing. So nothing is chosen
   before it could be seen, and a touch meant for one step cannot land on the next.
-- **Without the trackpad** a choice is a click with a mouse, or, on the ring of a
-  choosing question, a digit key: 1 to 8 choose the eight places in the ring's order.
-  These reach the core through `lesson_pick`, and the attempt's `device` is then `mouse`
-  or `keys`. Nothing on the stage shows the digits; for such a step the key card does.
-  Building has no digit keys: its fallback is the mouse, as file 04 lays down.
+- **Without the trackpad** a choice is a click with a mouse, or, on the ring of a choosing
+  question, a digit key: 1 to 8 choose the eight places in the ring's order. On a page, 1
+  to 4 choose its four places from the left. These reach the core through `lesson_pick`,
+  and the attempt's `device` is then `mouse` or `keys`. Nothing on the stage shows the
+  digits; for such a step the key card does. Building has no digit keys: its fallback is
+  the mouse, as file 04 lays down.
 - **A sound tile without the trackpad** is played by a first click or key on it and
   chosen by a second on the same tile. Both are kept in `touches`.
 
@@ -598,6 +620,8 @@ Every type tests one named skill.
 | `build` | A character's `assemble` | The picture and clip of the word that brought the character. For a character asked as itself, the picture it was shown with, and no clip. | Built from pieces (file 04) |
 | `gap_write`, `gap_build` | The `write` or `assemble` of a grammar word's character. The `write` of a grammar word of several characters. | A phrase's clip, and the phrase written with the word left out | Handwritten, or built |
 | `phrase_pick` | A pattern's `listen` when the phrase is heard, its `read` when it is shown | A phrase | Its strip of pictures, chosen among strips |
+| `passage_pick` | The `read` of the words that a passage's statement rests on, as indirect evidence only (file 09 section 4.19) | A passage, and under it a statement with a gap | One of four written choices, chosen on the page |
+| `sentence_say` | The `read_aloud` of each word asked for in a sentence of a passage (file 09 section 4.20) | The sentence, lit in its passage. Nothing is played. | Spoken |
 | `spell` | A sound's `spell` (file 04) | The sound's clip. For a neutral-tone sound, one of its frames. | Typed, with its tone |
 
 **Asked through a word.** A character that has no word and no hint of its own cannot be
@@ -613,7 +637,7 @@ Steps that are practice. Each is stored with the context `practice` and is never
 | Type | What it is |
 |---|---|
 | `trace`, `guided` | The pad's two practice modes (file 03). |
-| `repeat` | A new sound, a word or a phrase said after the model. Stored with its recording, which is not scored: it is never sent to `speech_score` and does not feed the learner's scale (file 06 section 4.6). The attempt's node is the sound or the word, and for a phrase its pattern (file 00). |
+| `repeat` | A new sound, a word or a phrase said after the model. Stored with its recording, which is not scored: it is never sent to `speech_score` and does not feed the learner's scale (file 06 section 4.6). The attempt's node is the sound or the word, and for a phrase its pattern (file 00). A sentence of a passage has no pattern, and its attempt names the sentence's first word that is not a name (file 09 section 4.20). |
 | `say_free` | A speaking step where a spoken answer cannot be assessed (4.15). No capture. |
 | `guess` | A guess before an item is taught (4.8). |
 
@@ -623,9 +647,9 @@ The spelling steps that file 04 calls practice are stored the same way.
 
 | Type | Pass mark | Guess chance | Unit of work | Pause threshold | Scorer |
 |---|---|---|---|---|---|
-| `hear_pick`, `see_pick`, `phrase_pick`, `sound_pick` | 1 | One over the number of choices shown | None | None | `lesson.pick` |
+| `hear_pick`, `see_pick`, `phrase_pick`, `sound_pick`, `passage_pick` | 1 | One over the number of choices shown | None | None | `lesson.pick` |
 | `tone_pick` | 1 | One over the number of tones the learner has met, which is at most four | None | None | `lesson.pick` |
-| `picture_say`, `see_say`, `echo` | 0.5, which file 06 fixes | Sum the probabilities of the distinct accepted tone vectors on the judged positions (below). | None. Only thinking time counts (file 02). | File 06's `quiet_ms` | `speech.say` |
+| `picture_say`, `see_say`, `echo`, `sentence_say` | 0.5, which file 06 fixes | Sum the probabilities of the distinct accepted tone vectors on the judged positions (below). `sentence_say` declares one for each word asked, over that word's own syllables (file 09 section 4.20). | None. Only thinking time counts (file 02). | File 06's `quiet_ms` | `speech.say` |
 | `write`, `gap_write` | `legible_pass`, with every stroke accepted, in length as in shape, and no error of count, order, direction or misreading (file 03 section 4.8) | 0.001 | The reference stroke length of the characters asked for, in box widths (file 01) | File 03's `pause_ms` | `ink.hand` |
 | `build`, `gap_build` | 1: every decision right (file 04) | The figure `build_begin` returns (file 04): one over the arrangements shown, taken once for each way the arrangement can be given, times one over the tiles shown for each slot. That is 1 in 640 for two slots. For a character written against its diagram's usual order the arrangement is left out, since the order of filling gives it away: 1 in 64. | One slot | File 03's `pause_ms` | `build.parts` |
 | `spell` | 1 | 0.001 | None | None | `spell.syllable` |
@@ -741,9 +765,10 @@ answers of their own, and blends them out as those arrive.
 All nine numbers are guesses. They are replaced from the traces of hands-on tests 1 and
 5, which are the first recorded.
 
-**Tries and contexts.** A question about something taught allows up to three tries. A
-cold check allows one: a second try at something never taught would be a guess. A
-recording that could not be judged uses up no try (file 06).
+**Tries and contexts.** A question about something taught allows up to three tries. A cold
+check allows one: a second try at something never taught would be a guess. The two
+questions of a reading allow one each (file 09 sections 4.19 and 4.20). A recording that
+could not be judged uses up no try (file 06).
 
 | Context | Used for |
 |---|---|
@@ -752,6 +777,7 @@ recording that could not be judged uses up no try (file 06).
 | `cold` | An opening check, a check of a side marked `check`, and a check ahead in review. |
 | `diagnosis` | A follow-up (4.6), and the question that follows a mix-up being shown in review (4.13). Both are coaching. |
 | `free` | A node the learner opened themselves, from the map (4.13). Three tries where the node has been taught, and one where it has not. |
+| `reading` | The two questions of a reading, `passage_pick` and `sentence_say` (file 09). |
 | `practice` | The steps listed above. |
 
 ### 4.5 Fields
@@ -787,6 +813,14 @@ A field is the set of choices a question offers.
   (file 02), its field takes other wrong pictures where the learner has met enough, and
   a concept's other approved picture where it has one. The places are dealt afresh in
   any case.
+
+**English, for a question about a technical term.** Every place then holds a term's
+English, and none a picture. File 09 section 4.6 says which terms the wrong ones are.
+Otherwise the rules above hold.
+
+**Written choices, for a question on a passage.** The four are the passage's own words,
+fixed when the text was made (file 09 section 4.19). They take their places by the
+question's ID.
 
 **One answer.** File 00 section 4 requires a prompt to point at one answer. For a written
 or built answer the picture does that. For the rest:
@@ -1131,6 +1165,12 @@ asks for it.
   cannot is not asked at all: its first question is the gap of a phrase (4.10). That is
   file 02's rule.
 
+**A technical term** (file 09) is introduced by the steps of a word with a meaning, with
+its English wherever the picture would stand (file 09 section 4.6). A term made of terms
+has one step more before its `bind`: a `parts` step that shows it divided into its words
+(file 09 section 4.4). A term that needs its context is never introduced in a loop. A
+reading introduces it (file 09 section 4.22).
+
 **A word presented again**, as a refresher in a phrase loop or after a missed recap
 (4.11), gets steps 1 and 7 only: the picture with the sound, then the written word with
 both. After a missed written question in a recap it gets its `watch` step as well. A
@@ -1160,7 +1200,8 @@ harm where it cannot. So a guess is offered in one case only.
   or its hint.
 
 A word with nothing familiar in it never opens with a guess. Nor does a grammar word or a
-pattern.
+pattern. A technical term is guessed among English, on these conditions as file 09 section
+4.6 reads them.
 
 **How.**
 
@@ -1659,6 +1700,9 @@ since every introduction begins with a clip.
 - **With the pinyin tool on**, and either playable word presentations (`spell_next`) or
   playable first spelling questions (`spell_askable`), a third offer stands at the lower
   edge between the halves: a pitch shape over a blank. It starts a spelling lesson (4.13).
+- **A reading** is on offer wherever a passage can be given (file 09 section 4.24): three
+  short rows of pale bars at the upper edge between the halves. It is never the offer
+  selected when the screen opens.
 - With nothing left to teach the left half is empty. It is empty too when what is left
   cannot be taught in this build or with what is switched on, which file 02 reports as
   `waiting`. With nothing that review could ask now, the right half is.
@@ -1715,6 +1759,7 @@ nothing is required. Taking the suggestion:
 | Speaking | `repeat`, `echo`, `picture_say`, `see_say` |
 | The gap in a phrase | `gap_write`, `gap_build` |
 | Typing a spelling | `spell` |
+| A word touched on a page | The first `page` step, while no `passage_pick` has been answered (file 09 section 4.18) |
 
 "Show more", marking and "hear yourself" have no example of their own. The key card shows
 them.
@@ -1729,7 +1774,7 @@ first submitted answer, or excluded for the run when none of its contexts can be
 
 | Purpose | Asked as |
 |---|---|
-| `due`, `unasked`, `unproved` | The skill's exercise, with the context `review`. `unproved` is a skill answered right so far, and not yet often enough to rule out luck: it is asked again after a gap, without waiting for its memory to fade (file 02). A written skill is owed only where its stroke order is on record (file 02), and the check of 4.5 holds for whatever is returned. |
+| `due`, `unasked`, `unproved`, `passage`, `consulted` | The skill's exercise, with the context `review`. `passage` and `consulted` are what a reading leaves owed (file 02 section 4.12). `unproved` is a skill answered right so far, and not yet often enough to rule out luck: it is asked again after a gap, without waiting for its memory to fade (file 02). A written skill is owed only where its stroke order is on record (file 02), and the check of 4.5 holds for whatever is returned. |
 | `mixup` | `pair`, then one question by the skill's own exercise about one of the two. For a skill answered by choosing, that is a choice between the two. Through a character that contains them, where file 02 says so. It is coaching, as a follow-up is: the answer has just been shown, so the question is stored with the context `diagnosis` and earns no proof. Its prompt names the partner as `against` (2.1), which is how file 02 knows the pair was drilled and need not be offered again until it is confused again. |
 | `speed` | The skill's exercise once more, with the context `review`. Nothing on the screen says that speed is the point. There are no timers. |
 | `ahead` | A cold check, with the context `cold` |
@@ -1768,6 +1813,9 @@ learner is back on the map. The run's last report says whether the answer was ri
 and after a failure the map can show the route to the node, from file 02's
 `learner_route`. File 08 section 4.11 says how it is shown. A run begun on the map and
 left with `lesson_leave` goes back to the map as well.
+
+**A reading** is a run of its own kind, and file 09 section 4.18 lays out its steps. It
+holds the trackpad as a loop does, ends on the opening screen, and needs no resuming.
 
 **A spelling lesson** exists only while the pinyin tool is on (file 04). It is its own
 kind of run.
@@ -1846,12 +1894,14 @@ chosen by `audio_model`, which needs an ID for the moment (file 05).
 | `pair` | Each side of a mix-up (4.6) |
 | `tile` | A sound tile, with its place |
 | `spelling` | A word, in a spelling lesson |
+| `sentence`, `card`, `name` | In a reading (file 09): a sentence heard through, the word of a card, and a name that was touched |
 
 - **The ID of a moment** names what the moment belongs to, then the moment, then a count
   where one moment comes more than once. An introduction's moment belongs to the loop and
   the item's place in it. A moment of a question belongs to the question, by its ID. A
-  moment of a spelling lesson belongs to the word. The same moment therefore always has
-  the same ID, and so always the same clip.
+  moment of a spelling lesson belongs to the word. A moment of a reading belongs to the
+  passage, and to the place in it of the sentence or the word. The same moment therefore
+  always has the same ID, and so always the same clip.
 - **A clip starts when its step is on the screen**, and never before its picture has been
   decoded and drawn.
 
@@ -1871,7 +1921,8 @@ it plays the step's clip again and nothing is counted.
 
 **Pace and voice.** Nothing on the screen says which pace is playing, that it has changed,
 or whose voice it is. A second "hear it again" of a natural clip brings the careful one
-(file 05), and that is not marked either. The learner hears it.
+(file 05), and that is not marked either. In the step of a reading that only plays a
+sentence, the first already does (file 09 section 4.16). The learner hears it.
 
 **Frames.** A neutral-tone sound is heard only in a frame, after a carrier syllable (file
 05), and the carrier must not be taken for part of the word.
@@ -1990,6 +2041,8 @@ The substitutes, in a loop:
 - An introduction's `repeat` still records unscored practice while the microphone is
   available and enabled. With the microphone off or unavailable, the `sound` step plays
   twice and the `repeat` is omitted.
+- A `sentence_say` has no substitute. The reading goes on without it (file 09 section
+  4.20).
 
 **Where permission was refused or no microphone was found**, the message that says so
 offers to switch `speech.use` off. File 02 leaves spoken skills out of an item's values
@@ -2180,11 +2233,16 @@ step, each at a place on the ring:
 | W | The picture that is lit or shown |
 | E | The clip last played, as the mark of a sound. Lighting it plays it again. |
 | N | The character on the stage. In an `origin` step that is whichever form stood on the stage when the card was opened: the oldest form or the seal form, each marked by its own asset, or the strokes once the modern character is being written. Anywhere else, its strokes. |
+| N, in a reading | The sentence that is lit, as a text (file 09 section 4.12) |
 
 A touch and a lift marks one, through `lesson_flag`. Lifting on the centre marks nothing.
 A mark changes nothing in the lesson and nothing in the learner's progress (file 02). It
 sends the item back to the review pages of files 01 and 05. A character's strokes can be
 marked too: file 03 relies on that, and files 01 and 02 carry the mark.
+
+**The card of a word**, in a reading, is file 08's card of that word (its section 4.9),
+laid beside the word and closed as any card is. A touch lifted on the word opens it. File
+09 section 4.21 says which words have one, and what opening it records.
 
 **The key card**, on `` ` ``, is a drawing of the two groups of keys with each key's
 symbol on it. The keys that act in the step in hand are black and the rest grey. With the
@@ -2203,10 +2261,11 @@ word is not in the tier keeps its symbol.
 | Screen | Holds | Words on it |
 |---|---|---|
 | The opening screen | The offers (4.12) | None |
-| The stage | Every step of 3.2 | Mandarin only, and pinyin in a spelling lesson |
+| The stage | Every step of 3.2 | Mandarin only; pinyin in a spelling lesson; a technical term's English (file 09) |
 | The pause card | "Go on" and "leave" | None |
 | The key card, the "show more" card, the marking card | 4.18 | None |
 | The card for speaking paused | 4.15 | None |
+| The card of a word, in a reading | 4.18 | A technical term's English |
 | The closing screen | 4.17 | Mandarin only |
 | Settings, with the voice check, the profiles and the credits | 4.21 | English, and names as the licences require |
 | Messages | No content installed (file 01). A damaged profile, or recordings that cannot be saved (file 02). The trackpad cannot be read, so the mouse is in use (file 03). The input-method notice (file 04). No sound can be played (file 05). Microphone permission (file 06). | English |
@@ -2987,7 +3046,5 @@ could not be asked is owed as unasked once it can be.
 ## 9. Carried forward
 
 What this file handed to files 00 to 06 is stated in those files, and is not repeated
-here. What it handed to file 08 is settled there. What it hands to file 09 is in the
-README's list "File 09 must settle", in the entries that begin "From file 07". What it
-hands to hands-on tests 1 and 5 is in section 7 and in the README's list of feasibility
-tests.
+here. What it handed to files 08 and 09 is settled in those two. What it hands to hands-on
+tests 1 and 5 is in section 7 and in the README's list of feasibility tests.
