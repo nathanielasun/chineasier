@@ -480,14 +480,14 @@ hold two things for it:
   and stand on the term's card under its English. One is shown only where the learner has
   met every other word of it.
 
-A term that needs its context and has no introducing passage in the build is **held
-back**, and so is a term made of terms while one of its parts is held back (4.4). File 02
-holds back a grammar word that has no phrase to be used in, and this is the same. No loop
-teaches the term and no reading can. It is on no route, its own included: set as a
-destination it has no route yet (file 02 section 4.14). It is ready all the same, so it
-can be checked cold and tried from the map. `texts report` lists the terms held back.
-Describing sentences are shown where the build has them, and no other term has any in this
-design.
+A term that needs its context is **held back** while the build lacks either of the two: an
+introducing passage, or a describing sentence that is ready. So is a term made of terms
+while one of its parts is held back (4.4). File 02 holds back a grammar word that has no
+phrase to be used in, and this is the same. No loop teaches the term and no reading can.
+It is on no route, its own included: set as a destination it has no route yet (file 02
+section 4.14). It is ready all the same, so it can be checked cold and tried from the map.
+`texts report` lists the terms held back, each with what it lacks. No other term has
+describing sentences in this design.
 
 ### 4.6 How a term is taught and asked
 
@@ -1313,9 +1313,9 @@ The program checks one thing about a text: that the learner can read it.
 **A passage can be read** when it is in the build, this learner has not marked it (4.12),
 and every word of its sentences is met (file 02 section 4.5). Names are left out of that
 count, and a short form counts as its term. An introducing passage can be read when every
-word of it but the term it teaches is met, and, where the term has a describing sentence,
-every other word of the first of them as well: the card that opens in that reading is then
-able to say what the term is.
+word of it but the term it teaches is met, and every other word of the term's first
+describing sentence is met as well: the card that opens in that reading is then able to
+say what the term is.
 
 **A question can be asked** when every word of its statement is met, and it has not been
 **used**. A question is used once an attempt at it exists: an answer, or a "don't know".
@@ -1682,7 +1682,7 @@ really gives each word.
 | A build has no field | The fields sheet is not offered, and the map has two sheets. |
 | A build has no passage | No reading is on offer. Nothing else changes. |
 | A term's English is not confirmed | The English with a question mark, on every screen that shows it. |
-| A term that needs its context has no introducing passage in the build | The term is held back (4.5). Its tile is on the fields sheet and its card shows its English. It is on no route, and set as a destination it has no route yet. It can be tried from the map. |
+| A term that needs its context has no introducing passage in the build, or no describing sentence that is ready | The term is held back (4.5). Its tile is on the fields sheet and its card shows its English. It is on no route, and set as a destination it has no route yet. It can be tried from the map. |
 | A field has fewer than two met terms | A question about a term cannot make a field of choices. Its skill stays unasked until it can, as file 07 has it for pictures. |
 | The learner sets a destination in a field at a few dozen words | The route teaches the terms with their characters, as any word is taught. Reading in the field waits until the words of its passages are met. Nothing is refused. |
 | Every readable passage has been asked | The reading offer is absent from the opening screen. |
@@ -1759,9 +1759,9 @@ for connected speech.
      term made of terms has `made_of` edges in order. `prerequisites` of 聚变反应堆 holds 聚变
      and 反应堆.
    - A technical term with no picture is ready, and its concept is marked `english`. A
-     term that needs its context and has no introducing passage in the build is in no
-     route. With one, it is in the route after the unmet words of that passage and of its
-     first describing sentence.
+     term that needs its context is in no route while the build lacks its introducing
+     passage or a ready describing sentence. With both, it is in the route after the unmet
+     words of that passage and of its first describing sentence.
    - A name is a word with `name` 1, no meaning and no row of `layout`.
 3. **Offering.**
    - With no destination set, no loop holds a word of no tier, after any number of loops.

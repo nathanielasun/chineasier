@@ -1236,8 +1236,9 @@ field are never candidates: a rude expression, unless it is itself an active des
 and an unmet term that needs its context, which a reading introduces and no loop does. A
 term made of terms is not a candidate either while one of its parts is such a term and
 unmet (file 09 section 4.4). A term is held back, like a grammar word with no phrase, in
-the two cases of file 09 section 4.5: it needs its context and has no introducing passage
-in the build, or it is made of terms and one of its parts is held back.
+the two cases of file 09 section 4.5: it needs its context and the build lacks its
+introducing passage or a ready describing sentence, or it is made of terms and one of its
+parts is held back.
 
 ### 4.11 Cold checks and finding the edge
 
