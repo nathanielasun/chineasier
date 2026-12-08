@@ -556,8 +556,8 @@ calls it to place the fields sheet, and the `domains` hook calls it to write
 `domain_term.ord`. The order is:
 
 1. by `level`, lowest first, with a term made of terms taken at the highest level among
-   itself and those of its parts that the field holds, so that this rule never sets it
-   before a part;
+   itself and every term of the field that it is made of, the parts of its parts included,
+   so that this rule never sets it before a part;
 2. a term made of terms after each of its parts;
 3. the commoner first, by file 01's `zipf`, a word with none coming after every word that
    has one;
@@ -1811,8 +1811,9 @@ for connected speech.
 2. **The build.**
    - `domain_term.ord` follows the four rules of 4.7 on a made-up field: levels in order,
      a term after its parts, commoner first, then by ID. A term of level 1 with a part of
-     level 2 stands after that part, among the words of level 2. A word that a field lists
-     at level 2 and its sub-field at level 1 has each level in that field's own row.
+     level 2 stands after that part, among the words of level 2. So does a term of level 1
+     whose part of level 1 has itself a part of level 2. A word that a field lists at
+     level 2 and its sub-field at level 1 has each level in that field's own row.
    - A term's first meaning has `in_domain` to its field and to each field above it, and a
      term made of terms has `made_of` edges in order. `prerequisites` of 聚变反应堆 holds 聚变
      and 反应堆.
