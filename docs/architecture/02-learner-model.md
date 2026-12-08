@@ -611,14 +611,17 @@ unfamiliar if it appeared in a lesson?
 A node is **met** when either of these holds:
 
 - **Taught.** It has an `introduced` event in force. The lesson engine names every node a
-  loop actually presented, and the term that a reading introduced (file 09). An item is
-  shown whole, so everything it needs is in front of the learner, and the lesson engine
+  loop actually presented, and the term that a reading introduced, with its concept. A
+  reading presents no more than that, so nothing the term needs is named there, and a
+  later loop teaches what is still unmet of it (file 09 section 4.22). An item of a loop
+  is shown whole, so everything it needs is in front of the learner, and the lesson engine
   names all of it. A needed node that was already met by being shown is not taught again
   in what the learner has proved of it. It appears in its place inside the item, is named
   with the rest, and so becomes taught as well. What was not proved is still taught: a
   character shown only through reading or building has been recognised and never written,
-  so it gets its stroke order, traced, when the item's writing is taught. A taught item
-  can therefore never be left resting on something that later goes back to unmet.
+  so it gets its stroke order, traced, when the item's writing is taught. An item taught
+  in a loop can therefore never be left resting on something that later goes back to
+  unmet.
 - **Shown.** The learner has proved it without being taught. A proved skill meets its own
   node and, with it, what the answer necessarily involved:
 

@@ -1572,8 +1572,11 @@ A term that needs its context (4.5) is met in an introducing passage of its fiel
    reading is still in its `page` step.
 3. "Go on" again closes the card, ends the `page` step and records the term as taught:
    `learner_mark_introduced`, called with the passage in place of a loop, names the term
-   and everything it brings, as a loop names a word's. No stroke order was traced, and
-   file 02 keeps that as its own fact.
+   and its concept, which the card showed by its English. It names nothing else. A loop
+   shows each thing an item needs, and a reading does not: no character, part or sound of
+   the term was presented here, no picture of what a character hints at was shown, and no
+   stroke order was traced. What the learner had not met of these stays unmet (file 02
+   section 4.5).
 4. The passage is heard through, as in step 4 of 4.18.
 
 - **The term's card is never a consulting in this reading**, whether it opens by itself or
@@ -1581,9 +1584,12 @@ A term that needs its context (4.5) is met in an introducing passage of its fiel
   any newly taught word is.
 - **The term is not asked in the reading that introduced it.** Its skills are unasked from
   then on. Review asks them, with English where a picture would stand (4.6).
-- **Its writing is taught later, in a loop.** A met word of an open field whose character
-  has never had its stroke order introduced is a candidate (file 02 sections 4.5 and
-  4.10), and a loop then teaches the writing alone.
+- **What the reading did not present is taught later, in a loop.** The term is then a met
+  word with something left to teach, which makes it a candidate while its field is open
+  (file 02 sections 4.5 and 4.10): a character, part or sound it needs is unmet, or a
+  character of it has never had its stroke order introduced. The loop that brings it
+  teaches those and nothing the learner already has. For a term whose characters were all
+  met, that is its writing alone.
 - **A term already proved cold** is met, and its introducing passage is then never wanted
   (4.17).
 
@@ -1940,8 +1946,12 @@ for connected speech.
     - A touch on a name plays its clip and writes nothing.
 13. **Introducing a term.**
     - The reading shows the term once, dotted and blue. After the card, the term has an
-      `introduced` event that names the passage, and its skills are unasked.
-    - A later loop teaches its writing and nothing else of it.
+      `introduced` event that names the passage, the term and its concept, and no other
+      node, and its skills are unasked.
+    - Where every character of the term was met, a later loop teaches its writing and
+      nothing else of it. Where one was not, that character is still unmet after the
+      reading, on replay as well, and the loop presents it in full, with the picture of
+      what it hints at.
 14. **The opening screen.** The reading offer stands at the upper edge while a passage can
     be given, is blue while an introducing passage is wanted, and is never the offer
     selected when the screen opens.
