@@ -932,22 +932,22 @@ seeming wrong, with the key that marks a picture or a clip in a lesson (file 07)
 - **The second review.** For a withdrawn text `texts sheet reviewer` writes each of these
   tasks that has no record after the text's latest `use` record: the `read`, once more;
   the `compare`, once that `read` is filed and where the text has a `meaning` to compare
-  (4.14), which sets the new reading beside the writer's as in any review; and, for each
-  question whose statement that `use` record names, its `answer` runs. The `read` sheet
-  names the marked sentences and statements as places to look, as it names the pairs of
-  check 7, and does not say that a learner marked them. One second review answers every
-  mark that the `use` record names.
+  (4.14), which sets the new reading beside the writer's as in any review; the `source`,
+  for a text about a term; and, for each question whose statement that `use` record names,
+  its `answer` runs. The `read` sheet names the marked sentences and statements as places
+  to look, as it names the pairs of check 7, and does not say that a learner marked them.
+  One second review answers every mark that the `use` record names.
 - **Another reviewer reads it.** A sheet is written for a role and not for one reviewer,
   so the rule is kept where the answer is filed: `texts take` refuses the `read` of a
   withdrawn text from the reviewer whose `read` record last passed it. That is the
   reviewer that accepted the text, and after a second review that put it back, the
   reviewer of that one.
 - **What settles it.** The records that count are those made after the text's latest `use`
-  record: a `read`, a `compare` where one is made, and an `answer` for each question whose
-  statement that record names. The text is `refused` for good as soon as the `read` or the
-  `compare` is `refuse`: a text that failed in use is not written again. It is `accepted`
-  again when the `read` is `pass`, the `compare` is `pass` where one is made, and every
-  such `answer` record is filed, so that no passage goes back into a build while a marked
+  record: a `read`, a `compare` and a `source` where each is made, and an `answer` for
+  each question whose statement that record names. The text is `refused` for good as soon
+  as one of the first three is `refuse`: a text that failed in use is not written again.
+  It is `accepted` again when each of those three that is made is `pass` and every such
+  `answer` record is filed, so that no passage goes back into a build while a marked
   question is still unjudged. A question whose new `answer` record is `refuse` is dropped
   as 4.14 drops any, and a passage left with no question is `refused` as well.
 - **Closing the marks.** When `texts take` files the record that settles the text either
@@ -1918,12 +1918,14 @@ for connected speech.
   both. `texts take` refuses that sheet's answer from the reviewer whose `read` accepted
   the passage, and takes another proved reviewer's. With `read` and `compare` passed after
   the `use` record it is `accepted` again and both lines of `flags.tsv` are `resolved`.
-  With either refused it is `refused`, and the lines are `resolved` all the same. A second
-  run of `texts check` before the review adds no `use` record. Where a statement was
-  marked, the passage stays `withdrawn` until its question's new `answer` record is filed.
-  A mark on a passage that is `refused` already is `resolved` and changes nothing else. A
-  third mark that arrives before the review's answers are filed adds no record, is still
-  open when the passage is put back, and withdraws it again at the next `texts check`.
+  With either refused it is `refused`, and the lines are `resolved` all the same. A marked
+  passage that introduces a term needs a `source` record that is `pass` after the `use`
+  record as well. A second run of `texts check` before the review adds no `use` record.
+  Where a statement was marked, the passage stays `withdrawn` until its question's new
+  `answer` record is filed. A mark on a passage that is `refused` already is `resolved`
+  and changes nothing else. A third mark that arrives before the review's answers are
+  filed adds no record, is still open when the passage is put back, and withdraws it again
+  at the next `texts check`.
 9. **The bank in a build.**
    - A sentence of the bank is a phrase with `lesson` 0, and `phrases_for` never returns
      it.
