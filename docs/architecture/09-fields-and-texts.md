@@ -1023,8 +1023,15 @@ what failed. The checker has a version, which the record carries.
 4. **Terms.** The first mention of any technical term is its full form. In an `introduce`
    text the term occurs exactly once, in full, and no other word is outside `allowed`. In
    a `describe` text the term occurs once.
-5. **New to the bank.** No sentence of the text stands in another accepted text. A passage
-   that repeats another's sentences is no new passage.
+5. **New to the bank.** No sentence of the text, and no statement of its questions, stands
+   as a sentence or a statement in another text that is not `refused` and was written
+   before it: one whose last `write` record is the earlier, or of two written at the same
+   moment the one with the smaller code. A passage that repeats another's sentences is no
+   new passage. And a sentence of the bank is one phrase, with one text's code, licence,
+   attribution and voice (2.4, 4.16), so no two texts that may reach a build can hold the
+   same one. The other text need not be accepted yet: of two texts under review that share
+   a sentence, the later written fails, whichever is checked first. A sentence of a text
+   that is `refused` is free again.
 6. **The questions.** For each: the statement is not a sentence of the passage, does not
    contain one, and is not contained in one. The statement holds a word that tracks
    `read`. The gap is whole items of the statement. The right choice and the three wrong
@@ -1955,7 +1962,11 @@ for connected speech.
 7. **`texts check`.**
    - For each of checks 1 to 6, a made-up text that breaks that check alone is refused
      with it, and the same text mended passes. A question with a rude expression in its
-     statement or among its choices breaks check 6.
+     statement or among its choices breaks check 6. Two texts that share a sentence are
+     filed before either is checked: the later written fails check 5, the other passes,
+     and the same holds where the shared sentence is a statement in one of them. No new
+     text may hold a sentence of a withdrawn text, and one may hold a sentence of a text
+     that is `refused`.
    - A text with a pair found nowhere passes, and the pair is on the reviewer's sheet.
    - A term's short form before its full form is refused. After it, the short form is an
      item of the term with `short` 1. With 包层 standing for 增殖包层, the sentence's
