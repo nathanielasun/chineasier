@@ -202,7 +202,9 @@ All copied from the lock file.
 | `hierarchy` | concept | An ancestor kept to give the concepts structure. Never taught, no picture. |
 | `field` | word, char, comp, sound, domain | A field of file 09, or something only a field's list brings: a term, a name, and the characters, parts and sounds that only they need. A term's concept is of the origin `meaning`, since a built word means it. |
 
-Where a node qualifies in two ways, the earlier row in this table wins.
+Where a node qualifies in two ways, the earlier row in this table wins. A technical term
+that a later tier comes to list is the one exception: it stays of the origin `field`, with
+no tier (file 09 section 4.2).
 
 **`char`** †
 

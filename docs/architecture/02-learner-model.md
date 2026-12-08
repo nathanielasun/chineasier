@@ -1227,10 +1227,12 @@ current one is met, held-back words apart. There are two exceptions.
 - **A destination.** Nodes on its route may come from any tier, and take up to
   `destination_share` of each allowance in force, rounded up to a whole element, so that a
   destination still moves when an allowance is at a floor of one.
-- **A word a pattern is waiting for.** When an unmet pattern of the current tier waits on a
-  word, because it uses the word or because the phrase it is waiting for contains it, that
-  word is a candidate whatever its tier. Without this a pattern could wait on a word from a
-  tier that the pattern itself keeps closed.
+- **A word a pattern is waiting for.** When an unmet pattern of the current tier waits on
+  a word, because it uses the word or because the phrase it is waiting for contains it,
+  that word is a candidate whatever its tier. Without this a pattern could wait on a word
+  from a tier that the pattern itself keeps closed. A technical term of file 09 is not
+  made a candidate this way, though a tier has come to list it: it waits for its field to
+  be open (below; file 09 section 4.2).
 
 **Fields.** A word that only a field of file 09 brings has no tier. It is a candidate only
 while its field is open: an active destination is the field, a field above it, or a
