@@ -55,7 +55,7 @@ Decisions taken for this module:
 | `ucd` | Unicode Character Database | Its table of equivalents for radical-block codepoints, taken only where the shapes agree (section 4.3) | Unicode License V3 |
 | `cedict` | CC-CEDICT | Words, word readings, internal English gloss | CC BY-SA 4.0 |
 | `hsk` | 2025 syllabus lists, read from the `ofou/hsk` mirror | Tier membership, syllabus levels, grammar points and their example phrases | None stated for the official lists. The mirror's MIT line covers its packaging only. |
-| `tatoeba` | Tatoeba Mandarin sentences | Further phrases, after the first build. Sentences written by people, for the checks of file 09. | CC BY 2.0 FR |
+| `tatoeba` | Tatoeba Mandarin sentences | Further phrases, after the first build. Sentences written by people, for the checks of file 09. | CC BY 2.0 FR. A part of the sentences is offered under CC0 as well. |
 | `wordfreq` | `wordfreq` 3.1.1 data | Word frequency | CC BY-SA 4.0 |
 | `subtlex` | SUBTLEX-CH | Character frequency rank | No formal licence; free for research |
 | `cow` | Chinese Open Wordnet 1.1 | Concepts and the kind-of hierarchy | WordNet-style permissive |
@@ -200,7 +200,7 @@ All copied from the lock file.
 | `meaning` | concept | A built word means it. |
 | `hint` | concept | Only a part hints at it. |
 | `hierarchy` | concept | An ancestor kept to give the concepts structure. Never taught, no picture. |
-| `field` | word, char, comp, sound, concept, domain | A field of file 09, or something only a field's list brings: a term, a name, and the characters, parts, sounds and concept that only they need. |
+| `field` | word, char, comp, sound, domain | A field of file 09, or something only a field's list brings: a term, a name, and the characters, parts and sounds that only they need. A term's concept is of the origin `meaning`, since a built word means it. |
 
 Where a node qualifies in two ways, the earlier row in this table wins.
 
@@ -437,7 +437,7 @@ passages from what those commands accepted, and a build runs no model.
 | `lookalikes(id)` | Characters or parts easily taken for this one, closest first (section 4.3). |
 | `pinyin(word)` | The word's written pinyin with tone marks, syllable by syllable: the dictionary tones, not the tones as said. A syllable with the `r` ending is written as one, `nǎr`, as pinyin writes it. |
 | `phrases_for(node)` | Ready phrases that contain a word or show a pattern, among those with `lesson` 1. A sentence of file 09's bank is never returned. |
-| `phrase(id)` | A phrase with its text; its items in order, each with its `ord`, its word, whether it is the pattern's word, and `syllable_start`, the zero-based index of its first syllable in `spoken_reading`; the pattern it shows, if it shows one; and how it is said: `reading`, `spoken_reading` and `spoken_alt`. |
+| `phrase(id)` | A phrase with its text; its items in order, each with its `ord`, its word, whether it is the pattern's word, `short` (1 where it is written with a term's short form, file 09), and `syllable_start`, the zero-based index of its first syllable in `spoken_reading`; the pattern it shows, if it shows one; and how it is said: `reading`, `spoken_reading` and `spoken_alt`. |
 | `contrasts(word)` | Phrase pairs that differ only by that word, both ready: the phrase that has the word, the `ord` the word has in it, and the same phrase without it. |
 | `tiers()` / `tier_nodes(n)` | The tiers present in the build; all nodes in a tier. |
 | `layout(sheet)` / `regions()` | The rows of `layout` for one of the map's sheets; the rows of `region` and `region_span`. File 08 defines them (its sections 2.2 and 3.3). |
@@ -947,12 +947,14 @@ selection alone: only the reading the syllabus lists.
    instead, and is a grammar word: its meaning is its use, and patterns teach it. This
    mark is `link`'s own, taken from the dictionary, and needs no line in `pictures.tsv`.
    The condition there, that a pattern uses every word of the concept, binds only the
-   marks a curator makes. A particle that no pattern uses has the `pattern` gap (4.7). A word
-   counts as a particle when the dictionary describes it as one and the syllabus, where it
-   gives a part of speech, does not disagree. Being named by a pattern does not make a word
-   a grammar word. The syllabus's grammar points name many ordinary words (是, 有, 想, 去),
-   and those keep their meanings and their pictures. Section 4.6 gives the one other way a
-   word becomes a grammar word.
+   marks a curator makes. A particle that no pattern uses has the `pattern` gap (4.7). A
+   word counts as a particle when the dictionary describes it as one and the syllabus,
+   where it gives a part of speech, does not disagree. Being named by a pattern does not
+   make a word a grammar word. The syllabus's grammar points name many ordinary words (是,
+   有, 想, 去), and those keep their meanings and their pictures. A technical term of file 09
+   is never taken as a particle either, whatever the dictionary calls it: its meaning is
+   its English (file 09 section 4.5). Section 4.6 gives the one other way a word becomes a
+   grammar word.
 4. **A concept's code is issued when the decision that needs it is saved**, by a resolver
    or a review page as it writes `senses.tsv`. For a technical term that resolver is file
    09's `resolve terms`, which gives the term a concept of its own, marked `english`, and

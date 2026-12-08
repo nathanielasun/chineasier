@@ -92,7 +92,7 @@ the rest.
 | `zhwiki` | Chinese Wikipedia, the dump named `pages-articles` | The text of each field's pages, in which a term may be found; the site's own tables of how terms differ by region; and text written by people, for the checks of 4.13 | CC BY-SA 4.0 and GFDL, as the dumps' legal page states |
 | `zhwiki-langlinks` | Chinese Wikipedia, the dump named `langlinks` | The title of the English page that matches a Chinese page | As above |
 | `opencc` | OpenCC and the tables it ships | Turning Traditional characters into Simplified, and Taiwan's phrases into the mainland's. It is a tool, pinned in the pipeline's dependency lock. | Apache 2.0 |
-| `tatoeba` | The Mandarin sentences of Tatoeba, which file 01 already lists | Sentences written by people: the known answers a reviewer is proved on (4.14), and word pairs that people use (4.13) | CC BY 2.0 FR, and CC0 for a part |
+| `tatoeba` | The Mandarin sentences of Tatoeba, which file 01 already lists | Sentences written by people: the known answers a reviewer is proved on (4.14), and word pairs that people use (4.13) | As file 01 lists it |
 
 Measured in December 2026, the first dump is about 3.5 GB and the second about 0.3 GB.
 Tatoeba held 89,381 Mandarin sentences, of which 39,281 were in Traditional characters.
