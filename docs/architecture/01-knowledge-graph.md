@@ -299,7 +299,9 @@ last three are the syllabus's own Mandarin headings and statement of the pattern
 **`phrase_item`**: `phrase_id`, `ord`, `node_id`, `is_pattern_word`, `short`. The ordered
 word occurrences, with the pattern's words marked. `short` is 1 where the item is written
 with a technical term's short form, which happens only in a sentence of file 09's bank
-(its section 4.4), and 0 everywhere else.
+(its section 4.4), and 0 everywhere else. Such an item is said with the syllables of the
+short form's characters, as the term reads them, and not with the whole of the term's
+reading. The phrase's `reading` and `spoken_reading` are made from those syllables (4.8).
 
 - `ord` counts from 0. A word that stands twice in a phrase is two items, and an
   occurrence is named by its `ord`.
@@ -468,9 +470,10 @@ is a part's ID or a one-off piece's `piece:` name, and `box` is `{ x, y, w, h }`
 rectangle that holds the piece's strokes, in the 0 to 1 coordinates of the character's
 own strokes.
 
-`phrase(id)` computes each item's `syllable_start` from the number of spoken syllables
-in the preceding items after section 4.8 joins the `r` ending. Its syllables run up to
-the next item's start, or the end of `spoken_reading` for the last word.
+`phrase(id)` computes each item's `syllable_start` from the number of spoken syllables in
+the preceding items after section 4.8 joins the `r` ending. An item with `short` 1 counts
+the syllables of its short form. Its syllables run up to the next item's start, or the end
+of `spoken_reading` for the last word.
 
 Links are loaded into memory when the graph opens; row details are read on demand.
 

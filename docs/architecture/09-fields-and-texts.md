@@ -429,10 +429,15 @@ has stood earlier in the text. The list gives it in `short`.
   and a later mention may be the short one.
 - A short form that is a built word of its own, as 包层 would be if a list held it as a
   term, is simply that word wherever it stands, and nothing here applies to it.
-- Any other short form is no node. In a passage of the term's field, after the full form
-  has occurred, file 01's splitting takes the short form as an item of the term's own
-  word, with `phrase_item.short` set to 1. It is never asked for: a learner who reads 包层
-  aloud has not said 增殖包层.
+- Any other short form is no node. It is written with characters of the full form, in the
+  order they have there, and each is read as it is read in the term. `resolve terms` drops
+  a `short` that is not made so, and its report says so. In a passage of the term's field,
+  after the full form has occurred, file 01's splitting takes the short form as an item of
+  the term's own word, with `phrase_item.short` set to 1. Such an item is said with the
+  syllables of its own characters and no others. File 01 makes the sentence's reading from
+  them, with the tone changes at its edges worked out as for any phrase, and starts the
+  next item where they end. It is never asked for: a learner who reads 包层 aloud has not
+  said 增殖包层.
 - The term's card shows the short form beneath the full one.
 
 **A term made of terms** is a term whose written form is two or more built words set end
@@ -1840,7 +1845,10 @@ for connected speech.
      statement or among its choices breaks check 6.
    - A text with a pair found nowhere passes, and the pair is on the reviewer's sheet.
    - A term's short form before its full form is refused. After it, the short form is an
-     item of the term with `short` 1.
+     item of the term with `short` 1. With 包层 standing for 增殖包层, the sentence's
+     `spoken_reading` holds two syllables for that item, the item after it has a
+     `syllable_start` two further on, and a word asked there is judged on its own
+     syllables.
    - A name outside the set that is no built word is refused. So is a turn whose speaker
      is not of the set, and a sentence that holds a name and no other word.
 8. **Review.**
