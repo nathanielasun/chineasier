@@ -448,6 +448,11 @@ has stood earlier in the text. The list gives it in `short`.
   them, with the tone changes at its edges worked out as for any phrase, and starts the
   next item where they end. It is never asked for: a learner who reads 包层 aloud has not
   said 增殖包层.
+- **Two terms may have one short form.** 增殖包层 and 锂包层 are both called 包层 once
+  named. After the full form of one of them alone, the short form is that term's. After
+  the full forms of both, nothing on the page says which is meant: the item would have to
+  be one word or the other, with that word's card. No text may hold a short form there,
+  and check 2 of 4.13 fails it.
 - The term's card shows the short form beneath the full one.
 
 **A term made of terms** is a term whose written form is two or more built words set end
@@ -988,11 +993,12 @@ what failed. The checker has a version, which the record carries.
    within the brief's limits.
 2. **Split.** Every sentence, and every question's statement, splits into built words by
    file 01's three conditions for a phrase. Names are in the lexicon for this. So is a
-   term's short form, after its full form has occurred in the text. Where an item is a
-   written form that two built words share, as 过 is, the two readers of file 01 section
-   4.9 must point at the same one of them. The check writes that word into the sentence's
-   `picks`, where `link` reads it, and fails where the readers differ or either says
-   nothing.
+   term's short form, after its full form has occurred in the text, unless the full form
+   of another term with the same short form has occurred as well: it is then in the
+   lexicon for neither, and the split fails (4.4). Where an item is a written form that
+   two built words share, as 过 is, the two readers of file 01 section 4.9 must point at
+   the same one of them. The check writes that word into the sentence's `picks`, where
+   `link` reads it, and fails where the readers differ or either says nothing.
 3. **Allowed.** Every word of the split is in the brief's `allowed`, is a name of the set,
    or is the brief's `term`. Every word of `carry` occurs. Every sentence holds a word
    that is not a name. In a conversation, what stands before the colon of each turn is one
@@ -1153,7 +1159,7 @@ settings and checks of 4.16.
 **`writer.md`**
 
 ```
-version: 2
+version: 3
 
 You are writing a short text in Mandarin for a learner who can read only the words listed
 in your brief. Nobody who speaks Mandarin will correct your text before a learner reads
@@ -1195,7 +1201,8 @@ For a `passage`:
    what the passage is about. A reader must have to join sentences: who did what before
    what, why someone changed a plan, how two people's choices differ.
 3. Where the brief has a `domain`, the first time you use a technical term write its full
-   form. After that you may use the short form its entry in `allowed` gives.
+   form. After that you may use the short form its entry in `allowed` gives. Where two
+   terms of your text have the same short form, write both in full every time.
 4. Then write two questions. Each is a true statement about the passage, in Mandarin, made
    of `allowed` words. It must not be a sentence of the passage, hold one whole, or be a
    part of one. It must be true only because of what two or more sentences say together.
@@ -1920,7 +1927,8 @@ for connected speech.
      item of the term with `short` 1. With 包层 standing for 增殖包层, the sentence's
      `spoken_reading` holds two syllables for that item, the item after it has a
      `syllable_start` two further on, and a word asked there is judged on its own
-     syllables.
+     syllables. With 锂包层 in the same text, which has the same short form, 包层 after 增殖包层
+     alone is still that term's item, and 包层 after both full forms is refused at check 2.
    - A name outside the set that is no built word is refused. So is a turn whose speaker
      is not of the set, and a sentence that holds a name and no other word.
 8. **Review.**
