@@ -42,7 +42,8 @@ Decisions taken for this module:
 - What an answer means for memory and confidence, and the mix-up record (file 02).
 - Reading the trackpad and controlling the cursor (file 03).
 - When a building or spelling question is asked, and how every screen looks (file 07).
-- Search on the map, which uses the candidate bar (file 08 section 4.14).
+- Search on the map, which uses the candidate bar (file 08 section 4.14), and the finding
+  of a technical term by its English, which uses it too (file 09 section 4.9).
 
 ## 2. Data it owns
 
@@ -463,8 +464,9 @@ practical use for it.
 
 **The tool is off to begin with.** The default path never proposes it. It sits among the
 program's tools, and the program mentions it once, at the moment the learner first opens
-something that typing would help with: search, or a field of technical vocabulary (file 09).
-Turning it on is the learner's act.
+something that typing would help with: the search of the map's meanings sheet (file 08
+section 4.14). A field of technical vocabulary does not call for the tool, since a term is
+found by its English (file 09 section 4.9). Turning it on is the learner's act.
 
 **A spelling follows the ear, word by word.** With the tool on, a word's spelling may be
 shown when the word has high oral confidence. This module's test for that is its own, and
@@ -657,6 +659,10 @@ elsewhere.
 - Candidates are the words whose spelling has been shown and whose written pinyin begins
   with what has been typed, syllable by syllable. Commonest first. A word the learner has
   not been shown the spelling of does not appear.
+- **On the map's fields sheet the bar lists technical terms by their English** (file 09
+  section 4.9). What is typed there is English, and no spelling is involved. A space is
+  part of the text, so Return takes the highlighted candidate where Space does elsewhere.
+  Tab and `'` do nothing. The bar works there whether the tool is on or off.
 - A syllable with the `r` ending matches in two ways: as it is written (`nar` for 哪儿),
   and with the `r` typed out as a syllable of its own (`naer`). Input methods take the
   second, since 儿 on its own is typed `er`, and many take the first as well. The bar
@@ -868,5 +874,4 @@ this module, because file 07 uses it when it introduces a character. It only rea
 ## 9. Carried forward
 
 What this file handed to files 01, 02, 03 and 07 is stated in those files, and is not
-repeated here. What it handed to file 08 is settled there. What it hands to file 09 is in
-the README's list "File 09 must settle", in the entries that begin "From file 04".
+repeated here. What it handed to files 08 and 09 is settled in those two.
