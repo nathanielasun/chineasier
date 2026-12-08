@@ -1228,10 +1228,11 @@ level. A phrase loop that would bring nothing new is not proposed. Ageing applie
 patterns and words alike, so neither kind starves the other.
 
 **Tiers.** Candidates come from the next tier only when every ready word and pattern of
-the current one is met, held-back words apart. A pattern whose only usable lines require
-an unmet technical term kept outside the tier (file 09 section 4.2) waits, and like a
-held-back word it does not keep the tier closed. Its lines can be used once their words
-meet the phrase-loop rules above. Two exceptions let a word be offered ahead of its tier.
+the current one is met, held-back words apart. A pattern waits without keeping the tier
+closed when it needs an unmet technical term kept outside the tier (file 09 section 4.2).
+It needs such a term when it `uses` the term directly or when every usable example needs
+one. The pattern can be taught once its own prerequisites and an example meet the
+phrase-loop rules above. Two exceptions let a word be offered ahead of its tier.
 
 - **A destination.** Nodes on its route may come from any tier, and take up to
   `destination_share` of each allowance in force, rounded up to a whole element, so that a
@@ -1934,7 +1935,7 @@ Exact function names in these crates are confirmed when the project is scaffolde
 | A refit predicts worse than the current parameters | It is discarded. Nothing changes. |
 | The best-ranked candidate does not fit an empty loop, and neither does any other | The candidate that costs least is offered alone, the better-ranked where two cost the same. |
 | An unmet pattern has no phrase whose other words all need nothing unmet and are firm for reading | Where some phrase has every word met, with all it needs, the phrase loop is built with refreshers (4.10). It is not refused. |
-| An unmet pattern still needs an unmet word, or every one of its phrases contains one | No phrase loop takes it yet. The words it is waiting for, those it uses and those of the phrase that lacks the fewest, are offered in a building-block loop, whatever their tier. |
+| An unmet pattern still needs an unmet word, or every one of its phrases contains one | No phrase loop takes it yet. Section 4.10 determines which missing words a building-block loop may offer and when the next tier opens. |
 | The learner opens a node that is never asked on its own | The check is put through the commonest ready character or word that contains it. |
 | Everything ready has been met and nothing is left to teach | No loop is offered, with the reason `all_met`. Review and cold checks continue. |
 | A loop is left unfinished | Within `session_gap` file 07 resumes it. After that it is closed. Its items that were never introduced are candidates again. Its taught items with a skill still unasked are carried, once, by the next loop (4.10), and those skills are owed in review (4.12). |
@@ -2164,7 +2165,10 @@ Exact function names in these crates are confirmed when the project is scaffolde
     and that example needs an unmet technical term in a closed field. The term is offered
     under the field rules. Give the pattern a second line waiting for a later-tier
     ordinary word. That word becomes a candidate even when the field term's line has the
-    smaller ID. A pattern that uses two words, one of them held back, is offered
+    smaller ID. Now make the pattern itself `use` the closed-field term and give it an
+    example containing only met words. The next tier opens. Once the term is met the
+    pattern can be offered using that example. A pattern that uses two words, one of
+    them held back, is offered
     once the other is met. Review distinguishes owed work from extra practice even with
     three met nodes. With every met skill firm and nothing due it is empty, and says so. A
     learner who never reviews is never blocked, and their loops shrink to the floor. With
