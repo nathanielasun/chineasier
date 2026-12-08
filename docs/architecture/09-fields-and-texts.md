@@ -869,11 +869,11 @@ what failed. The checker has a version, which the record carries.
 5. **New to the bank.** No sentence of the text stands in another accepted text. A passage
    that repeats another's sentences is no new passage.
 6. **The questions.** For each: the statement is not a sentence of the passage, does not
-   contain one, and is not contained in one. The gap is whole items of the statement. The
-   right choice and the three wrong ones are four different texts, and each stands in the
-   passage as whole items. The right choice stands in a sentence the question rests on. It
-   rests on at least two sentences. Where there are two questions, their right choices
-   differ.
+   contain one, and is not contained in one. The statement holds a word that tracks
+   `read`. The gap is whole items of the statement. The right choice and the three wrong
+   ones are four different texts, and each stands in the passage as whole items. The right
+   choice stands in a sentence the question rests on. It rests on at least two sentences.
+   Where there are two questions, their right choices differ.
 7. **Pairs to look at.** This one refuses nothing. For each two words that stand side by
    side in a sentence, the checker looks for the same two side by side in text written by
    people: Tatoeba's sentences and the first `pair_pages` pages of Chinese Wikipedia,
@@ -1241,9 +1241,11 @@ A reading is a run of the lesson engine. Its steps are these.
 - **One try.** A second choice among three, after the first was shown wrong, would be
   worth little, and nothing here needs it.
 - **What the attempt names.** An attempt must name a node (file 00 section 6), and a
-  passage is none. It names the first word of the right choice, with the skill `read`.
-  File 02 takes no direct result from an attempt of this type: no grade, no first try for
-  that word, no observation of pace, and no mix-up.
+  passage is none. It names the first word of the statement that tracks `read`, with that
+  skill. Check 6 of 4.13 sees that a statement holds such a word. A choice would not
+  serve: it may be a name, which tracks nothing. File 02 takes no direct result from an
+  attempt of this type: no grade, no first try for that word, no observation of pace, and
+  no mix-up.
 - **The prompt records** the statement as its `phrase`, and, in a field `passage`, `{
   passage, question, rests_on, words }`: the passage, the question's `ord`, the phrase IDs
   of the sentences it rests on, and the words that a right answer credits. The places of
