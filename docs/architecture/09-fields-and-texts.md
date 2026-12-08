@@ -271,7 +271,7 @@ Section 4.25 lists them with their starting values. Those of the pipeline are in
 | `texts plan` | Reads the build and the bank, works out what the bank lacks (4.11), and writes one brief for each text wanted into `data/texts/briefs/` (4.12). It writes no text of its own. Where a page of a field already holds a sentence that says what a term is, it writes that sentence out as an answer, with the `write` sheet of its brief (4.12). |
 | `texts check` | Runs the checks by rule on every text that has no `rule` record under the current checker since its last `write` record (4.13), and adds the record. It also withdraws each text that file 01's `curation/flags.tsv` holds an open line of the kind `text` for (4.12). |
 | `texts sheet ROLE` | Writes, into `data/texts/sheets/`, the task sheets that a model outside the program is to answer: for the reviewer, every task of 4.14 that the present revision of a text has no record of yet, and the second review of each withdrawn text (4.12); for the writer, each brief still unanswered, and each text sent back with its findings. A sheet holds only what its role may see. |
-| `texts take FILE` | Files an answer to a sheet (2.3). It refuses an answer whose sheet is not in `data/texts/sheets/`, one whose sheet was answered before, and one whose sheet was made from an earlier revision than the text now has. A writer's answer to a `write` sheet becomes a new file of `curation/texts/`, under a new code, with the status `proposed`. Its answer to a `rewrite` sheet replaces the sentences, facts and questions of the text's file and keeps its records. Either adds a `write` record. A person's text is taken through the same door, as an answer to the `write` sheet of its brief, written by hand or by `texts plan` (4.12), whose `by` gives its source, licence and attribution. The head's `origin` and `writer` are set from `by`. A reviewer's answer is refused if the reviewer has no proof in force for the task (4.14) or wrote the text, and otherwise adds its records. The record that settles a withdrawn text also closes the marks that withdrew it (4.12). A text that then meets the rule of 4.12 becomes `accepted` in the registry, and its sentences and the statements of its passed questions get their codes in file 01's `registry/phrases.tsv`. |
+| `texts take FILE` | Files an answer to a sheet (2.3). It refuses an answer whose sheet is not in `data/texts/sheets/`, one whose sheet was answered before, and one whose sheet was made from an earlier revision than the text now has. A writer's answer to a `write` sheet becomes a new file of `curation/texts/`, under a new code, with the status `proposed`. Its answer to a `rewrite` sheet replaces the sentences, facts and questions of the text's file and keeps its records. Either adds a `write` record. A person's text is taken through the same door, as an answer to the `write` sheet of its brief, written by hand or by `texts plan` (4.12), whose `by` gives its source, licence and attribution. The head's `origin` and `writer` are set from `by`. A reviewer's answer is refused if the reviewer has no proof in force for the task (4.14) or wrote the text. So is the `read` of a withdrawn text from the reviewer whose `read` record last passed it (4.12). Any other answer adds its records. The record that settles a withdrawn text also closes the marks that withdrew it (4.12). A text that then meets the rule of 4.12 becomes `accepted` in the registry, and its sentences and the statements of its passed questions get their codes in file 01's `registry/phrases.tsv`. |
 | `texts prove REVIEWER` | Makes the proving sheets for a reviewer, on sentences or for the task `source`, or, given its answers to them, scores them and adds a row to `reviewers.tsv` (4.14). |
 | `texts report` | For each step of the usual order and of each field's order: the passages accepted and those still wanted; each word's count of passages against `encounters_min`; the measured share of target words; how often each check refused, by writer and by reviewer; and the texts withdrawn in use. |
 | `clips make` and `clips check` (file 05) | Voice the sentences of the bank (4.16). |
@@ -922,12 +922,16 @@ seeming wrong, with the key that marks a picture or a clip in a lesson (file 07)
   and adds a `use` record to its file, whose `findings` name each phrase marked. The next
   build leaves it out.
 - **The second review.** `texts sheet reviewer` writes the task `read` for a withdrawn
-  text once more, for a proved reviewer other than the one whose `read` record accepted
-  it. The sheet names the marked sentences and statements as places to look, as it names
-  the pairs of check 7, and does not say that a learner marked them. That reading is then
-  compared with the writer's, as in any review. Where a statement was marked, the `answer`
-  runs of its question are made again as well. One second review answers every mark that
-  the `use` record names.
+  text once more. The sheet names the marked sentences and statements as places to look,
+  as it names the pairs of check 7, and does not say that a learner marked them. That
+  reading is then compared with the writer's, as in any review. Where a statement was
+  marked, the `answer` runs of its question are made again as well. One second review
+  answers every mark that the `use` record names.
+- **Another reviewer reads it.** A sheet is written for a role and not for one reviewer,
+  so the rule is kept where the answer is filed: `texts take` refuses the `read` of a
+  withdrawn text from the reviewer whose `read` record last passed it. That is the
+  reviewer that accepted the text, and after a second review that put it back, the
+  reviewer of that one.
 - **What puts the text back.** A `read` and a `compare` record made after the `use`
   record, both `pass`. The text is then `accepted` again. Where either is `refuse` it is
   `refused` for good: a text that failed in use is not written again. A question whose new
@@ -1739,7 +1743,7 @@ In the pipeline:
 
 | What happens | What `texts` does |
 |---|---|
-| A reviewer's answers arrive with no proof in force, or from the model that wrote the text | `texts take` refuses the file and changes nothing. |
+| A reviewer's answers arrive with no proof in force, or from the model that wrote the text, or a withdrawn text is read again by the reviewer whose `read` last passed it | `texts take` refuses the file and changes nothing. |
 | An answer arrives for a sheet that was made before its text was written again, or for a sheet answered before | The same. A verdict counts for the revision it was given on and for no other (4.12). |
 | A sheet's answers do not have the format asked | The same, with the line at fault. |
 | A text is refused a third time | It is `refused` in the registry. The next plan writes a new brief for what the bank still lacks. |
@@ -1883,10 +1887,10 @@ for connected speech.
   again is not accepted until the new revision has passed every review, and a question
   that passed under the same number is not built until it passes again.
 - A passage with two sentences marked in use is `withdrawn`, and one `read` sheet names
-  both for a reviewer other than the one that accepted it. With `read` and `compare`
-  passed after the `use` record it is `accepted` again and both lines of `flags.tsv` are
-  `resolved`. With either refused it is `refused`, and the lines are `resolved` all the
-  same.
+  both. `texts take` refuses that sheet's answer from the reviewer whose `read` accepted
+  the passage, and takes another proved reviewer's. With `read` and `compare` passed after
+  the `use` record it is `accepted` again and both lines of `flags.tsv` are `resolved`.
+  With either refused it is `refused`, and the lines are `resolved` all the same.
 9. **The bank in a build.**
    - A sentence of the bank is a phrase with `lesson` 0, and `phrases_for` never returns
      it.
