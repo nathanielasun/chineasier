@@ -1210,8 +1210,8 @@ learner can change, by stretching the clip in time with its pitch kept.
 - A change is heard from the next step, and "hear it again" plays the sentence in hand at
   the new speed.
 - The sound is made by file 05's `audio_stretched` (its sections 3.3 and 4.10). Where the
-  words light as they are said, in step 4 of 4.18, the clip's spans are divided by the
-  speed that command returns.
+  words light as they are said, in step 4 of 4.18, the lesson engine divides the clip's
+  spans by the speed that command returns before it sets when each word lights.
 - **The tones must come through unchanged**, since pitch carries them. Section 8 tests
   that: a clip stretched to each speed has to pass file 05's pitch check as the clip
   itself did.

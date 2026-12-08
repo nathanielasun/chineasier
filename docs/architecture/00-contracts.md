@@ -702,7 +702,7 @@ Rules:
 |---|---|---|
 | UI ↔ Rust core | Tauri commands (ask and answer) and events (pushed updates) | Commands are named `module_verb`, events `module:event`. Types are defined once in Rust and generated for the UI. |
 | Rust core ↔ speech service | A child process started by the Rust core; one JSON message per line on standard input and output. The pipeline starts the same program, the same way, for its checks of clips (files 05 and 06). | Audio is passed by file path. Logs go to standard error. The service reports its scorer names and versions on start. |
-| Media → UI | A URL scheme of the app's own, answered by the Rust core: `media://localhost/asset/{asset_id}`, and `media://localhost/capture/{attempt_id}` for the learner's own recording | The web view asks for media by asset ID, or for a recording by its attempt, and never holds a file path. The answer carries the header that lets a page of another origin fetch it. |
+| Media → UI | A URL scheme of the app's own, answered by the Rust core: `media://localhost/asset/{asset_id}`, `media://localhost/capture/{attempt_id}` for the learner's own recording, and `media://localhost/stretched/{asset_id}/{speed}` for a clip at another speed (file 05) | The web view asks for media by asset ID, for a recording by its attempt, or by the URL that file 05's `audio_stretched` returned, and never holds a file path. The answer carries the header that lets a page of another origin fetch it. |
 | Pipeline → app | Files only | The app never runs pipeline code and never writes inside `content/`. The one thing it does to that folder is to put it back, at start, after an install that was interrupted (section 8). |
 
 Ownership:
