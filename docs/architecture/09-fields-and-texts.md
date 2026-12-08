@@ -1810,10 +1810,13 @@ this design. File 07's showing of a sound part when a character is introduced, w
 part gives the whole syllable, stays as it is.
 
 - **What the count showed.** Counted in December 2026 over the 2025 syllabus and the
-  decompositions of Make Me a Hanzi. Tier 1 holds 371 characters, of which 151 are built
-  of a meaning part and a sound part. Among the 143 whose sound part has a known reading,
-  the part gives the character's syllable and tone in 15 of 100, its syllable in another
-  tone in 24, its rhyme alone in 27, its opening consonant alone in 11, and nothing in 23.
+  decompositions of Make Me a Hanzi. The words of tier 1 are written with 371 characters,
+  of which 151 are built of a meaning part and a sound part. File 01 counts one character
+  more in the tier, 留, which is in none of its words. Those decompositions give it no
+  sound part, so the figures are the same over all 372. Among the 143 whose sound part has
+  a known reading, the part gives the character's syllable and tone in 15 of 100, its
+  syllable in another tone in 24, its rhyme alone in 27, its opening consonant alone in
+  11, and nothing in 23.
 - **What a learner at the end of tier 1 could use.** Of the 2,717 characters of the later
   levels, 311 have a sound part that such a learner knows. Saying the part's syllable
   would give the character's syllable for 44 in 100 of them, and its tone as well for 21.
