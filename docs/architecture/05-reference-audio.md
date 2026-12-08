@@ -20,7 +20,7 @@ Decisions taken for this module:
 | Sounds that cannot be said alone | A neutral-tone syllable is never played alone. Its reference is a set of two-syllable frames, one after each of the four tones. |
 | Who introduces | One open human recording introduces single sounds. One generated voice introduces words and phrases. Other voices join an item once the learner is firm on it by ear. |
 | Choosing the generated voice | In the hands-on test, by the share of clips that pass both checks, with open licences preferred. Shortlist: Piper and Kokoro to introduce. VoxCPM can only be an extra voice, because it cannot slow itself. |
-| Two paces | Each word and phrase is recorded at a careful pace and a natural one. Careful is the voice itself speaking slower, about 0.8 of natural, with a short pause between word groups in a phrase. It is not a stretched recording. A sound said alone, and a frame, are recorded at one pace. One thing is stretched, and only at the learner's asking: what a reading plays of its passage, whose speed they may change (file 09). |
+| Two paces | Each word and phrase is recorded at a careful pace and a natural one. Careful is the voice itself speaking slower, about 0.8 of natural, with a short pause between word groups in a phrase. It is not a stretched recording. A sound said alone, and a frame, are recorded at one pace. One thing is stretched, and only at the learner's asking: a passage's sentences and its questions' statements, whose speed they may change in a reading (file 09). |
 | What decides the pace | The item's standing by ear, as it is now: careful until the learner is firm on it by listening, natural while they are, careful again if it fades. |
 | Controls | No control in a lesson sets the pace. One setting chooses between following progress, always careful and always natural. |
 | Replays | The replay key repeats the same clip as often as wanted, and every replay made while answering is recorded. On the second replay of a natural clip in one question, the careful recording plays instead: the one case where a key leads to a slower clip, and the program's step, not a pace control. It is a setting, on by default. |
@@ -381,7 +381,7 @@ A finished recording is never stretched to make a pace. Two studies found no gai
 audio slowed by machine, and in one of them speech that was produced slowly for learners
 did help. A small study of Mandarin also found that a longer syllable is more often heard
 as a third tone. The one stretching in the program is of another kind: in a reading the
-learner may change a sentence's speed themselves (4.10).
+learner may change the speed of what they hear themselves (4.10).
 
 **Several tries.** Where the engine has a seed or a noise setting, up to `make_tries`
 renderings are made for a key, and the first that passes the checks that apply to it (4.6)
@@ -828,18 +828,19 @@ need a careful version.
   third try starts from the careful clip: `audio_prompt`, asked again at the start of the
   try, returns it. The `replays` signal itself belongs to one try, as file 00 defines it.
 
-**A clip at another speed.** In a reading the learner may hear a sentence slower or faster
-than its clip, and file 09 section 4.16 says when and by how much. `audio_stretched` makes
-the sound. The core decodes the clip, stretches it in time by a method that leaves the
-pitch of every instant where it was (section 5), and holds the result in memory until the
-run ends. The stretched sound has no row of its own: what it says and where its syllables
-fall are read from the clip it was made from, by that clip's asset ID. Whoever sets a time
-from that row against the stretched sound divides it by the speed that `audio_stretched`
-returned, as the lesson engine does with the spans by which a sentence's words light. The
-stretched sound is made when the step that plays it is built, and that step is shown once
-the sound is decoded, as 4.11 has it for any step whose clips could not be named ahead. No
-question's prompt is ever a stretched clip, so no thinking time is measured from one. A
-pace is never made this way: the careful clip stays the voice's own speech (4.3).
+**A clip at another speed.** In a reading the learner may hear a sentence, or a question's
+statement, slower or faster than its clip, and file 09 section 4.16 says when and by how
+much. `audio_stretched` makes the sound. The core decodes the clip, stretches it in time
+by a method that leaves the pitch of every instant where it was (section 5), and holds the
+result in memory until the run ends. The stretched sound has no row of its own: what it
+says and where its syllables fall are read from the clip it was made from, by that clip's
+asset ID. Whoever sets a time from that row against the stretched sound divides it by the
+speed that `audio_stretched` returned, as the lesson engine does with the spans by which a
+sentence's words light. The stretched sound is made when the step that plays it is built,
+and that step is shown once the sound is decoded, as 4.11 has it for any step whose clips
+could not be named ahead. No question's prompt is ever a stretched clip, so no thinking
+time is measured from one. A pace is never made this way: the careful clip stays the
+voice's own speech (4.3).
 
 ### 4.11 Playing with known timing
 

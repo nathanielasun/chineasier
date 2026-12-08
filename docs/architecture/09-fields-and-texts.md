@@ -312,7 +312,7 @@ Two commands are this module's own:
   `learner_readings` (4.17), `learner_mark_consulted` (4.21) and `learner_flag_text`
   (4.12). File 02's developer tool `learner order` serves `texts plan` (4.11).
 - File 05: `audio_model`, for a sentence's clip, a name's and a card's, and
-  `audio_stretched`, for a sentence at the learner's speed (4.16).
+  `audio_stretched`, for a sentence or a statement at the learner's speed (4.16).
 - File 06, through the lesson engine: what `see_say` calls.
 - File 07: the stage, the keys, the running of a question and the card of a word.
 

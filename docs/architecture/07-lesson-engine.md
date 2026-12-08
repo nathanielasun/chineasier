@@ -530,7 +530,7 @@ One hand is on the trackpad, so every action has a key under each hand.
 | Hear yourself, then the model | `E` | `,` | After a spoken answer |
 | Mark as seeming wrong | `F` | `J` | Where a picture or a character is shown, or a clip has played |
 | Choose a place on the ring, or on a page | `1` to `8` | `1` to `8` | A choosing question, where the trackpad is not in use (4.3) |
-| Slower, faster | `-`, `=` | `-`, `=` | In a reading: the speed its passage is heard at (file 09 section 4.16) |
+| Slower, faster | `-`, `=` | `-`, `=` | In a reading: the speed of its sentences and statements (file 09 section 4.16) |
 | The key card, with the example | `` ` `` | `` ` `` | Everywhere |
 | Close a card. With none open: pause; pressed again, leave. On a closing screen, leave at once (4.17). | Escape | Escape | Everywhere |
 
@@ -2389,7 +2389,7 @@ Settings are the one part of the program written in English. They open with Comm
 |---|---|---|
 | Sound | Pace: follow my progress, always careful, always natural | `audio.pace` (file 05) |
 | | Play the careful clip on a second "hear it again" | `audio.replay_slows` |
-| | Speed a passage is heard at in a reading: one of five steps | `reading.speed` (file 09) |
+| | Speed of a reading's sentences and statements: one of five steps | `reading.speed` (file 09) |
 | | Introducing voice. Shown only when more than one voice qualifies. | `audio.intro_voice` |
 | | Other voices: as I get stronger, only where needed, from the start | `audio.variety` |
 | | Output device | `settings.json` |
