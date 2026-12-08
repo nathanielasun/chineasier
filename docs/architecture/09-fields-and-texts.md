@@ -1170,7 +1170,9 @@ The program checks one thing about a text: that the learner can read it.
 **A passage can be read** when it is in the build, this learner has not marked it (4.12),
 and every word of its sentences is met (file 02 section 4.5). Names are left out of that
 count, and a short form counts as its term. An introducing passage can be read when every
-word but the term it teaches is met.
+word of it but the term it teaches is met, and, where the term has a describing sentence,
+every other word of the first of them as well: the card that opens in that reading is then
+able to say what the term is.
 
 **A question can be asked** when every word of its statement is met, and it has not been
 **used**. A question is used once an attempt at it exists: an answer, or a "don't know".
@@ -1179,7 +1181,7 @@ word but the term it teaches is met.
 
 1. **An introducing passage that is wanted**: one that can be read, whose term is unmet
    and belongs to an open field (4.7). Among several, the one whose term comes first in
-   its field's order.
+   its field's order, and of two for one term the one with the smaller ID.
 2. **A passage never asked**: one that can be read, with no question used and a question
    that can be asked. Its first such question is the one asked.
 3. **A passage asked once, long enough ago**: one that can be read, with one question used
@@ -1387,7 +1389,8 @@ A term that needs its context (4.5) is met in an introducing passage of its fiel
    in full, with the dots of a first mention under it, in the program's blue.
 2. "Go on" opens the term's card by itself: its shown English, its short form where it has
    one, and its describing sentences. Its clip plays. A describing sentence plays when
-   touched.
+   touched. This card is a step of the reading, so no `consulted` event is recorded for
+   it.
 3. "Go on" again records the term as taught: `learner_mark_introduced`, called with the
    passage in place of a loop, names the term and everything it brings, as a loop names a
    word's. No stroke order was traced, and file 02 keeps that as its own fact.
