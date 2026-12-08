@@ -1225,7 +1225,10 @@ level. A phrase loop that would bring nothing new is not proposed. Ageing applie
 patterns and words alike, so neither kind starves the other.
 
 **Tiers.** Candidates come from the next tier only when every ready word and pattern of the
-current one is met, held-back words apart. There are two exceptions.
+current one is met, held-back words apart. A pattern whose only usable lines require an
+unmet technical term kept outside the tier waits without holding the tier closed, as the
+README's build decision on such lines specifies. Its lines can be used once their words
+meet the phrase-loop rules above. Two exceptions let a word be offered ahead of its tier.
 
 - **A destination.** Nodes on its route may come from any tier, and take up to
   `destination_share` of each allowance in force, rounded up to a whole element, so that a
@@ -2148,7 +2151,9 @@ Exact function names in these crates are confirmed when the project is scaffolde
     taught now. When something is left and none of it can be taught now, as while `listen`
     is not askable, it returns no loop with `waiting`. When nothing is left it returns
     `all_met`. A tier whose only unmet word is a held-back grammar word is finished, and
-    the next tier opens. A pattern that uses two words, one of them held back, is offered
+    the next tier opens. The same happens when the only unmet pattern has just one example
+    and that example needs an unmet technical term in a closed field. The term is offered
+    under the field rules. A pattern that uses two words, one of them held back, is offered
     once the other is met. Review distinguishes owed work from extra practice even with
     three met nodes. With every met skill firm and nothing due it is empty, and says so. A
     learner who never reviews is never blocked, and their loops shrink to the floor. With
