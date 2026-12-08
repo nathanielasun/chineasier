@@ -680,8 +680,11 @@ can change freely.
 
 Rules:
 
-- Every profile operation acts on a whole folder: create, switch, duplicate (copy under a new
-  ID with `copied_from` set), archive (kept but hidden), export to one file, import, delete.
+- Every profile operation acts on a whole folder: create, switch, duplicate (copy under a
+  new ID with `copied_from` set), archive (kept but hidden), export to one file, import,
+  delete. A copy or an import is written under the new ID with `.partial` after it, and
+  takes the ID alone as its name only when it is whole, so a folder so named is no profile
+  (file 02 section 4.17).
 - There is no erase-in-place. Starting over altogether means archiving the profile and
   creating a new one. Starting over on part of the graph stays inside the profile and
   erases nothing either: file 02 section 4.16 records it as an event, and the earlier
