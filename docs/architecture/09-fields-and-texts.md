@@ -992,12 +992,16 @@ reviewer chooses, or says the text does not settle it.
 |---|---|---|
 | None | `blind_runs`, the choices in a new order each time | The right choice is made in two or more: the question can be answered without reading |
 | One sentence of the passage, for each sentence in turn | `single_runs` each | The right choice is made in every run on any one sentence: the question does not need the passage joined |
+| The sentences the question rests on, and no others | `blind_runs` | The right choice is not made in every run: the sentences the writer named do not settle it |
 | The whole passage | `blind_runs` | The right choice is not made in every run: the question is unclear, or its answer is wrong |
 
 - The first test is the standard one for whether a reading question depends on its passage
   (Tuinman 1973 to 1974; Katz and others 1990; both read in summary only). The second is
   this design's own rule, and published work on whether such items measure more than one
-  sentence is divided (Shanahan, Kamil and Tobin 1982).
+  sentence is divided (Shanahan, Kamil and Tobin 1982). The third is there because of what
+  an answer counts for: a right answer credits the words of the sentences named, and a
+  wrong one sends them to review (4.19), so those sentences must be the ones that settle
+  it. Check 6 of 4.13 can see only that two are named.
 - Each run is a sheet of its own. `texts take` keeps a run's answer beside its sheet, and
   when the last run of a question has been filed it adds that question's one `answer`
   record, which names every run in `sheets`.
@@ -1157,9 +1161,10 @@ left out:
 8. `facts`: list the separate facts the text states, in English.
 
 Task `answer`. You are given a statement with a gap, four choices, and some text. The text
-may be nothing at all, one sentence, or a whole passage. Choose the one choice that makes
-the statement true according to the text you were given, or answer `cannot tell` where
-that text does not settle it. Use nothing you know of the world, and do not guess.
+may be nothing at all, one sentence, a few sentences, or a whole passage. Choose the one
+choice that makes the statement true according to the text you were given, or answer
+`cannot tell` where that text does not settle it. Use nothing you know of the world, and
+do not guess.
 
 Task `compare`. You are given pairs of English sentences. For each pair answer `same`
 where the two state the same facts, and otherwise `differ`, with what differs.
@@ -1763,7 +1768,8 @@ for connected speech.
      each refuses the text.
    - A question answered rightly in two of three runs with no text is refused. So is one
      answered rightly in both runs on a single sentence, and one missed in any run on the
-     whole passage.
+     whole passage. A question that names two sentences, and is settled only by one of
+     them with a third, is refused on the runs that give it the two it names.
    - A passage both of whose questions are refused is refused.
    - `texts prove`, given made-up answers, writes the two shares it should, and a reviewer
      under either bar is not proved.
