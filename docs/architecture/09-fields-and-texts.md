@@ -274,7 +274,7 @@ Section 4.25 lists them with their starting values. Those of the pipeline are in
 | `texts check` | Runs the checks by rule on every text that has no `rule` record under the current checker since its last `write` record (4.13), and adds the record. It also withdraws each accepted text that file 01's `curation/flags.tsv` holds an open line of the kind `text` for, with a `use` record that names those lines, and closes such a line on a text already refused (4.12). |
 | `texts sheet ROLE` | Writes, into `data/texts/sheets/`, the task sheets that a model outside the program is to answer: for the reviewer, every task of 4.14 that the present revision of a text has no record of yet, and the second review of each withdrawn text (4.12); for the writer, each brief still unanswered, and each text sent back with its findings. A sheet holds only what its role may see. |
 | `texts take FILE` | Files an answer to a sheet (2.3). It refuses an answer whose sheet is not in `data/texts/sheets/`, one whose sheet was answered before, and one whose sheet was made from an earlier revision than the text now has. A writer's answer to a `write` sheet becomes a new file of `curation/texts/`, under a new code, with the status `proposed`. Its answer to a `rewrite` sheet replaces the sentences, facts and questions of the text's file and keeps its records. Either adds a `write` record. A person's text is taken through the same door, as an answer to the `write` sheet of its brief, written by hand or by `texts plan` (4.12), whose `by` gives its source, licence and attribution. The head's `origin` and `writer` are set from `by`. A reviewer's answer is refused if the reviewer has no proof in force for the task (4.14) or wrote the text. So is the `read` of a withdrawn text from the reviewer whose `read` record last passed it (4.12). Any other answer adds its records. The record that settles a withdrawn text also closes the marks that withdrew it (4.12). A text that then meets the rule of 4.12 becomes `accepted` in the registry, and its sentences and the statements of its passed questions get their codes in file 01's `registry/phrases.tsv`. |
-| `texts prove REVIEWER TASK` | `TASK` is `read` or `source`. Makes the proving sheets of that task for a reviewer, or, given its answers to them, scores them and adds a row to `reviewers.tsv` (4.14). A proof on `read` is also the one that `compare` and `answer` need. |
+| `texts prove REVIEWER TASK [DIR]` | `TASK` is `read` or `source`. With no `DIR` it makes the proving sheets of that task for the reviewer. With `DIR`, a folder that holds the reviewer's answers to them, it scores the answers and adds a row to `reviewers.tsv` (4.14). A proof on `read` is also the one that `compare` and `answer` need. |
 | `texts report` | For each step of the usual order and of each field's order: the passages accepted and those still wanted; each word's count of passages against `encounters_min`; the measured share of target words; how often each check refused, by writer and by reviewer, with each reviewer's two shares from its proof (4.14); the texts withdrawn in use, with those among them that no proved reviewer may read again (4.12); the passages left out of the build for a sentence with no approved clip (4.16); and the terms held back, each with what it lacks (4.5). |
 | `clips make` and `clips check` (file 05) | Voice the sentences of the bank (4.16). |
 
@@ -1113,8 +1113,8 @@ task of one sentence, and nothing on a sheet says which kind its sentence is.
   half the sheets the sentence is as the page has it, and the sheet is passed when nothing
   is `contradicted` or `absent`. On the other half the two terms have changed places, and
   the sheet is refused when anything is. The bars are the same two, and the row of
-  `reviewers.tsv` has the task `source`. A proof on sentences is the one that `read`,
-  `compare` and `answer` need.
+  `reviewers.tsv` has the task `source`. The proof on `read` is the one that `compare` and
+  `answer` need as well.
 
 A damaged sentence can happen to be sound, so the second share cannot reach one. The two
 shares are also what `texts report` shows beside every reviewer's verdicts, so that a
@@ -1905,7 +1905,7 @@ for connected speech.
   task, and is accepted without a `compare` record. One that says the reverse of what its
   source says is refused at `source`, with every other task passed.
    - `texts prove`, given made-up answers, writes the two shares it should, and a reviewer
-     under either bar is not proved. A `source` answer from a reviewer proved on sentences
+     under either bar is not proved. A `source` answer from a reviewer proved on `read`
      alone is refused.
    - A text refused three times is `refused`, and the next plan holds a brief for what it
      was to carry.
