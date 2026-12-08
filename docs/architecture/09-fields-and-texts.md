@@ -215,8 +215,10 @@ The `domains` hook of file 01's `build` writes them (3.1).
   question's statement, or a sentence that describes a term. File 01's `phrases_for`
   returns phrases with `lesson` 1 alone, so no loop and no review question is ever put
   through a sentence of the bank. Such a phrase has the text's code as its `source_ref`.
-  Its `licence` and `attribution` are those of the text's head for a person's text, and
-  for a model's text this repository's licence and the writer's name.
+  The reference a sentence taken from a source carries in the text's file (2.3) stays
+  there, where the code leads to it. The phrase's `licence` and `attribution` are those of
+  the text's head for a person's text, and for a model's text this repository's licence
+  and the writer's name.
 - **`phrase_item.short`**, a column of file 01, is 1 where the item is written with a
   term's short form (4.4).
 - **`node.tier`** is null for a word that only a field brings, and for a character, part
