@@ -41,7 +41,7 @@ Decisions taken for this module:
 | Cards | A technical term in a passage can always be touched for its card. An everyday word can be until the program holds it as firm, and after that it has no card. A card that is opened is recorded, and brings the word back sooner in review. |
 | Names | A small fixed set of personal names. A name is not a word to learn: it has no picture, no card and earns nothing. It carries the underline Chinese print gives a proper name, and is touched to be heard. A sentence with a name outside the set is left out. |
 | Who writes the passages | A text written by a person is used where one fits. The rest are written by a model and kept in this repository with their origin marked. Models write and review outside the program, before a build. The program runs no model: it only chooses among accepted passages, by checking that the learner has met their words. |
-| How a text is checked | Four rules. Nobody checks their own work: writer and reviewer are different models, and the reviewer sees only the Chinese. What can be checked exactly is checked by the pipeline and not by a model. A checker counts only once it has been proved on known answers. Each text keeps its record. Nothing waits on a Mandarin speaker. |
+| How a text is checked | Four rules. Nobody checks their own work: writer and reviewer are different models, and the reviewer who reads a text sees only its Chinese. What can be checked exactly is checked by the pipeline and not by a model. A checker counts only once it has been proved on known answers. Each text keeps its record. Nothing waits on a Mandarin speaker. |
 | The voice | A generated voice speaks every sentence of a passage. The clips are made beforehand, with the engine file 05 already chooses, and pass its automatic checks. The learner does not listen through them first, as they do for the clips of lessons. A passage can be heard slower or at speed. |
 | Saying an unmet character from its sound part | Left out of this design. The record of why is in section 9. |
 
@@ -767,7 +767,9 @@ Most of the bank is written by a model, and nobody who speaks Mandarin reads it 
 learner does. Four rules stand in for that reader. They are the owner's.
 
 1. **Nobody checks their own work.** The writer and the reviewer are different models. The
-   reviewer is given the Chinese and never the writer's account of what it means.
+   reviewer who reads a text is given the Chinese and never the writer's account of what
+   it means. That account is used once, in the task `compare` (4.14): there it stands
+   unnamed beside the reader's own, and the Chinese is not shown.
 2. **What can be checked exactly is checked by the pipeline, and not by a model.** Whether
    every word is on a list is a matter of fact. No model is asked it.
 3. **A checker counts only once it is proved on known answers.** A reviewer's verdict is
