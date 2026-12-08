@@ -182,7 +182,7 @@ The `domains` hook of file 01's `build` writes them (3.1).
 | `domain` | `node_id`, `name` | File 01's table: one row for each field that has at least one built word, sub-fields' included. |
 | `domain_term` | `domain_id`, `word_id`, `ord`, `level`, `own`, `confirmed`, `rude`, `context`, `short` | One row for each built word of the field, sub-fields' included. `ord` is the word's place in the field's order (4.7), from 0. `own` is 1 where the field's own list holds the word, and 0 where it comes from a sub-field alone. `short` is the term's short form, or null. |
 | `term_line` | `word_id`, `ord`, `phrase_id` | The sentences in Mandarin that say what a term is (4.5), in order. |
-| `passage` | `passage_id`, `step`, `domain_id`, `teaches`, `origin` | One row for each accepted passage. A passage is **in the build** when its sentences and its questions' statements are all ready, which file 01 works out after the hooks have run (its section 4.7). `passages()` and `passage(id)` return no other. `passage_id` is `passage:` and the code. `step` is null for a passage of a field, and `domain_id` null for any other. `teaches` is the term a passage introduces, or null. |
+| `passage` | `passage_id`, `step`, `domain_id`, `teaches`, `origin` | One row for each accepted passage. A passage is **in the build** when its sentences and its questions' statements are all ready, which file 01 works out after the hooks have run (its section 4.7). `passages()`, `passage(id)` and `introducing` return no other. `passage_id` is `passage:` and the code. `step` is null for a passage of a field, and `domain_id` null for any other. `teaches` is the term a passage introduces, or null. |
 | `passage_item` | `passage_id`, `ord`, `phrase_id` | The passage's sentences, in order from 0. |
 | `passage_question` | `passage_id`, `ord`, `phrase_id`, `gap_from`, `gap_to`, `rests_on` | A question: the statement, which is a phrase like any sentence of the bank; the first and last of its items that are left out, by their `ord`; and the `ord`s of the passage's sentences it rests on, as a JSON list. `ord` is the question's number in its text's file, 0 or 1, and only a question that passed has a row. |
 | `passage_choice` | `passage_id`, `question`, `ord`, `text` | The three wrong choices of a question. The right one is the text of the statement's gap. |
@@ -268,11 +268,11 @@ These join the functions of file 01 section 3.2.
 |---|---|
 | `fields()` | Every field, as `{ domain, name, parent }`, with `parent` null for a field of the top level. |
 | `field_terms(domain)` | The rows of `domain_term` for that field, in the field's order. |
-| `term(word)` | `{ technical, english, short, parts, context, lines, domains }`. `english` is the shown English of 4.5, and null unless the word is technical. `parts` is the words it is made of, and `lines` the phrases that describe it, each a list that may be empty. `domains` lists the fields whose own lists hold the word. |
+| `term(word)` | `{ technical, english, short, parts, context, lines, domains }`. `english` is the shown English of 4.5, and null unless the word is technical. `parts` is the words it is made of, and `lines` the ready phrases that describe it, in order, each a list that may be empty. `domains` lists the fields whose own lists hold the word. |
 | `find_english(text, limit)` | The technical terms that 4.9 finds for the text typed, as word IDs, at most `limit`. |
 | `passages()` | Every passage in the build (2.4), as `{ passage, step, domain, teaches, words }`. `words` is the distinct words of its sentences, names left out, with a short form counted as its term. |
 | `passage(id)` | `{ passage, step, domain, teaches, sentences, questions }`. `sentences` is the phrase IDs in order. A question is `{ ord, phrase, gap_from, gap_to, rests_on, wrong, words }`, with `words` the distinct words of its statement. |
-| `introducing(word)` | The passages whose `teaches` is that word. |
+| `introducing(word)` | The passages in the build whose `teaches` is that word, in the order of their IDs. |
 
 File 01's rule at the boundary stands and is met here: the core sends a word's English to
 the web view only for a technical term, and only the shown English of 4.5.
@@ -1686,8 +1686,10 @@ for connected speech.
 9. **The bank in a build.**
    - A sentence of the bank is a phrase with `lesson` 0, and `phrases_for` never returns
      it.
-   - A passage has a row only when every sentence and statement of it is ready. A
-     withdrawn passage has none.
+   - Every accepted passage has a row, and a withdrawn one has none. A passage with a
+     sentence or a statement that is not ready is in no result of `passages()`,
+     `passage(id)` or `introducing`, and a describing sentence that is not ready is in no
+     `lines` of `term`.
    - A clip of the bank is approved with the screens and both checks passed and no
      decision of the learner's. A lesson's clip in the same state is not.
    - Every clip of one passage is in one voice.
