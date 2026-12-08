@@ -1434,7 +1434,10 @@ A reading is a run of the lesson engine. Its steps are these.
 - **A right answer** gives each word in `words` indirect credit for `read`, of the weight
   `passage_credit`. `words` is every word of the sentences rested on that tracks `read`,
   with three kinds left out: names, short forms, and any word whose card the learner
-  opened in this passage (4.21).
+  opened in this passage (4.21). The list is settled when the answer is given. A card
+  opened while the question waits leaves its word out. A card opened after the answer
+  changes nothing of an attempt already recorded: file 02 credits the words that the
+  prompt names, and replay reads the same list.
 - **A wrong answer, or "don't know", changes nothing in memory.** A learner can miss the
   point of a passage with every word of it known, so the miss is laid on no word. Each
   word in `words` whose `read` is not firm becomes owed in review, with the purpose
@@ -1895,7 +1898,9 @@ for connected speech.
     - A touch on an everyday word firm for `read` opens nothing. On one not firm it opens
       the card and writes one `consulted` event. A second touch writes none.
     - The consulted word's `read` and `read_aloud` are owed with the purpose `consulted`,
-      and its syllables are not asked for in that passage.
+      and its syllables are not asked for in that passage. A card opened while the
+      question waits leaves its word out of the attempt's `words`. One opened after the
+      answer leaves that attempt as it was.
     - A touch on a name plays its clip and writes nothing.
 13. **Introducing a term.**
     - The reading shows the term once, dotted and blue. After the card, the term has an
