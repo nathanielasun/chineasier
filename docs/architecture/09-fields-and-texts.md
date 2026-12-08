@@ -1128,9 +1128,21 @@ Answer in the format your sheet shows, and add nothing to it.
 
 ### 4.16 Voicing a text
 
-A sentence of the bank is a phrase, and file 05 makes its clips as it makes any phrase's:
-at the careful pace and the natural one, by the engine it has chosen, with the reading and
-the tone changes dictated to it. Three things differ.
+**The voice's rules.** The owner asked for written rules, and a loop of making and
+checking, for each of the three kinds of model: the one that writes, the one that reviews
+and the one that voices. The first two read instructions (4.15). A voice reads none: it is
+an engine that turns what is dictated to it into sound. Its rules are therefore what it is
+given, what is checked of what it returns, and what happens when a check fails. File 05
+holds all three, and they apply to a sentence of the bank as to any phrase.
+
+| Part of the loop | The rule | Where |
+|---|---|---|
+| What the voice is given | The sentence as pinyin as it is said, tone changes included, and never its characters, once at each pace | File 05 sections 4.3 and 4.4 |
+| What is checked | The pitch of every syllable against its tone, and what a recogniser hears against what was dictated, after the screens for damage | File 05 sections 4.5 to 4.7 |
+| On a failure | Up to `make_tries` renderings are made, and the first that passes is kept. With none, the sentence has no clip and is not ready. | File 05 section 4.3 |
+| In use | The learner's mark, which stands in for a hearing beforehand (below) | File 05 section 4.7 |
+
+Three things differ for the bank.
 
 - **One voice to a passage.** Every sentence of a passage, and its questions' statements,
   are made in one generated voice, and the bank's passages are dealt among the generated
