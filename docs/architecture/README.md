@@ -286,9 +286,9 @@ Designed in full in [05-reference-audio.md](05-reference-audio.md). In outline:
 - A neutral-tone syllable is never played alone. It is heard in two-syllable frames, one
   after each of the four tones.
 - Two paces, careful and natural, chosen by the learner's standing by ear. The careful one
-  is the voice speaking slower, never a stretched recording. Only a passage's sentences
-  are ever stretched, at the learner's asking (file 09). A replay repeats the clip; a
-  second replay of a natural clip plays the careful one.
+  is the voice speaking slower, never a stretched recording. Only what a reading plays of
+  its passage is ever stretched, at the learner's asking (file 09). A replay repeats the
+  clip; a second replay of a natural clip plays the careful one.
 
 File 05 must settle:
 - The voices and model chosen, and the rules of the hands-on test that chooses them.

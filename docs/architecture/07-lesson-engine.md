@@ -192,7 +192,7 @@ profile.
 | `lesson.grid` | `off` (the default) or `on`. On, the writing square shows a practice grid (file 03 section 4.3). |
 | `lesson.motion` | `system` (the default) or `reduced`. |
 
-The settings screen also shows the preferences of files 04, 05, 06 and 08, which stay
+The settings screen also shows the preferences of files 04, 05, 06, 08 and 09, which stay
 theirs (4.21). A night theme, when it is designed, adds a preference of its own (4.20).
 
 ### 2.4 Inside the app
@@ -530,7 +530,7 @@ One hand is on the trackpad, so every action has a key under each hand.
 | Hear yourself, then the model | `E` | `,` | After a spoken answer |
 | Mark as seeming wrong | `F` | `J` | Where a picture or a character is shown, or a clip has played |
 | Choose a place on the ring, or on a page | `1` to `8` | `1` to `8` | A choosing question, where the trackpad is not in use (4.3) |
-| Slower, faster | `-`, `=` | `-`, `=` | In a reading: the speed of its sentences (file 09 section 4.16) |
+| Slower, faster | `-`, `=` | `-`, `=` | In a reading: the speed its passage is heard at (file 09 section 4.16) |
 | The key card, with the example | `` ` `` | `` ` `` | Everywhere |
 | Close a card. With none open: pause; pressed again, leave. On a closing screen, leave at once (4.17). | Escape | Escape | Everywhere |
 
@@ -1902,7 +1902,7 @@ chosen by `audio_model`, which needs an ID for the moment (file 05).
 | `pair` | Each side of a mix-up (4.6) |
 | `tile` | A sound tile, with its place |
 | `spelling` | A word, in a spelling lesson |
-| `sentence`, `card`, `name` | In a reading (file 09): a sentence heard through, the word of a card, and a name that was touched. A `sentence` plays at the learner's speed, and the other two at the clip's own (file 09 section 4.16). |
+| `sentence`, `card`, `name` | In a reading (file 09): a sentence heard through, the word of a card, and a name that was touched. Which of a reading's clips play at the learner's speed, at these moments and at `confirm` and `model`, is file 09's rule (its section 4.16). |
 
 - **The ID of a moment** names what the moment belongs to, then the moment, then a count
   where one moment comes more than once. An introduction's moment belongs to the loop and
@@ -2389,7 +2389,7 @@ Settings are the one part of the program written in English. They open with Comm
 |---|---|---|
 | Sound | Pace: follow my progress, always careful, always natural | `audio.pace` (file 05) |
 | | Play the careful clip on a second "hear it again" | `audio.replay_slows` |
-| | Speed of a passage's sentences: one of five steps | `reading.speed` (file 09) |
+| | Speed a passage is heard at in a reading: one of five steps | `reading.speed` (file 09) |
 | | Introducing voice. Shown only when more than one voice qualifies. | `audio.intro_voice` |
 | | Other voices: as I get stronger, only where needed, from the start | `audio.variety` |
 | | Output device | `settings.json` |
