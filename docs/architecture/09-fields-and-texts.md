@@ -18,7 +18,7 @@ Decisions taken for this module:
 | Topic | Decision |
 |---|---|
 | The fields | Computing; mathematics; physics, with laser physics and plasma and fusion beneath it; and daily speech. Any other field is added as data, with no change to the program. |
-| Daily speech | A field like the others, though it is no science: what people say in conversation today and a syllabus leaves out. It keeps the learner from ending with textbook Mandarin alone. A rude expression is built and marked as rude. It is on no route but its own, and comes up only when the learner chooses it. It may stand in a passage of daily speech where the context fits, marked as rude there too. |
+| Daily speech | A field like the others, though it is no science: what people say in conversation today and a syllabus leaves out. It keeps the learner from ending with textbook Mandarin alone. A rude expression is built and marked as rude. It is on no route but its own, and comes up only when the learner chooses it. It may stand in a passage of daily speech where the context fits, set there like any other expression: its card is what says that it is rude. |
 | Which words are technical | Only a word that a field brings and no built tier of the syllabus lists. A syllabus word such as 电脑 belongs to its field too, and it keeps its picture and never shows English. |
 | English | A technical term's English stands where an everyday word's picture stands: in its introduction, among the choices of a question, and on its card. By the time a learner reaches a field, English beside a term confuses nothing. |
 | A guess first | A term whose characters the learner has all met opens with a guess among up to four English terms of its field. It counts for nothing, and the setting of file 07 turns it off. |
@@ -606,9 +606,10 @@ English.
   - It may stand in a passage of daily speech where the context fits. `texts plan` puts it
     in a brief's `allowed`, marked `rude`, only for a passage of this field, and never
     among the words to carry. The writer's instructions say where one may stand (4.15). On
-    the page every mention of it carries the dots of a term's first mention (4.18), and
-    its card shows its English with ` (rude)`. Such a passage is readable only once the
-    learner has met the expression, which they will have done only by choosing it.
+    the page it is set like any other term, with no mark of its own, and its card shows
+    its English with ` (rude)`. The owner's decision: telling the learner is enough. Such
+    a passage is readable only once the learner has met the expression, which they will
+    have done only by choosing it.
 
 ### 4.9 The fields sheet, and finding a term by its English
 
@@ -667,7 +668,6 @@ on the meanings sheet. Here the letters typed are English.
   the candidate of an unmet term is a look (file 08 section 4.9), since it shows which
   characters that English belongs to. Nothing is set by typing: the destination key then
   works on the tile as on any other.
-- **A rude expression is listed only when the text typed is the whole of its English.**
 - A word of a field that is not technical shows no English, and cannot be found this way.
   It is found on the meanings sheet, as file 08 has it.
 - The bar here works with the pinyin tool on or off, and says nothing of the tool.
@@ -1243,9 +1243,8 @@ A reading is a run of the lesson engine. Its steps are these.
    Chinese face, as a paragraph. A conversation starts each turn on a line of its own.
    There is no picture, no spelling and no English. A name carries the line that Chinese
    print sets under a proper name. The first mention of a technical term carries the dots
-   that Chinese print sets under a word to mark it, and so does every mention of a rude
-   expression (4.8). The learner reads at their own pace, and nothing is timed. A word may
-   be touched for its card (4.21). "Go on" ends the step.
+   that Chinese print sets under a word to mark it. The learner reads at their own pace,
+   and nothing is timed. A word may be touched for its card (4.21). "Go on" ends the step.
 2. **The question** (4.19). The passage stays where it is. The statement appears beneath
    it with its gap, and the four choices beneath that, in a row along the lower edge of
    the stage (file 07 section 4.1). After the answer, a `confirm` step shows the statement
@@ -1666,8 +1665,7 @@ for connected speech.
    - A region's mark is its field's name. A term's card shows its shown English, and a
      syllabus word's card its picture.
    - `field_find("las")` returns the terms whose English begins with it before those in
-     which a later word does. A rude expression is returned only for the whole of its
-     English. A word that is not technical is never returned.
+     which a later word does. A word that is not technical is never returned.
 6. **`texts plan`.**
    - On a made-up order, the briefs of step 150 number 67, those of step 200 number 23,
      and those of step 350 number 17.
