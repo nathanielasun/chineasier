@@ -1191,24 +1191,27 @@ task of one sentence, and nothing on a sheet says which kind its sentence is.
   one is in force. `texts prove REVIEWER source` makes its `prove_n` sheets from the
   fields' pages. The text on each is one sentence of a page that holds two terms of its
   field, and the sources are the stretch of the page around it, that sentence included. On
-  half the sheets the sentence is as the page has it, and the sheet is passed when at
-  least one thing is `stated` and nothing is `contradicted` or `absent`. On the other half
-  the two terms have changed places, and the sheet is refused when anything is. The bars
-  are the same two, and the row of `reviewers.tsv` has the task `source`. The proof on
-  `read` is the one that `compare` and `answer` need as well.
+  half the sheets the sentence is as the page has it, and on the other half the two terms
+  have changed places. A sheet is scored by the task's own rule: it is passed when at
+  least one thing is `stated` and nothing is `contradicted` or `absent`, and refused
+  otherwise. The bars are the same two, and the row of `reviewers.tsv` has the task
+  `source`. The proof on `read` is the one that `compare` and `answer` need as well.
 
 A damaged sentence can happen to be sound, so the second share cannot reach one. The two
 shares are also what `texts report` shows beside every reviewer's verdicts, so that a
 reviewer that begins refusing everything, or nothing, is seen.
 
 **What the proof on `source` does not show.** Its sound sentences stand in their sources
-word for word. So it shows that a reviewer finds what is plainly there and refuses a
-relation turned round, and it does not show that a reviewer takes a faithful rewording as
-`stated`, which is what a model's text asks of it. No rewording with a known answer can be
-made by rule from the sources on the machine. A reviewer that fails there refuses sound
-texts and passes no false one, and `texts report` shows how often each reviewer refused at
-`source`. `reviewer.md` says that the words need not be the same, and section 7 has the
-test.
+word for word, and its damaged ones differ from theirs by two terms that changed places.
+So it shows that a reviewer finds what is plainly there and refuses a relation turned
+round. A model's text asks two things more, which it does not show: that a reviewer takes
+a faithful rewording as `stated`, and that it catches a false claim worded freely. No
+rewording with a known answer, true or false, can be made by rule from the sources on the
+machine. A reviewer that fails at the first refuses sound texts and passes no false one.
+`texts report` shows how often each reviewer refused at `source`, and `reviewer.md` says
+that the words need not be the same. A reviewer that fails at the second passes a false
+text, and only a learner's mark would show it. Section 7 has both assumptions, and says
+how far each can be tested.
 
 ### 4.15 The instructions
 
@@ -1354,11 +1357,12 @@ Task `compare`. You are given pairs of English sentences. For each pair answer `
 where the two state the same facts, and otherwise `differ`, with what differs.
 
 Task `source`. You are given a text about one term, and passages written by people in
-which that term occurs. List each thing the text says of the term. For each, answer
-`stated` where the passages say it, `contradicted` where they say otherwise, or `absent`
-where they do not say it. A thing is `stated` where the passages say the same in other
-words: the wording need not match, and the meaning must. Use nothing you know of the
-subject. Only what the passages say counts.
+which that term occurs. List each thing the text says of the term. Where the text names
+the term and says nothing of it, list nothing. For each thing you list, answer `stated`
+where the passages say it, `contradicted` where they say otherwise, or `absent` where they
+do not say it. A thing is `stated` where the passages say the same in other words: the
+wording need not match, and the meaning must. Use nothing you know of the subject. Only
+what the passages say counts.
 
 Answer in the format your sheet shows, and add nothing to it.
 ```
@@ -2038,8 +2042,8 @@ for connected speech.
    - `texts prove`, given made-up answers, writes the two shares it should, and a reviewer
      under either bar is not proved. A `source` answer from a reviewer proved on `read`
      alone is refused. A `source` answer whose list has nothing `stated` refuses its text,
-     as one `absent` does, and an empty list does not pass a proving sheet whose sentence
-     is as its page has it.
+     as one `absent` does. On a proving sheet an empty list is no pass where the sentence
+     is as its page has it, and is a refusal where its two terms have changed places.
    - A text refused three times is `refused`, and the next plan holds a brief for what it
      was to carry.
    - A writer's `{ refused }` to a `write` sheet files a text with the brief in its head
