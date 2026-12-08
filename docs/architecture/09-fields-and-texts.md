@@ -164,9 +164,9 @@ Not used, and why:
 | `curation/texts/reviewers.tsv` | `reviewer`, `task`, `instructions`, `proved_at`, `sound`, `damaged`, `passed_sound`, `refused_damaged`: one row for each time a reviewer was proved (4.14). `reviewer` names the model and its version. `task` is `read` or `source`, the task the proof was made on. `sound` and `damaged` are how many sentences of each kind it was given, and the last two are the shares it judged rightly. |
 | `registry/passages.tsv` | `code`, `status`: the passages' codes, `t` and six digits. A code is given when `texts take` files a text (3.1), and is never reused, as with every registry of file 01. `status` is `proposed`, `accepted`, `refused` or `withdrawn`. |
 
-Only the statements of questions that pass in the present revision are linked, voiced
-or counted for passage readiness. A sentence of a passage is a phrase, and takes its code from file 01's
-`registry/phrases.tsv` with the source `bank`.
+Only the statements of questions that pass in the present revision are linked, voiced or
+counted for passage readiness. A sentence of a passage is a phrase, and takes its code
+from file 01's `registry/phrases.tsv` with the source `bank`.
 
 **One text's file** is JSON, written with one field to a line and its Chinese as it is, so
 that a change shows as a small diff. It holds:
@@ -1822,9 +1822,9 @@ for connected speech.
      normal form.
    - A row whose English nothing confirms is accepted with `confirmed` 0.
    - On a first import with tier 1 present, 电脑 has `technical` 0. In a separate fixture
-     its first import is with tier 1 absent, so it has 1. Adding tier 1 keeps it at 1. It then has no tier in the build and no
-     tile on the meanings sheet, no loop holds it while no destination is set, and the
-     report names it.
+     its first import is with tier 1 absent, so it has 1. Adding tier 1 keeps it at 1. It
+     then has no tier in the build and no tile on the meanings sheet, no loop holds it
+     while no destination is set, and the report names it.
    - 约束 with the English "confinement" has `context` 1. With "constraint" it has 0. A 0 or
      1 in the list's own column wins over the rule.
    - 聚变反应堆, with 聚变 and 反应堆 on the list, has those two as its parts. With `-` in the
@@ -1882,8 +1882,8 @@ for connected speech.
    - A brief's `allowed` is the first words of the order up to its step, each with its
      taught meaning, and its `carry` holds the words with the fewest passages.
    - With every word at `encounters_min`, it writes no brief.
-   - The brief for a passage of a field holds the field and a step of the field's order. The
-     text filed for it keeps both, and so does its row of `passage`.
+   - The brief for a passage of a field holds the field and a step of the field's order.
+     The text filed for it keeps both, and so does its row of `passage`.
 7. **`texts check`.**
    - For each of checks 1 to 6, a made-up text that breaks that check alone is refused
      with it, and the same text mended passes. A question with a rude expression in its
@@ -1911,11 +1911,12 @@ for connected speech.
      names three sentences and is settled by two of them is refused on the runs that leave
      the third out.
    - A passage both of whose questions are refused is refused.
-   - A `describe` text of one sound sentence is filed by `texts take`, passes `texts check`
-     and a review that lists no fact, and stands in the build as its term's describing
-     sentence. One that `texts plan` took from a page has no `meaning`, is given no `compare`
-     task, and is accepted without a `compare` record. One that says the reverse of what its
-     source says is refused at `source`, with every other task passed.
+   - A `describe` text of one sound sentence is filed by `texts take`, passes `texts
+     check` and a review that lists no fact, and stands in the build as its term's
+     describing sentence. One that `texts plan` took from a page has no `meaning`, is
+     given no `compare` task, and is accepted without a `compare` record. One that says
+     the reverse of what its source says is refused at `source`, with every other task
+     passed.
    - `texts prove`, given made-up answers, writes the two shares it should, and a reviewer
      under either bar is not proved. A `source` answer from a reviewer proved on `read`
      alone is refused.
@@ -1926,17 +1927,17 @@ for connected speech.
      again is not accepted until the new revision has passed every review, and a question
      that passed under the same number is not built until it passes again.
    - A passage with two sentences marked in use is `withdrawn`, and one `read` sheet names
-     both. `texts take` refuses that sheet's answer from the reviewer whose `read` accepted
-     the passage, and takes another proved reviewer's. With `read` and `compare` passed after
-     the `use` record it is `accepted` again and both lines of `flags.tsv` are `resolved`.
-     With either refused it is `refused`, and the lines are `resolved` all the same. A marked
-     passage that introduces a term needs a `source` record that is `pass` after the `use`
-     record as well. A second run of `texts check` before the review adds no `use` record.
-     Where a statement was marked, the passage stays `withdrawn` until its question's new
-     `answer` record is filed. A mark on a passage that is `refused` already is `resolved`
-     and changes nothing else. A third mark that arrives before the review's answers are
-     filed adds no record, is still open when the passage is put back, and withdraws it again
-     at the next `texts check`.
+     both. `texts take` refuses that sheet's answer from the reviewer whose `read`
+     accepted the passage, and takes another proved reviewer's. With `read` and `compare`
+     passed after the `use` record it is `accepted` again and both lines of `flags.tsv`
+     are `resolved`. With either refused it is `refused`, and the lines are `resolved` all
+     the same. A marked passage that introduces a term needs a `source` record that is
+     `pass` after the `use` record as well. A second run of `texts check` before the
+     review adds no `use` record. Where a statement was marked, the passage stays
+     `withdrawn` until its question's new `answer` record is filed. A mark on a passage
+     that is `refused` already is `resolved` and changes nothing else. A third mark that
+     arrives before the review's answers are filed adds no record, is still open when the
+     passage is put back, and withdraws it again at the next `texts check`.
 9. **The bank in a build.**
    - A sentence of the bank is a phrase with `lesson` 0, and `phrases_for` never returns
      it.
@@ -1950,9 +1951,9 @@ for connected speech.
    - A clip of the bank is approved with the screens and both checks passed and no
      decision of the learner's. A lesson's clip in the same state is not.
    - Every clip of one passage is in one voice.
-   - A describing sentence taken from a field's page, and a passage that a person wrote, are
-     each filed from an answer whose `by` gives a source, a licence and an attribution. Their
-     phrases carry that licence and attribution in the build.
+   - A describing sentence taken from a field's page, and a passage that a person wrote,
+     are each filed from an answer whose `by` gives a source, a licence and an
+     attribution. Their phrases carry that licence and attribution in the build.
 10. **A reading.**
     - With one word of a passage unmet, the passage is not given, unless it is an
       introducing passage and that word is the term it teaches. A name in it changes
@@ -2004,8 +2005,8 @@ for connected speech.
       `introduced` event that names the passage, the term and its concept, and no other
       node, and its skills are unasked.
     - Where every prerequisite was met and only stroke order was missing, a later loop
-      teaches the writing alone. With all characters met but a sound still unmet, the
-      loop introduces that sound too. Where a character was unmet, it is still unmet after the
+      teaches the writing alone. With all characters met but a sound still unmet, the loop
+      introduces that sound too. Where a character was unmet, it is still unmet after the
       reading, on replay as well, and the loop presents it in full, with the picture of
       what it hints at.
 14. **The opening screen.** The reading offer stands at the upper edge while a passage can
