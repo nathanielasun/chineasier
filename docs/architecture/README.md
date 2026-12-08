@@ -36,7 +36,7 @@ planning pass that produces an architecture file in this folder.
 | Immersion | Symbols for controls, Mandarin once known, no timers, streaks or numeric grades. Confidence is a colour. |
 | Who curates | The learner judges whether a picture clearly shows its concept, named in English, whether a clip is clean, and whether the drawing of an earlier form looks like the thing in its picture. English appears in review only, never in a lesson. Meanings, hints and phrases come from sources that agree, or wait for a Mandarin speaker. |
 | Voices | A human recording introduces single sounds and one generated voice introduces words and phrases. Other voices join an item once the learner is firm on it by ear. Two automatic checks, pitch and recognition, decide whether a clip is right. |
-| Pace | Words and phrases are recorded at a careful pace and a natural one. The program chooses by how well the learner knows the item by ear: careful while it is new, natural once it is firm. No control in a lesson sets the pace; a setting does. A second replay of a natural clip plays the careful one, unless that is switched off. In a reading the learner can also make a sentence slower or faster with two keys: the clip is stretched in time with its pitch kept (file 09). |
+| Pace | Words and phrases are recorded at a careful pace and a natural one. The program chooses by how well the learner knows the item by ear: careful while it is new, natural once it is firm. No control in a lesson sets the pace; a setting does. A second replay of a natural clip plays the careful one, unless that is switched off. In a reading the learner can also make its sentences and statements slower or faster with two keys: each clip is stretched in time with its pitch kept (file 09). |
 | Speaking | A spoken answer is right, wrong, or one the scorer could not tell, and wrong only when the scorer is confident. Tone is judged first, on one fixed bar: its height in the learner's voice counts, and a third tone need only be low, so long as it does not begin high. Consonants and vowels are not judged until their scorer is proven. There is no voice set-up step. |
 | A sitting | The loop, of about ten minutes, is the unit of study: no daily goal and no session length. The program opens on one quiet screen that offers the next loop and review. The map is a tool for seeing what you know, one key away. A loop that was left resumes within half an hour, asking before it goes on; after that its loose ends open the next one. |
 | In a lesson | No pointer: a choice is made by touching the trackpad where the thing is. Instructions are shown by example, never written. No sound effects: the only sounds are Mandarin. |
@@ -517,8 +517,8 @@ Designed in full in [09-fields-and-texts.md](09-fields-and-texts.md). In outline
   the learner has met a passage's words.
 - **Voices.** Each passage is voiced beforehand in one generated voice, at both paces, and
   its clips are approved on the two automatic checks without being heard through first. In
-  a reading the learner can make a sentence slower or faster: the clip is stretched in
-  time with its pitch kept.
+  a reading the learner can make its sentences and statements slower or faster: each clip
+  is stretched in time with its pitch kept.
 
 File 09 must settle:
 - The source for each field and the filter for term quality.

@@ -381,7 +381,8 @@ A finished recording is never stretched to make a pace. Two studies found no gai
 audio slowed by machine, and in one of them speech that was produced slowly for learners
 did help. A small study of Mandarin also found that a longer syllable is more often heard
 as a third tone. The one stretching in the program is of another kind: in a reading the
-learner may change the speed of what they hear themselves (4.10).
+learner may, at their own asking, change the speed of the sentences and statements they
+hear (4.10).
 
 **Several tries.** Where the engine has a seed or a noise setting, up to `make_tries`
 renderings are made for a key, and the first that passes the checks that apply to it (4.6)
