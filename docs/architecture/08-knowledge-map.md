@@ -110,7 +110,7 @@ Section 4.16 lists them with their starting values. Those of the pipeline are in
 | Command | Does |
 |---|---|
 | `layout place` | Gives a cell to every built word and pattern that has none, and a region with its span to every candidate of 4.2 that 4.3 or 4.4 finds room for. It is run after `registry sync` and before `build`. It runs the stages of `build` as far as `curate` (file 01 section 4.1) and reads what they leave: the built words and patterns, each word's first meaning, which words are grammar words, the kept ancestors with their `kind_of` links, the `near` links, the concept vectors of file 01 section 4.5, and the word vector of each word that has no meaning yet. It reads `config.toml` for its settings. It adds rows to the three registries and changes none. Run a second time, it adds nothing. It places the fields sheet in the same run, into that sheet's own registries (file 09 section 4.9). It prints a report: each region with its count of words, each candidate it dropped and why, the words placed by their own vectors with the region each took, and the words that went to `rest`. |
-| The `layout` hook | Runs inside `build`. Copies the registry rows of built nodes into `layout`, `region` and `region_span`, those of the fields sheet included, works out each region's `marks` and the cell of its mark, and writes the sounds' rows from the two lists in `config.toml` (4.5). It places nothing. Where a built word or pattern has no row, or a built sound's opening consonant or rest of syllable is in neither list, `build` stops and names it, as it does for a missing code. |
+| The `layout` hook | Runs inside `build`. Copies the registry rows of built nodes into `layout`, `region` and `region_span`, those of the fields sheet included, works out each region's `marks` and the cell of its mark, and writes the sounds' rows from the two lists in `config.toml` (4.5). It places nothing. Where a built word or pattern has no row on a sheet it belongs to (4.1), or a built sound's opening consonant or rest of syllable is in neither list, `build` stops and names it, as it does for a missing code. |
 
 ### 3.2 Map commands (UI to Rust)
 
@@ -244,7 +244,9 @@ to draw them (4.7).
 
 ### 4.1 The sheets
 
-- **The meanings sheet** holds one tile for each built word and each pattern. It is a grid
+- **The meanings sheet** holds one tile for each built word and each pattern, with two
+  kinds of word left out (file 09): a word that only a field brings, whose `origin` is
+  `field`, stands on the fields sheet alone, and a name stands on no sheet. It is a grid
   of square cells, and a tile fills one cell. Where a word stands says what kind of thing
   it means and how common it is (4.2, 4.3).
 - **The sounds sheet** holds one cell for each built sound, in a table (4.5).
@@ -985,12 +987,12 @@ because `build` stops without it.
      host's.
    - Where the free arc is under twice `span_min`, no region is made and the report says
      so.
-   - `build` stops and names a built word that has no row.
-2. **The hook.** `layout` has one row for each built word, pattern and sound. Every
-   `region` row has between one and `mark_count` marks, or none where no word of it has a
-   picture. No mark names a word without an approved picture. `build` stops for a sound
-   whose opening consonant is not in `layout.sound_rows`, or whose rest of syllable is not
-   in `layout.sound_columns`.
+   - `build` stops and names a built word that has no row on a sheet it belongs to.
+2. **The hook.** `layout` has one row for each built word, pattern and sound on each sheet
+   it belongs to (4.1), and none for a name. Every `region` row has between one and
+   `mark_count` marks, or none where no word of it has a picture. No mark names a word
+   without an approved picture. `build` stops for a sound whose opening consonant is not
+   in `layout.sound_rows`, or whose rest of syllable is not in `layout.sound_columns`.
 3. **The sheet, drawn** (step 5). With the pointer on:
    - On a new profile every tile is pale, the frontier's tiles are outlined, and nothing
      has a colour of the scale.

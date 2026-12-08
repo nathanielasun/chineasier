@@ -588,8 +588,8 @@ meanings sheet is. What differs is which words stand on it, where, and what mark
 region.
 
 - **Which words.** Every built word of a field's own list, technical or not, rude or not.
-  A word of the syllabus that a field lists stands on the meanings sheet too, which is why
-  `layout` carries the sheet.
+  A technical term stands on this sheet alone. A word of the syllabus that a field lists
+  stands on the meanings sheet too, which is why `layout` carries the sheet.
 - **Regions are fields.** Each field of the top level is a wedge, and a sub-field is a
   region inside its parent's, by file 08's rule for a sub-region (its section 4.2). A word
   stands in the region of the deepest field whose own list holds it. A word that two

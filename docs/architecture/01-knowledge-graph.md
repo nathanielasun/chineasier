@@ -1123,7 +1123,7 @@ the same rule through their own `ready` column and their own rows in `gap`.
 | `char` | `strokes` | It has no stroke data, or the sources disagree about its stroke order or count and no curation line settles it. |
 | `char` | `parts` | Two sources disagree about its structure and no curation line settles it. |
 | `char`, `comp` | `host` | No built word is written with it and no built character contains it. A character or part reaches a lesson only with the word or character that brings it (file 02), so nothing in the tier can teach this one, whether or not it has a hint. Measured on tier 1 this is 留 alone: it is a level 2 character, and the first word written with it comes at level 3. The gap goes when a later tier builds such a word. |
-| `word` | `concept` | No meaning has been accepted, by agreement of sources or by a Mandarin speaker. |
+| `word` | `concept` | No meaning has been accepted, by agreement of sources or by a Mandarin speaker. A name (file 09 section 4.23) means nothing and never has this gap: it is ready when its characters and sounds are and it has its clip. |
 | `word` | `pattern` | Its meaning is unpicturable and no pattern uses it. What stands in for understanding a grammar word is tracked on a pattern, so it needs one. |
 | `word` | `clip` | It has no approved clip of an active voice at the careful pace, the pace an introduction uses (file 05). A one-syllable word said in the neutral tone needs no clip of its own: it is voiced through its sound's frames, and waits on that sound like any word. |
 | `word` | `tones` | The tone-change rules and their cross-check disagree on how it is said, and no curation line settles it (section 4.8). |
