@@ -1813,8 +1813,8 @@ for connected speech.
      page's title, each in a row made for it. "The laser", "Laser" and "laser" are one
      normal form.
    - A row whose English nothing confirms is accepted with `confirmed` 0.
-   - 电脑 is accepted with `technical` 0. With tier 1 taken out of the build, it is accepted
-     with 1, and with tier 1 put back it stays 1. It then has no tier in the build and no
+   - On a first import with tier 1 present, 电脑 has `technical` 0. In a separate fixture
+     its first import is with tier 1 absent, so it has 1. Adding tier 1 keeps it at 1. It then has no tier in the build and no
      tile on the meanings sheet, no loop holds it while no destination is set, and the
      report names it.
    - 约束 with the English "confinement" has `context` 1. With "constraint" it has 0. A 0 or
