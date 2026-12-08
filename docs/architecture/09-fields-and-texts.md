@@ -920,11 +920,11 @@ what failed. The checker has a version, which the record carries.
    choice stands in a sentence the question rests on. It rests on at least two sentences.
    Where there are two questions, their right choices differ.
 7. **Pairs to look at.** This one refuses nothing. For each two words that stand side by
-   side in a sentence, the checker looks for the same two side by side in text written by
-   people: Tatoeba's sentences and the first `pair_pages` pages of Chinese Wikipedia,
-   split by the same lexicon. The pairs found nowhere are listed for the reviewer as
-   places to look. The table of pairs is built once from those sources and kept under
-   `data/texts/`.
+   side in a sentence or a statement, the checker looks for the same two side by side in
+   text written by people: Tatoeba's sentences and the first `pair_pages` pages of Chinese
+   Wikipedia, split by the same lexicon. The pairs found nowhere are listed for the
+   reviewer as places to look. The table of pairs is built once from those sources and
+   kept under `data/texts/`.
 
 **Why the last check only points.** Used as a refusal, with Tatoeba alone, it would refuse
 sound sentences. Measured in December 2026 on Tatoeba's own sentences, each checked
@@ -944,10 +944,11 @@ A reviewer is a model run outside the program on task sheets that `texts sheet r
 writes. Each task is a file of its own, to be answered in a fresh session, so that one
 answer cannot lean on another. There are three tasks.
 
-**`read`: what the Chinese says.** The sheet gives the sentences of one text, the taught
-meaning of each of its words, the patterns of its brief, and the pairs of check 7. It does
-not give the writer's English, the facts or the brief's purpose. The reviewer answers a
-fixed list.
+**`read`: what the Chinese says.** The sheet gives the sentences of one text, then the
+statement of each of its questions, whole and marked as a statement. It gives the taught
+meaning of each of their words, the patterns of the brief, and the pairs of check 7. It
+does not give the writer's English, the facts or the brief's purpose. The reviewer answers
+a fixed list.
 
 | Asked | Refuses the text when |
 |---|---|
@@ -956,17 +957,19 @@ fixed list.
 | `natural`, for each sentence: `yes`, `no` or `unsure` | Any sentence is not `yes` |
 | `sense`: each word used in a meaning other than its taught one | Any word is listed |
 | For each pair to look at: natural side by side here, or not | Any pair is not |
+| `constructions`, for each sentence: any construction outside the patterns given | Any is named |
 | `joined`: whether the sentences tell one connected thing | The answer is no |
 | `facts`: the separate facts the passage states | There are fewer than `facts_min` |
-| `constructions`: any construction outside the patterns given | Any is named |
 
 An `unsure` refuses. A text that a reviewer cannot vouch for is not put before a learner.
+A statement is judged as a sentence is, by every row but `joined` and `facts`: a learner
+reads it and hears it as they do a sentence of the passage.
 
 **`compare`: whether the reviewer read what the writer meant.** The sheet gives, for each
-sentence, two English renderings with nothing to say whose they are: the reviewer's from
-`read`, and the writer's. A proved reviewer other than the writer says `same` or `differ`.
-One `differ` refuses the text. A sentence that two readers take differently is a sentence
-a learner may take wrongly.
+sentence and each statement, two English renderings with nothing to say whose they are:
+the reviewer's from `read`, and the writer's. A proved reviewer other than the writer says
+`same` or `differ`. One `differ` refuses the text. A sentence that two readers take
+differently is a sentence a learner may take wrongly.
 
 **`answer`: whether a question needs the passage, and all of it.** The sheet gives a
 statement with its gap, the four choices in an order set by the sheet, and some text. The
@@ -1114,7 +1117,9 @@ faulty text accepted teaches a learner an error.
 Each sheet is one task, of one of three kinds.
 
 Task `read`. You are given sentences, the meaning each of their words was taught with, a
-list of patterns, and perhaps some pairs of words to look at. For each sentence:
+list of patterns, and perhaps some pairs of words to look at. A sentence may be marked as a
+statement: it is a separate sentence about the others. For each sentence, statements
+included:
 
 1. Write in plain English what the sentence says: exactly what it says, not what was
    probably meant.
@@ -1127,13 +1132,15 @@ list of patterns, and perhaps some pairs of words to look at. For each sentence:
 4. `sense`: list every word used in a meaning other than the one given for it.
 5. For each pair to look at in this sentence: are the two words natural side by side here,
    `yes` or `no`.
+6. `constructions`: name every construction used in it that is not among the patterns
+   given.
 
-Then, where there is more than one sentence, for the text as a whole:
+Then, where there is more than one sentence, for the text as a whole, with any statement
+left out:
 
-6. `joined`: do the sentences tell one connected thing, in an order that makes sense,
+7. `joined`: do the sentences tell one connected thing, in an order that makes sense,
    `yes` or `no`.
-7. `facts`: list the separate facts the text states, in English.
-8. `constructions`: name every construction used that is not among the patterns given.
+8. `facts`: list the separate facts the text states, in English.
 
 Task `answer`. You are given a statement with a gap, four choices, and some text. The text
 may be nothing at all, one sentence, or a whole passage. Choose the one choice that makes
