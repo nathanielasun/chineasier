@@ -266,7 +266,7 @@ Section 4.25 lists them with their starting values. Those of the pipeline are in
 
 | Command | Does |
 |---|---|
-| `resolve terms` | Reads the files of 2.2. Of `terms.tsv` it reads only which words are technical, and of file 01's registry of concepts which words were given a term's concept: a word keeps what was first decided (4.2). Reads the sources of 2.1, and the parsed syllabus, which says which words a built tier lists. Writes `curation/terms.tsv`, and for each technical term the concept code and the line of `senses.tsv` that 4.5 gives it. Prints a report: for each field its terms accepted, those accepted with their English unconfirmed, those that need their context, those refused with the reason of 4.3, and those whose list gives them a lower level than one of their parts (4.7); and the dictionary entries and conversion-group rows of the field that no list holds, as suggestions for the list. It is run before `build`, like file 01's resolvers, and a build never reads the dumps. |
+| `resolve terms` | Reads the files of 2.2. Of `terms.tsv` it reads only which words are technical, and of file 01's registry of concepts which words were given a term's concept: a word keeps what was first decided (4.2). Reads the sources of 2.1, and the parsed syllabus, which says which words a built tier lists. Writes `curation/terms.tsv`, and for each technical term the concept code and the line of `senses.tsv` that 4.5 gives it. Prints a report: for each field its terms accepted, those accepted with their English unconfirmed, those that need their context, those that share their English with another term (4.6), those refused with the reason of 4.3, and those whose list gives them a lower level than one of their parts (4.7); and the dictionary entries and conversion-group rows of the field that no list holds, as suggestions for the list. It is run before `build`, like file 01's resolvers, and a build never reads the dumps. |
 | The stage `select` (file 01) | Reads `terms.tsv` and `names.tsv`, and adds each term and each name to the build as a word, as it adds the words of `words.tsv`. A word that `terms.tsv` holds as technical is built as a word of its field alone, with no tier, even where a tier's list has since come to hold it (4.2). |
 | The stage `link` (file 01) | Builds a term's `made_of` edges from its `parts`, and each accepted text's sentences and the statements of its passed questions as phrases with `lesson` 0, split by file 01's three conditions as every phrase is. |
 | The `domains` hook | Runs inside `build`, last of the hooks (file 01 section 3.1). Writes the tables of 2.4, with a `passage` row for every accepted passage, the `domain` nodes with their `sub_domain` and `in_domain` edges, and the `technical` and `gloss_en` of each technical term. |
@@ -549,6 +549,16 @@ show the picture of the word's meaning, it shows the term's English.
 - **The same rules of a field hold.** Every choice is of a term the learner has met, and
   in a cold check of one they have not. No two choices show the same English. With fewer
   than two there is no question.
+- **Two terms with one English.** Two terms may be accepted with the same English: 可控核聚变
+  and 受控核聚变 are both controlled nuclear fusion. Each has a concept of its own (4.5), and
+  the English shown is still one cue for two answers. So wherever file 07's rules of one
+  answer (its section 4.5) or file 02's cold check (its section 4.11) ask whether another
+  word has the same first meaning, or the same picture, two terms have it where their
+  accepted English is the same in normal form (4.3). Such a term is not checked cold in
+  writing and is on no writing ladder, and it is not asked by `picture_say` while both are
+  met. It is still recognised by ear and by sight, and its writing is taught, with the
+  clip that says which of the two is meant. The report of `resolve terms` lists the terms
+  that share an English.
 - **A rude expression is never a wrong choice**, in any question. 4.8 has the whole rule.
 - **A guess first** is offered for a technical term on the four conditions of file 07
   section 4.8, with a term standing where that section has a word with a picture. The ring
@@ -625,7 +635,8 @@ field's own list, starts file 02's search (its section 4.11) in the scope of tha
 for each of the three families.
 
 - The ladder is the field's ready words that can be checked cold, in the field's order,
-  rude expressions left out.
+  rude expressions left out. A term that shares its English with another is on no writing
+  ladder (4.6).
 - A cold check of a technical term shows English where a check shows pictures: the term
   heard or shown with a ring of shown English, or its English with a blank square to write
   in.
@@ -1914,6 +1925,10 @@ for connected speech.
      guess opens with a guess among four, and with one met term, among two. With none, it
      opens without one.
    - A term made of terms shows its parts in turn before it is shown whole.
+   - 可控核聚变 and 受控核聚变, accepted with one English, are on no writing ladder.
+     `learner_cold_check` answers `shared_meaning` for the `write` of either while it is
+     untaught, and neither is asked by `picture_say` while both are met. Each is still
+     checked by ear and by sight, and the report of `resolve terms` lists the two.
 5. **The fields sheet.**
    - `layout place` gives every word of a field's own list one row on the sheet `fields`,
      in the region that 4.9 gives it, and leaves the last `field_reserve` ticks of the

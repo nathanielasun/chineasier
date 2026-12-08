@@ -1358,11 +1358,12 @@ A grammar word is never on a ladder and never marked `check`. No cold check can 
 outside a phrase (file 00 section 4). It is taught, and without the microphone its first
 check comes inside a phrase. A word whose first meaning another built word shares is on no
 writing ladder, and its writing side is never marked `check`: a cold check in writing
-shows the picture alone, which would ask for either word (file 07 section 4.5).
-`learner_cold_check` gives no question for its writing either while it is untaught, nor
-for that of its character where it is written with one, and says `shared_meaning`, so the
-map goes on to another of its skills (file 08 section 4.11). Its checks by ear and by
-sight are as any word's.
+shows the picture alone, which would ask for either word (file 07 section 4.5). Two
+technical terms that show the same English are such words, though their concepts differ
+(file 09 section 4.6). `learner_cold_check` gives no question for its writing either while
+it is untaught, nor for that of its character where it is written with one, and says
+`shared_meaning`, so the map goes on to another of its skills (file 08 section 4.11). Its
+checks by ear and by sight are as any word's.
 
 **During study.** For each family and scope the model keeps a running estimate of how
 likely an unmet word above the edge is to be known already.
