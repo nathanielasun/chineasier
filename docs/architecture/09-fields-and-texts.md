@@ -1071,9 +1071,14 @@ reviewer chooses, or says the text does not settle it.
   it. Check 6 of 4.13 can see only that two are named. The fourth is the third turned
   round: a sentence that is named and not needed would have its words credited for
   nothing. Where two are named, the second test has asked this already.
-- Each run is a sheet of its own. `texts take` keeps a run's answer beside its sheet, and
-  when the last run of a question has been filed it adds that question's one `answer`
-  record, which names every run in `sheets`.
+- Each run is a sheet of its own. Its ID includes the text code and revision, the review
+  round (the initial review or its `use` record), the question number, the row of the
+  table above, the sentence positions that row selects, and the run number counted from
+  zero within that case. The choice order is fixed for that run. Two runs therefore keep
+  separate answers even if they show the same text and choices in the same order.
+  Generating the sheets again reproduces the same IDs and choice orders. `texts take`
+  keeps each answer beside its sheet and adds the question's one `answer` record when
+  every required run of this review is filed. The record names those sheets.
 - A text of the kind `passage` keeps the questions that pass (4.12), and with none it is
   refused. An `introduce` or a `describe` text has no question, and needs none.
 
@@ -1893,6 +1898,9 @@ for connected speech.
      under an older `reviewer.md`, or named as the text's writer.
    - One `unsure`, one word under `sense`, one name under `names`, one `differ`, or fewer
      facts than `facts_min` each refuses the text.
+   - Two runs on one sentence with identical displayed choices have distinct IDs.
+     Generating the same batch again reproduces both IDs. Submitting the first twice
+     leaves the second outstanding.
    - A question answered rightly in two of three runs with no text is refused. So is one
      answered rightly in both runs on a single sentence, and one missed in any run on the
      whole passage. A question that names two sentences, and is settled only by one of
