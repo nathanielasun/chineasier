@@ -36,7 +36,7 @@ Decisions taken for this module:
 | How many passages | Enough that nothing can be answered from memory of an earlier reading: about one passage for every three words taught (4.11). |
 | The question | A statement about the passage with a word or phrase left out. Every choice is taken from the passage, and the statement cannot be completed from any one sentence. |
 | What an answer counts for | A right answer credits every word of the sentences the statement rests on, as indirect evidence. A wrong answer changes no word's memory: the words of those sentences that are not yet firm go to the front of review. Words read past earn nothing. |
-| Once only | A passage is shown with a given question once. It may come back once more, at least 30 readings later, with a different question whose answer differs. When everything readable has been shown, reading is not on offer until more words are learned. |
+| Once only | A passage is shown with a given question once. It may come back once more, after at least 30 other passage questions have been asked, with a different question whose answer differs. When everything readable has been shown, reading is not on offer until more words are learned. |
 | Reading aloud | A sentence of the passage is read aloud and judged tone by tone. A sentence may also be repeated after its clip, as practice that is not judged. No free answer is ever judged. |
 | Cards | A technical term in a passage can always be touched for its card. An everyday word can be until the program holds it as firm, and after that it has no card. A card that is opened is recorded, and brings the word back sooner in review. |
 | Names | A small fixed set of personal names. A name is not a word to learn: it has no picture, no card and earns nothing. It carries the underline Chinese print gives a proper name, and is touched to be heard. A sentence with a name outside the set is left out. |
@@ -682,8 +682,9 @@ learner has met.
 
 **A passage's shape**, which the owner set:
 
-- **80 to 150 characters**, in five to eight short sentences. The passages of the first
-  steps are held to 80 to 100 (4.11).
+- **80 to 150 characters** (`passage_chars`), in five to eight short sentences
+  (`passage_sentences`). The passages of the first steps, up to the step `early_until`,
+  are held to 80 to 100 (`passage_chars_early`; 4.11).
 - **At least six separate facts or events**, spread across the sentences so that answering
   a question means joining them: who did what before what, why someone changed a plan, how
   two people's choices differ.
@@ -706,10 +707,12 @@ learner has met.
   200 characters at those levels. A passage of 120 characters is then a minute and a half
   of reading.
 - **No shorter passages first.** The sources on the machine hold nothing shorter that
-  would serve: with the 500 words of the first level of the 2021 list known, 4,437 of
-  Tatoeba's sentences can be read in full, 1,111 of them have eight characters or more, 14
-  have fifteen or more, and none has twenty-five. Reading therefore begins when a full
-  passage can be written, and not before.
+  would serve: with the 500 words known that the 2021 standard lists for its level 1,
+  4,437 of Tatoeba's sentences can be read in full, 1,111 of them have eight characters or
+  more, 14 have fifteen or more, and none has twenty-five. Reading therefore begins when a
+  full passage can be written, and not before. These counts, and those of 4.13 and section
+  7, were made with the 2021 standard's word list, which is longer at each level than the
+  build's syllabus: its level 1 has 500 words where the syllabus has 300.
 
 ### 4.11 How large the bank must be
 
@@ -731,8 +734,8 @@ prevent it. Let `N` be the number of passages in the bank.
 | Value | Set to | Why |
 |---|---|---|
 | `m` | 10, the setting `encounters_min` | Ten meetings gave sizeable gains in one study of learning from reading (Webb 2007), and full knowledge of a word may need more. The figure is a setting, not a finding. |
-| `L` | 75 words for a passage of about 120 characters; 56 for one of about 90 | The owner's figure of 1.6 characters to a word |
-| `p` | 0.4 | The owner's figure for writing under control. `texts report` measures the real share. |
+| `L` | 75 words for a passage of about 120 characters; 56 for one of about 90 | The owner's figure of 1.6 characters to a word, the setting `chars_per_word` |
+| `p` | 0.4, the setting `target_share` | The owner's figure for writing under control. `texts report` measures the real share. |
 | `k` | 0 for a passage; 1 for an introducing passage | Understanding rises with the share of known words and has no threshold (Hu and Nation 2000; Schmitt, Jiang and Grabe 2011, with 661 readers). No study of the kind was found for Chinese. So a passage holds nothing new, and the one kind that must hold a new word holds one. |
 
 With these values the first term of the bound comes to one passage for every three words.
@@ -756,9 +759,9 @@ order` writes that order to `data/order.tsv`, and `texts plan` reads it.
 | 200, 250, 300 | 50 each | 80 to 100 | 23 each |
 | 350 and each step after | 50 | 80 to 150 | 17 |
 
-Up to step 300 the passages keep to the 100 characters that the standard sets for its
-level 1, which is 300 words in the syllabus. For tier 1, which ends near step 500, that is
-204 passages. For the whole syllabus of 11,000 words it would be about 3,800.
+Up to step 300, where level 1 of the build's syllabus ends, the passages keep to the 100
+characters that the standard sets for its own level 1. For tier 1, which ends near step
+500, that is 204 passages. For the whole syllabus of 11,000 words it would be about 3,800.
 
 **Which words a passage is to carry.** `texts plan` gives each brief `brief_targets` words
 to carry: the words of the first `s` with the fewest passages so far, the later in the
@@ -776,7 +779,8 @@ Nothing depends on the step at the moment of reading: a passage is given when it
 words are met (4.17), whatever its step. A learner off the usual order reaches the first
 passages somewhat later than 150 words.
 
-**A field's passages** are planned in the same way along the field's order.
+**A field's passages** are planned in the same way along the field's order. They are of
+full length at every step of a field, `passage_chars`, so `L` is 75.
 
 - A step is `step_size` terms. A passage of a field's step may use the field's terms up to
   that step, and the first `field_base` words of the usual order.
@@ -904,10 +908,10 @@ what failed. The checker has a version, which the record carries.
 
 **Why the last check only points.** Used as a refusal, with Tatoeba alone, it would refuse
 sound sentences. Measured in December 2026 on Tatoeba's own sentences, each checked
-against all the others: 21 in 100 of those readable with the first level of the 2021 list
-hold a pair found nowhere else, 32 in 100 with two levels, and 60 in 100 over the whole
-list. A passage of six sentences would almost never pass. A pair nobody has written is a
-reason to look and not a fault.
+against all the others: 21 in 100 of those readable with level 1 of the 2021 standard's
+list (4.10) hold a pair found nowhere else, 32 in 100 with two levels, and 60 in 100 over
+the whole list. A passage of six sentences would almost never pass. A pair nobody has
+written is a reason to look and not a fault.
 
 **What these checks cannot see** is whether a text uses a construction the learner has not
 met. A pattern that turns on a word, as a 把 sentence does, is caught by check 3 when its
@@ -1186,7 +1190,7 @@ able to say what the term is.
    that can be asked. Its first such question is the one asked.
 3. **A passage asked once, long enough ago**: one that can be read, with one question used
    and the other able to be asked, where at least `reading_again` passage questions have
-   been answered since. That other question is asked.
+   been used since. That other question is asked.
 
 Where none exists, no reading is on offer (4.24). More words learned bring more passages
 into reach, and nothing else does.
@@ -1469,10 +1473,12 @@ In the program:
 | `reading_again` | 30 | 4.17 |
 | `passage_credit` | 0.1, kept with file 02's weights | 4.19 |
 
-With `brief_targets` at 15, the 17 passages of a step carry 255 words between them, about
-five passages for each of the 50 words the step adds. The steps of the `target_window`
-after it bring that to fifteen, which is why `encounters_min` is asked only of words that
-old.
+With `brief_targets` at 15, the 17 passages of a step are written to carry 255 words
+between them, about five passages for each of the 50 words the step adds. A word also
+stands in passages that were not written to carry it, and the steps after its own top it
+up where it is still short (4.11). `encounters_min` is therefore asked only of a word that
+entered the order `target_window` steps before, and `texts report` shows what the bank
+really gives each word.
 
 ### 4.26 The shared example
 
@@ -1568,7 +1574,7 @@ In the pipeline:
 | A sentence of the bank passes both of file 05's checks as often as a lesson's phrase | `clips report` | Shorter sentences, by the writer's instructions |
 | The store stays a reasonable size past tier 1 | Measured on tier 1 | Passages at the natural pace alone, or a smaller format when file 05 has one |
 | The dots and the line are drawn by the web view as in a browser | The scaffold | The page draws them |
-| Tatoeba holds enough sentences by native speakers, readable with tier 1, for proofs to be drawn afresh | Count them. With the first two levels of the 2021 list, 3,763 sentences of eight characters or more could be read in full, native or not. | A lower floor on length |
+| Tatoeba holds enough sentences by native speakers, readable with tier 1, for proofs to be drawn afresh | Count them. With the first two levels of the 2021 standard's list (4.10), 3,763 sentences of eight characters or more could be read in full, native or not. | A lower floor on length |
 | Learners want a second showing of a passage at all | The owner's use | Set `reading_again` beyond reach |
 
 ## 8. Build steps and acceptance checks
@@ -1672,7 +1678,7 @@ for connected speech.
       nothing.
     - A passage is never given with a question that has an attempt. After its first
       question, it is not given again until `reading_again` passage questions have been
-      answered, and then with its second.
+      used, and then with its second.
     - With every question used, the offer's `reading` is null.
     - A reading left at the page gives the same passage and question next time.
     - A wanted introducing passage is given before any other.
