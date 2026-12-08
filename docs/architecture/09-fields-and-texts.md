@@ -1195,7 +1195,8 @@ condition was that voicing must not slow the program, and it adds no work to it.
 learner can change, by stretching the clip in time with its pitch kept.
 
 - In a reading two keys, "slower" and "faster", step through `reading_speeds`: 0.75, 0.85,
-  1, 1.15 and 1.3 times the clip's own speed. The band under the stage shows the two keys
+  1, 1.15 and 1.3 times the clip's own speed. At the slowest step "slower" does nothing,
+  and at the fastest "faster" does nothing. The band under the stage shows the two keys
   and no number.
 - The choice is kept as the preference `reading.speed`, which starts at 1. It holds in
   this reading and the next, until the learner changes it. Settings show it too (file 07
@@ -1206,9 +1207,12 @@ learner can change, by stretching the clip in time with its pitch kept.
 - **What it does not change.** Nothing a card plays is stretched: a word's clip, a
   describing sentence, or a name's clip. Nothing outside a reading is. And no answer is
   ever lined up with a stretched sound: file 06 judges a sentence read aloud against the
-  clip as it was made, and the curve drawn is that clip's.
+  clip as it was made, the curve drawn is that clip's, and "hear yourself" (file 07
+  section 4.15) plays that clip as it was made after the learner's own recording, so that
+  what is heard keeps time with the curve.
 - A change is heard from the next step, and "hear it again" plays the sentence in hand at
-  the new speed.
+  the new speed: the core makes that sound when the key is pressed, and it plays once it
+  is decoded.
 - The sound is made by file 05's `audio_stretched` (its sections 3.3 and 4.10). Where the
   words light as they are said, in step 4 of 4.18, the lesson engine divides the clip's
   spans by the speed that command returns before it sets when each word lights.
@@ -1762,8 +1766,11 @@ for connected speech.
       speed, to within 20 ms, and passes file 05's pitch check on every syllable with its
       spans divided by the speed.
     - With `reading.speed` at `0.85`, every sentence and statement of a reading plays at
-      that speed, a word's clip on a card plays at its own, and the next reading starts
-      at `0.85`.
+      that speed, each word of a sentence heard through lights at its span divided by
+      0.85, nothing a card plays is stretched, a sentence read aloud is judged against the
+      clip as it was made, and the next reading starts at `0.85`.
+    - "Slower" at 0.75 and "faster" at 1.3 change nothing. Where a clip cannot be
+      stretched, its sentence plays at its own speed and its words light by its own spans.
 11. **What a reading records.**
     - A right `passage_pick` adds `passage_credit` to the `read` of each word in the
       sentences rested on, and nothing to any other word, to a name, or to a word
