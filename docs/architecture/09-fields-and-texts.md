@@ -920,7 +920,9 @@ what failed. The checker has a version, which the record carries.
    `picks`, where `link` reads it, and fails where the readers differ or either says
    nothing.
 3. **Allowed.** Every word of the split is in the brief's `allowed`, is a name of the set,
-   or is the brief's `term`. Every word of `carry` occurs.
+   or is the brief's `term`. Every word of `carry` occurs. Every sentence holds a word
+   that is not a name. In a conversation, what stands before the colon of each turn is one
+   name of the set.
 4. **Terms.** The first mention of any technical term is its full form. In an `introduce`
    text the term occurs exactly once, in full, and no other word is outside `allowed`. In
    a `describe` text the term occurs once.
@@ -959,9 +961,10 @@ answer cannot lean on another. There are three tasks.
 
 **`read`: what the Chinese says.** The sheet gives the sentences of one text, then the
 statement of each of its questions, whole and marked as a statement. It gives the taught
-meaning of each of their words, the patterns of the brief, and the pairs of check 7. On a
-second review it also names the sentences to look at (4.12). It does not give the writer's
-English, the facts or the brief's purpose. The reviewer answers a fixed list.
+meaning of each of their words, the names of the brief, its patterns, and the pairs of
+check 7. On a second review it also names the sentences to look at (4.12). It does not
+give the writer's English, the facts or the brief's purpose. The reviewer answers a fixed
+list.
 
 | Asked | Refuses the text when |
 |---|---|
@@ -969,6 +972,7 @@ English, the facts or the brief's purpose. The reviewer answers a fixed list.
 | `grammar`, for each sentence: `sound`, `faulty` or `unsure` | Any sentence is not `sound` |
 | `natural`, for each sentence: `yes`, `no` or `unsure` | Any sentence is not `yes` |
 | `sense`: each word used in a meaning other than its taught one | Any word is listed |
+| `names`: each personal name that is not among the names given | Any name is listed |
 | For each pair to look at: natural side by side here, or not | Any pair is not |
 | `constructions`, for each sentence: any construction outside the patterns given | Any is named |
 | `joined`: whether the sentences tell one connected thing | The answer is no |
@@ -1137,11 +1141,11 @@ faulty text accepted teaches a learner an error.
 
 Each sheet is one task, of one of three kinds.
 
-Task `read`. You are given sentences, the meaning each of their words was taught with, a
-list of patterns, and perhaps some pairs of words to look at. A sentence may be marked as a
-statement: it is a separate sentence about the others. A sheet may also name sentences to
-read with special care: judge them as you judge the rest. For each sentence, statements
-included:
+Task `read`. You are given sentences, the meaning each of their words was taught with, the
+personal names that may stand in them, a list of patterns, and perhaps some pairs of words
+to look at. A sentence may be marked as a statement: it is a separate sentence about the
+others. A sheet may also name sentences to read with special care: judge them as you judge
+the rest. For each sentence, statements included:
 
 1. Write in plain English what the sentence says: exactly what it says, not what was
    probably meant.
@@ -1152,17 +1156,18 @@ included:
    how it is said: words that people do not put together, or a turn of phrase carried over
    from another language.
 4. `sense`: list every word used in a meaning other than the one given for it.
-5. For each pair to look at in this sentence: are the two words natural side by side here,
+5. `names`: list every personal name in it that is not among the names given.
+6. For each pair to look at in this sentence: are the two words natural side by side here,
    `yes` or `no`.
-6. `constructions`: name every construction used in it that is not among the patterns
+7. `constructions`: name every construction used in it that is not among the patterns
    given.
 
 Then, where there is more than one sentence, for the text as a whole, with any statement
 left out:
 
-7. `joined`: do the sentences tell one connected thing, in an order that makes sense,
+8. `joined`: do the sentences tell one connected thing, in an order that makes sense,
    `yes` or `no`.
-8. `facts`: list the separate facts the text states, in English.
+9. `facts`: list the separate facts the text states, in English.
 
 Task `answer`. You are given a statement with a gap, four choices, and some text. The text
 may be nothing at all, one sentence, a few sentences, or a whole passage. Choose the one
@@ -1532,8 +1537,10 @@ A text about people needs names, and a name is not vocabulary.
   clip.
 - **It is never asked.** No syllable of a name is asked for when a sentence is read aloud,
   and a name earns nothing.
-- **A text with a name outside the set fails** the checks by rule (4.13), so no sentence
-  with any other name reaches a learner.
+- **A text with a name outside the set is refused.** Check 3 of 4.13 refuses a name that
+  is no built word, and a speaker who is not of the set. A name written with built words,
+  as 小明 is with 小 and 明, splits into those words and passes that check, so the reviewer is
+  asked to list any name that was not given to it (4.14).
 
 ### 4.24 The offer on the opening screen
 
@@ -1764,12 +1771,13 @@ for connected speech.
    - A text with a pair found nowhere passes, and the pair is on the reviewer's sheet.
    - A term's short form before its full form is refused. After it, the short form is an
      item of the term with `short` 1.
-   - A name outside the set is refused.
+   - A name outside the set that is no built word is refused. So is a turn whose speaker
+     is not of the set, and a sentence that holds a name and no other word.
 8. **Review.**
    - `texts take` refuses answers from a reviewer with no proof in force, with a proof
      under an older `reviewer.md`, or named as the text's writer.
-   - One `unsure`, one word under `sense`, one `differ`, or fewer facts than `facts_min`
-     each refuses the text.
+   - One `unsure`, one word under `sense`, one name under `names`, one `differ`, or fewer
+     facts than `facts_min` each refuses the text.
    - A question answered rightly in two of three runs with no text is refused. So is one
      answered rightly in both runs on a single sentence, and one missed in any run on the
      whole passage. A question that names two sentences, and is settled only by one of
