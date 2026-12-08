@@ -31,7 +31,7 @@ Decisions taken for this module:
 | The full term | The term is its full form, as "lithium blanket" is and "blanket" is not. In a passage its first mention is the full form and can be touched for its card. Later mentions may use the short form people use. |
 | A term made of other terms | It is built from them, and they are learned first: 聚变反应堆 from 聚变 and 反应堆. |
 | A term that needs its context | A term whose meaning in the field is not what its words mean elsewhere, as 包层 is a blanket only in fusion, is not introduced on a card. It is met in a passage of its field that holds that one new term, in full and marked, with its English once and one or two sentences in Mandarin that say what it is. Every other term keeps the ordinary introduction in a loop. |
-| Passages | Reading a passage is a practice of its own, apart from the loop and never part of one. A passage is built only from words the learner has already met. It teaches no word. It tells the program how well the words learned so far are understood in running text. |
+| Passages | Reading a passage is a practice of its own, apart from the loop and never part of one. A passage is built only from words the learner has already met, and teaches no word. The one exception is the passage that introduces a term, in the row above. It tells the program how well the words learned so far are understood in running text. |
 | When reading begins | At about 150 words, with passages of full length from the first. Passages are written in steps of 50 words along the usual order of teaching. The first steps' passages are held to 80 to 100 characters, and later ones run to 150. |
 | How many passages | Enough that nothing can be answered from memory of an earlier reading: about one passage for every three words taught (4.11). |
 | The question | A statement about the passage with a word or phrase left out. Every choice is taken from the passage, and the statement cannot be completed from any one sentence. |
@@ -1413,15 +1413,19 @@ A term that needs its context (4.5) is met in an introducing passage of its fiel
 
 1. The passage is shown as any other. Every other word of it is met. The term stands once,
    in full, with the dots of a first mention under it, in the program's blue.
-2. "Go on" opens the term's card by itself: its shown English, its short form where it has
-   one, and its describing sentences. Its clip plays. A describing sentence plays when
-   touched. This card is a step of the reading, so no `consulted` event is recorded for
-   it.
-3. "Go on" again records the term as taught: `learner_mark_introduced`, called with the
-   passage in place of a loop, names the term and everything it brings, as a loop names a
-   word's. No stroke order was traced, and file 02 keeps that as its own fact.
+2. "Go on" opens the term's card by itself, laid over the page as any card is (file 07
+   section 4.18): its shown English, its short form where it has one, and its describing
+   sentences. Its clip plays. A describing sentence plays when touched. The reading is
+   still in its `page` step.
+3. "Go on" again closes the card, ends the `page` step and records the term as taught:
+   `learner_mark_introduced`, called with the passage in place of a loop, names the term
+   and everything it brings, as a loop names a word's. No stroke order was traced, and
+   file 02 keeps that as its own fact.
 4. The passage is heard through, as in step 4 of 4.18.
 
+- **The term's card is never a consulting in this reading**, whether it opens by itself or
+  at a touch on the term. The term is being taught here, and afterwards it is owed what
+  any newly taught word is.
 - **The term is not asked in the reading that introduced it.** Its skills are unasked from
   then on. Review asks them, with English where a picture would stand (4.6).
 - **Its writing is taught later, in a loop.** A met word of an open field whose character
@@ -1700,7 +1704,8 @@ for connected speech.
      decision of the learner's. A lesson's clip in the same state is not.
    - Every clip of one passage is in one voice.
 10. **A reading.**
-    - With one word of a passage unmet, the passage is not given. A name in it changes
+    - With one word of a passage unmet, the passage is not given, unless it is an
+      introducing passage and that word is the term it teaches. A name in it changes
       nothing.
     - A passage is never given with a question that has an attempt. After its first
       question, it is not given again until `reading_again` passage questions have been
