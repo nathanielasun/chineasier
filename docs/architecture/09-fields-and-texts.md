@@ -1858,7 +1858,10 @@ for connected speech.
      a term after its parts, commoner first, then by ID. A term of level 1 with a part of
      level 2 stands after that part, among the words of level 2. So does a term of level 1
      whose part of level 1 has itself a part of level 2. A word that a field lists at
-     level 2 and its sub-field at level 1 has each level in that field's own row.
+     level 2 and its sub-field at level 1 has each level in that field's own row. A word
+     that two fields list has one `confirmed`, `rude`, `context` and `short` in both its
+     rows, also where only one of the two fields has a conversion group that bears its
+     English out.
    - A term's first meaning has `in_domain` to its field and to each field above it, and a
      term made of terms has `made_of` edges in order. `prerequisites` of 聚变反应堆 holds 聚变
      and 反应堆.
