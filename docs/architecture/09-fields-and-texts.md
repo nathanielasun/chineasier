@@ -1360,7 +1360,10 @@ learner can change, by stretching the clip in time with its pitch kept.
   that file 07's `lesson_key` returns carries its clip.
 - The sound is made by file 05's `audio_stretched` (its sections 3.3 and 4.10). Where the
   words light as they are said, in step 4 of 4.18, the lesson engine divides the clip's
-  spans by the speed that command returns before it sets when each word lights.
+  spans by the speed that command returns before it sets when each word lights. An attempt
+  that lists such a play among its `clips` records the same speed with it (file 07 section
+  2.1), so that two plays of one clip at two speeds can be told apart. Its `reference`
+  names no speed: an answer is compared with the clip as it was made.
 - **The tones must come through unchanged**, since pitch carries them. Section 8 tests
   that: a clip stretched to each speed has to pass file 05's pitch check as the clip
   itself did.
@@ -1987,6 +1990,10 @@ for connected speech.
       next reading starts at `0.85`.
     - "Slower" at 0.75 and "faster" at 1.3 change nothing. Where a clip cannot be
       stretched, its sentence plays at its own speed and its words light by its own spans.
+    - A sentence said after its clip at 0.85 is stored with that clip in its `clips` at
+      `speed` 0.85. Said again after the same clip where the sound could not be stretched,
+      it is stored with `speed` 1, and the two entries differ in nothing else but their
+      times.
 11. **What a reading records.**
     - A right `passage_pick` adds `passage_credit` to the `read` of each word in the
       sentences rested on, and nothing to any other word, to a name, or to a word
