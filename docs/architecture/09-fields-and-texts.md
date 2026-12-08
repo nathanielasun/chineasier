@@ -1624,8 +1624,8 @@ A term that needs its context (4.5) is met in an introducing passage of its fiel
   word with something left to teach, which makes it a candidate while its field is open
   (file 02 sections 4.5 and 4.10): a character, part or sound it needs is unmet, or a
   character of it has never had its stroke order introduced. The loop that brings it
-  teaches those and nothing the learner already has. For a term whose characters were all
-  met, that is its writing alone.
+  teaches what is still owed. Writing alone is due when all the term's prerequisites
+  are met and only stroke order remains to be taught.
 - **A term already proved cold** is met, and its introducing passage is then never wanted
   (4.17).
 
@@ -2003,8 +2003,9 @@ for connected speech.
     - The reading shows the term once, dotted and blue. After the card, the term has an
       `introduced` event that names the passage, the term and its concept, and no other
       node, and its skills are unasked.
-    - Where every character of the term was met, a later loop teaches its writing and
-      nothing else of it. Where one was not, that character is still unmet after the
+    - Where every prerequisite was met and only stroke order was missing, a later loop
+      teaches the writing alone. With all characters met but a sound still unmet, the
+      loop introduces that sound too. Where a character was unmet, it is still unmet after the
       reading, on replay as well, and the loop presents it in full, with the picture of
       what it hints at.
 14. **The opening screen.** The reading offer stands at the upper edge while a passage can
