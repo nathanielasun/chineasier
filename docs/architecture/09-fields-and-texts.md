@@ -261,9 +261,10 @@ Section 4.25 lists them with their starting values. Those of the pipeline are in
 | `texts report` | For each step and each field: the passages accepted and those still wanted; each word's count of passages against `encounters_min`; the measured share of target words; how often each check refused, by writer and by reviewer; and the texts withdrawn in use. |
 | `clips make` and `clips check` (file 05) | Voice the sentences of the bank (4.16). |
 
-No command of the pipeline calls a model. A model is run by whoever makes the bank, on a
-sheet, and what it returns comes back as a file. So a build needs no model and no network,
-and neither does the program.
+The bank's writer and reviewer run separately. Whoever makes the bank gives each its
+sheet and files the answer with `texts take`. The content build and the running program
+need neither of those models. File 05's clip generation and file 06's speech scoring
+use their own local models.
 
 ### 3.2 The `graph` crate
 
