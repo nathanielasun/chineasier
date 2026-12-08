@@ -823,7 +823,7 @@ failure takes the credit back.
 
 - **One pass is not enough.** The limit is set above what one recognition answer can give:
   one pass by ear gives 0.3, two give 0.51. A single pass may be a guess, and never marks
-  anything as probably known. Only a produced answer scored above 0.95, a handwritten part
+  anything as probably known. Only a produced answer scored at least 0.95, a handwritten part
   or a spoken syllable, reaches the limit at once, and that cannot be a guess.
 - **Structure only.** This is the only way anything comes to be marked as probably known:
   through structure, never through position on a list or closeness of meaning.
