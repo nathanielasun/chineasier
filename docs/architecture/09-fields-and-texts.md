@@ -1221,13 +1221,10 @@ learner can change, by stretching the clip in time with its pitch kept.
   itself did.
 - **Why the steps stop where they do, and what the speed is for.** The library's author
   says it sounds best between 0.75 and 1.5 times (file 05 section 5), so the slowest step
-  is 0.75. File 05 also records what is known of slowed speech: two studies found no gain
-  for learners from speech slowed by machine, one found that 0.84 of normal speed helped
-  where 0.5 did not, and one found that a longer Mandarin syllable is more often heard as
-  a third tone (its sections 4.3 and 4.12). Nothing there says a stretched sentence
-  teaches more. The speed is the learner's convenience, and the careful clip, with its
-  pauses, stays the better way to hear a sentence slowly. The careful clip at the slowest
-  step is 0.6 of natural speed, and nothing plays slower.
+  is 0.75. Nothing in what file 05 records of slowed speech (its sections 4.3 and 4.12)
+  says a stretched sentence teaches more. The speed is the learner's convenience, and the
+  careful clip, with its pauses, stays the better way to hear a sentence slowly. The
+  careful clip at the slowest step is 0.6 of natural speed, and nothing plays slower.
 
 **Size.** As an order of size, tier 1's 204 passages hold about 26,000 syllables with
 their questions. At both paces that is about four hours, and about 0.4 GB as the FLAC
