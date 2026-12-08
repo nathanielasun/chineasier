@@ -43,7 +43,7 @@ Decisions taken for this module:
 | Cards | A technical term in a passage can always be touched for its card. An everyday word can be until the program holds it as firm, and after that it has no card. A card that is opened is recorded, and brings the word back sooner in review. A card opens at any step of a reading except while a sentence waits to be read aloud. |
 | The offer | Reading is an offer of its own on the opening screen, drawn in blue when it would introduce a term. It is never the suggested activity. A missed passage question counts toward suggesting review. |
 | Names | A small fixed set of personal names. A name is not a word to learn: it has no picture, no card and earns nothing. It carries the underline Chinese print gives a proper name, and is touched to be heard. A sentence with a name outside the set is left out. |
-| Who writes the passages | A text written by a person is used where one fits. The rest are written by a model and kept in this repository with their origin marked. Models write and review outside the program, before a build. The program runs no model: it only chooses among accepted passages, by checking that the learner has met their words. |
+| Who writes the passages | A text written by a person is used where one fits. The rest are written by a model and kept in this repository with their origin marked. Models write and review outside the program, before a build. The program chooses among accepted passages by checking which ones the learner can read (4.17). |
 | How a text is checked | Four rules. Nobody checks their own work: writer and reviewer are different models, and the reviewer who reads a text sees only its Chinese. What can be checked exactly is checked by the pipeline and not by a model. A checker counts only once it has been proved on known answers. Each text keeps its record. Nothing waits on a Mandarin speaker. |
 | The voice | A generated voice speaks every sentence of a passage. The clips are made beforehand, with the engine file 05 already chooses, and pass its automatic checks. The learner does not listen through them first, as they do for the clips of lessons. A sentence plays at the careful pace or the natural one, as file 05 chooses for any phrase, and the learner can make it slower or faster still: the clip is then stretched in time with its pitch kept. |
 | Saying an unmet character from its sound part | Left out of this design. The record of why is in section 9. |
@@ -119,8 +119,8 @@ Not used, and why:
 - **The national terminology database.** Its terms of use could not be read.
 - **Wiktionary's categories** of slang and colloquial words. Mandarin, Cantonese and
   Taiwan entries are mixed in them.
-- **A model inside the program.** The owner's decision: models write and review before a
-  build, and the program runs none. The research is in section 5.
+- **Writing or reviewing passages inside the program.** The owner chose to do both
+  before a build. The research is in section 5.
 
 ### 2.2 Curation files for the fields (kept in git)
 
@@ -261,9 +261,10 @@ Section 4.25 lists them with their starting values. Those of the pipeline are in
 | `texts report` | For each step and each field: the passages accepted and those still wanted; each word's count of passages against `encounters_min`; the measured share of target words; how often each check refused, by writer and by reviewer; and the texts withdrawn in use. |
 | `clips make` and `clips check` (file 05) | Voice the sentences of the bank (4.16). |
 
-No command of the pipeline calls a model. A model is run by whoever makes the bank, on a
-sheet, and what it returns comes back as a file. So a build needs no model and no network,
-and neither does the program.
+The bank's writer and reviewer run separately. Whoever makes the bank gives each its
+sheet and files the answer with `texts take`. The content build and the running program
+need neither of those models. File 05's clip generation and file 06's speech scoring
+use their own local models.
 
 ### 3.2 The `graph` crate
 
@@ -820,9 +821,8 @@ learner does. Four rules stand in for that reader. They are the owner's.
 4. **Each text keeps its record**: who wrote it, under which version of the instructions,
    and what each check and each reviewer found (2.3).
 
-All of this happens outside the program and before a build. The program runs no model and
-does no checking of a text. The one thing it decides is which accepted passage to give, by
-whether the learner has met its words (4.17).
+All of this happens before a build. At reading time the program chooses among the
+accepted passages by the rules of 4.17.
 
 **The steps.**
 
@@ -1584,7 +1584,7 @@ really gives each word.
 
 | Choice | Why | Evidence checked | Fallback |
 |---|---|---|---|
-| The bank is written and reviewed before a build, by models run outside the program. The program runs none. | The owner's decision. It also keeps the program fully local and fast, and lets every text be checked before a learner sees it. | Two published studies, read in December 2026. One had a 70-billion-parameter model write Chinese stories at HSK levels 3 to 5 and found 1.72% of characters outside the list, and did not test levels 1 and 2 (arXiv 2512.18362). The other rewrote text to a level, and on the easy levels of Chinese its methods kept between 33% and 66% of content words inside the list, with none keeping all (arXiv 2604.05302). Sizes of models that fit this machine were taken from their cards by a research pass and not read again. | None is needed: the bank is data |
+| The bank is written and reviewed before a build, by models run outside the program. | The owner's decision. It also keeps the program fully local and fast, and lets every text be checked before a learner sees it. | Two published studies, read in December 2026. One had a 70-billion-parameter model write Chinese stories at HSK levels 3 to 5 and found 1.72% of characters outside the list, and did not test levels 1 and 2 (arXiv 2512.18362). The other rewrote text to a level, and on the easy levels of Chinese its methods kept between 33% and 66% of content words inside the list, with none keeping all (arXiv 2604.05302). Sizes of models that fit this machine were taken from their cards by a research pass and not read again. | None is needed: the bank is data |
 | Whether a text keeps to its list is checked by rule | Both studies show that a model's own word for it is not enough | As above | |
 | A reviewer's verdict counts only after it is proved on known answers | A model that judges Chinese may not agree with people | In the first study, a model's ratings of Chinese grammar agreed weakly with human raters: a correlation of 0.281 | A Mandarin speaker's reading of a sample, where one is ever at hand. Nothing waits for it. |
 | No check of grammar by rule | Nothing open was found to make one from | The research pass found no open lexicon of which Chinese verbs take which objects. The one treebank of Simplified text with an open licence holds 4,997 sentences (UD Chinese-GSDSimp, CC BY-SA 4.0). | The pairs of 4.13, which only point |
@@ -1614,7 +1614,7 @@ really gives each word.
 | The learner leaves a reading | The opening screen. What was answered stands, and an unanswered question may come again. |
 | A passage in a profile is no longer in the build, because it was withdrawn | It is never given. Attempts that name it are kept. |
 | The learner marks a sentence | The reading goes on. That passage is not given to them again. |
-| The content changes while a reading is open | It cannot: an install waits for the program to end (file 01). |
+| The content changes while a reading is open | The open program holds `run.lock`, so `install` refuses (file 01 section 3.1). |
 | A word of a passage was met and has since gone back to unmet (file 02 section 4.5) | The passage can no longer be read, and is not given until the word is met again. |
 
 In the pipeline:

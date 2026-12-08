@@ -513,8 +513,8 @@ Designed in full in [09-fields-and-texts.md](09-fields-and-texts.md). In outline
   tier 1.
 - **Who writes them.** Models outside the program, under written instructions: one writes
   and another reviews. Checks by rule come first, and a reviewer must first prove itself
-  on sentences damaged on purpose. The program runs no model. It checks one thing: that
-  the learner has met a passage's words.
+  on sentences damaged on purpose. At reading time the program selects a passage from
+  the accepted bank using file 09's rules.
 - **Voices.** Each passage is voiced beforehand in one generated voice, at both paces, and
   its clips are approved on the two automatic checks without being heard through first. In
   a reading the learner can make its sentences and statements slower or faster: each clip
@@ -708,9 +708,9 @@ Code starts only after the full set is accepted.
 - **Learner model:** replaying a recorded attempt log reproduces the same confidences and
   frontier.
 - **Writing pad:** saved traces of correct and deliberately wrong characters score as expected.
-- **Audio:** every clip in a build passed both automatic checks, or carries a Mandarin
-  speaker's decision, or is a short clip marked as passed on tone alone; and each was
-  heard through by the learner. Flagged clips return to review.
+- **Audio:** check each clip against file 05's approval rules. Lesson clips require a
+  hearing. Bank clips can pass the screens and both automatic checks without one (file
+  09 section 4.16). Flagged clips return to review.
 - **Pronunciation:** test the unfiltered hold-out and paired reference recordings
   against their positive and negative limits, once for each of the two proofs. Verify that
   unsupported utterances stay in practice, isolated assessment can run on its own,

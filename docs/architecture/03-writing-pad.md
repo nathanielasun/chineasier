@@ -158,9 +158,10 @@ a round trip through the interface.
 **Shapes.** A field that does not apply is null.
 
 - `attempt_id` is the ID the attempt will have (file 00 section 6), and `mode` is the
-  trace's (2.1). `characters` is the list of character IDs the answer holds, in the order
-  they are asked for. The pad counts on them, and in `guided` and `trace` modes it checks
-  each stroke against them.
+  trace's (2.1). `characters` lists the IDs to write in order. A word supplies its
+  character IDs. An exercise on a writable part supplies that part's own ID (file 00
+  section 4). The pad counts these entries and in `guided` and `trace` modes checks each
+  stroke against its entry.
 - `rect` is `{ x, y, w, h }`, the stage's place in the window: in the window's own points,
   from the top left of its content. `gestures` is true or false. `pad_enter` returns `{
   kind, width_mm, height_mm }`, as the trace's `device` has them.
@@ -215,8 +216,8 @@ ended (section 6). Both arrive as `cancel`.
 
 | Command | Returns |
 |---|---|
-| `ink_score(capture_path, expected)` | `{ score, correct, detail, parts }` for a saved trace: the attempt's fields of those names and its attempt parts (2.2). `expected` is the list of character IDs asked for. It needs nothing else: the time from the prompt to the first contact is in the trace (2.1), so an old attempt is scored again from its file alone. Where the reference of an expected character is missing, the result is unscored: `score` and `correct` are null, `parts` is empty, and `detail` is `{ reason, missing }`, with the reason `no_reference` and the characters that have none. |
-| `ink_reference(char)` | For a character ID, its reference strokes prepared for drawing an outline and animating stroke order: a list, in stroke order, of `{ outline, median }` as file 01's `stroke` table has them, in coordinates from 0 to 1. |
+| `ink_score(capture_path, expected)` | `{ score, correct, detail, parts }` for a saved trace: the attempt's fields of those names and its attempt parts (2.2). `expected` takes the same ordered IDs as `pad_begin`, including the part's own ID when a writable part was asked on its own. It needs nothing else: the time from the prompt to the first contact is in the trace (2.1), so an old attempt is scored again from its file alone. Where the reference of an expected character is missing, the result is unscored: `score` and `correct` are null, `parts` is empty, and `detail` is `{ reason, missing }`, with the reason `no_reference` and the characters that have none. |
+| `ink_reference(char)` | For a character or writable part ID, its reference strokes prepared for drawing an outline and animating stroke order: a list, in stroke order, of `{ outline, median }` as file 01's `stroke` table has them, in coordinates from 0 to 1. |
 
 Inside the `ink` crate the same work is three pure functions: `prepare(reference)`,
 `score(trace, references, params)` and `check_stroke(stroke, references, state, params)`.
