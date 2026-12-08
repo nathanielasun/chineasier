@@ -779,7 +779,9 @@ prevent it. Let `N` be the number of passages in the bank.
   and `m` the number of times each should be met in running text. `L` is the words in a
   passage, and `p` the share of them that are words still being practised and not the
   commonest few. `V_new` is the number of words that are to be met for the first time in a
-  passage, and `k` how many of those one passage may hold.
+  passage, and `k` how many of those one passage may hold. When no new words are wanted,
+  only the first term applies. If new words are wanted, they need introducing passages,
+  which have a positive `k`.
 
 | Value | Set to | Why |
 |---|---|---|
