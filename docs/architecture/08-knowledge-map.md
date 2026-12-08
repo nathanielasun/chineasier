@@ -930,7 +930,7 @@ to lift that is open in WebKit's tracker, and no setting does it.
 | A picture is missing for a mark or a card | The mark is left out. The card shows the later mark. |
 | Nothing can be played for an item that was tried | The card shows the later mark (4.11), and the learner is still on the map. |
 | A run started from the map is left with Escape | The learner is back on the map. Nothing was recorded but what file 07 records. |
-| The content changes while the map is open | It cannot: an install waits for the program to end (file 01). |
+| The content changes while the map is open | The open program holds `run.lock`, so `install` refuses (file 01 section 3.1). |
 | A region has no picture for any of its words | It has no mark, and is found only from nearer in. |
 | The window is at its smallest | The stage is smaller and everything else is the same: distance is in pixels of a cell. |
 
