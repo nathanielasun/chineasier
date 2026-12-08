@@ -215,7 +215,8 @@ The `domains` hook of file 01's `build` writes them (3.1).
   for a contrast partner, and 0 for a sentence of the bank: a sentence of a passage, a
   question's statement, or a sentence that describes a term. File 01's `phrases_for`
   returns phrases with `lesson` 1 alone, so no loop and no review question is ever put
-  through a sentence of the bank. Such a phrase has the text's code as its `source_ref`.
+  through a sentence of the bank. Such a phrase has as its `source_ref` the code of the
+  accepted text that holds it, and check 5 of 4.13 sees that no build has two such texts.
   The reference a sentence taken from a source carries in the text's file (2.3) stays
   there, where the code leads to it. The phrase's `licence` and `attribution` are those of
   the text's head for a person's text, and for a model's text this repository's licence
