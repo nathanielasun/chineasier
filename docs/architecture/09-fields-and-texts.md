@@ -863,7 +863,7 @@ and a question written again under the same number has to pass again.
 | `carry` | The words the text must use. |
 | `names` | The names it may use (4.23). |
 | `patterns` | The patterns that stand in the usual order before the step, each with its statement and one example line from the syllabus. |
-| `length`, `sentences`, `facts_min` | The least and most characters and sentences, and the least facts. |
+| `length`, `sentences`, `facts_min` | The least and most characters and sentences, and the least facts. A `describe` brief asks for one sentence and for no facts, and sets no length. |
 | `term`, `english`, `short`, `sources` | For a text about a term: the term, its accepted English, its short form, and up to `brief_sources` stretches of text, written by people, in which the term occurs. They are taken from the field's pages. The text may say of the term only what they say. |
 
 **A person's text first.** Where a sentence of a field's pages says what a term is and
@@ -976,7 +976,9 @@ English, the facts or the brief's purpose. The reviewer answers a fixed list.
 
 An `unsure` refuses. A text that a reviewer cannot vouch for is not put before a learner.
 A statement is judged as a sentence is, by every row but `joined` and `facts`: a learner
-reads it and hears it as they do a sentence of the passage.
+reads it and hears it as they do a sentence of the passage. Those two rows are asked of a
+text of more than one sentence. A `describe` text is one sentence, so neither is asked of
+it and neither can refuse it.
 
 **`compare`: whether the reviewer read what the writer meant.** The sheet gives, for each
 sentence and each statement, two English renderings with nothing to say whose they are:
@@ -1005,7 +1007,8 @@ reviewer chooses, or says the text does not settle it.
 - Each run is a sheet of its own. `texts take` keeps a run's answer beside its sheet, and
   when the last run of a question has been filed it adds that question's one `answer`
   record, which names every run in `sheets`.
-- A passage keeps the questions that pass (4.12). A passage with none is refused.
+- A text of the kind `passage` keeps the questions that pass (4.12), and with none it is
+  refused. An `introduce` or a `describe` text has no question, and needs none.
 
 **Proving a reviewer.** `texts prove REVIEWER` writes `prove_n` sheets, each a `read` task
 of one sentence, and nothing on a sheet says which kind its sentence is.
@@ -1071,7 +1074,8 @@ For every kind:
 1. Simplified characters and Chinese punctuation. No Latin letter and no digit: write a
    number as its word.
 2. Plain statements in short sentences. No idiom, no saying, no figure of speech.
-3. Do not address the reader, and do not explain a word.
+3. Do not address the reader. Do not explain what a word means: only a `describe` text
+   does that, and only for its `term`.
 4. Do not copy a sentence from anywhere.
 
 For a `passage`:
@@ -1106,9 +1110,9 @@ For a `describe` text: write one sentence that says what `term` is, using `term`
 otherwise only `allowed` words. Say only what `sources` say.
 
 Return, in the format your sheet shows: the sentences, one to a line; for each sentence,
-what it says in plain English; the facts, numbered, in English; and each question with its
-gap, its wrong choices, the sentences it rests on, and its English. The English is for the
-checks. No learner sees it.
+what it says in plain English; the facts, numbered, in English, unless the text is a
+`describe` text; and, for a `passage`, each question with its gap, its wrong choices, the
+sentences it rests on, and its English. The English is for the checks. No learner sees it.
 
 If you are sent findings on a text of yours, write the text again so that the findings no
 longer hold. Do not argue with a finding.
@@ -1771,6 +1775,9 @@ for connected speech.
      whole passage. A question that names two sentences, and is settled only by one of
      them with a third, is refused on the runs that give it the two it names.
    - A passage both of whose questions are refused is refused.
+- A `describe` text of one sound sentence is filed by `texts take`, passes `texts check`
+  and a review that lists no fact, and stands in the build as its term's describing
+  sentence.
    - `texts prove`, given made-up answers, writes the two shares it should, and a reviewer
      under either bar is not proved.
    - A text refused three times is `refused`, and the next plan holds a brief for what it
