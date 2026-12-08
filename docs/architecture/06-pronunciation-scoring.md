@@ -751,11 +751,11 @@ and a scale stretched over whatever range they produce would call it correct.
 - **The first row.** A `running` row is written when the pool holds `calib_min_voiced_ms`
   of voiced speech from at least `calib_min_syllables` syllables, and at least
   `calib_min_tones` tones each hold `calib_tone_min_ms` of it.
-  - A pool of ten third tones, one first and one second writes no row. Its median would
-    lie among the third tones, two semitones or more under the middle of the voice. One
-    syllable is about 330 ms of voiced speech, so the first tone and the second each need
-    a second syllable. With those, each of the three tones weighs a third, and the median
-    falls among the second tones.
+  - A pool of ten third tones, one first and one second writes no `running` row. Its
+    median would lie among the third tones, two semitones or more under the middle of the
+    voice. One syllable is about 330 ms of voiced speech, so the first tone and the second
+    each need a second syllable. With those, each of the three tones weighs a third, and
+    the median falls among the second tones.
   - With three tones the middle may still sit a semitone or so from where four would put
     it. It moves there once the fourth has been heard, if that shifts it by `calib_shift`
     or more, by the rule for adjusting, below.
@@ -1421,7 +1421,7 @@ with the bands. Hands-on test 3 then tries them on the learner's own voice.
 | An answer lands just under the bar | `unsure`. The model plays again and the lesson moves on. |
 | The learner has a cold | The middle follows within a session or two. The pool is carried from one run to the next, so a slow drift adds up. The voice check sets it at once. |
 | The learner changes microphone | The pool starts again for the new device. The row in force stays until the new pool is full enough to replace it (4.6). |
-| The learner's first answers are nearly all third tones | No row is written until three tones each hold `calib_tone_min_ms`, and the middle is then taken with the tones weighed alike. Until then the scale is provisional. |
+| The learner's first answers are nearly all third tones | No `running` row is written until three tones each hold `calib_tone_min_ms`, and the middle is then taken with the tones weighed alike. Until then the scale is provisional. |
 | The app closes with speech in the pool that no row holds | A run that ended wrote its pool out (`speech_rest`). What is lost is what the run in hand had heard since its last row, and never more than `calib_carry_ms` of voiced speech. |
 | No reply within `score_timeout_ms`, or the service dies | The answer is stored unscored and the lesson moves on. The service is started again behind the lesson, and the answer is scored when it is up. |
 | The service does not start, or fails twice in a session | It is down until the next session. No scored spoken question is put while it is: a loop uses the practice substitute and review leaves the question out (4.11). An answer already in hand is stored unscored. |
