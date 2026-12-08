@@ -1106,13 +1106,15 @@ reviewer chooses, or says the text does not settle it.
 - A text of the kind `passage` keeps the questions that pass (4.12), and with none it is
   refused. An `introduce` or a `describe` text has no question, and needs none.
 
-**`source`: whether a text about a term says only what its sources say.** It is asked of an
-`introduce` and of a `describe` text. The sheet gives the text's sentences and the
+**`source`: whether a text about a term says only what its sources say.** It is asked of
+an `introduce` and of a `describe` text. The sheet gives the text's sentences and the
 `sources` of its brief: the stretches written by people in which the term occurs (4.12).
 The reviewer lists each thing the text says of the term, and marks it `stated` where the
 sources say it, `contradicted` where they say otherwise, and `absent` where they do not
-say it. One `contradicted` or one `absent` refuses the text. The writer is told to say of
-a term only what its sources say, and no other task holds the text against them: a
+say it. One `contradicted` or one `absent` refuses the text. So does a list with nothing
+`stated` in it: a text that names its term and says nothing of it gives a learner nothing
+to take, and a describing sentence is there to say what the term is. The writer is told to
+say of a term only what its sources say, and no other task holds the text against them: a
 definition that reads well and turns a relation round would pass `read`, `compare` and
 every check by rule.
 
@@ -1139,15 +1141,24 @@ task of one sentence, and nothing on a sheet says which kind its sentence is.
   one is in force. `texts prove REVIEWER source` makes its `prove_n` sheets from the
   fields' pages. The text on each is one sentence of a page that holds two terms of its
   field, and the sources are the stretch of the page around it, that sentence included. On
-  half the sheets the sentence is as the page has it, and the sheet is passed when nothing
-  is `contradicted` or `absent`. On the other half the two terms have changed places, and
-  the sheet is refused when anything is. The bars are the same two, and the row of
-  `reviewers.tsv` has the task `source`. The proof on `read` is the one that `compare` and
-  `answer` need as well.
+  half the sheets the sentence is as the page has it, and the sheet is passed when at
+  least one thing is `stated` and nothing is `contradicted` or `absent`. On the other half
+  the two terms have changed places, and the sheet is refused when anything is. The bars
+  are the same two, and the row of `reviewers.tsv` has the task `source`. The proof on
+  `read` is the one that `compare` and `answer` need as well.
 
 A damaged sentence can happen to be sound, so the second share cannot reach one. The two
 shares are also what `texts report` shows beside every reviewer's verdicts, so that a
 reviewer that begins refusing everything, or nothing, is seen.
+
+**What the proof on `source` does not show.** Its sound sentences stand in their sources
+word for word. So it shows that a reviewer finds what is plainly there and refuses a
+relation turned round, and it does not show that a reviewer takes a faithful rewording as
+`stated`, which is what a model's text asks of it. No rewording with a known answer can be
+made by rule from the sources on the machine. A reviewer that fails there refuses sound
+texts and passes no false one, and `texts report` shows how often each reviewer refused at
+`source`. `reviewer.md` says that the words need not be the same, and section 7 has the
+test.
 
 ### 4.15 The instructions
 
@@ -1240,7 +1251,7 @@ Do not judge your own text, and do not say it is good. Others check it.
 **`reviewer.md`**
 
 ```
-version: 2
+version: 3
 
 You are checking Mandarin written for learners. Nobody who speaks Mandarin checks after
 you, and your answers decide whether a learner reads this text. You are not told who wrote
@@ -1294,8 +1305,9 @@ where the two state the same facts, and otherwise `differ`, with what differs.
 Task `source`. You are given a text about one term, and passages written by people in
 which that term occurs. List each thing the text says of the term. For each, answer
 `stated` where the passages say it, `contradicted` where they say otherwise, or `absent`
-where they do not say it. Use nothing you know of the subject. Only what the passages say
-counts.
+where they do not say it. A thing is `stated` where the passages say the same in other
+words: the wording need not match, and the meaning must. Use nothing you know of the
+subject. Only what the passages say counts.
 
 Answer in the format your sheet shows, and add nothing to it.
 ```
@@ -1815,6 +1827,7 @@ In the pipeline:
 | A model can write a natural passage of 80 to 100 characters, with six facts and two questions, from the first 150 words | Hands-on test 7 of the README: the briefs of step 150 given to a writer, and the share that end accepted | Raise `reading_start`. Put the shape of the first passages to the owner again. |
 | A model can be proved as a reviewer at 0.85 and 0.8 | Hands-on test 7: `texts prove` on candidate models | Another model. The bars are lowered only with the owner's say. |
 | Sentences damaged by rule are like a writer's real faults, and two terms that have changed places are like a writer's false claim about a term, so that a proved reviewer catches those too | Not testable without a Mandarin speaker. The learner's marks in use are the later sign, and `texts report` counts them by reviewer. | More kinds of damage. A Mandarin speaker's reading of a sample, where one is at hand. |
+| A reviewer proved on `source`, with sentences that stand in their sources word for word, also takes a faithful rewording of its sources as `stated` | `texts report`: the share of a model's texts about terms that each reviewer refuses at `source`. A sample of the refused is put to a second proved reviewer, and the texts on which the two differ are counted. | Another reviewer. More describing sentences taken from the pages as they stand (4.12), which need no rewording. |
 | The `answer` task errs toward refusing a question, so a question it passes does need the passage | A sample of passed questions put to a second proved reviewer | More runs, by `blind_runs` and `single_runs` |
 | Writing under control reaches a share of 0.4 for target words | `texts report` | More passages to a step, by the formula of 4.11 |
 | The usual order is close enough to a real learner's that the first passages can be read near 150 words | File 02's simulated learners: the number of words met when the first passage can be read | Plan each step against fewer words than its count, by a margin |
@@ -1954,7 +1967,9 @@ for connected speech.
      passed.
    - `texts prove`, given made-up answers, writes the two shares it should, and a reviewer
      under either bar is not proved. A `source` answer from a reviewer proved on `read`
-     alone is refused.
+     alone is refused. A `source` answer whose list has nothing `stated` refuses its text,
+     as one `absent` does, and an empty list does not pass a proving sheet whose sentence
+     is as its page has it.
    - A text refused three times is `refused`, and the next plan holds a brief for what it
      was to carry.
    - A writer's `{ refused }` to a `write` sheet files a text with the brief in its head
