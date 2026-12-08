@@ -1759,7 +1759,8 @@ for connected speech.
       used, and then with its second.
     - With every question used, the offer's `reading` is null.
     - A reading left at the page gives the same passage and question next time.
-    - A wanted introducing passage is given before any other.
+    - A wanted introducing passage is given before any other, and of two in one field the
+      one whose term comes first in the field's order.
     - Among passages never asked, the one given has the most words not firm for `read`.
     - A clip stretched to each step of `reading_speeds` lasts its own length over the
       speed, to within 20 ms, and passes file 05's pitch check on every syllable with its
