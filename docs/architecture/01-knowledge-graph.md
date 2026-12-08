@@ -176,9 +176,9 @@ back to unresolved. It never accepts a row and never writes content.
 Schema version 1. Types are SQLite types. Tables marked † also have a `source_id` column.
 
 **`meta`**: `key`, `value`. Keys: `content_version`, `schema_version`, `pipeline_version`,
-`licences`, `redistributable`, `clips_hash` (section 4.1). No timestamps: the time of a
-build goes in `data/build/build.json`, beside the database, so the database depends only
-on its inputs.
+`licences`, `redistributable`, `clips_hash` (section 4.1), and file 09's
+`english_spelling` (its section 4.3). No timestamps: the time of a build goes in
+`data/build/build.json`, beside the database, so the database depends only on its inputs.
 
 **`source`**: `source_id`, `name`, `version`, `licence`, `url`, `retrieved_on`, `sha256`.
 All copied from the lock file.
@@ -538,9 +538,10 @@ fetch → parse → select → link → curate → assets → emit → check
   `origins.tsv` and `curation/generated/`, then runs the hooks. The `layout` hook reads
   the three placement registries and `config.toml` (file 08). The `clips` hook reads file
   05's store, and through it `clips.tsv` and `voices.toml`. The `domains` hook reads file
-  09's curation files and registries. The gaps that rest on media, `picture` and `clip`,
-  are written here. What depends on other gaps is worked out last of all, once those are
-  known: the inherited gaps, and a pattern's `phrases` gap (4.7).
+  09's curation files and registries, and `config.toml` for the spelling table it works a
+  term's `english_key` out with (file 09 section 4.3). The gaps that rest on media,
+  `picture` and `clip`, are written here. What depends on other gaps is worked out last of
+  all, once those are known: the inherited gaps, and a pattern's `phrases` gap (4.7).
 - **emit**: writes `content.db` and media. It reads `licences.toml`, which decides
   `meta.redistributable` (2.2).
 - **check**: the checks in section 8.

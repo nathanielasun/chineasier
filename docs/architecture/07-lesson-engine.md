@@ -841,7 +841,8 @@ or built answer the picture does that. For the rest:
 
 A technical term's English stands where a picture would (file 09 section 4.6). In every
 rule of this table, two terms whose English is the same are two words with one picture,
-though each has a concept of its own.
+though each has a concept of its own. File 09's `term` returns the terms that share a
+term's English (its section 3.2), and the report of its `resolve terms` lists them.
 
 **Pictures, for a cold check.** The learner has not been taught the word, so the first
 rule is turned round: every other picture is of a concept they have not met. Nothing can

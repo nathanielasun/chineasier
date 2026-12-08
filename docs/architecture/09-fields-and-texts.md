@@ -196,7 +196,7 @@ The `domains` hook of file 01's `build` writes them (3.1).
 | Table | Columns | Holds |
 |---|---|---|
 | `domain` | `node_id`, `name` | File 01's table: one row for each field that has at least one built word, sub-fields' included. |
-| `domain_term` | `domain_id`, `word_id`, `ord`, `level`, `own`, `confirmed`, `rude`, `context`, `short` | One row for each built word of the field, sub-fields' included. `ord` is the word's place in the field's order (4.7), from 0. `own` is 1 where the field's own list holds the word, and 0 where it comes from a sub-field alone. `level` is the level in the field's own list, and for a word that comes from sub-fields alone the level in the list of the first of them in `fields.tsv`. `confirmed`, `rude`, `context` and `short`, the term's short form or null, are the word's own and the same in each of its rows: which list gives them where two differ is on the README's list for the build. |
+| `domain_term` | `domain_id`, `word_id`, `ord`, `level`, `own`, `confirmed`, `rude`, `context`, `short`, `english_key` | One row for each built word of the field, sub-fields' included. `ord` is the word's place in the field's order (4.7), from 0. `own` is 1 where the field's own list holds the word, and 0 where it comes from a sub-field alone. `level` is the level in the field's own list, and for a word that comes from sub-fields alone the level in the list of the first of them in `fields.tsv`. `confirmed`, `rude`, `context` and `short`, the term's short form or null, are the word's own and the same in each of its rows: which list gives them where two differ is on the README's list for the build. `english_key` is the word's own too: a technical term's accepted English in normal form (4.3), and null for any other word. Two terms share an English where their keys are the same (4.6). |
 | `term_line` | `word_id`, `ord`, `phrase_id` | The sentences in Mandarin that say what a term is (4.5), in order. |
 | `passage` | `passage_id`, `step`, `domain_id`, `teaches`, `origin` | One row for each accepted passage. A passage is **in the build** when its sentences and the statements of its built questions are all ready, which file 01 works out after the hooks have run (its section 4.7). `passages()`, `passage(id)` and `introducing` return no other. `passage_id` is `passage:` and the code. `step` is the step the passage was planned for: one of the usual order where `domain_id` is null, and one of the field's order otherwise. It is null for an introducing passage. `domain_id` is null for a passage of no field. `teaches` is the term a passage introduces, or null. |
 | `passage_item` | `passage_id`, `ord`, `phrase_id` | The passage's sentences, in order from 0. |
@@ -269,7 +269,7 @@ Section 4.25 lists them with their starting values. Those of the pipeline are in
 | `resolve terms` | Reads the files of 2.2. Of `terms.tsv` it reads only which words are technical, and of file 01's registry of concepts which words were given a term's concept: a word keeps what was first decided (4.2). Reads the sources of 2.1, and the parsed syllabus, which says which words a built tier lists. Writes `curation/terms.tsv`, and for each technical term the concept code and the line of `senses.tsv` that 4.5 gives it. Prints a report: for each field its terms accepted, those accepted with their English unconfirmed, those that need their context, those that share their English with another term (4.6), those refused with the reason of 4.3, and those whose list gives them a lower level than one of their parts (4.7); and the dictionary entries and conversion-group rows of the field that no list holds, as suggestions for the list. It is run before `build`, like file 01's resolvers, and a build never reads the dumps. |
 | The stage `select` (file 01) | Reads `terms.tsv` and `names.tsv`, and adds each term and each name to the build as a word, as it adds the words of `words.tsv`. A word that `terms.tsv` holds as technical is built as a word of its field alone, with no tier, even where a tier's list has since come to hold it (4.2). |
 | The stage `link` (file 01) | Builds a term's `made_of` edges from its `parts`, and each accepted text's sentences and the statements of its passed questions as phrases with `lesson` 0, split by file 01's three conditions as every phrase is. |
-| The `domains` hook | Runs inside `build`, last of the hooks (file 01 section 3.1). Writes the tables of 2.4, with a `passage` row for every accepted passage, the `domain` nodes with their `sub_domain` and `in_domain` edges, and the `technical` and `gloss_en` of each technical term. |
+| The `domains` hook | Runs inside `build`, last of the hooks (file 01 section 3.1). Writes the tables of 2.4, with a `passage` row for every accepted passage, the `domain` nodes with their `sub_domain` and `in_domain` edges, the `technical` and `gloss_en` of each technical term, and the spelling table of 4.3 into `meta`. |
 | `layout place` (file 08) | Places the fields sheet as well (4.9), into the registries of 2.5. For that it also reads `fields.tsv` and `terms.tsv`, and works out the field's order itself (4.7), since no table holds it yet. |
 | `texts plan` | Reads the build and the bank, works out what the bank lacks (4.11), with every text that is not `refused` counted as written (4.12), and writes one brief for each text wanted into `data/texts/briefs/` (4.12), which then holds this plan's briefs and no other. It writes no text of its own. Where a page of a field already holds a sentence that says what a term is, it writes that sentence out as an answer, with the `write` sheet of its brief (4.12). |
 | `texts check` | Runs the checks by rule on every text that is not `refused` and has no `rule` record under the current checker since its last `write` record (4.13), and adds the record. A new version of the checker is so run on the texts already accepted, and an accepted or withdrawn text that it fails becomes `refused` (4.12). It also withdraws each accepted text that file 01's `curation/flags.tsv` holds an open line of the kind `text` for, with a `use` record that names those lines, and closes such a line on a text already refused (4.12). |
@@ -292,7 +292,7 @@ These join the functions of file 01 section 3.2.
 |---|---|
 | `fields()` | Every field, as `{ domain, name, parent }`, with `parent` null for a field of the top level. |
 | `field_terms(domain)` | The rows of `domain_term` for that field, in the field's order. |
-| `term(word)` | `{ technical, english, short, parts, context, lines, domains }`. `english` is the shown English of 4.5, and null unless the word is technical. `parts` is the words it is made of, and `lines` the ready phrases that describe it, in order, each a list that may be empty. `domains` lists the fields whose own lists hold the word. |
+| `term(word)` | `{ technical, english, same_english, short, parts, context, lines, domains }`. `english` is the shown English of 4.5, and null unless the word is technical. `same_english` lists the other technical terms whose `english_key` is this word's (2.4), which 4.6 treats as sharing its meaning, and is empty for most. `parts` is the words it is made of, and `lines` the ready phrases that describe it, in order, each a list that may be empty. `domains` lists the fields whose own lists hold the word. |
 | `find_english(text, limit)` | The technical terms that 4.9 finds for the text typed, as word IDs, at most `limit`. |
 | `passages()` | Every passage in the build (2.4), as `{ passage, step, domain, teaches, words }`. `words` is the distinct words of its sentences, names left out, with a short form counted as its term. |
 | `passage(id)` | `{ passage, step, domain, teaches, sentences, questions }`. `sentences` is the phrase IDs in order. A question is `{ ord, phrase, gap_from, gap_to, rests_on, wrong, words }`, with `words` the distinct words of its statement. |
@@ -421,7 +421,10 @@ A term that passes is accepted. Its English is then **confirmed**, or not:
   that `zhwiki-langlinks` joins to a Chinese page whose title is the term.
 - **Normal form** is lower case, with a leading article or "to" removed, text in brackets
   removed, a hyphen read as a space, and British and American spellings read alike through
-  a short table in `config.toml`.
+  a short table in `config.toml`. The table is pairs: a spelling, and the spelling it is
+  read as. The `domains` hook copies it into the build's `meta` as `english_spelling`, for
+  the one place where the program itself puts text into normal form, which is what a
+  learner types into the search (4.9).
 - **A term whose English is not confirmed is still taught**, since its Chinese was borne
   out by test 3. Its English came from the list alone, and is shown with a question mark
   (4.5).
@@ -550,18 +553,20 @@ show the picture of the word's meaning, it shows the term's English.
   `learner_confusables` returns; and then, in place of the concepts nearest in meaning,
   the met terms of the same field that stand nearest in the field's order.
 - **The same rules of a field hold.** Every choice is of a term the learner has met, and
-  in a cold check of one they have not. No two choices show the same English. With fewer
-  than two there is no question.
+  in a cold check of one they have not. No two choices show the same English, in normal
+  form (4.3). With fewer than two there is no question.
 - **Two terms with one English.** Two terms may be accepted with the same English: 可控核聚变
   and 受控核聚变 are both controlled nuclear fusion. Each has a concept of its own (4.5), and
   the English shown is still one cue for two answers. So wherever file 07's rules of one
   answer (its section 4.5) or file 02's cold check (its section 4.11) ask whether another
   word has the same first meaning, or the same picture, two terms have it where their
-  accepted English is the same in normal form (4.3). Such a term is not checked cold in
-  writing and is on no writing ladder, and it is not asked by `picture_say` while both are
-  met. It is still recognised by ear and by sight, and its writing is taught, with the
-  clip that says which of the two is meant. The report of `resolve terms` lists the terms
-  that share an English.
+  accepted English is the same in normal form (4.3). The build settles which terms those
+  are: it holds each term's English in that form as `english_key` (2.4), `term` returns
+  the terms that share one (3.2), and the program works out no normal form of a term's
+  English. Such a term is not checked cold in writing and is on no writing ladder, and it
+  is not asked by `picture_say` while both are met. It is still recognised by ear and by
+  sight, and its writing is taught, with the clip that says which of the two is meant. The
+  report of `resolve terms` lists the terms that share an English.
 - **A rude expression is never a wrong choice**, in any question. 4.8 has the whole rule.
 - **A guess first** is offered for a technical term on the four conditions of file 07
   section 4.8, with a term standing where that section has a word with a picture. The ring
@@ -729,10 +734,11 @@ region.
 **Finding a term.** The search key on the fields sheet opens file 04's candidate bar, as
 on the meanings sheet. Here the letters typed are English.
 
-- `find_english` puts the text typed into normal form and returns the technical terms
-  whose English, in normal form, begins with it, then those in which a later word begins
-  with it. Within each group the terms come in the field's order, the fields in the order
-  of `fields.tsv`. At most `finder_max` are returned, each with its shown English.
+- `find_english` puts the text typed into normal form, by the build's copy of the spelling
+  table (4.3), and returns the technical terms whose `english_key` begins with it, then
+  those in which a later word of the key begins with it. Within each group the terms come
+  in the field's order, the fields in the order of `fields.tsv`. At most `finder_max` are
+  returned, each with its shown English.
 - A space is part of the text typed. Return takes the highlighted candidate, and a digit
   takes one by its place.
 - A candidate is drawn as its English alone, so a list of candidates gives nothing away.
@@ -1940,7 +1946,9 @@ for connected speech.
      level 2 and its sub-field at level 1 has each level in that field's own row. A word
      that two fields list has one `confirmed`, `rude`, `context` and `short` in both its
      rows, also where only one of the two fields has a conversion group that bears its
-     English out.
+     English out. 可控核聚变 and 受控核聚变, accepted with one English, have one `english_key`, and
+     `term` returns each in the other's `same_english`. A term whose English is "The
+     laser" has the key of one whose English is "laser".
    - A term's first meaning has `in_domain` to its field and to each field above it, and a
      term made of terms has `made_of` edges in order. `prerequisites` of 聚变反应堆 holds 聚变
      and 反应堆.
@@ -1982,7 +1990,9 @@ for connected speech.
    - A region's mark is its field's name. A term's card shows its shown English, and a
      syllabus word's card its picture.
    - `field_find("las")` returns the terms whose English begins with it before those in
-     which a later word does. A word that is not technical is never returned.
+     which a later word does. A word that is not technical is never returned. With a pair
+     of the spelling table in the build, the text typed in either spelling finds the same
+     terms.
 6. **`texts plan`.**
    - On a made-up order, the briefs of step 150 number 67, those of step 200 number 23,
      and those of step 350 number 17.
