@@ -269,7 +269,7 @@ Section 4.25 lists them with their starting values. Those of the pipeline are in
 | The `domains` hook | Runs inside `build`, last of the hooks (file 01 section 3.1). Writes the tables of 2.4, with a `passage` row for every accepted passage, the `domain` nodes with their `sub_domain` and `in_domain` edges, and the `technical` and `gloss_en` of each technical term. |
 | `layout place` (file 08) | Places the fields sheet as well (4.9), into the registries of 2.5. For that it also reads `fields.tsv` and `terms.tsv`, and works out the field's order itself (4.7), since no table holds it yet. |
 | `texts plan` | Reads the build and the bank, works out what the bank lacks (4.11), and writes one brief for each text wanted into `data/texts/briefs/` (4.12). It writes no text of its own. Where a page of a field already holds a sentence that says what a term is, it writes that sentence out as an answer, with the `write` sheet of its brief (4.12). |
-| `texts check` | Runs the checks by rule on every text that has no `rule` record under the current checker since its last `write` record (4.13), and adds the record. It also withdraws each text that file 01's `curation/flags.tsv` holds an open line of the kind `text` for (4.12). |
+| `texts check` | Runs the checks by rule on every text that has no `rule` record under the current checker since its last `write` record (4.13), and adds the record. It also withdraws each accepted text that file 01's `curation/flags.tsv` holds an open line of the kind `text` for, and adds a `use` record for the lines that none of the text's `use` records names yet (4.12). |
 | `texts sheet ROLE` | Writes, into `data/texts/sheets/`, the task sheets that a model outside the program is to answer: for the reviewer, every task of 4.14 that the present revision of a text has no record of yet, and the second review of each withdrawn text (4.12); for the writer, each brief still unanswered, and each text sent back with its findings. A sheet holds only what its role may see. |
 | `texts take FILE` | Files an answer to a sheet (2.3). It refuses an answer whose sheet is not in `data/texts/sheets/`, one whose sheet was answered before, and one whose sheet was made from an earlier revision than the text now has. A writer's answer to a `write` sheet becomes a new file of `curation/texts/`, under a new code, with the status `proposed`. Its answer to a `rewrite` sheet replaces the sentences, facts and questions of the text's file and keeps its records. Either adds a `write` record. A person's text is taken through the same door, as an answer to the `write` sheet of its brief, written by hand or by `texts plan` (4.12), whose `by` gives its source, licence and attribution. The head's `origin` and `writer` are set from `by`. A reviewer's answer is refused if the reviewer has no proof in force for the task (4.14) or wrote the text. So is the `read` of a withdrawn text from the reviewer whose `read` record last passed it (4.12). Any other answer adds its records. The record that settles a withdrawn text also closes the marks that withdrew it (4.12). A text that then meets the rule of 4.12 becomes `accepted` in the registry, and its sentences and the statements of its passed questions get their codes in file 01's `registry/phrases.tsv`. |
 | `texts prove REVIEWER` | Makes the proving sheets for a reviewer, on sentences or for the task `source`, or, given its answers to them, scores them and adds a row to `reviewers.tsv` (4.14). |
@@ -918,29 +918,37 @@ seeming wrong, with the key that marks a picture or a clip in a lesson (file 07)
 - That learner is not given the passage again.
 - File 02's tool `learner flags` exports it, and file 01's `flags` command writes it into
   `curation/flags.tsv` as a line of the kind `text`, with the passage as its `node` and
-  the sentence's phrase as its `asset`. `texts check` then sets the passage to `withdrawn`
-  and adds a `use` record to its file, whose `findings` name each phrase marked. The next
-  build leaves it out.
-- **The second review.** `texts sheet reviewer` writes the task `read` for a withdrawn
-  text once more. The sheet names the marked sentences and statements as places to look,
-  as it names the pairs of check 7, and does not say that a learner marked them. That
-  reading is then compared with the writer's, as in any review. Where a statement was
-  marked, the `answer` runs of its question are made again as well. One second review
-  answers every mark that the `use` record names.
+  the sentence's phrase as its `asset`. `texts check` then sets the passage to
+  `withdrawn`, where it was `accepted`, and adds a `use` record to its file, whose
+  `findings` name each mark by its line's `event_id` and the phrase marked. It adds one
+  only for open lines that no `use` record of the text names yet, so a second run before
+  the review adds nothing. The next build leaves the passage out. A mark on a text that is
+  `refused` already is set to `resolved` at once: nothing is left to decide.
+- **The second review.** `texts sheet reviewer` writes the task `read` once more for a
+  withdrawn text that has no `read` record after its latest `use` record. The sheet names
+  the marked sentences and statements as places to look, as it names the pairs of check 7,
+  and does not say that a learner marked them. That reading is then compared with the
+  writer's, as in any review. Where a statement was marked, the `answer` runs of its
+  question are made again as well. One second review answers every mark that the text's
+  `use` records name.
 - **Another reviewer reads it.** A sheet is written for a role and not for one reviewer,
   so the rule is kept where the answer is filed: `texts take` refuses the `read` of a
   withdrawn text from the reviewer whose `read` record last passed it. That is the
   reviewer that accepted the text, and after a second review that put it back, the
   reviewer of that one.
-- **What puts the text back.** A `read` and a `compare` record made after the `use`
-  record, both `pass`. The text is then `accepted` again. Where either is `refuse` it is
-  `refused` for good: a text that failed in use is not written again. A question whose new
-  `answer` record is `refuse` is dropped as 4.14 drops any, and a passage left with no
-  question is `refused`.
+- **What settles it.** The records that count are those made after the text's latest `use`
+  record: a `read`, a `compare`, and an `answer` for each question whose statement a `use`
+  record names. The text is `refused` for good as soon as the `read` or the `compare` is
+  `refuse`: a text that failed in use is not written again. It is `accepted` again when
+  both are `pass` and every such `answer` record is filed, so that no passage goes back
+  into a build while a marked question is still unjudged. A question whose new `answer`
+  record is `refuse` is dropped as 4.14 drops any, and a passage left with no question is
+  `refused` as well.
 - **Closing the marks.** When `texts take` files the record that settles the text either
-  way, it also sets every open line of `flags.tsv` for the passage to `resolved`. That
-  record is the decision file 01 asks for before a line is closed, and without it the next
-  `texts check` would withdraw the text again for the same mark. A mark that arrives later
+  way, it also sets to `resolved` every open line of `flags.tsv` that the text's `use`
+  records name. That record is the decision file 01 asks for before a line is closed, and
+  without it the next `texts check` would withdraw the text again for the same mark. A
+  mark that arrives later is named by none of them: it stays open, the next `texts check`
   withdraws the text again, and the review after it goes to a reviewer other than the
   last.
 - A sentence's clip is marked apart, as any clip is, and goes file 05's way.
@@ -1890,7 +1898,10 @@ for connected speech.
   both. `texts take` refuses that sheet's answer from the reviewer whose `read` accepted
   the passage, and takes another proved reviewer's. With `read` and `compare` passed after
   the `use` record it is `accepted` again and both lines of `flags.tsv` are `resolved`.
-  With either refused it is `refused`, and the lines are `resolved` all the same.
+  With either refused it is `refused`, and the lines are `resolved` all the same. A second
+  run of `texts check` before the review adds no `use` record. Where a statement was
+  marked, the passage stays `withdrawn` until its question's new `answer` record is filed.
+  A mark on a passage that is `refused` already is `resolved` and changes nothing else.
 9. **The bank in a build.**
    - A sentence of the bank is a phrase with `lesson` 0, and `phrases_for` never returns
      it.
