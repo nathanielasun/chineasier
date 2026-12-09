@@ -435,10 +435,11 @@ File 07 must settle:
 ### 8. Knowledge map
 Designed in full in [08-knowledge-map.md](08-knowledge-map.md). In outline:
 
-- **A sheet of meanings.** Every word of the build has a tile from the first day, drawn
-  as its characters. A character or part has no place of its own: it appears inside each
-  word that uses it, on going nearer. A character and its one-character word are one
-  tile. Sounds have a second sheet, laid out as the usual table of syllables.
+- **A sheet of meanings.** Every word of the syllabus and every pattern has a tile from
+  the first day, a word drawn as its characters. A character or part has no place of its
+  own: it appears inside each word that uses it, on going nearer. A character and its
+  one-character word are one tile. Sounds have a second sheet, laid out as the usual table
+  of syllables.
 - **A place never changes.** A region of meaning is a wedge round the middle of the
   sheet. Each word takes the free cell of its region nearest the middle, commonest first,
   so the sheet grows outward and a later build moves nothing. The places are kept in git.
@@ -640,11 +641,11 @@ the files (`AGENTS.md`, rule 7).
 | Case | Where | Start with |
 |---|---|---|
 | The closing screen of a review run that asked about many nodes, or that ended before any question | File 07 section 4.17 | The loop's layout with the most recent items, and no closing screen for a run that asked nothing. |
-| How unasked skills and skills waiting for proof take turns inside their one place in three | File 02 section 4.12 | Strict alternation, the one that has waited longest first. |
+| How the unasked skills, those waiting for proof and those a card opened in a reading left owed take turns inside their one place in three | File 02 section 4.12 | Each kind in turn, the one that has waited longest first. |
 | A building-block loop whose first word shares no brought part or sound with any other candidate | File 02 section 4.10, step 3 | Fill it with the next best-ranked candidates that fit, up to five items. |
 | The opening screen with no loop, no review, no spelling lesson and no reading on offer | File 07 section 4.12 | An empty stage with the map and settings keys live, and nothing for "go on" to start. |
 | What a step's `show` holds for each of the step kinds | File 07 section 3.2 | The entries of file 07 section 2.1, each with where it stands on the stage. Each kind's list is fixed as its screen is built. |
-| A word the learner has met gets another first meaning in a new build | File 02 section 4.5, file 07 section 4.7 | Present it again as a refresher is, with the new picture, the next time a loop or a review reaches it. |
+| How a loop presents a word the learner has met whose first meaning a new build changed, which file 02 makes a candidate again | File 02 section 4.10, file 07 section 4.7 | As a word presented again is, with the new picture. |
 | The order of the pipeline's commands around a first build, and what a resolver, a review page or a plan reads where no build exists yet | Section 3 of files 01, 05, 08 and 09 | The order of file 01's stages. A command that needs a stage's output runs the stages up to it, as `texts check` runs `select` (file 09 section 4.13). The order is written into file 01 as the commands are built. |
 | How the model weights that `fetch` archives reach `data/speech/models/`, how a file's hash there is held against a lock that pins a source by one checksum, and who writes a new source's checksum and date into the lock | File 06 section 2.4, file 01 section 2.1 | One lock entry for each model file, which `fetch` writes into the models folder. A new entry's checksum and date are written by hand from what `fetch` reports. |
 | An item whose clip cannot be played when its introduction is due | File 07 section 4.7 | The item is not introduced: it is named in `left_out` when the loop ends, and the miss is logged. |
