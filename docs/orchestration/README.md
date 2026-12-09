@@ -129,8 +129,7 @@ reads the text once, and a misreading passes its own test. Two agents read it tw
 their readings differ the gate fails, somebody looks at the sentence, and an unclear
 sentence is found at the cheapest moment there is. Two agents of one model can still share
 a misreading. So the reviewer, which is another model, notes what it expects before it
-opens the tests. For a hard unit it reads the tests before the build begins, since a wrong
-test costs most there.
+opens the tests. A hard unit has a third reading besides: the lead's, in its plan.
 
 **Why a finding must be proved.** The reviews of the architecture did not converge: four
 rounds each ended in a branch of 64 to 81 corrections. What did converge was what a script
@@ -148,15 +147,16 @@ of Claude Code, in which the lead's session runs.
 
 The lead does not run one fixed script. For each unit, or for a batch of them, it writes
 the script from the phases above, leaves out what the unit does not need, and widens what
-it does.
+it does. A script carried out once is a **run**.
 
 | Shape | When | Agents |
 |---|---|---|
-| Plain | A routine unit | Test writer, builder, gate runner, reviewer, and one round of proof and repair with its own run of the gate and its own review: about eight |
-| With scouts | The brief lists open facts | One to three scouts first |
-| Two builds | A hard unit for which the text allows two approaches | Two builders with different plans. The gate runs on both, and the reviewer says which stands. |
+| Plain | A routine unit | Test writer, builder, gate runner and reviewer, and then one round of repair: test writer for the proofs, builder, gate runner and reviewer. Eight in one run. |
+| Look-ups first | The brief lists open facts | One to three scouts, in a run of their own. What they find goes into the brief before the tests are written. |
+| Two builds | A hard unit for which the text allows two approaches | As plain, with two builders on different plans and the gate run on each: ten in one run. The reviewer says which stands. |
 | Batch | Several routine units that share no folder | Each unit passes through the plain shape by itself, and none waits for another to be built. They are joined one at a time (section 8). |
-| Sweep | The end of a stage | Three reviewers read the stage's whole diff, each for one thing: the seams, the failure cases, the standing rules. Their findings are proved as a unit's are. |
+| Second repair | The first round of repair left the gate failing, or its review found a fault | Test writer, builder, gate runner and reviewer again: four, in a run of their own |
+| Sweep | The end of a stage | Three reviewers read the stage's whole diff, each for one thing: the seams, the failure cases, the standing rules. Their findings are proved and repaired as a unit's are (section 4). |
 
 Every agent returns its result as data in a fixed form: a builder's commits and open
 questions, a reviewer's findings, a gate's failures. The script decides what happens next
@@ -294,8 +294,8 @@ without a brief repeating them. `AGENTS.md` then also names the folder of sectio
   Inside a stage the lead joins units without asking (question 60).
 - **Opening a stage.** Nothing of a stage, or of the feasibility tests, is run until the
   owner opens it. From then on the lead may run workflows for that stage's units without
-  asking again: at most ten agents for a unit, and no more units at once than section 8
-  allows. A wider run is asked for first (question 61).
+  asking again: at most ten agents in one run for one unit, and no more units at once than
+  section 8 allows. A wider run is asked for first (question 61).
 - **Spending.** The owner gives a token target with each stage. The lead keeps its runs
   within it, reports against it, and stops at it.
 - **A second opinion from another maker's model**, as the carbon review of the
@@ -377,7 +377,7 @@ column, and the section that holds it is named there.
 |---|---|---|
 | 59 | Who builds a hard unit | Sonnet 5.5 at high effort, from a plan that the lead writes into the brief. Fable 5.2 reviews it, and builds only when the unit is stuck (sections 3, 4 and 7). |
 | 60 | How often the owner reviews and merges | One pull request for each stage, and a large stage in parts (section 10) |
-| 61 | What the lead may run without asking again | Within a stage that the owner has opened: workflows of at most ten agents for a unit, for no more units at once than section 8 allows, inside the token target given with the stage (section 10) |
+| 61 | What the lead may run without asking again | Within a stage that the owner has opened: runs of at most ten agents for one unit, for no more units at once than section 8 allows, inside the token target given with the stage (section 10) |
 | 62 | What of the owner's recordings an agent may read | No recording of the voice goes to a hosted model. A trace of handwriting may be read (section 9). |
 | 63 | What may be added before the architecture is on `main` | The gate with its checks of the documents, the role files and the work list. Nothing of the program (section 13). |
 | 64 | Which branch a correction to the text goes on during the build | The stage's own branch, as a commit of its own, so that one pull request shows the code and the sentence it corrected. Rule 2 of `AGENTS.md` is amended to allow it (section 7). |
