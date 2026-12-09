@@ -1176,12 +1176,16 @@ defines.
    and fails where the readers differ or either says nothing.
 3. **Allowed.** Every word of the split is in the brief's `allowed`, is a name of the set,
    or is the brief's `term`. Every word of `carry` occurs. A word that the brief gives, as
-   an entry of `allowed`, as its `term` or as a name of `names`, or a short form that it
-   gives for one of them, which the lexicon no longer has, fails the text where its
-   characters stand in a sentence or a statement and no one item of the split holds them
-   all: the text was written and read with it, and now splits into other words. Every
-   sentence holds a word that is not a name. In a conversation, what stands before the
-   colon of each turn is one name of the set.
+   an entry of `allowed`, as its `term` or as a name of `names`, and that the lexicon no
+   longer has, fails the text where its characters stand in a sentence or a statement and
+   no one item of the split holds them all: the text was written and read with it, and now
+   splits into other words. So does a short form that the brief gives for a term and that
+   the lexicon no longer has for that term. This is a test of characters and is not exact
+   (the README's list): it fails a text whose split is as it was where the characters of
+   the lost word meet across two items, and it passes one where another word written the
+   same way stands in the lost word's place. Every sentence holds a word that is not a
+   name. In a conversation, what stands before the colon of each turn is one name of the
+   set.
 4. **Terms.** The first mention of any technical term is its full form: a short form, as
    check 2 takes one, fails where no term that has it has stood in full before it. One
    that two terms of the brief share fails as well where both have stood in full before
@@ -1258,8 +1262,7 @@ the lexicon it was made with, and a text is checked again when the lexicon chang
   earlier record made with it is not the last word on the text.
 - **Why the whole build's words.** The words of a text are what the split gives, and the
   split is what is in doubt. So any change to the build's words has every text checked
-  again. That asks no reviewer, and a text whose sentences split as they did passes as it
-  did.
+  again. That asks no reviewer.
 
 ### 4.14 The reviewer
 
