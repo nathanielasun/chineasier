@@ -676,8 +676,10 @@ finds no speech at all, only a door or a cough, is `unusable`, as `silent`.
 - **When that clip is gone**, as it may be for an attempt scored again after the content
   was rebuilt, another clip of the same owner that says the same syllables stands in. For
   a frame that is one on the same carrier, and for `phrase_word` or `sentence` one of the
-  same `phrase`, each of which `expected` names. Among those, it is one
-  of the same voice and pace where the build has it, otherwise one of the same pace,
+  same `phrase`, each of which `expected` names. When an older `expected` lacks `phrase`,
+  take it from the saved `prompt.phrase` (file 07 section 2.1). If neither records it,
+  the reference cannot be substituted and the rule below for no reference applies.
+  Prefer a clip of the same voice and pace where the build has it, then the same pace,
   otherwise the first. The lost clip's voice and pace are read from the attempt's prompt,
   which writes them beside `reference` for this (file 07): the clip itself can no longer
   be asked. The result says so. `reference` names the clip that was used, and
@@ -1662,7 +1664,8 @@ overview's build order. The rest follow at its step 6.
     recording under a new version appends a rescore and changes nothing else. An attempt
     scored again after its reference clip has gone from the content, a `phrase_word` or a
     `sentence` included, is lined up with another clip of the same owner, and its result
-    has `reference_substituted` set.
+    has `reference_substituted` set. An older prompt with the phrase ID outside `expected`
+    finds the same clip. Without either ID the scorer cannot substitute a phrase.
 11. **The service.**
     - `speech_prepare` starts it, and its first line lists its scorers and versions. It
       is not started while `speech.use` is off. A service that writes no line within
