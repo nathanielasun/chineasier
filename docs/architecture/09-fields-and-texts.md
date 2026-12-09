@@ -305,7 +305,8 @@ These join the functions of file 01 section 3.2.
 | `introducing(word)` | The passages in the build whose `teaches` is that word, in the order of their IDs. |
 
 File 01's rule at the boundary stands and is met here: the core sends a word's English to
-the web view only for a technical term, and only the shown English of 4.5.
+the web view only for a technical term, and only the shown English of 4.5, with its marks
+or, for a ring of choices, without them.
 
 ### 3.3 Commands for the UI
 
