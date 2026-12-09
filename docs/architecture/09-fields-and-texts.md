@@ -1109,12 +1109,14 @@ seeming wrong, with the key that marks a picture or a clip in a lesson (file 07)
   once each is judged and none has passed.
 - **Closing the marks.** When `texts take` files the record that settles the text either
   way, it also sets to `resolved` every line of `flags.tsv` that the latest `use` record
-  names. That record is the decision file 01 asks for before a line is closed, and without
-  it the next `texts check` would withdraw the text again for the same mark. A mark that
-  arrived during the review, or arrives later, is named by no `use` record and stays open.
-  Where the text was put back, the next `texts check` withdraws it again for that mark,
-  and the review after it goes to a reviewer other than the last. Where the text was
-  refused, the next `texts check` closes the mark.
+  names. A text that passes this review while its `rule` record no longer counts (above)
+  is settled so too, though it stays `withdrawn` until `texts check` has read it again.
+  That record is the decision file 01 asks for before a line is closed, and without it the
+  next `texts check` would withdraw the text again for the same mark. A mark that arrived
+  during the review, or arrives later, is named by no `use` record and stays open. Where
+  the text was put back, the next `texts check` withdraws it again for that mark, and the
+  review after it goes to a reviewer other than the last. Where the text was refused, the
+  next `texts check` closes the mark.
 - A sentence's clip is marked apart, as any clip is, and goes file 05's way.
 
 **A text read with an earlier English.** A term keeps its concept when a list changes its
