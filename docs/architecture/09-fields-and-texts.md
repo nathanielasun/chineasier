@@ -2233,14 +2233,15 @@ for connected speech.
      list's terms of which no word stands in a sentence of any text: the build stops at
      `link` and names `texts check`. That command gives every text that is not `refused` a
      new `rule` record with the new `lexicon` and refuses none, `texts sheet` then writes
-     no sheet on their account, and the next build goes through. Add a word written as two
-     words that stand side by side in an accepted sentence: the sentence splits into a
-     word its brief does not allow, and the text is `refused`. Give a second reading to a
-     written form that an accepted sentence holds: where the two readers point at the word
-     the text was accepted with, the check writes the pick and the text stays `accepted`,
-     and where they differ, where either says nothing, or where both point at the word of
-     the new reading, it is `refused`. Drop a short form that an accepted sentence uses,
-     or take out of its list a term that one holds: the text is `refused`, whether the
+     no sheet on their account, and the next build goes through. With `texts check` run
+     before the build instead, the build does not stop. Add a word written as two words
+     that stand side by side in an accepted sentence: the sentence splits into a word its
+     brief does not allow, and the text is `refused`. Give a second reading to a written
+     form that an accepted sentence holds: where the two readers point at the word the
+     text was accepted with, the check writes the pick and the text stays `accepted`, and
+     where they differ, where either says nothing, or where both point at the word of the
+     new reading, it is `refused`. Drop a short form that an accepted sentence uses, or
+     take out of its list a term that one holds: the text is `refused`, whether the
      sentence no longer splits, splits into a word its brief does not allow, or splits
      into words it allows, as 聚变反应堆 does into 聚变 and 反应堆 where the brief allows both. A
      second run of `texts check` after any of these adds no record, and the same words
