@@ -1314,12 +1314,13 @@ task of one sentence, and nothing on a sheet says which kind its sentence is.
   `reviewers.tsv`.
 - **How long a proof holds.** For that model, that version of it, and that version of
   `reviewer.md`. A change to any of the three needs a new proof, on a new draw of
-  sentences. A verdict needs a proof in force for that reviewer, for the task, and for the
-  instructions its sheet was made under. A sheet's ID takes in that version (2.3). So when
-  `reviewer.md` changes, `texts sheet reviewer` writes every task still open under new IDs
-  and removes the sheets it had written for them, and `texts take` refuses an answer to
-  one of those (3.1). The runs of a question that were answered under the earlier
-  instructions do not count toward its `answer` record, and all its runs are asked again.
+  sentences. An answer is taken only where a proof is in force for that reviewer, for the
+  task, and for the instructions its sheet was made under, which are those in use: 3.1
+  says what becomes of a sheet made under earlier ones. A record already filed stands,
+  since its proof was in force when its answer was taken, and no text is reviewed again
+  because the instructions have changed. The runs of a question that were answered under
+  earlier instructions and have no record yet go with their sheets, and every run of that
+  question is asked again.
 - **The task `source` has a proof of its own**, and a `source` verdict is taken only while
   one is in force. `texts prove REVIEWER source` makes its `prove_n` sheets from the
   fields' pages. The text on each is one sentence of a page that holds two terms of its
@@ -2002,7 +2003,7 @@ In the pipeline:
 |---|---|
 | A reviewer's answers arrive with no proof in force, or from the model that wrote the text, or a text withdrawn on a mark is read again by the reviewer whose `read` last passed it | `texts take` refuses the file and changes nothing. |
 | A text is withdrawn on a mark, and the only reviewer with a proof in force is the one whose `read` last passed it | It stays `withdrawn` and out of the build until another reviewer is proved. `texts report` lists it as waiting for one. |
-| An answer arrives for a sheet that was made before its text was written again, for one made under earlier instructions, for one answered before, for a brief that a text already answers, or for a rewrite that its text no longer waits for | `texts take` refuses the file and changes nothing. A verdict counts for the revision and the instructions it was given under and for no other (4.12, 4.14). |
+| An answer arrives for a sheet that was made before its text was written again, for one made under earlier instructions, for one answered before, for a brief that a text already answers, or for a rewrite that its text no longer waits for | `texts take` refuses the file and changes nothing. An answer is taken for the revision its sheet was made from and under the instructions in use, and a record already filed stands (4.12, 4.14). |
 | A sheet's answers do not have the format asked | `texts take` refuses the file and changes nothing, and names the line at fault. |
 | A text is refused a third time | It is `refused` in the registry. The next plan writes a new brief for what the bank still lacks. |
 | A new version of the checker fails a text that is already accepted or withdrawn | The text is `refused` and the next build leaves it out (4.12). `texts check` prints each such text, and the next plan writes a brief for what the bank then lacks. A build started before that run stops at `link` and names `texts check` (3.1). |
