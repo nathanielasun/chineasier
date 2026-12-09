@@ -2246,23 +2246,18 @@ for connected speech.
      `proposed` back to its writer, and adds no record to a text that is `refused`. A
      build started after the checker's version is raised, and before `texts check` has
      run, stops at `link` and names that command.
-   - A change to the build's words is dealt with as a new version of the checker is. Add a
-     list's terms of which no word stands in a sentence of any text: the build stops at
-     `link` and names `texts check`. That command gives every text that is not `refused` a
-     new `rule` record with the new `lexicon` and refuses none, `texts sheet` then writes
-     no sheet on their account, and the next build goes through. With `texts check` run
-     before the build instead, the build does not stop. Add a word written as two words
-     that stand side by side in an accepted sentence: the sentence splits into a word its
-     brief does not allow, and the text is `refused`. Give a second reading to a written
-     form that an accepted sentence holds: where the two readers point at the word the
-     text was accepted with, the check writes the pick and the text stays `accepted`, and
-     where they differ, where either says nothing, or where both point at the word of the
-     new reading, it is `refused`. Drop a short form that an accepted sentence uses, or
-     take out of its list a term that one holds: the text is `refused`, whether the
-     sentence no longer splits, splits into a word its brief does not allow, or splits
-     into words it allows, as 聚变反应堆 does into 聚变 and 反应堆 where the brief allows both. A
-     second run of `texts check` after any of these adds no record, and the same words
-     give the same `lexicon` in whatever order they are read.
+   - A text keeps the split it passed with. Add a word written as two words that stand
+     side by side in an accepted sentence, as 吃饭 is beside 吃 and 饭: the build does not
+     stop, `texts check` adds no record, and the sentence's phrase has the two items it
+     had. A text written after that has the one word. Give a second reading to a written
+     form that an accepted sentence holds: its item is the word it was accepted with.
+     Raise the checker's version after either change: the text is read again on the items
+     it has, and stays `accepted`. Take a word that an accepted sentence holds out of the
+     build, drop a short form that one uses, or take out of its list a term that one
+     holds: the build stops at `link` and names `texts check`, that command sets the text
+     to `refused`, and the next build goes through without it. A model's text still
+     `proposed` that holds such a word goes back to its writer. A second run of `texts
+     check` after any of these adds no record.
    - A person's text that fails a check is set to `refused` by that run of `texts check`,
      and so is a model's text that fails one after its last rewrite. The next plan holds a
      brief for what either was to supply.
@@ -2336,8 +2331,7 @@ for connected speech.
      writer` writes the brief's sheet under a new ID and removes the old one, and `texts
      take` refuses an answer to the old sheet and takes one to the new. A second answer
      for that brief is refused, whichever sheet it names. With a rewrite pending after a
-     rule failure, let a new version of the checker, or a name added to `names.tsv` that
-     the text held before it was one of the set, pass that revision. With every review
+     rule failure, let a new version of the checker pass that revision. With every review
      passed, `texts check` sets the text to `accepted` and gives it its codes. With a
      review still to come, the text stays `proposed`. Either way `texts take` refuses the
      late rewrite, and the writer's late refusal, and changes nothing.
