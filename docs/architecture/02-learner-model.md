@@ -823,7 +823,7 @@ A part score is turned into a signed strength, `2 × score − 1`.
 | Any whole, with no part scores, other than a passage | Parts that have only inferred standing | Wrong | −0.15 |
 | A character or part, `write` | Every character and word that contains it, `write` | Wrong | −0.3, multiplied by `indirect_hop` for each further step up |
 | A sound, `listen` or `speak` | Each word said with it, same skill | Wrong | −0.2 |
-| A question answered by handwriting | `read` of the node that was asked for, where that node tracks `read`: the word the prompt named, or the character's own `read` where it was asked by its hint. A grammar word tracks none, so a word written into a gap earns nothing here. | Correct, or wrong only in stroke order, direction or count: the shape was still recalled | 0.3 |
+| A question answered by handwriting | `read` of the node that was asked for, where that node tracks `read`: the word the prompt named, or the character's own `read` where it was asked by its hint. A grammar word tracks none, so a word written into a gap earns nothing here. | Correct, or wrong only in stroke order, direction or count with a grade that still reaches the pass mark: the shape was recalled | 0.3 |
 | A word, `speak` | The same word, `listen` | Correct | 0.2 |
 
 A part with a fault among its own strokes, one missing, joined, broken or reversed, or out
