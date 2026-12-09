@@ -364,13 +364,14 @@ beyond, which is one more reason to ask a scout one small question at a time.
    they may be added before step 1 is complete (question 63).
 3. Stage 0, the scaffold, and the unit that writes the shared names of file 00 as code, so
    that every later unit meets the others at fixed seams. It comes before the feasibility
-   tests because two of them, the trackpad's and the map's, need a window of the
+   tests because those that read the trackpad or draw the map need a window of the
    scaffold's kind.
 4. The feasibility tests, as units of the class `by hand`. Each has a harness of its own,
-   which is no part of the program: what a harness shows to work is built again as a unit,
-   under the gate. A test that needs part of a stage waits for that part, as the test of
-   the voices waits for tier 1's words. What a test decides is written into the text
-   before the units that rest on it are built.
+   kept apart from the program's code as every harness is: what it shows to work is built
+   again as a unit, under the gate. A test that needs part of a stage is run when that
+   part is built, as the test of the voices is run once tier 1's words are selected, so
+   items 4 to 6 overlap. What a test decides is written into the text before the units
+   that rest on it are built.
 5. **The pilot**: the first three units of stage 1, of different kinds, built by this
    outline and measured: tokens by role, how many findings held, how many rounds of
    repair, how many units ran at once, and how long the owner's part took. It also shows
