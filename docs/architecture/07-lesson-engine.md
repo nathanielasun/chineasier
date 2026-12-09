@@ -2976,8 +2976,10 @@ could not be asked is owed as unasked once it can be.
       stay until "go on", with motion reduced as without.
     - The row has a square for each item, at file 02's combined value, and an outline
       before anything about the item was asked.
-    - The closing screen shows up to three squares for each item, by ear, by sight and
-      in writing, and none for a family that does not apply.
+    - The closing screen shows up to three squares for each item, by ear, by sight and in
+      writing, and none for a family that does not apply. A technical term stands there
+      with its shown English, a grammar word with the later mark, and a phrase loop's
+      pattern with its first phrase and strip.
     - No number, tick, cross or word appears on any of them.
 14. **The guess** (step 3).
     - A word whose characters are all met, one of them with a met meaning, opens with a
