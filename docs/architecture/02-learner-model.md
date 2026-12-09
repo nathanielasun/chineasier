@@ -1866,7 +1866,8 @@ against profiles of kind `simulated`.
 ### 4.19 Settings and starting values
 
 Kept in one place in code. All are starting values. Replay applies the current value of
-each to the whole record.
+each to the whole record, `session_gap` apart: a row keeps the session it was written in
+(2.1).
 
 | Setting | Start | Used in |
 |---|---|---|
