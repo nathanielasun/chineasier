@@ -2313,11 +2313,11 @@ for connected speech.
      writer` writes the brief's sheet under a new ID and removes the old one, and `texts
      take` refuses an answer to the old sheet and takes one to the new. A second answer
      for that brief is refused, whichever sheet it names. With a rewrite pending after a
-     rule failure, let a new version of the checker, or a word added to the build, pass
-     that revision. With every review passed, `texts check` sets the text to `accepted`
-     and gives it its codes. With a review still to come, the text stays `proposed`.
-     Either way `texts take` refuses the late rewrite, and the writer's late refusal, and
-     changes nothing.
+     rule failure, let a new version of the checker, or a name added to `names.tsv` that
+     the text held before it was one of the set, pass that revision. With every review
+     passed, `texts check` sets the text to `accepted` and gives it its codes. With a
+     review still to come, the text stays `proposed`. Either way `texts take` refuses the
+     late rewrite, and the writer's late refusal, and changes nothing.
    - Two briefs of one plan that ask the same have two IDs, and their sheets two.
    - With `data/texts/` emptied and the bank as it was, `texts plan` and `texts sheet`
      write the same briefs and sheets, under the IDs they had. Once an answer to one of
