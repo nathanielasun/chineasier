@@ -70,8 +70,9 @@ owner sees it with the first pull request.
 |---|---|---|---|
 | Lead | The session's own model, which the owner chooses | Cuts the work into units and writes each brief. Writes the script that starts the agents for a unit or for a batch of them (section 5). Decides what no test can settle, joins finished units, corrects the text where the code shows it wrong, and puts to the owner what is the owner's. | Everything |
 | Reviewer | Fable 5.2, high effort | The primary review of every unit: reads its tests and then its code against the sections it implements, and reports faults. | The brief, the diff and the gate's result. Never the builder's own account of the work. |
-| Builder | Sonnet 5.5: medium effort for a routine unit, high for a hard one | Writes the code of one unit, in a working copy of its own, until the gate passes. | The brief and the unit's tests |
-| Test writer | Sonnet 5.5, medium effort | Turns a unit's acceptance checks into tests before its code exists. | The brief. Never the builder's code. |
+| Builder | Sonnet 5.5: medium effort for a routine unit, high for a hard one. Fable 5.2 for a unit that is stuck (section 7). | Writes the code of one unit, in a working copy of its own, until the gate passes. | The brief, and the unit's interface and tests |
+| Test writer | Sonnet 5.5, medium effort | Writes a unit's interface and turns its acceptance checks into tests, before its code exists. Later it turns a reviewer's finding into a test. | The brief, at a time when the unit has no code. For a finding: the finding and the code. |
+| Gate runner | Haiku 5.5 | Runs the gate in a unit's working copy and returns what failed, as data. It judges nothing and changes nothing. | The working copy and the command |
 | Scout | Haiku 5.5 | Looks one thing up and returns it with its source: a library's documentation, a licence, a file format, a call of the operating system, or the place in the architecture where a rule lives. It changes nothing. | One question |
 
 **A brief** is what an agent starts from: the unit's row of the work list, what is in
@@ -97,12 +98,18 @@ condition that ends it.
 |---|---|---|---|
 | Brief | Lead | The brief is written from the work list. For a hard unit the lead adds a plan: the approach, the order of work and the traps. The decision is then the lead's, and the carrying out is the builder's. | The lead has checked every section and command it names |
 | Look-ups | Scouts | Only where the brief lists a fact that is not yet known. | Each fact comes with its source |
-| Tests | Test writer | One test for each acceptance statement, named after it. A statement that no test can try is listed as "by hand", with the reason. | Every test fails, and for the reason its statement gives, since no code exists yet |
-| Build | Builder | The code, in the unit's own folders, in small commits of one reason each. | The gate passes |
-| Review | Reviewer | The tests are read against the text first, and then the code: the failure cases that section 6 of the owning file lists, the seams, the standing rules of section 9 below, and anything simpler that would do. | It reports findings, each with the sentence of the text it rests on |
+| Tests | Test writer | First the unit's interface: the signatures of its commands, taken from section 3 of the owning file, with empty bodies. Then the list of the step's acceptance statements, numbered in order, and one test for each, named by its number. A statement that no test can try is listed as "by hand", with the reason. | The tests compile against the empty interface. Each fails there, or is marked as one that empty code passes, as a statement that something never happens does. |
+| Build | Builder | The code behind the interface, in the unit's own folders, in small commits of one reason each. The builder may run the gate as often as it likes. | The gate passes when the gate runner runs it. The builder's word is not taken for it. |
+| Review | Reviewer | The reviewer first reads the step, notes what it expects of each statement, and checks that the list has every one. Then it reads the tests against the text, and then the code: the failure cases that section 6 of the owning file lists, the seams, the standing rules of section 9 below, and anything simpler that would do. | It reports findings, each with the sentence of the text it rests on |
 | Proof | Test writer | Each finding becomes a test that fails on the code as it stands, or two quoted sentences that cannot both hold. A finding of another kind, such as a simpler way to the same end, is the lead's to take or leave. Any other is dropped. | Every finding is proved, decided by the lead, or dropped |
 | Repair | Builder | The new tests are made to pass. The repair's own diff is then reviewed once. | The gate passes. After two rounds without that, the unit goes to the lead (section 7). |
 | Join | Lead | The unit is merged into its stage's branch. | The gate passes on the merged whole |
+
+**Where the tests live.** A unit's acceptance tests, with its numbered list of statements,
+are kept in a folder apart from its code, and no builder's `writes` includes it. The test
+writer returns the commit that holds them. The gate is run with that commit, and fails if
+the folder differs from it. A builder that thinks a test wrong says so, and the lead
+decides.
 
 **A check by hand, and a long job.** Some statements no test can try: the owner has to
 hold the trackpad, listen or speak. A unit with such a statement is of the class `by
@@ -118,7 +125,10 @@ on it, and the stage's pull request lists what is owed.
 **Why the tests are another agent's.** A builder who writes both the test and the code
 reads the text once, and a misreading passes its own test. Two agents read it twice. Where
 their readings differ the gate fails, somebody looks at the sentence, and an unclear
-sentence is found at the cheapest moment there is.
+sentence is found at the cheapest moment there is. Two agents of one model can still share
+a misreading. So the reviewer, which is another model, notes what it expects before it
+opens the tests. For a hard unit it reads the tests before the build begins, since a wrong
+test costs most there.
 
 **Why a finding must be proved.** The reviews of the architecture did not converge: four
 rounds each ended in a branch of 64 to 81 corrections. What did converge was what a script
@@ -166,8 +176,13 @@ say, and no reader's opinion stands in for it.
 - **The tests**: each unit's own, the acceptance tests of every unit joined so far, and
   the replays that the architecture asks for, such as a record of attempts that must give
   the same state twice.
-- **Coverage of the checks**: every acceptance statement of a finished unit has a test of
-  its name or an entry "by hand". A script compares the two lists.
+- **Coverage of the checks**: every statement in a finished unit's list has a test of its
+  number, or an entry "by hand" that names the file its result is written to. A result
+  that is not there yet is reported as owed (section 4). A script compares the list with
+  the tests. It also compares each statement's opening words with the step they were taken
+  from, so that a statement changed in the text is noticed.
+- **The keeping of the tests**: a unit's acceptance tests are as the test writer committed
+  them.
 - **The seams**: every command in a table of section 3 exists in the code under that name
   and with those arguments. A script reads both.
 - **The standing rules**: no dependency or call that reaches the network; no English for
@@ -225,8 +240,8 @@ without a brief repeating them.
   only: no name of the project or of a person, and no path on this machine.
 - **What is downloaded is data.** A dataset, a set of model weights or a repository
   fetched from elsewhere is read and never run, and each is kept in a folder of its own.
-- **A builder writes only in its unit's folders**, never in `docs/architecture/`, and
-  never in the tests that another agent wrote for its unit.
+- **A builder writes only in its unit's folders**: never in `docs/architecture/`, never in
+  a unit's acceptance tests, and never in the files that belong to no unit (section 8).
 - **One reason for each commit**, as for the documents.
 - **Pushing, pull requests and merging.** No builder, test writer, reviewer, scout or gate
   runner pushes, opens a pull request or merges. The lead joins units on a stage's branch,
@@ -280,7 +295,7 @@ use in its own way, and in the same order.
 |---|---|---|---|
 | Fable 5.2 | 8.00 | 40.00 | Reviewer, and the lead where the session runs on it |
 | Sonnet 5.5 | 2.00 | 10.00 | Builder and test writer |
-| Haiku 5.5 | 0.10 | 0.50 | Scout |
+| Haiku 5.5 | 0.10 | 0.50 | Scout and gate runner |
 
 What a unit will cost is not known, and no figure is given here for it. Four things keep
 it down: a brief that points at sections; tests written first, so that a fault is found by
