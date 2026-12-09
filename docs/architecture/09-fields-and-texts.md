@@ -1118,24 +1118,21 @@ below).
   again as the English moves. The same holds of an English changed a second time while a
   review is under way, which the review after it answers.
 - **Withdrawing it.** `texts check` takes each text that is `accepted`, and of it the term
-  it is about and each technical term of its brief's `allowed` whose written form, or the
-  short form its entry gives, stands in one of its sentences or in the statement of one of
-  its passed questions. That is a test of the characters, with no split, so the command
-  and `link` find the same terms whatever words a build has, and neither reads the text
-  again by rule to find them. A term whose characters stand only inside a longer word of
-  the text is taken as well. No sheet has a place for such a term, so the text is read
-  once more than it need be, and no text is missed. The text is read with an earlier
-  English of such a term where the English it is read with is not the term's accepted
-  English (4.5), letter for letter, unless the list gives the first as a rewording
-  (below). Normal form (4.3) is not used for this: it drops what stands in brackets, which
-  is often what tells two meanings apart. The command then sets the text to `withdrawn`
-  and adds a `use` record whose `outcome` is `refuse`, as it does on a mark. The record's
-  `findings` name each such term as `{ term, was, now }`: its word ID, the English the
-  text was read with, and the accepted English, which the text is read with from then on.
-  One run adds one record to a text. Its `findings` are one list of the marks and the
-  terms the run found, and an entry is a mark or a term by the fields it has. A text that
-  is `withdrawn` already waits for its review to end, as it does with a later mark. Until
-  the command has run, a build stops at `link` (3.1).
+  it is about and each technical term that is an item of one of its sentences, or of the
+  statement of one of its passed questions, in full or by its short form (4.13). The items
+  are in the text's file, so the command and `link` find the same terms whatever words a
+  build has, and neither reads the text again by rule to find them. The text is read with
+  an earlier English of such a term where the English it is read with is not the term's
+  accepted English (4.5), letter for letter, unless the list gives the first as a
+  rewording (below). Normal form (4.3) is not used for this: it drops what stands in
+  brackets, which is often what tells two meanings apart. The command then sets the text
+  to `withdrawn` and adds a `use` record whose `outcome` is `refuse`, as it does on a
+  mark. The record's `findings` name each such term as `{ term, was, now }`: its word ID,
+  the English the text was read with, and the accepted English, which the text is read
+  with from then on. One run adds one record to a text. Its `findings` are one list of the
+  marks and the terms the run found, and an entry is a mark or a term by the fields it
+  has. A text that is `withdrawn` already waits for its review to end, as it does with a
+  later mark. Until the command has run, a build stops at `link` (3.1).
 - **The second review** is the one above, with two differences. From the `use` record that
   names a term, the text has no `meaning` to compare (4.14), so no `compare` is made in
   this review or in any later one of the text. The writer's account of each sentence was
@@ -2389,8 +2386,7 @@ for connected speech.
      English named in the row of the field named second clears nothing. A passage still
      `proposed` when the English is changed is reviewed with its brief's English, and is
      withdrawn in the run that accepts it or the next. A passage that holds the term's
-     characters only inside a longer word is withdrawn as well, and its `read` sheet gives
-     no meaning for the term.
+     characters only inside a longer word is not withdrawn: the term is no item of it.
 9. **The bank in a build.**
    - A sentence of the bank is a phrase with `lesson` 0, and `phrases_for` never returns
      it.
