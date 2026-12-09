@@ -222,6 +222,10 @@ the architecture: it returns the question. The lead then does one of three thing
    a numbered question with a recommendation. The unit waits, and the units that do not
    depend on it go on.
 
+A stage's pull request lists every change made to the architecture's text, apart from the
+code, each with a line on why it does not change what the learner sees or does. The owner
+can then overrule the lead's reading of a change as technical.
+
 ## 8. Several units at once
 
 Units of one stage whose `needs` are met and whose `writes` do not overlap are built at
