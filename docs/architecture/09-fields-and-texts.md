@@ -1082,15 +1082,16 @@ against the number in the code it runs with (3.1).
    standing after the whole passage. In an `introduce` text the term occurs exactly once,
    in full, and no other word is outside `allowed`. In a `describe` text the term occurs
    once.
-5. **New to the bank.** No sentence of the text, and no statement of its questions, stands
-   as a sentence or a statement in another text that is not `refused` and was written
-   before it: one whose last `write` record is the earlier, or of two written at the same
-   moment the one with the smaller code. A passage that repeats another's sentences is no
+5. **New to the bank.** A sentence or question statement already claimed by an accepted
+   or withdrawn text belongs to it. Between proposed texts the earlier last `write` has
+   priority, with the smaller code breaking a tie. A passage that repeats another's sentences is no
    new passage. And a sentence of the bank is one phrase, with one text's code, licence,
    attribution and voice (2.4, 4.16), so no two texts that may reach a build can hold the
    same one. The other text need not be accepted yet: of two texts under review that share
    a sentence, the later written fails, whichever is checked first. A sentence of a text
-   that is `refused` is free again.
+   that is `refused` is free again. Every publication and reinstatement repeats this
+   comparison against the current bank in the same update that grants the phrase codes
+   and sets the status. A newly conflicting proposal gets a refusal at this check.
 6. **The questions.** A `passage` has two, and a text of another kind has none. For each:
    the statement is not a sentence of the passage, does not contain one, and is not
    contained in one. The statement holds a word that tracks `read`. The gap selects an existing whole-item match in the statement. For an older text
@@ -2051,6 +2052,9 @@ for connected speech.
      and the same holds where the shared sentence is a statement in one of them. No new
      text may hold a sentence of a withdrawn text, and one may hold a sentence of a text
      that is `refused`.
+   - Let the higher of two codes pass first. Rewrite the lower code at the same recorded
+     time to claim its sentence. Publishing both grants the claim only once. If the
+     higher code was already accepted when the rewrite arrived, it keeps the claim.
    - Give a statement containing its gap text twice and select occurrence 1. The reviewer
      sees the second occurrence blank, and the built `gap_from` and `gap_to` name those
      same items. Occurrence 2 fails check 6.
