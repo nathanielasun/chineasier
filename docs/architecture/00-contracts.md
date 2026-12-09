@@ -621,8 +621,10 @@ Rules:
 - In the installed app, `profiles/` is everything worth backing up. `content/` and
   `speech/` can be deleted and made again.
 - On the development side, `data/sources/` and `data/clips/` are worth backing up as well:
-  several sources have gone offline, and a clip cannot be made again exactly. Only
-  `data/build/` can simply be rebuilt.
+  several sources have gone offline, and a clip cannot be made again exactly.
+  `data/build/`, `data/work/`, `data/order.tsv` and `data/texts/` are made again by the
+  commands that wrote them, the last at the cost of the answers not yet filed (file 09
+  section 2.3).
 - `content.db` records its content version, schema version and the version of each source
   dataset. It is rebuilt, never migrated.
 - `user.db` has a schema version and moves forward by migrations. It refers to nodes by ID

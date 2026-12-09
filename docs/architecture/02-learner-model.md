@@ -247,8 +247,9 @@ gap longer than `loop_idle` left out, how many questions it asked, whether it ra
 end, and what it left out; file 07 holds a loop to about ten minutes by these figures),
 `learner order` (the words and patterns of the build in the order this file would teach
 them to a learner who starts from nothing, answers everything rightly, sets no destination
-and takes every loop suggested, written to `data/order.tsv` with one ID to a line; file 09
-plans its passages along it).
+and takes every loop suggested, written to `data/order.tsv` with one ID to a line, under a
+first line that holds the content version it was worked out for; file 09 plans its
+passages along it).
 
 ### 3.5 Shapes
 
