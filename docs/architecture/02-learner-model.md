@@ -163,11 +163,12 @@ holds no path of the archive. Errors use file 00 section 9.
 
 ### 3.2 Learner commands (UI and lesson engine)
 
-The shape of what each takes and returns is in 3.5. The Rust lesson engine and scorers
-use the full attempt and loop records. Calls that read those records or write attempts
-and rescores stay in the core. Screens receive the lesson step, feedback or map view
-that files 06 to 08 define for them. This keeps expected syllables, answer keys and
-capture paths out of the web view.
+The shape of what each takes and returns is in 3.5. The web view calls only the commands
+that files 07 and 08 name for it, in their sections 3. Every other command is called
+inside the core. Five are never opened to the web view, because what they carry holds
+expected syllables, answer keys and capture paths: `learner_record_attempt`,
+`learner_record_rescore`, `learner_attempt`, `learner_unscored` and `learner_loop`. A
+screen is sent the step, the feedback or the map view that files 06 to 08 make from them.
 
 | Command | Returns |
 |---|---|

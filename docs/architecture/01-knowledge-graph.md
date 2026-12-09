@@ -501,11 +501,10 @@ section 2.2). No reading, and no result of `pinyin`, is sent to the UI for a wor
 file 04's rule allows it: the learner has turned the pinyin tool on, and the word's
 spelling has been shown or may now be shown under the same availability check as a
 spelling lesson. Any surface that first displays it follows the display acknowledgement in
-file 07. `graph_get_node` omits a character's `reading` and `readings`. A spelling is
-shown for a word under the rule above. A phrase's readings, which `phrase` returns for
-the speech scorer, stay in the core. So do the syllables a clip says, which `assets`
-returns in a clip's `detail`. `graph_get_assets` sends asset IDs and what the UI
-needs to show or play them, and never a file path.
+file 07. `graph_get_node` leaves out a character's `reading` and `readings`. A phrase's
+readings, which `phrase` returns for the speech scorer, stay in the core. So do the
+syllables a clip says, which `assets` returns in a clip's `detail`. `graph_get_assets`
+sends asset IDs and what the UI needs to show or play them, and never a file path.
 
 What `credits` returns does go to the UI, for the credits page in settings (file 07),
 which is the one place written in English. Its lines are grouped by source and not by
