@@ -585,9 +585,10 @@ show the picture of the word's meaning, it shows the term's English.
   English wrongly chosen is handed back to its own term, written and spoken.
 - **A term that needs its context has no guess and no `meet` step.** It is introduced in a
   passage (4.22).
-- **What an attempt records.** File 07 section 2.1 stores the shown English in each
-  prompt entry that displayed a term. Its concept identifies the meaning for file 02,
-  even when a later build gives that concept a different English label.
+- **What an attempt records.** File 07 section 2.1 keeps the string that was shown, as
+  `shown_english`, in each entry of a prompt and each place of a field where a term stood.
+  The entry's concept says which meaning that was, for file 02, also once a later build
+  gives the concept another English.
 
 ### 4.7 When a term is offered
 
