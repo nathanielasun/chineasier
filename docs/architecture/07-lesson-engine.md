@@ -855,12 +855,12 @@ report of its `resolve terms` lists them.
 **Pictures, for a cold check.** The learner has not been taught the word, so the first
 rule is turned round: every other picture is of a concept they have not met. Nothing can
 then be ruled out by knowing its word. The nearest in meaning come first, with the same
-two kinds left out. The rules of **One answer** above are read here with every built word
-in the place of a met one, since the learner may know a word they were never taught: no
-picture is of any word said the same way as the answer, by ear, or written the same way,
-by sight. Where one word has several checks in a run, by ear and by sight, they share one
-set of pictures, dealt to new places each time, so that the picture the two fields have in
-common does not give the answer away.
+two kinds left out. The rules of **One answer** above are read here with every built word,
+character or part in the place of a met one, since the learner may know one they were
+never taught: no picture is of any word said the same way as the answer, by ear, or
+written the same way, by sight. Where one word has several checks in a run, by ear and by
+sight, they share one set of pictures, dealt to new places each time, so that the picture
+the two fields have in common does not give the answer away.
 
 **The guess chance of a field** is one over the number of pictures shown. In the first
 loop three concepts are met, so three pictures are shown, the chance is one in three, and
