@@ -1117,17 +1117,19 @@ given it again.
   is a mark or a term by the fields it has. A text that is `withdrawn` already waits for
   its review to end, as it does with a later mark. Until the command has run, a build
   stops at `link` (3.1).
-- **The second review** is the one above, with two differences where the record names no
-  mark. No `compare` is made. The writer's account of each sentence was written with the
-  earlier English, and would differ in that one word from any reading made now, where one
-  `differ` refuses a text (4.14). And the reviewer whose `read` last passed the text may
-  read it again. That reading was not at fault, and to ask for another reviewer would keep
-  every such text out of the build until a second one was proved. For a term the record
-  names no sentence and no statement, so the `read` sheet has no place to look on its
-  account, and no question is answered again: the sheets of a question show no English.
-  What decides is the `sense` row of the new `read` (4.14), which holds the term as the
-  sentences use it to the English the learner is now shown. Where the record names a mark
-  as well, the review is the whole of the one above.
+- **The second review** is the one above, with two differences. The text has no `meaning`
+  to compare from that record on (4.14), so no `compare` is made in this review or in any
+  later one of the text. The writer's account of each sentence was written with the
+  earlier English, and would differ in that one word from any reading made since, where
+  one `differ` refuses a text. And where the record names no mark, the reviewer whose
+  `read` last passed the text may read it again. That reading was not at fault, and to ask
+  for another reviewer would keep every such text out of the build until a second one was
+  proved. For a term the record names no sentence and no statement, so the `read` sheet
+  has no place to look on its account, and no question is answered again: the sheets of a
+  question show no English. What decides is the `sense` row of the new `read` (4.14),
+  which holds the term as the sentences use it to the English the learner is now shown.
+  Where the record names a mark as well, the rest is as it is for a mark: another reviewer
+  reads, and the questions it names are answered again.
 - **A change of wording only** needs no review. Where a list changes a term's English
   without changing what it says, as when a misspelling is put right, the row names the
   English it had before in `reworded_from` (2.2). A text read with an English that the
@@ -1249,7 +1251,9 @@ the text (3.1). One `differ` refuses the text. A sentence that two readers take
 differently is a sentence a learner may take wrongly. A sentence or statement with no
 `meaning` (2.3) is left out, and a text with none at all is given no `compare` task: there
 is no second rendering to set beside the reviewer's. Such a text was written by a person
-for readers of Chinese, and is held to every other task asked of its kind.
+for readers of Chinese, and is held to every other task asked of its kind. A text one of
+whose terms has been given another English counts as having no `meaning` either, from the
+`use` record that names the term (4.12).
 
 **`answer`: whether a question needs the passage, and all of it.** The sheet gives a
 statement with the place that its `gap` names left blank, and no other place where the
@@ -2288,10 +2292,14 @@ for connected speech.
      sentence, no `compare` and no `answer` sheet is written, and `texts take` takes the
      `read` from the reviewer whose `read` passed the text before. With `read` passed, and
      `source` for the `describe` text, each is `accepted` again, and a further `texts
-     check` adds no record. With the earlier English in the row's `reworded_from`, the
-     same change withdraws neither, the build goes ahead, and `texts report` lists both. A
-     change of what stands in brackets alone, or of one capital letter, withdraws both as
-     any other change does.
+     check` adds no record. A learner's mark on the passage after that brings a `read`
+     from another reviewer and still no `compare`. Where one run finds a mark and a
+     changed English on one text, its one `use` record names both, the `read` goes to
+     another reviewer, the marked statement's runs are asked again, and no `compare` sheet
+     is written. With the earlier English in the row's `reworded_from`, the same change
+     withdraws neither, the build goes ahead, and `texts report` lists both. A change of
+     what stands in brackets alone, or of one capital letter, withdraws both as any other
+     change does.
 9. **The bank in a build.**
    - A sentence of the bank is a phrase with `lesson` 0, and `phrases_for` never returns
      it.
