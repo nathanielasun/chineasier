@@ -678,7 +678,7 @@ the files (`AGENTS.md`, rule 7).
 | A click, or a digit that chooses, is sent before the web view has drawn a change made to its step under the same ID | File 07 sections 3.1 and 3.2 | Nothing more than taking reports in the order sent. The case to try when the screens are built: a slot is divided, and its old place is clicked before the new layout is drawn. If such a choice is seen to land on a changed layout, a step carries a count of its changes, a report names the count it was made on, and one made on an earlier count is ignored. |
 | How a click names a word of a passage, where no trackpad can be read | File 09 section 4.18 | A click on a word opens its card, as a lift on it does. |
 | A sentence read aloud whose first word could not be told, while other words of it could | File 09 section 4.20, file 06 section 2.3 | The whole answer counts for nothing. Let the other words count only if this is seen to waste many answers. The case to try first is a turn of a conversation read without its speaker's name, which the sentence's clip says. |
-| "Don't know" where a sentence is to be read aloud | File 09 section 4.20, file 07 section 4.2 | It is stored unscored, as an answer whose first word could not be told is, and so says nothing of any word: the key does not say which word was not known. |
+| "Don't know" where a sentence is to be read aloud | File 09 section 4.20, file 07 section 2.1 | Nothing more than the files have: it is a wrong first try of the sentence's first asked word, which is the attempt's node, and says nothing of its other words. The key does not say which word was not known, so let it count for nothing, as an answer whose first word could not be told does, if it is seen to mark down words the learner knows. |
 
 ## Status
 
