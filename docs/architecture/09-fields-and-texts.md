@@ -1031,7 +1031,8 @@ seeming wrong, with the key that marks a picture or a clip in a lesson (file 07)
   It is `accepted` again when each of those three that is made is `pass` and every such
   `answer` record is filed, so that no passage goes back into a build while a marked
   question is still unjudged. A question whose new `answer` record is `refuse` is dropped
-  as 4.14 drops any, and a passage left with no question is `refused` as well.
+  as 4.14 drops any, and a passage that then has no passed question (2.3) is `refused` as
+  well.
 - **Closing the marks.** When `texts take` files the record that settles the text either
   way, it also sets to `resolved` every line of `flags.tsv` that the latest `use` record
   names. That record is the decision file 01 asks for before a line is closed, and without
@@ -2123,10 +2124,11 @@ for connected speech.
      the same. A marked passage that introduces a term needs a `source` record that is
      `pass` after the `use` record as well. A second run of `texts check` before the
      review adds no `use` record. Where a statement was marked, the passage stays
-     `withdrawn` until its question's new `answer` record is filed. A mark on a passage
-     that is `refused` already is `resolved` and changes nothing else. A third mark that
-     arrives before the review's answers are filed adds no record, is still open when the
-     passage is put back, and withdraws it again at the next `texts check`.
+     `withdrawn` until its question's new `answer` record is filed. Where that record is
+     `refuse` and the passage has no other passed question, it is `refused`. A mark on a
+     passage that is `refused` already is `resolved` and changes nothing else. A third
+     mark that arrives before the review's answers are filed adds no record, is still open
+     when the passage is put back, and withdraws it again at the next `texts check`.
 9. **The bank in a build.**
    - A sentence of the bank is a phrase with `lesson` 0, and `phrases_for` never returns
      it.
