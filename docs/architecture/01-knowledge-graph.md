@@ -275,9 +275,10 @@ handwriting analysis.
 a technical term, which is shown by its word's English and needs no picture: file 09
 section 4.5).
 
-**`domain`**: `node_id`, `name` (interface text), and `ord` (field order).
-File 09 section 2.4 defines the tables of its fields and passages: `domain_term`,
-`term_line`, `passage`, `passage_item`, `passage_question` and `passage_choice`.
+**`domain`**: `node_id`, `name` (interface text), and `ord` (the field's place in file
+09's `fields.tsv`, from 0). File 09 section 2.4 defines the tables of its fields and
+passages: `domain_term`, `term_line`, `passage`, `passage_item`, `passage_question` and
+`passage_choice`.
 
 **`sound`**: `node_id`, `initial`, `final`, `tone`. The opening consonant (or none), the
 rest of the syllable, and the tone from 1 to 5.

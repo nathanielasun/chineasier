@@ -197,7 +197,7 @@ The `domains` hook of file 01's `build` writes them (3.1).
 
 | Table | Columns | Holds |
 |---|---|---|
-| `domain` | `node_id`, `name`, `ord` | `ord` is the field’s zero-based row in `fields.tsv`. File 01's table: one row for each field that has at least one built word, sub-fields' included. |
+| `domain` | `node_id`, `name`, `ord` | `ord` is the field's place among the fields of `fields.tsv`, counted from 0. File 01's table: one row for each field that has at least one built word, sub-fields' included. |
 | `domain_term` | `domain_id`, `word_id`, `ord`, `level`, `own`, `confirmed`, `rude`, `context`, `short`, `english_key` | One row for each built word of the field, sub-fields' included. `ord` is the word's place in the field's order (4.7), from 0. `own` is 1 where the field's own list holds the word, and 0 where it comes from a sub-field alone. `level` is the level in the field's own list, and for a word that comes from sub-fields alone the level in the list of the first of them in `fields.tsv`. `confirmed`, `rude`, `context` and `short`, the term's short form or null, are the word's own and the same in each of its rows: which list gives them where two differ is on the README's list for the build. `english_key` is the word's own too: a technical term's accepted English in normal form (4.3), and null for any other word. Two terms share an English where their keys are the same (4.6). |
 | `term_line` | `word_id`, `ord`, `phrase_id` | The sentences in Mandarin that say what a term is (4.5), in order. |
 | `passage` | `passage_id`, `step`, `domain_id`, `teaches`, `origin` | One row for each accepted passage. A passage is **in the build** when its sentences and the statements of its passed questions (2.3) are all ready. Each is a phrase, and file 01 works a phrase's readiness out after the hooks have run (its section 4.7). `passages()`, `passage(id)` and `introducing` return no other. `passage_id` is `passage:` and the code. `step` is the step the passage was planned for: one of the usual order where `domain_id` is null, and one of the field's order otherwise. It is null for an introducing passage. `domain_id` is null for a passage of no field. `teaches` is the term a passage introduces, or null. |
@@ -753,8 +753,8 @@ on the meanings sheet. Here the letters typed are English.
   "controlled nuclear fusion" (4.6), and two candidates that read alike could not be told
   apart. So the terms found whose shown English is the same string stand together as one
   candidate, at the place of the first of them and in their order. Two terms whose shown
-  English differs, if only by a mark of 4.5, are two candidates. The limit counts
-  candidates, and each holds every term found for it.
+  English differs, if only by a mark of 4.5, are two candidates. At most `finder_max`
+  candidates are returned, and each holds every term found for it.
 - A space is part of the text typed. Return takes the highlighted candidate, and a digit
   takes one by its place.
 - A candidate is drawn as its English alone, so a list of candidates gives nothing away.
