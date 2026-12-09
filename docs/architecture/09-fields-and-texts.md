@@ -1007,10 +1007,14 @@ records are all `pass`, a text with no `meaning` to compare needing no `compare`
 questions is `pass`. A text about a term, which is an `introduce` or a `describe` text,
 also needs its latest `source` record to be `pass`. A question whose latest `answer`
 record is `refuse` stays in the file with that record, and is not built: a passage may go
-into a build with one question. A text that was withdrawn has a further condition (below).
-A rewrite therefore starts every check again. A verdict on an earlier revision accepts
-nothing of a later one, and a question written again under the same number has to pass
-again.
+into a build with one question. The `rule` record counts only where it was made under the
+version of the checker in use and every item of the text is still in the build (4.13). A
+text whose review ends after either has changed therefore keeps the status it has until
+`texts check` has read it again. A `proposed` one that fails then goes back to its writer
+as any proposed text does: no build has carried it. A text that was withdrawn has a
+further condition (below). A rewrite therefore starts every check again. A verdict on an
+earlier revision accepts nothing of a later one, and a question written again under the
+same number has to pass again.
 
 **An accepted text can stop being accepted.** The registry's `status` is what a build
 reads (2.3), so it must never say `accepted` of a text whose records no longer meet the
