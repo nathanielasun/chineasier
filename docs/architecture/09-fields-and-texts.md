@@ -864,7 +864,9 @@ characters that the standard sets for its own level 1. For tier 1, which ends ne
 
 **Which words a passage is to carry.** `texts plan` gives each brief `brief_targets` words
 to carry: the words of the first `s` with the fewest passages so far, the later in the
-order first where two are level. The newest words are therefore written in first, and an
+order first where two are level. As each brief is made, count its carry words once for
+choosing targets of the remaining briefs in this plan. A new plan starts from the filed
+bank as in 4.12. The newest words are therefore written in first, and an
 older word that has fallen short is topped up by later steps.
 
 **The check on the bank.** `texts report` counts, for every word, the accepted passages it
@@ -2029,7 +2031,9 @@ for connected speech.
      and those of step 350 number 17.
    - A brief's `allowed` is the first words of the order up to its step, each with its
      taught meaning, and its `carry` holds the words with the fewest passages.
-   - With every word at `encounters_min`, it writes no brief.
+   - With 150 equally uncovered words and 15 targets per brief, the first ten briefs
+     together target every word once. Repeating the plan from the same bank gives the
+     same sets. With every word at `encounters_min`, it writes no brief.
    - The brief for a passage of a field holds the field and a step of the field's order.
      The text filed for it keeps both, and so does its row of `passage`.
    - The brief of a passage of a field's step 50, and the `describe` brief of a term of
