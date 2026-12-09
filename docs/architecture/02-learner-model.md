@@ -79,22 +79,26 @@ table takes the next number from one counter, `seq`, so the whole record has a s
 `session_gap`. It is what "known" is counted in (4.4).
 
 - **A new session starts** with a profile's first row; with the first learner row written
-  more than `session_gap` after the last one; and with the first row written after the
-  content version or the app's version has changed.
-- **A learner row** is an attempt, an event of the learner's own choosing, a look on the
-  map among them (`looked`), or a teaching act they went through: `introduced`, `recap`,
-  `recap_ended` and `spelled`. Rows the program writes by itself, a `loop_ended`, a
-  rescore, a parameter set adopted or a calibration carried forward, neither start a
-  session nor keep one going: a rescore written in the middle of a long break must not
-  join the two sides of it.
+  more than `session_gap` after the last one; and with the first learner row written after
+  the content version or the app's version has changed.
+- **A learner row** is an attempt, the `loop` row of a loop begun, an event of the
+  learner's own choosing, a look on the map among them (`looked`), or a teaching act they
+  went through: `introduced`, `recap`, `recap_ended` and `spelled`. Rows the program
+  writes by itself, a `loop_ended`, a rescore, a parameter set adopted or a calibration
+  carried forward, neither start a session nor keep one going: a rescore written in the
+  middle of a long break must not join the two sides of it.
 - **The gap is wall time**, which runs while the machine sleeps. Closing the program and
   opening it again inside that time continues the session.
 - **A loop stays in one session.** While a loop is open its rows go to its session,
-  however late they come. File 07 closes a loop that was left for longer than
-  `session_gap`, or that was begun under another content or app version, before anything
-  else is recorded (its section 4.11). So the first answer after a long break is never an
-  answer in the old loop, and the `loop_ended` row of a loop closed late is the last row
-  of its own session.
+  however late they come. A loop that was left for longer than `session_gap`, or that was
+  begun under another content or app version, is closed before anything else is recorded.
+  File 07 closes it when the learner comes back to a lesson (its section 4.11). A learner
+  row can also reach this file without passing file 07, as a destination set on the map
+  does. Where such a row would start a new session while a loop is open, this file closes
+  the loop before it writes the row, as `learner_end_loop` closes one left unfinished,
+  with the items the loop never introduced as `left_out`. So the first answer after a long
+  break is never an answer in the old loop, and the `loop_ended` row of a loop closed late
+  is the last row of its own session.
 
 `user.db` holds nothing that identifies the profile and nothing that is edited in place. The
 profile's ID and creation date live in `profile.json` (file 00 section 8.1), so duplicating
@@ -2198,8 +2202,12 @@ Exact function names in these crates are confirmed when the project is scaffolde
     - `learner_mark_recap` names the loop and items. `learner_finish_recap` commits
       one conclusion for that mark. Reopening returns the start and conclusion
       as well as teaching events and original attempts in recorded order.
-    - A loop closed more than `session_gap` after its last row has its `loop_ended`
-      event in the loop's own session, and the row after it starts a new one.
+    - A loop closed more than `session_gap` after its last row has its `loop_ended` event
+      in the loop's own session, and the row after it starts a new one. A destination set
+      on the map 40 minutes after a loop was left has the loop's `loop_ended` row written
+      before its own, with the items never introduced as `left_out`, and the opening
+      screen then offers no loop to resume. A rescore written after the app's version
+      changed starts no session, and the loop begun after it does.
     - When the allowance does not let the word 人 go ahead of 你, 人 is brought as a
       character with that word's first meaning, and the word 人 is still a candidate.
     - A grammar word for which `phrases_for` returns no ready phrase is not offered.

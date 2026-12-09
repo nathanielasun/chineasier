@@ -219,7 +219,7 @@ reports what happened. It decides nothing about what comes next.
 
 | Command | Does |
 |---|---|
-| `lesson_offer()` | The opening offer built from `learner_propose`, the available activities, their suggestion, the resumable loop if any, and the last known trackpad proportions. Review availability includes playable extra practice. Before returning, close a loop that was left for longer than `session_gap`, or that was begun under another content or app version (4.11). |
+| `lesson_offer()` | The opening offer built from `learner_propose`, the available activities, their suggestion, the resumable loop if any, and the last known trackpad proportions. Review availability includes playable extra practice. It first closes a loop that was left for longer than `session_gap`, or that was begun under another content or app version (4.11), and asks file 02 for its proposal after that, so that the proposal already counts the loop's items. |
 | `lesson_start(what, rect)` | Starts `loop`, `review`, `checks`, `spelling`, `reading` (file 09 section 4.18), or a free check identified by `{ node, skill }`. Recheck availability before taking the pad. Resume a resumable loop. For an absent loop return the refreshed offer and the model's `waiting` or `all_met` reason. For an available run, take the pad for `rect`, prepare speech where needed and return the first step. |
 | `lesson_step()` | The step in hand, in full (3.2), or null where no run is on the screen. It may be asked at any time and changes nothing. It is how the screen is rebuilt after the web view reloads. |
 | `lesson_shown(step, times)` | Reports when the prompt appeared and each clip started and ended. For a spelling step, a report with `spelling_visible_at` acknowledges that all of the spelling was drawn. For the current step only, this calls the idempotent `learner_mark_spelled`. |
@@ -1589,11 +1589,12 @@ counted from the learner's last key or touch in the run, which the core notes. T
 that begins a pause is such a key. After the program was closed or lost, that moment is
 not known, and the time away is counted from the last thing the loop recorded. The
 practice steps of an introduction are recorded too, so that is never long before the
-learner really stopped. The time away is tested whenever the learner next acts: when a
-pause is lifted, when the machine wakes, when the opening screen is shown, when a run of
-any kind is started, the map's included, and before any other learner row is recorded,
-such as a look, a destination or a restart on the map. So a loop that must be closed is
-closed before anything else is written, as file 02 section 2.1 requires.
+learner really stopped. The time away is tested whenever the learner next acts in a
+lesson: when a pause is lifted, when the machine wakes, when the opening screen is shown,
+and when a run of any kind is started, the map's included. A row that reaches file 02
+without passing this module, as a look, a destination or a restart on the map does, closes
+such a loop there (file 02 section 2.1). So a loop that must be closed is closed before
+anything else is written.
 
 | Away for | What happens |
 |---|---|
