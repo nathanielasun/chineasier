@@ -171,9 +171,9 @@ the touches and keys it is sent.
 
 ### 2.2 What it adds to a loop's end
 
-`learner_end_loop(loop, completed, left_out)`. `left_out` names the items the loop held and
-did not introduce (4.11). File 02 stores it in the `loop_ended` event, and those items go
-back to the queue.
+`learner_end_loop(loop, completed, left_out)`. `left_out` names the items the loop held
+and did not introduce (4.11). File 02 stores it in the `loop_ended` event, and those items
+are candidates again (file 02 section 4.10).
 
 The length of a loop is not passed. File 02 works it out from the times of the loop's own
 rows, leaving out any long gap, in its tool `learner loops`. That is how the real times
@@ -1600,7 +1600,7 @@ anything else is written.
 |---|---|
 | Up to `recap_after` | The loop goes on where it stopped. |
 | Longer, up to `session_gap` | The loop resumes, **with a recap** (below). |
-| Longer than `session_gap` | The loop is **closed as unfinished**, with `learner_end_loop(loop, false, left_out)`. Its items that were never introduced go back to the queue: they were not taught, and they cost nothing. Its items that were introduced and still have a skill unasked are **carried**, once (file 02 section 4.10): file 02 puts them first in the next loop the learner starts that can ask something of them, and counts them toward its five. |
+| Longer than `session_gap` | The loop is **closed as unfinished**, with `learner_end_loop(loop, false, left_out)`. Its items that were never introduced are candidates again: they were not taught, and they cost nothing. Its items that were introduced and still have a skill unasked are **carried**, once (file 02 section 4.10): file 02 puts them first in the next loop the learner starts that can ask something of them, and counts them toward its five. |
 
 `session_gap` is file 02's, and a loop stays in one session (file 02 section 2.1), so an
 item cannot become known inside the loop that taught it. A loop that was left is closed
@@ -1652,8 +1652,8 @@ with its next answer, since an open loop's rows stay in its session (file 02 sec
    the `strip` and `contrast` steps of 4.10. The item's plan starts again from its first
    question.
 4. **If more than `recap_fail_share` of the recap's first tries were wrong, the loop takes
-   on nothing new.** Items not yet introduced are left out, named in `left_out`, and go
-   back to the queue. The loop goes on with what it has. Calculate the share among judged
+   on nothing new.** Items not yet introduced are left out, named in `left_out`, and are
+   candidates again. The loop goes on with what it has. Calculate the share among judged
    first tries, including "don't know" as wrong. Skip unavailable or unscored questions in
    that denominator. With no judged tries, allow the remaining introductions. Where an
    earlier recap of the loop withheld them, that stands (above).
@@ -1665,7 +1665,7 @@ missed the loop becomes a second teaching of the same items and nothing else.
 | Case | What happens |
 |---|---|
 | A loop of three words. The first two are introduced, the first is asked once and the second not at all. The learner is away for 20 minutes. | The recap asks the first word's next question and the second word's first. One right, one wrong: that is not more than half. The second word is presented again and its plan starts over. The third word is introduced. |
-| The same, and both are wrong | Two of two. The third word is left out and goes back to the queue. The first two are presented again and asked in full. The loop ends completed, with the third word in `left_out`. |
+| The same, and both are wrong | Two of two. The third word is left out and is a candidate again. The first two are presented again and asked in full. The loop ends completed, with the third word in `left_out`. |
 | The same, away for two minutes | Under `recap_after`. The loop goes on where it stopped, and the third word is introduced next. |
 | The same, away for two days | The loop is closed as unfinished. The third word was never taught and is a candidate again. The first two are carried: the next loop holds them first and up to three new items. They are recapped as above, and if both are missed the new loop introduces none of its own. |
 | One carried item, and it is missed | One of one. The loop is that item taught again, takes two or three minutes, and the next offer follows. |
