@@ -306,7 +306,9 @@ level for drawing.
 - `voice_check_end()` returns the new calibration row (2.2). `voice_retake`,
   `voice_hold`, `voice_abort`, `voice_resume` and `voice_check_begin` return nothing.
 - `voice_feedback` returns `{ verdict, reasons, syllables }`, each syllable as
-  `{ verdict, tone, heard_tone, faults, curve, model_curve, bridged, model_bridged }`.
+  `{ asked, verdict, tone, heard_tone, faults, curve, model_curve, bridged, model_bridged
+  }`. `asked` is as in 2.3, and a syllable not asked, such as a frame's carrier, has a
+  null `verdict`, `heard_tone` and `faults`, so that file 07 boxes only those asked.
   The two curves are lists of `curve_points` values, and the two `bridged` lists say,
   point for point, whether the value was carried across a stretch with no pitch (4.5).
 - `voice_play` returns `{ url, gain_db }`.
