@@ -1273,7 +1273,7 @@ words its reviewer read it with, whatever words the build has gained since.
   gives: those of the curation files as they stand, with the sources as a build last
   parsed them. Where no build has parsed the sources yet, the command says so and reads no
   text. A sentence split with a word that the next build turns out not to have is caught
-  there, as any lost word is. `texts take` takes the build's words in the same way where
+  there, as any lost word is. `texts take` runs that stage too, for the same words, where
   it has to tell whether an item is still in the build (4.12).
 - **A later version of the checker** runs every check on the items a sentence has. It
   splits only a sentence that has none.
