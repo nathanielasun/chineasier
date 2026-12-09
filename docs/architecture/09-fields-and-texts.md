@@ -296,7 +296,7 @@ These join the functions of file 01 section 3.2.
 | `fields()` | Every field in `domain.ord` order, as `{ domain, name, parent }`, with `parent` null for a field of the top level. |
 | `field_terms(domain)` | The rows of `domain_term` for that field, in the field's order. |
 | `term(word)` | `{ technical, english, same_english, short, parts, context, lines, domains }`. `english` is the shown English of 4.5, and null unless the word is technical. `same_english` lists, by their word IDs, the other technical terms whose `english_key` is this word's (2.4), which 4.6 treats as sharing its meaning, and is empty for most. `parts` is the words it is made of, and `lines` the ready phrases that describe it, in order, each a list that may be empty. `domains` lists the fields whose own lists hold the word. |
-| `find_english(text, limit)` | The technical terms that 4.9 finds for the text typed, as word IDs, at most `limit`. |
+| `find_english(text, limit)` | What 4.9 finds for the text typed: a list of candidates, at most `limit`. Each is the list of the word IDs of the technical terms it stands for, which is one term for most. |
 | `passages()` | Every passage in the build (2.4), as `{ passage, step, domain, teaches, words }`. `words` is the distinct words of its sentences, names left out, with a short form counted as its term. |
 | `passage(id)` | `{ passage, step, domain, teaches, sentences, questions }`. `sentences` is the phrase IDs in order. A question is `{ ord, phrase, gap_from, gap_to, rests_on, wrong, words }`, with `words` the distinct words of its statement. |
 | `introducing(word)` | The passages in the build whose `teaches` is that word, in the order of their IDs. |
@@ -320,7 +320,7 @@ Two commands are this module's own:
 
 | Command | Does |
 |---|---|
-| `field_find(text)` | Returns a list of `{ node, english }`, at most `finder_max` long: what `find_english` finds, each with its shown English. |
+| `field_find(text)` | Returns a list of `{ english, nodes }`, at most `finder_max` long: the candidates that `find_english` finds, each with the shown English that its terms share and their word IDs. |
 | `map_sheet("fields")` (file 08) | Returns `{ content_version, tiles, regions, spans }` as for the meanings sheet. A tile's `kind` is `word`. A region is `{ region, parent, domain, name, x, y }`: the field's node and its English name. |
 
 ### 3.4 What this module calls
@@ -571,7 +571,8 @@ show the picture of the word's meaning, it shows the term's English.
   English. Such a term is not checked cold in writing and is on no writing ladder, and it
   is not asked by `picture_say` while both are met. It is still recognised by ear and by
   sight, and its writing is taught, with the clip that says which of the two is meant. The
-  report of `resolve terms` lists the terms that share an English.
+  report of `resolve terms` lists the terms that share an English, and the search of 4.9
+  shows those with the same shown English as one candidate.
 - **A rude expression is never a wrong choice**, in any question. 4.8 has the whole rule.
 - **A guess first** is offered for a technical term on the four conditions of file 07
   section 4.8, with a term standing where that section has a word with a picture. The ring
@@ -744,16 +745,28 @@ on the meanings sheet. Here the letters typed are English.
   dropped from what is typed only once a space has followed it, so that the letters "to"
   still find a tokamak. Text that is empty in normal form finds nothing. Within each group
   the fields come in `domain.ord` order and their words in `domain_term.ord` order. A word
-  listed in several fields takes its first place in that order and appears once. The
-  limit counts distinct word IDs. Each comes with its shown English.
+  listed in several fields takes its first place in that order and appears once.
+- **Terms shown by the same English are one candidate.** 可控核聚变 and 受控核聚变 are both shown as
+  "controlled nuclear fusion" (4.6), and two candidates that read alike could not be told
+  apart. So the terms found whose shown English is the same string stand together as one
+  candidate, at the place of the first of them and in their order. Two terms whose shown
+  English differs, if only by a mark of 4.5, are two candidates. The limit counts
+  candidates, and each holds every term found for it.
 - A space is part of the text typed. Return takes the highlighted candidate, and a digit
   takes one by its place.
 - A candidate is drawn as its English alone, so a list of candidates gives nothing away.
-  Taking one closes the bar, shows the sheet with that tile at the centre and its
-  characters readable, as file 08's search does (its section 4.14), and selects it. Taking
-  the candidate of an unmet term is a look (file 08 section 4.9), since it shows which
-  characters that English belongs to. Nothing is set by typing: the destination key then
-  works on the tile as on any other.
+  One that stands for several terms shows their number after the English. Taking a
+  candidate of one term closes the bar, shows the sheet with that tile at the centre and
+  its characters readable, as file 08's search does (its section 4.14), and selects it.
+  Taking the candidate of an unmet term is a look (file 08 section 4.9), since it shows
+  which characters that English belongs to. Nothing is set by typing: the destination key
+  then works on the tile as on any other.
+- **Taking a candidate of several terms** puts those terms in the bar in place of the
+  candidates, each drawn as its characters. Return or a digit takes one of them, and that
+  does what taking a candidate of one term does. Any key that changes the text typed
+  brings the candidates back. The owner's decision: a look is recorded of the one term the
+  learner takes there, where it is unmet, and of none that only stood beside it in the
+  bar. Such a term has not been looked at (file 02 section 4.11).
 - A word of a field that is not technical shows no English, and cannot be found this way.
   It is found on the meanings sheet, as file 08 has it.
 - The bar here works with the pinyin tool on or off, and says nothing of the tool.
@@ -2037,6 +2050,11 @@ for connected speech.
      with them among the first. `field_find("the ")` returns none. With two fields in
      reverse slug order and a match in both, search follows file order and returns the
      shared word once before applying its limit.
+   - With 可控核聚变 and 受控核聚变 both built and shown by one English, `field_find("controlled")`
+     returns one candidate that holds both, in the field's order, and it counts once
+     toward `finder_max`. Taking that candidate appends no `looked` event. Taking 受控核聚变
+     from it then appends one for that term and none for 可控核聚变. Two terms with one English
+     of which one alone is unconfirmed are two candidates.
 6. **`texts plan`.**
    - On a made-up order, the briefs of step 150 number 67, those of step 200 number 23,
      and those of step 350 number 17.
