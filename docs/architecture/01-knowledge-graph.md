@@ -551,8 +551,10 @@ fetch → parse → select → link → curate → assets → emit → check
 A curation file is an input, like a source. Each stage reads the output of the stages
 before it and the files named for it above, and nothing else, and can be rerun alone. The
 stage called `curate` is not where curation is first read: `select` and `link` already
-read the files that decide what they build. `flags.tsv` is read by the review pages and
-by no stage.
+read the files that decide what they build. `flags.tsv` is read by the review pages, and
+by one stage for one thing only: `link` stops where it holds an open line of the kind
+`text` for an accepted text of file 09 (its section 3.1). That changes nothing a build
+writes, so the file stays out of the inputs hash below.
 
 **What a version names.** The build computes a **content digest**: a hash over every table
 written out in a fixed order (tables by name, rows by key, one fixed text form per value,
@@ -563,7 +565,8 @@ the same media, and replacing a single clip or picture changes it. The database 
 bytes are not compared.
 
 **Same inputs, same build.** `build.json` also records an **inputs hash** over the lock
-file, the registries, the curation files other than `flags.tsv`, which no stage reads,
+file, the registries, the curation files other than `flags.tsv`, which can stop a build
+and changes nothing it writes,
 `config.toml`, `phonology.toml`, `licences.toml`, `voices.toml`, the clip store's hash of
 its approved clips (file 05 section 2.2), the pipeline's version, and the pipeline's own
 dependency lock, which pins every tool a build runs. Checking a clip again does not change
