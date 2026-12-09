@@ -674,11 +674,12 @@ elsewhere.
 
 ### 4.13 Keys in a typing context
 
-- **Letters are letters.** In a typing context `Z` and `Q` type themselves. Removing is
-  Delete, "don't know" is `/`, and the key card is still `` ` ``. Confirming a typed
+- **Letters are letters.** A typing context is any step or bar in which the learner types
+  letters: a spelling, and the candidate bar. There `Z` and `Q` type themselves. Removing
+  is Delete, "don't know" is `/`, and the key card is still `` ` ``. Confirming a typed
   syllable is Return or Space, as in an input method; Shift is not "done" here. Since
-  Space confirms, "hear it again" is `;` here, and marking a clip as seeming wrong is
-  `\`, since `F` and `J` are letters (file 07).
+  Space confirms, "hear it again" is `;` here, and marking a clip as seeming wrong is `\`,
+  since `F` and `J` are letters (file 07).
 - **The system's own input method must stay out.** If the learner's active input source is
   itself a Chinese or Japanese input method, it would normally intercept the keys. WebKit's
   source shows it does not when the focused element is not editable. The typing field is

@@ -529,7 +529,7 @@ One hand is on the trackpad, so every action has a key under each hand.
 
 | Action | Left side | Right side | Acts |
 |---|---|---|---|
-| Go on, done | Left Shift, tapped alone | Right Shift, tapped alone; Return | Outside a typing context |
+| Go on, done | Left Shift, tapped alone | Right Shift, tapped alone; Return | Everywhere but in a typing context, where Return and Space confirm (file 04 section 4.13) |
 | Hear it again | Space | Space | Where a clip has played, or a sequence can be played again |
 | Remove the last stroke or piece | `Z` | Delete | Writing, building |
 | Clear and start again | Shift + `Z` | Shift + Delete | Writing, building |
@@ -570,8 +570,7 @@ actions that sit on letters move:
 | The key card | `` ` `` |
 
 Tab, Delete and the keys of the candidate bar are file 04's. Escape has one meaning at a
-time: it clears while something is typed, and pauses only when nothing is. A tap of
-Shift alone has no action while typing (file 04 section 4.13).
+time: it clears while something is typed, and pauses only when nothing is.
 
 The band under the stage shows only the keys that act in the step in hand. The key card
 shows them all (4.18).
