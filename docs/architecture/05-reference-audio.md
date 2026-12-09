@@ -1107,9 +1107,11 @@ speakers become further voices for sounds.
      one other rejection in two hundred clips, it does the same for those five. A decision
      taken at a second hearing does not count towards a group again.
    - The speaker's page shows what each check found, and lists `tone_only` clips first. No
-     clip is approved without a `clean` decision. A clip that failed a check and was
-     marked `pass` by a speaker appears on the learner's page, and is approved once heard
-     through, with the speaker's name as `approved_by`.
+     clip is approved without a `clean` decision, the clips of file 09's bank apart: one
+     of those is approved when the screens and both checks pass, and is not played on the
+     learner's page. A clip that failed a check and was marked `pass` by a speaker appears
+     on the learner's page, and is approved once heard through, with the speaker's name as
+     `approved_by`.
 8. **Frames.** Every neutral-tone sound has up to four frames with the tier's four
    carriers. No neutral syllable has a clip said alone. 吗 and 的 are ready with no clip of
    their own, once their sounds are. `audio_prompt` and `audio_model` return every usable
