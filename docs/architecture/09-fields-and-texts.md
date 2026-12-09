@@ -1087,13 +1087,15 @@ given it again.
 - **Withdrawing it.** `texts check` takes each text that is `accepted`, and of it the term
   it is about and each technical term among the words of its sentences and of the
   statements of its passed questions. The text is read with an earlier English of such a
-  term where the English it is read with and the term's accepted English (4.5) differ in
-  normal form (4.3), unless the list gives the first as a rewording (below). The command
-  then sets the text to `withdrawn`, as it does on a mark. The `use` record's `findings`
-  name each such term as `{ term, was, now }`: its word ID, the English the text was read
-  with, and the accepted English, which the text is read with from then on. One run adds
-  one record to a text, with the marks and the terms it found. A text that is `withdrawn`
-  already waits for its review to end, as it does with a later mark.
+  term where the English it is read with is not the term's accepted English (4.5), letter
+  for letter, unless the list gives the first as a rewording (below). Normal form (4.3) is
+  not used for this: it drops what stands in brackets, which is often what tells two
+  meanings apart. The command then sets the text to `withdrawn`, as it does on a mark. The
+  `use` record's `findings` name each such term as `{ term, was, now }`: its word ID, the
+  English the text was read with, and the accepted English, which the text is read with
+  from then on. One run adds one record to a text, with the marks and the terms it found.
+  A text that is `withdrawn` already waits for its review to end, as it does with a later
+  mark.
 - **The second review** is the one above. For a term the record names no sentence and no
   statement, so the `read` sheet has no place to look on its account and no question is
   answered again. Where the record names no mark, the reviewer whose `read` last passed
@@ -1102,7 +1104,7 @@ given it again.
 - **A change of wording only** needs no review. Where a list changes a term's English
   without changing what it says, as when a misspelling is put right, the row names the
   English it had before in `reworded_from` (2.2). A text read with an English that a row
-  of the term in `terms.tsv` names there, in normal form, is not withdrawn, and `texts
+  of the term in `terms.tsv` names there, letter for letter, is not withdrawn, and `texts
   report` lists it. Whoever changes the list decides this, and the report of `resolve
   terms` names each term whose English a run changed, so that it is decided then. Where
   texts were withdrawn before it was decided, what that run of `texts check` wrote is
@@ -2252,7 +2254,8 @@ for connected speech.
      `source` for the `describe` text, each is `accepted` again, and a further `texts
      check` adds no record. With the earlier English in the row's `reworded_from`, the
      same change withdraws neither, the build goes ahead, and `texts report` lists both. A
-     change that leaves the normal form as it was withdraws nothing.
+     change of what stands in brackets alone, or of one capital letter, withdraws both as
+     any other change does.
 9. **The bank in a build.**
    - A sentence of the bank is a phrase with `lesson` 0, and `phrases_for` never returns
      it.
