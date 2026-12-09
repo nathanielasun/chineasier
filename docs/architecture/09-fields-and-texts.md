@@ -1214,8 +1214,9 @@ defines.
    side in a sentence or a statement, the checker looks for the same two side by side in
    text written by people: Tatoeba's sentences and the first `pair_pages` pages of Chinese
    Wikipedia, split by the same lexicon. The pairs found nowhere are listed for the
-   reviewer as places to look. The table of pairs is built once from those sources and
-   kept under `data/texts/`.
+   reviewer as places to look. The table of pairs is built once from those sources, with
+   the lexicon of that day, and kept under `data/texts/`. It is not made again when the
+   lexicon changes: the check only points.
 
 **Why the last check only points.** Used as a refusal, with Tatoeba alone, it would refuse
 sound sentences. Measured in December 2026 on Tatoeba's own sentences, each checked
@@ -2229,7 +2230,7 @@ for connected speech.
      build started after the checker's version is raised, and before `texts check` has
      run, stops at `link` and names that command.
    - A change to the build's words is dealt with as a new version of the checker is. Add a
-     list's terms of which no word stands in an accepted sentence: the build stops at
+     list's terms of which no word stands in a sentence of any text: the build stops at
      `link` and names `texts check`. That command gives every text that is not `refused` a
      new `rule` record with the new `lexicon` and refuses none, `texts sheet` then writes
      no sheet on their account, and the next build goes through. Add a word written as two
@@ -2237,13 +2238,13 @@ for connected speech.
      word its brief does not allow, and the text is `refused`. Give a second reading to a
      written form that an accepted sentence holds: where the two readers point at the word
      the text was accepted with, the check writes the pick and the text stays `accepted`,
-     and where they differ, or point at the word of the new reading, it is `refused`. Drop
-     a short form that an accepted sentence uses, or take out of its list a term that one
-     holds: the text is `refused`, whether the sentence no longer splits, splits into a
-     word its brief does not allow, or splits into words it allows, as 聚变反应堆 does into 聚变
-     and 反应堆 where the brief allows both. A second run of `texts check` after any of these
-     adds no record, and the same words give the same `lexicon` in whatever order they are
-     read.
+     and where they differ, where either says nothing, or where both point at the word of
+     the new reading, it is `refused`. Drop a short form that an accepted sentence uses,
+     or take out of its list a term that one holds: the text is `refused`, whether the
+     sentence no longer splits, splits into a word its brief does not allow, or splits
+     into words it allows, as 聚变反应堆 does into 聚变 and 反应堆 where the brief allows both. A
+     second run of `texts check` after any of these adds no record, and the same words
+     give the same `lexicon` in whatever order they are read.
    - A person's text that fails a check is set to `refused` by that run of `texts check`,
      and so is a model's text that fails one after its last rewrite. The next plan holds a
      brief for what either was to supply.
