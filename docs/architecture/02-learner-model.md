@@ -190,7 +190,7 @@ screen is sent the step, the feedback or the map view that files 06 to 08 make f
 | `learner_set_askable(skills)` | The skills the lesson engine can ask now: those with a generally available exercise, a skill that is switched off left out. The set is held in memory, between runs too, and is not recorded. A capability shared by only some questions of a skill is checked on the individual prompt. |
 | `learner_exercises_seen()` | The exercise types that appear in the attempt record, so that file 07 can tell the first use of each. |
 | `learner_confusables(node, skill, n)` | Items the learner has mixed up with this one, then the graph's lookalikes and close sounds, and then, where more are asked for, other met items of the same kind that are not firm for the skill. For use as contrasts and wrong-answer choices. Every item returned is met. |
-| `learner_set_destination(node)` / `learner_route(node)` | The route to it and its cost (4.14). The second sets nothing: it is how the map shows the way to a node after a failed attempt at it. |
+| `learner_set_destination(node)` / `learner_route(node)` | The route to it and its cost (4.14). The first sets the destination where there is a route, and the second sets nothing: it is how the map shows the way to a node after a failed attempt at it. |
 | `learner_clear_destination(node)` / `learner_destinations()` | Drops one destination; lists those active. |
 | `learner_restart(nodes, skills)` / `learner_cancel_restart(event)` | Starts over on part of the graph; takes a restart back. |
 | `learner_flag(node, asset)` | Records that a picture, a clip or an earlier form seemed wrong, or, with no asset, a character's strokes. It reads the asset's role, source and source reference from the content, through file 01's `asset`, and keeps them in the event (2.1). Changes nothing else. |
@@ -361,7 +361,7 @@ tracks.
 | `learner_mark_spelled(words)` | a list of word IDs | |
 | `learner_mark_looked(nodes)` | a list of node IDs | |
 | `learner_set_askable(skills)` | a list of skills | |
-| `learner_set_destination(node)`, `learner_route(node)` | a node ID | Each returns `{ route, cost }`: the unmet nodes in order and their cost, with `route` null where no ready word needs the node (4.14). |
+| `learner_set_destination(node)`, `learner_route(node)` | a node ID | Each returns `{ route, cost }`: the unmet nodes in order and their cost, with `route` null where there is no route yet (4.14). |
 | `learner_restart(nodes, skills)` | two lists | Returns the ID of its `restart` event, which `learner_cancel_restart` takes. |
 | `learner_record_rescore(attempt_id, result, parts)` | `result`: `{ scorer, scorer_version, score, correct, detail }`. `parts`: as for an attempt | File 02 stamps the rest of file 00's rescore row. |
 | `learner_record_calibration(row)` | a row of file 06 section 2.2 | |
