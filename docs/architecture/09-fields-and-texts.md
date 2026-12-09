@@ -984,13 +984,13 @@ passes the checks by rule as it stands, `texts plan` writes it out as an answer 
 names the page, the licence of the dump and the attribution that licence asks for. With it
 `texts plan` writes the `write` sheet of the brief, which the answer names as every answer
 names its sheet (2.3), and `texts sheet writer` makes no other for that brief. A sentence
-is put forward so once: not where a text of `curation/texts/`, whatever its status,
-already holds it for that term, so that a sentence the review refused does not come back
-with every plan. `texts take` files the answer as that term's describing sentence. A
-passage that a person writes is taken the same way, as an answer to the `write` sheet of
-its brief. Every text passes the same checks, whoever wrote it: a person who adds one need
-not be a Mandarin speaker. For passages the sources on the machine offer nothing (4.10),
-so nearly all are a model's.
+is put forward in this way once only: not where a text of `curation/texts/`, whatever its
+status, already holds it for that term, so that a sentence the review refused does not
+come back with every plan. `texts take` files the answer as that term's describing
+sentence. A passage that a person writes is taken the same way, as an answer to the
+`write` sheet of its brief. Every text passes the same checks, whoever wrote it: a person
+who adds one need not be a Mandarin speaker. For passages the sources on the machine offer
+nothing (4.10), so nearly all are a model's.
 
 **A text marked in use.** In a reading the learner can mark the sentence in hand (4.18) as
 seeming wrong, with the key that marks a picture or a clip in a lesson (file 07).
