@@ -880,10 +880,15 @@ characters that the standard sets for its own level 1. For tier 1, which ends ne
 
 **Which words a passage is to carry.** `texts plan` gives each brief `brief_targets` words
 to carry: the words of the first `s` with the fewest passages so far, the later in the
-order first where two are level. As each brief is made, count its carry words once for
-choosing targets of the remaining briefs in this plan. A new plan starts from the filed
-bank as in 4.12. The newest words are therefore written in first, and an
-older word that has fallen short is topped up by later steps.
+order first where two are level. A brief counts as soon as it is made: each word it is
+given to carry is taken to stand in one passage more when the words of the next brief of
+the same plan are chosen. Otherwise every brief of a step would be given the same words.
+The briefs of a plan are made in one order, which a plan made again from the same bank
+repeats: the steps of the usual order from the first, then the fields in the order of
+`fields.tsv`, each with its steps from the first and then its terms that need their
+context, in the field's order; and within a step one brief after another. A new plan
+counts afresh, from the bank as it then is (4.12). The newest words are therefore written
+in first, and an older word that has fallen short is topped up by later steps.
 
 **The check on the bank.** `texts report` counts, for every word, the accepted passages it
 stands in. When the bank has been written up to a step, every word that entered the order
