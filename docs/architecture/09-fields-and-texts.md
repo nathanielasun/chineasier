@@ -387,10 +387,9 @@ technical word ever shows English.
   is remembered beyond its rows as well. The concept that `resolve terms` issued for it
   (4.5) stays in file 01's registry of concepts, whose rows are never deleted, with the
   word's ID as its `anchor`. A word that left every list and comes back is technical where
-  the registry holds such a row, whatever the row's status. It has the concept it had, or
-  a new one where that code was retired (file 01 section 2.3). While no list holds it, it
-  is no term and no field brings it, so a tier that lists it in the meantime builds it as
-  an everyday word. Any other word is judged as new.
+  the registry holds such a row, and has the concept it had. Any other word is judged as
+  new. Two rare cases of this are on the README's list for the build: the run in which no
+  list holds the word, and a row that was retired.
 - **The other direction needs no rule.** A word that was in a built tier before any list
   named it was never technical.
 
@@ -1937,10 +1936,9 @@ for connected speech.
      then has no tier in the build and no tile on the meanings sheet, no loop holds it
      while no destination is set, and the report names it. Taken off its list for one run
      and put back with tier 1 present, it has `technical` 1 and the concept code it had.
-     Added then to the list of a second field, it has 1 in that field's row too. In the
-     one run between, with a tier's list holding it, it is built as an everyday word. A
-     term whose list changes its English keeps its concept's code, and the row's label is
-     the new English.
+     Added then to the list of a second field, it has 1 in that field's row too. A term
+     whose list changes its English keeps its concept's code, and the row's label is the
+     new English.
    - 约束 with the English "confinement" has `context` 1. With "constraint" it has 0. A 0 or
      1 in the list's own column wins over the rule.
    - 聚变反应堆, with 聚变 and 反应堆 on the list, has those two as its parts. With `-` in the
