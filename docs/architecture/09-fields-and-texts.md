@@ -1091,7 +1091,8 @@ seeming wrong, with the key that marks a picture or a clip in a lesson (file 07)
 English (4.5). An accepted text that uses the term was then judged against a meaning the
 learner is no longer shown: the `sense` row of its review held each word to the meaning on
 its sheet (4.14). The owner's decision: such a text is read afresh before a learner is
-given it again.
+given it again, unless the list says that the wording alone was changed (the last point
+below).
 
 - **The English a text is read with** is, for each technical term, what the text's brief
   gives: the term's entry in `allowed`, or `english` for the term the text is about. Once
@@ -1121,19 +1122,19 @@ given it again.
   terms the run found, and an entry is a mark or a term by the fields it has. A text that
   is `withdrawn` already waits for its review to end, as it does with a later mark. Until
   the command has run, a build stops at `link` (3.1).
-- **The second review** is the one above, with two differences. The text has no `meaning`
-  to compare from that record on (4.14), so no `compare` is made in this review or in any
-  later one of the text. The writer's account of each sentence was written with the
-  earlier English, and would differ in that one word from any reading made since, where
-  one `differ` refuses a text. And where the record names no mark, the reviewer whose
-  `read` last passed the text may read it again. That reading was not at fault, and to ask
-  for another reviewer would keep every such text out of the build until a second one was
-  proved. For a term the record names no sentence and no statement, so the `read` sheet
-  has no place to look on its account, and no question is answered again: the sheets of a
-  question show no English. What decides is the `sense` row of the new `read` (4.14),
-  which holds the term as the sentences use it to the English the learner is now shown.
-  Where the record names a mark as well, the rest is as it is for a mark: another reviewer
-  reads, and the questions it names are answered again.
+- **The second review** is the one above, with two differences. From the `use` record that
+  names a term, the text has no `meaning` to compare (4.14), so no `compare` is made in
+  this review or in any later one of the text. The writer's account of each sentence was
+  written with the earlier English, and would differ in that one word from any reading
+  made since, where one `differ` refuses a text. And where the record names no mark, the
+  reviewer whose `read` last passed the text may read it again. That reading was not at
+  fault, and to ask for another reviewer would keep every such text out of the build until
+  a second one was proved. For a term the record names no sentence and no statement, so
+  the `read` sheet has no place to look on its account, and no question is answered again:
+  the sheets of a question show no English. What decides is the `sense` row of the new
+  `read` (4.14), which holds the term as the sentences use it to the English the learner
+  is now shown. Where the record names a mark as well, the rest is as it is for a mark:
+  another reviewer reads, and the questions it names are answered again.
 - **A change of wording only** needs no review. Where a list changes a term's English
   without changing what it says, as when a misspelling is put right, the row names the
   English it had before in `reworded_from` (2.2). A text read with an English that the
