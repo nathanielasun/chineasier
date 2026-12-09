@@ -179,7 +179,7 @@ The shape of what each takes and returns is in 3.5.
 | `learner_readings()` | What the record holds about readings: the passage questions used, the passages marked, and the words whose cards were opened. File 09 chooses a passage from it (its section 4.17). |
 | `learner_mark_looked(nodes)` | Appends a `looked` event for each of these nodes that is unmet and has none, when file 08's map reports a look. A node that is met, or was looked at before, gets no event. What a look changes is in 4.11. |
 | `learner_calibration(id?)` / `learner_record_calibration(row)` | With no ID, the voice calibration in force, or, while none is, the newest provisional row. With an ID, that row, so that an old attempt can be scored on the scale it was made under. The second appends one. Rows are never changed (file 06). |
-| `learner_attempt(attempt_id)` | One attempt as stored: its record, its parts, and its newest rescore where it has one. |
+| `learner_attempt(attempt_id)` | One attempt as stored: its record, its own parts, and its newest rescore with that rescore's parts, where it has one. |
 | `learner_unscored(capture_kind)` | Attempts of that capture kind with no scorer on the attempt or any rescore, oldest first. Excludes practice and "don't know". File 06 filters the returned speech rows by current proof coverage before backfill. A take marked `speech.gate` has already been settled. |
 | `learner_confidence(node)` | How the node stands: whether and how it is met, whether its stroke order has been introduced and its spelling shown, how each of its skills stands, and which restarts of it the map may still take back (4.16). A value that rests on inference alone carries a mark (4.8). |
 | `learner_confidence_map(view, nodes)` | One value per node for a view: `reading`, `writing`, `oral` or `combined`, with the same mark on a node whose value rests on inference alone. |
@@ -304,12 +304,15 @@ their fields are equal, and with every field null the node is asked on its own.
 **An entry of `exclude`** is `{ node, skill, context }`. With `context` null it excludes
 every context of that node and skill.
 
-**`learner_cold_check(node, skill)`** returns `{ node, skill, contexts }`, or
-`{ reason }` with `not_ready` or `no_host` where nothing can be asked (4.11). `not_ready`
-is for a node that is not ready, whatever its gap in file 01's `gaps`: 留, with its
-`host` gap, gives this one. `no_host` is for a ready node that is never asked on its own
-while nothing ready that contains it, or is said with it, can carry the question. With
-`skill` null it takes the first of `listen`, `read` and `write` that the node tracks.
+**`learner_cold_check(node, skill)`** returns `{ node, skill, contexts }`, or `{ reason }`
+with `not_ready`, `no_host` or `shared_meaning` where nothing can be asked (4.11).
+`not_ready` is for a node that is not ready, whatever its gap in file 01's `gaps`: 留, with
+its `host` gap, gives this one. `no_host` is for a ready node that is never asked on its
+own while nothing ready that contains it, or is said with it, can carry the question.
+`shared_meaning` is for the `write` of an untaught word whose first meaning another built
+word shares, and of the character of such a word that is written with one character, whose
+writing is the character's. With `skill` null it takes the first of `listen`, `read` and
+`write` that the node tracks.
 
 **`learner_record_attempt(attempt, parts)`** takes file 00's attempt record without
 `session_id` and `content_version`, which it stamps. It returns:
@@ -355,7 +358,7 @@ while nothing ready that contains it, or is said with it, can carry the question
 | `learner_destinations()` | A list of node IDs. |
 | `learner_readings()` | `{ used, marked, consulted }`. `used` is a list of `{ passage, question }`, one for each passage question with an attempt of the type `passage_pick`, in the order of those attempts. `marked` is a list of passage IDs: those a `flagged` event of the role `text` names. `consulted` is a list of `{ passage, word }`, one for each `consulted` event. |
 | `learner_spelled()` | A list of word IDs: every word with a `spelled` event. |
-| `learner_attempt(attempt_id)` | `{ attempt, parts, rescore }`: the rows as stored, with `rescore` null where there is none. |
+| `learner_attempt(attempt_id)` | `{ attempt, parts, rescore }`: the rows as stored. `parts` is the attempt's own parts, as it was first scored. `rescore` is null where there is none. Otherwise it is the newest rescore's row with a field `parts` added: the `rescore_part` rows that carry its ID, which may be none. Where `rescore` is not null, its score, its correctness and its parts are the ones in force (4.15), and the attempt's own are history. |
 | `learner_unscored(capture_kind)` | A list of attempts as stored. `capture_kind` is `strokes` or `audio`. |
 | `learner_calibration(id)` | A row of file 06 section 2.2, or null. `id` may be null (3.2). |
 | `learner_preference_get(key)` | The value as text: the key's default where it was never changed. |
@@ -611,14 +614,17 @@ unfamiliar if it appeared in a lesson?
 A node is **met** when either of these holds:
 
 - **Taught.** It has an `introduced` event in force. The lesson engine names every node a
-  loop actually presented, and the term that a reading introduced (file 09). An item is
-  shown whole, so everything it needs is in front of the learner, and the lesson engine
+  loop actually presented, and the term that a reading introduced, with its concept. A
+  reading presents no more than that, so nothing the term needs is named there, and a
+  later loop teaches what is still unmet of it (file 09 section 4.22). An item of a loop
+  is shown whole, so everything it needs is in front of the learner, and the lesson engine
   names all of it. A needed node that was already met by being shown is not taught again
   in what the learner has proved of it. It appears in its place inside the item, is named
   with the rest, and so becomes taught as well. What was not proved is still taught: a
   character shown only through reading or building has been recognised and never written,
-  so it gets its stroke order, traced, when the item's writing is taught. A taught item
-  can therefore never be left resting on something that later goes back to unmet.
+  so it gets its stroke order, traced, when the item's writing is taught. An item taught
+  in a loop can therefore never be left resting on something that later goes back to
+  unmet.
 - **Shown.** The learner has proved it without being taught. A proved skill meets its own
   node and, with it, what the answer necessarily involved:
 
@@ -823,7 +829,7 @@ failure takes the credit back.
 
 - **One pass is not enough.** The limit is set above what one recognition answer can give:
   one pass by ear gives 0.3, two give 0.51. A single pass may be a guess, and never marks
-  anything as probably known. Only a produced answer scored above 0.95, a handwritten part
+  anything as probably known. Only a produced answer scored at least 0.95, a handwritten part
   or a spoken syllable, reaches the limit at once, and that cannot be a guess.
 - **Structure only.** This is the only way anything comes to be marked as probably known:
   through structure, never through position on a list or closeness of meaning.
@@ -1224,10 +1230,12 @@ current one is met, held-back words apart. There are two exceptions.
 - **A destination.** Nodes on its route may come from any tier, and take up to
   `destination_share` of each allowance in force, rounded up to a whole element, so that a
   destination still moves when an allowance is at a floor of one.
-- **A word a pattern is waiting for.** When an unmet pattern of the current tier waits on a
-  word, because it uses the word or because the phrase it is waiting for contains it, that
-  word is a candidate whatever its tier. Without this a pattern could wait on a word from a
-  tier that the pattern itself keeps closed.
+- **A word a pattern is waiting for.** When an unmet pattern of the current tier waits on
+  a word, because it uses the word or because the phrase it is waiting for contains it,
+  that word is a candidate whatever its tier. Without this a pattern could wait on a word
+  from a tier that the pattern itself keeps closed. A technical term of file 09 is not
+  made a candidate this way, though a tier has come to list it: it waits for its field to
+  be open (below; file 09 section 4.2).
 
 **Fields.** A word that only a field of file 09 brings has no tier. It is a candidate only
 while its field is open: an active destination is the field, a field above it, or a
@@ -1236,8 +1244,9 @@ field are never candidates: a rude expression, unless it is itself an active des
 and an unmet term that needs its context, which a reading introduces and no loop does. A
 term made of terms is not a candidate either while one of its parts is such a term and
 unmet (file 09 section 4.4). A term is held back, like a grammar word with no phrase, in
-the two cases of file 09 section 4.5: it needs its context and has no introducing passage
-in the build, or it is made of terms and one of its parts is held back.
+the two cases of file 09 section 4.5: it needs its context and the build lacks its
+introducing passage or a ready describing sentence, or it is made of terms and one of its
+parts is held back.
 
 ### 4.11 Cold checks and finding the edge
 
@@ -1342,7 +1351,13 @@ One check covers one side of a word:
 
 A grammar word is never on a ladder and never marked `check`. No cold check can ask for it
 outside a phrase (file 00 section 4). It is taught, and without the microphone its first
-check comes inside a phrase.
+check comes inside a phrase. A word whose first meaning another built word shares is on no
+writing ladder, and its writing side is never marked `check`: a cold check in writing
+shows the picture alone, which would ask for either word (file 07 section 4.5).
+`learner_cold_check` gives no question for its writing either while it is untaught, nor
+for that of its character where it is written with one, and says `shared_meaning`, so the
+map goes on to another of its skills (file 08 section 4.11). Its checks by ear and by
+sight are as any word's.
 
 **During study.** For each family and scope the model keeps a running estimate of how
 likely an unmet word above the edge is to be known already.
@@ -1726,6 +1741,15 @@ for them. Nothing is deleted.
 | Delete | After explicit confirmation, the folder is removed. |
 | Guest | A profile of kind `guest` is created and removed when the guest session ends. Any left behind by a crash are removed at the next start. |
 
+**A copy becomes a profile only when it is whole.** Duplicate and Import write into a
+folder that is not yet a profile: one named by the new ID with `.partial` after it. The
+database goes in first, then the captures, then `profile.json`, and the folder is renamed
+to the ID only when all of it is there and, for an import, migrated. Only a folder named
+by an ID is listed or opened. Where the copying fails, as when the disk fills, the
+unfinished folder is removed and the learner is told. One left behind by a crash is
+removed at the next start, as a guest's folder is. The original is untouched in every
+case.
+
 **Captures come first.** A capture is written to disk before its attempt is scored or
 stored. If it cannot be written, for any reason, nothing is recorded: no attempt and no
 evidence. The learner is told that recording has stopped, and exercises that need a capture
@@ -1915,6 +1939,7 @@ Exact function names in these crates are confirmed when the project is scaffolde
 | What is left to teach cannot be taught in this build, or with what is switched on | No loop is offered, with the reason `waiting` (4.10). |
 | A cold check is asked again with nothing confirmed in between | Its right answers count as one (4.4). |
 | An import file fails a check | It is refused whole, with the reason. Nothing is unpacked. |
+| A duplicate or an import is cut short, by a full disk or a crash | Its unfinished folder is removed, at once or at the next start (4.17). No profile is listed for it, and the original is as it was. |
 | A skill is right every time it is asked and still not proved | It is waiting for proof (4.4). Review asks it again after `prove_gap`, and it is not counted as unsettled while its memory holds. |
 
 ## 7. Untested assumptions
@@ -1944,25 +1969,29 @@ Exact function names in these crates are confirmed when the project is scaffolde
    export has its capture. An import file that names a path outside its folder, or holds a
    database newer than the program, is refused and nothing is unpacked. A capture with no
    row is left where it is and read by nothing. A guest folder left behind is removed at
-   start. A failed migration leaves the original intact.
+   start. A duplicate stopped after its database is copied and before its captures are is
+   in no list of profiles, and its folder is gone after the next start. A failed migration
+   leaves the original intact.
 2. **Lasting record.** No lasting row is ever updated or deleted; a second write to the same
    attempt is rejected. `seq` has no gaps or repeats. A capture exists on disk before its
    row does, and when the capture cannot be written no row appears.
 3. **Replay.** Replaying the same record twice gives identical derived tables. Deleting
    the derived tables and reopening restores them. State built row by row equals state
    built by a full rebuild. Adding a rescore row triggers a rebuild that uses the new
-   score. An attempt rescored twice is read with the parts of its second rescore only.
-   `learner rescore` run with unchanged scorers appends nothing; after a scorer changes it
-   appends one rescore for each attempt whose result differs, a built answer among them. A
-   rebuild stopped halfway is detected and run again. A restart followed by its
-   cancellation gives the state from before the restart, with whatever was answered in
-   between counted as well. `learner_confidence` lists a restart of a node until an
-   attempt on that node is recorded or the restart is cancelled, and not after. Restarting
-   `write` on a word's character leaves the word met and its `listen` still reviewed; the
-   character has no stroke order on record, and the word is a candidate again. A part's
-   `write` restarted after its character was proved has no stroke order on record either.
-   A concept code retired with a replacement is read as that replacement. A part that a
-   new build adds beneath a taught character is unmet, and its word is a candidate.
+   score. An attempt rescored twice is read with the parts of its second rescore only. For
+   a recording whose rescore drops a syllable, `learner_attempt` returns the attempt's own
+   parts in `parts` and the shorter list in `rescore.parts`. `learner rescore` run with
+   unchanged scorers appends nothing; after a scorer changes it appends one rescore for
+   each attempt whose result differs, a built answer among them. A rebuild stopped halfway
+   is detected and run again. A restart followed by its cancellation gives the state from
+   before the restart, with whatever was answered in between counted as well.
+   `learner_confidence` lists a restart of a node until an attempt on that node is
+   recorded or the restart is cancelled, and not after. Restarting `write` on a word's
+   character leaves the word met and its `listen` still reviewed; the character has no
+   stroke order on record, and the word is a candidate again. A part's `write` restarted
+   after its character was proved has no stroke order on record either. A concept code
+   retired with a replacement is read as that replacement. A part that a new build adds
+   beneath a taught character is unmet, and its word is a candidate.
 4. **Interpretation and memory.** A wrong fast answer gives `again`. A slow correct answer
    gives `hard`. Only first tries reach the engine. A first try in the introducing loop is
    never `easy`. A pause changes the pace ratio and is not counted as a mark. A right

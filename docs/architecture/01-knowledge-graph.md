@@ -140,7 +140,7 @@ holds, it stops and names what lacks one. The table says who adds a row to each 
 | `curation/phrases.tsv` | `phrase`, `decision`, `picks`, `basis`, `verified_by` | Phrases accepted or rejected, and why. `picks` is empty unless the phrase holds a written form that two built words share: then it gives, for each such place, the word that stands there (section 4.9). |
 | `curation/pictures.tsv` | `concept`, `decision`, `source`, `source_ref`, `rank` | `approve`; `reject`; `unpicturable`, allowed only for a concept every one of whose words a pattern uses (section 4.6); or `refer` for a concept English cannot name well enough to judge. Source columns are empty for the last two. |
 | `curation/origins.tsv` | `char`, `script`, `decision`, `source_ref` | Which earlier forms of a picture character are used: `approve` or `reject` for each drawing, by the learner (section 4.6). |
-| `curation/flags.tsv` | `event_id`, `kind` (`picture`, `clip`, `origin_form`, `strokes`, or `text` for a sentence of a passage, which file 09 section 4.12 deals with), `node`, `asset`, `source`, `source_ref`, `flagged_at`, `state` (`open` or `resolved`) | Pictures, clips, earlier forms and stroke data a learner marked in a lesson as seeming wrong. Written by `flags`: one line for each mark, under the mark's own `event_id` (file 02), with what the mark says it was made on. The open lines are the queue of things to be looked at again. A line is never removed: when a decision on its item is saved after it, its state becomes `resolved`. A mark whose `event_id` is already in the file is never added again, so a flag that was dealt with does not come back when the same marks are read in a second time (section 4.6). A flag changes nothing by itself: the item stays approved and in use. A line of the kind `text` is the one exception. Its `node` is the passage and its `asset` the sentence's phrase, and file 09's `texts check` withdraws the passage on it. |
+| `curation/flags.tsv` | `event_id`, `kind` (`picture`, `clip`, `origin_form`, `strokes`, or `text` for a sentence of a passage, which file 09 section 4.12 deals with), `node`, `asset`, `source`, `source_ref`, `flagged_at`, `state` (`open` or `resolved`) | Pictures, clips, earlier forms and stroke data a learner marked in a lesson as seeming wrong. Written by `flags`: one line for each mark, under the mark's own `event_id` (file 02), with what the mark says it was made on. The open lines are the queue of things to be looked at again. A line is never removed: when a decision on its item is saved after it, its state becomes `resolved`. A mark whose `event_id` is already in the file is never added again, so a flag that was dealt with does not come back when the same marks are read in a second time (section 4.6). A flag changes nothing by itself: the item stays approved and in use. A line of the kind `text` is the one exception. Its `node` is the passage and its `asset` the sentence's phrase, and file 09's `texts check` withdraws the passage on it. Such a line is set to `resolved` by file 09's commands: when the review that follows settles the passage, or at once where the passage is refused already (file 09 section 4.12). |
 | `curation/clips.tsv` | `clip_id`, `decision`, `basis`, `verified_by` | The learner's verdict on whether a clip is clean, and a Mandarin speaker's on whether it is right. Defined in file 05. |
 | `voices.toml` | | The voices, human and generated, with their sources and licences. Defined in file 05. |
 | `curation/hierarchy_stop.tsv` | `anchor` | Over-general ancestors to leave out of the hierarchy. |
@@ -202,7 +202,9 @@ All copied from the lock file.
 | `hierarchy` | concept | An ancestor kept to give the concepts structure. Never taught, no picture. |
 | `field` | word, char, comp, sound, domain | A field of file 09, or something only a field's list brings: a term, a name, and the characters, parts and sounds that only they need. A term's concept is of the origin `meaning`, since a built word means it. |
 
-Where a node qualifies in two ways, the earlier row in this table wins.
+Where a node qualifies in two ways, the earlier row in this table wins. A technical term
+that a later tier comes to list is the one exception: it stays of the origin `field`, with
+no tier (file 09 section 4.2).
 
 **`char`** †
 
@@ -299,7 +301,9 @@ last three are the syllabus's own Mandarin headings and statement of the pattern
 **`phrase_item`**: `phrase_id`, `ord`, `node_id`, `is_pattern_word`, `short`. The ordered
 word occurrences, with the pattern's words marked. `short` is 1 where the item is written
 with a technical term's short form, which happens only in a sentence of file 09's bank
-(its section 4.4), and 0 everywhere else.
+(its section 4.4), and 0 everywhere else. Such an item is said with the syllables of the
+short form's characters, as the term reads them, and not with the whole of the term's
+reading. The phrase's `reading` and `spoken_reading` are made from those syllables (4.8).
 
 - `ord` counts from 0. A word that stands twice in a phrase is two items, and an
   occurrence is named by its `ord`.
@@ -468,9 +472,10 @@ is a part's ID or a one-off piece's `piece:` name, and `box` is `{ x, y, w, h }`
 rectangle that holds the piece's strokes, in the 0 to 1 coordinates of the character's
 own strokes.
 
-`phrase(id)` computes each item's `syllable_start` from the number of spoken syllables
-in the preceding items after section 4.8 joins the `r` ending. Its syllables run up to
-the next item's start, or the end of `spoken_reading` for the last word.
+`phrase(id)` computes each item's `syllable_start` from the number of spoken syllables in
+the preceding items after section 4.8 joins the `r` ending. An item with `short` 1 counts
+the syllables of its short form. Its syllables run up to the next item's start, or the end
+of `spoken_reading` for the last word.
 
 Links are loaded into memory when the graph opens; row details are read on demand.
 

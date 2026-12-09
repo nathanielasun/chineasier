@@ -821,10 +821,11 @@ nodes: the writing view names its character, the reading and oral views its word
 Search finds a tile on the meanings sheet by typing. It uses file 04's candidate bar,
 drawn along the bottom edge of the stage (file 07 section 4.13).
 
-- **With the pinyin tool on**, the search key opens the bar. The candidates are
-  `spell_candidates`: the words whose spelling the learner has been shown. Taking one
-  closes the bar, shows the sheet with that tile at the centre and its characters
-  readable, and selects it.
+- **With the pinyin tool on**, the search key opens the bar. The candidates are those of
+  `spell_candidates`, the words whose spelling the learner has been shown, that have a
+  tile on the meanings sheet. A word that only a field brings has none (4.1), so it is
+  left out even once its spelling has been shown. Taking one closes the bar, shows the
+  sheet with that tile at the centre and its characters readable, and selects it.
 - **With the tool off**, a word is found by browsing. The first time the search key is
   pressed, a card shows the tool's symbol and the "go on" key. "Go on" turns the tool
   on, and Escape leaves it off. Either way file 04's preference `pinyin.mentioned` is
@@ -930,7 +931,7 @@ to lift that is open in WebKit's tracker, and no setting does it.
 | A picture is missing for a mark or a card | The mark is left out. The card shows the later mark. |
 | Nothing can be played for an item that was tried | The card shows the later mark (4.11), and the learner is still on the map. |
 | A run started from the map is left with Escape | The learner is back on the map. Nothing was recorded but what file 07 records. |
-| The content changes while the map is open | It cannot: an install waits for the program to end (file 01). |
+| The content changes while the map is open | The open program holds `run.lock`, so `install` refuses (file 01 section 3.1). |
 | A region has no picture for any of its words | It has no mark, and is found only from nearer in. |
 | The window is at its smallest | The stage is smaller and everything else is the same: distance is in pixels of a cell. |
 
@@ -1064,9 +1065,10 @@ because `build` stops without it.
    reading view, where that restart names no skill, the key starts over and takes
    nothing back.
 10. **Search.** With the tool off, the first press shows the card once and never again,
-    and not at all where `pinyin.mentioned` is already set. With the tool on, typing
-    `nih` offers 你好 once its spelling has been shown, and Space puts its tile at the
-    centre, selected. While the bar is open, `D` types a letter and sets no destination.
+    and not at all where `pinyin.mentioned` is already set. With the tool on, typing `nih`
+    offers 你好 once its spelling has been shown, and Space puts its tile at the centre,
+    selected. A word that only a field brings is not offered, though its spelling has been
+    shown. While the bar is open, `D` types a letter and sets no destination.
 11. **Size.** Hands-on test 6 passes on a sheet of 60,000 made-up tiles.
 
 ## 9. Carried forward

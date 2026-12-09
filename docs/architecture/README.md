@@ -43,7 +43,7 @@ planning pass that produces an architecture file in this folder.
 | Introducing | Sound with picture first, then the character alone, then both. The first question comes a few turns later. A picture character is shown through its real earlier forms, with nothing invented. A new character is watched, traced, written with guidance, and then written only from memory. A guess comes first only where a word's parts are known, and never counts. |
 | The look | Paper, ink, one blue for the program's hand, and the confidence scale, whose colours mean nothing else. A brush-style script for Chinese and Gentium for Latin. The stage is the trackpad. |
 | The map | One sheet of words laid out by meaning, each drawn as its characters: on its confidence colour once met, pale until then. A word's place never changes. Pictures mark the regions and appear on a card. A second sheet holds the sounds, and a third the fields. No pointer, unless a setting gives the map one. The only steering from the map is a destination. |
-| Fields | Computing, mathematics, physics with laser physics and with plasma and fusion, and daily speech. A technical term is a word that no built tier of the syllabus lists. Its English stands where a picture would, and it is offered only once the learner has set a destination in its field. Rude expressions are marked, and are on no route but their own. |
+| Fields | Computing, mathematics, physics with laser physics and with plasma and fusion, and daily speech. A technical term is a word that a field brought before any built tier of the syllabus listed it. Its English stands where a picture would, and it is offered only once the learner has set a destination in its field. Rude expressions are marked, and are on no route but their own. |
 | Passages | Once about 150 words are met, short texts made only of met words, but for the one new term that a passage of a field may introduce: read, asked about with one question that needs two sentences, read aloud, and heard through. A passage is given at most twice, each time with a different question. Models outside the program write and review them under written rules. The program checks only that the learner has met a passage's words. |
 
 ## Working defaults
@@ -489,10 +489,10 @@ Designed in full in [09-fields-and-texts.md](09-fields-and-texts.md). In outline
   academic Mandarin alone. A field's list proposes its terms, and sources on the machine
   bear them out: the dictionary, the field's pages of Chinese Wikipedia, and a table of
   converted terms.
-- **A technical term** is a word that no built tier of the syllabus lists. Its English
-  stands wherever an everyday word's picture would: in its introduction, in its questions
-  and on its card. English that no source confirms is shown with a question mark. No other
-  word is given English.
+- **A technical term** is a word that a field brought before any built tier of the
+  syllabus listed it. Its English stands wherever an everyday word's picture would: in its
+  introduction, in its questions and on its card. English that no source confirms is shown
+  with a question mark. No other word is given English.
 - **When a term is offered.** Only once the learner has set a destination in its field.
   The field's terms then come in the field's own order, and a term made of terms comes
   after its parts. Nothing is locked.
@@ -513,8 +513,8 @@ Designed in full in [09-fields-and-texts.md](09-fields-and-texts.md). In outline
   tier 1.
 - **Who writes them.** Models outside the program, under written instructions: one writes
   and another reviews. Checks by rule come first, and a reviewer must first prove itself
-  on sentences damaged on purpose. The program runs no model. It checks one thing: that
-  the learner has met a passage's words.
+  on sentences damaged on purpose. At reading time the program selects a passage from
+  the accepted bank using file 09's rules.
 - **Voices.** Each passage is voiced beforehand in one generated voice, at both paces, and
   its clips are approved on the two automatic checks without being heard through first. In
   a reading the learner can make its sentences and statements slower or faster: each clip
@@ -529,9 +529,9 @@ File 09 must settle:
   the meaning side.
 - From file 07: how a technical term's English is shown in a lesson, and whether a term
   built from known characters opens with a guess (file 07 section 4.8).
-- From file 04: what counts as opening a technical field, since the program mentions the
-  pinyin tool the first time the learner opens search or such a field; and how looking a
-  term up in English sits beside that tool.
+- From file 04: whether opening a technical field calls for the program's one mention of
+  the pinyin tool, which is otherwise made at the search of the meanings sheet; and how
+  looking a term up in English sits beside that tool.
 - From file 08: where the regions of a technical field stand on the map's sheet, given how
   little room a region made in a later build finds at the top level (file 08 section 4.3),
   and how the field's English name reaches a region's mark; and how a technical term is
@@ -590,10 +590,11 @@ Each architecture file names its fallback in case its test fails.
    every tile takes to arrive (file 08).
 7. Texts written by models (file 09): the briefs of the first step, of 150 words, given to
    a candidate writer, with the share of its passages that end accepted; and candidate
-   reviewers put through `texts prove`, on sentences by native speakers and on the same
-   sentences damaged by rule. Decides whether the first passages can be as short as
-   planned, and which models may review. The models are run outside the program, by
-   whoever makes the bank.
+   reviewers put through `texts prove` for both of its tasks: for `read`, on sentences by
+   native speakers and on the same sentences damaged by rule; for `source`, on sentences
+   of the fields' pages as they stand and with two of their terms exchanged. Decides
+   whether the first passages can be as short as planned, and which models may review, and
+   for which task. The models are run outside the program, by whoever makes the bank.
 
 ## Build order
 
@@ -641,7 +642,7 @@ the files (`AGENTS.md`, rule 7).
 | The closing screen of a review run that asked about many nodes, or that ended before any question | File 07 section 4.17 | The loop's layout with the most recent items, and no closing screen for a run that asked nothing. |
 | How unasked skills and skills waiting for proof take turns inside their one place in three | File 02 section 4.12 | Strict alternation, the one that has waited longest first. |
 | A building-block loop whose first word shares no brought part or sound with any other candidate | File 02 section 4.10, step 3 | Fill it with the next best-ranked candidates that fit, up to five items. |
-| The opening screen with no loop, no review and no spelling lesson on offer | File 07 section 4.12 | An empty stage with the map and settings keys live, and nothing for "go on" to start. |
+| The opening screen with no loop, no review, no spelling lesson and no reading on offer | File 07 section 4.12 | An empty stage with the map and settings keys live, and nothing for "go on" to start. |
 | What a step's `show` holds for each of the step kinds | File 07 section 3.2 | The entries of file 07 section 2.1, each with where it stands on the stage. Each kind's list is fixed as its screen is built. |
 | A word the learner has met gets another first meaning in a new build | File 02 section 4.5, file 07 section 4.7 | Present it again as a refresher is, with the new picture, the next time a loop or a review reaches it. |
 | Sound is lost in the middle of a loop | File 05 section 6, file 07 section 6 | The loop pauses itself under the message, as a lesson left alone does. |
@@ -653,8 +654,11 @@ the files (`AGENTS.md`, rule 7).
 | A ladder word whose check can never be played on this installation, as with a damaged clip | File 02 section 4.11 | Its family's search waits on that rung, and words are taught without a check first. Let the search pass the rung only if this is seen to happen. |
 | A learner with a trackpad who wants to use the mouse | File 03 section 4.2 | No way to choose it: the mouse stays the fallback for a machine with no trackpad. |
 | A field of the top level added when the reserve of the fields sheet is too narrow for another wedge | File 09 section 4.9 | Its words stand in the reserve with no region of their own, and the report of `layout place` names the field. |
-| A term that two fields list with different English | File 09 section 4.3 | The English of the field named first in `fields.tsv`, and the report of `resolve terms` lists the term. |
+| A term that two fields list with different English, or with a different short form, parts or mark of `rude` or `context` | File 09 sections 2.4 and 4.3 | Those of the field named first in `fields.tsv`, and the report of `resolve terms` lists the term. |
+| A pattern or an example line of a tier needs a technical term that a field brought before the tier listed it | File 09 section 4.2, file 02 section 4.10 | The line is used only for a learner who has met the term. A pattern that only such lines can teach waits for the term and does not keep its tier closed, as a held-back word does not. The report of `resolve terms` names the term. |
 | Two wanted introducing passages whose terms belong to different open fields | File 09 section 4.17 | The term with the smaller place in its own field's order, then the field named first in `fields.tsv`. |
+| A learner marks every introducing passage of a term before the term is taught | File 09 sections 4.7 and 4.17 | The term is held back for that learner, as file 09 section 4.5 holds one back, until a build brings another passage. It can still be tried from the map. |
+| A click, or a digit that chooses, is sent before the web view has drawn a change made to its step under the same ID | File 07 sections 3.1 and 3.2 | Nothing more than taking reports in the order sent. If such a choice is seen to land on a changed layout, a step carries a count of its changes, a report names the count it was made on, and one made on an earlier count is ignored. |
 | How a click names a word of a passage, where no trackpad can be read | File 09 section 4.18 | A click on a word opens its card, as a lift on it does. |
 | A sentence read aloud whose first word could not be told, while other words of it could | File 09 section 4.20, file 06 section 2.3 | The whole answer counts for nothing. Let the other words count only if this is seen to waste many answers. |
 
@@ -708,9 +712,9 @@ Code starts only after the full set is accepted.
 - **Learner model:** replaying a recorded attempt log reproduces the same confidences and
   frontier.
 - **Writing pad:** saved traces of correct and deliberately wrong characters score as expected.
-- **Audio:** every clip in a build passed both automatic checks, or carries a Mandarin
-  speaker's decision, or is a short clip marked as passed on tone alone; and each was
-  heard through by the learner. Flagged clips return to review.
+- **Audio:** check each clip against file 05's approval rules. Lesson clips require a
+  hearing. Bank clips can pass the screens and both automatic checks without one (file
+  09 section 4.16). Flagged clips return to review.
 - **Pronunciation:** test the unfiltered hold-out and paired reference recordings
   against their positive and negative limits, once for each of the two proofs. Verify that
   unsupported utterances stay in practice, isolated assessment can run on its own,

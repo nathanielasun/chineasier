@@ -192,13 +192,14 @@ are followed and no more (below). A word is not a grammar word merely because a
 pattern names it.
 
 **A prompt must point at one answer.** A question that asks for a character to be written
-or built has to identify that character. A picture does so for a word with a meaning. A
-sound alone does not when another word the learner has met shares it, and never does for a
-grammar word: 的, 得 and 地 sound the same. A grammar word is therefore asked from memory
-only inside a phrase: the phrase is given with the word left out, and the rest of it says
-which word is meant. A squeezed form whose full character is in the tier shares that
-character's meaning, so nothing can prompt it apart, and it is asked only inside a
-character.
+or built has to identify that character. A picture does so for a word with a meaning,
+unless another word has the same first meaning: file 07 section 4.5 has the rule for each
+kind of question. A sound alone does not when another word the learner has met shares it,
+and never does for a grammar word: 的, 得 and 地 sound the same. A grammar word is therefore
+asked from memory only inside a phrase: the phrase is given with the word left out, and
+the rest of it says which word is meant. A squeezed form whose full character is in the
+tier shares that character's meaning, so nothing can prompt it apart, and it is asked only
+inside a character.
 
 **Asked on its own.** A skill can be put as a question only when something can prompt it:
 a meaning or a sound. A character or part with no one-character word and no hint has
@@ -679,8 +680,11 @@ can change freely.
 
 Rules:
 
-- Every profile operation acts on a whole folder: create, switch, duplicate (copy under a new
-  ID with `copied_from` set), archive (kept but hidden), export to one file, import, delete.
+- Every profile operation acts on a whole folder: create, switch, duplicate (copy under a
+  new ID with `copied_from` set), archive (kept but hidden), export to one file, import,
+  delete. A copy or an import is written under the new ID with `.partial` after it, and
+  takes the ID alone as its name only when it is whole, so a folder so named is no profile
+  (file 02 section 4.17).
 - There is no erase-in-place. Starting over altogether means archiving the profile and
   creating a new one. Starting over on part of the graph stays inside the profile and
   erases nothing either: file 02 section 4.16 records it as an event, and the earlier
