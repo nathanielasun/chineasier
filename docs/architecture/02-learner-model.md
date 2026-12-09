@@ -661,7 +661,8 @@ proved through its picture.
   the word's meaning. A `read` proof of a character or part meets the concept whose
   picture stood for its hint.
 - **Which picture.** The one the attempt's prompt records (file 07). In a choice that is
-  the concept at `prompt.field.answer`. In any other answer it is the picture that
+  the `concept` of the entry in `prompt.field.places` whose `place` matches
+  `prompt.field.answer`. In any other answer it is the picture that
   `prompt.pictures` records as the cue of the node asked. Only a direct result for that
   node counts, and every correct first try of the proving run is read this way.
 - **The picture is the one actually used.** The graph as it now is never supplies it, so
