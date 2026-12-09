@@ -179,7 +179,7 @@ that a change shows as a small diff. It holds:
 | `sentence`, once for each | `text`; `meaning`, what the writer says it means, in English, which a model always gives and which is null where a person's text came with none, as a sentence taken from a page does; for a sentence taken from a source, `source_ref`; and `picks`, which `texts check` writes: for each place where the sentence holds a written form that two built words share, the word that stands there (4.13). |
 | `facts` | The separate facts the writer says the passage states, in English. |
 | `question`, at most two | `statement`, the whole true statement in Mandarin; `gap`, `{ text, occurrence }`, the word or phrase to leave out and its zero-based occurrence among whole-item matches in the statement, counted from the left; `wrong`, three other choices; `rests_on`, the numbers of the sentences it rests on; and `meaning` and `picks`, each as a sentence has it. |
-| `record`, one for each thing done to the text | `step`, which is `write`, `rule`, `read`, `compare`, `answer`, `source` or `use`; `by`, the checker and its version for `rule` and `use`, the `by` supplied on the answer for `write`, `read`, `compare` and `source`, or the list of those values in `sheets` order for the runs of an `answer`; `instructions`, for a model; `at`, the time the record was added; `outcome`, which is `pass` or `refuse`; `findings`; `sheets`, the IDs of the sheets whose answers the record was made from, whoever gave them, a person included, and empty for a `rule` and a `use` record, which answer no sheet; for an `answer`, `question`, the number of the question it is about; and, for a `read`, `says`, what the reviewer wrote that each sentence and statement says, in English, from which the `compare` sheet is made (4.14). A `write` record is added each time a writer's answer is filed. `texts take` gives it a time later than that of every `write` record already in `curation/texts/`, one millisecond after the latest where the clock gives none, so that no two are of one moment and their order is the order in which they were filed. Its outcome is `pass` where the answer holds a text, and `refuse`, with the writer's reason as its `findings`, where the writer refused the task (3.1). The text's **revision** is the number of its `write` records that are `pass`: the first writing is revision 1, and each rewrite makes the next. What became of a sentence's clips is file 05's to record, and the text's file holds none of it. |
+| `record`, one for each thing done to the text, in the order done | `step`, which is `write`, `rule`, `read`, `compare`, `answer`, `source` or `use`; `by`, the checker and its version for `rule` and `use`, the `by` supplied on the answer for `write`, `read`, `compare` and `source`, or the list of those values in `sheets` order for the runs of an `answer`; `instructions`, for a model; `at`, the time the record was added, written as file 00 section 11 writes a time; `outcome`, which is `pass` or `refuse`; `findings`; `sheets`, the IDs of the sheets whose answers the record was made from, whoever gave them, a person included, and empty for a `rule` and a `use` record, which answer no sheet; for an `answer`, `question`, the number of the question it is about; and, for a `read`, `says`, what the reviewer wrote that each sentence and statement says, in English, from which the `compare` sheet is made (4.14). A `write` record is added each time a writer's answer is filed. Its `at` is later than that of every `write` record already in `curation/texts/`: where the clock does not give such a time, `texts take` sets it one millisecond after the latest of them. So no two are of one moment, and the order of their times is the order in which they were filed. Its outcome is `pass` where the answer holds a text, and `refuse`, with the writer's reason as its `findings`, where the writer refused the task (3.1). The text's **revision** is the number of its `write` records that are `pass`: the first writing is revision 1, and each rewrite makes the next. What became of a sentence's clips is file 05's to record, and the text's file holds none of it. |
 
 The English in such a file is for the checks. No build carries it, and no learner sees it.
 
@@ -1005,7 +1005,9 @@ registry and assigns codes to its sentences and passed statements in file 01's
 `registry/phrases.tsv` in the same update. During a build, `link` stops where an accepted
 text has no `rule` record under the checker in use (3.1). The registry and the texts are
 in git, so a version of the checker that refused in error is undone by reverting what its
-run wrote.
+run wrote. The checker then in use is another version than the one that erred, so it reads
+again every text filed since, and one of those that holds a sentence of a text the revert
+brought back fails check 5 (4.13).
 
 **The brief** is a JSON file. It holds:
 
@@ -1171,13 +1173,13 @@ against the number in the code it runs with (3.1).
    as a sentence or a statement in another text that is not `refused` and comes before it.
    A text that is `accepted` or `withdrawn` comes before one that is `proposed`, since a
    build may have carried it. Otherwise the one whose last `write` record is the earlier
-   comes first, and no two such records are of one moment (2.3). One bank sentence is one
-   phrase, with one text's code, licence, attribution and voice (2.4, 4.16), so no two
-   texts that may reach a build can hold the same one. The other text need not be accepted
-   yet: of two texts under review that share a sentence, the later written fails,
-   whichever is checked first. A pass at this check holds for as long as the revision
-   does: a text filed later that shares a sentence with it comes after it, and fails here
-   itself. A sentence of a text that is `refused` is free again.
+   comes first, and no two such records are of one moment (2.3). The statuses are those
+   the texts had when the run began, so that the outcome does not turn on the order in
+   which a run takes the texts. One bank sentence is one phrase, with one text's code,
+   licence, attribution and voice (2.4, 4.16), so no two texts that may reach a build can
+   hold the same one. A pass at this check holds for as long as the revision and the
+   checker's version do: a text filed later that shares a sentence with it comes after it,
+   and fails here itself. A sentence of a text that is `refused` is free again.
 6. **The questions.** A `passage` has two, and a text of another kind has none. For each:
    the statement is not a sentence of the passage, does not contain one, and is not
    contained in one. The statement holds a word that tracks `read`. The gap's `text`
