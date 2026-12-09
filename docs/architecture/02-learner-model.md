@@ -1759,12 +1759,12 @@ for them. Nothing is deleted.
   route: no direct try, no indirect credit, and no proof of something that contains them.
   A character proved for `write` before the `write` of one of its parts was restarted no
   longer shows that the part's stroke order is known.
-- **A node stays met unless all of it has been restarted.** An `introduced` event stops
-  counting once every skill tracked for the node has been named by an uncancelled
-  `restart` after that event with no direct answer since, whether in one `restart` or
-  across several (file 08 section 4.13). Starting over on fewer leaves the node met. Its
-  other skills keep their state and are still reviewed, and the restarted skills are
-  unasked (4.12).
+- **A node stays met unless all of it has been restarted.** A skill of a node is restarted
+  while an uncancelled `restart` names it and no answer to that skill on the node has
+  followed (below). An `introduced` event stops counting once every skill tracked for the
+  node is restarted after it, by one `restart` or by several (file 08 section 4.13).
+  Starting over on fewer leaves the node met. Its other skills keep their state and are
+  still reviewed, and the restarted skills are unasked (4.12).
 - **Restarting `write` also clears the stroke order on record** for that character or
   part. The word it spells is then a candidate again (4.10), and a loop teaches its
   writing afresh.
@@ -1775,9 +1775,11 @@ for them. Nothing is deleted.
 - **Which restarts the map offers to take back.** Any restart can be cancelled, whenever
   it was made. The map offers it only until the node is next answered (file 08 section
   4.13). So `learner_confidence` lists, for a node, the restarts that name it, that have
-  not been cancelled, and that no answer on that node has followed in the record: an
-  attempt naming the node other than `practice` or `passage_pick`, or an `attempt_part`
-  naming it with `whole` 1. Each is given with the skills it names that the node tracks.
+  not been cancelled, and that no answer on that node has followed in the record. An
+  answer on a node is an attempt that names it, other than a `practice` or a
+  `passage_pick`, or a part in force that names it with `whole` 1: the latest rescore's
+  part where the attempt has one (4.15). Each is given with the skills it names that the
+  node tracks.
 
 ### 4.17 Profile lifecycle
 
@@ -2041,11 +2043,14 @@ Exact function names in these crates are confirmed when the project is scaffolde
    each attempt whose result differs, a built answer among them. A rebuild stopped halfway
    is detected and run again. A restart followed by its cancellation gives the state from
    before the restart, with whatever was answered in between counted as well.
-   `learner_confidence` lists a restart of a node until an answer on that node — an
-   attempt other than `practice` or `passage_pick`, or a `whole` part — is recorded or the
-   restart is cancelled, and not after: tracing 好 leaves a restart of `char:好` listed,
-   and handwriting 你好 removes it. Restarting a word's oral skills and then its reading
-   skills across two restarts leaves the word unmet. Restarting `write` on a word's
+   `learner_confidence` lists a restart of a node until an answer on that node is recorded
+   or the restart is cancelled, and not after. An attempt other than a `practice` or a
+   `passage_pick` is such an answer, and so is a `whole` part, one that only a rescore
+   brings included: tracing 好 leaves a restart of `char:好` listed, and handwriting 你好
+   removes it. Restarting a one-character word's oral skills and then its reading skills,
+   in two restarts, leaves the word unmet, since those are all it tracks. A word of two
+   characters stays met until its `write` is restarted as well, and a word whose `listen`
+   was answered between the two restarts stays met. Restarting `write` on a word's
    character leaves the word met and its `listen` still reviewed; the character has no
    stroke order on record, and the word is a candidate again. A part's `write` restarted
    after its character was proved has no stroke order on record either. A concept code

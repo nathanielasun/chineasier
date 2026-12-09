@@ -493,8 +493,9 @@ the usual table of Mandarin syllables, so the sheet matches any printed one.
 - **A sound's cell** shows its pitch shape (file 07 section 4.15) on its oral colour, or
   pale where the sound is unmet. A quarter smaller than `lod_char_px` on the screen is
   drawn as a tile of that size is (4.7).
-- **The sheet has one view.** A sound has an oral value and no other, so the view keys
-  do nothing here.
+- **The sheet has one view.** A sound has an oral value and no other, so the sheet is
+  read, tried and started over in `oral`, whatever view another sheet was left in, and the
+  view keys do nothing here.
 - **A rest on a cell plays the sound**, after `look_ms`, met or not. For an unmet sound
   that is a look (4.9).
 - **A row or a column has no heading.** The sheet is read by ear.
@@ -797,17 +798,18 @@ that is one already, `learner_clear_destination`. Several may be active (file 02
 ### 4.13 Starting over
 
 In an item's detail view, the start-over key held for `restart_hold_ms` starts the item
-over in the view's kind of skill, or in every skill in `combined`. It calls
-`learner_restart` with the node and the skills of that kind that the node tracks, and
-does nothing where the node tracks none. A one-character word's tile stands for two
-nodes: the writing view names its character, the reading and oral views its word, and
-`combined` both.
+over in the view's kind of skill, or in every skill it tracks in `combined`. It calls
+`learner_restart` with the node and the skills of that kind that the node tracks, and does
+nothing where the node tracks none. A one-character word's tile stands for two nodes: the
+writing view names its character, the reading and oral views its word, and `combined`
+both.
 
 - **What the learner sees.** While the key is held, the item's square moves from its
   colour toward the one it will have, and goes back if the key is let go early. File 02
-  section 4.16 says what that is. An item started over in every skill is unmet, and
-  pale. One started over in one kind is still met, and its value in that view is zero,
-  the lowest colour of the scale.
+  section 4.16 says what that is. An item started over in every skill it tracks is unmet,
+  and pale. One kind can be all it tracks, as writing is for a character. An item with a
+  skill left is still met, and its value in that view is zero, the lowest colour of the
+  scale.
 - **What is not undone** shows in the same view, because nothing else changes: the other
   marks keep their segments, and the item's parts and the words that use it keep their
   colours.
@@ -1012,7 +1014,7 @@ because `build` stops without it.
      lines, and a word of five does not show its characters yet. A pattern that uses two
      words shows them one above the other between its corner marks, and from `lod_char_px`
      until its characters are large enough it shows the marks alone.
-   - 好 inside 你好 has the colour of the tile 好 in every view.
+   - 好 inside 你好 has the colour of the tile 好 in every view, once the character is met.
    - The sounds sheet has no heading. With the pinyin tool off no cell shows a spelling.
      With it on, a cell shows one only where a word whose spelling has been shown is
      written with that sound: with 你好 shown, `sound:hao3` and `sound:ni3` have one and
