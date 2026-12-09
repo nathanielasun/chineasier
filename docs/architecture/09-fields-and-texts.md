@@ -1114,12 +1114,16 @@ given it again.
   as well, the review is the whole of the one above.
 - **A change of wording only** needs no review. Where a list changes a term's English
   without changing what it says, as when a misspelling is put right, the row names the
-  English it had before in `reworded_from` (2.2). A text read with an English that a row
-  of the term in `terms.tsv` names there, letter for letter, is not withdrawn, and `texts
-  report` lists it. Whoever changes the list decides this, and the report of `resolve
-  terms` names each term whose English a run changed, so that it is decided then. Where
-  texts were withdrawn before it was decided, what that run of `texts check` wrote is
-  reverted in git, as after a checker that refused in error (above).
+  English it had before in `reworded_from` (2.2). A text read with an English that the
+  term's row of `terms.tsv` names there, letter for letter, is not withdrawn, and `texts
+  report` lists it. Where two fields list the term, the row is that of the field whose
+  English the term has, which is the field named first in `fields.tsv` (the README's
+  list): another field's row clears nothing. The English stays named for as long as the
+  report lists a text for it, since the next run withdraws such a text once it is gone.
+  Whoever changes the list decides this, and the report of `resolve terms` names each term
+  whose English a run changed, so that it is decided then. Where texts were withdrawn
+  before it was decided, what that run of `texts check` wrote is reverted in git, as after
+  a checker that refused in error (above).
 - **No build goes ahead of that run.** `link` stops, and names `texts check`, where an
   accepted text is read with an earlier English of one of its terms (3.1).
 
@@ -2045,7 +2049,8 @@ for connected speech.
      README's list has it. Put back, it has `technical` 1 and the concept code it had.
      Added then to the list of a second field, it has 1 in that field's row too. A term
      whose list changes its English keeps its concept's code, the row's label is the new
-     English, and the report names the term with the English it had.
+     English, and the report names the term with the English it had. Its row of
+     `terms.tsv` has the list's `reworded_from`.
    - 约束 with the English "confinement" has `context` 1. With "constraint" it has 0. A 0 or
      1 in the list's own column wins over the rule.
    - 聚变反应堆, with 聚变 and 反应堆 on the list, has those two as its parts. With `-` in the
