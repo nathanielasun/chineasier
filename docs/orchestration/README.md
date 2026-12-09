@@ -40,8 +40,13 @@ during the build".
 
 **A unit** is one build step of one file, and it is the smallest thing that is planned,
 built, reviewed and joined to the rest. A unit is named by its file and step: `02.14` is
-step 14 of file 02. A step that is too large for one builder to hold is cut into parts,
-`07.9a` and `07.9b`, and a part is a unit.
+step 14 of file 02. A step is cut into parts, `07.9a` and `07.9b`, where it is too large
+for one builder to hold, or where its file divides it between two stages, as file 06
+divides its step 11. A part is a unit.
+
+Two pieces of work have no build step behind them: the scaffold of stage 0, and the shared
+names of file 00 written as code. Each has a row and a name all the same, `00.a` and
+`00.b`, and the lead writes its checks into its brief, since no file lists any.
 
 **The work list** is one table with a row for each unit. It holds pointers and no rules,
 since a rule's home is the architecture file that states it.
@@ -49,7 +54,7 @@ since a rule's home is the architecture file that states it.
 | Field | Holds |
 |---|---|
 | `unit` | The unit's name, as above |
-| `stage` | The stage of the README's build order that it belongs to |
+| `stage` | The stage of the README's build order at which it is built. Not every step of a file belongs to the file's own stage: file 08's first step is built with stage 1. |
 | `reads` | The sections a builder must read: those of the owning file, those of file 00, and the rows of "Settled during the build" that apply |
 | `seams` | The commands of other files that it calls, and its own that others call, each by its name in section 3 of its file |
 | `writes` | The folders it may change. Two units that run at once never share one. |
@@ -191,6 +196,11 @@ its builder with the merged tree.
 How many run at once is set by the machine more than by the runner. Each working copy
 compiles the Rust core for itself, and an M1 with 16 GB will not do that six times over.
 The pilot measures it. The starting width is two.
+
+**Files that belong to no unit.** The workspace's manifests and lock files, the migrations
+of the two databases and the code of file 00's names are shared by every unit. Only the
+lead changes them. A builder that needs a change there returns it as a request, and the
+lead makes it at the join.
 
 ## 9. Standing rules for every agent
 
