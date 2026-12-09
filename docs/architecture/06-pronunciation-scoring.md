@@ -825,7 +825,7 @@ What is left of each band is its shape, and each tone is judged on that alone:
 | First | Never. A level tone may be a first or a plain low third, and only height tells them apart. | Its range is 1.0 plus `doubt_margin` or more. | `unsure`, with the reason `provisional` |
 | Second | It rises by at least 1.0 from its lowest point to its end, ends less than 1.0 below its highest point, falls by less than 1.0 from its start to its lowest point, and is in creak for less than `t3_low_share` of the stretch. | One of the four is missed by `doubt_margin` or more. | `unsure`, with the reason `doubt` |
 | Third | Its tracked part does not have the fourth tone's shape for its place, and it either creaks for `t3_low_share` of the stretch or more, or dips: it falls by at least 1.0 from its start to its lowest point and rises by at least 1.0 from there to its end. | Never. Without height, a low dip cannot be told from a rise in the middle of the voice, nor a low fall from a high one. | `unsure`, with the reason `provisional` |
-| Fourth | Its highest point comes in the first half, and from there to its end it falls by at least 2.0, or by at least 1.0 when another syllable follows. | One of the two is missed by `doubt_margin` or more. Where the stretch ends in creak, a fall that is too small does not count for this: the end is not known, and the syllable is `unsure`. | `unsure`, with the reason `doubt` |
+| Fourth | Its highest point comes in the first half, and from there to its end it falls by at least 2.0, or by at least 1.0 where its place is `before` (3.2). | One of the two is missed by `doubt_margin` or more. Where the stretch ends in creak, a fall that is too small does not count for this: the end is not known, and the syllable is `unsure`. | `unsure`, with the reason `doubt` |
 
 - The second tone's third condition stands in for the two on height that it has lost.
   Without it a full third tone, which dips and then rises, has a second tone's shape.
@@ -963,9 +963,10 @@ and for what share of the stretch. These are the `features` of the result.
 | Neutral | It is as long as the full syllable it is measured against | `too_long` |
 
 **5. The third tone.** At the end of an answer it passes when it is low and did not begin
-high: level, falling a little, or dipping. Before another syllable it passes as the low
-tone file 05 calls for, or as a fuller dip, which is how a careful speaker may say it. A
-rise at the end is neither needed nor a fault.
+high: level, falling a little, or dipping. Before another syllable, with a pause between
+the two or with none, it passes as the low tone file 05 calls for, or as a fuller dip,
+which is how a careful speaker may say it. A rise at the end is neither needed nor a
+fault.
 
 **6. The neutral tone** is not put to a band. Its pitch depends on the tone before it, and
 what marks it is that it is short and light. It is judged on its length against the
@@ -1595,6 +1596,10 @@ overview's build order. The rest follow at its step 6.
      asked as one of the others.
    - A low level tone is right for a third tone, at the end and before another syllable.
      So is a low one that creaks. So is a full dip before another syllable.
+   - Before a pause of `quiet_ms` with more of the answer to come, a third tone is judged
+     as it is before another syllable, and a fourth tone as it is at the end: a fall of
+     1.5 from the top is `right` as a fourth tone before another syllable, and
+     `not_falling` before such a pause.
    - A level tone in the middle of the scale, asked as a first tone, is `wrong`, as
      `too_low`, with no tone heard.
    - A rise of 0.8 asked as a second tone is `unsure`; a rise of 0.4 is `wrong`, as
