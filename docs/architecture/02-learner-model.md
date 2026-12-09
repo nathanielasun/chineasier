@@ -96,9 +96,9 @@ table takes the next number from one counter, `seq`, so the whole record has a s
   row can also reach this file without passing file 07, as a destination set on the map
   does. Where such a row would start a new session while a loop is open, this file closes
   the loop before it writes the row, as `learner_end_loop` closes one left unfinished,
-  with the items the loop never introduced as `left_out`. So the first answer after a long
-  break is never an answer in the old loop, and the `loop_ended` row of a loop closed late
-  is the last row of its own session.
+  with the items it was to introduce and had not as `left_out`. So the first answer after
+  a long break is never an answer in the old loop, and the `loop_ended` row of a loop
+  closed late is the last row of its own session.
 
 `user.db` holds nothing that identifies the profile and nothing that is edited in place. The
 profile's ID and creation date live in `profile.json` (file 00 section 8.1), so duplicating
@@ -2211,9 +2211,9 @@ Exact function names in these crates are confirmed when the project is scaffolde
     - A loop closed more than `session_gap` after its last row has its `loop_ended` event
       in the loop's own session, and the row after it starts a new one. A destination set
       on the map 40 minutes after a loop was left has the loop's `loop_ended` row written
-      before its own, with the items never introduced as `left_out`, and the opening
-      screen then offers no loop to resume. A rescore written after the app's version
-      changed starts no session, and the loop begun after it does.
+      before its own, with the items it was to introduce and had not as `left_out`, and
+      the opening screen then offers no loop to resume. A rescore written after the app's
+      version changed starts no session, and the loop begun after it does.
     - When the allowance does not let the word 人 go ahead of 你, 人 is brought as a
       character with that word's first meaning, and the word 人 is still a candidate.
     - A grammar word for which `phrases_for` returns no ready phrase is not offered.
