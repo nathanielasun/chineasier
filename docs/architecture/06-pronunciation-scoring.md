@@ -303,14 +303,13 @@ level for drawing.
   holds the signals of 4.2 under their names. `usable` says whether the take can be
   judged, and `reason` is one of the reasons for `unusable` (2.3) where it cannot. After
   "don't know" both are null.
-- `voice_check_begin()` prepares the service (3.2) before recording for the current
-  profile. The microphone and session checks of `voice_begin` apply here too.
-  `voice_check_end()` returns the new calibration row (2.2) on success. If the service
-  cannot answer, the command fails with `voice.service_unavailable`. For unusable audio
-  or a recording with no measurable pitch it fails with `voice.unusable`, with the
-  recording reason in `detail`. In either case the existing scale and pool stay in force.
-  `voice_retake`,
-  `voice_hold`, `voice_abort`, `voice_resume` and `voice_check_begin` return nothing.
+- `voice_check_begin()` starts the service as `speech_prepare` does (3.2), since settings
+  can be opened before any lesson, and fails as `voice_begin` does. `voice_check_end()`
+  returns the new calibration row (2.2). Where the check wrote none (4.6), it fails with
+  `voice.unusable`, with the reason in `detail` (2.3), or with
+  `voice.service_unavailable`.
+- `voice_retake`, `voice_hold`, `voice_abort`, `voice_resume` and `voice_check_begin`
+  return nothing.
 - `voice_feedback` returns `{ verdict, reasons, syllables }`, each syllable as
   `{ asked, verdict, tone, heard_tone, faults, curve, model_curve, bridged, model_bridged
   }`. `asked` is as in 2.3, and a syllable not asked, such as a frame's carrier, has a
@@ -803,11 +802,13 @@ and a scale stretched over whatever range they produce would call it correct.
   app closes before that, the pool goes on from its last `carried` row and the ordinary
   test of `calib_shift` applies.
 - **The voice check** in settings records `voice_check_ms` of the learner talking, in any
-  language, and writes a `voice_check` row once the measurement succeeds (3.1). That row is in force from then on.
-  Its speech has no tones to sort it by, so it stays in its row and the pool starts
-  empty. Later answers fill the pool, and their middle takes over only when the pool is
-  full enough for a first row and that middle lies `calib_shift` or more from the
-  check's. It is never required.
+  language, and writes a `voice_check` row when the service has measured it. That row is
+  in force from then on. Its speech has no tones to sort it by, so it stays in its row and
+  the pool starts empty. Later answers fill the pool, and their middle takes over only
+  when the pool is full enough for a first row and that middle lies `calib_shift` or more
+  from the check's. It is never required. A check whose recording is `unusable` (2.3), or
+  which the service does not answer (4.11), writes no row and keeps no recording, and the
+  row in force and the pool stay as they were.
 
 **While the scale is provisional** it still has a width, which comes from the settings, and
 a middle, which is taken from the recording itself: the recording's own median sits at
@@ -1438,6 +1439,7 @@ with the bands. Hands-on test 3 then tries them on the learner's own voice.
 | The scale is still provisional | Shape is judged and height is not. First tones and plain low third tones are `unsure`, and no third tone is `wrong`. |
 | An answer lands just under the bar | `unsure`. The model plays again and the lesson moves on. |
 | The learner has a cold | The middle follows within a session or two. The pool is carried from one run to the next, so a slow drift adds up. The voice check sets it at once. |
+| A voice check cannot be measured: its recording is unusable, or the service does not answer | No row is written, and the scale and the pool stay as they were (4.6). Settings goes on showing whether the scale is set (file 07 section 4.21). |
 | The learner changes microphone | The pool starts again for the new device. The row in force stays until the new pool is full enough to replace it (4.6). |
 | The learner's first answers are nearly all third tones | No `running` row is written until three tones each hold `calib_tone_min_ms`, and the middle is then taken with the tones weighed alike. Until then the scale is provisional. |
 | The app closes with speech in the pool that no row holds | A run that ended wrote its pool out (`speech_rest`). What is lost is what the run in hand had heard since its last row, and never more than `calib_carry_ms` of voiced speech. |
