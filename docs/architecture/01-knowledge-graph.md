@@ -531,16 +531,19 @@ fetch → parse → select → link → curate → assets → emit → check
   `components.tsv`, `part_ids.tsv`, `strokes.tsv`, `formation.tsv`, `senses.tsv`,
   `hints.tsv`, `phrases.tsv`, `tone_changes.tsv`, `hierarchy_stop.tsv`, `config.toml` and
   `phonology.toml`, and, for the `made_of` edges and the sentences of the bank, file 09's
-  `terms.tsv` and accepted texts.
+  `terms.tsv`, `fields.tsv`, `registry/passages.tsv`, which says which texts are
+  accepted, and those texts, with `flags.tsv` for the one test of file 09 section 3.1.
 - **curate**: the decisions that are not structure. It reads `pictures.tsv` for the
   concepts a curator marked unpicturable, which, with the particles `link` has already
   marked (4.5), settles which words are grammar words (4.6), and writes every gap of a
   node's own that rests on a missing decision or on structure (4.7).
 - **assets**: collects approved pictures and earlier forms, from `pictures.tsv`,
   `origins.tsv` and `curation/generated/`, then runs the hooks. The `layout` hook reads
-  the three placement registries and `config.toml` (file 08). The `clips` hook reads file
+  the six placement registries, three for the meanings sheet and three for the fields
+  sheet, and `config.toml` (file 08; file 09 section 2.5). The `clips` hook reads file
   05's store, and through it `clips.tsv` and `voices.toml`. The `domains` hook reads file
-  09's curation files and registries, and `config.toml` for the spelling table it works a
+  09's `fields.tsv`, `terms.tsv`, `registry/passages.tsv` and accepted texts, and
+  `config.toml` for the spelling table it works a
   term's `english_key` out with (file 09 section 4.3). The gaps that rest on media,
   `picture` and `clip`, are written here. What depends on other gaps is worked out last of
   all, once those are known: the inherited gaps, and a pattern's `phrases` gap (4.7).
