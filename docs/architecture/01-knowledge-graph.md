@@ -1330,6 +1330,11 @@ is added to each built word that the syllabus's statement of the pattern names.
    boundaries; and
 3. an independent word-segmentation tool splits it the same way.
 
+All three conditions apply to each uninterrupted run of characters between punctuation
+marks. The marks stay in `phrase.text` for display. They separate words and have no
+`phrase_item` or syllable position of their own. Thus the name before the colon in a
+conversation is an item, and the first word after the colon is the next item (file 09).
+
 Dividing a longer word into shorter built words is not a different reading. 你好吗 is 你好
 and 吗, even though 你 and 好 are words too, and it is accepted. What condition 2 refuses is
 a phrase that reads as `AB` then `C` and equally as `A` then `BC`. The words recorded for a
