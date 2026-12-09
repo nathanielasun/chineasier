@@ -1224,7 +1224,9 @@ task of one sentence, and nothing on a sheet says which kind its sentence is.
   `reviewers.tsv`.
 - **How long a proof holds.** For that model, that version of it, and that version of
   `reviewer.md`. A change to any of the three needs a new proof, on a new draw of
-  sentences. `texts take` accepts no verdict from a reviewer without a proof in force.
+  sentences. A verdict needs a proof in force for that reviewer, task and the instructions
+  of the sheet answered. An outstanding sheet made under superseded instructions is
+  replaced. Runs of one question are aggregated only from its current sheets.
 - **The task `source` has a proof of its own**, and a `source` verdict is taken only while
   one is in force. `texts prove REVIEWER source` makes its `prove_n` sheets from the
   fields' pages. The text on each is one sentence of a page that holds two terms of its
@@ -2089,7 +2091,8 @@ for connected speech.
      judged, it still writes the runs of the other. For one both of whose questions are
      refused there, it writes no further sheet.
    - `texts take` refuses answers from a reviewer with no proof in force, with a proof
-     under an older `reviewer.md`, or named as the text's writer.
+     under an older `reviewer.md`, or named as the text's writer. An old sheet is still
+     refused after that same reviewer qualifies under the new instructions.
    - One `unsure`, one word under `sense`, one name under `names`, one `differ`, or fewer
      facts than `facts_min` each refuses the text.
    - Two runs on one sentence with identical displayed choices have distinct IDs.
