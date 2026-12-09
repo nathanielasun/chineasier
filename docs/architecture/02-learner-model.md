@@ -153,13 +153,13 @@ when a profile becomes visible and how confirmation, copying and recovery work.
 | `profile_list()` | The list of visible profiles. |
 | `profile_create(name)` / `profile_rename(id, name)` | The created learner profile or the renamed profile. |
 | `profile_open(id)` | The profile now open, after migration. |
-| `profile_duplicate(id)` / `profile_import(file)` | The profile created by copying or importing, with its assigned ID. |
-| `profile_export(id, file, include_unreferenced)` | Returns nothing once the archive is complete. The boolean includes captures that no attempt names when true. |
-| `profile_archive(id)` / `profile_delete(id)` | Returns nothing on completion. Delete follows explicit confirmation (4.17). |
+| `profile_duplicate(id)` / `profile_import()` | The profile created by copying or importing, with its assigned ID. Null from `profile_import` where the learner chose no file. |
+| `profile_export(id, include_unreferenced)` | True once the archive is complete, and false where the learner chose no place for it. `include_unreferenced` is true or false: whether the archive holds the captures that no attempt names (4.17). |
+| `profile_archive(id)` / `profile_delete(id)` | Returns nothing on completion. Settings asks the learner to confirm before it sends `profile_delete` (4.17). |
 | `profile_guest_start()` / `profile_guest_end()` | Start returns the temporary profile. End closes it and returns nothing. |
 
-For import and export, `file` is a string token for the local archive the learner chose.
-The core resolves it to the source or destination. Errors use file 00 section 9.
+For import and export the core itself opens the system's file dialog, so the web view
+holds no path of the archive. Errors use file 00 section 9.
 
 ### 3.2 Learner commands (UI and lesson engine)
 
