@@ -1252,7 +1252,8 @@ is no second rendering to set beside the reviewer's. Such a text was written by 
 for readers of Chinese, and is held to every other task asked of its kind.
 
 **`answer`: whether a question needs the passage, and all of it.** The sheet gives a
-statement with its gap, the four choices in an order set by the sheet, and some text. The
+statement with the place that its `gap` names left blank, and no other place where the
+same text stands, the four choices in an order set by the sheet, and some text. The
 reviewer chooses, or says the text does not settle it.
 
 | The text given | Runs | Refuses the question when |
@@ -1359,7 +1360,7 @@ settings and checks of 4.16.
 **`writer.md`**
 
 ```
-version: 6
+version: 7
 
 You are writing a short text in Mandarin for a learner who can read only the words listed
 in your brief. Nobody who speaks Mandarin will correct your text before a learner reads
@@ -1406,8 +1407,10 @@ For a `passage`:
 4. Then write two questions. Each is a true statement about the passage, in Mandarin, made
    of `allowed` words. It must not be a sentence of the passage, hold one whole, or be a
    part of one. It must be true only because of what two or more sentences say together.
-   Mark one word or phrase of it as the gap. Where it stands in the statement more than
-   once, say which of them is the gap.
+   Mark one word or phrase of it as the gap, and give the gap's place as a number. That
+   is 0 where the gap's text stands in the statement once. Where it stands there more
+   than once, count from the left, from 0, and count only the places where it is a word
+   or phrase of its own and not part of a longer word.
 5. For each question give three wrong choices. The right choice and the wrong ones must
    all be words or phrases that stand in the passage, and of one kind: four people, four
    places, four times, four things. Each wrong choice must make the statement false.
