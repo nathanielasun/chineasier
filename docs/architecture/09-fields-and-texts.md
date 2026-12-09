@@ -612,6 +612,11 @@ calls it to place the fields sheet, and the `domains` hook calls it to write
    has one;
 4. the smaller ID.
 
+Rules 1, 3 and 4 are one sort key, and rule 2 is kept by taking words one at a time: the
+next word is the first by that key among those whose parts in the field are all taken.
+A field's order is worked out over that field's own words, sub-fields' included, so a
+parent and a sub-field may order the same two words differently.
+
 Everything that orders a field uses it: the route, the search for the edge, the fields
 sheet and the choices of 4.6.
 
@@ -722,8 +727,8 @@ region.
   whose own list holds it. Of two equally deep, it is the one named first.
 - **Where a word stands.** By file 08's rule of placement (its section 4.3), with one
   change: where that rule takes the commonest word first, the fields sheet takes words in
-  the field's order. A field's most basic terms are then nearest the middle. A place once
-  given is never changed.
+  the field's order, each region in the order of its own field (4.7). A field's most basic
+  terms are then nearest the middle. A place once given is never changed.
 - **Room for later fields.** At the first placement the last `field_reserve` ticks of the
   turn are kept as a reserve that holds no word, and the fields of the top level divide
   what comes before it. A field of the top level that is added later takes a slice from
