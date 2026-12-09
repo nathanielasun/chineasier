@@ -820,7 +820,7 @@ A part score is turned into a signed strength, `2 × score − 1`.
 | A word, `listen` | Each of its sounds, `listen` | Correct | 0.3 |
 | A `listen` or `read` question asked through a phrase | Each other word in the phrase, same skill | Correct | 0.2 |
 | A question on a passage, `passage_pick` (file 09 section 4.19) | Each word the prompt lists as credited, `read` | Correct | `passage_credit` |
-| Any whole, with no part scores, other than a passage | Parts that have only inferred standing | Wrong | −0.15 |
+| Any whole, with no part scores, other than a passage or a built character | Parts that have only inferred standing | Wrong | −0.15 |
 | A character or part, `write` | Every character and word that contains it, `write` | Wrong | −0.3, multiplied by `indirect_hop` for each further step up |
 | A sound, `listen` or `speak` | Each word said with it, same skill | Wrong | −0.2 |
 | A question answered by handwriting | `read` of the node that was asked for, where that node tracks `read`: the word the prompt named, or the character's own `read` where it was asked by its hint. A grammar word tracks none, so a word written into a gap earns nothing here. | Correct, or wrong only in stroke order, direction or count with a grade that still reaches the pass mark: the shape was recalled | 0.3 |
