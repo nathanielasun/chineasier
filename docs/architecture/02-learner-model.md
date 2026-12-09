@@ -113,11 +113,11 @@ Event kinds:
 | `recap` | A loop that was left, or that carries items, began by asking them again (file 07). `data` names the loop and the items to be asked. |
 | `recap_ended` | The recap finished. `data` names its mark, the loop, any items skipped and whether the remaining introductions may go ahead (file 07). |
 | `loop_ended` | A loop finished, or was left unfinished. `data` names the loop, says which of the two (`completed`), and lists the items it held and did not introduce (`left_out`). |
-| `destination_set`, `destination_cleared` | The learner chose or dropped a destination. |
-| `restart` | The learner asked to start over on a set of nodes and skills (section 4.16). |
-| `restart_cancelled` | The learner took a named restart back. |
-| `params_adopted` | A fitted parameter set came into force. |
-| `preference_changed` | A setting changed. |
+| `destination_set`, `destination_cleared` | The learner chose or dropped a destination, which `node_id` names. |
+| `restart` | The learner asked to start over on a set of nodes and skills (section 4.16). `data` holds the two lists that `learner_restart` was given, and `node_id` is null. |
+| `restart_cancelled` | The learner took a named restart back. `data` names that restart's event. |
+| `params_adopted` | A fitted parameter set came into force. `data` names its `params_id`. |
+| `preference_changed` | A setting changed. `data` holds its key and its new value. |
 | `flagged` | The learner marked a picture, a clip, an earlier form or a character's strokes as seeming wrong (section 4.13). `data` says what was marked, fully enough to find it again after the content has been rebuilt: the asset's ID, or none for strokes; its role (`picture`, `clip`, `origin_form`, or `strokes`); the `source` and `source_ref` of the asset's row as they then stood; and the content version. A sentence of a passage marked in a reading has the role `text`, and `data` then names the passage and the phrase (file 09 section 4.12). |
 | `spelled` | A word's pinyin spelling was shown for the first time (file 04). |
 | `consulted` | The learner opened the card of a word in a reading (file 09 section 4.21). `data` names the passage, the phrase and the word's place in it. It changes nothing in memory. What it changes is what is owed (4.12) and what that passage may ask of the word. |
