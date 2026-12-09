@@ -436,9 +436,10 @@ File 07 must settle:
 ### 8. Knowledge map
 Designed in full in [08-knowledge-map.md](08-knowledge-map.md). In outline:
 
-- **A sheet of meanings.** Every word of the syllabus and every pattern has a tile from
-  the first day, a word drawn as its characters. A character or part has no place of its
-  own: it appears inside each word that uses it, on going nearer. A character and its
+- **A sheet of meanings.** Every built word and every pattern has a tile from the first
+  day, a word drawn as its characters. A word that only a field brings has its tile on the
+  fields sheet, and a name has none. A character or part has no place of its own: it
+  appears inside each word that uses it, on going nearer. A character and its
   one-character word are one tile. Sounds have a second sheet, laid out as the usual table
   of syllables.
 - **A place never changes.** A region of meaning is a wedge round the middle of the
