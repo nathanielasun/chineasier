@@ -162,7 +162,7 @@ Not used, and why:
 |---|---|
 | `pipeline/texts/writer.md`, `pipeline/texts/reviewer.md` | The instructions to the two roles, in full in 4.15. Each opens with a line `version:` and a whole number, which is raised with every change to the text. |
 | `curation/texts/`, with a file for each text named by its code | One text as it was proposed, and everything that has happened to it since (below). |
-| `curation/texts/reviewers.tsv` | `model`, `version`, `task`, `instructions`, `draw`, `proved_at`, `sound`, `damaged`, `passed_sound`, `refused_damaged`: one row per scored draw (`draw` is its ID, or empty on an older row) (4.14). `model` and `version` name the reviewer as the `by` of its answers does (below), each in a column of its own: a proof is of one version, and a reviewer is kept from a text by its model alone (4.12). `task` is `read` or `source`, the task the proof was made on. `instructions` is the version of `reviewer.md` it was made under, and `proved_at` the time, written as file 00 section 11 writes one. `sound` and `damaged` are how many sentences of each kind it was given, and the last two are the shares it judged rightly. |
+| `curation/texts/reviewers.tsv` | `model`, `version`, `task`, `instructions`, `draw`, `proved_at`, `sound`, `damaged`, `passed_sound`, `refused_damaged`: one row for each draw of proving sheets that was scored, with `draw` as that draw's ID (4.14). Where a reviewer has several rows for one task and one version of the instructions, the one with the latest `proved_at` is its proof. `model` and `version` name the reviewer as the `by` of its answers does (below), each in a column of its own: a proof is of one version, and a reviewer is kept from a text by its model alone (4.12). `task` is `read` or `source`, the task the proof was made on. `instructions` is the version of `reviewer.md` it was made under, and `proved_at` the time, written as file 00 section 11 writes one. `sound` and `damaged` are how many sentences of each kind it was given, and the last two are the shares it judged rightly. |
 | `registry/passages.tsv` | `code`, `status`: the passages' codes, `t` and six digits. A code is given when `texts take` files a text (3.1), and is never reused, as with every registry of file 01. `status` is `proposed`, `accepted`, `refused` or `withdrawn`. A build takes the texts that are `accepted` here and works no status out from their records: each command that adds a record sets the status as it does so (4.12). It makes sure first that `texts check` has run where the row of the stage `link` asks for it (3.1). |
 
 A question has **passed** when its latest `answer` record is `pass` and belongs to the
@@ -184,11 +184,13 @@ that a change shows as a small diff. It holds:
 The English in such a file is for the checks. No build carries it, and no learner sees it.
 
 **A sheet and its answer** are JSON files too. They are working files under `data/texts/`,
-and are not kept in git.
+and are not kept in git. Emptying that folder loses only work in hand, which is then done
+again: the runs of a question that were answered and not yet recorded, and a proving draw
+that was not yet scored (4.14).
 
 | File | Fields |
 |---|---|
-| A sheet, in `data/texts/sheets/` | `sheet`, its ID, which is made from what the sheet asks and the version of the instructions it is made under, for a second review (4.12) from the `use` record it follows as well, and for a run of the task `answer` from its place among the runs (4.14). A second run of `texts sheet` then writes the same sheets under the same IDs and no duplicate, and two runs that show the same thing are still two sheets; `role`, which is `writer` or `reviewer`; `task`, which is `write`, `rewrite`, `read`, `compare`, `answer` or `source`; `instructions`, the version of the role's instructions it was made under; `text` and `revision`, the code of the text the task is about and the revision it was made from, both null on a `write` sheet, whose text does not exist yet; and `input`, what the task gives: a brief, and for a `rewrite` the earlier text with its findings; or what 4.14 says each of the reviewer's tasks is given. |
+| A sheet, in `data/texts/sheets/` | `sheet`, its ID, which is made from what the sheet asks and the version of the instructions it is made under, for a second review (4.12) from the `use` record it follows as well, for a run of the task `answer` from its place among the runs, and for a proving sheet from its draw (4.14). A second run of `texts sheet` then writes the same sheets under the same IDs and no duplicate, and two runs that show the same thing are still two sheets; `role`, which is `writer` or `reviewer`; `task`, which is `write`, `rewrite`, `read`, `compare`, `answer` or `source`; `instructions`, the version of the role's instructions it was made under; `text` and `revision`, the code of the text the task is about and the revision it was made from, both null on a `write` sheet, whose text does not exist yet; and `input`, what the task gives: a brief, and for a `rewrite` the earlier text with its findings; or what 4.14 says each of the reviewer's tasks is given. |
 | An answer, wherever the model's runner leaves it | `sheet`, the ID of the sheet it answers; `by`, which for a model is `{ model, version }`, and for a text that a person wrote `{ source, licence, attribution }`: where the text was taken from or who wrote it, the licence it is under, and the line of attribution to be printed; and `answer`. For `write` and `rewrite` that is `{ sentences, facts, questions }`, with each sentence and question as the text's file has it, or `{ refused }` with the writer's reason. For a reviewer's task it is the list 4.14 gives for the task. |
 
 ### 2.4 Tables in `content.db`
@@ -1359,15 +1361,15 @@ every check by rule.
 **Proving a reviewer.** `texts prove MODEL VERSION read` writes `prove_n` sheets, each a
 `read` task of one sentence, and nothing on a sheet says which kind its sentence is.
 
-- **Which answers belong to a proof.** For either task, the command keeps the draw under
-  `data/texts/prove/`. Its private key is `{ draw, model, version, task, instructions,
-  cases }`. `draw` is a fresh UUID for the set. `cases` pairs each sheet ID with `sound`
-  or `damaged`. The ID includes the draw and the case's position. Only the sheets go to
-  the reviewer. A new draw supersedes the previous one for that model, version and task.
-  With `DIR`, the command requires exactly one answer of the task's shape per sheet of
-  the current draw, with the matching `by` from 2.3 and the instructions still in use.
-  A missing, extra, repeated or mismatched answer leaves `reviewers.tsv` untouched.
-  Filing the complete draw writes its row once, even if the command is retried.
+- **Which answers belong to a proof.** Each run of the command without `DIR` makes a new
+  draw. It gives the draw an ID, which every sheet's ID includes, and keeps the draw's key
+  under `data/texts/prove/`: `{ draw, model, version, task, instructions, cases }`, where
+  `cases` pairs each sheet's ID with `sound` or `damaged`. The key stays there, and only
+  the sheets go to the reviewer. A new draw replaces the last for that reviewer and task.
+  With `DIR`, the command scores the folder only where it holds one answer to each sheet
+  of that draw and no other answer, each with the reviewer's `by` (2.3), and where the
+  instructions are still those the draw was made under. Otherwise it adds no row. Nor does
+  a second scoring of one folder, since the row names its draw.
 - **Half are sound**: sentences from Tatoeba that split in full into built words, have
   eight characters or more, and were written by contributors Tatoeba lists as native
   speakers, as file 01 requires of any sentence from that source.
@@ -2313,13 +2315,15 @@ for connected speech.
      `refused` at once, with no `rewrite` sheet. The next plan does not put that sentence
      forward again, and its brief for the term has a writer's sheet.
    - `texts prove`, given made-up answers, writes the two shares it should, and a reviewer
-     under either bar is not proved. Swap a model version, change the instructions between
-     drawing and scoring, omit a sheet, repeat one or substitute one from an earlier
-     draw. Each leaves the proof table as it was. Filing one valid draw twice adds one
-     row. A `source` answer from a reviewer proved on `read`
-     alone is refused. A `source` answer whose list has nothing `stated` refuses its text,
-     as one `absent` does. On a proving sheet an empty list is no pass where the sentence
-     is as its page has it, and is a refusal where its two terms have changed places.
+     under either bar is not proved. A folder of answers adds no row where another version
+     of the model gave them, where the instructions changed between the drawing and the
+     scoring, or where an answer is missing, is there twice or is to a sheet of an earlier
+     draw. One whole draw scored twice adds one row, and a second draw that falls under a
+     bar leaves the reviewer not proved. A `source` answer from a reviewer proved on
+     `read` alone is refused. A `source` answer whose list has nothing `stated` refuses
+     its text, as one `absent` does. On a proving sheet an empty list is no pass where the
+     sentence is as its page has it, and is a refusal where its two terms have changed
+     places.
    - A text refused three times is `refused`, and the next plan holds a brief for what it
      was to carry.
    - A writer's `{ refused }` to a `write` sheet files a text with the brief in its head
