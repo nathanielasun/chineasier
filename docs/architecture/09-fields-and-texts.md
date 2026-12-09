@@ -2005,9 +2005,6 @@ for connected speech.
 1. **`resolve terms`.**
    - A made-up row that fails each test of 4.3 is refused with that test's name, and one
      that fails two is refused with the first.
-   - A run that gives a technical term another English keeps the word's ID and its
-     concept's code, writes the new English into the concept's label, and names the term
-     in its report with the English it had.
    - A term found only in the field's text, `attest_min` times, is accepted, and its
      `basis` says so. Found once, it is refused with `use`.
    - English is confirmed by a dictionary gloss, by a conversion-group row and by a linked
@@ -2022,8 +2019,8 @@ for connected speech.
      list while tier 1 is present, it stops `resolve terms`, which names it, as the
      README's list has it. Put back, it has `technical` 1 and the concept code it had.
      Added then to the list of a second field, it has 1 in that field's row too. A term
-     whose list changes its English keeps its concept's code, and the row's label is the
-     new English.
+     whose list changes its English keeps its concept's code, the row's label is the new
+     English, and the report names the term with the English it had.
    - 约束 with the English "confinement" has `context` 1. With "constraint" it has 0. A 0 or
      1 in the list's own column wins over the rule.
    - 聚变反应堆, with 聚变 and 反应堆 on the list, has those two as its parts. With `-` in the
