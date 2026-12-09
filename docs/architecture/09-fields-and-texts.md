@@ -1993,6 +1993,7 @@ In the pipeline:
 | The dots and the line are drawn by the web view as in a browser | The scaffold | The page draws them |
 | Tatoeba holds enough sentences by native speakers, readable with tier 1, for proofs to be drawn afresh | Count them. With the first two levels of the 2021 standard's list (4.10), 3,763 sentences of eight characters or more could be read in full, native or not. | A lower floor on length |
 | Learners want a second showing of a passage at all | The owner's use | Set `reading_again` beyond reach |
+| A change to the build's words leaves the sentences of an accepted text splitting as they did when it was checked. `texts check` does not read such a text again, since its `rule` record is of the checker in use (3.1), while `link` splits it with the words and short forms the build now has | On the first bank (section 8, step 9), make each of three changes under accepted texts that hold the forms concerned, and build: add a tier or a list's terms, give a written form that a sentence holds a second reading, and drop a short form that a sentence uses. Count the sentences that no longer split, those that split into other words than before, and those that stop `link` for want of a pick (file 01 section 4.9) | With any such sentence, a `rule` record carries a mark of the words and short forms it was made with. `texts check` reads a text again, with those of the build under way, where they have changed, and `link` stops where an accepted text's record bears another mark, as it does for the checker's version |
 
 ## 8. Build steps and acceptance checks
 
@@ -2251,6 +2252,8 @@ for connected speech.
    - A clip of the bank is approved with the screens and both checks passed and no
      decision of the learner's. A lesson's clip in the same state is not.
    - Every clip of one passage is in one voice.
+   - The three changes to the build's words that section 7 names are tried here, on the
+     first bank.
    - A describing sentence taken from a field's page, and a passage that a person wrote,
      are each filed from an answer whose `by` gives a source, a licence and an
      attribution. Their phrases carry that licence and attribution in the build.
