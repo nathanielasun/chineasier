@@ -370,7 +370,7 @@ beyond, which is one more reason to ask a scout one small question at a time.
 3. Stage 0, the scaffold, and the unit that writes the shared names of file 00 as code, so
    that every later unit meets the others at fixed seams. It comes before the feasibility
    tests because those that read the trackpad or draw the map need a window of the
-   scaffold's kind.
+   scaffold's kind (question 65).
 4. The feasibility tests, as units of the class `by hand`. Each has a harness of its own,
    kept apart from the program's code as every harness is: what it shows to work is built
    again as a unit, under the gate. A test that needs part of a stage is run when that
@@ -402,3 +402,4 @@ column, and the section that holds it is named there.
 | 62 | What of the owner's recordings an agent may read | No recording of the voice goes to a hosted model. A trace of handwriting may be read (section 9). |
 | 63 | What may be added before the architecture is on `main` | The gate with its checks of the documents, the role files and the work list. Nothing of the program (section 13). |
 | 64 | Which branch a correction to the text goes on during the build | The stage's own branch, as a commit of its own, so that one pull request shows the code and the sentence it corrected. Rule 2 of `AGENTS.md` is amended to allow it (section 7). |
+| 65 | Whether the scaffold is built before the feasibility tests | Yes. The tests that read the trackpad or draw the map need its window, and no unit of the program is built before the tests that it rests on (section 13). |
