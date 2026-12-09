@@ -307,7 +307,7 @@ along the bottom, each from the left. On a page the four places of the choices a
 | Field | Shape | Meaning |
 |---|---|---|
 | `loop` | file 02's loop, as `learner_propose` previews it, or null | The loop on offer. |
-| `loop_shows` | list of `{ item, picture, phrase, taught }` | What the left half draws for each item. `picture` is a word's picture as `{ concept, asset }`, and null for a grammar word, which is drawn as the later mark. `phrase` is null for a word, and for a pattern the pictures of its first phrase's words in order, each as `{ concept, asset }` or null for a grammar word. `taught` says, for a loop that can be resumed, whether the item was taught already. |
+| `loop_shows` | list of `{ item, picture, phrase, taught }` | What the left half draws for each item. `picture` is a word's picture as `{ concept, asset }`, and null for a grammar word or a technical term, each of which is drawn as the later mark (4.12). `phrase` is null for a word, and for a pattern the pictures of its first phrase's words in order, each as `{ concept, asset }`, or null for a grammar word or a technical term. `taught` says, for a loop that can be resumed, whether the item was taught already. |
 | `loop_reason` | `all_met`, `waiting` or null | Why there is no loop (file 02). |
 | `resume` | boolean | Whether the loop on offer is one that was left and can be resumed. |
 | `review` | `owed`, `extra` or null | What a review started now would be (4.13). Null where nothing in it can be played, and while `checks` is true: a new profile's stream holds only the checks of the search, and they are offered as themselves (4.12). |
@@ -1705,9 +1705,11 @@ since every introduction begins with a clip.
 ```
 
 - **The left half of the stage is the loop on offer**: one picture for each word it would
-  teach, a pattern as the strip of its first phrase, a grammar word as the later mark.
-  Pictures give away no Mandarin. A loop that was left and can still be resumed is shown
-  here in its place, with the items already taught in their colours.
+  teach, a pattern as the strip of its first phrase, a grammar word as the later mark. A
+  technical term is drawn as the later mark as well, on its own and inside a strip: its
+  English is words, and this screen has none. The owner's decision. Pictures give away no
+  Mandarin. A loop that was left and can still be resumed is shown here in its place, with
+  the items already taught in their colours.
 - **The right half shows available review.** The offers are fetched `offer_squares` at a
   time with `learner_review_next`. Draw one confidence square for each owed one that can
   be played, then fade the row where `learner_propose` counts more owed. When only extra
@@ -2914,7 +2916,8 @@ could not be asked is owed as unasked once it can be.
    - Each example of the table in 4.12 plays before the first attempt of any of its
      types and not again. The choosing example does not play a second time before the
      first `see_pick`. An example contains no Mandarin and makes no sound.
-   - The opening screen has no words. The suggested offer is at full strength. A loop that
+   - The opening screen has no words: a technical term in the loop on offer is drawn as
+     the later mark, in a strip too. The suggested offer is at full strength. A loop that
      can be resumed stands in place of a new one. With nothing left to teach the left half
      is empty. With unsettled pressure high, the unsettled nodes stand on the right,
      fainter.

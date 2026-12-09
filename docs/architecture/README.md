@@ -493,9 +493,11 @@ Designed in full in [09-fields-and-texts.md](09-fields-and-texts.md). In outline
   bear them out: the dictionary, the field's pages of Chinese Wikipedia, and a table of
   converted terms.
 - **A technical term** is a word that a field brought before any built tier of the
-  syllabus listed it. Its English stands wherever an everyday word's picture would: in its
-  introduction, in its questions and on its card. English that no source confirms is shown
-  with a question mark. No other word is given English.
+  syllabus listed it. Its English stands where an everyday word's picture would: in its
+  introduction, in its questions, on its card and on the closing screen. The opening
+  screen has no words, and draws the term as a mark that says its meaning comes later.
+  English that no source confirms is shown with a question mark. No other word is given
+  English.
 - **When a term is offered.** Only once the learner has set a destination in its field.
   The field's terms then come in the field's own order, and a term made of terms comes
   after its parts. Nothing is locked.
