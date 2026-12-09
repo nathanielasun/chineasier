@@ -449,12 +449,12 @@ has stood earlier in the text. The list gives it in `short`.
 - Any other short form is no node. It is written with characters of the full form, in the
   order they have there, and each is read as it is read in the term. `resolve terms` drops
   a `short` that is not made so, and its report says so. In a passage of the term's field,
-  after the full form has occurred, file 01's splitting takes the short form as an item of
-  the term's own word, with `phrase_item.short` set to 1. Such an item is said with the
-  syllables of its own characters and no others. File 01 makes the sentence's reading from
-  them, with the tone changes at its edges worked out as for any phrase, and starts the
-  next item where they end. It is never asked for: a learner who reads 包层 aloud has not
-  said 增殖包层.
+  after the full form has occurred, and in the statements of that passage's questions,
+  file 01's splitting takes the short form as an item of the term's own word, with
+  `phrase_item.short` set to 1. Such an item is said with the syllables of its own
+  characters and no others. File 01 makes the sentence's reading from them, with the tone
+  changes at its edges worked out as for any phrase, and starts the next item where they
+  end. It is never asked for: a learner who reads 包层 aloud has not said 增殖包层.
 - **Two terms may have one short form.** 增殖包层 and 锂包层 are both called 包层 once named. After
   the full form of one of them alone, the short form is that term's. After the full forms
   of both, nothing on the page says which is meant: the item would have to be one word or
@@ -1041,22 +1041,23 @@ what failed. The checker has a version, which the record carries.
    within the brief's limits.
 2. **Split.** Every sentence, and every question's statement, splits into built words by
    file 01's three conditions for a phrase. Names are in the lexicon for this. So is the
-   short form of every term the brief names, wherever it stands, so that 包层 is one item
-   and is never taken as 包 and 层: check 4 says where a short form may stand. Where an item
-   is a written form that two built words share, as 过 is, the two readers of file 01
-   section 4.9 must point at the same one of them. The check writes that word into the
-   sentence's `picks`, where `link` reads it, and fails where the readers differ or either
-   says nothing.
+   short form of every term the brief names, wherever it stands, unless it is a built word
+   of its own, which is that word and no short form (4.4). So 包层 is one item and is never
+   taken as 包 and 层, and check 4 says where a short form may stand. Where an item is a
+   written form that two built words share, as 过 is, the two readers of file 01 section
+   4.9 must point at the same one of them. The check writes that word into the sentence's
+   `picks`, where `link` reads it, and fails where the readers differ or either says
+   nothing.
 3. **Allowed.** Every word of the split is in the brief's `allowed`, is a name of the set,
    or is the brief's `term`. Every word of `carry` occurs. Every sentence holds a word
    that is not a name. In a conversation, what stands before the colon of each turn is one
    name of the set.
 4. **Terms.** The first mention of any technical term is its full form: a short form fails
-   where the full form of its term has not stood before it. One that two terms of the
-   brief share fails as well where the full forms of both have stood before it, since
-   nothing then says which is meant (4.4). In an `introduce` text the term occurs exactly
-   once, in full, and no other word is outside `allowed`. In a `describe` text the term
-   occurs once.
+   where no term that has it has stood in full before it. One that two terms of the brief
+   share fails as well where both have stood in full before it, since nothing then says
+   which is meant (4.4). The statement of a question counts as standing after the whole
+   passage. In an `introduce` text the term occurs exactly once, in full, and no other
+   word is outside `allowed`. In a `describe` text the term occurs once.
 5. **New to the bank.** No sentence of the text, and no statement of its questions, stands
    as a sentence or a statement in another text that is not `refused` and was written
    before it: one whose last `write` record is the earlier, or of two written at the same
@@ -2028,7 +2029,10 @@ for connected speech.
      two syllables for that item, the item after it has a `syllable_start` two further on,
      and a word asked there is judged on its own syllables. With 锂包层 in the same text,
      which has the same short form, 包层 after 增殖包层 alone is still that term's item, and 包层
-     after both full forms is refused at check 4.
+     after both full forms is refused at check 4. A short form in a question's statement
+     is taken as it would be at the end of the passage. Where a list holds 包层 as a term of
+     its own, it is that word wherever it stands, and neither check treats it as a short
+     form.
    - A name outside the set that is no built word is refused. So is a turn whose speaker
      is not of the set, and a sentence that holds a name and no other word.
 8. **Review.**
