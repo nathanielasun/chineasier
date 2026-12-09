@@ -351,7 +351,7 @@ the one being built as its slots, and the rest as empty boxes (file 07).
 | Error | Meaning |
 |---|---|
 | `arrangement` | The wrong arrangement, or a slot divided that should not be, or the reverse. |
-| `part` | A slot holds a piece that does not belong in that slot: one the character does not have, or one it has elsewhere and that was given twice, as 女 and 女 for 好. |
+| `part` | A slot holds a piece that does not belong in that slot, and the two are not swapped: one the character does not have, or one it has in another slot, as 女 and 女 for 好, or 子 and 了. |
 | `form` | A slot holds the right part in the wrong form: 水 for 氵. |
 | `swap` | Two right pieces, each in the other's slot. |
 
