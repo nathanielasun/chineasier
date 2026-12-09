@@ -1695,10 +1695,10 @@ the project is scaffolded; neither changes this design.
    - `meta.redistributable` is 0 unless `licences.toml` approves the exact source set.
    - Two builds from the same inputs, reusing the same kept clips and generated pictures,
      have the same `content_version`. Replacing one clip changes it.
-   - Each stage runs alone, from the output of the stages before it and the curation
-     files named for it in 4.1. `build.json` names the tone-change tool with its version
-     and says whether the checks passed, and the inputs hash changes when the pipeline's
-     dependency lock does.
+   - Each stage runs alone, from the output of the stages before it and the curation files
+     named for it in 4.1. `build.json` names the tone-change tool with its version and
+     says whether the checks passed, and the inputs hash changes when the pipeline's
+     dependency lock does, and when a source is left out with `--exclude-source`.
    - `report` prints the two launch counts against their minimums. `install` puts a build
      below either in place only with `--partial`, and never one whose checks failed.
    - `install` refuses while the app holds `run.lock`, and changes nothing. The app,
