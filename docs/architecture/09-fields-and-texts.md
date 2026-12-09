@@ -886,10 +886,10 @@ characters that the standard sets for its own level 1. For tier 1, which ends ne
 **Which words a passage is to carry.** `texts plan` gives each brief `brief_targets` words
 to carry: the words of the first `s` with the fewest passages so far, the later in the
 order first where two are level. A brief counts as soon as it is made: each word it is
-given to carry is taken to stand in one passage more when the words of the next brief of
-the same plan are chosen. Otherwise every brief of a step would be given the same words.
-The briefs of a plan are made in one order, which a plan made again from the same bank
-repeats: the steps of the usual order from the first, then the fields in the order of
+given to carry is taken to stand in one passage more when the words of every later brief
+of the same plan are chosen. Otherwise every brief of a step would be given the same
+words. The briefs of a plan are made in one order, which a plan made again from the same
+bank repeats: the steps of the usual order from the first, then the fields in the order of
 `fields.tsv`, each with its steps from the first and then its terms that need their
 context, in the field's order; and within a step one brief after another. A new plan
 counts afresh, from the bank as it then is (4.12). The newest words are therefore written
@@ -911,7 +911,9 @@ passages somewhat later than 150 words.
 full length at every step of a field, `passage_chars`, so `L` is 75.
 
 - A step is `step_size` terms. A passage of a field's step may use the field's terms up to
-  that step, and the first `field_base` words of the usual order.
+  that step, and the first `field_base` words of the usual order. The words it is given to
+  carry are terms, chosen among the field's terms up to that step as a passage's are among
+  the first `s` words.
 - The count is by the same formula, with the terms the step adds as `W`.
 - Each term that needs its context also gets one introducing passage and one or two
   describing sentences. An introducing passage may use the first `field_base` words of the
