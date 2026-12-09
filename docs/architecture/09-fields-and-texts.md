@@ -1165,17 +1165,21 @@ made with as well, which the end of this section defines.
    within the brief's limits.
 2. **Split.** Every sentence, and every question's statement, splits into built words by
    file 01's three conditions for a phrase. Names are in the lexicon for this. So is the
-   short form of every term the brief names, wherever it stands, unless it is a built word
-   of its own, which is that word and no short form (4.4). So 包层 is one item and is never
-   taken as 包 and 层, and check 4 says where a short form may stand. Where an item is a
-   written form that two built words share, as 过 is, the two readers of file 01 section
-   4.9 must point at the same one of them. The check writes that word into the sentence's
-   `picks`, where `link` reads it, and fails where the readers differ or either says
-   nothing.
+   short form of every term the brief names, as the lexicon has it and not as the brief
+   gave it, wherever it stands, unless it is a built word of its own, which is that word
+   and no short form (4.4). So 包层 is one item and is never taken as 包 and 层, and check 4
+   says where a short form may stand. Where an item is a written form that two built words
+   share, as 过 is, the two readers of file 01 section 4.9 must point at the same one of
+   them. The check writes that word into the sentence's `picks`, where `link` reads it,
+   and fails where the readers differ or either says nothing.
 3. **Allowed.** Every word of the split is in the brief's `allowed`, is a name of the set,
-   or is the brief's `term`. Every word of `carry` occurs. Every sentence holds a word
-   that is not a name. In a conversation, what stands before the colon of each turn is one
-   name of the set.
+   or is the brief's `term`. Every word of `carry` occurs. A word that the brief gives, as
+   an entry of `allowed`, as its `term` or as a name of `names`, or a short form that it
+   gives for one of them, which the lexicon no longer has, fails the text where its
+   characters stand in a sentence or a statement and no one item of the split holds them
+   all: the text was written and read with it, and now splits into other words. Every
+   sentence holds a word that is not a name. In a conversation, what stands before the
+   colon of each turn is one name of the set.
 4. **Terms.** The first mention of any technical term is its full form: a short form, as
    check 2 takes one, fails where no term that has it has stood in full before it. One
    that two terms of the brief share fails as well where both have stood in full before
@@ -2229,10 +2233,12 @@ for connected speech.
      written form that an accepted sentence holds: where the two readers point at the word
      the text was accepted with, the check writes the pick and the text stays `accepted`,
      and where they differ, or point at the word of the new reading, it is `refused`. Drop
-     a short form that an accepted sentence uses: where the sentence no longer splits, or
-     splits into a word its brief does not allow, the text is `refused`. A second run of
-     `texts check` after any of these adds no record, and the same words give the same
-     `lexicon` in whatever order they are read.
+     a short form that an accepted sentence uses, or take out of its list a term that one
+     holds: the text is `refused`, whether the sentence no longer splits, splits into a
+     word its brief does not allow, or splits into words it allows, as 聚变反应堆 does into 聚变
+     and 反应堆 where the brief allows both. A second run of `texts check` after any of these
+     adds no record, and the same words give the same `lexicon` in whatever order they are
+     read.
    - A person's text that fails a check is set to `refused` by that run of `texts check`,
      and so is a model's text that fails one after its last rewrite. The next plan holds a
      brief for what either was to supply.
