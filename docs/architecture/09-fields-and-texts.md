@@ -1040,7 +1040,9 @@ seeming wrong, with the key that marks a picture or a clip in a lesson (file 07)
 ### 4.13 The checks by rule
 
 `texts check` runs these on a text, in this order, and records the first that fails with
-what failed. The checker has a version, which the record carries.
+what failed. The checker has a version: a whole number kept in the pipeline's code beside
+the checks, and raised with any change to them. The record carries it, and `link` holds it
+against the number in the code it runs with (3.1).
 
 1. **Form.** Simplified Han characters and Chinese punctuation only: no Latin letter, no
    digit. The count of characters, punctuation left out, and the count of sentences are
