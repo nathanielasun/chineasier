@@ -2016,7 +2016,7 @@ In the pipeline:
 | What happens | What `texts` does |
 |---|---|
 | A reviewer's answers arrive with no proof in force, or from a model that wrote a revision of the text, or a text withdrawn on a mark is read again by the reviewer whose `read` last passed it | `texts take` refuses the file and changes nothing. |
-| A text is withdrawn on a mark, and the only reviewer with a proof in force is the one whose `read` last passed it | It stays `withdrawn` and out of the build until another reviewer is proved. `texts report` lists it as waiting for one. |
+| A text is withdrawn on a mark, and every reviewer with a proof in force is of the model whose `read` last passed it | It stays `withdrawn` and out of the build until a reviewer of another model is proved. `texts report` lists it as waiting for one. |
 | An answer arrives for a sheet that was made before its text was written again, for one made under earlier instructions, for one answered before, for a brief that a text already answers, or for a rewrite that its text no longer waits for | `texts take` refuses the file and changes nothing. An answer is taken only under the instructions in use, and an answer to a sheet of a text only where that sheet was made from the text's present revision. A record already filed stands (4.12, 4.14). |
 | A sheet's answers do not have the format asked | `texts take` refuses the file and changes nothing, and names the line at fault. |
 | A text is refused a third time | It is `refused` in the registry. The next plan writes a new brief for what the bank still lacks. |
@@ -2276,18 +2276,19 @@ for connected speech.
      that passed under the same number is not built until it passes again.
    - A passage with two sentences marked in use is `withdrawn`, and one `read` sheet names
      both. `texts take` refuses that sheet's answer from the reviewer whose `read`
-     accepted the passage, and takes another proved reviewer's. With `read` and `compare`
-     passed after the `use` record it is `accepted` again and both lines of `flags.tsv`
-     are `resolved`. With either refused it is `refused`, and the lines are `resolved` all
-     the same. A marked passage that introduces a term needs a `source` record that is
-     `pass` after the `use` record as well. A second run of `texts check` before the
-     review adds no `use` record. Where a statement was marked, the passage stays
-     `withdrawn` until its question's new `answer` record is filed. Where that record is
-     `refuse` and the other question was refused before it, the passage is `refused`.
-     Where the other is not yet judged, the passage stays `withdrawn` until it is. A mark
-     on a passage that is `refused` already is `resolved` and changes nothing else. A
-     third mark that arrives before the review's answers are filed adds no record, is
-     still open when the passage is put back, and withdraws it again at the next `texts
+     accepted the passage, and from a later version of that model with a proof of its own,
+     and takes the answer of a proved reviewer that is another model. With `read` and
+     `compare` passed after the `use` record it is `accepted` again and both lines of
+     `flags.tsv` are `resolved`. With either refused it is `refused`, and the lines are
+     `resolved` all the same. A marked passage that introduces a term needs a `source`
+     record that is `pass` after the `use` record as well. A second run of `texts check`
+     before the review adds no `use` record. Where a statement was marked, the passage
+     stays `withdrawn` until its question's new `answer` record is filed. Where that
+     record is `refuse` and the other question was refused before it, the passage is
+     `refused`. Where the other is not yet judged, the passage stays `withdrawn` until it
+     is. A mark on a passage that is `refused` already is `resolved` and changes nothing
+     else. A third mark that arrives before the review's answers are filed adds no record,
+     is still open when the passage is put back, and withdraws it again at the next `texts
      check`.
    - Change the English of a technical term that an accepted passage uses and that an
      accepted `describe` text is about, keeping the word and its concept. A build stops at
