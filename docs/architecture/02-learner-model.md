@@ -1311,8 +1311,11 @@ No attempt is marked as a search's. In the record, a cold check is a first try w
 context `cold`, or with the context `free` on a node that had not then been taught, which
 is how file 07 stores the check of a node the learner opened (its section 4.13). While a
 search is running, a cold check by its family's skill of the word of the rung it is
-waiting on is that rung's answer, whoever asked for it. The ladder and the rule say which
-rung that is at every point, so replay rebuilds the `edge` table from the record alone.
+waiting on is that rung's answer, whoever asked for it. For a one-character word on the
+writing ladder the attempt names the character. Its saved `prompt.word` identifies the
+word asked through it (file 07 section 2.1). A check of the character alone cannot stand
+for any word written that way. The ladder and the rule identify the rung at each point,
+so replay rebuilds the `edge` table from the record alone.
 
 **A rung that cannot be asked.** The search asks only about words the learner has not
 met, and only what can be played.
