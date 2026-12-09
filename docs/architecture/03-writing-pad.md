@@ -591,7 +591,9 @@ and the verdict says so.
 The research pass read three open-source matchers. All check one stroke at a time in a
 fixed order, and none reports order apart from shape after the fact. This scorer assigns
 the written strokes to the reference strokes as a set, then reads the order off the
-assignment. Lengths below are in **box units**: the reference square has side 1.
+assignment. It reads the strokes that stand when the answer is given: one the learner
+removed stays in the trace (2.1) and is not scored. Lengths below are in **box units**:
+the reference square has side 1.
 
 **Step 0. Prepare the reference** (once per character). Each centre line is resampled to
 `resample_n` points by length along the stroke. Its length, its number of turns and the
