@@ -162,7 +162,7 @@ Not used, and why:
 |---|---|
 | `pipeline/texts/writer.md`, `pipeline/texts/reviewer.md` | The instructions to the two roles, in full in 4.15. Each opens with a line `version:` and a whole number, which is raised with every change to the text. |
 | `curation/texts/`, with a file for each text named by its code | One text as it was proposed, and everything that has happened to it since (below). |
-| `curation/texts/reviewers.tsv` | `model`, `version`, `task`, `instructions`, `proved_at`, `sound`, `damaged`, `passed_sound`, `refused_damaged`: one row for each time a reviewer was proved (4.14). `model` and `version` name the reviewer as the `by` of its answers does (below), each in a column of its own: a proof is of one version, and a reviewer is kept from a text by its model alone (4.12). `task` is `read` or `source`, the task the proof was made on. `instructions` is the version of `reviewer.md` it was made under, and `proved_at` the time, written as file 00 section 11 writes one. `sound` and `damaged` are how many sentences of each kind it was given, and the last two are the shares it judged rightly. |
+| `curation/texts/reviewers.tsv` | `model`, `version`, `task`, `instructions`, `draw`, `proved_at`, `sound`, `damaged`, `passed_sound`, `refused_damaged`: one row per scored draw (`draw` is its ID, or empty on an older row) (4.14). `model` and `version` name the reviewer as the `by` of its answers does (below), each in a column of its own: a proof is of one version, and a reviewer is kept from a text by its model alone (4.12). `task` is `read` or `source`, the task the proof was made on. `instructions` is the version of `reviewer.md` it was made under, and `proved_at` the time, written as file 00 section 11 writes one. `sound` and `damaged` are how many sentences of each kind it was given, and the last two are the shares it judged rightly. |
 | `registry/passages.tsv` | `code`, `status`: the passages' codes, `t` and six digits. A code is given when `texts take` files a text (3.1), and is never reused, as with every registry of file 01. `status` is `proposed`, `accepted`, `refused` or `withdrawn`. A build takes the texts that are `accepted` here and works no status out from their records: each command that adds a record sets the status as it does so (4.12). It makes sure first that `texts check` has run where the row of the stage `link` asks for it (3.1). |
 
 A question has **passed** when its latest `answer` record is `pass` and belongs to the
@@ -1372,6 +1372,15 @@ every check by rule.
 **Proving a reviewer.** `texts prove MODEL VERSION read` writes `prove_n` sheets, each a
 `read` task of one sentence, and nothing on a sheet says which kind its sentence is.
 
+- **Which answers belong to a proof.** For either task, the command keeps the draw under
+  `data/texts/prove/`. Its private key is `{ draw, model, version, task, instructions,
+  cases }`. `draw` is a fresh UUID for the set. `cases` pairs each sheet ID with `sound`
+  or `damaged`. The ID includes the draw and the case's position. Only the sheets go to
+  the reviewer. A new draw supersedes the previous one for that model, version and task.
+  With `DIR`, the command requires exactly one answer of the task's shape per sheet of
+  the current draw, with the matching `by` from 2.3 and the instructions still in use.
+  A missing, extra, repeated or mismatched answer leaves `reviewers.tsv` untouched.
+  Filing the complete draw writes its row once, even if the command is retried.
 - **Half are sound**: sentences from Tatoeba that split in full into built words, have
   eight characters or more, and were written by contributors Tatoeba lists as native
   speakers, as file 01 requires of any sentence from that source.
@@ -2320,7 +2329,10 @@ for connected speech.
      `refused` at once, with no `rewrite` sheet. The next plan does not put that sentence
      forward again, and its brief for the term has a writer's sheet.
    - `texts prove`, given made-up answers, writes the two shares it should, and a reviewer
-     under either bar is not proved. A `source` answer from a reviewer proved on `read`
+     under either bar is not proved. Swap a model version, change the instructions between
+     drawing and scoring, omit a sheet, repeat one or substitute one from an earlier
+     draw. Each leaves the proof table as it was. Filing one valid draw twice adds one
+     row. A `source` answer from a reviewer proved on `read`
      alone is refused. A `source` answer whose list has nothing `stated` refuses its text,
      as one `absent` does. On a proving sheet an empty list is no pass where the sentence
      is as its page has it, and is a refusal where its two terms have changed places.
