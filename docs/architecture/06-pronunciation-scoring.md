@@ -303,7 +303,13 @@ level for drawing.
   holds the signals of 4.2 under their names. `usable` says whether the take can be
   judged, and `reason` is one of the reasons for `unusable` (2.3) where it cannot. After
   "don't know" both are null.
-- `voice_check_end()` returns the new calibration row (2.2). `voice_retake`,
+- `voice_check_begin()` prepares the service (3.2) before recording for the current
+  profile. The microphone and session checks of `voice_begin` apply here too.
+  `voice_check_end()` returns the new calibration row (2.2) on success. If the service
+  cannot answer, the command fails with `voice.service_unavailable`. For unusable audio
+  or a recording with no measurable pitch it fails with `voice.unusable`, with the
+  recording reason in `detail`. In either case the existing scale and pool stay in force.
+  `voice_retake`,
   `voice_hold`, `voice_abort`, `voice_resume` and `voice_check_begin` return nothing.
 - `voice_feedback` returns `{ verdict, reasons, syllables }`, each syllable as
   `{ asked, verdict, tone, heard_tone, faults, curve, model_curve, bridged, model_bridged
@@ -798,7 +804,7 @@ and a scale stretched over whatever range they produce would call it correct.
   app closes before that, the pool goes on from its last `carried` row and the ordinary
   test of `calib_shift` applies.
 - **The voice check** in settings records `voice_check_ms` of the learner talking, in any
-  language, and writes a `voice_check` row at once. That row is in force from then on.
+  language, and writes a `voice_check` row once the measurement succeeds (3.1). That row is in force from then on.
   Its speech has no tones to sort it by, so it stays in its row and the pool starts
   empty. Later answers fill the pool, and their middle takes over only when the pool is
   full enough for a first row and that middle lies `calib_shift` or more from the
@@ -1578,7 +1584,9 @@ overview's build order. The rest follow at its step 6.
      pooled middle has moved by `calib_shift`, although the app was restarted between the
      sessions.
    - After a voice check that check's row is in force and the pool is empty. Answers
-     whose pooled middle lies under `calib_shift` from the check's write no row.
+     whose pooled middle lies under `calib_shift` from the check's write no row. Run the
+     check from settings with the service idle, then with silent audio and with the
+     service down. Only the successful check changes the calibration and clears the pool.
    - An answer recorded through another device empties the pool and leaves the row in
      force. Twelve syllables later, in three tones, a `running` row names the new device.
    - Values are counted in semitones: on a scale from 93 Hz to 185 Hz, 131 Hz is 2.5.
