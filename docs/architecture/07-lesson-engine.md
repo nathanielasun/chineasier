@@ -1271,7 +1271,7 @@ step, and the hand-back of step 4 is a `pair` step.
 loop's row, so that it can be read back at any time (`learner_loop`). The lesson engine
 decides what to do with it, and says whether the learner took the program's suggestion or
 chose the loop against it. A side of an item that is marked neither `teach` nor `check`
-was taught or proved before, and the loop leaves it alone.
+has nothing left to teach (file 02 section 4.10), and the loop leaves it alone.
 
 **What a loop asks.**
 

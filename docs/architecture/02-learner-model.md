@@ -1065,18 +1065,25 @@ it would not be held back, so the pattern can be taught through them without it.
 is then not named when the pattern is recorded, and it is taught when a build brings a
 phrase that holds it.
 
-A candidate may cost nothing when only a side or skill remains to teach. Introduce
-that side and retain the rest. For a word already taught, as in a phrase loop that
-traced no character or a reading that named only a term and its meaning (file 09
-section 4.22), no side is marked `check`: `listen` is `teach` when a sound the word
-needs, a carrier it brings or its first meaning is unmet; `read` is `teach` when a
-character or part it needs, a pictured hint it brings or its first meaning is unmet;
-`write` is `teach` when writing can be taught and a character or part it needs is unmet
-or has no stroke order on record; and any other side is null. For a word met only by
-being shown, any side neither proved nor covered above is `teach`, or `check` by 4.11,
-and a proved side with nothing unmet under it is null. A word stops being a candidate
-once its outstanding teaching conditions are satisfied. Naming a character in a phrase
-loop still leaves its stroke order to be traced.
+**What a loop does with each side of a word** is in the item's `sides` (3.5). A side has
+something left to teach where the word is unmet. For a met word it has where what the side
+rests on is not all met:
+
+- `listen`: a sound the word needs, a carrier it brings, or its first meaning is unmet;
+- `read`: a character or part it needs, a pictured hint it brings, or its first meaning is
+  unmet;
+- `write`: writing can be taught (below), and a character or part the word needs is unmet
+  or has no stroke order on record.
+
+For a word met only by being shown, a side that was neither taught nor proved has
+something left as well. A side with something left is marked `teach`, or `check` where
+4.11 has it checked first, which it never does for a word already taught. Every other side
+is null: the loop leaves it alone, and what was taught or proved of it stands. So a word
+taught in a phrase loop that traced no character, or a term taught in a reading that named
+only the term and its meaning (file 09 section 4.22), comes back with the sides still owed
+and no other. A candidate may cost nothing when only a side remains to teach. A word stops
+being a candidate once nothing is left to teach of it. Naming a character in a phrase loop
+still leaves its stroke order to be traced.
 
 **Left to teach, and not teachable now.** An item is a candidate only while the lesson
 engine can teach what is left of it, which it says with `learner_set_askable`. A word
