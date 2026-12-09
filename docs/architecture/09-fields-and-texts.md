@@ -197,7 +197,7 @@ The `domains` hook of file 01's `build` writes them (3.1).
 
 | Table | Columns | Holds |
 |---|---|---|
-| `domain` | `node_id`, `name` | File 01's table: one row for each field that has at least one built word, sub-fields' included. |
+| `domain` | `node_id`, `name`, `ord` | `ord` is the field’s zero-based row in `fields.tsv`. File 01's table: one row for each field that has at least one built word, sub-fields' included. |
 | `domain_term` | `domain_id`, `word_id`, `ord`, `level`, `own`, `confirmed`, `rude`, `context`, `short`, `english_key` | One row for each built word of the field, sub-fields' included. `ord` is the word's place in the field's order (4.7), from 0. `own` is 1 where the field's own list holds the word, and 0 where it comes from a sub-field alone. `level` is the level in the field's own list, and for a word that comes from sub-fields alone the level in the list of the first of them in `fields.tsv`. `confirmed`, `rude`, `context` and `short`, the term's short form or null, are the word's own and the same in each of its rows: which list gives them where two differ is on the README's list for the build. `english_key` is the word's own too: a technical term's accepted English in normal form (4.3), and null for any other word. Two terms share an English where their keys are the same (4.6). |
 | `term_line` | `word_id`, `ord`, `phrase_id` | The sentences in Mandarin that say what a term is (4.5), in order. |
 | `passage` | `passage_id`, `step`, `domain_id`, `teaches`, `origin` | One row for each accepted passage. A passage is **in the build** when its sentences and the statements of its passed questions (2.3) are all ready. Each is a phrase, and file 01 works a phrase's readiness out after the hooks have run (its section 4.7). `passages()`, `passage(id)` and `introducing` return no other. `passage_id` is `passage:` and the code. `step` is the step the passage was planned for: one of the usual order where `domain_id` is null, and one of the field's order otherwise. It is null for an introducing passage. `domain_id` is null for a passage of no field. `teaches` is the term a passage introduces, or null. |
@@ -293,7 +293,7 @@ These join the functions of file 01 section 3.2.
 
 | Function | Returns |
 |---|---|
-| `fields()` | Every field, as `{ domain, name, parent }`, with `parent` null for a field of the top level. |
+| `fields()` | Every field in `domain.ord` order, as `{ domain, name, parent }`, with `parent` null for a field of the top level. |
 | `field_terms(domain)` | The rows of `domain_term` for that field, in the field's order. |
 | `term(word)` | `{ technical, english, same_english, short, parts, context, lines, domains }`. `english` is the shown English of 4.5, and null unless the word is technical. `same_english` lists, by their word IDs, the other technical terms whose `english_key` is this word's (2.4), which 4.6 treats as sharing its meaning, and is empty for most. `parts` is the words it is made of, and `lines` the ready phrases that describe it, in order, each a list that may be empty. `domains` lists the fields whose own lists hold the word. |
 | `find_english(text, limit)` | The technical terms that 4.9 finds for the text typed, as word IDs, at most `limit`. |
@@ -743,8 +743,9 @@ on the meanings sheet. Here the letters typed are English.
   those in which a later word of the key begins with it. A leading article or "to" is
   dropped from what is typed only once a space has followed it, so that the letters "to"
   still find a tokamak. Text that is empty in normal form finds nothing. Within each group
-  the terms come in the field's order, the fields in the order of `fields.tsv`. At most
-  `finder_max` are returned, each with its shown English.
+  the fields come in `domain.ord` order and their words in `domain_term.ord` order. A word
+  listed in several fields takes its first place in that order and appears once. The
+  limit counts distinct word IDs. Each comes with its shown English.
 - A space is part of the text typed. Return takes the highlighted candidate, and a digit
   takes one by its place.
 - A candidate is drawn as its English alone, so a list of candidates gives nothing away.
@@ -2020,7 +2021,9 @@ for connected speech.
      of the spelling table in the build, the text typed in either spelling finds the same
      terms. `field_find("the las")` returns what `field_find("las")` does, and
      `field_find("to")` returns what those two letters find, a term whose English begins
-     with them among the first. `field_find("the ")` returns none.
+     with them among the first. `field_find("the ")` returns none. With two fields in
+     reverse slug order and a match in both, search follows file order and returns the
+     shared word once before applying its limit.
 6. **`texts plan`.**
    - On a made-up order, the briefs of step 150 number 67, those of step 200 number 23,
      and those of step 350 number 17.

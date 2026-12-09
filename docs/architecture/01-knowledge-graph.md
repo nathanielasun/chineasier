@@ -275,7 +275,7 @@ handwriting analysis.
 a technical term, which is shown by its word's English and needs no picture: file 09
 section 4.5).
 
-**`domain`**: `node_id`, `name` (interface text, shown to the user). File 09 section 2.4
+**`domain`**: `node_id`, `name` (interface text), and `ord` (field order). File 09 section 2.4
 defines the tables of its fields and passages: `domain_term`, `term_line`, `passage`,
 `passage_item`, `passage_question` and `passage_choice`.
 
