@@ -262,7 +262,7 @@ handwriting analysis.
 | `reading` | text | Dictionary reading with spaces: `ni3 hao3`. For a word with the `r` ending the dictionary lists the `r` apart, `na3 r5`, and this field keeps it so (section 4.8). |
 | `spoken_reading` | text | Reading as actually said, after tone changes and with any `r` ending joined to its syllable (section 4.8). Equal to `reading` when neither applies. |
 | `spoken_alt` | JSON | Other correct sayings, where a run of third tones can be grouped more than one way. Usually empty. |
-| `bound` | integer | 1 if not normally said on its own. 0 for every syllabus word, since the syllabus lists it as a word; for a word added through `words.tsv`, that line's `bound` value. |
+| `bound` | integer | 1 if not normally said on its own. 0 for a syllabus word. A word added through `words.tsv` takes that row's value. A term or personal name first added by file 09 has no such row and defaults to 0. Listing an existing word in a field preserves its value. |
 | `hsk_level` | integer or null | |
 | `zipf` | real or null | Frequency on the Zipf scale, from `wordfreq`. |
 | `gloss_en` | text | Internal English gloss. |
