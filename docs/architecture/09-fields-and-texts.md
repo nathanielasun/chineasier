@@ -1342,7 +1342,11 @@ reviewer chooses, or says the text does not settle it.
 - Each run is a sheet of its own. Its ID includes the version of `reviewer.md`, the text
   code and revision, the review round (the initial review or its `use` record), the
   question number, the row of the table above, the sentence positions that row selects,
-  and the run number counted from zero within that case. The choice order is fixed for
+  and the run number counted from zero within that case. A question stays in its initial
+  round until a `use` record names its statement. Its round then follows the latest such
+  record in this revision. A withdrawal over another sentence leaves this question's
+  sheets and partial answers in their existing round. `texts take` checks the round as
+  it files each run and combines only runs of that round. The choice order is fixed for
   that run. Two runs therefore keep separate answers even if they show the same text and
   choices in the same order. Generating the sheets again reproduces the same IDs and
   choice orders. `texts take` keeps each answer beside its sheet and adds the question's
@@ -2363,7 +2367,11 @@ for connected speech.
      stays `withdrawn` until its question's new `answer` record is filed. Where that
      record is `refuse` and the other question was refused before it, the passage is
      `refused`. Where the other is not yet judged, the passage stays `withdrawn` until it
-     is. A mark on a passage that is `refused` already is `resolved` and changes nothing
+     is. File some runs of that other question before the withdrawal and the rest during
+     it. Their sheet IDs stay the same and together they give one verdict. If a later
+     mark names that question's own statement, all its runs get new IDs and a late
+     answer to its old round is refused. A mark on a passage that is `refused` already
+     is `resolved` and changes nothing
      else. A third mark that arrives before the review's answers are filed adds no record,
      is still open when the passage is put back, and withdraws it again at the next `texts
      check`. A build run before that command stops at `link` and names it.
