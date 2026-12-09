@@ -1649,7 +1649,12 @@ file 07's scorer of choices writes (its section 2.1).
 
 From a built answer the pairs added are those file 04's scorer names in `mixups`: none
 for two right pieces put in each other's places, and under a wrong arrangement only where
-one piece was plainly taken for another.
+one piece was plainly taken for another. For handwriting, file 03's `read_as` names
+what the learner wrote in place of the expected character. That pair counts for `write`.
+For speech, use file 06's expected `sound` and its different built `heard` or
+`sound_heard` for `speak`. Count each distinct pair once per first try, only for an
+asked syllable of a judged word in a judged answer. Practice and diagnosis give no
+mix-up, and the cold-check exception below applies to all scorers.
 
 **A follow-up is coaching.** Its attempt is stored with the context `diagnosis`. The
 answer has just been shown, so it is interpreted as a correction, like a second try: it
