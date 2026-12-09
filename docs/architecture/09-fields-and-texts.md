@@ -420,12 +420,13 @@ A term that passes is accepted. Its English is then **confirmed**, or not:
   dictionary's entry for the term; the English original of a conversion-group row, among
   the field's groups, whose mainland term is the term; or the title of the English page
   that `zhwiki-langlinks` joins to a Chinese page whose title is the term.
-- **Normal form** is lower case, with a leading article or "to" removed, text in brackets
-  removed, a hyphen read as a space, and British and American spellings read alike through
-  a short table in `config.toml`. The table is pairs: a spelling, and the spelling it is
-  read as. The `domains` hook copies it into the build's `meta`, as a JSON list of those
-  pairs under the key `english_spelling`, for the one place where the program itself puts
-  text into normal form, which is what a learner types into the search (4.9).
+- **Normal form** is lower case, with a leading article ("a", "an" or "the") or "to"
+  removed, text in brackets removed, a hyphen read as a space, and British and American
+  spellings read alike through a short table in `config.toml`. The table is pairs: a
+  spelling, and the spelling it is read as. The `domains` hook copies it into the build's
+  `meta`, as a JSON list of those pairs under the key `english_spelling`, for the one
+  place where the program itself puts text into normal form, which is what a learner types
+  into the search (4.9).
 - **A term whose English is not confirmed is still taught**, since its Chinese was borne
   out by test 3. Its English came from the list alone, and is shown with a question mark
   (4.5).
@@ -740,9 +741,9 @@ on the meanings sheet. Here the letters typed are English.
   table (4.3), and returns the technical terms whose `english_key` begins with it, then
   those in which a later word of the key begins with it. A leading article or "to" is
   dropped from what is typed only once a space has followed it, so that the letters "to"
-  still find a tokamak. Within each group the terms come in the field's order, the fields
-  in the order of `fields.tsv`. At most `finder_max` are returned, each with its shown
-  English.
+  still find a tokamak. Text that is empty in normal form finds nothing. Within each group
+  the terms come in the field's order, the fields in the order of `fields.tsv`. At most
+  `finder_max` are returned, each with its shown English.
 - A space is part of the text typed. Return takes the highlighted candidate, and a digit
   takes one by its place.
 - A candidate is drawn as its English alone, so a list of candidates gives nothing away.
@@ -2012,6 +2013,7 @@ for connected speech.
      of the spelling table in the build, the text typed in either spelling finds the same
      terms. `field_find("the las")` returns what `field_find("las")` does, and
      `field_find("to")` returns the terms whose English begins with those two letters.
+     `field_find("the ")` returns none.
 6. **`texts plan`.**
    - On a made-up order, the briefs of step 150 number 67, those of step 200 number 23,
      and those of step 350 number 17.
