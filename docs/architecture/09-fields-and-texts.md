@@ -163,7 +163,7 @@ Not used, and why:
 | `pipeline/texts/writer.md`, `pipeline/texts/reviewer.md` | The instructions to the two roles, in full in 4.15. Each opens with a line `version:` and a whole number, which is raised with every change to the text. |
 | `curation/texts/`, with a file for each text named by its code | One text as it was proposed, and everything that has happened to it since (below). |
 | `curation/texts/reviewers.tsv` | `reviewer`, `task`, `instructions`, `proved_at`, `sound`, `damaged`, `passed_sound`, `refused_damaged`: one row for each time a reviewer was proved (4.14). `reviewer` names the model and its version. `task` is `read` or `source`, the task the proof was made on. `sound` and `damaged` are how many sentences of each kind it was given, and the last two are the shares it judged rightly. |
-| `registry/passages.tsv` | `code`, `status`: the passages' codes, `t` and six digits. A code is given when `texts take` files a text (3.1), and is never reused, as with every registry of file 01. `status` is `proposed`, `accepted`, `refused` or `withdrawn`. A build takes the texts that are `accepted` here and works no status out from their records: each command that adds a record sets the status as it does so (4.12). It makes sure first that `texts check` has run, under the checker in use and since any change to the English of a term that an accepted text uses (3.1). |
+| `registry/passages.tsv` | `code`, `status`: the passages' codes, `t` and six digits. A code is given when `texts take` files a text (3.1), and is never reused, as with every registry of file 01. `status` is `proposed`, `accepted`, `refused` or `withdrawn`. A build takes the texts that are `accepted` here and works no status out from their records: each command that adds a record sets the status as it does so (4.12). It makes sure first that `texts check` has run where the row of the stage `link` asks for it (3.1). |
 
 A question has **passed** when its latest `answer` record is `pass` and belongs to the
 text's present revision (4.12). Only the statements of passed questions are linked, voiced
@@ -977,9 +977,9 @@ accepted passages by the rules of 4.17.
    that its source, licence and attribution name. Refused once at step 3 or 4, it is
    `refused` for good.
 6. **Voice.** The sentences of an accepted text are made into clips and checked (4.16).
-7. **In use.** A learner can mark a text as seeming wrong, and a list can give one of its
-   terms another English (both below). Either way the text is withdrawn until it has been
-   reviewed again.
+7. **In use.** A text is withdrawn until it has been reviewed again where a learner marks
+   it as seeming wrong, and where a list gives one of its terms another English and does
+   not say that the wording alone was changed (both below).
 
 **When a text is accepted.** Only the records of its present revision count: those made
 since its last `write` record (2.3). Among them its latest `rule`, `read` and `compare`
@@ -996,20 +996,20 @@ again.
 **An accepted text can stop being accepted.** The registry's `status` is what a build
 reads (2.3), so it must never say `accepted` of a text whose records no longer meet the
 rule above. A learner's mark is one way a text leaves the build, and a change to the
-English of one of its terms is another (both below). A new version of the checker is the
-third: `texts check` runs it on every text that is not `refused`, and a text that is
-`accepted` or `withdrawn` and fails it becomes `refused`. Such a text is not sent back to
-be written again, for the reason that one which failed in use is not: a build has carried
-it under its code, and learners' records name that passage and its questions. A text still
-`proposed` that fails is dealt with as at step 3. A passing recheck can complete all the
-conditions of acceptance as well. Whichever command completes them sets `accepted` in the
-registry and assigns codes to its sentences and passed statements in file 01's
-`registry/phrases.tsv` in the same update. During a build, `link` stops where an accepted
-text has no `rule` record under the checker in use (3.1). The registry and the texts are
-in git, so a version of the checker that refused in error is undone by reverting what its
-run wrote. The checker then in use is another version than the one that erred, so it reads
-again every text filed since, and one of those that holds a sentence of a text the revert
-brought back fails check 5 (4.13).
+English of one of its terms, where it is more than one of wording, is another (both
+below). A new version of the checker is the third: `texts check` runs it on every text
+that is not `refused`, and a text that is `accepted` or `withdrawn` and fails it becomes
+`refused`. Such a text is not sent back to be written again, for the reason that one which
+failed in use is not: a build has carried it under its code, and learners' records name
+that passage and its questions. A text still `proposed` that fails is dealt with as at
+step 3. A passing recheck can complete all the conditions of acceptance as well. Whichever
+command completes them sets `accepted` in the registry and assigns codes to its sentences
+and passed statements in file 01's `registry/phrases.tsv` in the same update. During a
+build, `link` stops where an accepted text has no `rule` record under the checker in use
+(3.1). The registry and the texts are in git, so a version of the checker that refused in
+error is undone by reverting what its run wrote. The checker then in use is another
+version than the one that erred, so it reads again every text filed since, and one of
+those that holds a sentence of a text the revert brought back fails check 5 (4.13).
 
 **The brief** is a JSON file. It holds:
 
