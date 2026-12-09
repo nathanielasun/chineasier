@@ -868,7 +868,8 @@ older word that has fallen short is topped up by later steps.
 stands in. When the bank has been written up to a step, every word that entered the order
 `target_window` steps earlier or more must stand in at least `encounters_min` of them. The
 report lists each word that falls short, and the next run of `texts plan` writes briefs
-for them, so far as texts still under review do not carry them already (4.12).
+for them where its own count, which takes in every text that is not `refused` (4.12),
+finds them short as well.
 
 **A real learner's order differs from the usual one**, more so with a destination set.
 Nothing depends on the step at the moment of reading: a passage is given when its own
@@ -916,10 +917,13 @@ accepted passages by the rules of 4.17.
    wanted. It counts as written every text that is not `refused`, one still under review
    or withdrawn included, so that a plan made during a review asks for no text a second
    time. That holds for the passages a step has and for the passages a word stands in
-   (4.11). Each plan works its briefs out afresh, because every text filed changes what is
-   still lacking, and it replaces the briefs of the last plan that are still open. The
-   answers already written to the last plan's sheets are therefore filed before a new plan
-   is made: one that arrives after it is turned away (3.1).
+   (4.11). A text that the build has no row for yet, or no longer, counts for the words
+   its brief gave it to carry, which check 3 of 4.13 holds it to. Each plan works its
+   briefs out afresh, because every text filed changes what is still lacking, and it
+   replaces the briefs of the last plan that are still open. The answers already written
+   to the last plan's sheets are therefore filed before a new plan is made: one that
+   arrives after it is turned away, unless the new plan holds the same brief under the
+   same ID (3.1).
 2. **Write.** A person's text is taken where one fits the brief (below). Otherwise the
    writer, a model following `writer.md`, answers the brief. It states in English what
    each sentence means. That English is used in review and nowhere else. A writer that
@@ -2096,9 +2100,10 @@ for connected speech.
    - With `data/texts/` emptied and the bank as it was, `texts plan` and `texts sheet`
      write the same briefs and sheets, under the IDs they had. Once an answer to one of
      them is filed, a new plan holds no brief for what that text supplies, while it is
-     under review as after it is accepted. The briefs still open are worked out afresh and
-     may ask otherwise than before, and `texts take` refuses an answer to a `write` sheet
-     whose brief the new plan does not hold.
+     under review as after it is accepted, and none for a word that the text's brief gave
+     it to carry and that is short by that one passage. The briefs still open are worked
+     out afresh and may ask otherwise than before, and `texts take` refuses an answer to a
+     `write` sheet whose brief the new plan does not hold.
    - With `data/texts/` emptied after a `read` is filed, `texts sheet reviewer` still
      writes the `compare` sheet, with the reviewer's English from the `read` record.
    - `texts take` refuses an answer to a sheet made from an earlier revision, and a second
