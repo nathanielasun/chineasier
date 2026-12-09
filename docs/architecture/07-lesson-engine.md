@@ -284,9 +284,15 @@ along the bottom, each from the left. On a page the four places of the choices a
   That step is not put in hand, and nothing is reported for it. An example that a run
   plays before a first use is an ordinary step of the run, and needs no call.
 - `lesson_summary()` returns `{ items, offer }`. Each item is `{ item, written, picture,
-  ear, eye, hand }`: its written form as text, its picture as `{ concept, asset }`, and
-  file 02's values for the `oral`, `reading` and `writing` families, each null where the
-  family does not apply (4.17). `offer` is as `lesson_offer` returns it.
+  phrase, tone, ear, eye, hand }`: `written` is its written form as text, the first
+  phrase's text for a pattern, or null for a sound; `picture` is `{ concept, asset }`,
+  with `asset` null and `shown_english` added for a technical term as in 2.1, or null for
+  a grammar word, a pattern, a sound or a piece with no picture; `phrase`, for a pattern,
+  is its first phrase's words in order, each as a `picture` entry or null for a grammar
+  word, and null otherwise; `tone`, for a sound, is 1 to 5, and null otherwise; and `ear`,
+  `eye` and `hand` are file 02's values for the `oral`, `reading` and `writing` families,
+  each null where the family does not apply (4.17). `offer` is as `lesson_offer` returns
+  it.
 - `lesson_leave`, `lesson_flag` and `lesson_shown` return nothing. `asset`, of
   `lesson_flag`, is null for a character's strokes and for a sentence.
 - `lesson_credits()` returns `{ sources, media, voices, app }`. The first two are the
@@ -2215,7 +2221,10 @@ The closing screen then shows which side of each item is weak.
         below, in the band: the next offer
 ```
 
-- Each item of the loop stands with its written form and its picture.
+- Each item stands with its written form and its picture, or with what stands in place of
+  one: a technical term's shown English (file 09 section 4.6), a grammar word's later
+  mark, a pattern's first phrase and strip, or, in review, a sound's pitch shape or a
+  shape-only piece's empty mark.
 - Under it are up to three squares: by ear, by sight and in writing. They are file 02's
   oral, reading and writing values for the item, from `learner_confidence_map`, each in
   its colour. A family that does not apply has no square. The three rows are named once,
@@ -2292,7 +2301,7 @@ word is not in the tier keeps its symbol.
 | The key card, the "show more" card, the marking card | 4.18 | None |
 | The card for speaking paused | 4.15 | None |
 | The card of a word, in a reading | 4.18 | A technical term's English |
-| The closing screen | 4.17 | Mandarin only |
+| The closing screen | 4.17 | Mandarin only; a technical term's English (file 09) |
 | Settings, with the voice check, the profiles and the credits | 4.21 | English, and names as the licences require |
 | Messages | No content installed (file 01). A damaged profile, or recordings that cannot be saved (file 02). The trackpad cannot be read, so the mouse is in use (file 03). The input-method notice (file 04). No sound can be played (file 05). Microphone permission (file 06). | English |
 | The map, and one item's detail view | File 08 | Mandarin only; a spelling where file 08 allows one; on the fields sheet a field's English name, a technical term's English, and what the learner types to find a term (file 09) |

@@ -552,6 +552,7 @@ show the picture of the word's meaning, it shows the term's English.
 | The prompt of `picture_say`, `write` and `build` | Its picture | Its shown English |
 | The choices of `hear_pick` and `see_pick` | Pictures | Shown English, in every place of the ring |
 | Its card, on the map and in a reading | Its picture | Its shown English, its short form, and its describing sentences |
+| The closing screen (file 07 section 4.17) | Its picture | Its shown English |
 
 - **A field of choices holds English only.** A picture among English strings, or one
   English string among pictures, would give the answer away. So the wrong choices of a
