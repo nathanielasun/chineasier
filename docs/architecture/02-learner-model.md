@@ -192,7 +192,7 @@ screen is sent the step, the feedback or the map view that files 06 to 08 make f
 | `learner_set_askable(skills)` | The skills the lesson engine can ask now: those with a generally available exercise, a skill that is switched off left out. The set is held in memory, between runs too, and is not recorded. A capability shared by only some questions of a skill is checked on the individual prompt. |
 | `learner_exercises_seen()` | The exercise types that appear in the attempt record, so that file 07 can tell the first use of each. |
 | `learner_confusables(node, skill, n)` | Items the learner has mixed up with this one, then the graph's lookalikes and close sounds, and then, where more are asked for, other met items of the same kind that are not firm for the skill. For use as contrasts and wrong-answer choices. Every item returned is met. |
-| `learner_set_destination(node)` / `learner_route(node)` | The route to it and its cost (4.14). The first sets the destination where there is a route, and the second sets nothing: it is how the map shows the way to a node after a failed attempt at it. |
+| `learner_set_destination(node)` / `learner_route(node)` | The route to it and its cost (4.14). The first sets the destination unless it would steer nothing, and the second sets nothing: it is how the map shows the way to a node after a failed attempt at it. |
 | `learner_clear_destination(node)` / `learner_destinations()` | Drops one destination; lists those active. |
 | `learner_restart(nodes, skills)` / `learner_cancel_restart(event)` | Starts over on part of the graph; takes a restart back. |
 | `learner_flag(node, asset)` | Records that a picture, a clip or an earlier form seemed wrong, or, with no asset, a character's strokes. It reads the asset's role, source and source reference from the content, through file 01's `asset`, and keeps them in the event (2.1). Changes nothing else. |
@@ -1713,8 +1713,8 @@ A destination is any node. Several may be active; they share `destination_share`
 `learner_set_destination` and `learner_route` return the route and its cost, so the
 learner can see how far away it is. Where no ready word needs the node, there is no route
 yet, and they say so. There is none to a term that is held back either (4.10; file 09
-section 4.5). A destination with no route would steer nothing, so
-`learner_set_destination` then sets none and records no event.
+section 4.5). A destination with no route, or with nothing unmet on its route, would steer
+nothing, so `learner_set_destination` then sets none and records no event.
 
 ### 4.15 Replay
 
