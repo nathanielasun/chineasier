@@ -692,29 +692,31 @@ was recorded in this table revision by revision. That record is in this file's h
 
 **What the merge waits for.** The owner's decision. No read of a text this size comes back
 empty, so the merge that accepts these files does not wait for a review that finds
-nothing. It waits for three things.
+nothing. It waits for two things.
 
 1. The scripted checks pass ("How the architecture files will be checked", below).
 2. No decision of the owner's is open.
-3. Whatever a later read finds has one of two homes. A rare case with a workable default
-   becomes one row of "Settled during the build" above. Anything else is corrected in the
-   text alongside the code that exposed it.
 
-When the three hold, the owner merges the branches under review into `main`. Their text is
-then accepted, and the feasibility tests begin.
+Whatever a later read finds does not hold the merge back, and has one of two homes. A rare
+case with a workable default becomes one row of "Settled during the build" above. Anything
+else is corrected in the text alongside the code that exposed it.
+
+When the two hold, the owner merges the branches under review into `main`. That merge is
+the owner saying that the architecture is accepted, which `AGENTS.md` makes the condition
+for any code, and the feasibility tests begin after it.
 
 | File | State |
 |---|---|
-| [00-contracts.md](00-contracts.md) | Written. Under review: not yet on `main`. |
-| [01-knowledge-graph.md](01-knowledge-graph.md) | Written. Under review: not yet on `main`. |
-| [02-learner-model.md](02-learner-model.md) | Written. Under review: not yet on `main`. |
-| [03-writing-pad.md](03-writing-pad.md) | Written. Under review: not yet on `main`. |
-| [04-character-input.md](04-character-input.md) | Written. Under review: not yet on `main`. |
-| [05-reference-audio.md](05-reference-audio.md) | Written. Under review: not yet on `main`. |
-| [06-pronunciation-scoring.md](06-pronunciation-scoring.md) | Written. Under review: not yet on `main`. |
-| [07-lesson-engine.md](07-lesson-engine.md) | Written. Under review: not yet on `main`. |
-| [08-knowledge-map.md](08-knowledge-map.md) | Written. Under review: not yet on `main`. |
-| [09-fields-and-texts.md](09-fields-and-texts.md) | Written. Under review: not yet on `main`. |
+| [00-contracts.md](00-contracts.md) | Written. |
+| [01-knowledge-graph.md](01-knowledge-graph.md) | Written. |
+| [02-learner-model.md](02-learner-model.md) | Written. |
+| [03-writing-pad.md](03-writing-pad.md) | Written. |
+| [04-character-input.md](04-character-input.md) | Written. |
+| [05-reference-audio.md](05-reference-audio.md) | Written. |
+| [06-pronunciation-scoring.md](06-pronunciation-scoring.md) | Written. |
+| [07-lesson-engine.md](07-lesson-engine.md) | Written. |
+| [08-knowledge-map.md](08-knowledge-map.md) | Written. |
+| [09-fields-and-texts.md](09-fields-and-texts.md) | Written. |
 
 Records, which change no rule:
 
@@ -740,7 +742,9 @@ Code starts only after the full set is accepted.
 **By script.** What a script can check, a script checks: that every section a file points
 to exists, that every command is named in the file that owns it and is called with the
 arguments that file gives it, and that every row of a table has the cells of its header.
-These are the scripted checks that the merge waits for ("Status", above).
+These are the scripted checks that the merge waits for ("Status", above). The scripts are
+not yet in the repository. Until they are, the author of a branch runs them, and the
+branch's description gives the result.
 
 ## How each module will be verified
 
