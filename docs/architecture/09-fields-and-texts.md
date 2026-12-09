@@ -269,7 +269,7 @@ Section 4.25 lists them with their starting values. Those of the pipeline are in
 
 | Command | Does |
 |---|---|
-| `resolve terms` | Reads the files of 2.2. It reads and extends the classification registry of 4.2, and looks up a returning technical word’s concept in file 01’s concept registry. Reads the sources of 2.1, and the parsed syllabus, which says which words a built tier lists. Writes `curation/terms.tsv`, and for each technical term the concept code and the line of `senses.tsv` that 4.5 gives it. Prints a report: for each field its terms accepted, those accepted with their English unconfirmed, those that need their context, those that share their English with another term (4.6), those whose accepted English this run changed, each with the English it had (4.12), those refused with the reason of 4.3, and those whose list gives them a lower level than one of their parts (4.7); and the dictionary entries and conversion-group rows of the field that no list holds, as suggestions for the list. It is run before `build`, like file 01's resolvers, and a build never reads the dumps. |
+| `resolve terms` | Reads the files of 2.2. It reads `registry/field_words.tsv` and adds a row for each word it accepts for the first time (4.2), and it finds the concept of a technical word that comes back in file 01's registry of concepts. Reads the sources of 2.1, and the parsed syllabus, which says which words a built tier lists. Writes `curation/terms.tsv`, and for each technical term the concept code and the line of `senses.tsv` that 4.5 gives it. Prints a report: for each field its terms accepted, those accepted with their English unconfirmed, those that need their context, those that share their English with another term (4.6), those whose accepted English this run changed, each with the English it had (4.12), those refused with the reason of 4.3, and those whose list gives them a lower level than one of their parts (4.7); and the dictionary entries and conversion-group rows of the field that no list holds, as suggestions for the list. It is run before `build`, like file 01's resolvers, and a build never reads the dumps. |
 | The stage `select` (file 01) | Reads `terms.tsv` and `names.tsv`, and adds each term and each name to the build as a word, as it adds the words of `words.tsv`. A word that `terms.tsv` holds as technical is built as a word of its field alone, with no tier, even where a tier's list has since come to hold it (4.2). |
 | The stage `link` (file 01) | Builds a term's `made_of` edges from its `parts`, and each accepted text's sentences and the statements of its passed questions as phrases with `lesson` 0, split by file 01's three conditions as every phrase is. It stops the build, and names `texts check`, where an accepted text has no `rule` record under the version of the checker in use: a build made after the checker changed and before that command ran would carry texts that the new version has not read (4.12). It stops in the same way where an accepted text is read with an earlier English of one of its terms, which that command withdraws (4.12). |
 | The `domains` hook | Runs inside `build`, last of the hooks (file 01 section 3.1). Writes the tables of 2.4, with a `passage` row for every accepted passage, the `domain` nodes with their `sub_domain` and `in_domain` edges, the `technical` and `gloss_en` of each technical term, and the spelling table of 4.3 into `meta`. |
@@ -383,13 +383,14 @@ technical word ever shows English.
   and it stands on the fields sheet only (4.9). The tier that lists it is then taught
   without it, and the report of `resolve terms` names each such word.
 - **Where the first answer is kept.** `technical` is the word's own: one value, in every
-  field that lists the word. On first acceptance the resolver saves that 0 or 1 in
-  `registry/field_words.tsv`. Later runs copy it into every current membership row. A
-  word that returns after an absence keeps its recorded value. The concept of a technical
-  word is remembered separately. The concept that `resolve terms` issued for it
-  (4.5) stays in file 01's registry of concepts, whose rows are never deleted, with the
-  word's ID as its `anchor`. The README gives the build defaults for a technical word
-  that no field lists while a tier lists it, and for a retired concept code.
+  field that lists the word. When `resolve terms` first accepts a word it writes that 0 or
+  1 into `registry/field_words.tsv`, and every later run copies it from there into each of
+  the word's rows of `terms.tsv`. A word that left every list and comes back therefore has
+  the value it had. The concept of a technical word is remembered separately. The concept
+  that `resolve terms` issued for it (4.5) stays in file 01's registry of concepts, whose
+  rows are never deleted, with the word's ID as its `anchor`. The README gives the build
+  defaults for a technical word that no field lists while a tier lists it, and for a
+  retired concept code.
 - **The other direction needs no rule.** A word that was in a built tier before any list
   named it was never technical.
 
@@ -2014,11 +2015,12 @@ for connected speech.
      normal form.
    - A row whose English nothing confirms is accepted with `confirmed` 0.
    - On a first import with tier 1 present, 电脑 has `technical` 0. Remove it from every
-     field for one run, then restore it with tier 1 absent. Its mark is still 0.
-     In a separate fixture its first import is with tier 1 absent, so it has 1. Adding
-     tier 1 keeps it at 1. It then has no tier in the build and no tile on the meanings sheet, no loop holds it
-     while no destination is set, and the report names it. Taken off its list for one run
-     and put back with tier 1 present, it has `technical` 1 and the concept code it had.
+     field for one run, then restore it with tier 1 absent. Its mark is still 0. In a
+     separate fixture its first import is with tier 1 absent, so it has 1. Adding tier 1
+     keeps it at 1. It then has no tier in the build and no tile on the meanings sheet, no
+     loop holds it while no destination is set, and the report names it. Taken off its
+     list while tier 1 is present, it stops `resolve terms`, which names it, as the
+     README's list has it. Put back, it has `technical` 1 and the concept code it had.
      Added then to the list of a second field, it has 1 in that field's row too. A term
      whose list changes its English keeps its concept's code, and the row's label is the
      new English.
