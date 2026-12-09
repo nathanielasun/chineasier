@@ -60,12 +60,14 @@ fixes every field.
               "width_mm": 132.0, "height_mm": 82.0, "rate_hz": 90,
               "force_source": "none", "force_full": null },
   "box": { "x": 0.189, "y": 0.0, "w": 0.621, "h": 1.0 },
-  "chars": [ { "done_at": 5230 }, { "done_at": 9871 } ],
+  "chars": [ { "done_at": 5230 } ],
   "strokes": [
+    { "char": 0, "removed_at": 3100, "cut": false,
+      "points": [[0.412, 0.233, 0, null], [0.415, 0.241, 11, null]] },
     { "char": 0, "removed_at": null, "cut": false,
-      "points": [[0.412, 0.233, 0, null], [0.415, 0.241, 11, null]] }
+      "points": [[0.41, 0.24, 3700, null], [0.57, 0.24, 4050, null]] }
   ],
-  "events": [ { "t": 3100, "kind": "undo" }, { "t": 6200, "kind": "pause" } ]
+  "events": [ { "t": 3100, "kind": "undo" }, { "t": 5230, "kind": "done" } ]
 }
 ```
 
