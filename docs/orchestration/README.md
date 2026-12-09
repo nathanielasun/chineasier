@@ -71,8 +71,8 @@ owner sees it with the first pull request.
 | Role | Model and effort | What it does | What it is given |
 |---|---|---|---|
 | Lead | The session's own model, which the owner chooses | Cuts the work into units and writes each brief. Writes the script that starts the agents for a unit or for a batch of them (section 5). Decides what no test can settle, joins units, corrects the text where the code shows it wrong, and puts to the owner what is the owner's. | Everything |
-| Reviewer | Fable 5.2, high effort | The primary review of every unit: reads its tests and then its code against the sections it implements, and reports faults. | The brief, the unit's tests with their list, the diff of its code, and the gate's result. Never the builder's own account of the work. |
-| Builder | Sonnet 5.5: medium effort for a routine unit, high for a hard one. Fable 5.2 for a unit that is stuck (section 7). | Writes the code of one unit, in a working copy of its own, until the gate passes. | The brief, and the unit's interface and tests |
+| Reviewer | Fable 5.2, high effort | The primary review of every unit: reads its tests and then its code against the sections it implements, and reports faults. For a unit that is stuck it finds the cause (section 7). It writes no code of the program. | The brief, the unit's tests with their list, the diff of its code, and the gate's result. Never the builder's own account of the work. |
+| Builder | Sonnet 5.5: medium effort for a routine unit, high for a hard one | Writes the code of one unit, in a working copy of its own, until the gate passes. | The brief, and the unit's interface and tests |
 | Test writer | Sonnet 5.5, medium effort | Writes a unit's interface and turns its acceptance checks into tests, before its code exists. Later it turns a reviewer's finding into a test. | The brief, at a time when the unit has no code. For a finding: the finding and the code. |
 | Gate runner | Haiku 5.5 | Runs the gate, or a unit's tests alone, in a unit's working copy and returns what failed, as data. It judges nothing and changes nothing. | The working copy and the command |
 | Scout | Haiku 5.5 | Looks one thing up and returns it with its source: a library's documentation, a licence, a file format, a call of the operating system, or the place in the architecture where a rule lives. It changes nothing. | One question |
@@ -225,8 +225,10 @@ each language's tools with the scaffold, and each unit's tests with the unit.
 
 **A unit that does not pass.** After two rounds of repair the lead reads the failure. If
 the fault is in the approach, the lead writes a new plan into the brief and the unit is
-built again. If the cause is not understood, the unit is taken over by a builder on Fable
-5.2, which finds the cause and finishes it.
+built again. If the cause is not understood, the failure goes to Fable 5.2 as a question
+of its own: it finds the cause and writes no code, and the builder repairs the unit from
+what it found. So no unit is reviewed by the model that built it. A unit that still does
+not pass is put to the owner with what is known.
 
 **A text that is wrong, silent or of two minds.** A builder never guesses and never edits
 the architecture: it returns the question. The lead then does one of three things.
@@ -391,7 +393,7 @@ column, and the section that holds it is named there.
 
 | Question | Asks | Proposed here |
 |---|---|---|
-| 59 | Who builds a hard unit | Sonnet 5.5 at high effort, from a plan that the lead writes into the brief. Fable 5.2 reviews it, and builds only when the unit is stuck (sections 3, 4 and 7). |
+| 59 | Who builds a hard unit | Sonnet 5.5 at high effort, from a plan that the lead writes into the brief. Fable 5.2 reviews it and writes none of the program's code: when a unit is stuck it finds the cause, and the builder repairs it (sections 3, 4 and 7). |
 | 60 | How often the owner reviews and merges | One pull request for each stage, and a large stage in parts (section 10) |
 | 61 | What the lead may run without asking again | Within a stage that the owner has opened: runs of at most ten agents for one unit, for no more units at once than section 8 allows, inside the token target given with the stage (section 10) |
 | 62 | What of the owner's recordings an agent may read | No recording of the voice goes to a hosted model. A trace of handwriting may be read (section 9). |
