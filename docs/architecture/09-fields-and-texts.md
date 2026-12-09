@@ -1101,11 +1101,17 @@ given it again.
   text. Its `findings` are one list of the marks and the terms the run found, and an entry
   is a mark or a term by the fields it has. A text that is `withdrawn` already waits for
   its review to end, as it does with a later mark.
-- **The second review** is the one above. For a term the record names no sentence and no
-  statement, so the `read` sheet has no place to look on its account and no question is
-  answered again. Where the record names no mark, the reviewer whose `read` last passed
-  the text may read it again. That reading was not at fault, and to ask for another
-  reviewer would keep every such text out of the build until a second one was proved.
+- **The second review** is the one above, with two differences where the record names no
+  mark. No `compare` is made. The writer's account of each sentence was written with the
+  earlier English, and would differ in that one word from any reading made now, where one
+  `differ` refuses a text (4.14). And the reviewer whose `read` last passed the text may
+  read it again. That reading was not at fault, and to ask for another reviewer would keep
+  every such text out of the build until a second one was proved. For a term the record
+  names no sentence and no statement, so the `read` sheet has no place to look on its
+  account, and no question is answered again: the sheets of a question show no English.
+  What decides is the `sense` row of the new `read` (4.14), which holds the term as the
+  sentences use it to the English the learner is now shown. Where the record names a mark
+  as well, the review is the whole of the one above.
 - **A change of wording only** needs no review. Where a list changes a term's English
   without changing what it says, as when a misspelling is put right, the row names the
   English it had before in `reworded_from` (2.2). A text read with an English that a row
@@ -2254,8 +2260,8 @@ for connected speech.
      `link` and names `texts check`. That command sets both texts to `withdrawn`, each
      with a `use` record that names the term and both Englishes, and a second run adds no
      record. The `read` sheet of each gives the term its new English and names no
-     sentence, no `answer` sheet is written, and `texts take` takes the `read` from the
-     reviewer whose `read` passed the text before. With `read` and `compare` passed, and
+     sentence, no `compare` and no `answer` sheet is written, and `texts take` takes the
+     `read` from the reviewer whose `read` passed the text before. With `read` passed, and
      `source` for the `describe` text, each is `accepted` again, and a further `texts
      check` adds no record. With the earlier English in the row's `reworded_from`, the
      same change withdraws neither, the build goes ahead, and `texts report` lists both. A
