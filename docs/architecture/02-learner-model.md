@@ -105,9 +105,12 @@ profile's ID and creation date live in `profile.json` (file 00 section 8.1), so 
 or importing a profile changes no row. The schema version is SQLite's own version number
 for the file, which the migration tool keeps.
 
-Event kinds. An event about one node holds that node in `node_id`: the node introduced,
-flagged, spelled, consulted or looked at, or the destination. Where it is about none, or
-about several, `node_id` is null. `data` holds the rest, as the table says.
+Event kinds. A kind of event that is about one node holds that node in `node_id`: the node
+introduced, spelled, consulted or looked at, the destination set or cleared, and the node
+whose picture, clip, earlier form or strokes were flagged. In every other event `node_id`
+is null: a flagged sentence of a text has no node, and a `restart` or a `recap` keeps its
+nodes as a list in `data`, even where the list holds one. `data` holds the rest, as the
+table says.
 
 | Kind | Meaning |
 |---|---|
