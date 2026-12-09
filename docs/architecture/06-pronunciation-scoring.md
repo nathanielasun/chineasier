@@ -443,12 +443,14 @@ and per-syllable measurements in section 2.3, apart from the fields added by the
   entries produce attempt parts. Their `ord` counts only the parts actually emitted.
 - `scale` is null while the calibration is provisional. The service then builds the scale
   from the recording itself (4.6).
-- `near_misses` gives, under each distinct asked syllable of `syllables` and `alts`, the
-  list of near-misses that may be judged against it (4.9), each as `{ syllable, part }`
-  with `part` set to `opening`, `rest` or `both`. The core builds each list from file 01's
-  `close_sounds`, keeping built sounds of the same tone whose contrasting pair is in
-  `proof.json`, so the service needs neither `content.db` nor `phonology.toml`. It is
-  empty while `sounds` is false.
+- `near_misses` is an object with one key for each distinct asked syllable of `syllables`
+  and `alts`, written as it is there. Under it stands the list of near-misses that may be
+  judged against that syllable (4.9), each as `{ syllable, part }`. `part` says where the
+  near-miss differs: `opening` or `rest`, as the `kind` of the close sound has it, and
+  `both` for the kind `place`. The core builds each list from file 01's `close_sounds`,
+  keeping the built sounds of the same tone whose two openings or two rests are among the
+  `pairs` of `proof.json` (2.4), so the service needs neither `content.db` nor
+  `phonology.toml`. It is empty while `sounds` is false.
 - `ms` is the time the request took. It is not part of the detail.
 - A failed request is answered with `ok` false and `error`, which is `{ code, message,
   detail }` as file 00 has it.
