@@ -174,7 +174,7 @@ back to unresolved. It never accepts a row and never writes content.
 
 ### 2.4 `content.db` schema
 
-Schema version 3. Types are SQLite types. Tables marked † also have a `source_id` column.
+Schema version 1. Types are SQLite types. Tables marked † also have a `source_id` column.
 
 **`meta`**: `key`, `value`. Keys: `content_version`, `schema_version`, `pipeline_version`,
 `licences`, `redistributable`, `clips_hash` (section 4.1), and file 09's
