@@ -572,11 +572,11 @@ show the picture of the word's meaning, it shows the term's English.
 - **A rude expression is never a wrong choice**, in any question. 4.8 has the whole rule.
 - **A guess first** is offered for a technical term on the four conditions of file 07
   section 4.8, with a term standing where that section has a word with a picture. The ring
-  shows the term's English and that of up to three met terms of its field, nearest in the
-  field's order: two to four choices. With no met term in the field there is no guess. All
-  else is as file 07 has it: the answer follows at once, each character then lights with
-  its own picture, and an English wrongly chosen is handed back to its own term, written
-  and spoken.
+  shows the term's English and that of up to three met terms of its field: the nearest in
+  the field's order of those that share no English with it or with one another. That is
+  two to four choices. With no such term there is no guess. All else is as file 07 has it:
+  the answer follows at once, each character then lights with its own picture, and an
+  English wrongly chosen is handed back to its own term, written and spoken.
 - **A term that needs its context has no guess and no `meet` step.** It is introduced in a
   passage (4.22).
 - **What an attempt records.** A picture entry of the prompt, `{ concept, asset, target
@@ -1982,8 +1982,9 @@ for connected speech.
 4. **Teaching a term.**
    - Each row of the table of 4.6 holds on the stage: English stands where the picture
      would.
-   - A field of choices for a term holds English in every place, no two alike, and none of
-     a rude expression unless that expression is the term asked.
+   - A field of choices for a term holds English in every place, no two of terms that
+     share an English, and none of a rude expression unless that expression is the term
+     asked. The ring of a guess keeps the same rule.
    - With three met terms in the field, a term that meets file 07's conditions for a
      guess opens with a guess among four, and with one met term, among two. With none, it
      opens without one.
