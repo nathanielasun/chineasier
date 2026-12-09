@@ -496,8 +496,8 @@ Designed in full in [09-fields-and-texts.md](09-fields-and-texts.md). In outline
   syllabus listed it. Its English stands where an everyday word's picture would: in its
   introduction, in its questions, on its card and on the closing screen. The opening
   screen has no words, and draws the term as a mark that says its meaning comes later.
-  English that no source confirms is shown with a question mark. No other word is given
-  English.
+  English that no source confirms is shown with a question mark, except among the choices
+  of a question. No other word is given English.
 - **When a term is offered.** Only once the learner has set a destination in its field.
   The field's terms then come in the field's own order, and a term made of terms comes
   after its parts. Nothing is locked.

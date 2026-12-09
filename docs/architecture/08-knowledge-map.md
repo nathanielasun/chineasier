@@ -180,8 +180,9 @@ commands of file 07.
     and the list is the one syllable given there. The map never shows a spelling for the
     first time, so it records no `spelled` event.
   - `term` is what file 09's `term` returns for a technical term, with `lines` cut down to
-    the describing sentences that may be shown (file 09 section 4.5). It is null for every
-    other node.
+    the describing sentences that may be shown (file 09 section 4.5) and with `unmarked`
+    left out: the map draws no ring of choices, and its card shows `english`. It is null
+    for every other node.
 - `map_spelled` returns a list of `{ sound, syllable }`. With the pinyin tool off it is
   empty. With it on, a sound is listed when a word that file 02's `learner_spelled` lists
   is written with it, which is file 04's second condition for spelling a sound (its
