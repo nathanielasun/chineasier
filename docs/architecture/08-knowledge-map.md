@@ -787,9 +787,8 @@ that is one already, `learner_clear_destination`. Several may be active (file 02
   region of the fields sheet, through its `domain`: the route is the field's (file 09
   section 4.7). Not the grammar region, a category or `rest`, which are no nodes. Not a
   met item with nothing unmet on its route.
-- **Where there is no way to it yet**, `learner_set_destination` returns no route. The
-  map then drops it again with `learner_clear_destination`, and the card shows the later
-  mark: a destination with no route would steer nothing.
+- **Where there is no way to it yet**, `learner_set_destination` returns no route and sets
+  no destination (file 02 section 4.14), and the card shows the later mark.
 - **The route** is ringed in Azurite: each word and pattern on it, numbered in the
   route's own order. A character or part on the route has no tile, and is ringed inside
   its word once the sheet is near enough. A sound on it is ringed on the sounds sheet.
@@ -1062,9 +1061,10 @@ because `build` stops without it.
    - On a node that is not ready the card shows the later mark, no run starts, and the
      map still holds the pad.
 8. **Destinations.** Setting one rings the tiles of its route and numbers them in the
-   order `learner_set_destination` returned. Dropping it removes the rings. A region's
-   key sets its concept. On a character that no ready word needs, the key leaves no
-   destination set. A sound on a route is ringed on the sounds sheet.
+   order `learner_set_destination` returned. Dropping it removes the rings. A region's key
+   sets its concept. On a character that no ready word needs, or on a term that is held
+   back, the key leaves no destination set and no event in the record, and the card shows
+   the later mark. A sound on a route is ringed on the sounds sheet.
 9. **Starting over.** A hold shorter than `restart_hold_ms` records nothing. A full hold
    in the writing view on 好 records one `restart` naming `char:好` and its writing
    skills. The tile then shows the lowest colour of the scale in the writing view and

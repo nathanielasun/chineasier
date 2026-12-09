@@ -1710,7 +1710,8 @@ A destination is any node. Several may be active; they share `destination_share`
 `learner_set_destination` and `learner_route` return the route and its cost, so the
 learner can see how far away it is. Where no ready word needs the node, there is no route
 yet, and they say so. There is none to a term that is held back either (4.10; file 09
-section 4.5).
+section 4.5). A destination with no route would steer nothing, so
+`learner_set_destination` then sets none and records no event.
 
 ### 4.15 Replay
 
