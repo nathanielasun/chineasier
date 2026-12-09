@@ -2159,7 +2159,9 @@ Exact function names in these crates are confirmed when the project is scaffolde
     hint has no picture is brought as a shape and charged no meaning. When the picture
     arrives, a rebuild on the new build still leaves the meaning unmet, and the next item
     that uses the part brings and charges it. A node that two items of one loop both bring
-    is charged once. A check that fails leaves the loop's charge as it was.
+    is charged once. A check that fails leaves the loop's charge as it was. `learner
+    order` writes the build's content version and then each word and pattern it would
+    teach once, and run again on the same build it writes the same file.
 12. **Loops.** A building-block loop has at most five items, each a word, apart from a
     carried pattern. 尔, a one-off piece of 你, costs nothing and has no state. A shape-only
     part arrives inside its character and is never the target of a question. 吗 is taught

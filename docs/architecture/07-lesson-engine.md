@@ -2684,9 +2684,10 @@ The lesson engine comes at step 3 of the overview's build order. That step also 
 ahead of their own steps, the two things it cannot run without: file 03's capture layer,
 because choosing is by touch, and file 04's `build_reveal`, which a `parts` step uses and
 which only reads file 01's data. The pad's scoring and modes arrive at step 4, speech at
-step 6, building at step 7 and the pinyin tool at step 9. Until a kind of exercise
-exists, `learner_set_askable` leaves its skills out, and they are asked as unasked skills
-once it does. Each group below names the step at which it can first be checked.
+step 6, building at step 7, fields and readings at step 8, and the pinyin tool at step 9.
+Until a kind of exercise exists, `learner_set_askable` leaves its skills out, and they are
+asked as unasked skills once it does. Each group below names the step at which it can
+first be checked.
 
 | Overview step | Taught | Asked | Captured |
 |---|---|---|---|
@@ -2694,6 +2695,7 @@ once it does. Each group below names the step at which it can first be checked.
 | 4 | Also `trace` and `guided`, so that a character's stroke order counts as introduced | Also `write` and `gap_write`, and the opening check in writing | Stroke traces |
 | 6 | Also sounds and words said after the model | Also `echo`, `picture_say`, `see_say` | Recordings |
 | 7 | Nothing more | Also `build` and `gap_build` | Nothing more |
+| 8 | Technical terms, with their English where a picture would stand, and a term that needs its context in a reading (file 09) | Also `passage_pick` and `sentence_say` | Nothing more |
 | 9 | Spellings | Also `spell` | Nothing more |
 
 **A profile begun at an earlier step loses nothing.** A character that was watched and
