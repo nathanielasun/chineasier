@@ -144,9 +144,22 @@ A **scope** is a tier (`tier:1`) or a domain.
 
 ### 3.1 Profile commands (UI)
 
-`profile_list`, `profile_create`, `profile_open`, `profile_rename`, `profile_duplicate`,
-`profile_archive`, `profile_export`, `profile_import`, `profile_delete`,
-`profile_guest_start`, `profile_guest_end`.
+The profile returned here has the fields of `profile.json` in file 00 section 8. `id`
+means its `profile_id`, and `name` is its display name as text. Section 4.17 defines
+when a profile becomes visible and how confirmation, copying and recovery work.
+
+| Command | Successful result |
+|---|---|
+| `profile_list()` | The list of visible profiles. |
+| `profile_create(name)` / `profile_rename(id, name)` | The created learner profile or the renamed profile. |
+| `profile_open(id)` | The profile now open, after migration. |
+| `profile_duplicate(id)` / `profile_import(file)` | The profile created by copying or importing, with its assigned ID. |
+| `profile_export(id, file, include_unreferenced)` | Returns nothing once the archive is complete. The boolean includes captures that no attempt names when true. |
+| `profile_archive(id)` / `profile_delete(id)` | Returns nothing on completion. Delete follows explicit confirmation (4.17). |
+| `profile_guest_start()` / `profile_guest_end()` | Start returns the temporary profile. End closes it and returns nothing. |
+
+For import and export, `file` is a string token for the local archive the learner chose.
+The core resolves it to the source or destination. Errors use file 00 section 9.
 
 ### 3.2 Learner commands (UI and lesson engine)
 
