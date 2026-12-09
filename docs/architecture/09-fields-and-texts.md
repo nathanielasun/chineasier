@@ -1253,13 +1253,16 @@ words its reviewer read it with, whatever words the build has gained since.
 - **A word added changes nothing.** A later tier may add a word written as two words that
   stand side by side in a sentence of the bank, as 吃饭 is beside 吃 and 饭. The sentence
   keeps its two items, and a sentence written after that has the one. The two then stand
-  differently in the bank, each as it was read.
+  differently in the bank, each as it was read. A short form that a later list makes a
+  built word of its own stays, in the same way, the short form it was read as (4.4).
 - **A word lost refuses the text.** An item is in the build while its `node` is a built
   word and, where `short` is 1, while the term's row of `terms.tsv` still gives its `text`
-  as the short form. `link` stops, and names `texts check`, where an item that the file of
-  an accepted text holds is not (3.1). That command reads the text again, check 2 fails on
-  the item, and the text is dealt with as 4.12 deals with any that fails: one that is
-  `accepted` or `withdrawn` becomes `refused`.
+  as the short form. The items that count are those of a text's sentences and of its
+  questions' statements, the statement of a question that was refused left out, since no
+  build makes a phrase of it (4.12). `link` stops, and names `texts check`, where such an
+  item of an accepted text is not in the build (3.1). That command reads the text again,
+  check 2 fails on the item, and the text is dealt with as 4.12 deals with any that fails:
+  one that is `accepted` or `withdrawn` becomes `refused`.
 - **Which words a sentence is first split with.** `texts check` first runs the stage
   `select`, which can be run alone (file 01 section 4.1), and takes the words that stage
   gives: those of the curation files as they stand, with the sources as a build last
