@@ -92,8 +92,9 @@ The map keeps nothing of its own in `user.db`. What is done on it reaches the pr
 through file 02:
 
 - a `looked` event for each look (4.9), through `learner_mark_looked`;
-- a destination set or cleared (4.12), and an item started over or a restart taken back
-  (4.13), each through file 02's own command, which records the event;
+- a destination set or cleared (4.12), an item started over or a restart taken back
+  (4.13), and a picture or strokes marked as seeming wrong (4.10), each through file 02's
+  own command, which records the event;
 - the preference `map.pointer`, `off` (the default) or `on` (4.8).
 
 An item tried from the map is a run of file 07's, which records its attempt (4.11). The
@@ -135,10 +136,10 @@ The web view also calls these commands of other files directly: `learner_confide
 `learner_propose`, `learner_frontier`, `learner_destinations`, `learner_set_destination`,
 `learner_clear_destination`, `learner_route`, `learner_restart`, `learner_cancel_restart`,
 `learner_flag`, `learner_preference_get` and `learner_preference_set` (file 02);
-`spell_candidates` (file 04); `pad_stream` and `ink_reference` (file 03);
-`graph_get_strokes` and `graph_get_assets` (file 01), for a character or part drawn from
-its strokes and for a picture; and, to come back from an attempt, the lesson commands of
-file 07.
+`spell_candidates` (file 04); `field_find` (file 09); `pad_stream` and `ink_reference`
+(file 03); `graph_get_strokes` and `graph_get_assets` (file 01), for a character or part
+drawn from its strokes and for a picture; and, to come back from an attempt, the lesson
+commands of file 07.
 
 **Shapes.** A field that does not apply is null, and a list with nothing in it is empty.
 `map_leave` and `map_looked` return nothing.
