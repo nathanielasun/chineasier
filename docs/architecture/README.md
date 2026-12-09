@@ -690,6 +690,22 @@ that the owner has reviewed (`AGENTS.md` at the repository root gives the rule).
 then a file is under review, however often it has been revised. Before git, acceptance
 was recorded in this table revision by revision. That record is in this file's history.
 
+**What acceptance waits for.** The owner's decision. No read of a text this size comes
+back empty, so acceptance does not wait for a review that finds nothing. It waits for
+three things.
+
+1. The scripted checks pass. They are checks of the files against one another: every
+   section a file points to exists, every command is named in the file that owns it and is
+   called with the arguments that file gives it, and every row of a table has the cells of
+   its header.
+2. No decision of the owner's is open.
+3. Whatever a later read finds has one of two homes. A rare case with a workable default
+   becomes one row of "Settled during the build" above. Anything else is corrected in the
+   text, in the same branch as the code that exposed it.
+
+When the three hold, the branches under review are merged into `main`, and the feasibility
+tests begin.
+
 | File | State |
 |---|---|
 | [00-contracts.md](00-contracts.md) | Written. Under review: not yet on `main`. |
