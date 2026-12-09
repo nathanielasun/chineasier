@@ -388,8 +388,8 @@ technical word ever shows English.
   word that returns after an absence keeps its recorded value. The concept of a technical
   word is remembered separately. The concept that `resolve terms` issued for it
   (4.5) stays in file 01's registry of concepts, whose rows are never deleted, with the
-  word's ID as its `anchor`. That anchor identifies the returning technical word's concept. Two rare cases of this are on the README's list for the build: a run in which no
-  list holds the word and a tier's list does, and a row that was retired.
+  word's ID as its `anchor`. The README gives the build defaults for a technical word
+  that no field lists while a tier lists it, and for a retired concept code.
 - **The other direction needs no rule.** A word that was in a built tier before any list
   named it was never technical.
 
@@ -974,8 +974,8 @@ has carried it under its code, and learners' records name that passage and its q
 A text still `proposed` that fails is dealt with as at step 3. A passing recheck can
 complete all the conditions of acceptance as well. Whichever command completes them sets
 `accepted` in the registry and assigns codes to its sentences and passed statements in
-file 01's `registry/phrases.tsv` in the same update. A build does not go ahead of that run:
-`link` stops where an accepted text has no `rule` record under the checker in use (3.1).
+file 01's `registry/phrases.tsv` in the same update. During a build, `link` stops where
+an accepted text has no `rule` record under the checker in use (3.1).
 The registry and the texts are in git, so a version of the checker that refused in error
 is undone by reverting what its run wrote.
 
@@ -1084,8 +1084,8 @@ against the number in the code it runs with (3.1).
    once.
 5. **New to the bank.** A sentence or question statement already claimed by an accepted
    or withdrawn text belongs to it. Between proposed texts the earlier last `write` has
-   priority, with the smaller code breaking a tie. A passage that repeats another's sentences is no
-   new passage. And a sentence of the bank is one phrase, with one text's code, licence,
+   priority, with the smaller code breaking a tie. One bank sentence is one phrase,
+   with one text's code, licence,
    attribution and voice (2.4, 4.16), so no two texts that may reach a build can hold the
    same one. The other text need not be accepted yet: of two texts under review that share
    a sentence, the later written fails, whichever is checked first. A sentence of a text
@@ -1094,9 +1094,10 @@ against the number in the code it runs with (3.1).
    and sets the status. A newly conflicting proposal gets a refusal at this check.
 6. **The questions.** A `passage` has two, and a text of another kind has none. For each:
    the statement is not a sentence of the passage, does not contain one, and is not
-   contained in one. The statement holds a word that tracks `read`. The gap selects an existing whole-item match in the statement. For an older text
-   whose `gap` is a string, a single match identifies it. Multiple matches require the
-   intended occurrence from the author before review or publication. The right choice and the three wrong ones are four different texts,
+   contained in one. The statement holds a word that tracks `read`. The gap selects a whole-item
+   match in the statement. For an older text with a string `gap`, a single match identifies it.
+   If several match, recover the occurrence from the reviewed sheet or have the author
+   mark it before review. The right choice and the three wrong ones are different texts,
    and each stands in the passage as whole items. The right choice stands in a sentence
    the question rests on. It rests on at least two sentences. Neither the statement nor
    any choice holds a rude expression (4.8). The right choices of the two differ.
@@ -1957,9 +1958,9 @@ for connected speech.
      normal form.
    - A row whose English nothing confirms is accepted with `confirmed` 0.
    - On a first import with tier 1 present, 电脑 has `technical` 0. Remove it from every
-     field for one run, then restore it with tier 1 absent. Its mark is still 0. In a separate fixture
-     its first import is with tier 1 absent, so it has 1. Adding tier 1 keeps it at 1. It
-     then has no tier in the build and no tile on the meanings sheet, no loop holds it
+     field for one run, then restore it with tier 1 absent. Its mark is still 0.
+     In a separate fixture its first import is with tier 1 absent, so it has 1. Adding
+     tier 1 keeps it at 1. It then has no tier in the build and no tile on the meanings sheet, no loop holds it
      while no destination is set, and the report names it. Taken off its list for one run
      and put back with tier 1 present, it has `technical` 1 and the concept code it had.
      Added then to the list of a second field, it has 1 in that field's row too. A term
