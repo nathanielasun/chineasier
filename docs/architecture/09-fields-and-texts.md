@@ -1031,12 +1031,12 @@ seeming wrong, with the key that marks a picture or a clip in a lesson (file 07)
   record: a `read`, a `compare` and a `source` where each is made, and an `answer` for
   each question whose statement that record names. The text is `refused` for good as soon
   as one of the first three is `refuse`: a text that failed in use is not written again.
-  It is `accepted` again when each of those three that is made is `pass` and every such
-  `answer` record is filed, so that no passage goes back into a build while a marked
-  question is still unjudged. A question whose new `answer` record is `refuse` is dropped
-  as 4.14 drops any. A passage left with no passed question (2.3) is not accepted again:
-  it waits for a question still to be judged, and is `refused` once each is judged and
-  none has passed, as in any review (4.14).
+  It is `accepted` again when each of those three that is made is `pass`, every such
+  `answer` record is filed, and, where it is a passage, one of its questions has passed
+  (2.3). So no passage goes back into a build while a marked question is still unjudged. A
+  question whose new `answer` record is `refuse` is dropped as 4.14 drops any. A passage
+  left with no passed question waits for one still to be judged, and is `refused` for good
+  once each is judged and none has passed.
 - **Closing the marks.** When `texts take` files the record that settles the text either
   way, it also sets to `resolved` every line of `flags.tsv` that the latest `use` record
   names. That record is the decision file 01 asks for before a line is closed, and without
