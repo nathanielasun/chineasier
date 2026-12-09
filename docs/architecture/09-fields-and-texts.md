@@ -1071,13 +1071,13 @@ what failed. The checker has a version, which the record carries.
    same one. The other text need not be accepted yet: of two texts under review that share
    a sentence, the later written fails, whichever is checked first. A sentence of a text
    that is `refused` is free again.
-6. **The questions.** For each: the statement is not a sentence of the passage, does not
-   contain one, and is not contained in one. The statement holds a word that tracks
-   `read`. The gap is whole items of the statement. The right choice and the three wrong
-   ones are four different texts, and each stands in the passage as whole items. The right
-   choice stands in a sentence the question rests on. It rests on at least two sentences.
-   Neither the statement nor any choice holds a rude expression (4.8). Where there are two
-   questions, their right choices differ.
+6. **The questions.** A `passage` has two, and a text of another kind has none. For each:
+   the statement is not a sentence of the passage, does not contain one, and is not
+   contained in one. The statement holds a word that tracks `read`. The gap is whole items
+   of the statement. The right choice and the three wrong ones are four different texts,
+   and each stands in the passage as whole items. The right choice stands in a sentence
+   the question rests on. It rests on at least two sentences. Neither the statement nor
+   any choice holds a rude expression (4.8). The right choices of the two differ.
 7. **Pairs to look at.** This one refuses nothing. For each two words that stand side by
    side in a sentence or a statement, the checker looks for the same two side by side in
    text written by people: Tatoeba's sentences and the first `pair_pages` pages of Chinese
@@ -1167,8 +1167,10 @@ reviewer chooses, or says the text does not settle it.
   Generating the sheets again reproduces the same IDs and choice orders. `texts take`
   keeps each answer beside its sheet and adds the question's one `answer` record when
   every required run of this review is filed. The record names those sheets.
-- A text of the kind `passage` keeps the questions that pass (4.12), and with none it is
-  refused. An `introduce` or a `describe` text has no question, and needs none.
+- A text of the kind `passage` keeps the questions that pass (4.12). Once each of its
+  questions is judged and none has passed, the review has refused the text, as a `read`
+  that fails refuses it (4.12, step 5). An `introduce` or a `describe` text has no
+  question, and needs none.
 
 **`source`: whether a text about a term says only what its sources say.** It is asked of
 an `introduce` and of a `describe` text. The sheet gives the text's sentences and the
@@ -2060,7 +2062,9 @@ for connected speech.
      them with a third, is refused on the runs that give it the two it names. One that
      names three sentences and is settled by two of them is refused on the runs that leave
      the third out.
-   - A passage both of whose questions are refused is refused.
+   - A passage both of whose questions are refused is refused in review, and a model's is
+     written again where a rewrite is left. A passage filed with one question, or with
+     none, fails check 6.
    - A `describe` text of one sound sentence is filed by `texts take`, passes `texts
      check` and a review that lists no fact, and stands in the build as its term's
      describing sentence. One that `texts plan` took from a page has no `meaning`, is
