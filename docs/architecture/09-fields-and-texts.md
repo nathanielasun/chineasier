@@ -1086,7 +1086,12 @@ given it again.
 - **The English a text is read with** is, for each technical term, what the text's brief
   gives: the term's entry in `allowed`, or `english` for the term the text is about. Once
   a `use` record of the text names the term, it is the English that the latest such record
-  gives as `now`. Every `read` sheet of the text gives the term with that English.
+  gives as `now`. Every `read` sheet of the text gives the term with that English. A text
+  that is not yet `accepted` is therefore written and reviewed with its brief's English,
+  whatever has become of the term since, and is withdrawn by this rule in the run that
+  accepts it or the next: its sheets are not made again as the English moves. The same
+  holds of an English changed a second time while a review is under way, which the review
+  after it answers.
 - **Withdrawing it.** `texts check` takes each text that is `accepted`, and of it the term
   it is about and each technical term of its brief's `allowed` whose written form, or the
   short form its entry gives, stands in one of its sentences or in the statement of one of
