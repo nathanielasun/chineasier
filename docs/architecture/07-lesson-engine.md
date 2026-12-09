@@ -1588,8 +1588,10 @@ that begins a pause is such a key. After the program was closed or lost, that mo
 not known, and the time away is counted from the last thing the loop recorded. The
 practice steps of an introduction are recorded too, so that is never long before the
 learner really stopped. The time away is tested whenever the learner next acts: when a
-pause is lifted, when the machine wakes, when the opening screen is shown, and when a
-loop is started.
+pause is lifted, when the machine wakes, when the opening screen is shown, when a run of
+any kind is started, the map's included, and before any other learner row is recorded,
+such as a look, a destination or a restart on the map. So a loop that must be closed is
+closed before anything else is written, as file 02 section 2.1 requires.
 
 | Away for | What happens |
 |---|---|
