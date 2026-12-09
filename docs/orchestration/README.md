@@ -150,10 +150,10 @@ it does.
 
 | Shape | When | Agents |
 |---|---|---|
-| Plain | A routine unit | Test writer, builder, reviewer, and one round of proof and repair: about six |
+| Plain | A routine unit | Test writer, builder, gate runner, reviewer, and one round of proof and repair with its own run of the gate and its own review: about eight |
 | With scouts | The brief lists open facts | One to three scouts first |
 | Two builds | A hard unit for which the text allows two approaches | Two builders with different plans. The gate runs on both, and the reviewer says which stands. |
-| Batch | Several routine units that share no folder | Each unit passes through the plain shape by itself, and none waits for another |
+| Batch | Several routine units that share no folder | Each unit passes through the plain shape by itself, and none waits for another to be built. They are joined one at a time (section 8). |
 | Sweep | The end of a stage | Three reviewers read the stage's whole diff, each for one thing: the seams, the failure cases, the standing rules. Their findings are proved as a unit's are. |
 
 Every agent returns its result as data in a fixed form: a builder's commits and open
@@ -161,9 +161,11 @@ questions, a reviewer's findings, a gate's failures. The script decides what hap
 from that data, and no model does.
 
 The runner sets some limits that the shapes must fit. A script can start agents, and
-cannot itself read a file or run a command, so the gate is run by an agent or by the lead.
-At most 16 agents run at once, and fewer on a machine with few cores. A run that stops can
-be taken up again in the same session, and what its agents had finished is not done twice.
+cannot itself read a file or run a command, so the gate is run by the gate runner, or by
+the lead between two scripts. At most 16 agents run at once, and fewer on a machine with
+few cores. A script may start more than that, and the rest wait their turn. A run that
+stops can be taken up again in the same session, and what its agents had finished is not
+done twice.
 
 ## 6. The gate
 
@@ -262,9 +264,10 @@ without a brief repeating them.
   two or three parts. The lead asks before it pushes a stage's branch and opens the pull
   request, and the owner reviews and merges it. Inside a stage the lead joins units
   without asking (question 60).
-- **Opening a stage.** Nothing of a stage is run until the owner opens it. From then on
-  the lead may run workflows for that stage's units without asking again, each of at most
-  ten agents. A wider run is asked for first (question 61).
+- **Opening a stage.** Nothing of a stage, or of the feasibility tests, is run until the
+  owner opens it. From then on the lead may run workflows for that stage's units without
+  asking again: at most ten agents for a unit, and no more units at once than section 8
+  allows. A wider run is asked for first (question 61).
 - **Spending.** The owner gives a token target with each stage. The lead keeps its runs
   within it, reports against it, and stops at it.
 - **A second opinion from another maker's model**, as the carbon review of the
@@ -332,7 +335,7 @@ column, and the section that holds it is named there.
 |---|---|---|
 | 59 | Who builds a hard unit | Sonnet 5.5 at high effort, from a plan that the lead writes into the brief. Fable 5.2 reviews it, and builds only when the unit is stuck (sections 3, 4 and 7). |
 | 60 | How often the owner reviews and merges | One pull request for each stage, and a large stage in parts (section 10) |
-| 61 | What the lead may run without asking again | Within a stage that the owner has opened: workflows of at most ten agents, inside the token target given with the stage (section 10) |
+| 61 | What the lead may run without asking again | Within a stage that the owner has opened: workflows of at most ten agents for a unit, for no more units at once than section 8 allows, inside the token target given with the stage (section 10) |
 | 62 | What of the owner's recordings an agent may read | No recording of the voice goes to a hosted model. A trace of handwriting may be read (section 9). |
 | 63 | What may be added before the architecture is on `main` | The gate with its checks of the documents, the role files and the work list. Nothing of the program (section 13). |
 | 64 | Which branch a correction to the text goes on during the build | The stage's own branch, as a commit of its own, so that one pull request shows the code and the sentence it corrected. Rule 2 of `AGENTS.md` is amended to allow it (section 7). |
