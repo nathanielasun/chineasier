@@ -574,8 +574,8 @@ show the picture of the word's meaning, it shows the term's English.
   English. Such a term is not checked cold in writing and is on no writing ladder, and it
   is not asked by `picture_say` while both are met. It is still recognised by ear and by
   sight, and its writing is taught, with the clip that says which of the two is meant. The
-  report of `resolve terms` lists the terms that share an English, and the search of 4.9
-  shows those with the same shown English as one candidate.
+  report of `resolve terms` lists the terms that share an English. The search by English
+  shows some of them as one candidate, by a narrower rule of its own (4.9).
 - **A rude expression is never a wrong choice**, in any question. 4.8 has the whole rule.
 - **A guess first** is offered for a technical term on the four conditions of file 07
   section 4.8, with a term standing where that section has a word with a picture. The ring
@@ -753,18 +753,20 @@ on the meanings sheet. Here the letters typed are English.
 - **Terms shown by the same English are one candidate.** 可控核聚变 and 受控核聚变 are both shown as
   "controlled nuclear fusion" (4.6), and two candidates that read alike could not be told
   apart. So the terms found whose shown English is the same string stand together as one
-  candidate, at the place of the first of them and in their order. Two terms whose shown
-  English differs, if only by a mark of 4.5, are two candidates. At most `finder_max`
-  candidates are returned, and each holds every term found for it.
+  candidate, at the place of the first of them and in their order. This goes by the string
+  and not by the key of 4.6, which takes in more: "The laser" and "laser" share a key, and
+  so do two terms of which one alone bears a mark of 4.5. Each such pair is two
+  candidates, since the learner can tell them apart. At most `finder_max` candidates are
+  returned, and each holds every term found for it.
 - A space is part of the text typed. Return takes the highlighted candidate, and a digit
   takes one by its place.
 - A candidate is drawn as its English alone, so a list of candidates gives nothing away.
-  One that stands for several terms shows their number after the English. Taking a
-  candidate of one term closes the bar, shows the sheet with that tile at the centre and
-  its characters readable, as file 08's search does (its section 4.14), and selects it.
-  Taking the candidate of an unmet term is a look (file 08 section 4.9), since it shows
-  which characters that English belongs to. Nothing is set by typing: the destination key
-  then works on the tile as on any other.
+  One that stands for several terms also shows how many it stands for. Taking a candidate
+  of one term closes the bar, shows the sheet with that tile at the centre and its
+  characters readable, as file 08's search does (its section 4.14), and selects it. Taking
+  the candidate of an unmet term is a look (file 08 section 4.9), since it shows which
+  characters that English belongs to. Nothing is set by typing: the destination key then
+  works on the tile as on any other.
 - **Taking a candidate of several terms** puts those terms in the bar in place of the
   candidates, each drawn as its characters. Return or a digit takes one of them, and that
   does what taking a candidate of one term does. Any key that changes the text typed
