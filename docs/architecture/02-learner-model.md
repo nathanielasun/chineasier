@@ -280,7 +280,7 @@ as the `loop` row keeps it:
 | Field | Shape | Meaning |
 |---|---|---|
 | `item` | a word or pattern ID | |
-| `carried` | boolean | |
+| `carried` | boolean | True where an earlier loop taught the item and this one carries it (4.10). The loop asks it and does not introduce it again, so it is never named in `left_out`. |
 | `unasked` | list of `{ node, skill }` | For a carried item, its skills still unasked. Otherwise empty. |
 | `brings` | list of node IDs | The unmet nodes it brings, a carrier sound included. A node that two items bring is listed with the first. |
 | `sides` | `{ listen, read, write }`, or null for a pattern | Each is `teach` or `check`, or null for a side that has nothing left to teach, which the loop leaves alone (4.10). |
