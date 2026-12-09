@@ -340,6 +340,7 @@ core's clock; `stopped`, with `reason` (`quiet`, `key`, `max_length`, `idle`, `f
 | `asked` | list of integers | The syllables asked for, by their place in `syllables`, counted from 0. |
 | `words` | list of `{ word, from, to }`, or absent | For a `sentence` only: the words asked, in the order of their items in the phrase. `word` is the word's node ID, and `from` and `to` are the places in `syllables` of its first and last syllable. `asked` then holds every syllable of every one of them. |
 | `reference` | `{ asset, voice, pace }` | The clip the answer is compared with, as the prompt's `reference` has it (file 07 section 2.1). |
+| `phrase` | phrase ID, or null | For `phrase_word` and `sentence`, the phrase that owns the reference clip. |
 | `carrier` | sound ID, or null | For a frame, the carrier's sound. |
 
 - The syllables asked for are never named by a word or a sound: a word that stands twice
@@ -393,7 +394,7 @@ path.
   "syllables": ["ni2", "hao3"], "alts": [], "asked": [0, 1],
   "reference": { "audio": "/…/media/3f9c….flac", "spans": [[40, 310], [310, 720]] },
   "scale": { "low_hz": 92.6, "high_hz": 185.3 },
-  "sounds": false, "pairs": [], "params_version": 3 }
+  "sounds": false, "near_misses": {}, "params_version": 3 }
 ```
 
 The reply below shows the verdict fields. A full `score` reply also carries the whole-answer
@@ -433,8 +434,12 @@ and per-syllable measurements in section 2.3, apart from the fields added by the
   entries produce attempt parts. Their `ord` counts only the parts actually emitted.
 - `scale` is null while the calibration is provisional. The service then builds the scale
   from the recording itself (4.6).
-- `pairs` lists the pairs of sounds that may be judged (4.9). The core takes them from
-  `proof.json`; the service reads no proof. It is empty while `sounds` is false.
+- `near_misses` gives, under each distinct asked syllable of `syllables` and `alts`, the
+  list of near-misses that may be judged against it (4.9), each as `{ syllable, part }`
+  with `part` set to `opening`, `rest` or `both`. The core builds each list from file 01's
+  `close_sounds`, keeping built sounds of the same tone whose contrasting pair is in
+  `proof.json`, so the service needs neither `content.db` nor `phonology.toml`. It is
+  empty while `sounds` is false.
 - `ms` is the time the request took. It is not part of the detail.
 - A failed request is answered with `ok` false and `error`, which is `{ code, message,
   detail }` as file 00 has it.
@@ -659,7 +664,8 @@ finds no speech at all, only a door or a cough, is `unusable`, as `silent`.
   with the same clip.
 - **When that clip is gone**, as it may be for an attempt scored again after the content
   was rebuilt, another clip of the same owner that says the same syllables stands in. For
-  a frame that is one on the same carrier, which `expected` names. Among those, it is one
+  a frame that is one on the same carrier, and for `phrase_word` or `sentence` one of the
+  same `phrase`, each of which `expected` names. Among those, it is one
   of the same voice and pace where the build has it, otherwise one of the same pace,
   otherwise the first. The lost clip's voice and pace are read from the attempt's prompt,
   which writes them beside `reference` for this (file 07): the clip itself can no longer
@@ -1641,8 +1647,9 @@ overview's build order. The rest follow at its step 6.
 10. **Repeatable.** The same recording, expected answer, scale and versions give
     byte-identical detail. The time taken is beside the detail, not in it. Scoring an old
     recording under a new version appends a rescore and changes nothing else. An attempt
-    scored again after its reference clip has gone from the content is lined up with
-    another clip of the same owner, and its result has `reference_substituted` set.
+    scored again after its reference clip has gone from the content, a `phrase_word` or a
+    `sentence` included, is lined up with another clip of the same owner, and its result
+    has `reference_substituted` set.
 11. **The service.**
     - `speech_prepare` starts it, and its first line lists its scorers and versions. It
       is not started while `speech.use` is off. A service that writes no line within
