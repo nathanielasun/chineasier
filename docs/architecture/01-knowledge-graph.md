@@ -569,24 +569,24 @@ bytes are not compared.
 
 **Same inputs, same build.** `build.json` also records an **inputs hash** over the lock
 file, the registries, the curation files other than `flags.tsv`, which can stop a build
-and changes nothing it writes,
-`config.toml`, `phonology.toml`, `licences.toml`, `voices.toml`, the clip store's hash of
-its approved clips (file 05 section 2.2), the pipeline's version, and the pipeline's own
-dependency lock, which pins every tool a build runs. Checking a clip again does not change
-that hash unless it changes what is approved. `build.json` also names the cross-check tool
-a build runs, the tone-change tool of 4.8, with its version, and a resolver names each
-tool it used, with its version, in the `basis` of every row it writes. The data sets that
-only cross-check, CHISE and cnchar, are pinned in the lock file like any source. The build
-also writes `clips_hash` into `meta`: a hash over the clips the build itself contains,
-which are the approved clips of active voices. It covers, for each such clip, its ID and
-everything of it that a scorer reads: what it says, its syllable spans, its pace, and its
-voice's range (file 05). A span corrected on a clip whose sound did not change therefore
-changes the hash. File 06 ties the proof of its scorers to it, so that a build which
-changes no clip leaves that proof standing, and one that adds a clip or retires a voice
-does not. The stages this file owns are deterministic. Speech cannot be generated the same
-way twice, so it is not generated in a build at all: file 05 makes clips beforehand and
-keeps them in a store, and the build copies in the approved ones, as generated pictures
-are kept. The same inputs hash then gives the same version.
+and changes nothing it writes, the sources a build was told to leave out with
+`--exclude-source` (2.2), `config.toml`, `phonology.toml`, `licences.toml`, `voices.toml`,
+the clip store's hash of its approved clips (file 05 section 2.2), the pipeline's version,
+and the pipeline's own dependency lock, which pins every tool a build runs. Checking a
+clip again does not change that hash unless it changes what is approved. `build.json` also
+names the cross-check tool a build runs, the tone-change tool of 4.8, with its version,
+and a resolver names each tool it used, with its version, in the `basis` of every row it
+writes. The data sets that only cross-check, CHISE and cnchar, are pinned in the lock file
+like any source. The build also writes `clips_hash` into `meta`: a hash over the clips the
+build itself contains, which are the approved clips of active voices. It covers, for each
+such clip, its ID and everything of it that a scorer reads: what it says, its syllable
+spans, its pace, and its voice's range (file 05). A span corrected on a clip whose sound
+did not change therefore changes the hash. File 06 ties the proof of its scorers to it, so
+that a build which changes no clip leaves that proof standing, and one that adds a clip or
+retires a voice does not. The stages this file owns are deterministic. Speech cannot be
+generated the same way twice, so it is not generated in a build at all: file 05 makes
+clips beforehand and keeps them in a store, and the build copies in the approved ones, as
+generated pictures are kept. The same inputs hash then gives the same version.
 
 **Fit to install.** A build can be installed when its checks pass (section 8), and
 `build.json` records whether they did. That says the build is sound, not that it is
