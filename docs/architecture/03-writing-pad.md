@@ -745,7 +745,7 @@ acceptable read. It is the attempt's `score`.
 
 | Part of the grade | Weight | From |
 |---|---|---|
-| Stroke shapes | 0.5 | The average `shape` score. |
+| Stroke shapes | 0.5 | The average `shape` score over the reference strokes, a missing one counting as 0 and an extra one counting for nothing, as in step 10. |
 | Placement and proportion | 0.3 | How far strokes sit from their places, and how each part's size and position compare with the reference. |
 | Distinctness | 0.2 | How clearly the target fits better than its nearest lookalike. |
 
