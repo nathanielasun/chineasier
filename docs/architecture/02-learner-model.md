@@ -1301,11 +1301,11 @@ met, and only what can be played.
   the other families' checks of the same words were answered and confirmed long before, so
   nothing is being held back on its account.
 
-**A node the learner has looked at.** On the map an unmet node can be looked at: its
-picture is shown or its sound is played, and a `looked` event records it (file 08 section
-4.9). A look meets nothing and gives no credit. The node stays unmet, and a loop teaches
-it in full. What a look changes is what a right answer can show. From then on a right
-answer may come from the look, so it says nothing of what the learner knew before:
+**A node the learner has looked at.** On the map an unmet node can be looked at, in the
+ways that file 08 section 4.9 lists, and a `looked` event records it. A look meets nothing
+and gives no credit. The node stays unmet, and a loop teaches it in full. What a look
+changes is what a right answer can show. From then on a right answer may come from the
+look, so it says nothing of what the learner knew before:
 
 - No search asks about a word that has been looked at, and no answer on it is a rung's
   answer. Its rung is passed over (above).
