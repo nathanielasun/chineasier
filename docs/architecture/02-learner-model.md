@@ -1502,7 +1502,8 @@ File 04's three learning conditions govern entry to a spelling lesson. A later r
 still needs playable audio, including a met carrier for a neutral-tone frame.
 
 **What a reading leaves owed** (file 09). Two kinds of skill are owed because of what
-happened in a reading, each until its next first try.
+happened in a reading, each until its next first try. A skill that waits on a side still
+to be taught (below) waits here too.
 
 - **After a passage question answered wrongly**, or with "don't know": the `read` of each
   word the prompt lists as credited that was not firm when the answer was given. Purpose
@@ -1565,14 +1566,14 @@ that was off.
 - A skill is unasked only once the loop that taught its node has ended. Inside that loop,
   asking it is the loop's business. A term taught in a reading (file 09 section 4.22) has
   no loop: its skills are unasked from its `introduced` event.
-- **A skill of such a term is not owed, under any purpose, while the side of the term that
-  its family covers has something left to teach** (4.10): `listen` and `speak` wait on the
-  side by ear, and `read` and `read_aloud` on the side by sight. The reading named the
-  term and its meaning and taught no side of it, and review is not where a sound or a
-  character is first presented. A loop teaches the side, as one teaches a word's writing
-  (above): the term is a candidate for it while its field is open. While the field is not
-  open those skills wait, and the term can still be tried from the map (file 08 section
-  4.11). The owner's decision.
+- **A skill of such a term is not owed, under any purpose, while a side of the term that
+  the skill rests on has something left to teach** (4.10): `listen` and `speak` rest on
+  the side by ear, `read` on the side by sight, and `read_aloud`, which is seen and then
+  said, on both. The reading named the term and its meaning and taught no side of it, and
+  review is not where a sound or a character is first presented. A loop teaches the side,
+  as one teaches a word's writing (above): the term is a candidate for it while its field
+  is open. While the field is not open those skills wait, and the term can still be tried
+  from the map (file 08 section 4.11). The owner's decision.
 - `spell` is never unasked. Its first questions come from file 04's spelling lessons.
 - A grammar word's unasked or due skills use ready phrases that meet the conditions of
   4.10. For assembly the target character must be buildable. A context with an absent
@@ -2275,9 +2276,9 @@ Exact function names in these crates are confirmed when the project is scaffolde
       is due. It does not count toward `due_suggest`. A grammar word's unasked writing is
       returned only when a ready phrase can carry it, and that phrase comes with it. The
       `write` of a word whose character has no stroke order on record is not returned: the
-      word is a candidate for a loop instead. Neither is the `listen` of a term taught in
-      a reading while a sound it needs is unmet, nor its `read` while a character it needs
-      is.
+      word is a candidate for a loop instead. Neither is the `listen`, the `speak` or the
+      `read_aloud` of a term taught in a reading while a sound it needs is unmet, nor its
+      `read` or its `read_aloud` while a character it needs is.
     - Every item `learner_review_next` returns names one of the nine purposes. A mix-up
       comes with its partner.
     - A skill answered right once at one chance in four is returned as `unproved` once

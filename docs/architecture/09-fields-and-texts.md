@@ -1939,12 +1939,12 @@ A term that needs its context (4.5) is met in an introducing passage of its fiel
 4. The passage is heard through, as in step 4 of 4.18.
 
 - **The term's card is never a consulting in this reading**, whether it opens by itself or
-  at a touch on the term. The term is being taught here, and afterwards it is owed what
-  any newly taught word is.
+  at a touch on the term. The term is being taught here, and what review owes it
+  afterwards is the next point's.
 - **The term is not asked in the reading that introduced it.** Its skills are unasked from
   then on. Review asks them, with English where a picture would stand (4.6), and asks each
-  only once its side of the term, by ear, by sight or in writing, has nothing left to
-  teach (file 02 section 4.12).
+  only once the sides of the term that it rests on, by ear, by sight or in writing, have
+  nothing left to teach (file 02 section 4.12).
 - **What the reading did not present is taught later, in a loop.** The term is then a met
   word with something left to teach, which makes it a candidate while its field is open
   (file 02 sections 4.5 and 4.10): a character, part or sound it needs is unmet, or a
@@ -2506,10 +2506,10 @@ for connected speech.
       node, and its skills are unasked.
     - Where every prerequisite was met and only stroke order was missing, a later loop
       teaches the writing alone. With all characters met but a sound still unmet, the loop
-      introduces that sound too, and until it has, review returns neither the term's
-      `listen` nor its `speak`. Where a character was unmet, it is still unmet after the
-      reading, on replay as well, and the loop presents it in full, with the picture of
-      what it hints at.
+      introduces that sound too, and until it has, review returns none of the term's
+      `listen`, `speak` and `read_aloud`. Where a character was unmet, it is still unmet
+      after the reading, on replay as well, and the loop presents it in full, with the
+      picture of what it hints at.
 14. **The opening screen.** The reading offer stands at the upper edge while a passage can
     be given, is blue while an introducing passage is wanted, and is never the offer
     selected when the screen opens.
