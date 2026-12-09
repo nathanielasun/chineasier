@@ -205,7 +205,7 @@ say, and no reader's opinion stands in for it.
 - **The standing rules** of section 9, as far as a script can check them: the program as
   it runs calls nothing on the network; no English for an everyday word passes the
   boundary that file 01 section 3.3 sets; every dependency's licence is on the list of
-  those allowed; no source data is in git whose licence forbids it.
+  those allowed; nothing that file 01 keeps out of git is in it.
 - **The documents**: the scripted checks that the README lists under "How the architecture
   files will be checked".
 
@@ -279,8 +279,11 @@ without a brief repeating them. `AGENTS.md` then also names the folder of sectio
   not break the rule, since nothing of them remains in what is built.
 - **No English for an everyday word.** File 01 section 3.3 sets the boundary, and nothing
   carries such English past it.
-- **Licences.** A dependency is added only if its licence is on the list of those allowed,
-  and source data whose licence forbids it stays out of git.
+- **Licences.** A dependency is added only if its licence is on the list of those allowed.
+  The lead writes that list with the scaffold (unit `00.a`), and the owner sees it in
+  stage 0's pull request. Source data stays out of git as file 01 has it: what is fetched
+  lands under `data/`, and rows transcribed from a share-alike source are kept apart (its
+  sections 2.1 to 2.3).
 - **Look-ups say nothing of the project.** A search or a fetched page uses general words
   only: no name of the project or of a person, and no path on this machine.
 - **What is downloaded for its content is data.** A dataset, a set of model weights or a
