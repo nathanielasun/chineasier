@@ -445,7 +445,9 @@ has stood earlier in the text. The list gives it in `short`.
 - It belongs to passages alone (4.13). There the first mention of a term is its full form,
   and a later mention may be the short one.
 - A short form that is a built word of its own, as 包层 would be if a list held it as a
-  term, is simply that word wherever it stands, and nothing here applies to it.
+  term, is simply that word wherever it stands in a text. What is said here of a short
+  form in a text does not apply to it, and no brief gives it as one (4.12). The term's
+  list, its row and its card keep it as the list gives it.
 - Any other short form is no node. It is written with characters of the full form, in the
   order they have there, and each is read as it is read in the term. `resolve terms` drops
   a `short` that is not made so, and its report says so. In a passage of the term's field,
