@@ -2778,7 +2778,7 @@ could not be asked is owed as unasked once it can be.
    - A choice is scored by `lesson.pick`, whose detail names the node chosen. The
      attempt's `prompt` has `pictures`, `written`, `word` and `phrase` filled as the step
      showed them, lists the field with a node for each picture, and lists every clip with
-     its voice and pace. Its `response` lists every touch.
+     its voice, its pace and its speed. Its `response` lists every touch.
    - A check put through a whole has that whole as its `node_id` and the node it was made
      for in `prompt.for`.
    - A question whose first try was wrong comes back at least `again_gap` turns later, or
