@@ -1223,7 +1223,7 @@ against the number in the code it runs with (3.1).
    the three wrong ones are different texts, and each stands in the passage as whole
    items. The right choice stands in a sentence the question rests on. It rests on at
    least two sentences. Neither the statement nor any choice holds a rude expression
-   (4.8). The right choices of the two differ.
+   (4.8). The statements of the two differ, and so do their right choices.
 7. **Pairs to look at.** This one refuses nothing. For each two words that stand side by
    side in a sentence or a statement, the checker looks for the same two side by side in
    text written by people: Tatoeba's sentences and the first `pair_pages` pages of Chinese
