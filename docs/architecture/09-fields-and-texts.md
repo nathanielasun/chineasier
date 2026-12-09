@@ -977,12 +977,12 @@ is undone by reverting what its run wrote.
 |---|---|
 | `brief`, `kind` | Its ID, and the kind of text wanted. The ID is a string made from what the brief asks, which is every other field it has, and a number: the first that no earlier brief of the plan has, and that no text of `curation/texts/` has in the brief of its head, for the same asking. Two briefs that ask the same are then two briefs, with two sheets. A plan made again from the same bank gives each brief the ID it had. A brief asked again, after the text written for it was refused, has a new one. |
 | `step`, `domain` | The step. For a text of a field, the field as well, and the step is then one of the field's order. A text about one term has no step. |
-| `allowed` | Every word the text may use, each with the meaning it was taught with, in English: file 01's `concept.label_en` for the concept of its first meaning, which for a technical term is its accepted English (4.5). A technical term's entry also gives its short form, where it has one, and a rude expression's is marked `rude` (4.8). |
+| `allowed` | Every word the text may use, each with the meaning it was taught with, in English: file 01's `concept.label_en` for the concept of its first meaning, which for a technical term is its accepted English (4.5). A technical term's entry also gives its short form, where it has one that is no built word of its own (4.4), and a rude expression's is marked `rude` (4.8). |
 | `carry` | The words the text must use. |
 | `names` | The names it may use (4.23). |
 | `patterns` | The patterns that stand in the usual order before the last of its words that the text may use: before the word that the step counts to, and for any text of a field before the `field_base`th word (4.11). Each comes with its statement and one example line from the syllabus. |
 | `length`, `sentences`, `facts_min` | The least and most characters and sentences, and the least facts. A `describe` brief asks for one sentence and for no facts, and sets no length. |
-| `term`, `english`, `short`, `sources` | For a text about a term: the term, its accepted English, its short form, and up to `brief_sources` stretches of text, written by people, in which the term occurs. They are taken from the field's pages. The text may say of the term only what they say. |
+| `term`, `english`, `short`, `sources` | For a text about a term: the term, its accepted English, its short form as its entry in `allowed` would give it, and up to `brief_sources` stretches of text, written by people, in which the term occurs. They are taken from the field's pages. The text may say of the term only what they say. |
 
 **A person's text first.** Where a sentence of a field's pages says what a term is and
 passes the checks by rule as it stands, `texts plan` writes it out as an answer whose `by`
@@ -1065,12 +1065,13 @@ against the number in the code it runs with (3.1).
    or is the brief's `term`. Every word of `carry` occurs. Every sentence holds a word
    that is not a name. In a conversation, what stands before the colon of each turn is one
    name of the set.
-4. **Terms.** The first mention of any technical term is its full form: a short form fails
-   where no term that has it has stood in full before it. One that two terms of the brief
-   share fails as well where both have stood in full before it, since nothing then says
-   which is meant (4.4). The statement of a question counts as standing after the whole
-   passage. In an `introduce` text the term occurs exactly once, in full, and no other
-   word is outside `allowed`. In a `describe` text the term occurs once.
+4. **Terms.** The first mention of any technical term is its full form: a short form, as
+   check 2 takes one, fails where no term that has it has stood in full before it. One
+   that two terms of the brief share fails as well where both have stood in full before
+   it, since nothing then says which is meant (4.4). The statement of a question counts as
+   standing after the whole passage. In an `introduce` text the term occurs exactly once,
+   in full, and no other word is outside `allowed`. In a `describe` text the term occurs
+   once.
 5. **New to the bank.** No sentence of the text, and no statement of its questions, stands
    as a sentence or a statement in another text that is not `refused` and was written
    before it: one whose last `write` record is the earlier, or of two written at the same
@@ -2053,8 +2054,8 @@ for connected speech.
      which has the same short form, 包层 after 增殖包层 alone is still that term's item, and 包层
      after both full forms is refused at check 4. A short form in a question's statement
      is taken as it would be at the end of the passage. Where a list holds 包层 as a term of
-     its own, it is that word wherever it stands, and neither check treats it as a short
-     form.
+     its own, it is that word wherever it stands, neither check treats it as a short form,
+     and no brief gives it as the short form of 增殖包层.
    - A name outside the set that is no built word is refused. So is a turn whose speaker
      is not of the set, and a sentence that holds a name and no other word.
 8. **Review.**
