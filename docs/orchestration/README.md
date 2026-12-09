@@ -44,9 +44,11 @@ step 14 of file 02. A step is cut into parts, `07.9a` and `07.9b`, where it is t
 for one builder to hold, or where its file divides it between two stages, as file 06
 divides its step 11. A part is a unit.
 
-Two pieces of work have no build step behind them: the scaffold of stage 0, and the shared
-names of file 00 written as code. Each has a row and a name all the same, `00.a` and
-`00.b`, and the lead writes its checks into its brief, since no file lists any.
+Nine pieces of work have no build step behind them: the seven feasibility tests, the
+scaffold of stage 0, and the shared names of file 00 written as code. Each has a row and a
+name all the same: `F.1` to `F.7`, `00.a` and `00.b`. For these the lead writes the
+numbered statements into the brief, from what the README says a feasibility test measures
+and from file 00, and that list stands where a step's would.
 
 **The work list** is one table with a row for each unit. It holds pointers and no rules,
 since a rule's home is the architecture file that states it.
@@ -54,7 +56,7 @@ since a rule's home is the architecture file that states it.
 | Field | Holds |
 |---|---|
 | `unit` | The unit's name, as above |
-| `stage` | The stage of the README's build order at which it is built. Not every step of a file belongs to the file's own stage: file 08's first step is built with stage 1. |
+| `stage` | The stage of the README's build order at which it is built. Not every step of a file belongs to the file's own stage: file 08's first step is built with stage 1. A feasibility test has no stage, and its row says `tests`. |
 | `reads` | The sections a builder must read: those of the owning file, those of file 00, and the rows of "Settled during the build" that apply |
 | `seams` | The commands of other files that it calls, and its own that others call, each by its name in section 3 of its file |
 | `writes` | The folders it may change. Two units that run at once never share one. |
@@ -181,8 +183,8 @@ say, and no reader's opinion stands in for it.
 - **Coverage of the checks**: every statement in a finished unit's list has a test of its
   number, or an entry "by hand" that names the file its result is written to. A result
   that is not there yet is reported as owed (section 4). A script compares the list with
-  the tests. It also compares each statement's opening words with the step they were taken
-  from, so that a statement changed in the text is noticed.
+  the tests. Where the list was taken from a build step, it also compares each statement's
+  opening words with the step, so that a statement changed in the text is noticed.
 - **The keeping of the tests**: a unit's acceptance tests are as the test writer committed
   them.
 - **The seams**: every command that the work list gives to a joined unit exists in the
@@ -280,10 +282,10 @@ without a brief repeating them. `AGENTS.md` then also names the folder of sectio
   owner at the machine: the trackpad, the owner's voice and the owner's handwriting.
   Others need the owner's eye or ear in part. For each, agents build the harness and write
   out what to do, the owner does it, and the result is kept as data.
-- **Merging.** One pull request for each stage of the build order, and a large stage in
-  two or three parts. The lead asks before it pushes a stage's branch and opens the pull
-  request, and the owner reviews and merges it. Inside a stage the lead joins units
-  without asking (question 60).
+- **Merging.** One pull request for each stage of the build order and one for the
+  feasibility tests, and a large stage in two or three parts. The lead asks before it
+  pushes a stage's branch and opens the pull request, and the owner reviews and merges it.
+  Inside a stage the lead joins units without asking (question 60).
 - **Opening a stage.** Nothing of a stage, or of the feasibility tests, is run until the
   owner opens it. From then on the lead may run workflows for that stage's units without
   asking again: at most ten agents for a unit, and no more units at once than section 8
@@ -354,8 +356,11 @@ beyond, which is one more reason to ask a scout one small question at a time.
    what an outline cannot: how a working copy passes from one agent to the next, and
    whether the lightest model runs the gate reliably. This outline is corrected from what
    the pilot shows before the rest is begun.
-6. Stages 1 to 9 in the README's order. Each stage is a branch named
-   `build/<stage>-<topic>`, and its units are joined to it by the lead.
+6. Stages 1 to 9 in the README's order.
+
+Stage 0, the feasibility tests and each later stage have a branch of their own, to which
+the lead joins the units. It is named `build/<stage>-<topic>`, with `tests` for the
+feasibility tests.
 
 ## 14. Open with the owner
 
