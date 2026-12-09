@@ -114,7 +114,7 @@ about several, `node_id` is null. `data` holds the rest, as the table says.
 | `introduced` | A node was taught in a loop, or, for a term met in a passage, in a reading (file 09 section 4.22). This is exposure, not an answer. `data` names the loop or the passage, and for a character or part says whether its stroke order was traced (4.5). |
 | `recap` | A loop that was left, or that carries items, began by asking them again (file 07). `data` names the loop and the items to be asked. |
 | `recap_ended` | The recap finished. `data` names its mark, the loop, any items skipped and whether the remaining introductions may go ahead (file 07). |
-| `loop_ended` | A loop finished, or was left unfinished. `data` names the loop, says which of the two (`completed`), and lists the items it held and did not introduce (`left_out`). |
+| `loop_ended` | A loop finished, or was left unfinished. `data` names the loop, says which of the two (`completed`), and lists the items it was to introduce and did not (`left_out`). |
 | `destination_set`, `destination_cleared` | The learner chose or dropped a destination. |
 | `restart` | The learner asked to start over on a set of nodes and skills (section 4.16). `data` holds the two lists that `learner_restart` was given. |
 | `restart_cancelled` | The learner took a named restart back. `data` names that restart's event. |
@@ -185,7 +185,7 @@ screen is sent the step, the feedback or the map view that files 06 to 08 make f
 | `learner_record_attempt(attempt, parts)` | Stores the attempt and its parts and updates state. Returns how the skill stood before and after, and a follow-up if one is warranted. |
 | `learner_record_rescore(attempt_id, result, parts)` | Appends a rescore and its parts for an attempt already stored: one stored unscored and scored later, or one scored again by a newer scorer. Starts the rebuild of 4.15. |
 | `learner_mark_introduced(loop, nodes)` | Records that the loop has taught these nodes, brought concepts included, and for each character or part whether its stroke order was traced. A node the loop presents again, as a refresher or after a missed recap (file 07), is named again (4.2). For a term met in a reading, the passage's ID is passed in place of the loop's (file 09). |
-| `learner_end_loop(loop, completed, left_out)` | Records the end of a loop: whether it ran to its end, and the items it held and did not introduce, which are candidates again. |
+| `learner_end_loop(loop, completed, left_out)` | Records the end of a loop: whether it ran to its end, and the items it was to introduce and did not, which are candidates again. |
 | `learner_mark_recap(loop, items)` | Records the start of a recap and returns its event ID for the question prompts. |
 | `learner_finish_recap(loop, recap, skipped, allow_new)` | Records one `recap_ended` decision per mark. A retry returns the recorded decision. File 07 uses the returned decision before planning additional introductions. |
 | `learner_loop(loop)` | The loop as planned, its events, its original attempts in recorded order, and whether it has ended. |

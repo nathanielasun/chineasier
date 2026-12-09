@@ -172,8 +172,8 @@ the touches and keys it is sent.
 
 ### 2.2 What it adds to a loop's end
 
-`learner_end_loop(loop, completed, left_out)`. `left_out` names the items the loop held
-and did not introduce (4.11). File 02 stores it in the `loop_ended` event, and those items
+`learner_end_loop(loop, completed, left_out)`. `left_out` names the items the loop was to
+introduce and did not (4.11). File 02 stores it in the `loop_ended` event, and those items
 are candidates again (file 02 section 4.10).
 
 The length of a loop is not passed. File 02 works it out from the times of the loop's own
