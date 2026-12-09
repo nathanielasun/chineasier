@@ -1085,13 +1085,16 @@ given it again.
   a `use` record of the text names the term, it is the English that the latest such record
   gives as `now`. Every `read` sheet of the text gives the term with that English.
 - **Withdrawing it.** `texts check` takes each text that is `accepted`, and of it the term
-  it is about and each technical term among the words of its sentences and of the
-  statements of its passed questions. The text is read with an earlier English of such a
-  term where the English it is read with is not the term's accepted English (4.5), letter
-  for letter, unless the list gives the first as a rewording (below). Normal form (4.3) is
-  not used for this: it drops what stands in brackets, which is often what tells two
-  meanings apart. The command then sets the text to `withdrawn`, as it does on a mark. The
-  `use` record's `findings` name each such term as `{ term, was, now }`: its word ID, the
+  it is about and each technical term of its brief's `allowed` whose written form, or the
+  short form its entry gives, stands in one of its sentences or in the statement of one of
+  its passed questions. That is a test of the characters, with no split, so the command
+  and `link` find the same terms whatever words a build has, and neither reads the text
+  again by rule to find them. The text is read with an earlier English of such a term
+  where the English it is read with is not the term's accepted English (4.5), letter for
+  letter, unless the list gives the first as a rewording (below). Normal form (4.3) is not
+  used for this: it drops what stands in brackets, which is often what tells two meanings
+  apart. The command then sets the text to `withdrawn`, as it does on a mark. The `use`
+  record's `findings` name each such term as `{ term, was, now }`: its word ID, the
   English the text was read with, and the accepted English, which the text is read with
   from then on. One run adds one record to a text, with the marks and the terms it found.
   A text that is `withdrawn` already waits for its review to end, as it does with a later
