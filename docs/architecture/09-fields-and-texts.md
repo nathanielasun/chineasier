@@ -1156,9 +1156,11 @@ below).
 
 `texts check` runs these on a text, in this order, and records the first that fails with
 what failed. The checker has a version: a whole number kept in the pipeline's code beside
-the checks, and raised with any change to them. The record carries it, and `link` holds it
-against the number in the code it runs with (3.1). The record carries the lexicon it was
-made with as well, which the end of this section defines.
+the checks, and raised with any change to them. A change of either tool that check 2 runs,
+the segmentation tool or the tone-change tool (file 01 section 4.9), is such a change. The
+record carries it, and `link` holds it against the number in the code it runs with (3.1).
+The record carries the lexicon it was made with as well, which the end of this section
+defines.
 
 1. **Form.** Simplified Han characters and Chinese punctuation only: no Latin letter, no
    digit. The count of characters, punctuation left out, and the count of sentences are
