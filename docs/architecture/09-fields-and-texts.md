@@ -163,7 +163,7 @@ Not used, and why:
 | `pipeline/texts/writer.md`, `pipeline/texts/reviewer.md` | The instructions to the two roles, in full in 4.15. Each opens with a line `version:` and a whole number, which is raised with every change to the text. |
 | `curation/texts/`, with a file for each text named by its code | One text as it was proposed, and everything that has happened to it since (below). |
 | `curation/texts/reviewers.tsv` | `reviewer`, `task`, `instructions`, `proved_at`, `sound`, `damaged`, `passed_sound`, `refused_damaged`: one row for each time a reviewer was proved (4.14). `reviewer` names the model and its version. `task` is `read` or `source`, the task the proof was made on. `sound` and `damaged` are how many sentences of each kind it was given, and the last two are the shares it judged rightly. |
-| `registry/passages.tsv` | `code`, `status`: the passages' codes, `t` and six digits. A code is given when `texts take` files a text (3.1), and is never reused, as with every registry of file 01. `status` is `proposed`, `accepted`, `refused` or `withdrawn`. A build takes the texts that are `accepted` here and works no status out from their records: each command that adds a record sets the status as it does so (4.12). It makes sure of one thing first, that `texts check` has run under the checker in use (3.1). |
+| `registry/passages.tsv` | `code`, `status`: the passages' codes, `t` and six digits. A code is given when `texts take` files a text (3.1), and is never reused, as with every registry of file 01. `status` is `proposed`, `accepted`, `refused` or `withdrawn`. A build takes the texts that are `accepted` here and works no status out from their records: each command that adds a record sets the status as it does so (4.12). It makes sure first that `texts check` has run, under the checker in use and since any change to the English of a term that an accepted text uses (3.1). |
 
 A question has **passed** when its latest `answer` record is `pass` and belongs to the
 text's present revision (4.12). Only the statements of passed questions are linked, voiced
@@ -495,13 +495,14 @@ the registry's row and the accepted English as its label, and writes the term's 
 file 01's `senses.tsv`. The term keeps that code on every later run (4.2), and a run that
 accepts another English for it writes that into the row's label, which the briefs give as
 the term's taught meaning (4.12). A text that was read with the earlier English is then
-read afresh before it is used again (4.12). File 01's `resolve senses` passes over
-technical terms. The concept is marked `english` in file 01's `concept.picturable`: it is
-shown by its word's English, needs no picture and never has the `picture` gap, and its
-word is not a grammar word. The concept has no parent: no `kind_of` link is made for it,
-and it has no place in file 01's hierarchy of meanings. That hierarchy lays out the
-meanings sheet, where a technical term does not stand (4.9). A term is joined to the
-everyday graph through its characters and its parts, and to its field by `in_domain`.
+read afresh before it is used again, unless the list says that the wording alone was
+changed (4.12). File 01's `resolve senses` passes over technical terms. The concept is
+marked `english` in file 01's `concept.picturable`: it is shown by its word's English,
+needs no picture and never has the `picture` gap, and its word is not a grammar word. The
+concept has no parent: no `kind_of` link is made for it, and it has no place in file 01's
+hierarchy of meanings. That hierarchy lays out the meanings sheet, where a technical term
+does not stand (4.9). A term is joined to the everyday graph through its characters and
+its parts, and to its field by `in_domain`.
 
 **The shown English** is the one string the program ever shows for a term: the accepted
 English, followed by ` ?` where it is not confirmed, and by ` (rude)` for a rude
@@ -970,8 +971,9 @@ accepted passages by the rules of 4.17.
    that its source, licence and attribution name. Refused once at step 3 or 4, it is
    `refused` for good.
 6. **Voice.** The sentences of an accepted text are made into clips and checked (4.16).
-7. **In use.** A learner can mark a text as seeming wrong (below). It is withdrawn until
-   it has been reviewed again.
+7. **In use.** A learner can mark a text as seeming wrong, and a list can give one of its
+   terms another English (both below). Either way the text is withdrawn until it has been
+   reviewed again.
 
 **When a text is accepted.** Only the records of its present revision count: those made
 since its last `write` record (2.3). Among them its latest `rule`, `read` and `compare`
@@ -1100,7 +1102,8 @@ given it again.
   accepted English, which the text is read with from then on. One run adds one record to a
   text. Its `findings` are one list of the marks and the terms the run found, and an entry
   is a mark or a term by the fields it has. A text that is `withdrawn` already waits for
-  its review to end, as it does with a later mark.
+  its review to end, as it does with a later mark. Until the command has run, a build
+  stops at `link` (3.1).
 - **The second review** is the one above, with two differences where the record names no
   mark. No `compare` is made. The writer's account of each sentence was written with the
   earlier English, and would differ in that one word from any reading made now, where one
@@ -1124,8 +1127,6 @@ given it again.
   whose English a run changed, so that it is decided then. Where texts were withdrawn
   before it was decided, what that run of `texts check` wrote is reverted in git, as after
   a checker that refused in error (above).
-- **No build goes ahead of that run.** `link` stops, and names `texts check`, where an
-  accepted text is read with an earlier English of one of its terms (3.1).
 
 ### 4.13 The checks by rule
 
