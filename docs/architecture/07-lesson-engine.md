@@ -1646,9 +1646,9 @@ with its next answer, since an open loop's rows stay in its session (file 02 sec
    no item is not made: nothing is recorded, and the loop goes on.
 2. **Right**: nothing more. The item's other questions take their turn.
 3. **Wrong, or "don't know"**: the question runs its tries and ends on the answer, as any
-   question does. Then the item is presented again (4.7), with its `watch` step where the
-   question was a written one. That presentation is the next turn (4.9). Its plan starts
-   again from its first question.
+   question does. Present the item again on the next turn (4.9). A word uses 4.7, with
+   its `watch` step where the question was a written one. A pattern uses its phrase
+   presentation in 4.10. The item's plan starts again from its first question.
 4. **If more than `recap_fail_share` of the recap's first tries were wrong, the loop takes
    on nothing new.** Items not yet introduced are left out, named in `left_out`, and go
    back to the queue. The loop goes on with what it has. Calculate the share among judged
