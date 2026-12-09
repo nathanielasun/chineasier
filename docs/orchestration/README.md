@@ -193,7 +193,14 @@ say, and no reader's opinion stands in for it.
 - **The documents**: the scripted checks that the README lists under "How the architecture
   files will be checked".
 
-The gate is written before the first unit, and it is the first thing the pilot tries.
+The gate has a quick part and a slow part. The quick part runs in every phase of a unit.
+The slow part holds what takes minutes or hours, such as the long replays, the proof of
+the speech scorer and the map at full size, and it runs before a stage's pull request is
+opened. A run that fails for want of memory or time is the machine's failure, and is not
+counted as a round of repair.
+
+The gate is begun before the first unit, with the checks of the documents alone. It gains
+each language's tools with the scaffold, and each unit's tests with the unit.
 
 ## 7. When a unit is stuck, and when the text is at fault
 
@@ -312,13 +319,19 @@ beyond, which is one more reason to ask a scout one small question at a time.
 
 1. The owner merges the architecture into `main`, which is what accepts it (the README's
    status section).
-2. The gate and the work list are written, and each role is set down as a file that holds
-   its model, its effort and its standing instructions. None of the three holds code of
-   the program, and section 14 asks whether they may be added before step 1 is complete
-   (question 63).
-3. The feasibility tests, as units of the class `by hand`.
-4. Stage 0, the scaffold, and one unit that writes the shared names of file 00 as code, so
-   that every later unit meets the others at fixed seams.
+2. The gate is begun, with the checks of the documents alone. The work list is cut. Each
+   role is set down as a file that holds its model, its effort and its standing
+   instructions. None of the three holds code of the program, and section 14 asks whether
+   they may be added before step 1 is complete (question 63).
+3. Stage 0, the scaffold, and the unit that writes the shared names of file 00 as code, so
+   that every later unit meets the others at fixed seams. It comes before the feasibility
+   tests because two of them, the trackpad's and the map's, need a window of the
+   scaffold's kind.
+4. The feasibility tests, as units of the class `by hand`. Each has a harness of its own,
+   which is no part of the program: what a harness shows to work is built again as a unit,
+   under the gate. A test that needs part of a stage waits for that part, as the test of
+   the voices waits for tier 1's words. What a test decides is written into the text
+   before the units that rest on it are built.
 5. **The pilot**: the first three units of stage 1, of different kinds, built by this
    outline and measured: tokens by role, how many findings held, how many rounds of
    repair, how many units ran at once, and how long the owner's part took. This outline is
