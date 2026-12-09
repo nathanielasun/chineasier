@@ -1157,30 +1157,8 @@ below).
 `texts check` runs these on a text, in this order, and records the first that fails with
 what failed. The checker has a version: a whole number kept in the pipeline's code beside
 the checks, and raised with any change to them. The record carries it, and `link` holds it
-against the number in the code it runs with (3.1).
-
-**The lexicon** is what check 2 splits with, taken over the whole build: every built word,
-names among them, and every term's short form. A change to it can change how an accepted
-sentence splits, or which word stands where two are written alike, so that a build would
-make of a text something no check has read. The owner's decision: a `rule` record carries
-the lexicon it was made with, and a text is checked again when the lexicon changes.
-
-- **What the record carries** is `lexicon`, a digest: the first 12 hex digits of the
-  SHA-256 of these lines, sorted and joined by line feeds, in UTF-8. There is one line for
-  each built word, which is its ID, and one for each term that has a short form: the short
-  form, a tab and the term's ID.
-- **Which words.** `texts check` takes them as the stages before `link` last left them
-  (file 01 section 4.1), and those are the words `link` is given. So the command and the
-  stage work out the same digest, and a build that has stopped at `link` has left the
-  command the words it stopped with.
-- **What a change does.** `link` holds the digest in an accepted text's `rule` record
-  against the one it works out, as it holds the checker's version (3.1). A record made
-  with another lexicon is treated, there and in 4.12, as one made under another version of
-  the checker is.
-- **Why the whole build's words.** The words of a text are what the split gives, and the
-  split is what is in doubt. So any change to the build's words has every text checked
-  again. That asks no reviewer, and a text whose sentences split as they did passes as it
-  did.
+against the number in the code it runs with (3.1). The record carries the lexicon it was
+made with as well, which the end of this section defines.
 
 1. **Form.** Simplified Han characters and Chinese punctuation only: no Latin letter, no
    digit. The count of characters, punctuation left out, and the count of sentences are
@@ -1244,6 +1222,29 @@ written is a reason to look and not a fault.
 met. A pattern that turns on a word, as a 把 sentence does, is caught by check 3 when its
 word is not yet allowed. One that is a matter of word order alone is left to the reviewer
 (4.14).
+
+**The lexicon** is what check 2 splits with, taken over the whole build: every built word,
+names among them, and every term's short form. A change to it can change how an accepted
+sentence splits, or which word stands where two are written alike, so that a build would
+make of a text something no check has read. The owner's decision: a `rule` record carries
+the lexicon it was made with, and a text is checked again when the lexicon changes.
+
+- **What the record carries** is `lexicon`, a digest: the first 12 hex digits of the
+  SHA-256 of these lines, sorted and joined by line feeds, in UTF-8. There is one line for
+  each built word, which is its ID, and one for each term that has a short form: the short
+  form, a tab and the term's ID.
+- **Which words.** `texts check` takes them as the stages before `link` last left them
+  (file 01 section 4.1), and those are the words `link` is given. So the command and the
+  stage work out the same digest, and a build that has stopped at `link` has left the
+  command the words it stopped with.
+- **What a change does.** `link` holds the digest in an accepted text's `rule` record
+  against the one it works out, as it holds the checker's version (3.1). A record made
+  with another lexicon is treated, there and in 4.12, as one made under another version of
+  the checker is.
+- **Why the whole build's words.** The words of a text are what the split gives, and the
+  split is what is in doubt. So any change to the build's words has every text checked
+  again. That asks no reviewer, and a text whose sentences split as they did passes as it
+  did.
 
 ### 4.14 The reviewer
 
