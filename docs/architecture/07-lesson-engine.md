@@ -2390,7 +2390,7 @@ and one at a time, a colour changes at once, the earlier forms are stepped throu
 3. Only what answers the learner, or writes a stroke, moves.
 4. No framed panels, no shadows, no textures and no decorative brushwork. The four cards
    of 4.18 are plain paper laid over the stage.
-5. In a lesson, no numbers and no words but Mandarin.
+5. A lesson shows no numbers. Its words follow the language rules for each screen in 4.19.
 
 **What was turned down**, so that the look is a choice and not a default. A cream ground
 with a serif and a clay accent: it is the commonest look of the moment, and a tinted
