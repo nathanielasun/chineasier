@@ -1036,11 +1036,12 @@ seeming wrong, with the key that marks a picture or a clip in a lesson (file 07)
   `curation/flags.tsv` as a line of the kind `text`, with the passage as its `node` and
   the sentence's phrase as its `asset`. `texts check` then acts by the passage's status.
   Where it is `accepted`, the command sets it to `withdrawn` and adds one `use` record to
-  its file, whose `findings` name each open mark by its line's `event_id` and the phrase
-  marked, and whose `outcome` is `refuse`. The next build leaves the passage out. Where it
-  is `withdrawn` already, the command does nothing: a second run adds no record, and a
-  mark that arrives while the second review is under way waits for it to end. Where it is
-  `refused`, the command sets the line to `resolved`: nothing is left to decide.
+  its file, whose `findings` name each open mark as `{ event_id, phrase }`, its line's
+  `event_id` and the phrase marked, and whose `outcome` is `refuse`. The next build leaves
+  the passage out. Where it is `withdrawn` already, the command does nothing: a second run
+  adds no record, and a mark that arrives while the second review is under way waits for
+  it to end. Where it is `refused`, the command sets the line to `resolved`: nothing is
+  left to decide.
 - **The second review.** For a withdrawn text `texts sheet reviewer` writes each of these
   tasks that has no record after the text's latest `use` record: the `read`, once more;
   the `compare`, once that `read` is filed and where the text has a `meaning` to compare
@@ -1093,12 +1094,13 @@ given it again.
   where the English it is read with is not the term's accepted English (4.5), letter for
   letter, unless the list gives the first as a rewording (below). Normal form (4.3) is not
   used for this: it drops what stands in brackets, which is often what tells two meanings
-  apart. The command then sets the text to `withdrawn`, as it does on a mark. The `use`
-  record's `findings` name each such term as `{ term, was, now }`: its word ID, the
-  English the text was read with, and the accepted English, which the text is read with
-  from then on. One run adds one record to a text, with the marks and the terms it found.
-  A text that is `withdrawn` already waits for its review to end, as it does with a later
-  mark.
+  apart. The command then sets the text to `withdrawn` and adds a `use` record whose
+  `outcome` is `refuse`, as it does on a mark. The record's `findings` name each such term
+  as `{ term, was, now }`: its word ID, the English the text was read with, and the
+  accepted English, which the text is read with from then on. One run adds one record to a
+  text. Its `findings` are one list of the marks and the terms the run found, and an entry
+  is a mark or a term by the fields it has. A text that is `withdrawn` already waits for
+  its review to end, as it does with a later mark.
 - **The second review** is the one above. For a term the record names no sentence and no
   statement, so the `read` sheet has no place to look on its account and no question is
   answered again. Where the record names no mark, the reviewer whose `read` last passed
