@@ -329,10 +329,11 @@ own while nothing ready that contains it, or is said with it, can carry the ques
 `shared_meaning` is for the `write` of an untaught word whose first meaning another built
 word shares, and of the character of such a word that is written with one character, whose
 writing is the character's. It is also for the `write` or `assemble` of an untaught
-character or part asked by its hint, where another built word or piece stands for the same
-picture, as file 07 section 4.5 reads that rule for a cold check. Two technical terms with
-one English count as sharing a first meaning (4.11). With `skill` null it takes the first of `listen`, `read` and `write` that
-the node tracks.
+character or part asked by its hint, where another built word, character or part stands
+for the same picture, as file 07 section 4.5 reads its rule for a piece asked as itself in
+a cold check. Two technical terms with one English count as sharing a first meaning
+(4.11). With `skill` null it takes the first of `listen`, `read` and `write` that the node
+tracks.
 
 **`learner_record_attempt(attempt, parts)`** takes file 00's attempt record without
 `session_id` and `content_version`, which it stamps. It returns:
@@ -2215,7 +2216,10 @@ Exact function names in these crates are confirmed when the project is scaffolde
     nothing and uses up none of the search's checks. A word with a `looked` event is
     passed over by every search, has no side marked `check` in a loop, and a right answer
     on it leaves the running estimate where it was. `learner_mark_looked` appends nothing
-    for a met node, and nothing the second time for an unmet one.
+    for a met node, and nothing the second time for an unmet one. `learner_cold_check`
+    answers `shared_meaning` for the `write` of an untaught word whose first meaning is
+    another built word's first meaning, and for the `write` of an untaught 艹 in a build
+    that has the word 草, and gives a question for the `read` of each.
 14. **Proposals and review.** `learner_propose` returns a loop whenever a ready word or
     pattern is unmet or still has something to teach that can be taught now. A word that
     is held back and a pattern that waits for a technical term are not counted among these
