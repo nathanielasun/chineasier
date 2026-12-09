@@ -27,7 +27,7 @@ Decisions taken for this module:
 | The map | A third sheet, for the fields. Each field is a wedge with its English name, its sub-fields inside it, and its most basic terms nearest the middle. |
 | Finding a term | By typing its English on the fields sheet. No pinyin tool is needed. |
 | Where terms come from | Each field has a list kept in this repository, which anybody may add to. The list only proposes. A term is built when sources downloaded once bear it out: it is written in characters alone, it is in the mainland's form, it is in the dictionary or occurs in the field's pages of Chinese Wikipedia, and its reading can be worked out. |
-| A term whose English only its list vouches for | It is taught, and its English is shown with a question mark. |
+| A term whose English only its list vouches for | It is taught, and its English is shown with a question mark, except among the choices of a question. |
 | The full term | The term is its full form, as "lithium blanket" is and "blanket" is not. In a passage its first mention is the full form and can be touched for its card. Later mentions may use the short form people use. |
 | A term made of other terms | It is built from them, and they are learned first: 聚变反应堆 from 聚变 and 反应堆. |
 | A term that needs its context | A term whose meaning in the field is not what its words mean elsewhere, as 包层 is a blanket only in fusion, is not introduced on a card. It is met in a passage of its field that holds that one new term, in full and marked, with its English once and one or two sentences in Mandarin that say what it is. That reading asks nothing: the term is first asked later, in review, or in the loop that teaches what the reading did not present. Every other term keeps the ordinary introduction in a loop. |
@@ -298,7 +298,7 @@ These join the functions of file 01 section 3.2.
 |---|---|
 | `fields()` | Every field in `domain.ord` order, as `{ domain, name, parent }`, with `parent` null for a field of the top level. |
 | `field_terms(domain)` | The rows of `domain_term` for that field, in the field's order. |
-| `term(word)` | `{ technical, english, same_english, short, parts, context, lines, domains }`. `english` is the shown English of 4.5, and null unless the word is technical. `same_english` lists, by their word IDs, the other technical terms whose `english_key` is this word's (2.4), which 4.6 treats as sharing its meaning, and is empty for most. `parts` is the words it is made of, and `lines` the ready phrases that describe it, in order, each a list that may be empty. `domains` lists the fields whose own lists hold the word. |
+| `term(word)` | `{ technical, english, unmarked, same_english, short, parts, context, lines, domains }`. `english` is the shown English of 4.5, and `unmarked` is the same English without its marks, as a ring of choices shows it (4.6). Both are null unless the word is technical. `same_english` lists, by their word IDs, the other technical terms whose `english_key` is this word's (2.4), which 4.6 treats as sharing its meaning, and is empty for most. `parts` is the words it is made of, and `lines` the ready phrases that describe it, in order, each a list that may be empty. `domains` lists the fields whose own lists hold the word. |
 | `find_english(text, limit)` | What 4.9 finds for the text typed: a list of candidates, at most `limit`. Each is the list of the word IDs of the technical terms it stands for, which is one term for most. |
 | `passages()` | Every passage in the build (2.4), as `{ passage, step, domain, teaches, words }`. `words` is the distinct words of its sentences, names left out, with a short form counted as its term. |
 | `passage(id)` | `{ passage, step, domain, teaches, sentences, questions }`. `sentences` is the phrase IDs in order. A question is `{ ord, phrase, gap_from, gap_to, rests_on, wrong, words }`, with `words` the distinct words of its statement. |
@@ -516,10 +516,10 @@ hierarchy of meanings. That hierarchy lays out the meanings sheet, where a techn
 does not stand (4.9). A term is joined to the everyday graph through its characters and
 its parts, and to its field by `in_domain`.
 
-**The shown English** is the one string the program ever shows for a term: the accepted
-English, followed by ` ?` where it is not confirmed, and by ` (rude)` for a rude
-expression. So `tokamak`, `cladding ?`, `damn (rude)`. It is set in the Latin face of file
-07.
+**The shown English** is the string the program shows for a term: the accepted English,
+followed by ` ?` where it is not confirmed, and by ` (rude)` for a rude expression. So
+`tokamak`, `cladding ?`, `damn (rude)`. A ring of choices alone shows it without either
+mark (4.6). It is set in the Latin face of file 07.
 
 **A term needs its context** when its meaning in the field is not what the same written
 form means elsewhere. `context` is 1 for it.
@@ -562,7 +562,7 @@ show the picture of the word's meaning, it shows the term's English.
 |---|---|---|
 | Its introduction: the steps `meet` and `bind` | Its picture | Its shown English |
 | The prompt of `picture_say`, `write` and `build` | Its picture | Its shown English |
-| The choices of `hear_pick` and `see_pick` | Pictures | Shown English, in every place of the ring |
+| The choices of `hear_pick` and `see_pick` | Pictures | English without its marks, in every place of the ring |
 | Its card, on the map and in a reading | Its picture | Its shown English, its short form, and its describing sentences |
 | The closing screen (file 07 section 4.17) | Its picture | Its shown English |
 | The loop on offer, on the opening screen (file 07 section 4.12) | Its picture | File 07's later mark, on its own and in a pattern's strip: that screen has no words |
@@ -573,6 +573,12 @@ show the picture of the word's meaning, it shows the term's English.
   chosen in file 07's order for a field: the other items of the loop; what
   `learner_confusables` returns; and then, in place of the concepts nearest in meaning,
   the met terms of the same field that stand nearest in the field's order.
+- **In a ring the English stands without its marks.** No choice shows ` ?` or ` (rude)`. A
+  mark belongs to one term and was seen where that term was taught, so it could be
+  recognised in place of the English. And a rude expression is never a wrong choice (4.8),
+  so its mark would name the answer. The marks stay wherever one English is shown by
+  itself: the introduction, a prompt, the card and the closing screen. `term` returns the
+  English in both forms (3.2). The owner's decision.
 - **The same rules of a field hold.** Every choice is of a term the learner has met, and
   in a cold check of one they have not. No two choices are of terms that share an English,
   as the next point counts it and as `term` returns them. With fewer than two there is no
@@ -674,8 +680,8 @@ for each of the three families.
   rude expressions left out. A term that shares its English with another is on no writing
   ladder (4.6).
 - A cold check of a technical term shows English where a check shows pictures: the term
-  heard or shown with a ring of shown English, or its English with a blank square to write
-  in.
+  heard or shown with a ring of English, unmarked as in any ring (4.6), or its shown
+  English with a blank square to write in.
 - A field under another has its own search. A destination set on physics searches physics,
   sub-fields' words included.
 - A term proved cold is met by being shown, as any word is, whether or not it needs its
@@ -701,10 +707,10 @@ English.
   - It is on no route to its field and on no ladder.
   - **In questions.** It is never a wrong choice, in any question. In a question about the
     expression itself, which only a learner who chose it is asked, it is the right answer
-    and stands in the ring as that. A reading's question holds none at all, in its
-    statement or among its four choices, the right one included: a passage may let a
-    speaker say one, and the question about the passage is not to turn on it (check 6 of
-    4.13).
+    and stands in the ring as that, without its mark, as every choice does (4.6). A
+    reading's question holds none at all, in its statement or among its four choices, the
+    right one included: a passage may let a speaker say one, and the question about the
+    passage is not to turn on it (check 6 of 4.13).
   - It comes up when the learner chooses it: by a destination set on its own tile, or by
     trying it from the map. A destination set on it makes it a candidate, which it is in
     no other case (file 02 section 4.10). Where it needs its context, that destination is
@@ -2075,7 +2081,7 @@ really gives each word.
 |---|---|
 | A build has no field | The fields sheet is not offered, and the map has two sheets. |
 | A build has no passage | No reading is on offer. Nothing else changes. |
-| A term's English is not confirmed | The English with a question mark, on every screen that shows it. |
+| A term's English is not confirmed | The English with a question mark, wherever it is shown by itself. A ring of choices shows no mark (4.6). |
 | A term that needs its context has no introducing passage in the build, or no describing sentence that is ready | The term is held back (4.5). Its tile is on the fields sheet and its card shows its English. It is on no route, and set as a destination it has no route yet. It can be tried from the map. |
 | A field has fewer than two met terms | A question about a term cannot make a field of choices. Its skill stays unasked until it can, as file 07 has it for pictures. |
 | The learner sets a destination in a field at a few dozen words | The route teaches the terms with their characters, as any word is taught. Reading in the field waits until the words of its passages are met. Nothing is refused. |
@@ -2201,7 +2207,8 @@ for connected speech.
      would.
    - A field of choices for a term holds English in every place, no two of terms that
      share an English, and none of a rude expression unless that expression is the term
-     asked. The ring of a guess keeps the same rule.
+     asked. No place shows ` ?` or ` (rude)`, even for a term whose shown English ends
+     with one. The ring of a guess keeps the same rules.
    - With three met terms in the field that share no English with it or with one another,
      a term that meets file 07's conditions for a guess opens with a guess among four, and
      with one such term, among two. With none, it opens without one. A met term that
