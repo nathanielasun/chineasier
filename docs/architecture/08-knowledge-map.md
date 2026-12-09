@@ -1017,7 +1017,8 @@ because `build` stops without it.
      lines, and a word of five does not show its characters yet. A pattern that uses two
      words shows them one above the other between its corner marks, and from `lod_char_px`
      until its characters are large enough it shows the marks alone.
-   - 好 inside 你好 has the colour of the tile 好 in every view, once the character is met.
+   - With the word 好 and its character both met, 好 inside 你好 has the colour of the tile 好
+     in every view.
    - The sounds sheet has no heading. With the pinyin tool off no cell shows a spelling.
      With it on, a cell shows one only where a word whose spelling has been shown is
      written with that sound: with 你好 shown, `sound:hao3` and `sound:ni3` have one and
