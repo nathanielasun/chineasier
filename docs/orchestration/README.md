@@ -10,7 +10,8 @@ is done, and what stays with the owner. The work list, the briefs and the script
 after it.
 
 Nothing here runs until the owner says so. `AGENTS.md` allows no code before the
-architecture is accepted, and a workflow is run only when the owner asks for one.
+architecture is accepted, and no agent is started for the build until the owner has opened
+the part of it that the agent works on (section 10).
 
 There are three reasons for not giving the whole program to one model.
 
@@ -206,8 +207,10 @@ without a brief repeating them.
 - **A builder writes only in its unit's folders**, never in `docs/architecture/`, and
   never in the tests that another agent wrote for its unit.
 - **One reason for each commit**, as for the documents.
-- **No agent pushes, opens a pull request or merges.** The lead pushes when the owner says
-  so.
+- **Pushing, pull requests and merging.** No builder, test writer, reviewer, scout or gate
+  runner pushes, opens a pull request or merges. The lead joins units on a stage's branch,
+  which stays on this machine. It pushes a branch and opens a pull request only when the
+  owner says so, and merging a pull request is the owner's.
 - **The owner's recordings.** No recording of the owner's voice is given to a hosted
   model. An agent runs the program's own scorer on the file and reads the numbers. A trace
   of handwriting is a list of points, and an agent may read it (question 62).
@@ -220,7 +223,8 @@ without a brief repeating them.
   Others need the owner's eye or ear in part. For each, agents build the harness and write
   out what to do, the owner does it, and the result is kept as data.
 - **Merging.** One pull request for each stage of the build order, and a large stage in
-  two or three parts. The owner reviews and merges it. Inside a stage the lead joins units
+  two or three parts. The lead asks before it pushes a stage's branch and opens the pull
+  request, and the owner reviews and merges it. Inside a stage the lead joins units
   without asking (question 60).
 - **Opening a stage.** Nothing of a stage is run until the owner opens it. From then on
   the lead may run workflows for that stage's units without asking again, each of at most
