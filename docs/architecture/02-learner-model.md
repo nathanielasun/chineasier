@@ -260,7 +260,7 @@ as the `loop` row keeps it:
 | `carried` | boolean | |
 | `unasked` | list of `{ node, skill }` | For a carried item, its skills still unasked. Otherwise empty. |
 | `brings` | list of node IDs | The unmet nodes it brings, a carrier sound included. A node that two items bring is listed with the first. |
-| `sides` | `{ listen, read, write }`, or null for a pattern | Each is `teach` or `check`, or null for a side taught or proved before, which the loop leaves alone. |
+| `sides` | `{ listen, read, write }`, or null for a pattern | Each is `teach` or `check`, or null for a side that has nothing left to teach, which the loop leaves alone (4.10). |
 | `keep` | list of `{ node, through }` | Needed nodes met only by being shown, each with the skill it was shown through. |
 | `held_back` | list of word IDs | For a pattern, the words it uses that are held back, which are not named when it is recorded (4.10). |
 
@@ -1046,9 +1046,17 @@ is then not named when the pattern is recorded, and it is taught when a build br
 phrase that holds it.
 
 A candidate may cost nothing when only a side or skill remains to teach. Introduce
-that side and retain the sides already taught or proved. A word stops being a
-candidate once its outstanding teaching conditions are satisfied. Naming a character
-in a phrase loop still leaves its stroke order to be traced.
+that side and retain the rest. For a word already taught, as in a phrase loop that
+traced no character or a reading that named only a term and its meaning (file 09
+section 4.22), no side is marked `check`: `listen` is `teach` when a sound the word
+needs, a carrier it brings or its first meaning is unmet; `read` is `teach` when a
+character or part it needs, a pictured hint it brings or its first meaning is unmet;
+`write` is `teach` when writing can be taught and a character or part it needs is unmet
+or has no stroke order on record; and any other side is null. For a word met only by
+being shown, any side neither proved nor covered above is `teach`, or `check` by 4.11,
+and a proved side with nothing unmet under it is null. A word stops being a candidate
+once its outstanding teaching conditions are satisfied. Naming a character in a phrase
+loop still leaves its stroke order to be traced.
 
 **Left to teach, and not teachable now.** An item is a candidate only while the lesson
 engine can teach what is left of it, which it says with `learner_set_askable`. A word
@@ -1598,7 +1606,7 @@ the cause. At most one per failure, so it reads as a natural next question.
 |---|---|---|
 | A word, `write`, with one weak character or part | That character or part alone, if it can be asked alone; otherwise the character that contains it. | `weak_part`: `node` is the character or part, and `host` the character to ask it through |
 | A character written with the right shape in the wrong stroke order | The order shown again, then the same character once more. | `order`: `node` is the character |
-| A word said, for `speak` or `read_aloud`, with one weak syllable | That sound, against a close neighbour. A neutral-tone syllable is put in a frame whose carrier is met. With none met there is no follow-up: the word has just been heard again as the question ended (file 07). | `weak_sound`: `node` is the sound, and `against` its neighbour, the first of file 01's `close_sounds` that is met |
+| A word said, for `speak` or `read_aloud`, with one weak syllable | Where that sound is met, that sound against a close neighbour. A neutral-tone syllable is put in a frame whose carrier is met. With the sound unmet, or with no met neighbour or carrier, there is no follow-up: the word has just been heard again as the question ended (file 07). | `weak_sound`: `node` is the sound, and `against` its neighbour, the first of file 01's `close_sounds` that is met |
 | A recognition question answered with a specific wrong item | The right and wrong items side by side. | `mixup`: `node` is the right item, and `against` the one chosen |
 | A phrase question | The one word that was new, where the phrase brought one; otherwise the pattern in a shorter ready phrase. | `phrase`: `node` is the word; or `node` is the pattern and `phrase` the shorter phrase |
 | A built character with a wrong piece | The piece given beside the piece expected. | `wrong_piece`: `node` is the character, `for` the piece expected, `against` the piece given |
@@ -2235,7 +2243,7 @@ Exact function names in these crates are confirmed when the project is scaffolde
     - In a build that cannot trace, a word whose only lack is its stroke order is no
       candidate. With nothing else left, both `learner_propose` and a direct
       `learner_request_loop` give `waiting`. Restore tracing and the word becomes a
-      candidate again.
+      candidate again, with `write` as `teach` and `listen` and `read` null.
     - Replay a proof whose prompt shows sense A after a content version promotes
       sense B to rank zero. A stays met under its saved ID or explicit replacement.
       B remains unmet and the changed word is a candidate to teach its new meaning.
