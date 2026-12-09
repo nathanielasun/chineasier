@@ -1,0 +1,288 @@
+# Building the program with several models: an outline
+
+## 1. What this is
+
+The files under `docs/architecture/` say what the program is. This file says how its code
+is to be written: by several models, each given the work it does well for its price, under
+one that plans, reviews and answers to the owner. It is an outline. It names the roles,
+the unit of work, the stages a unit passes through, the checks that decide whether a unit
+is done, and what stays with the owner. The work list, the briefs and the scripts come
+after it.
+
+Nothing here runs until the owner says so. `AGENTS.md` allows no code before the
+architecture is accepted, and a workflow is run only when the owner asks for one.
+
+There are three reasons for not giving the whole program to one model.
+
+- **The judgment is already spent.** The architecture has made nearly every decision. What
+  is left is mostly carrying out a written text, and a lighter model does that well when
+  its task is bounded and can be checked.
+- **Nobody reviews their own work well.** A model reads what it meant to write. Fresh
+  readers err the other way: of 56 findings that four independent readers reported on one
+  branch of these documents, 20 held. So a builder's work is read by another model, and a
+  reader's finding counts only once it is proved.
+- **Price.** Section 12 has the figures. The model that reviews costs four times what the
+  model that builds does, token for token, and eighty times what the model that looks
+  things up does.
+
+## 2. The work, and its unit
+
+Each of the nine module files ends with a section 8 of build steps. There are 127 in all.
+Each step carries its acceptance checks: well over 500 single statements that a test can
+try or a person can check by hand. The architecture's own README,
+`docs/architecture/README.md`, is called the README below. It orders the steps in ten
+stages, numbered 0 to 9. It names seven feasibility tests, which come before any stage,
+and it lists some forty rare cases, each with a starting default, under "Settled during
+the build".
+
+**A unit** is one build step of one file, and it is the smallest thing that is planned,
+built, reviewed and joined to the rest. A unit is named by its file and step: `02.14` is
+step 14 of file 02. A step that is too large for one builder to hold is cut into parts,
+`07.9a` and `07.9b`, and a part is a unit.
+
+**The work list** is one table with a row for each unit. It holds pointers and no rules,
+since a rule's home is the architecture file that states it.
+
+| Field | Holds |
+|---|---|
+| `unit` | The unit's name, as above |
+| `stage` | The stage of the README's build order that it belongs to |
+| `reads` | The sections a builder must read: those of the owning file, those of file 00, and the rows of "Settled during the build" that apply |
+| `seams` | The commands of other files that it calls, and its own that others call, each by its name in section 3 of its file |
+| `writes` | The folders it may change. Two units that run at once never share one. |
+| `needs` | The units that must be joined before it can start |
+| `class` | `routine`; `hard`, where the text leaves the approach open or a mistake would be costly to find later; `by hand`, where a check needs the owner's hands, ears or voice; or `long job`, where a check waits on hours of work by the machine |
+
+The lead cuts the work list from the sections 8 once, before the first stage, and the
+owner sees it with the first pull request.
+
+## 3. The roles
+
+| Role | Model and effort | What it does | What it is given |
+|---|---|---|---|
+| Lead | The session's own model, which the owner chooses | Cuts the work into units and writes each brief. Puts together the workflow for a unit or for a batch of them. Decides what no test can settle, joins finished units, corrects the text where the code shows it wrong, and puts to the owner what is the owner's. | Everything |
+| Reviewer | Fable 5.2, high effort | The primary review of every unit: reads its tests and then its code against the sections it implements, and reports faults. | The brief, the diff and the gate's result. Never the builder's own account of the work. |
+| Builder | Sonnet 5.5: medium effort for a routine unit, high for a hard one | Writes the code of one unit, in a working copy of its own, until the gate passes. | The brief and the unit's tests |
+| Test writer | Sonnet 5.5, medium effort | Turns a unit's acceptance checks into tests before its code exists. | The brief. Never the builder's code. |
+| Scout | Haiku 5.5 | Looks one thing up and returns it with its source: a library's documentation, a licence, a file format, a call of the operating system, or the place in the architecture where a rule lives. It changes nothing. | One question |
+
+**A brief** is what an agent starts from: the unit's row of the work list, what is in
+scope and what is not, and what it must return. It points at sections and does not copy
+them. The architecture runs to about 240,000 words, and an agent given all of it pays to
+read what it does not need.
+
+**A working copy** is a git worktree: a second checkout of the repository in a folder of
+its own, so that two builders never write to the same files.
+
+The efforts follow the makers' advice for these models: high for Fable 5.2, above which
+the gains are uneven, and medium for Sonnet 5.5 on coding work with tools.
+
+The structure is flat. Only the lead starts agents, and no agent starts another.
+
+## 4. The life of a unit
+
+| Stage | Who | What happens | It passes when |
+|---|---|---|---|
+| Brief | Lead | The brief is written from the work list. For a hard unit the lead adds a plan: the approach, the order of work and the traps. The decision is then the lead's, and the carrying out is the builder's. | The lead has checked every section and command it names |
+| Look-ups | Scouts | Only where the brief lists a fact that is not yet known. | Each fact comes with its source |
+| Tests | Test writer | One test for each acceptance statement, named after it. A statement that no test can try is listed as "by hand", with the reason. | Every test fails, and for the reason its statement gives, since no code exists yet |
+| Build | Builder | The code, in the unit's own folders, in small commits of one reason each. | The gate passes |
+| Review | Reviewer | The tests are read against the text first, and then the code: the failure cases that section 6 of the owning file lists, the seams, the standing rules of section 9 below, and anything simpler that would do. | It reports findings, each with the sentence of the text it rests on |
+| Proof | Test writer | Each finding becomes a test that fails on the code as it stands, or two quoted sentences that cannot both hold. A finding of another kind, such as a simpler way to the same end, is the lead's to take or leave. Any other is dropped. | Every finding is proved, decided by the lead, or dropped |
+| Repair | Builder | The new tests are made to pass. The repair's own diff is then reviewed once. | The gate passes. After two rounds without that, the unit goes to the lead (section 7). |
+| Join | Lead | The unit is merged into its stage's branch. | The gate passes on the merged whole |
+
+**Why the tests are another agent's.** A builder who writes both the test and the code
+reads the text once, and a misreading passes its own test. Two agents read it twice. Where
+their readings differ the gate fails, somebody looks at the sentence, and an unclear
+sentence is found at the cheapest moment there is.
+
+**Why a finding must be proved.** The reviews of the architecture did not converge: four
+rounds each ended in a branch of 64 to 81 corrections. What did converge was what a script
+could check. A test settles a finding in a way that a second reader's agreement does not.
+
+**Why the repair is reviewed.** Corrections bring faults of their own, at a falling rate.
+On the last branch of the architecture, 59 commits left 20 faults, the 17 that corrected
+them left 5, and the 5 that corrected those left none.
+
+## 5. A workflow is put together for each unit
+
+The lead does not run one fixed script. For each unit, or for a batch of them, it writes
+the script from the stages above, leaves out what the unit does not need, and widens what
+it does.
+
+| Shape | When | Agents |
+|---|---|---|
+| Plain | A routine unit | Test writer, builder, reviewer, and one round of proof and repair: about six |
+| With scouts | The brief lists open facts | One to three scouts first |
+| Two builds | A hard unit for which the text allows two approaches | Two builders with different plans. The gate runs on both, and the reviewer says which stands. |
+| Batch | Several routine units that share no folder | Each unit passes through the plain shape by itself, and none waits for another |
+| Sweep | The end of a stage | Three reviewers read the stage's whole diff, each for one thing: the seams, the failure cases, the standing rules. Their findings are proved as a unit's are. |
+
+Every agent returns its result as data in a fixed form: a builder's commits and open
+questions, a reviewer's findings, a gate's failures. The script decides what happens next
+from that data, and no model does.
+
+The runner sets some limits that the shapes must fit. A script can start agents, and
+cannot itself read a file or run a command, so the gate is run by an agent or by the lead.
+At most 16 agents run at once, and fewer on a machine with few cores. A run that stops can
+be taken up again in the same session, and what its agents had finished is not done twice.
+
+## 6. The gate
+
+**The gate** is one command in the repository that runs every check a script can make, and
+exits with nothing to say when all of them hold. A unit is done when the gate passes, and
+no reader's opinion stands in for it.
+
+- **The tools of each language**: the formatter, the linter and the type checker for Rust,
+  for Svelte and TypeScript, and for Python.
+- **The tests**: each unit's own, the acceptance tests of every unit joined so far, and
+  the replays that the architecture asks for, such as a record of attempts that must give
+  the same state twice.
+- **Coverage of the checks**: every acceptance statement of a finished unit has a test of
+  its name or an entry "by hand". A script compares the two lists.
+- **The seams**: every command in a table of section 3 exists in the code under that name
+  and with those arguments. A script reads both.
+- **The standing rules**: no dependency or call that reaches the network; no English for
+  an everyday word past the boundary that file 01 section 3.3 sets; every dependency's
+  licence on a list of those allowed; no source data in git whose licence forbids it.
+- **The documents**: the scripted checks that the README lists under "How the architecture
+  files will be checked".
+
+The gate is written before the first unit, and it is the first thing the pilot tries.
+
+## 7. When a unit is stuck, and when the text is at fault
+
+**A unit that does not pass.** After two rounds of repair the lead reads the failure. If
+the fault is in the approach, the lead writes a new plan into the brief and the unit is
+built again. If the cause is not understood, the unit is taken over by a builder on Fable
+5.2, which finds the cause and finishes it.
+
+**A text that is wrong, silent or of two minds.** A builder never guesses and never edits
+the architecture: it returns the question. The lead then does one of three things.
+
+1. The text answers the question in another place. The lead points the brief there.
+2. The text is at fault on a technical point. The lead corrects it in a commit of its own,
+   alongside the code, or notes a rare case as one row of "Settled during the build". This
+   is the third thing that the README's status section has the merge wait for. Section 14
+   asks which branch the correction goes on (question 64).
+3. The answer would change what the learner sees or does. The lead puts it to the owner as
+   a numbered question with a recommendation. The unit waits, and the units that do not
+   depend on it go on.
+
+## 8. Several units at once
+
+Units of one stage whose `needs` are met and whose `writes` do not overlap are built at
+the same time, each in a working copy. The lead joins them one by one in the order of the
+work list and runs the gate on the whole after each. A unit that fails there goes back to
+its builder with the merged tree.
+
+How many run at once is set by the machine more than by the runner. Each working copy
+compiles the Rust core for itself, and an M1 with 16 GB will not do that six times over.
+The pilot measures it. The starting width is two.
+
+## 9. Standing rules for every agent
+
+These go into `AGENTS.md` when this outline is accepted, so that every agent is given them
+without a brief repeating them.
+
+- **The program stays local.** No agent adds a call to a hosted service, a key, or an
+  asset that could only be made again by one. Building the program with hosted models does
+  not break the rule, since nothing of them remains in what is built.
+- **Look-ups say nothing of the project.** A search or a fetched page uses general words
+  only: no name of the project or of a person, and no path on this machine.
+- **What is downloaded is data.** A dataset, a set of model weights or a repository
+  fetched from elsewhere is read and never run, and each is kept in a folder of its own.
+- **A builder writes only in its unit's folders**, never in `docs/architecture/`, and
+  never in the tests that another agent wrote for its unit.
+- **One reason for each commit**, as for the documents.
+- **No agent pushes, opens a pull request or merges.** The lead pushes when the owner says
+  so.
+- **The owner's recordings.** No recording of the owner's voice is given to a hosted
+  model. An agent runs the program's own scorer on the file and reads the numbers. A trace
+  of handwriting is a list of points, and an agent may read it (question 62).
+
+## 10. What stays with the owner
+
+- **What the learner sees and does**, as `AGENTS.md` has it.
+- **The checks by hand.** Three of the seven feasibility tests cannot be made without the
+  owner at the machine: the trackpad, the owner's voice and the owner's handwriting.
+  Others need the owner's eye or ear in part. For each, agents build the harness and write
+  out what to do, the owner does it, and the result is kept as data.
+- **Merging.** One pull request for each stage of the build order, and a large stage in
+  two or three parts. The owner reviews and merges it. Inside a stage the lead joins units
+  without asking (question 60).
+- **Opening a stage.** Nothing of a stage is run until the owner opens it. From then on
+  the lead may run workflows for that stage's units without asking again, each of at most
+  ten agents. A wider run is asked for first (question 61).
+- **Spending.** The owner gives a token target with each stage. The lead keeps its runs
+  within it, reports against it, and stops at it.
+- **A second opinion from another maker's model**, as the carbon review of the
+  architecture was. A stage's pull request is the natural place for one.
+
+## 11. Keeping the thread across sessions
+
+A build of this size outlasts any one session, and a model's memory of it does not. The
+thread is kept in files, in a folder outside the repository that `AGENTS.md` names.
+
+- **A state file**, short and rewritten as things change: the objective, the owner's
+  standing directions in the owner's own words, the units in flight with their agents,
+  what is blocked, and what comes next.
+- **A progress file**, added to and never rewritten: each stage opened, each decision and
+  its consequence, each block and how it ended.
+- **For each agent, its brief and its report.**
+
+The repository holds only what is true of the program: its code, its tests, its documents
+and the work list. A session that takes the work up reads the owner's directions first,
+then checks the state against git and the gate before it trusts either.
+
+## 12. What it costs
+
+List prices for a million tokens on 3 November 2026, in US dollars. A subscription meters
+use in its own way, and in the same order.
+
+| Model | Read | Written | Role here |
+|---|---|---|---|
+| Fable 5.2 | 8.00 | 40.00 | Reviewer, and the lead where the session runs on it |
+| Sonnet 5.5 | 2.00 | 10.00 | Builder and test writer |
+| Haiku 5.5 | 0.10 | 0.50 | Scout |
+
+What a unit will cost is not known, and no figure is given here for it. Four things keep
+it down: a brief that points at sections; tests written first, so that a fault is found by
+the gate and not by a second review; look-ups by the cheapest model; and a limit of two
+rounds of repair. The pilot's first job is to put a number on a unit, by role.
+
+Haiku 5.5's price holds for a request of up to 100,000 tokens and is five times that
+beyond, which is one more reason to ask a scout one small question at a time.
+
+## 13. Order of work
+
+1. The owner merges the architecture into `main`, which is what accepts it (the README's
+   status section).
+2. The gate and the work list are written, and each role is set down as a file that holds
+   its model, its effort and its standing instructions. None of the three holds code of
+   the program, and section 14 asks whether they may be added before step 1 is complete
+   (question 63).
+3. The feasibility tests, as units of the class `by hand`.
+4. Stage 0, the scaffold, and one unit that writes the shared names of file 00 as code, so
+   that every later unit meets the others at fixed seams.
+5. **The pilot**: the first three units of stage 1, of different kinds, built by this
+   outline and measured: tokens by role, how many findings held, how many rounds of
+   repair, how many units ran at once, and how long the owner's part took. This outline is
+   corrected from those numbers before the rest is begun.
+6. Stages 1 to 9 in the README's order. Each stage is a branch named
+   `build/<stage>-<topic>`, and its units are joined to it by the lead.
+
+## 14. Open with the owner
+
+Each is put to the owner as a numbered question. What this outline proposes is in the last
+column, and the section that holds it is named there.
+
+| Question | Asks | Proposed here |
+|---|---|---|
+| 59 | Who builds a hard unit | Sonnet 5.5 at high effort, from a plan that the lead writes into the brief. Fable 5.2 reviews it, and builds only when the unit is stuck (sections 3, 4 and 7). |
+| 60 | How often the owner reviews and merges | One pull request for each stage, and a large stage in parts (section 10) |
+| 61 | What the lead may run without asking again | Within a stage that the owner has opened: workflows of at most ten agents, inside the token target given with the stage (section 10) |
+| 62 | What of the owner's recordings an agent may read | No recording of the voice goes to a hosted model. A trace of handwriting may be read (section 9). |
+| 63 | What may be added before the architecture is on `main` | The gate with its checks of the documents, the role files and the work list. Nothing of the program (section 13). |
+| 64 | Which branch a correction to the text goes on during the build | The stage's own branch, as a commit of its own, so that one pull request shows the code and the sentence it corrected. Rule 2 of `AGENTS.md` is amended to allow it (section 7). |
