@@ -240,10 +240,15 @@ How many run at once is set by the machine more than by the runner. Each working
 compiles the Rust core for itself, and an M1 with 16 GB will not do that six times over.
 The pilot measures it. The starting width is two.
 
-**Files that belong to no unit.** The workspace's manifests and lock files, the migrations
-of the two databases and the code of file 00's names are shared by every unit. Only the
-lead changes them. A builder that needs a change there returns it as a request, and the
-lead makes it at the join.
+**Files that belong to no unit.** The workspace's manifests and lock files and the
+migrations of the two databases are shared by every unit. A builder that needs a change
+there makes it in its own working copy, in a commit that holds nothing else, and names
+that commit in what it returns. Its gate can then pass. At the join the lead takes the
+commit, or makes the change another way where two units ask for different things, and
+makes the lock files again from the manifests. The code of file 00's names is shared too.
+Unit `00.b` writes it, and once that unit is joined only the lead changes it: a builder
+that finds a name missing or wrong returns the question, as for a text at fault (section
+7).
 
 ## 9. Standing rules for every agent
 
@@ -265,7 +270,8 @@ without a brief repeating them. `AGENTS.md` then also names the folder of sectio
   repository fetched for what it holds is read and never run, and each is kept in a folder
   of its own. A dependency is another matter: it is installed from a lock file.
 - **A builder writes only in its unit's folders**: never in `docs/architecture/`, never in
-  a unit's acceptance tests, and never in the files that belong to no unit (section 8).
+  a unit's acceptance tests, and in the files that belong to no unit only as section 8
+  allows.
 - **One reason for each commit**, as for the documents.
 - **Pushing, pull requests and merging.** No builder, test writer, reviewer, scout or gate
   runner pushes, opens a pull request or merges. The lead joins units on a stage's branch,
