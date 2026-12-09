@@ -291,7 +291,7 @@ last three are the syllabus's own Mandarin headings and statement of the pattern
 | Column | Type | Meaning |
 |---|---|---|
 | `phrase_id` | text, key | `phrase:` plus a registry code. |
-| `text` | text | The phrase, simplified, with the closing punctuation its source prints. File 07 shows it. `phrase_item` lists the words only. |
+| `text` | text | The phrase, simplified, with the punctuation its source prints. File 07 shows it. `phrase_item` lists the words only. |
 | `reading`, `spoken_reading`, `spoken_alt` | text, text, JSON | As for words. |
 | `pattern_id` | text or null | The pattern it was written to show. Null for a phrase written to show none: a contrast partner made by leaving a word out (section 4.9), a later top-up sentence, or a sentence of file 09's bank. |
 | `lesson` | integer | 1 for a phrase that lessons and review may use. 0 for a sentence of file 09's bank, which only a reading shows. |
@@ -1231,6 +1231,11 @@ The function applies, in this order:
    underneath, so 一 in 一个 takes a second tone.
 5. Lines in `curation/tone_changes.tsv`, which replace the result for a named word or
    phrase.
+
+**A punctuation mark ends the stretch.** Steps 3 and 4 look at neighbours, and two
+syllables with a mark between them are not neighbours. In 你好，我很好 the first 好 keeps its
+third tone before the comma, and a 一 or a 不 that stands before a mark is at the end of its
+stretch.
 
 **Why the joining comes first.** The tone rules look at neighbours. 哪儿有 is
 `na3 r5 you3` in the dictionary's notation. Joined first it is `nar3 you3`: two third

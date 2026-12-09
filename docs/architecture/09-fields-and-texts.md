@@ -2279,9 +2279,11 @@ for connected speech.
      and no brief gives it as the short form of 增殖包层.
    - A name outside the set that is no built word is refused. So is a turn whose speaker
      is not of the set, and a sentence that holds a name and no other word.
-   - In a conversation turn with a name, a colon and a comma between two words, `texts
-     check` and `link` agree on the words. The punctuation remains on the page and uses
-     no item positions in a question's gap or syllable positions in its recording.
+   - In a conversation turn with a name, a colon and a comma between two words, the items
+     that `texts check` writes are the name and the words, and no mark. The punctuation
+     stays on the page. It takes no place among the items that a question's gap counts,
+     nor among the syllables of the recording, and a third tone before the comma keeps its
+     tone though a third tone follows the mark (file 01 section 4.8).
 8. **Review.**
    - `texts sheet reviewer` writes no sheet for a text that is `refused`, for one that has
      not passed the checks by rule in its present revision, or for one whose `read` there
