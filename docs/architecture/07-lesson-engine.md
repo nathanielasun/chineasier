@@ -163,10 +163,8 @@ A choice is scored by the lesson engine itself. The scorer is `lesson.pick`, ver
 `1.0`. The score is 1 when the place chosen is the one the prompt names as the field's
 `answer`, and 0 otherwise. Its `detail` is `{ target, chosen }`: the saved `field.target`
 and the chosen place's `node`. File 02 reads those two IDs as the mix-up pair (its section
-4.13). The rest of the installed graph is irrelevant to replay of this result. For an
-older attempt lacking a recorded answer key or target, retain its stored result and
-detail. The live web view receives the places for drawing. The answer key stays in the
-core until feedback.
+4.13). The rest of the installed graph is irrelevant to replay of this result. The live
+web view receives the places for drawing. The answer key stays in the core until feedback.
 
 A built answer's `response` is file 04's. The lesson engine puts its `steps` together from
 the touches and keys it is sent.
@@ -2755,7 +2753,7 @@ could not be asked is owed as unasked once it can be.
      run once new material makes a field possible.
    - Rescore a saved `tone_pick` after removing or changing the source clip and graph
      nodes. The stored `answer`, `target` and selected place's attribution produce the
-     same score and detail. A legacy row lacking the key keeps its original result.
+     same score and detail.
    - With two tones met, a `tone_pick` attempt has a `guess_chance` of 0.5. With all four
      it has 0.25. With one it is not asked, and the sound's `listen` waits until a second
      tone is met.
