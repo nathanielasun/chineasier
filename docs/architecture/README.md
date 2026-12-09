@@ -149,12 +149,13 @@ restating it.
   hierarchy), word vectors (closeness of meaning). Wikidata supplies identifiers and photo
   links only. Wikimedia Commons also supplies drawings of the earlier forms of picture
   characters (file 07).
-- **Tier 1:** the words and the 372 characters of HSK levels 1 and 2, plus the parts that at
-  least two of those characters share, one level down. The word list has 500 rows, which
-  make 498 words: 点 and 花 each stand on two rows with one written form and one reading.
-  Measured: 138 tracked parts, and 108 one-off pieces that are not tracked. A short
-  curated table settles which radical-block codepoints count as the same shape as an
-  ordinary character, since Unicode's own table cannot be taken as it stands.
+- **Tier 1:** the words and the 372 characters of HSK levels 1 and 2, plus the parts that
+  at least two of those characters share, one level down. The word list has 500 rows,
+  which make 498 words: 点 and 花 each stand on two rows with one written form and one
+  reading. Measured: 138 tracked parts, of which 54 are themselves among those characters
+  and 84 are shared pieces, and 108 one-off pieces that are not tracked. A short curated
+  table settles which radical-block codepoints count as the same shape as an ordinary
+  character, since Unicode's own table cannot be taken as it stands.
 - **A build is installed whole**, by a staged swap that never runs under the app, and
   only once it reaches a stated minimum of ready words and patterns, unless it is
   installed as a partial build, as the scaffold's small ones are.
