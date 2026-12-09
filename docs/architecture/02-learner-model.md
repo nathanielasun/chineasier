@@ -117,7 +117,7 @@ Event kinds:
 | `flagged` | The learner marked a picture, a clip, an earlier form or a character's strokes as seeming wrong (section 4.13). `data` says what was marked, fully enough to find it again after the content has been rebuilt: the asset's ID, or none for strokes; its role (`picture`, `clip`, `origin_form`, or `strokes`); the `source` and `source_ref` of the asset's row as they then stood; and the content version. A sentence of a passage marked in a reading has the role `text`, and `data` then names the passage and the phrase (file 09 section 4.12). |
 | `spelled` | A word's pinyin spelling was shown for the first time (file 04). |
 | `consulted` | The learner opened the card of a word in a reading (file 09 section 4.21). `data` names the passage, the phrase and the word's place in it. It changes nothing in memory. What it changes is what is owed (4.12) and what that passage may ask of the word. |
-| `looked` | The learner looked at an unmet node on the map: its picture or its English was shown, its sound was played, or its detail view was opened (file 08 section 4.9). `data` names the node. |
+| `looked` | The learner looked at an unmet node on the map, in one of the ways that file 08 section 4.9 lists. `data` names the node. |
 
 ### 2.2 Derived state
 
