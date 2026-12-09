@@ -1843,9 +1843,10 @@ exercise the one case.
   and correctness by the same rule over its own syllables, and `whole` 1: the learner said
   that word in full. File 02 takes it as a direct first try for the word, as it takes a
   character handwritten inside a word. A word that file 06's rule cannot tell gives no
-  part.
-- **The syllables' own parts** follow as file 06 lists them, for the sounds. The order is
-  fixed: the syllables in order, then the words in the order of their items.
+  part, and none for its syllables.
+- **The syllables' own parts** follow as file 06 lists them, for the sounds of the words
+  that came out `right` or `wrong`. The order is fixed: those syllables in order, then the
+  words in the order of their items.
 - **The guess chance of each word** is worked out by file 07's rule for a spoken answer,
   from that word's judged syllables. The attempt's own `guess_chance` is the first word's.
   The prompt records every asked word in a field `said`, as `{ word, ord, guess_chance }`,
@@ -2439,9 +2440,10 @@ for connected speech.
       front of the review stream with the purpose `passage`, and leaves it after its next
       first try.
     - A `sentence_say` on a sentence of three asked words gives one attempt and two parts
-      with `whole` 1, each right word graded `good` with no observation of pace. A word
-      that file 06's rule cannot tell gives no part, and one with a syllable judged wrong
-      is wrong whatever its other syllables were.
+      with `whole` 1, each right word graded `good` with no observation of pace, and
+      returns no follow-up. A word that file 06's rule cannot tell gives no part and no
+      syllable parts, and one with a syllable judged wrong is wrong whatever its other
+      syllables were.
     - Replay of the record rebuilds the same state.
 12. **Cards.**
     - A touch on an everyday word firm for `read` opens nothing. On one not firm it opens

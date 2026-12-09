@@ -1638,10 +1638,12 @@ gives no grade, no fluency and no proof, and adds no mix-up. Nothing follows a f
 The item's next evidence is the question file 07 asks again later, which is never in the
 turn straight after the miss.
 
-**Nothing follows a cold check.** A cold check, as 4.11 reads one from the record, returns
-no follow-up and adds no mix-up. The other pictures in its field stand for nothing the
-learner knows (file 07), so there is nothing to set beside the answer. A `free` attempt on
-a taught node is read like any other answer about it.
+**Nothing follows a cold check, or an answer in a reading.** A cold check, as 4.11 reads
+one from the record, returns no follow-up and adds no mix-up. The other pictures in its
+field stand for nothing the learner knows (file 07), so there is nothing to set beside the
+answer. An answer with the context `reading` returns no follow-up either: a reading goes
+on through its passage without breaking off to drill a pair (file 09 section 4.18). A
+`free` attempt on a taught node is read like any other answer about it.
 
 **Flags.** Separately from any answer, the learner can mark a picture, a clip, an earlier
 form or a character's strokes as seeming wrong (file 07), and in a reading a sentence of

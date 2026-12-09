@@ -187,10 +187,11 @@ takes them as one piece of evidence.
 once. Its `expected` has the kind `sentence` and lists those words in `words` (3.2). Each
 word is judged by the rule of 4.8, taken over its own syllables. The answer's verdict,
 score and correctness are those of the first word, which is the attempt's node. Its parts
-are the syllables' as above, and after them one for each other word that came out `right`
-or `wrong`, in the order of `words`: `node_id` is the word, `skill` is `read_aloud`, with
-that word's score and correctness, and `whole` 1. Where the first word cannot be told, the
-answer is a can't-tell answer like any other and has no parts.
+are the syllables' as above for the words that came out `right` or `wrong`, leaving out
+the syllables of any word that could not be told, and after them one for each other word
+that came out `right` or `wrong`, in the order of `words`: `node_id` is the word, `skill`
+is `read_aloud`, with that word's score and correctness, and `whole` 1. Where the first
+word cannot be told, the answer is a can't-tell answer like any other and has no parts.
 
 ### 2.4 In the learner's profile, and in the installation
 
