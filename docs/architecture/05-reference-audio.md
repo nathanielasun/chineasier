@@ -16,11 +16,11 @@ Decisions taken for this module:
 | Sources | A human recording where an openly licensed one passes the checks. Generated voices for full coverage. A non-commercial licence is acceptable and is recorded on every clip. |
 | Who decides a clip is right | Two automatic checks decide whether it says the right thing: pitch, syllable by syllable, and recognition. Both must pass, with one exception for short clips where no tool can check their consonants and vowels (4.6). The learner judges only whether it is clean, which asks for no Mandarin. A clip that fails waits, and a Mandarin speaker can overrule either way. |
 | A Mandarin speaker | Never required. Nothing in this module waits for one. A speaker who is at hand raises coverage, by passing clips the checks refused, and settles the open points of section 7. |
-| Hearing clips before use | The learner hears every clip once before it is used, the introducing voices first: about an hour for tier 1, in as many sittings as they like. |
+| Hearing clips before use | The learner hears every clip of a lesson once before it is used, the introducing voices first: about an hour for tier 1, in as many sittings as they like. The clips of file 09's passages are the one exception: they are approved on the checks alone (4.7). |
 | Sounds that cannot be said alone | A neutral-tone syllable is never played alone. Its reference is a set of two-syllable frames, one after each of the four tones. |
 | Who introduces | One open human recording introduces single sounds. One generated voice introduces words and phrases. Other voices join an item once the learner is firm on it by ear. |
 | Choosing the generated voice | In the hands-on test, by the share of clips that pass both checks, with open licences preferred. Shortlist: Piper and Kokoro to introduce. VoxCPM can only be an extra voice, because it cannot slow itself. |
-| Two paces | Each word and phrase is recorded at a careful pace and a natural one. Careful is the voice itself speaking slower, about 0.8 of natural, with a short pause between word groups in a phrase. It is not a stretched recording. A sound said alone, and a frame, are recorded at one pace. |
+| Two paces | Each word and phrase is recorded at a careful pace and a natural one. Careful is the voice itself speaking slower, about 0.8 of natural, with a short pause between word groups in a phrase. It is not a stretched recording. A sound said alone, and a frame, are recorded at one pace. One thing is stretched, and only at the learner's asking: a passage's sentences and its questions' statements, whose speed they may change in a reading (file 09). |
 | What decides the pace | The item's standing by ear, as it is now: careful until the learner is firm on it by listening, natural while they are, careful again if it fades. |
 | Controls | No control in a lesson sets the pace. One setting chooses between following progress, always careful and always natural. |
 | Replays | The replay key repeats the same clip as often as wanted, and every replay made while answering is recorded. On the second replay of a natural clip in one question, the careful recording plays instead: the one case where a key leads to a slower clip, and the program's step, not a pace control. It is a setting, on by default. |
@@ -251,7 +251,8 @@ line, as file 00 section 9 lays down for the speech service.
 |---|---|
 | `audio_prompt(question_id, owner, purpose)` | Chooses what a question plays (4.10). `purpose` is `ask`, or `cold` for a check of something not yet taught. Returns `{ clip, frames }`: one clip, or, for a neutral-tone sound and for a one-syllable word said with one, its usable frames, in the order of file 01's `frames`. A question plays one of those frames, which file 07 picks by the question's ID. It is asked at the start of each try. The same question, with the same replays behind it, always gets the same answer. |
 | `audio_replay(question_id)` | What the next replay of that question plays: the same clip, or the careful one of the same voice (4.10). For a question whose prompt was frames it returns them again, and the lesson engine plays again whichever of them it played. Counts the replay. |
-| `audio_model(context_id, owner, other_than?, introduced_carrier?)` | A clip for a moment that is not a question: an introduction, a correction, something to repeat after, a sound tile. Chosen by the same rules, and returned in the same form as `audio_prompt` returns: one clip, or the usable frames of a neutral-tone sound. Of several frames the lesson engine plays all in turn in the `sound` step of an introduction, and one anywhere else (file 07). `other_than` names a clip the answer must differ from, where the owner has another approved one: file 07 uses it so that a sound tile is not the very recording the question played, and is told when there was no other. `context_id` stands in for a question's ID: a stable ID that the lesson engine gives the moment (file 07). |
+| `audio_model(context_id, owner, other_than?, introduced_carrier?, pace?)` | A clip for a moment that is not a question: an introduction, a correction, something to repeat after, a sound tile. Chosen by the same rules, and returned in the same form as `audio_prompt` returns: one clip, or the usable frames of a neutral-tone sound. Of several frames the lesson engine plays all in turn in the `sound` step of an introduction, and one anywhere else (file 07). `other_than` names a clip the answer must differ from, where the owner has another approved one: file 07 uses it so that a sound tile is not the very recording the question played, and is told when there was no other. `context_id` stands in for a question's ID: a stable ID that the lesson engine gives the moment (file 07). |
+| `audio_stretched(asset, speed)` | The clip of that asset at `speed` times its own speed, stretched in time with its pitch kept (4.10). Returns `{ clip, speed }`: the speed the clip has, and a clip in the form below. Its `asset` is the ID of the clip it was made from, its `url` is `media://localhost/stretched/{asset_id}/{speed}`, which serves the stretched sound for as long as the run lasts, and its `ms` is the time it now lasts. `{speed}` is written as file 09's preference `reading.speed` holds it. Its `voice`, `pace` and `carrier` are those of the clip it was made from. Asked for speed 1, or where the sound cannot be stretched, it returns the clip as it is, with `speed` 1. A reading is its one caller (file 09 section 4.16). |
 | `audio_voices()` | The voices that may be chosen in settings, each with its coverage. |
 | `audio_credits()` | The licence and attribution of every voice in the build. |
 
@@ -261,6 +262,9 @@ for a frame, the sound ID of its carrier.
 
 - `owner` is the ID of the sound, word or phrase whose clip is wanted. `purpose` is
   `ask` or `cold`.
+- `pace` is optional: `careful` or `natural`. Where it is given, the clip returned is at
+  that pace, in the voice the rules choose, if the owner has one. File 09 uses it to play
+  a sentence of a passage again more slowly (its section 4.16).
 - `introduced_carrier` is an optional sound ID. During the introduction that brings it,
   file 07 can include that carrier among the usable frames as soon as its sound has
   played. The item's lasting exposure is recorded at the end of the introduction.
@@ -275,8 +279,9 @@ The web view plays what it is given. It hands the times a clip started and ended
 lesson engine, which writes them into the attempt's prompt and signals (file 07). It never
 chooses a clip and never sees a file path. The URL is on a scheme of the app's own,
 `media://localhost/asset/{asset_id}`, which the Rust core answers by reading the file
-(file 00 section 9). Its answer carries the header that lets the page fetch it into Web
-Audio, since the scheme is a different origin from the page's.
+(file 00 section 9). A stretched clip's URL is on the same scheme and is answered from
+memory. Either answer carries the header that lets the page fetch it into Web Audio, since
+the scheme is a different origin from the page's.
 
 The syllables a clip says are a spelling. They stay in the Rust core and are never sent to
 the web view, under the rule of file 01 section 3.3. A clip's pitch curve carries no
@@ -305,6 +310,7 @@ spelling and may be sent.
 | A neutral-tone sound | Its frames (4.2), in the generated introducing voice | `single` |
 | A word | Two for each generated voice that has both paces, and one for a generated voice that has only the natural pace. One for each human collection that has the word. | `careful` and `natural`; a human collection, `natural` only |
 | A phrase | The same, from generated voices only | `careful` and `natural` |
+| A sentence of file 09's bank, which is a phrase with `lesson` 0 | Two, in one generated voice that has both paces. All the sentences of one passage are in one voice, and the passages are dealt among such voices by their codes (file 09 section 4.16). | `careful` and `natural` |
 | A one-syllable word said in the neutral tone, such as 的 or 吗 | None of its own. It is voiced through its sound's frames. | |
 
 Frames are made in the introducing voice alone, and need no second voice. They serve
@@ -371,10 +377,12 @@ An engine that can only be given characters is not used.
 
 **Pace is the engine's own.** `natural` is the engine at its normal rate. `careful` is the
 same engine asked to speak at `careful_rate` of that, through its own control of duration.
-A finished recording is never stretched. Two studies found no gain from audio slowed by
-machine, and in one of them speech that was produced slowly for learners did help. A
-small study of Mandarin also found that a longer syllable is more often heard as a third
-tone.
+A finished recording is never stretched to make a pace. Two studies found no gain from
+audio slowed by machine, and in one of them speech that was produced slowly for learners
+did help. A small study of Mandarin also found that a longer syllable is more often heard
+as a third tone. The one stretching in the program is of another kind: in a reading the
+learner may, at their own asking, change the speed of the sentences and statements they
+hear (4.10).
 
 **Several tries.** Where the engine has a seed or a noise setting, up to `make_tries`
 renderings are made for a key, and the first that passes the checks that apply to it (4.6)
@@ -602,11 +610,12 @@ approve one.
 
 **The learner's page.** `review clips` plays every clip that passed the screens and is
 held to be right: both checks passed, a Mandarin speaker marked it `pass`, or it passed on
-tone alone under 4.6. It takes one voice at a time, in shuffled order within the voice.
+tone alone under 4.6. The clips of file 09's bank are left out (below). It takes one voice
+at a time, in shuffled order within the voice.
 
-**A sitting has a fixed order**: clips the learner flagged in a lesson; then the rejected
-clips of any group that stands out, as described below; then, for a voice not yet begun,
-its opening examples; then that voice's clips.
+**A sitting has a fixed order**: clips the learner flagged in a lesson or a reading; then
+the rejected clips of any group that stands out, as described below; then, for a voice not
+yet begun, its opening examples; then that voice's clips.
 
 - **It asks for no Mandarin.** Whether a clip says the right thing is settled before the
   clip reaches this page, and the learner is not asked. They judge one thing: whether the
@@ -675,6 +684,14 @@ or it is a short clip that passed on tone alone under 4.6. A clip marked `wrong`
 `not_clean` is `rejected`. Only approved clips reach a build. The order does
 not matter: a speaker's `pass` puts a clip on the learner's page, and the learner's
 `clean` then approves it.
+
+**The clips of file 09's bank** are approved differently. A clip whose owner is a phrase
+with `lesson` 0 is `approved` when the screens pass and both checks pass. It needs no
+`clean` from the learner, it is not played on the learner's page, and the approval on tone
+alone does not apply to it. A speaker's `pass` approves it as it does any clip. File 09
+section 4.16 has the owner's reason. One of these clips that the learner flags in a
+reading is played on their page like any flagged clip, and is made again if they reject
+it.
 
 **What counts for readiness** (file 01 section 4.7): an owner has the clip it needs when
 it has an approved clip, of an active voice, that an introduction can use.
@@ -745,7 +762,8 @@ back under a new ID with nothing behind it (file 07), so nothing has to be rebui
 |---|---|---|
 | A word | Until `listen` on the word is firm | While it is firm |
 | A grammar word that has clips of its own, such as 不 | Until `listen` is firm on a pattern that uses it. It has no `listen` of its own. | While one is |
-| A phrase | Until `listen` is firm on its pattern, if it has one, and on each of its words | When all are. A grammar word inside it is judged through the pattern. |
+| A phrase | Until `listen` is firm on its pattern, if it has one, and on each of its words | When all are. A grammar word inside it is judged through the pattern. A name inside it (file 09) is passed over. |
+| A name (file 09) | Always | Never. It tracks no `listen`. |
 | A sound or a frame | One pace only | |
 
 - A check of something not yet taught uses the careful clip. The check asks whether the
@@ -810,6 +828,22 @@ need a careful version.
   (file 07), with no replays behind it. Once the learner has needed it slower, a second or
   third try starts from the careful clip: `audio_prompt`, asked again at the start of the
   try, returns it. The `replays` signal itself belongs to one try, as file 00 defines it.
+
+**A clip at another speed.** In a reading the learner may hear a sentence, or a question's
+statement, slower or faster than its clip, and file 09 section 4.16 says when and by how
+much. `audio_stretched` makes the sound. The core decodes the clip, stretches it in time
+by a method that leaves the pitch of every instant where it was (section 5), and holds the
+result in memory until the run ends. It is served as a WAV file. The stretched sound has
+no `asset` row of its own: what it says and where its syllables fall are read from the row
+of the clip it was made from, by that clip's asset ID. Whoever sets a time from that row
+against the stretched sound divides it by the speed that `audio_stretched` returned. File
+09 section 4.16 has the lesson engine do so with the spans by which a sentence's words
+light. The stretched sound is made when the step that plays it is built, or when "hear it
+again" asks for a step's clip at a speed it was not yet made at. The step is shown, or the
+clip played again, once the sound is decoded, as 4.11 has it for any step whose clips
+could not be named ahead. No question's prompt is ever a stretched clip, so no thinking
+time is measured from one. A pace is never made this way: the careful clip stays the
+voice's own speech (4.3).
 
 ### 4.11 Playing with known timing
 
@@ -906,6 +940,7 @@ Every value is a starting point. The checks' thresholds are fitted in hands-on t
 | One isolated environment for each engine, run as a child process | Their Python versions conflict: Kokoro needs a version below 3.13, and the ONNX runtime had no 3.15 build | Research pass | A container for an engine that will not install |
 | A human syllable collection for single sounds | Real speech where it is easiest to find and matters most | Research pass: 1,707 syllable recordings under CC BY-SA, in a public mirror. How many speakers it holds is to be confirmed at fetch. | The generated voice's own syllable clips |
 | Shtooka word collections as extra voices | Open human recordings of the syllabus's own words | Research pass: collections of about 8,600 and 1,000 words. Their original hosts are offline; an archive and a mirror remain. | Generated extras only |
+| A clip's speed is changed in the Rust core by Signalsmith Stretch, which stretches sound in time and keeps its pitch | The owner's decision that a passage's speed be the learner's to change (file 09). Done in the core, the result does not depend on the web view, and the same function can be run on a file to test it. | Read in December 2026: the library's licence file is MIT; its author says it sounds best between 0.75 and 1.5 times; two Rust wrappers are published under MIT, `signalsmith-stretch` 0.1.3 and `ssstretch` 0.1.0. Web Audio's buffer source applies no pitch correction (MDN), and WebKit has an open fault with pitch-kept media elements played through an audio graph (its bug 311000). No study was found that tests the hearing of tones in stretched Mandarin. Not tried on this machine. | The crate `wsola`: MIT, pure Rust, first published in July 2026. Then the web view's own `preservesPitch` on a media element. If none keeps the tones, no change of speed: the two paces alone, as the owner agreed. |
 | Two pitch trackers that must agree, picked in the hands-on test from SwiftF0, pYIN and DIO. Praat's method, through `parselmouth`, is kept in the pipeline as a referee, in an environment of its own like each engine's. | One tracker's octave errors would pass as tones | Research pass for file 06: the one benchmark found, by SwiftF0's author, ranks it first and `librosa`'s pYIN last, so pYIN is no longer assumed. `parselmouth` is GPL v3 and wraps an older Praat. Nothing here is distributed, so the licence binds nothing today; it is recorded, as every licence is, and file 06 keeps it out of the app. | A third tracker as tie-break |
 | Recognition by toneless pinyin, with two recognisers and a keyword spotter for short clips | Recognisers are unreliable on tones and on very short clips | Research pass: Paraformer and SenseVoice models, and a keyword spotter that takes toned pinyin, all run through one ONNX toolkit, which carries its own runtime and so installs beside the pipeline's Python. Research pass for file 06: used through that toolkit the spotter reports only which keyword fired, and the toolkit's aligner takes alternative pronunciations and lets the sound choose among them, also with no score. | The aligner makes the forced choice, then a model scored directly. With neither, short clips pass on tone and the screens alone (4.6). |
 | A forced aligner for clips of several syllables whose boundaries are not given: human recordings, and the clips of an engine that reports no spans | The pitch check judges syllable by syllable | Research pass: Montreal Forced Aligner with its Mandarin model; installs through conda. An outside audit reports that Kokoro's Mandarin model, in its ONNX form, takes its own phonetic tokens and not pinyin, needs the export whose speed input takes fractions, and returns no spans. Not verified here. | Line the clip up with another voice's clip of the same item whose spans are known, by file 06's `align`. With neither, an engine that reports no spans supplies single syllables only, and human recordings of several syllables stay out. |
@@ -927,6 +962,7 @@ speakers become further voices for sounds.
 | The speech service will not start in the pipeline | `clips check` stops and names it. No clip is checked, so none is approved. A build is unaffected: it reads the store. |
 | An engine's environment is missing or will not start | `clips make` stops for that voice and names it. Other voices are unaffected. A build is unaffected: it reads the store. |
 | No rendering of a key passes within `make_tries` | The key waits and is listed. If it is the only clip an owner could be introduced with, the owner keeps its `clip` gap. |
+| A clip cannot be stretched to the speed a reading asks for | `audio_stretched` returns the clip as it is, with `speed` 1, and it plays at its own speed. |
 | The two trackers disagree through most of a syllable | The clip is `unsure`. It does not pass. |
 | The two checks disagree | The clip does not pass. It goes to the speaker's page with both findings. |
 | A neutral syllable in a clip is longer than `neutral_len_right` of the full syllable before it | The clip fails the pitch check, as a learner who copied it would be marked down (4.5). Another rendering is tried. A frame that never passes is missing, and one approved frame is enough for its sound. |

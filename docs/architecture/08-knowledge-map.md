@@ -12,10 +12,10 @@ Decisions taken for this module:
 
 | Topic | Decision |
 |---|---|
-| What the map is of | Meanings. One sheet lays the words out by meaning. Characters and parts have no place of their own: they appear inside each word that uses them. Sounds have a sheet of their own. |
+| What the map is of | Meanings. One sheet lays the words out by meaning. Characters and parts have no place of their own: they appear inside each word that uses them. Sounds have a sheet of their own, and so have the fields (file 09). |
 | One-character words | A character and its one-character word are one tile. |
 | What a tile shows | Its characters, always. A met word stands on its confidence colour. An unmet word is pale, on paper. Every word of the build is on the sheet from the first day. |
-| Pictures | They mark regions from far out and appear on a card beside a tile. A region has no name. A technical field keeps its English name (file 09). |
+| Pictures | They mark regions from far out and appear on a card beside a tile. A region has no name. A field keeps its English name (file 09). |
 | Looking | Resting on an unmet tile shows its picture, and opening it shows everything. Either is a look. A look is recorded, and a word that was looked at is never used to find the learner's edge. |
 | The hand | No pointer, as in a lesson: one finger chooses, two fingers slide and pinch the sheet. A setting gives the map an ordinary pointer. It applies to the map alone. |
 | Trying | "Go on" on a selected item asks one question on it and comes back to the map. |
@@ -47,7 +47,8 @@ It does not own:
 - The question asked when an item is tried, and everything about asking it (file 07).
 - The colours, faces, motion and the night theme (file 07 section 4.20).
 - The candidate bar and when a spelling may be shown (file 04).
-- The regions and English names of technical fields (file 09).
+- The fields sheet: which words stand on it, its regions and their English names, and how
+  a term is found by its English (file 09 section 4.9).
 
 ## 2. Data it owns
 
@@ -58,7 +59,7 @@ them, and `build` only reads them. Every value in them is a whole number or a co
 
 | File | Columns | Holds |
 |---|---|---|
-| `registry/regions.tsv` | `region`, `parent`, `anchor` | One row for each region (4.2). `region` is a code, `r` and four digits. `parent` is a region's code, or empty for a region of the top level. `anchor` says what the region stands for: a concept code, `category:` and a value of file 01's `pattern.category`, `grammar` for the region that holds the categories, or `rest`. File 09 adds a kind of anchor for a technical field. |
+| `registry/regions.tsv` | `region`, `parent`, `anchor` | One row for each region (4.2). `region` is a code, `r` and four digits. `parent` is a region's code, or empty for a region of the top level. `anchor` says what the region stands for: a concept code, `category:` and a value of file 01's `pattern.category`, `grammar` for the region that holds the categories, or `rest`. The fields sheet has three registries of its own (file 09 section 2.5). |
 | `registry/spans.tsv` | `region`, `from`, `to`, `inner` | One row for each region: which cells are its (4.3). `from` and `to` are angles in ticks, 7,200 to a full turn, counted clockwise from straight up, with `from` less than `to`. `inner` is the square of a distance from the middle, in cells. |
 | `registry/layout.tsv` | `node`, `x`, `y`, `region` | The cell of each word and pattern on the meanings sheet. The middle of the sheet is the cell 0, 0, with `x` growing to the right and `y` downward. `region` is the region the word was placed in. |
 
@@ -81,8 +82,8 @@ The `layout` hook of file 01's `build` writes them (3.1).
 
 | Table | Columns | Holds |
 |---|---|---|
-| `layout` | `node_id`, `x`, `y`, `region` | For a built word or pattern, its row of `registry/layout.tsv`. For a sound, its column and row on the sounds sheet (4.5), counted from 0 at the top left, with `region` null. |
-| `region` | `region_id`, `parent`, `concept`, `category`, `marks`, `x`, `y` | A region with at least one built word or pattern, sub-regions' included. `concept` is the node its anchor names, or null where the anchor names none or the build no longer has it. `category` is the pattern category, or null. `marks` is a JSON list of up to `mark_count` word IDs, whose pictures mark the region (4.2). `x` and `y` are the cell where the mark stands. |
+| `layout` | `node_id`, `sheet`, `x`, `y`, `region` | `sheet` is `meanings`, `sounds` or `fields`, and a word may have a row on `meanings` and another on `fields`. For a built word or pattern, its row of `registry/layout.tsv`, and for a word of a field its row of file 09's registry. For a sound, its column and row on the sounds sheet (4.5), counted from 0 at the top left, with `region` null. |
+| `region` | `region_id`, `sheet`, `parent`, `concept`, `category`, `domain`, `marks`, `x`, `y` | A region with at least one built word or pattern, sub-regions' included. `sheet` is `meanings` or `fields`. `domain` is the field's node for a region of the fields sheet (file 09), and null for any other. `concept` is the node its anchor names, or null where the anchor names none or the build no longer has it. `category` is the pattern category, or null. `marks` is a JSON list of up to `mark_count` word IDs, whose pictures mark the region (4.2). `x` and `y` are the cell where the mark stands. |
 | `region_span` | `region_id`, `from`, `to`, `inner` | The rows of `registry/spans.tsv` for those regions. |
 
 ### 2.3 In the learner's profile
@@ -108,8 +109,8 @@ Section 4.16 lists them with their starting values. Those of the pipeline are in
 
 | Command | Does |
 |---|---|
-| `layout place` | Gives a cell to every built word and pattern that has none, and a region with its span to every candidate of 4.2 that 4.3 or 4.4 finds room for. It is run after `registry sync` and before `build`. It runs the stages of `build` as far as `curate` (file 01 section 4.1) and reads what they leave: the built words and patterns, each word's first meaning, which words are grammar words, the kept ancestors with their `kind_of` links, the `near` links, the concept vectors of file 01 section 4.5, and the word vector of each word that has no meaning yet. It reads `config.toml` for its settings. It adds rows to the three registries and changes none. Run a second time, it adds nothing. It prints a report: each region with its count of words, each candidate it dropped and why, the words placed by their own vectors with the region each took, and the words that went to `rest`. |
-| The `layout` hook | Runs inside `build`. Copies the registry rows of built nodes into `layout`, `region` and `region_span`, works out each region's `marks` and the cell of its mark, and writes the sounds' rows from the two lists in `config.toml` (4.5). It places nothing. Where a built word or pattern has no row, or a built sound's opening consonant or rest of syllable is in neither list, `build` stops and names it, as it does for a missing code. |
+| `layout place` | Gives a cell to every built word and pattern that has none, and a region with its span to every candidate of 4.2 that 4.3 or 4.4 finds room for. It is run after `registry sync` and before `build`. It runs the stages of `build` as far as `curate` (file 01 section 4.1) and reads what they leave: the built words and patterns, each word's first meaning, which words are grammar words, the kept ancestors with their `kind_of` links, the `near` links, the concept vectors of file 01 section 4.5, and the word vector of each word that has no meaning yet. It reads `config.toml` for its settings. It adds rows to the three registries and changes none. Run a second time, it adds nothing. It places the fields sheet in the same run, into that sheet's own registries (file 09 section 4.9). It prints a report: each region with its count of words, each candidate it dropped and why, the words placed by their own vectors with the region each took, and the words that went to `rest`. |
+| The `layout` hook | Runs inside `build`. Copies the registry rows of built nodes into `layout`, `region` and `region_span`, those of the fields sheet included, works out each region's `marks` and the cell of its mark, and writes the sounds' rows from the two lists in `config.toml` (4.5). It places nothing. Where a built word or pattern has no row on a sheet it belongs to (4.1), or a built sound's opening consonant or rest of syllable is in neither list, `build` stops and names it, as it does for a missing code. |
 
 ### 3.2 Map commands (UI to Rust)
 
@@ -144,8 +145,9 @@ file 07.
   true where the map works with the cursor: `map.pointer` is on, or `pad_enter` answered
   with the kind `mouse`, which means no trackpad can be read. In that second case
   `map_enter` gives the pad back at once.
-- `sheet` is `meanings` or `sounds`. For `meanings`, `map_sheet` returns
-  `{ content_version, tiles, regions, spans }`.
+- `sheet` is `meanings`, `sounds` or `fields`. For `fields`, file 09 section 3.3 has what
+  is returned. For `meanings`, `map_sheet` returns `{ content_version, tiles, regions,
+  spans }`.
   - A tile is `{ node, kind, x, y, region, written, technical }`. `kind` is `word` or
     `pattern`. `written` is the text the tile draws: a word's `written`, or for a pattern
     the list of the written forms of the words it uses (4.6). `technical` is the word's,
@@ -157,7 +159,7 @@ file 07.
 - For `sounds` it returns `{ content_version, cells, columns, rows }`. A cell is
   `{ node, x, y, tone }`, with `x` and `y` as `layout` has them and `tone` from 1 to 5 as
   file 01's `sound.tone` has it. `columns` and `rows` are how many of each the sheet has.
-- `map_item` returns `{ item, confidence, char, sound, spelling }`.
+- `map_item` returns `{ item, confidence, char, sound, spelling, term }`.
   - `item` is what `graph_get_neighbourhood` returns, with `statement` set to null until
     every word the pattern uses is met.
   - `confidence` is what `learner_confidence` returns for the node. `char` is the same
@@ -173,6 +175,9 @@ file 07.
     file 07 builds (file 04 section 3.2). For a sound it is that `map_spelled` lists it,
     and the list is the one syllable given there. The map never shows a spelling for the
     first time, so it records no `spelled` event.
+  - `term` is what file 09's `term` returns for a technical term, with `lines` cut down to
+    the describing sentences that may be shown (file 09 section 4.5). It is null for every
+    other node.
 - `map_spelled` returns a list of `{ sound, syllable }`. With the pinyin tool off it is
   empty. With it on, a sound is listed when a word that file 02's `learner_spelled` lists
   is written with it, which is file 04's second condition for spelling a sound (its
@@ -186,8 +191,8 @@ file 07.
   as file 01's `node` gives them, and `written`, `english`, `concepts`, `chars`,
   `sounds`, `used_in` and `statement`.
   - `written` is a word's or a character's own text.
-  - `english` is a word's `gloss_en` where the word is `technical`, and null for every
-    other node.
+  - `english` is a technical term's shown English (file 09 section 4.5), and null for
+    every other node.
   - `concepts` is a word's meanings in sense order, each `{ concept, asset }` with the
     asset ID of its first approved picture, or null. For a character or part it holds
     the one concept that file 01's `hint` returns.
@@ -208,9 +213,9 @@ file 07.
 - The `graph` crate (file 01): `content_version`, `node`, `spelling`, `words_using`,
   `wholes`, `slots`, `sounds`, `words_said_with`, `pinyin`, `meanings`, `hint`, `assets`,
   and `prerequisites`, among which the words are the words a pattern uses. Two calls are
-  added to the crate for this module: `layout(sheet)`, the rows of `layout` for the
-  meanings sheet or for the sounds sheet, and `regions()`, the rows of `region` and
-  `region_span`.
+  added to the crate for this module: `layout(sheet)`, the rows of `layout` for one sheet,
+  and `regions()`, the rows of `region` and `region_span`. For the fields sheet and a
+  term's card it also calls file 09's `fields`, `term` and `find_english`.
 - File 02, besides the commands the web view calls: `learner_confidence`,
   `learner_mark_looked` and `learner_spelled`.
 - File 03: `pad_enter`, `pad_leave`, and the events of `pad_stream`.
@@ -237,17 +242,22 @@ to draw them (4.7).
 
 ## 4. Internal design
 
-### 4.1 Two sheets
+### 4.1 The sheets
 
-- **The meanings sheet** holds one tile for each built word and each pattern. It is a grid
+- **The meanings sheet** holds one tile for each built word and each pattern, with two
+  kinds of word left out (file 09): a word that only a field brings, whose `origin` is
+  `field`, stands on the fields sheet alone, and a name stands on no sheet. It is a grid
   of square cells, and a tile fills one cell. Where a word stands says what kind of thing
   it means and how common it is (4.2, 4.3).
 - **The sounds sheet** holds one cell for each built sound, in a table (4.5).
+- **The fields sheet** holds one tile for each built word of a field's own list, technical
+  or not. It is drawn and worked as the meanings sheet is, and file 09 section 4.9 says
+  what differs. A build with no field has no such sheet.
 
-Tab changes sheet. A character or part has no tile. It is drawn inside each word written
-with it, once the sheet is close enough (4.7), in one colour everywhere. A character
-that no built word is written with is on neither sheet until a later build brings such a
-word.
+Tab changes sheet, in that order. A character or part has no tile. It is drawn inside each
+word written with it, once the sheet is close enough (4.7), in one colour everywhere. A
+character that no built word is written with is on no sheet until a later build brings
+such a word.
 
 **A character and its one-character word are one tile.** 好 the word and 好 the character
 would be the same drawing twice. The tile is the word's. File 02 already gives such a word
@@ -638,7 +648,7 @@ common:
 | Start over, held, in the detail view (4.13) | Shift + `Z` | Shift + Delete |
 | Search (4.14) | `S` | `L` |
 | The view: reading, writing, oral, combined | `1` to `4` | `1` to `4` |
-| The other sheet | Tab | Tab |
+| The next sheet | Tab | Tab |
 | Nearer, further | `=`, `-` | `=`, `-` |
 | Move the selection; with none, slide the sheet | Arrow keys | Arrow keys |
 | The key card | `` ` `` | `` ` `` |
@@ -658,11 +668,11 @@ common:
   are letters, and none of the keys above is read. Escape with nothing typed closes the
   bar.
 - **The keys that act are shown as symbols** in the band beneath the stage, as in a
-  lesson. The map adds seven line drawings to file 07's set, in the same hand: a ring,
-  for a destination; a lens, for search; an arrow turned back on itself, for starting
-  over; two sheets, one behind the other, for the other sheet; a plus and a minus, for
-  nearer and further; the eye, the hand and the ear side by side, for the combined view;
-  and a key with a tone mark over it, for the pinyin tool.
+  lesson. The map adds seven line drawings to file 07's set, in the same hand: a ring, for
+  a destination; a lens, for search; an arrow turned back on itself, for starting over;
+  two sheets, one behind the other, for the next sheet; a plus and a minus, for nearer and
+  further; the eye, the hand and the ear side by side, for the combined view; and a key
+  with a tone mark over it, for the pinyin tool.
 
 ### 4.9 The card and the look
 
@@ -672,7 +682,7 @@ common:
 |---|---|
 | A word with a picture | The picture of its first meaning |
 | A grammar word, or a word that is not ready | File 07's later mark |
-| A technical term | Its picture where it has one, and its English (file 09) |
+| A technical term | Its English, its short form and its describing sentences (file 09 section 4.6). It has no picture. |
 | A pattern | The corner marks round its words, larger |
 | A sound | Its pitch shape, larger. The sound plays. |
 
@@ -700,7 +710,7 @@ opening it is a look.
 
 | Part | Holds |
 |---|---|
-| The left wing | The picture of the first meaning. A touch on it, or the left and right arrow keys, steps through the other meanings' pictures. For a technical term, its English beneath (file 09). |
+| The left wing | The picture of the first meaning. A touch on it, or the left and right arrow keys, steps through the other meanings' pictures. A technical term has no picture, and its English stands there (file 09). |
 | The square | A word: its characters, drawn from their strokes. A character: itself, with its parts beneath it in their slots, each a square in its own colour. A pattern: its words between the corner marks, and under them its statement in the Chinese face, once every word it uses is met. A sound: its pitch shape. |
 | The right wing | The met words of `used_in`, as small tiles in their colours, commonest first, as many as fit. |
 | The band | The four marks, and the keys that act. |
@@ -766,9 +776,10 @@ that is one already, `learner_clear_destination`. Several may be active (file 02
 
 - **What the map offers as one.** A word or a pattern that is ready, and any character,
   part or sound. A region whose `concept` is not null, through that concept: the route is
-  to the concept's words (file 02 section 4.14), wherever on the sheet they stand. Not the
-  grammar region, a category or `rest`, which are no nodes. Not a met item with nothing
-  unmet on its route.
+  to the concept's words (file 02 section 4.14), wherever on the sheet they stand. A
+  region of the fields sheet, through its `domain`: the route is the field's (file 09
+  section 4.7). Not the grammar region, a category or `rest`, which are no nodes. Not a
+  met item with nothing unmet on its route.
 - **Where there is no way to it yet**, `learner_set_destination` returns no route. The
   map then drops it again with `learner_clear_destination`, and the card shows the later
   mark: a destination with no route would steer nothing.
@@ -823,8 +834,8 @@ drawn along the bottom edge of the stage (file 07 section 4.13).
 - **A destination is not set by typing.** Search selects a tile, and the destination key
   then works on it as on any other.
 - An unmet word cannot be found by typing, since its spelling has not been shown. It is
-  found through the marks of its region. A technical term is found by its English, as
-  file 09 lays down.
+  found through the marks of its region. A technical term is found by its English, on the
+  fields sheet (file 09 section 4.9).
 
 ### 4.15 Drawing
 
@@ -912,7 +923,7 @@ to lift that is open in WebKit's tracker, and no setting does it.
 | What happens | What the learner sees |
 |---|---|
 | The build has no `layout` rows, as in a build made before this module | The map key does nothing. |
-| A profile holds a node the content no longer has | It is on neither sheet (file 01 section 6). Its history is kept. |
+| A profile holds a node the content no longer has | It is on no sheet (file 01 section 6). Its history is kept. |
 | The trackpad cannot be read | The map opens with the pointer, and file 03's message says the mouse is in use. |
 | The pad lets go by itself: the window loses focus, or the machine sleeps | The cursor is back and the map works with it. The next key or click takes the pad again (4.8). |
 | WebGL cannot be started, or its context is lost and does not come back | The sheet is drawn with the fallback of section 5. Nothing is said. |
@@ -977,12 +988,12 @@ because `build` stops without it.
      host's.
    - Where the free arc is under twice `span_min`, no region is made and the report says
      so.
-   - `build` stops and names a built word that has no row.
-2. **The hook.** `layout` has one row for each built word, pattern and sound. Every
-   `region` row has between one and `mark_count` marks, or none where no word of it has a
-   picture. No mark names a word without an approved picture. `build` stops for a sound
-   whose opening consonant is not in `layout.sound_rows`, or whose rest of syllable is not
-   in `layout.sound_columns`.
+   - `build` stops and names a built word that has no row on a sheet it belongs to.
+2. **The hook.** `layout` has one row for each built word, pattern and sound on each sheet
+   it belongs to (4.1), and none for a name. Every `region` row has between one and
+   `mark_count` marks, or none where no word of it has a picture. No mark names a word
+   without an approved picture. `build` stops for a sound whose opening consonant is not
+   in `layout.sound_rows`, or whose rest of syllable is not in `layout.sound_columns`.
 3. **The sheet, drawn** (step 5). With the pointer on:
    - On a new profile every tile is pale, the frontier's tiles are outlined, and nothing
      has a colour of the scale.
@@ -1060,5 +1071,5 @@ because `build` stops without it.
 
 ## 9. Carried forward
 
-What this file asked of files 00 to 07 is stated in those files. What it hands to file 09
-is in the README's list "File 09 must settle", in the entries that begin "From file 08".
+What this file asked of files 00 to 07 is stated in those files. What it handed to file 09
+is settled there.
