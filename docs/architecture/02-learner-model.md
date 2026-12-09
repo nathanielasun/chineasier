@@ -669,9 +669,9 @@ proved through its picture.
   picture stood for its hint.
 - **Which picture.** The one the attempt's prompt records (file 07). In a choice that is
   the `concept` of the entry in `prompt.field.places` whose `place` matches
-  `prompt.field.answer`. In any other answer it is the picture that
-  `prompt.pictures` records as the cue of the node asked. Only a direct result for that
-  node counts, and every correct first try of the proving run is read this way.
+  `prompt.field.answer`. In any other answer it is the picture that `prompt.pictures`
+  records as the cue of the node asked. Only a direct result for that node counts, and
+  every correct first try of the proving run is read this way.
 - **The picture is the one actually used.** The graph as it now is never supplies it, so
   promoting a different sense to rank zero cannot confer exposure to that sense from an
   old answer. A row whose prompt records no picture still counts for its skill and meets

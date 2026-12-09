@@ -543,10 +543,10 @@ fetch → parse → select → link → curate → assets → emit → check
   sheet, and `config.toml` (file 08; file 09 section 2.5). The `clips` hook reads file
   05's store, and through it `clips.tsv` and `voices.toml`. The `domains` hook reads file
   09's `fields.tsv`, `terms.tsv`, `registry/passages.tsv` and accepted texts, and
-  `config.toml` for the spelling table it works a
-  term's `english_key` out with (file 09 section 4.3). The gaps that rest on media,
-  `picture` and `clip`, are written here. What depends on other gaps is worked out last of
-  all, once those are known: the inherited gaps, and a pattern's `phrases` gap (4.7).
+  `config.toml` for the spelling table it works a term's `english_key` out with (file 09
+  section 4.3). The gaps that rest on media, `picture` and `clip`, are written here. What
+  depends on other gaps is worked out last of all, once those are known: the inherited
+  gaps, and a pattern's `phrases` gap (4.7).
 - **emit**: writes `content.db` and media. It reads `licences.toml`, which decides
   `meta.redistributable` (2.2).
 - **check**: the checks in section 8.
