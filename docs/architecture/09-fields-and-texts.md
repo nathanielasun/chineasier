@@ -1996,9 +1996,10 @@ for connected speech.
    - A field of choices for a term holds English in every place, no two of terms that
      share an English, and none of a rude expression unless that expression is the term
      asked. The ring of a guess keeps the same rule.
-   - With three met terms in the field, a term that meets file 07's conditions for a
-     guess opens with a guess among four, and with one met term, among two. With none, it
-     opens without one.
+   - With three met terms in the field that share no English with it or with one another,
+     a term that meets file 07's conditions for a guess opens with a guess among four, and
+     with one such term, among two. With none, it opens without one. A met term that
+     shares its English is not in the ring.
    - A term made of terms shows its parts in turn before it is shown whole.
    - 可控核聚变 and 受控核聚变, accepted with one English, are on no writing ladder.
      `learner_cold_check` answers `shared_meaning` for the `write` of either while it is
@@ -2018,8 +2019,8 @@ for connected speech.
      which a later word does. A word that is not technical is never returned. With a pair
      of the spelling table in the build, the text typed in either spelling finds the same
      terms. `field_find("the las")` returns what `field_find("las")` does, and
-     `field_find("to")` returns the terms whose English begins with those two letters.
-     `field_find("the ")` returns none.
+     `field_find("to")` returns what those two letters find, a term whose English begins
+     with them among the first. `field_find("the ")` returns none.
 6. **`texts plan`.**
    - On a made-up order, the briefs of step 150 number 67, those of step 200 number 23,
      and those of step 350 number 17.
