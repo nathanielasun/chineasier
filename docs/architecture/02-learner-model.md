@@ -2159,25 +2159,25 @@ Exact function names in these crates are confirmed when the project is scaffolde
     on it leaves the running estimate where it was. `learner_mark_looked` appends nothing
     for a met node, and nothing the second time for an unmet one.
 14. **Proposals and review.** `learner_propose` returns a loop whenever a ready word or
-    pattern is unmet or still has something to teach that can be taught now, one that is
-    held back or that waits for a technical term apart (4.10). When something is left and
-    none of it can be taught now, as while `listen` is not askable, it returns no loop
-    with `waiting`. When nothing is left it returns `all_met`. A tier whose only unmet
-    word is a held-back grammar word is finished, and the next tier opens. The same
-    happens when the only unmet pattern has just one example and that example needs an
-    unmet technical term in a closed field. The term is offered under the field rules.
-    Give the pattern a second line waiting for a later-tier ordinary word. That word
-    becomes a candidate even when the field term's line has the smaller ID. Now make the
-    pattern itself `use` the closed-field term and give it an example containing only met
-    words. The next tier opens, and with every tier met and that pattern the one thing
-    left, `learner_propose` returns `all_met`. Once the term is met the pattern can be
-    offered using that example. A pattern that uses two words, one of them held back, is
-    offered once the other is met. Review distinguishes owed work from extra practice even
-    with three met nodes. With every met skill firm and nothing due it is empty, and says
-    so. A learner who never reviews is never blocked, and their loops shrink to the floor.
-    With every tier-1 word met, an unmet pattern, and no firm words at all, a phrase loop
-    is still returned, with refreshers. Several destinations can be set and cleared one at
-    a time.
+    pattern is unmet or still has something to teach that can be taught now. A word that
+    is held back and a pattern that waits for a technical term are not counted among these
+    (4.10). When something is left and none of it can be taught now, as while `listen` is
+    not askable, it returns no loop with `waiting`. When nothing is left it returns
+    `all_met`. A tier whose only unmet word is a held-back grammar word is finished, and
+    the next tier opens. The same happens when the only unmet pattern has just one example
+    and that example needs an unmet technical term in a closed field. The term is offered
+    under the field rules. Give the pattern a second line waiting for a later-tier
+    ordinary word. That word becomes a candidate even when the field term's line has the
+    smaller ID. Now make the pattern itself `use` the closed-field term and give it an
+    example containing only met words. The next tier opens, and with every tier met and
+    that pattern the one thing left, `learner_propose` returns `all_met`. Once the term is
+    met the pattern can be offered using that example. A pattern that uses two words, one
+    of them held back, is offered once the other is met. Review distinguishes owed work
+    from extra practice even with three met nodes. With every met skill firm and nothing
+    due it is empty, and says so. A learner who never reviews is never blocked, and their
+    loops shrink to the floor. With every tier-1 word met, an unmet pattern, and no firm
+    words at all, a phrase loop is still returned, with refreshers. Several destinations
+    can be set and cleared one at a time.
     - On a new profile `learner_review_next`, asked for one offer, returns the first
       opening check, and after each answer the next, until every search has ended.
     - A tracked skill of a taught node that was never asked is returned as unasked once
