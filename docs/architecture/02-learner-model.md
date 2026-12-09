@@ -1443,10 +1443,11 @@ can happen to a character that is in the tier and in none of its words, there is
 to check it through: `learner_cold_check` returns no question and says why, and file 08
 shows the node as one that cannot be asked yet. File 01 gives such a character the `host`
 gap, so it is not ready and is never brought or proposed: 留 in tier 1. A node that is not
-ready is not checked. So is a neutral-tone sound while no carrier of its frames is met: it
-is checked through the commonest ready word said with it. The answer is recorded about
-that whole, and the node moves by its own part score. A grammar word is checked through a
-ready phrase of a pattern that uses it, with the word left out for the learner to write.
+ready is not checked. A neutral-tone sound with no carrier of its frames met is checked as
+a node never asked on its own is, through the commonest ready word said with it. The
+answer is recorded about that whole, and the node moves by its own part score. A grammar
+word is checked through a ready phrase of a pattern that uses it, with the word left out
+for the learner to write.
 
 Cold checks obey the guess rule like everything else. One recognition pass proves nothing.
 
@@ -1613,8 +1614,9 @@ A neutral-tone sound is asked about only through one of its frames, and only onc
 learner has met that frame's carrier (file 05). Until then it is left out of every
 section, and nothing is owed on it. Its `listen` waits longer, for the carriers of two
 frames, since the answer must be another recording than the prompt's (file 07 section
-4.4). The same holds outside the stream: a follow-up or a cold check that would ask about
-such a sound goes through a word said with it (4.11, 4.13).
+4.4). The same holds outside the stream. Until a carrier is met, a cold check of such a
+sound goes through a word said with it (4.11), and a weak syllable said with it gets no
+follow-up (4.13).
 
 Skills are interleaved, and a node is not repeated within `repeat_gap` questions. When
 fewer nodes are available than that allows, the gap shrinks to fit: it never brings an
