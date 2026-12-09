@@ -388,8 +388,8 @@ technical word ever shows English.
   (4.5) stays in file 01's registry of concepts, whose rows are never deleted, with the
   word's ID as its `anchor`. A word that left every list and comes back is technical where
   the registry holds such a row, and has the concept it had. Any other word is judged as
-  new. Two rare cases of this are on the README's list for the build: the run in which no
-  list holds the word, and a row that was retired.
+  new. Two rare cases of this are on the README's list for the build: a run in which no
+  list holds the word and a tier's list does, and a row that was retired.
 - **The other direction needs no rule.** A word that was in a built tier before any list
   named it was never technical.
 
