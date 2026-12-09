@@ -1358,8 +1358,9 @@ The item is the word both point at. `resolve phrases` records it in the phrase's
 either says nothing, the phrase is rejected with the reason recorded, and waits for a
 Mandarin speaker like any other. Their decision is recorded in the same column. An
 accepted phrase that holds such a form and has no pick stops the build. For a sentence of
-file 09's bank the same two readers are run by that file's `texts check`, which keeps the
-pick in the text's own file (its section 4.13), and `link` reads it there.
+file 09's bank the same two readers are run by that file's `texts check`. It keeps every
+word of the sentence in the text's own file, the one picked among them, and `link` reads
+them there (its section 4.13).
 
 The same holds for a pattern whose statement names a written form that two built words
 share. Its `uses` edge goes to the word whose part of speech the grammar point gives.
@@ -1408,9 +1409,10 @@ The official examples need no judgement from the curator and each is tied to a n
 pattern, which is why they come first. Tatoeba sentences are a later top-up under the same
 three conditions, restricted to short sentences written by native speakers, and only after
 a Mandarin speaker or a second automatic check has passed them. The sentences of file 09's
-bank are phrases too, made under the same three conditions and checked as that file lays
-down. They have `lesson` 0, so nothing in this section's counts of a pattern's phrases
-includes them.
+bank are phrases too. Each is split under the same three conditions when that file's check
+first reads it, and a build takes its words from the text's own file and does not split it
+again (file 09 section 4.13). They have `lesson` 0, so nothing in this section's counts of
+a pattern's phrases includes them.
 
 **Contrasts.** A pair of accepted phrases, one of which is the other with one word left
 out, is stored in `contrast`. These are how a grammar word is taught: the same phrase with
