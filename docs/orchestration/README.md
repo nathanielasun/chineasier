@@ -59,7 +59,7 @@ since a rule's home is the architecture file that states it.
 | `seams` | The commands of other files that it calls, and its own that others call, each by its name in section 3 of its file |
 | `writes` | The folders it may change. Two units that run at once never share one. |
 | `needs` | The units that must be joined before it can start |
-| `class` | `routine`; `hard`, where the text leaves the approach open or a mistake would be costly to find later; `by hand`, where a check needs the owner's hands, ears or voice; or `long job`, where a check waits on hours of work by the machine |
+| `class` | `routine`; `hard`, where the text leaves the approach open or a mistake would be costly to find later; `by hand`, where a check needs the owner's hands, ears or voice; or `long job`, where a check waits on hours of work by the machine. Section 4 says what becomes of the last two. |
 
 The lead cuts the work list from the sections 8 once, before the first stage, and the
 owner sees it with the first pull request.
@@ -104,6 +104,17 @@ condition that ends it.
 | Repair | Builder | The new tests are made to pass. The repair's own diff is then reviewed once. | The gate passes. After two rounds without that, the unit goes to the lead (section 7). |
 | Join | Lead | The unit is merged into its stage's branch. | The gate passes on the merged whole |
 
+**A check by hand, and a long job.** Some statements no test can try: the owner has to
+hold the trackpad, listen or speak. A unit with such a statement is of the class `by
+hand`. It passes through the same phases, and what is built for that statement is its
+harness: the code that lets the owner make the check and that writes the result to a file
+in the repository, as numbers and verdicts. The owner's recordings themselves stay out of
+git. A `long job` is a check that the machine works at for hours. The lead starts it
+outside any agent's turn, and it writes such a file too. The gate reads the file as the
+result of the check. Until the file is there the gate reports the check as owed, and fails
+nothing for it. The unit is then **built** and not yet **done**: later units may be built
+on it, and the stage's pull request lists what is owed.
+
 **Why the tests are another agent's.** A builder who writes both the test and the code
 reads the text once, and a misreading passes its own test. Two agents read it twice. Where
 their readings differ the gate fails, somebody looks at the sentence, and an unclear
@@ -147,8 +158,8 @@ be taken up again in the same session, and what its agents had finished is not d
 ## 6. The gate
 
 **The gate** is one command in the repository that runs every check a script can make, and
-exits with nothing to say when all of them hold. A unit is done when the gate passes, and
-no reader's opinion stands in for it.
+exits with nothing to say when all of them hold. Whether a unit passes is the gate's to
+say, and no reader's opinion stands in for it.
 
 - **The tools of each language**: the formatter, the linter and the type checker for Rust,
   for Svelte and TypeScript, and for Python.
