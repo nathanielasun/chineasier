@@ -155,10 +155,10 @@ spelling module uses the answers without calling the lesson engine.
 
 - The `graph` crate (file 01): `node`, `tiers`, `tier_nodes`, `full_form`,
   `squeezed_forms`, `parts`, `pieces`, `slots`, `strokes`, `lookalikes`, `hint`,
-  `sounds`, `close_sounds`, `pinyin`, and `meanings` and `dependents`, for whether a word
-  is a grammar word and which patterns use it (4.9).
-- The learner model (file 02): `learner_confusables`, `learner_confidence` and
-  `learner_preference_get`. File 07 records spelling exposure after display.
+  `sounds`, `close_sounds`, `pinyin`, `frames`, `meanings` and `dependents`. Field words
+  can be found through `fields` and `field_terms` (file 09).
+- The learner model (file 02): `learner_confusables`, `learner_confidence`,
+  `learner_preference_get` and `learner_spelled` for the words already shown. File 07 records spelling exposure after display.
 
 ## 4. Internal design
 

@@ -404,7 +404,8 @@ never drawn: file 01's rule is about what is shown.
 - The `graph` crate (file 01): `node`, `parts`, `pieces`, `hint`, `meanings`,
   `words_for`, `words_using`, `near`, `kinds`, `narrower`, `spelling`, `sounds`,
   `strokes`, `assets`, `frames`, `full_form`, `phrase`, `phrases_for`, `contrasts`,
-  `close_sounds`, `hinted_by`, `credits`.
+  `close_sounds`, `hinted_by`, `credits` and `content_version` for the open loop and
+  the About page.
 - The learner model (file 02): `learner_propose`, `learner_request_loop`,
   `learner_review_next`, `learner_cold_check`, `learner_set_askable`, `learner_loop`,
   `learner_exercises_seen`, `learner_mark_introduced`, `learner_mark_recap`,

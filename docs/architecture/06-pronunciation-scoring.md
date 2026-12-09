@@ -451,8 +451,8 @@ and per-syllable measurements in section 2.3, apart from the fields added by the
 
 ### 3.4 What this module calls
 
-- The `graph` crate (file 01): `clips_hash`, `sounds`, `phrase`, `close_sounds`, `assets`, `voices`,
-  `frames`, `node`.
+- The `graph` crate (file 01): `clips_hash`, `content_version`, `sounds`, `phrase`,
+  `close_sounds`, `assets`, `voices`, `frames`, `node`.
 - The learner model (file 02):
   - `learner_preference_get` and `learner_preference_set`;
   - `learner_calibration` and `learner_record_calibration`, which read and append

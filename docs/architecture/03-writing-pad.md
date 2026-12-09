@@ -228,9 +228,9 @@ old attempt is a call to `score` with newer parameters.
 
 ### 3.3 What this module calls
 
-The `graph` crate (file 01): `strokes`, `parts`, `pieces`, `lookalikes`. Nothing in the
-learner model. The lesson engine carries a result from `ink_score` to
-`learner_record_attempt`.
+The `graph` crate (file 01): `strokes`, `parts`, `pieces`, `lookalikes`, and
+`content_version`, which identifies the reference in each result (2.2). The lesson engine
+carries the result from `ink_score` to `learner_record_attempt`.
 
 ### 3.4 Order of work for one answer
 
