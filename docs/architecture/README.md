@@ -768,9 +768,9 @@ Code starts only after the full set is accepted.
   the word is then passed over by the search for the edge; setting a destination rings
   its route.
 - **Fields and texts:** a made-up term that fails each test of acceptance is refused by
-  name; a term's English stands in every place where its picture would, and no everyday
-  word shows any; no passage is given that holds a word the learner has not met, but for
-  the one term an introducing passage teaches, and none with a question already used; a
-  right answer on a passage credits only the words of the sentences it rests on, and a
-  wrong one changes no memory; a text damaged by rule is refused by the checks or by a
-  proved reviewer.
+  name; a term's English stands in each place where file 09 section 4.6 puts it, the
+  opening screen shows none, and no everyday word shows any; no passage is given that
+  holds a word the learner has not met, but for the one term an introducing passage
+  teaches, and none with a question already used; a right answer on a passage credits only
+  the words of the sentences it rests on, and a wrong one changes no memory; a text
+  damaged by rule is refused by the checks or by a proved reviewer.

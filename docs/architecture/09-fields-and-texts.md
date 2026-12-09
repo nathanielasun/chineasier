@@ -2203,8 +2203,9 @@ for connected speech.
      words in the field's order. A second destination in it starts none.
    - No loop ever holds an unmet term that needs its context.
 4. **Teaching a term.**
-   - Each row of the table of 4.6 holds on the stage: English stands where the picture
-     would.
+   - Each row of the table of 4.6 holds: English stands where the picture would on the
+     stage, on a card and on the closing screen, and the later mark stands for the term in
+     the loop on offer.
    - A field of choices for a term holds English in every place, no two of terms that
      share an English, and none of a rude expression unless that expression is the term
      asked. No place shows ` ?` or ` (rude)`, even for a term whose shown English ends
