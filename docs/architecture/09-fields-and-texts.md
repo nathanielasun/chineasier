@@ -330,8 +330,8 @@ Two commands are this module's own:
 
 - The `graph` crate (file 01): `node`, `phrase`, `spelling`, `sounds`, `meanings`,
   `assets`, `prerequisites`, and the functions of 3.2.
-- File 02: `learner_set_destination`, `learner_route`, `learner_cold_check` and
-  `learner_confidence`, through the map, as file 08 calls them; `learner_confidence`,
+- File 02: `learner_set_destination`, `learner_route` and `learner_confidence`, through
+  the map, as file 08 calls them; `learner_cold_check`, `learner_confidence`,
   `learner_destinations`, `learner_record_attempt` and `learner_mark_introduced`, through
   the lesson engine; and three commands of file 02 that exist for this module,
   `learner_readings` (4.17), `learner_mark_consulted` (4.21) and `learner_flag_text`

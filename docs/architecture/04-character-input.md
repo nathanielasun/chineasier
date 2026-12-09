@@ -158,7 +158,7 @@ spelling module uses the answers without calling the lesson engine.
   `close_sounds`, `pinyin`, `frames`, for the carriers a neutral-tone sound's listening
   question needs (4.11), and `meanings` and `dependents`, for whether a word is a grammar
   word and which patterns use it (4.9). The search of the fields sheet is file 09's
-  `find_english`, which the map calls (file 08).
+  `field_find` (its section 3.3).
 - The learner model (file 02): `learner_confusables`, `learner_confidence`,
   `learner_preference_get`, and `learner_spelled` for the words whose spelling has been
   shown. File 07 records that a spelling was shown, after it is drawn.

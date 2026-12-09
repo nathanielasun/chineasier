@@ -88,15 +88,18 @@ The `layout` hook of file 01's `build` writes them (3.1).
 
 ### 2.3 In the learner's profile
 
-The map keeps nothing of its own in `user.db`. Two things reach the profile through
-file 02:
+The map keeps nothing of its own in `user.db`. What is done on it reaches the profile
+through file 02:
 
 - a `looked` event for each look (4.9), through `learner_mark_looked`;
+- a destination set or cleared (4.12), and an item started over or a restart taken back
+  (4.13), each through file 02's own command, which records the event;
 - the preference `map.pointer`, `off` (the default) or `on` (4.8).
 
-It also sets file 04's preference `pinyin.mentioned` (4.14). Where the sheet was left, how
-far in, which view was showing and what was selected are held in memory while the program
-runs, and are not kept after it.
+An item tried from the map is a run of file 07's, which records its attempt (4.11). The
+map also sets file 04's preference `pinyin.mentioned` (4.14). Where the sheet was left,
+how far in, which view was showing and what was selected are held in memory while the
+program runs, and are not kept after it.
 
 ### 2.4 Settings
 
@@ -215,7 +218,8 @@ file 07.
   and `prerequisites`, among which the words are the words a pattern uses. Two calls are
   added to the crate for this module: `layout(sheet)`, the rows of `layout` for one sheet,
   and `regions()`, the rows of `region` and `region_span`. For the fields sheet and a
-  term's card it also calls file 09's `fields`, `term` and `find_english`.
+  term's card it also calls file 09's `fields` and `term`. What is typed on the fields
+  sheet the web view sends to file 09's own command, `field_find` (its section 3.3).
 - File 02, besides the commands the web view calls: `learner_confidence`,
   `learner_mark_looked` and `learner_spelled`.
 - File 03: `pad_enter`, `pad_leave`, and the events of `pad_stream`.
