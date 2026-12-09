@@ -1565,6 +1565,14 @@ that was off.
 - A skill is unasked only once the loop that taught its node has ended. Inside that loop,
   asking it is the loop's business. A term taught in a reading (file 09 section 4.22) has
   no loop: its skills are unasked from its `introduced` event.
+- **A skill of such a term is not owed, under any purpose, while the side of the term that
+  its family covers has something left to teach** (4.10): `listen` and `speak` wait on the
+  side by ear, and `read` and `read_aloud` on the side by sight. The reading named the
+  term and its meaning and taught no side of it, and review is not where a sound or a
+  character is first presented. A loop teaches the side, as one teaches a word's writing
+  (above): the term is a candidate for it while its field is open. While the field is not
+  open those skills wait, and the term can still be tried from the map (file 08 section
+  4.11). The owner's decision.
 - `spell` is never unasked. Its first questions come from file 04's spelling lessons.
 - A grammar word's unasked or due skills use ready phrases that meet the conditions of
   4.10. For assembly the target character must be buildable. A context with an absent
@@ -2263,11 +2271,13 @@ Exact function names in these crates are confirmed when the project is scaffolde
     - On a new profile `learner_review_next`, asked for one offer, returns the first
       opening check, and after each answer the next, until every search has ended.
     - A tracked skill of a taught node that was never asked is returned as unasked once
-      the loop that taught it has ended, in no more than one place in three while
-      anything is due. It does not count toward `due_suggest`. A grammar word's unasked
-      writing is returned only when a ready phrase can carry it, and that phrase comes
-      with it. The `write` of a word whose character has no stroke order on record is
-      not returned: the word is a candidate for a loop instead.
+      the loop that taught it has ended, in no more than one place in three while anything
+      is due. It does not count toward `due_suggest`. A grammar word's unasked writing is
+      returned only when a ready phrase can carry it, and that phrase comes with it. The
+      `write` of a word whose character has no stroke order on record is not returned: the
+      word is a candidate for a loop instead. Neither is the `listen` of a term taught in
+      a reading while a sound it needs is unmet, nor its `read` while a character it needs
+      is.
     - Every item `learner_review_next` returns names one of the nine purposes. A mix-up
       comes with its partner.
     - A skill answered right once at one chance in four is returned as `unproved` once

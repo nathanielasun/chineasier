@@ -30,7 +30,7 @@ Decisions taken for this module:
 | A term whose English only its list vouches for | It is taught, and its English is shown with a question mark. |
 | The full term | The term is its full form, as "lithium blanket" is and "blanket" is not. In a passage its first mention is the full form and can be touched for its card. Later mentions may use the short form people use. |
 | A term made of other terms | It is built from them, and they are learned first: 聚变反应堆 from 聚变 and 反应堆. |
-| A term that needs its context | A term whose meaning in the field is not what its words mean elsewhere, as 包层 is a blanket only in fusion, is not introduced on a card. It is met in a passage of its field that holds that one new term, in full and marked, with its English once and one or two sentences in Mandarin that say what it is. That reading asks nothing: the term is first asked later, in review. Every other term keeps the ordinary introduction in a loop. |
+| A term that needs its context | A term whose meaning in the field is not what its words mean elsewhere, as 包层 is a blanket only in fusion, is not introduced on a card. It is met in a passage of its field that holds that one new term, in full and marked, with its English once and one or two sentences in Mandarin that say what it is. That reading asks nothing: the term is first asked later, in review, or in the loop that teaches what the reading did not present. Every other term keeps the ordinary introduction in a loop. |
 | Passages | Reading a passage is a practice of its own, apart from the loop and never part of one. A passage is built only from words the learner has already met, and teaches no word. The one exception is the passage that introduces a term, in the row above. A passage tells the program how well the words learned so far are understood in running text. |
 | When reading begins | At about 150 words, with passages of full length from the first. Passages are written in steps of 50 words along the usual order of teaching. The first steps' passages are held to 80 to 100 characters, and later ones run to 150. |
 | How many passages | Enough that nothing can be answered from memory of an earlier reading: about one passage for every three words taught (4.11). |
@@ -1935,7 +1935,9 @@ A term that needs its context (4.5) is met in an introducing passage of its fiel
   at a touch on the term. The term is being taught here, and afterwards it is owed what
   any newly taught word is.
 - **The term is not asked in the reading that introduced it.** Its skills are unasked from
-  then on. Review asks them, with English where a picture would stand (4.6).
+  then on. Review asks them, with English where a picture would stand (4.6), and asks each
+  only once its side of the term, by ear, by sight or in writing, has nothing left to
+  teach (file 02 section 4.12).
 - **What the reading did not present is taught later, in a loop.** The term is then a met
   word with something left to teach, which makes it a candidate while its field is open
   (file 02 sections 4.5 and 4.10): a character, part or sound it needs is unmet, or a
@@ -2495,7 +2497,8 @@ for connected speech.
       node, and its skills are unasked.
     - Where every prerequisite was met and only stroke order was missing, a later loop
       teaches the writing alone. With all characters met but a sound still unmet, the loop
-      introduces that sound too. Where a character was unmet, it is still unmet after the
+      introduces that sound too, and until it has, review returns neither the term's
+      `listen` nor its `speak`. Where a character was unmet, it is still unmet after the
       reading, on replay as well, and the loop presents it in full, with the picture of
       what it hints at.
 14. **The opening screen.** The reading offer stands at the upper edge while a passage can
