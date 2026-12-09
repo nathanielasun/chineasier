@@ -2028,9 +2028,11 @@ opens again: the same guard as for a replay.
 
 **The curve.**
 
-- Each syllable has a box as tall as the scale of file 06, 0 to 5, and as wide as the
-  syllable lasts. The model's curve is a wide grey line and the learner's is black, over
-  it. Each is on its own speaker's scale.
+- Each syllable asked has a box as tall as the scale of file 06, 0 to 5, and as wide as
+  the syllable lasts. One that was said and not asked, as a frame's carrier is, has none:
+  `voice_feedback` marks each syllable `asked` or not (file 06 section 3.1). The model's
+  curve is a wide grey line and the learner's is black, over it. Each is on its own
+  speaker's scale.
 - A stretch where the voice had no pitch is bridged with a dotted line, which
   `voice_feedback` flags, so that a gap does not read as a fault.
 - The syllable at fault is outlined in blue.
@@ -3017,9 +3019,9 @@ could not be asked is owed as unasked once it can be.
       that is then heard in `confirm`.
     - A replay while the microphone is open calls `voice_hold` first.
     - A right answer closes the ring and is followed by `confirm`. A wrong one shows the
-      curve, with a third tone's band flat along the floor. One the scorer could not
-      tell moves no colour and offers no second try. A take that cannot be judged shows
-      its reason, calls `voice_retake` and uses no try.
+      curve, with a third tone's band flat along the floor, and with no box for a frame's
+      carrier. One the scorer could not tell moves no colour and offers no second try. A
+      take that cannot be judged shows its reason, calls `voice_retake` and uses no try.
     - Left idle, the microphone closes, the ring goes grey, and "go on" opens it again.
     - While scoring is slow the web view receives `lesson:busy`.
     - A spoken attempt's `reference` holds the clip's voice and pace beside its asset.
