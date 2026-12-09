@@ -424,14 +424,19 @@ A term that passes is accepted. Its English is then **confirmed**, or not:
   dictionary's entry for the term; the English original of a conversion-group row, among
   the field's groups, whose mainland term is the term; or the title of the English page
   that `zhwiki-langlinks` joins to a Chinese page whose title is the term.
-- **Normal form** is lower case with accented Latin letters folded to their plain ASCII
-  letters, apostrophes dropped, text in brackets removed, a hyphen, dash or slash read as
-  a space, runs of spaces collapsed and trimmed, a leading article ("a", "an" or "the") or
-  "to" removed, and British and American spellings read alike through a short table in
-  `config.toml`. The table is pairs: a spelling, and the spelling it is read as. The
-  `domains` hook copies it into the build's `meta`, as a JSON list of those pairs under
-  the key `english_spelling`, for the one place where the program itself puts text into
-  normal form, which is what a learner types into the search (4.9).
+- **Normal form** is made in four steps, in this order. First the text is put in lower
+  case, its accented Latin letters become the plain ones, its apostrophes are dropped,
+  straight or curled, and text in brackets goes with its brackets. Then a leading "a",
+  "an", "the" or "to" is removed where a space follows it. Then every character left that
+  is neither a letter nor a digit is read as a space, a run of spaces becomes one, and a
+  space at either end is dropped. Last, British and American spellings are read alike
+  through a short table in `config.toml`. The order is part of the rule. "A/D converter"
+  keeps its first letter, since no space follows it when the article is looked for, and
+  what a learner has typed loses an article only once a space has followed it (4.9). The
+  table is pairs: a spelling, and the spelling it is read as. The `domains` hook copies it
+  into the build's `meta`, as a JSON list of those pairs under the key `english_spelling`,
+  for the one place where the program itself puts text into normal form, which is what a
+  learner types into the search (4.9).
 - **A term whose English is not confirmed is still taught**, since its Chinese was borne
   out by test 3. Its English came from the list alone, and is shown with a question mark
   (4.5).
@@ -755,11 +760,11 @@ on the meanings sheet. Here the letters typed are English.
 
 - `find_english` puts the text typed into normal form, by the build's copy of the spelling
   table (4.3), and returns the technical terms whose `english_key` begins with it, then
-  those in which a later word of the key begins with it. A leading article or "to" is
-  dropped from what is typed only once a space has followed it, so that the letters "to"
-  still find a tokamak. Text that is empty in normal form finds nothing. Within each group
-  the fields come in `domain.ord` order and their words in `domain_term.ord` order. A word
-  listed in several fields takes its first place in that order and appears once.
+  those in which a later word of the key begins with it. Normal form drops a leading
+  article or "to" only where a space follows it, so the letters "to" still find a tokamak.
+  Text that is empty in normal form finds nothing. Within each group the fields come in
+  `domain.ord` order and their words in `domain_term.ord` order. A word listed in several
+  fields takes its first place in that order and appears once.
 - **Terms shown by the same English are one candidate.** 可控核聚变 and 受控核聚变 are both shown as
   "controlled nuclear fusion" (4.6), and two candidates that read alike could not be told
   apart. So the terms found whose shown English is the same string stand together as one
@@ -2118,8 +2123,10 @@ for connected speech.
    - English is confirmed by a dictionary gloss, by a conversion-group row and by a linked
      page's title, each in a row made for it. "The laser", "Laser" and "laser" are one
      normal form; "Ohm's law", "Schrödinger equation" and "Wave–particle duality" fold to
-     `ohms law`, `schrodinger equation` and `wave particle duality`; and an `english` that
-     holds a Han character or reduces to nothing in normal form is refused with `english`.
+     `ohms law`, `schrodinger equation` and `wave particle duality`; "A/D converter" and
+     "reliable, trustworthy" to `a d converter` and `reliable trustworthy`; and an
+     `english` that holds a Han character or reduces to nothing in normal form is refused
+     with `english`.
    - A row whose English nothing confirms is accepted with `confirmed` 0.
    - On a first import with tier 1 present, 电脑 has `technical` 0. Remove it from every
      field for one run, then restore it with tier 1 absent. Its mark is still 0. In a
