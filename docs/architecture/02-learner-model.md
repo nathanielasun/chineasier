@@ -154,7 +154,7 @@ The shape of what each takes and returns is in 3.5.
 
 | Command | Returns |
 |---|---|
-| `learner_propose()` | The loop on offer, as a preview, and what review holds. One activity is marked as suggested, or the opening checks on a new profile. The loop is absent with `all_met` when nothing is left to teach, held-back words apart. It is absent with `waiting` when what is left needs a teaching capability the lesson engine lacks (4.10). |
+| `learner_propose()` | The loop on offer, as a preview, and what review holds. One activity is marked as suggested, or the opening checks on a new profile. The loop is absent with `all_met` when nothing is left to teach, held-back words and patterns that wait for a technical term apart (4.10). It is absent with `waiting` when what is left needs a teaching capability the lesson engine lacks (4.10). |
 | `learner_request_loop(asked_by)` | The loop, planned against the build as it now is, with carried items resolved against it. `asked_by` records whose choice started the loop. An empty result uses the same `all_met` and `waiting` distinction as `learner_propose`. |
 | `learner_review_next(n, exclude)` | The next batch of at most `n` offers. `exclude` lists the contexts the lesson engine has found unplayable in the run in hand, which are passed over (4.12). A live ladder search precedes other checks in its section and is all the stream holds on a new profile. An empty batch means there is currently no offer with those filters. |
 | `learner_cold_check(node, skill)` | The check and its ordered contexts for a node the learner opens. A node asked through a whole starts with its commonest ready host. |
@@ -1161,8 +1161,8 @@ marked `keep`, with the skill it was shown through. It is not brought and costs 
   best-ranked where there are several, or no new pattern at all. A pattern needs every
   word it `uses`, grammar word or ordinary, and through them their characters and sounds
   (file 00 section 3). While any of those is unmet the pattern waits, a held-back word
-  apart (above). The missing word is a candidate for a building-block loop, and gains
-  unlock value from the pattern.
+  apart (above). The missing word is a candidate for a building-block loop, a technical
+  term apart (below), and gains unlock value from the pattern.
 - **The phrases.** It uses up to five ready phrases, of that pattern or, when it brings no
   new pattern, of patterns already met. Where more are ready than it uses, they are taken
   fewest words that are not firm first, the smaller ID breaking a tie. New words are taken
@@ -1208,10 +1208,11 @@ marked `keep`, with the skill it was shown through. It is not brought and costs 
   in a refresher is new, so the loop still introduces no character. A learner who never
   reviews is therefore never left with nothing new on offer. Where every phrase of the
   pattern contains a word that is unmet, or that still needs something unmet, the pattern
-  waits for the phrase that lacks the fewest such words, the smaller ID breaking a tie.
-  Before this comparison, leave out lines containing an unmet technical term that the
-  pattern cannot bring. Where every line is left out, the tier rule below applies.
-  Those words are candidates for a building-block loop.
+  waits for the phrase that lacks the fewest such words, the smaller ID breaking a tie,
+  and those words are candidates for a building-block loop. A phrase that holds an unmet
+  technical term is left out of that comparison, since no loop brings such a term for a
+  pattern (below). Where every phrase is left out, the pattern waits by the rule on tiers
+  below.
 - **One new thing.** Each phrase brings at most one new thing: the pattern, or a new word
   whose characters are met along with everything those characters need. Such a word brings
   only its sounds and its meaning, which are charged to the allowance like any others. A
@@ -1229,10 +1230,11 @@ patterns and words alike, so neither kind starves the other.
 
 **Tiers.** Candidates come from the next tier only when every ready word and pattern of
 the current one is met, held-back words apart. A pattern waits without keeping the tier
-closed when it needs an unmet technical term kept outside the tier (file 09 section 4.2).
-It needs such a term when it `uses` the term directly or when every usable example needs
-one. The pattern can be taught once its own prerequisites and an example meet the
-phrase-loop rules above. Two exceptions let a word be offered ahead of its tier.
+closed when it needs an unmet technical term kept outside the tier (file 09 section 4.2):
+it `uses` the term, or every ready phrase of it holds one. Such a pattern is counted as a
+held-back word is (above), so it does not keep `all_met` from being reported either. It
+can be taught once what it needs and one of its phrases meet the phrase-loop rules above.
+Two exceptions let a word be offered ahead of its tier.
 
 - **A destination.** Nodes on its route may come from any tier, and take up to
   `destination_share` of each allowance in force, rounded up to a whole element, so that a
@@ -2076,21 +2078,21 @@ Exact function names in these crates are confirmed when the project is scaffolde
     share of zero and no average.
 11. **Allowance and path, on simulated learners.** The allowance stays within its limits
     and settles. No candidate waits beyond a bound set from `age_gain`. Every ready tier-1
-    word and pattern is met before tier-2 candidates appear, held-back words apart, except
-    on a destination route and for a word that a tier-1 pattern is waiting for. No loop
-    contains a node that is neither met nor being introduced in it. A shape-only piece
-    costs one shape and nothing else; a meaning that a character's link gives it there is
-    charged with the character. 人 gains unlock value from characters built on 亻.
-    `learner_frontier` lists the unmet candidates in ranked order, and none that costs
-    more than `max_cost`. The route to 你好 includes `sound:ni2`. A character whose part
-    hints at something else there than elsewhere charges that meaning, even when the part
-    itself was met long before. With two phrases that each lack a different tier-2 word, a
-    tier-1 pattern waits for one of them, and that phrase's missing word is offered while
-    tier 2 is otherwise closed. A part whose hint has no picture is brought as a shape and
-    charged no meaning. When the picture arrives, a rebuild on the new build still leaves
-    the meaning unmet, and the next item that uses the part brings and charges it. A node
-    that two items of one loop both bring is charged once. A check that fails leaves the
-    loop's charge as it was.
+    word and pattern is met before tier-2 candidates appear, held-back words and patterns
+    that wait for a technical term apart, except on a destination route and for a word
+    that a tier-1 pattern is waiting for. No loop contains a node that is neither met nor
+    being introduced in it. A shape-only piece costs one shape and nothing else; a meaning
+    that a character's link gives it there is charged with the character. 人 gains unlock
+    value from characters built on 亻. `learner_frontier` lists the unmet candidates in
+    ranked order, and none that costs more than `max_cost`. The route to 你好 includes
+    `sound:ni2`. A character whose part hints at something else there than elsewhere
+    charges that meaning, even when the part itself was met long before. With two phrases
+    that each lack a different tier-2 word, a tier-1 pattern waits for one of them, and
+    that phrase's missing word is offered while tier 2 is otherwise closed. A part whose
+    hint has no picture is brought as a shape and charged no meaning. When the picture
+    arrives, a rebuild on the new build still leaves the meaning unmet, and the next item
+    that uses the part brings and charges it. A node that two items of one loop both bring
+    is charged once. A check that fails leaves the loop's charge as it was.
 12. **Loops.** A building-block loop has at most five items, each a word, apart from a
     carried pattern. 尔, a one-off piece of 你, costs nothing and has no state. A shape-only
     part arrives inside its character and is never the target of a question. 吗 is taught
@@ -2167,14 +2169,13 @@ Exact function names in these crates are confirmed when the project is scaffolde
     ordinary word. That word becomes a candidate even when the field term's line has the
     smaller ID. Now make the pattern itself `use` the closed-field term and give it an
     example containing only met words. The next tier opens. Once the term is met the
-    pattern can be offered using that example. A pattern that uses two words, one of
-    them held back, is offered
-    once the other is met. Review distinguishes owed work from extra practice even with
-    three met nodes. With every met skill firm and nothing due it is empty, and says so. A
-    learner who never reviews is never blocked, and their loops shrink to the floor. With
-    every tier-1 word met, an unmet pattern, and no firm words at all, a phrase loop is
-    still returned, with refreshers. Several destinations can be set and cleared one at a
-    time.
+    pattern can be offered using that example. A pattern that uses two words, one of them
+    held back, is offered once the other is met. Review distinguishes owed work from extra
+    practice even with three met nodes. With every met skill firm and nothing due it is
+    empty, and says so. A learner who never reviews is never blocked, and their loops
+    shrink to the floor. With every tier-1 word met, an unmet pattern, and no firm words
+    at all, a phrase loop is still returned, with refreshers. Several destinations can be
+    set and cleared one at a time.
     - On a new profile `learner_review_next`, asked for one offer, returns the first
       opening check, and after each answer the next, until every search has ended.
     - A tracked skill of a taught node that was never asked is returned as unasked once
