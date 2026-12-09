@@ -768,11 +768,13 @@ on the meanings sheet. Here the letters typed are English.
   characters that English belongs to. Nothing is set by typing: the destination key then
   works on the tile as on any other.
 - **Taking a candidate of several terms** puts those terms in the bar in place of the
-  candidates, each drawn as its characters. Return or a digit takes one of them, and that
-  does what taking a candidate of one term does. Any key that changes the text typed
-  brings the candidates back. The owner's decision: a look is recorded of the one term the
-  learner takes there, where it is unmet, and of none that only stood beside it in the
-  bar. Such a term has not been looked at (file 02 section 4.11).
+  candidates, each drawn as its characters, and the keys of the bar work on them as they
+  do on candidates: the first is highlighted, and the highlight and the pages move as they
+  do there. Taking one, by Return or a digit, does what taking a candidate of one term
+  does. Any key that changes the text typed brings the candidates back. The owner's
+  decision: a look is recorded of the one term the learner takes there, where it is unmet,
+  and of none that only stood beside it in the bar. Such a term has not been looked at
+  (file 02 section 4.11).
 - A word of a field that is not technical shows no English, and cannot be found this way.
   It is found on the meanings sheet, as file 08 has it.
 - The bar here works with the pinyin tool on or off, and says nothing of the tool.
@@ -2130,8 +2132,9 @@ for connected speech.
    - With 可控核聚变 and 受控核聚变 both built and shown by one English, `field_find("controlled")`
      returns one candidate that holds both, in the field's order, and it counts once
      toward `finder_max`. Taking that candidate appends no `looked` event. Taking 受控核聚变
-     from it then appends one for that term and none for 可控核聚变. Two terms with one English
-     of which one alone is unconfirmed are two candidates.
+     from it then appends one for that term and none for 可控核聚变. A letter typed while the
+     two are in the bar brings the candidates back. Two terms with one English of which
+     one alone is unconfirmed are two candidates.
 6. **`texts plan`.**
    - On a made-up order, the briefs of step 150 number 67, those of step 200 number 23,
      and those of step 350 number 17.
