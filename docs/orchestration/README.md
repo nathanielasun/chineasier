@@ -5,7 +5,7 @@
 The files under `docs/architecture/` say what the program is. This file says how its code
 is to be written: by several models, each given the work it does well for its price, under
 one that plans, reviews and answers to the owner. It is an outline. It names the roles,
-the unit of work, the stages a unit passes through, the checks that decide whether a unit
+the unit of work, the phases a unit passes through, the checks that decide whether a unit
 is done, and what stays with the owner. The work list, the briefs and the scripts come
 after it.
 
@@ -27,13 +27,15 @@ There are three reasons for not giving the whole program to one model.
 
 ## 2. The work, and its unit
 
-Each of the nine module files ends with a section 8 of build steps. There are 127 in all.
-Each step carries its acceptance checks: well over 500 single statements that a test can
-try or a person can check by hand. The architecture's own README,
-`docs/architecture/README.md`, is called the README below. It orders the steps in ten
-stages, numbered 0 to 9. It names seven feasibility tests, which come before any stage,
-and it lists some forty rare cases, each with a starting default, under "Settled during
-the build".
+Each of the nine module files has a section 8 of build steps. There are 127 in all. Each
+step carries its acceptance checks: some 500 bullets, many of which hold several
+statements that a test can try or a person can check by hand. The architecture's own
+README, `docs/architecture/README.md`, is called the README below. Its build order has ten
+entries, numbered 0 to 9, which the files call its steps. This outline calls them
+**stages**, to keep them apart from the build steps of the sections 8. The README also
+names seven feasibility tests, each of which decides something that the build then rests
+on, and it lists some forty rare cases, each with a starting default, under "Settled
+during the build".
 
 **A unit** is one build step of one file, and it is the smallest thing that is planned,
 built, reviewed and joined to the rest. A unit is named by its file and step: `02.14` is
@@ -60,7 +62,7 @@ owner sees it with the first pull request.
 
 | Role | Model and effort | What it does | What it is given |
 |---|---|---|---|
-| Lead | The session's own model, which the owner chooses | Cuts the work into units and writes each brief. Puts together the workflow for a unit or for a batch of them. Decides what no test can settle, joins finished units, corrects the text where the code shows it wrong, and puts to the owner what is the owner's. | Everything |
+| Lead | The session's own model, which the owner chooses | Cuts the work into units and writes each brief. Writes the script that starts the agents for a unit or for a batch of them (section 5). Decides what no test can settle, joins finished units, corrects the text where the code shows it wrong, and puts to the owner what is the owner's. | Everything |
 | Reviewer | Fable 5.2, high effort | The primary review of every unit: reads its tests and then its code against the sections it implements, and reports faults. | The brief, the diff and the gate's result. Never the builder's own account of the work. |
 | Builder | Sonnet 5.5: medium effort for a routine unit, high for a hard one | Writes the code of one unit, in a working copy of its own, until the gate passes. | The brief and the unit's tests |
 | Test writer | Sonnet 5.5, medium effort | Turns a unit's acceptance checks into tests before its code exists. | The brief. Never the builder's code. |
@@ -77,11 +79,15 @@ its own, so that two builders never write to the same files.
 The efforts follow the makers' advice for these models: high for Fable 5.2, above which
 the gains are uneven, and medium for Sonnet 5.5 on coding work with tools.
 
-The structure is flat. Only the lead starts agents, and no agent starts another.
+The structure is flat. Only the lead starts agents, by hand or through a script, and no
+agent starts another.
 
 ## 4. The life of a unit
 
-| Stage | Who | What happens | It passes when |
+A unit passes through eight **phases**. Each is carried out by one role, and each has a
+condition that ends it.
+
+| Phase | Who | What happens | It passes when |
 |---|---|---|---|
 | Brief | Lead | The brief is written from the work list. For a hard unit the lead adds a plan: the approach, the order of work and the traps. The decision is then the lead's, and the carrying out is the builder's. | The lead has checked every section and command it names |
 | Look-ups | Scouts | Only where the brief lists a fact that is not yet known. | Each fact comes with its source |
@@ -107,8 +113,12 @@ them left 5, and the 5 that corrected those left none.
 
 ## 5. A workflow is put together for each unit
 
+**A workflow** is a script that starts agents and decides, from what each returns, which
+to start next. The tool that runs it is called the runner below: today, the workflow tool
+of Claude Code, in which the lead's session runs.
+
 The lead does not run one fixed script. For each unit, or for a batch of them, it writes
-the script from the stages above, leaves out what the unit does not need, and widens what
+the script from the phases above, leaves out what the unit does not need, and widens what
 it does.
 
 | Shape | When | Agents |
