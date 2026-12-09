@@ -178,7 +178,7 @@ that a change shows as a small diff. It holds:
 | The head | `code`; `kind`, which is `passage`, `introduce` or `describe` (4.10); `step`, the step it was planned for (4.11), which is a step of the usual order, or for a text of a field a step of that field's order; `domain`, for a text of a field; `term`, where the text is about one term, as an `introduce` or a `describe` is, and such a text has no step; `origin`, which is `human` or `model`; `writer`, the model and its version, or for a person's text the source, its licence and its line of attribution; `instructions`, the version of the writer's instructions; and `brief`, the brief it answers, copied in whole. |
 | `sentence`, once for each | `text`; `meaning`, what the writer says it means, in English, which a model always gives and which is null where a person's text came with none, as a sentence taken from a page does; for a sentence taken from a source, `source_ref`; and `picks`, which `texts check` writes: for each place where the sentence holds a written form that two built words share, the word that stands there (4.13). |
 | `facts` | The separate facts the writer says the passage states, in English. |
-| `question`, at most two | `statement`, the whole true statement in Mandarin; `gap`, the word or phrase of it that is left out; `wrong`, three other choices; `rests_on`, the numbers of the sentences it rests on; and `meaning` and `picks`, each as a sentence has it. |
+| `question`, at most two | `statement`, the whole true statement in Mandarin; `gap`, `{ text, occurrence }`, the word or phrase to leave out and its zero-based occurrence among whole-item matches in the statement, counted from the left; `wrong`, three other choices; `rests_on`, the numbers of the sentences it rests on; and `meaning` and `picks`, each as a sentence has it. |
 | `record`, one for each thing done to the text | `step`, which is `write`, `rule`, `read`, `compare`, `answer`, `source` or `use`; `by`, the checker and its version for `rule` and `use`, the `by` supplied on the answer for `write`, `read`, `compare` and `source`, or the list of those values in `sheets` order for the runs of an `answer`; `instructions`, for a model; `at`; `outcome`, which is `pass` or `refuse`; `findings`; `sheets`, the IDs of the sheets whose answers the record was made from, whoever gave them, a person included, and empty for a `rule` and a `use` record, which answer no sheet; for an `answer`, `question`, the number of the question it is about; and, for a `read`, `says`, what the reviewer wrote that each sentence and statement says, in English, from which the `compare` sheet is made (4.14). A `write` record is added each time a writer's answer is filed. Its outcome is `pass` where the answer holds a text, and `refuse`, with the writer's reason as its `findings`, where the writer refused the task (3.1). The text's **revision** is the number of its `write` records that are `pass`: the first writing is revision 1, and each rewrite makes the next. What became of a sentence's clips is file 05's to record, and the text's file holds none of it. |
 
 The English in such a file is for the checks. No build carries it, and no learner sees it.
@@ -1090,8 +1090,9 @@ against the number in the code it runs with (3.1).
    that is `refused` is free again.
 6. **The questions.** A `passage` has two, and a text of another kind has none. For each:
    the statement is not a sentence of the passage, does not contain one, and is not
-   contained in one. The statement holds a word that tracks `read`. The gap is whole items
-   of the statement. The right choice and the three wrong ones are four different texts,
+   contained in one. The statement holds a word that tracks `read`. The gap selects an existing whole-item match in the statement. For an older text
+   whose `gap` is a string, a single match identifies it. Multiple matches require the
+   intended occurrence from the author before review or publication. The right choice and the three wrong ones are four different texts,
    and each stands in the passage as whole items. The right choice stands in a sentence
    the question rests on. It rests on at least two sentences. Neither the statement nor
    any choice holds a rude expression (4.8). The right choices of the two differ.
@@ -2047,6 +2048,9 @@ for connected speech.
      and the same holds where the shared sentence is a statement in one of them. No new
      text may hold a sentence of a withdrawn text, and one may hold a sentence of a text
      that is `refused`.
+   - Give a statement containing its gap text twice and select occurrence 1. The reviewer
+     sees the second occurrence blank, and the built `gap_from` and `gap_to` name those
+     same items. Occurrence 2 fails check 6.
    - A text with a pair found nowhere passes, and the pair is on the reviewer's sheet.
    - A new version of the checker that fails an accepted text with no mark against it sets
      it to `refused`: the next build has no row for it, and no `rewrite` sheet is written.
