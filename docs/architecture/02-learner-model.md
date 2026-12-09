@@ -311,8 +311,10 @@ its `host` gap, gives this one. `no_host` is for a ready node that is never aske
 own while nothing ready that contains it, or is said with it, can carry the question.
 `shared_meaning` is for the `write` of an untaught word whose first meaning another built
 word shares, and of the character of such a word that is written with one character, whose
-writing is the character's. Two technical terms with one English count as sharing a first
-meaning (4.11). With `skill` null it takes the first of `listen`, `read` and `write` that
+writing is the character's. It is also for the `write` or `assemble` of an untaught
+character or part asked by its hint, where another built word or piece stands for the same
+picture, as file 07 section 4.5 reads that rule for a cold check. Two technical terms with
+one English count as sharing a first meaning (4.11). With `skill` null it takes the first of `listen`, `read` and `write` that
 the node tracks.
 
 **`learner_record_attempt(attempt, parts)`** takes file 00's attempt record without
