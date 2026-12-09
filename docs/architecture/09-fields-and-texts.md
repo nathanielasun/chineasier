@@ -294,7 +294,7 @@ These join the functions of file 01 section 3.2.
 |---|---|
 | `fields()` | Every field, as `{ domain, name, parent }`, with `parent` null for a field of the top level. |
 | `field_terms(domain)` | The rows of `domain_term` for that field, in the field's order. |
-| `term(word)` | `{ technical, english, same_english, short, parts, context, lines, domains }`. `english` is the shown English of 4.5, and null unless the word is technical. `same_english` lists the other technical terms whose `english_key` is this word's (2.4), which 4.6 treats as sharing its meaning, and is empty for most. `parts` is the words it is made of, and `lines` the ready phrases that describe it, in order, each a list that may be empty. `domains` lists the fields whose own lists hold the word. |
+| `term(word)` | `{ technical, english, same_english, short, parts, context, lines, domains }`. `english` is the shown English of 4.5, and null unless the word is technical. `same_english` lists, by their word IDs, the other technical terms whose `english_key` is this word's (2.4), which 4.6 treats as sharing its meaning, and is empty for most. `parts` is the words it is made of, and `lines` the ready phrases that describe it, in order, each a list that may be empty. `domains` lists the fields whose own lists hold the word. |
 | `find_english(text, limit)` | The technical terms that 4.9 finds for the text typed, as word IDs, at most `limit`. |
 | `passages()` | Every passage in the build (2.4), as `{ passage, step, domain, teaches, words }`. `words` is the distinct words of its sentences, names left out, with a short form counted as its term. |
 | `passage(id)` | `{ passage, step, domain, teaches, sentences, questions }`. `sentences` is the phrase IDs in order. A question is `{ ord, phrase, gap_from, gap_to, rests_on, wrong, words }`, with `words` the distinct words of its statement. |
@@ -423,9 +423,9 @@ A term that passes is accepted. Its English is then **confirmed**, or not:
 - **Normal form** is lower case, with a leading article or "to" removed, text in brackets
   removed, a hyphen read as a space, and British and American spellings read alike through
   a short table in `config.toml`. The table is pairs: a spelling, and the spelling it is
-  read as. The `domains` hook copies it into the build's `meta` as `english_spelling`, for
-  the one place where the program itself puts text into normal form, which is what a
-  learner types into the search (4.9).
+  read as. The `domains` hook copies it into the build's `meta`, as a JSON list of those
+  pairs under the key `english_spelling`, for the one place where the program itself puts
+  text into normal form, which is what a learner types into the search (4.9).
 - **A term whose English is not confirmed is still taught**, since its Chinese was borne
   out by test 3. Its English came from the list alone, and is shown with a question mark
   (4.5).
@@ -554,8 +554,9 @@ show the picture of the word's meaning, it shows the term's English.
   `learner_confusables` returns; and then, in place of the concepts nearest in meaning,
   the met terms of the same field that stand nearest in the field's order.
 - **The same rules of a field hold.** Every choice is of a term the learner has met, and
-  in a cold check of one they have not. No two choices show the same English, in normal
-  form (4.3). With fewer than two there is no question.
+  in a cold check of one they have not. No two choices are of terms that share an English,
+  as the next point counts it and as `term` returns them. With fewer than two there is no
+  question.
 - **Two terms with one English.** Two terms may be accepted with the same English: 可控核聚变
   and 受控核聚变 are both controlled nuclear fusion. Each has a concept of its own (4.5), and
   the English shown is still one cue for two answers. So wherever file 07's rules of one
@@ -737,9 +738,11 @@ on the meanings sheet. Here the letters typed are English.
 
 - `find_english` puts the text typed into normal form, by the build's copy of the spelling
   table (4.3), and returns the technical terms whose `english_key` begins with it, then
-  those in which a later word of the key begins with it. Within each group the terms come
-  in the field's order, the fields in the order of `fields.tsv`. At most `finder_max` are
-  returned, each with its shown English.
+  those in which a later word of the key begins with it. A leading article or "to" is
+  dropped from what is typed only once a space has followed it, so that the letters "to"
+  still find a tokamak. Within each group the terms come in the field's order, the fields
+  in the order of `fields.tsv`. At most `finder_max` are returned, each with its shown
+  English.
 - A space is part of the text typed. Return takes the highlighted candidate, and a digit
   takes one by its place.
 - A candidate is drawn as its English alone, so a list of candidates gives nothing away.
@@ -2000,7 +2003,8 @@ for connected speech.
    - `field_find("las")` returns the terms whose English begins with it before those in
      which a later word does. A word that is not technical is never returned. With a pair
      of the spelling table in the build, the text typed in either spelling finds the same
-     terms.
+     terms. `field_find("the las")` returns what `field_find("las")` does, and
+     `field_find("to")` returns the terms whose English begins with those two letters.
 6. **`texts plan`.**
    - On a made-up order, the briefs of step 150 number 67, those of step 200 number 23,
      and those of step 350 number 17.

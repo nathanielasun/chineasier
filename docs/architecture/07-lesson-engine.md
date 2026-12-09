@@ -839,10 +839,11 @@ or built answer the picture does that. For the rest:
 | `write` of a word, in a cold check | The picture stands alone there (4.4), with no clip to say which word is meant. A word whose first meaning is also the first meaning of another built word is therefore not checked cold in writing, by the program or from the map: it is on no writing ladder, `learner_cold_check` gives no question for it, nor for its character where it is written with one (file 02 section 4.11), and its writing is taught and never marked `check`. |
 | `write`, `build` of a piece asked as itself | Its picture is the picture of no met word and of no other met character or part whose `hint` is that concept. Where it is, as the picture for grass would be for 艹 once 草 is met, the picture no longer says which of the two to write, and the piece is not asked to be written alone. It is still recognised, by `see_pick`, and its writing is still credited from the characters that contain it (file 02). The answers a picture could be asking for are found with file 01's `hinted_by`, for characters and parts, whether the concept is their own hint or the first meaning of their word, and `words_for` at rank 0, for words. File 01's report lists pieces that share a hint. |
 
-A technical term's English stands where a picture would (file 09 section 4.6). In every
-rule of this table, two terms whose English is the same are two words with one picture,
-though each has a concept of its own. File 09's `term` returns the terms that share a
-term's English (its section 3.2), and the report of its `resolve terms` lists them.
+A technical term's English stands where a picture would (file 09 section 4.6). In the
+rules of this table that turn on a picture or on a first meaning, two terms whose English
+is the same are two words with one picture, though each has a concept of its own. File
+09's `term` returns the terms that share a term's English (its section 3.2), and the
+report of its `resolve terms` lists them.
 
 **Pictures, for a cold check.** The learner has not been taught the word, so the first
 rule is turned round: every other picture is of a concept they have not met. Nothing can
