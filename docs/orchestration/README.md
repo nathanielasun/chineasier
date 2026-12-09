@@ -71,10 +71,10 @@ owner sees it with the first pull request.
 | Role | Model and effort | What it does | What it is given |
 |---|---|---|---|
 | Lead | The session's own model, which the owner chooses | Cuts the work into units and writes each brief. Writes the script that starts the agents for a unit or for a batch of them (section 5). Decides what no test can settle, joins finished units, corrects the text where the code shows it wrong, and puts to the owner what is the owner's. | Everything |
-| Reviewer | Fable 5.2, high effort | The primary review of every unit: reads its tests and then its code against the sections it implements, and reports faults. | The brief, the diff and the gate's result. Never the builder's own account of the work. |
+| Reviewer | Fable 5.2, high effort | The primary review of every unit: reads its tests and then its code against the sections it implements, and reports faults. | The brief, the unit's tests with their list, the diff of its code, and the gate's result. Never the builder's own account of the work. |
 | Builder | Sonnet 5.5: medium effort for a routine unit, high for a hard one. Fable 5.2 for a unit that is stuck (section 7). | Writes the code of one unit, in a working copy of its own, until the gate passes. | The brief, and the unit's interface and tests |
 | Test writer | Sonnet 5.5, medium effort | Writes a unit's interface and turns its acceptance checks into tests, before its code exists. Later it turns a reviewer's finding into a test. | The brief, at a time when the unit has no code. For a finding: the finding and the code. |
-| Gate runner | Haiku 5.5 | Runs the gate in a unit's working copy and returns what failed, as data. It judges nothing and changes nothing. | The working copy and the command |
+| Gate runner | Haiku 5.5 | Runs the gate, or a unit's tests alone, in a unit's working copy and returns what failed, as data. It judges nothing and changes nothing. | The working copy and the command |
 | Scout | Haiku 5.5 | Looks one thing up and returns it with its source: a library's documentation, a licence, a file format, a call of the operating system, or the place in the architecture where a rule lives. It changes nothing. | One question |
 
 **A brief** is what an agent starts from: the unit's row of the work list, what is in
@@ -93,8 +93,9 @@ agent starts another.
 
 ## 4. The life of a unit
 
-A unit passes through eight **phases**. Each is carried out by one role, and each has a
-condition that ends it.
+A unit passes through eight **phases**. The table names the role that does the work of
+each, and the condition that ends it. Where the condition is a run of the gate or of the
+tests, the gate runner makes that run.
 
 | Phase | Who | What happens | It passes when |
 |---|---|---|---|
@@ -104,7 +105,7 @@ condition that ends it.
 | Build | Builder | The code behind the interface, in the unit's own folders, in small commits of one reason each. The builder may run the gate as often as it likes. | The gate passes when the gate runner runs it. The builder's word is not taken for it. |
 | Review | Reviewer | The reviewer first reads the step, notes what it expects of each statement, and checks that the list has every one. Then it reads the tests against the text, and then the code: the failure cases that section 6 of the owning file lists, the seams, the standing rules of section 9 below, and anything simpler that would do. | It reports findings, each with the sentence of the text it rests on |
 | Proof | Test writer | A finding about the code becomes a test that fails on the code as it stands. A finding about the text is two quoted sentences that cannot both hold, and goes the way of section 7. A finding that no test can try, such as a simpler way to the same end, is the lead's to take or leave. A finding that could be tried and is not proved is dropped. | Every finding is proved, decided by the lead, or dropped |
-| Repair | Builder | The new tests are made to pass. The repair's own diff is then reviewed once. | The gate passes. After two rounds without that, the unit goes to the lead (section 7). |
+| Repair | Builder | The new tests are made to pass. The reviewer then reads the repair's own diff, once. | The gate passes. After two rounds without that, the unit goes to the lead (section 7). |
 | Join | Lead | The unit is merged into its stage's branch. | The gate passes on the merged whole |
 
 **Where the tests live.** A unit's acceptance tests, with its numbered list of statements,
