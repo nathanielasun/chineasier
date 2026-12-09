@@ -295,10 +295,11 @@ along the bottom, each from the left. On a page the four places of the choices a
   it.
 - `lesson_leave`, `lesson_flag` and `lesson_shown` return nothing. `asset`, of
   `lesson_flag`, is null for a character's strokes and for a sentence.
-- `lesson_credits()` returns `{ sources, media, voices, app }`. The first two are the
-  lists of file 01's `credits` and the third is the list of file 05's `audio_credits`,
-  each as its own file returns it. `app` is the app's own list, with each entry as
-  `{ name, licence, attribution }`.
+- `lesson_credits()` returns `{ sources, media, voices, app, content_version }`. The first
+  two are the lists of file 01's `credits` and the third is the list of file 05's
+  `audio_credits`, each as its own file returns it. `app` is the app's own list, with each
+  entry as `{ name, licence, attribution }`. `content_version` is file 01's, which the
+  About page shows (4.21).
 
 **The offer**, which `lesson_offer()` returns:
 
