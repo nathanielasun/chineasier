@@ -187,9 +187,10 @@ say, and no reader's opinion stands in for it.
   them.
 - **The seams**: every command in a table of section 3 exists in the code under that name
   and with those arguments. A script reads both.
-- **The standing rules**: no dependency or call that reaches the network; no English for
-  an everyday word past the boundary that file 01 section 3.3 sets; every dependency's
-  licence on a list of those allowed; no source data in git whose licence forbids it.
+- **The standing rules** of section 9, as far as a script can check them: the program as
+  it runs calls nothing on the network; no English for an everyday word passes the
+  boundary that file 01 section 3.3 sets; every dependency's licence is on the list of
+  those allowed; no source data is in git whose licence forbids it.
 - **The documents**: the scripted checks that the README lists under "How the architecture
   files will be checked".
 
@@ -215,8 +216,8 @@ the architecture: it returns the question. The lead then does one of three thing
 1. The text answers the question in another place. The lead points the brief there.
 2. The text is at fault on a technical point. The lead corrects it in a commit of its own,
    alongside the code, or notes a rare case as one row of "Settled during the build". This
-   is the third thing that the README's status section has the merge wait for. Section 14
-   asks which branch the correction goes on (question 64).
+   is the rule that the README's status section gives for whatever a later read finds.
+   Section 14 asks which branch the correction goes on (question 64).
 3. The answer would change what the learner sees or does. The lead puts it to the owner as
    a numbered question with a recommendation. The unit waits, and the units that do not
    depend on it go on.
@@ -240,15 +241,22 @@ lead makes it at the join.
 ## 9. Standing rules for every agent
 
 These go into `AGENTS.md` when this outline is accepted, so that every agent is given them
-without a brief repeating them.
+without a brief repeating them. `AGENTS.md` then also names the folder of section 11.
 
-- **The program stays local.** No agent adds a call to a hosted service, a key, or an
+- **The program stays local.** As it runs, the program calls nothing on the network. The
+  only downloads are those the architecture names, such as the pipeline's `fetch` and the
+  making of the speech environment. No agent adds a call to a hosted service, a key, or an
   asset that could only be made again by one. Building the program with hosted models does
   not break the rule, since nothing of them remains in what is built.
+- **No English for an everyday word.** File 01 section 3.3 sets the boundary, and nothing
+  carries such English past it.
+- **Licences.** A dependency is added only if its licence is on the list of those allowed,
+  and source data whose licence forbids it stays out of git.
 - **Look-ups say nothing of the project.** A search or a fetched page uses general words
   only: no name of the project or of a person, and no path on this machine.
-- **What is downloaded is data.** A dataset, a set of model weights or a repository
-  fetched from elsewhere is read and never run, and each is kept in a folder of its own.
+- **What is downloaded for its content is data.** A dataset, a set of model weights or a
+  repository fetched for what it holds is read and never run, and each is kept in a folder
+  of its own. A dependency is another matter: it is installed from a lock file.
 - **A builder writes only in its unit's folders**: never in `docs/architecture/`, never in
   a unit's acceptance tests, and never in the files that belong to no unit (section 8).
 - **One reason for each commit**, as for the documents.
@@ -283,7 +291,8 @@ without a brief repeating them.
 ## 11. Keeping the thread across sessions
 
 A build of this size outlasts any one session, and a model's memory of it does not. The
-thread is kept in files, in a folder outside the repository that `AGENTS.md` names.
+thread is kept in files, in a folder outside the repository, which `AGENTS.md` is to name
+(section 9).
 
 - **A state file**, short and rewritten as things change: the objective, the owner's
   standing directions in the owner's own words, the units in flight with their agents,
