@@ -745,7 +745,7 @@ acceptable read. It is the attempt's `score`.
 
 | Part of the grade | Weight | From |
 |---|---|---|
-| Stroke shapes | 0.5 | The average `shape` score over the reference strokes, a missing one counting as 0 and an extra one counting for nothing, as in step 10. |
+| Stroke shapes | 0.5 | The average `shape` score over the reference strokes, counted as step 10 counts a part's: a stroke that is missing, or was refused for its length, is 0, and an extra stroke counts for nothing. |
 | Placement and proportion | 0.3 | How far strokes sit from their places, and how each part's size and position compare with the reference. |
 | Distinctness | 0.2 | How clearly the target fits better than its nearest lookalike. |
 
@@ -1098,6 +1098,9 @@ module, because file 07 chooses by touch from its first lesson. The rest follow 
    - Two strokes swapped in time: fails with `order` only; every shape score unchanged.
    - One stroke reversed: fails with `direction` only. A reversed dot passes.
    - Two strokes joined in one contact: fails with `count`.
+   - One stroke of a four-stroke character written well and the other three left out:
+     fails with `count`, and the shapes part of its grade is a quarter of that stroke's
+     `shape` score.
    - One stroke split by a short gap in line: merged, and correct.
    - One stroke moved by a tenth of the box: correct, with a lower grade.
    - 土 written for 士: fails with `misread`, `read_as` 土.
