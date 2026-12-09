@@ -101,7 +101,7 @@ condition that ends it.
 | Tests | Test writer | First the unit's interface: the signatures of its commands, taken from section 3 of the owning file, with empty bodies. Then the list of the step's acceptance statements, numbered in order, and one test for each, named by its number. A statement that no test can try is listed as "by hand", with the reason. | The tests compile against the empty interface. Each fails there, or is marked as one that empty code passes, as a statement that something never happens does. |
 | Build | Builder | The code behind the interface, in the unit's own folders, in small commits of one reason each. The builder may run the gate as often as it likes. | The gate passes when the gate runner runs it. The builder's word is not taken for it. |
 | Review | Reviewer | The reviewer first reads the step, notes what it expects of each statement, and checks that the list has every one. Then it reads the tests against the text, and then the code: the failure cases that section 6 of the owning file lists, the seams, the standing rules of section 9 below, and anything simpler that would do. | It reports findings, each with the sentence of the text it rests on |
-| Proof | Test writer | Each finding becomes a test that fails on the code as it stands, or two quoted sentences that cannot both hold. A finding of another kind, such as a simpler way to the same end, is the lead's to take or leave. Any other is dropped. | Every finding is proved, decided by the lead, or dropped |
+| Proof | Test writer | A finding about the code becomes a test that fails on the code as it stands. A finding about the text is two quoted sentences that cannot both hold, and goes the way of section 7. A finding that no test can try, such as a simpler way to the same end, is the lead's to take or leave. A finding that could be tried and is not proved is dropped. | Every finding is proved, decided by the lead, or dropped |
 | Repair | Builder | The new tests are made to pass. The repair's own diff is then reviewed once. | The gate passes. After two rounds without that, the unit goes to the lead (section 7). |
 | Join | Lead | The unit is merged into its stage's branch. | The gate passes on the merged whole |
 
@@ -185,8 +185,9 @@ say, and no reader's opinion stands in for it.
   from, so that a statement changed in the text is noticed.
 - **The keeping of the tests**: a unit's acceptance tests are as the test writer committed
   them.
-- **The seams**: every command in a table of section 3 exists in the code under that name
-  and with those arguments. A script reads both.
+- **The seams**: every command that the work list gives to a joined unit exists in the
+  code under the name, and with the arguments, that section 3 of its file gives it. A
+  script reads both.
 - **The standing rules** of section 9, as far as a script can check them: the program as
   it runs calls nothing on the network; no English for an everyday word passes the
   boundary that file 01 section 3.3 sets; every dependency's licence is on the list of
@@ -305,9 +306,11 @@ thread is kept in files, in a folder outside the repository, which `AGENTS.md` i
   its consequence, each block and how it ended.
 - **For each agent, its brief and its report.**
 
-The repository holds only what is true of the program: its code, its tests, its documents
-and the work list. A session that takes the work up reads the owner's directions first,
-then checks the state against git and the gate before it trusts either.
+The repository holds what stays true: the program's code and tests, the results of the
+checks made by hand, the documents, the gate, the role files and the work list. What is
+true only for a while, such as which unit is in flight, is kept in the folder. A session
+that takes the work up reads the owner's directions first, then checks the state against
+git and the gate before it trusts either.
 
 ## 12. What it costs
 
@@ -347,8 +350,10 @@ beyond, which is one more reason to ask a scout one small question at a time.
    before the units that rest on it are built.
 5. **The pilot**: the first three units of stage 1, of different kinds, built by this
    outline and measured: tokens by role, how many findings held, how many rounds of
-   repair, how many units ran at once, and how long the owner's part took. This outline is
-   corrected from those numbers before the rest is begun.
+   repair, how many units ran at once, and how long the owner's part took. It also shows
+   what an outline cannot: how a working copy passes from one agent to the next, and
+   whether the lightest model runs the gate reliably. This outline is corrected from what
+   the pilot shows before the rest is begun.
 6. Stages 1 to 9 in the README's order. Each stage is a branch named
    `build/<stage>-<topic>`, and its units are joined to it by the lead.
 
