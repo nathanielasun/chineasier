@@ -396,7 +396,7 @@ technical word ever shows English.
 
 ### 4.3 Accepting a term
 
-`resolve terms` puts every row of every list through five tests, in this order. A row that
+`resolve terms` puts every row of every list through six tests, in this order. A row that
 fails one is refused, and the report gives the test's name as the reason.
 
 1. **`script`.** The term is written in Han characters alone. A term with a Latin letter
@@ -414,6 +414,9 @@ fails one is refused, and the report gives the test's name as the reason.
    dictionary or the list's `reading` gives the whole. Tone changes are file 01's to work
    out, as for any word.
 5. **`duplicate`.** No earlier row of the same field's list holds the same written form.
+6. **`english`.** Its `english` holds no Han character and is not empty in normal form
+   (below). A Han character there would put Chinese on the stage where English stands for
+   a picture (4.6), and an empty key would match any other empty key.
 
 A term that passes is accepted. Its English is then **confirmed**, or not:
 
@@ -421,13 +424,14 @@ A term that passes is accepted. Its English is then **confirmed**, or not:
   dictionary's entry for the term; the English original of a conversion-group row, among
   the field's groups, whose mainland term is the term; or the title of the English page
   that `zhwiki-langlinks` joins to a Chinese page whose title is the term.
-- **Normal form** is lower case, with a leading article ("a", "an" or "the") or "to"
-  removed, text in brackets removed, a hyphen read as a space, and British and American
-  spellings read alike through a short table in `config.toml`. The table is pairs: a
-  spelling, and the spelling it is read as. The `domains` hook copies it into the build's
-  `meta`, as a JSON list of those pairs under the key `english_spelling`, for the one
-  place where the program itself puts text into normal form, which is what a learner types
-  into the search (4.9).
+- **Normal form** is lower case with accented Latin letters folded to their plain ASCII
+  letters, apostrophes dropped, text in brackets removed, a hyphen, dash or slash read as
+  a space, runs of spaces collapsed and trimmed, a leading article ("a", "an" or "the") or
+  "to" removed, and British and American spellings read alike through a short table in
+  `config.toml`. The table is pairs: a spelling, and the spelling it is read as. The
+  `domains` hook copies it into the build's `meta`, as a JSON list of those pairs under
+  the key `english_spelling`, for the one place where the program itself puts text into
+  normal form, which is what a learner types into the search (4.9).
 - **A term whose English is not confirmed is still taught**, since its Chinese was borne
   out by test 3. Its English came from the list alone, and is shown with a question mark
   (4.5).
@@ -2112,7 +2116,9 @@ for connected speech.
      `basis` says so. Found once, it is refused with `use`.
    - English is confirmed by a dictionary gloss, by a conversion-group row and by a linked
      page's title, each in a row made for it. "The laser", "Laser" and "laser" are one
-     normal form.
+     normal form; "Ohm's law", "Schrödinger equation" and "Wave–particle duality" fold to
+     `ohms law`, `schrodinger equation` and `wave particle duality`; and an `english` that
+     holds a Han character or reduces to nothing in normal form is refused with `english`.
    - A row whose English nothing confirms is accepted with `confirmed` 0.
    - On a first import with tier 1 present, 电脑 has `technical` 0. Remove it from every
      field for one run, then restore it with tier 1 absent. Its mark is still 0. In a
