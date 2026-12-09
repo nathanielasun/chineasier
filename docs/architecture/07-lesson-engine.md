@@ -1707,9 +1707,10 @@ since every introduction begins with a clip.
 - **The left half of the stage is the loop on offer**: one picture for each word it would
   teach, a pattern as the strip of its first phrase, a grammar word as the later mark. A
   technical term is drawn as the later mark as well, on its own and inside a strip: its
-  English is words, and this screen has none. The owner's decision. Pictures give away no
-  Mandarin. A loop that was left and can still be resumed is shown here in its place, with
-  the items already taught in their colours.
+  English is words, and this screen has none. For a term the mark says only that its
+  meaning comes with the loop. The owner's decision. Pictures give away no Mandarin. A
+  loop that was left and can still be resumed is shown here in its place, with the items
+  already taught in their colours.
 - **The right half shows available review.** The offers are fetched `offer_squares` at a
   time with `learner_review_next`. Draw one confidence square for each owed one that can
   be played, then fade the row where `learner_propose` counts more owed. When only extra
