@@ -176,10 +176,10 @@ that a change shows as a small diff. It holds:
 | Part | Fields |
 |---|---|
 | The head | `code`; `kind`, which is `passage`, `introduce` or `describe` (4.10); `step`, the step it was planned for (4.11), which is a step of the usual order, or for a text of a field a step of that field's order; `domain`, for a text of a field; `term`, where the text is about one term, as an `introduce` or a `describe` is, and such a text has no step; `origin`, which is `human` or `model`; `writer`, the model and its version, or for a person's text the source, its licence and its line of attribution; `instructions`, the version of the writer's instructions; and `brief`, the brief it answers, copied in whole. |
-| `sentence`, once for each | `text`; `meaning`, what the writer says it means, in English, which a model always gives and which is null where a person's text came with none, as a sentence taken from a page does; for a sentence taken from a source, `source_ref`; and `picks`, which `texts check` writes: for each place where the sentence holds a written form that two built words share, the word that stands there (4.13). |
+| `sentence`, once for each | `text`; `meaning`, what the writer says it means, in English, which a model always gives and which is null where a person's text came with none, as a sentence taken from a page does; for a sentence taken from a source, `source_ref`; and `items`, which `texts check` writes when the sentence first splits: the words it is made of, in order, each as `{ text, node, short }`. `text` is the characters as they stand in the sentence, `node` the ID of the built word they stand for, and `short` 1 where they are a term's short form and 0 otherwise (4.13). |
 | `facts` | The separate facts the writer says the passage states, in English. |
-| `question`, at most two | `statement`, the whole true statement in Mandarin; `gap`, `{ text, occurrence }`, the word or phrase to leave out and its zero-based occurrence among whole-item matches in the statement, counted from the left; `wrong`, three other choices; `rests_on`, the numbers of the sentences it rests on; and `meaning` and `picks`, each as a sentence has it. |
-| `record`, one for each thing done to the text, in the order done | `step`, which is `write`, `rule`, `read`, `compare`, `answer`, `source` or `use`; `by`, the checker and its version for `rule` and `use`, the `by` supplied on the answer for `write`, `read`, `compare` and `source`, or the list of those values in `sheets` order for the runs of an `answer`; `instructions`, for a model; `lexicon`, for a `rule` record, the digest of the lexicon that it was made with (4.13); `at`, the time the record was added, written as file 00 section 11 writes a time; `outcome`, which is `pass` or `refuse`; `findings`; `sheets`, the IDs of the sheets whose answers the record was made from, whoever gave them, a person included, and empty for a `rule` and a `use` record, which answer no sheet; for an `answer`, `question`, the number of the question it is about; and, for a `read`, `says`, what the reviewer wrote that each sentence and statement says, in English, from which the `compare` sheet is made (4.14). A `write` record is added each time a writer's answer is filed. Its `at` is later than that of every `write` record already in `curation/texts/`: where the clock does not give such a time, `texts take` sets it one millisecond after the latest of them. So no two are of one moment, and the order of their times is the order in which they were filed. Its outcome is `pass` where the answer holds a text, and `refuse`, with the writer's reason as its `findings`, where the writer refused the task (3.1). The text's **revision** is the number of its `write` records that are `pass`: the first writing is revision 1, and each rewrite makes the next. What became of a sentence's clips is file 05's to record, and the text's file holds none of it. |
+| `question`, at most two | `statement`, the whole true statement in Mandarin; `gap`, `{ text, occurrence }`, the word or phrase to leave out and its zero-based occurrence among whole-item matches in the statement, counted from the left; `wrong`, three other choices; `rests_on`, the numbers of the sentences it rests on; and `meaning` and `items`, each as a sentence has it. |
+| `record`, one for each thing done to the text, in the order done | `step`, which is `write`, `rule`, `read`, `compare`, `answer`, `source` or `use`; `by`, the checker and its version for `rule` and `use`, the `by` supplied on the answer for `write`, `read`, `compare` and `source`, or the list of those values in `sheets` order for the runs of an `answer`; `instructions`, for a model; `at`, the time the record was added, written as file 00 section 11 writes a time; `outcome`, which is `pass` or `refuse`; `findings`; `sheets`, the IDs of the sheets whose answers the record was made from, whoever gave them, a person included, and empty for a `rule` and a `use` record, which answer no sheet; for an `answer`, `question`, the number of the question it is about; and, for a `read`, `says`, what the reviewer wrote that each sentence and statement says, in English, from which the `compare` sheet is made (4.14). A `write` record is added each time a writer's answer is filed. Its `at` is later than that of every `write` record already in `curation/texts/`: where the clock does not give such a time, `texts take` sets it one millisecond after the latest of them. So no two are of one moment, and the order of their times is the order in which they were filed. Its outcome is `pass` where the answer holds a text, and `refuse`, with the writer's reason as its `findings`, where the writer refused the task (3.1). The text's **revision** is the number of its `write` records that are `pass`: the first writing is revision 1, and each rewrite makes the next. What became of a sentence's clips is file 05's to record, and the text's file holds none of it. |
 
 The English in such a file is for the checks. No build carries it, and no learner sees it.
 
@@ -1166,36 +1166,27 @@ below).
 
 `texts check` runs these on a text, in this order, and records the first that fails with
 what failed. The checker has a version: a whole number kept in the pipeline's code beside
-the checks, and raised with any change to them. A change of either tool that check 2 runs,
-the segmentation tool or the tone-change tool (file 01 section 4.9), is such a change. The
-record carries it, and `link` holds it against the number in the code it runs with (3.1).
-The record carries the lexicon it was made with as well, which the end of this section
-defines.
+the checks, and raised with any change to them. The record carries it, and `link` holds it
+against the number in the code it runs with (3.1).
 
 1. **Form.** Simplified Han characters and Chinese punctuation only: no Latin letter, no
    digit. The count of characters, punctuation left out, and the count of sentences are
    within the brief's limits.
 2. **Split.** Every sentence, and every question's statement, splits into built words by
-   file 01's three conditions for a phrase. Names are in the lexicon for this. So is the
-   short form of every term the brief names, as the lexicon has it and not as the brief
-   gave it, wherever it stands, unless it is a built word of its own, which is that word
-   and no short form (4.4). So 包层 is one item and is never taken as 包 and 层, and check 4
-   says where a short form may stand. Where an item is a written form that two built words
-   share, as 过 is, the two readers of file 01 section 4.9 must point at the same one of
-   them. The check writes that word into the sentence's `picks`, where `link` reads it,
-   and fails where the readers differ or either says nothing.
+   file 01's three conditions for a phrase. The lexicon for this is the build's words,
+   names among them, with the short form of every term the brief names, as `terms.tsv` now
+   gives it and not as the brief did. A short form is taken wherever it stands, unless it
+   is a built word of its own, which is that word and no short form (4.4). So 包层 is one
+   item and is never taken as 包 and 层, and check 4 says where a short form may stand.
+   Where an item is a written form that two built words share, as 过 is, the two readers of
+   file 01 section 4.9 must point at the same one of them, and the check fails where they
+   differ or either says nothing. The words found are written into the sentence's `items`
+   (2.3). A sentence that has its `items` is not split again: the check then tests only
+   that each of them is still in the build (below).
 3. **Allowed.** Every word of the split is in the brief's `allowed`, is a name of the set,
-   or is the brief's `term`. Every word of `carry` occurs. A word that the brief gives, as
-   an entry of `allowed`, as its `term` or as a name of `names`, and that the lexicon no
-   longer has, fails the text where its characters stand in a sentence or a statement and
-   no one item of the split holds them all: the text was written and read with it, and now
-   splits into other words. So does a short form that the brief gives for a term and that
-   the lexicon no longer has for that term. This is a test of characters and is not exact
-   (the README's list): it fails a text whose split is as it was where the characters of
-   the lost word meet across two items, and it passes one where another word written the
-   same way stands in the lost word's place. Every sentence holds a word that is not a
-   name. In a conversation, what stands before the colon of each turn is one name of the
-   set.
+   or is the brief's `term`. Every word of `carry` occurs. Every sentence holds a word
+   that is not a name. In a conversation, what stands before the colon of each turn is one
+   name of the set.
 4. **Terms.** The first mention of any technical term is its full form: a short form, as
    check 2 takes one, fails where no term that has it has stood in full before it. One
    that two terms of the brief share fails as well where both have stood in full before
@@ -1211,10 +1202,9 @@ defines.
    the texts had when the run began, so that the outcome does not turn on the order in
    which a run takes the texts. One bank sentence is one phrase, with one text's code,
    licence, attribution and voice (2.4, 4.16), so no two texts that may reach a build can
-   hold the same one. A pass at this check holds for as long as the revision, the
-   checker's version and the lexicon do: a text filed later that shares a sentence with it
-   comes after it, and fails here itself. A sentence of a text that is `refused` is free
-   again.
+   hold the same one. A pass at this check holds for as long as the revision and the
+   checker's version do: a text filed later that shares a sentence with it comes after it,
+   and fails here itself. A sentence of a text that is `refused` is free again.
 6. **The questions.** A `passage` has two, and a text of another kind has none. For each:
    the statement is not a sentence of the passage, does not contain one, and is not
    contained in one. The statement holds a word that tracks `read`. The gap's `text`
@@ -1229,8 +1219,8 @@ defines.
    text written by people: Tatoeba's sentences and the first `pair_pages` pages of Chinese
    Wikipedia, split by the same lexicon. The pairs found nowhere are listed for the
    reviewer as places to look. The table of pairs is built once from those sources, with
-   the lexicon of that day, and kept under `data/texts/`. It is not made again when the
-   lexicon changes: the check only points.
+   the words the build has that day, and kept under `data/texts/`. It is not made again
+   when they change: the check only points.
 
 **Why the last check only points.** Used as a refusal, with Tatoeba alone, it would refuse
 sound sentences. Measured in December 2026 on Tatoeba's own sentences, each checked
@@ -1244,35 +1234,30 @@ met. A pattern that turns on a word, as a 把 sentence does, is caught by check 
 word is not yet allowed. One that is a matter of word order alone is left to the reviewer
 (4.14).
 
-**The lexicon** is what check 2 splits with, taken over the whole build: every built word,
-names among them, and every term's short form. A change to it can change how an accepted
-sentence splits, or which word stands where two are written alike, so that a build would
-make of a text something no check has read. The owner's decision: a `rule` record carries
-the lexicon it was made with, and a text is checked again when the lexicon changes.
+**The split is kept.** The owner's decision: a text keeps the split it passed with. The
+words that check 2 finds in a sentence or a statement are written into its `items` once,
+and they stay until a rewrite replaces the sentence (3.1). A build makes each phrase of
+the bank from those items and splits none again. So a learner is given a text with the
+words its reviewer read it with, whatever words the build has gained since.
 
-- **What the record carries** is `lexicon`, a digest: the first 12 hex digits, in lower
-  case, of the SHA-256 of these lines in UTF-8, sorted by their bytes and joined by line
-  feeds, with none after the last. There is one line for each built word, which is its ID,
-  and one for each term whose short form is no built word of its own (4.4): the short
-  form, a tab and the term's ID.
-- **Which words.** `texts check` first runs the stage `select`, which can be run alone
-  (file 01 section 4.1), and takes the words that stage gives: those of the curation files
-  as they stand, with the sources as a build last parsed them. The `link` of a build is
-  given its words by the same stage. That is the lexicon in use, for the command as for
-  the stage. So the two work out the same digest whichever is run first after a change to
-  the curation files, and the command does not wait for a build. A change to the sources
-  themselves reaches the command once a build has parsed them, and that build stops at
-  `link` and names the command. Where no build has parsed the sources yet, the command
-  says so and reads no text.
-- **What a change does.** `link` holds the digest in an accepted text's `rule` record
-  against the one it works out, as it holds the checker's version (3.1). A record made
-  with another lexicon is treated, there and in 4.12, as one made under another version of
-  the checker is. The record that counts, for the command as for the stage, is the latest
-  `rule` record of the text's present revision: a lexicon can be changed back, and an
-  earlier record made with it is not the last word on the text.
-- **Why the whole build's words.** The words of a text are what the split gives, and the
-  split is what is in doubt. So any change to the build's words has every text checked
-  again. That asks no reviewer.
+- **A word added changes nothing.** A later tier may add a word written as two words that
+  stand side by side in a sentence of the bank, as 吃饭 is beside 吃 and 饭. The sentence
+  keeps its two items, and a sentence written after that has the one. The two then stand
+  differently in the bank, each as it was read.
+- **A word lost refuses the text.** An item is in the build while its `node` is a built
+  word and, where `short` is 1, while the term's row of `terms.tsv` still gives its `text`
+  as the short form. `link` stops, and names `texts check`, where an item that the file of
+  an accepted text holds is not (3.1). That command reads the text again, check 2 fails on
+  the item, and the text is dealt with as 4.12 deals with any that fails: one that is
+  `accepted` or `withdrawn` becomes `refused`.
+- **Which words a sentence is first split with.** `texts check` first runs the stage
+  `select`, which can be run alone (file 01 section 4.1), and takes the words that stage
+  gives: those of the curation files as they stand, with the sources as a build last
+  parsed them. Where no build has parsed the sources yet, the command says so and reads no
+  text. A sentence split with a word that the next build turns out not to have is caught
+  there, as any lost word is.
+- **A later version of the checker** runs every check on the items a sentence has. It
+  splits only a sentence that has none.
 
 ### 4.14 The reviewer
 
