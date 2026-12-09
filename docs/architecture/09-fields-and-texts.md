@@ -743,7 +743,8 @@ region.
   4.4): the reserve has no words of its own, so the slice is half of what is free. It is
   recorded with no parent. A sub-field added later takes its slice from its parent's free
   arc by the same rule. No span given before is narrowed. What becomes of a field for
-  which the reserve is too narrow is on the README's list for the build.
+  which the reserve is too narrow, or of a sub-field for which its parent's free arc is,
+  is on the README's list for the build.
 - **A region's mark is its field's English name**, in the Latin face, where the meanings
   sheet marks a region with pictures. From nearer in, the sub-fields' names appear inside
   it, as a sub-region's marks do in file 08. In the table `region` such a row has an empty
@@ -2152,13 +2153,15 @@ for connected speech.
    - `domain_term.ord` follows the four rules of 4.7 on a made-up field: levels in order,
      a term after its parts, commoner first, then by ID. A term of level 1 with a part of
      level 2 stands after that part, among the words of level 2. So does a term of level 1
-     whose part of level 1 has itself a part of level 2. A word that a field lists at
-     level 2 and its sub-field at level 1 has each level in that field's own row. A word
-     that two fields list has one `confirmed`, `rude`, `context` and `short` in both its
-     rows, also where only one of the two fields has a conversion group that bears its
-     English out. 可控核聚变 and 受控核聚变, accepted with one English, have one `english_key`, and
-     `term` returns each in the other's `same_english`. A term whose English is "The
-     laser" has the key of one whose English is "laser".
+     whose part of level 1 has itself a part of level 2. Where a part is rarer than an
+     unrelated word of its level and the term commoner than both, the unrelated word comes
+     first, then the part, then the term. A word that a field lists at level 2 and its
+     sub-field at level 1 has each level in that field's own row. A word that two fields
+     list has one `confirmed`, `rude`, `context` and `short` in both its rows, also where
+     only one of the two fields has a conversion group that bears its English out. 可控核聚变
+     and 受控核聚变, accepted with one English, have one `english_key`, and `term` returns each
+     in the other's `same_english`. A term whose English is "The laser" has the key of one
+     whose English is "laser".
    - A term's first meaning has `in_domain` to its field and to each field above it, and a
      term made of terms has `made_of` edges in order. `prerequisites` of 聚变反应堆 holds 聚变
      and 反应堆.
@@ -2359,26 +2362,27 @@ for connected speech.
      answer to one sheet. A text whose first revision passed `read` and was then written
      again is not accepted until the new revision has passed every review, and a question
      that passed under the same number is not built until it passes again.
-   - A passage with two sentences marked in use is `withdrawn`, and one `read` sheet names
-     both. `texts take` refuses that sheet's answer from the reviewer whose `read`
-     accepted the passage, and from a later version of that model with a proof of its own,
-     and takes the answer of a proved reviewer that is another model. With `read` and
-     `compare` passed after the `use` record it is `accepted` again and both lines of
-     `flags.tsv` are `resolved`. With either refused it is `refused`, and the lines are
-     `resolved` all the same. A marked passage that introduces a term needs a `source`
-     record that is `pass` after the `use` record as well. A second run of `texts check`
-     before the review adds no `use` record. Where a statement was marked, the passage
-     stays `withdrawn` until its question's new `answer` record is filed. Where that
-     record is `refuse` and the other question was refused before it, the passage is
-     `refused`. Where the other is not yet judged, the passage stays `withdrawn` until it
-     is. File some runs of that other question before the withdrawal and the rest during
-     it. Their sheet IDs stay the same and together they give one verdict. If a later
-     mark names that question's own statement, all its runs get new IDs and a late
-     answer to its old round is refused. A mark on a passage that is `refused` already
-     is `resolved` and changes nothing
-     else. A third mark that arrives before the review's answers are filed adds no record,
-     is still open when the passage is put back, and withdraws it again at the next `texts
-     check`. A build run before that command stops at `link` and names it.
+   - With two sentences of an accepted passage marked, and the marks read in by `flags`, a
+     build stops at `link` and names `texts check`. After that command the passage is
+     `withdrawn`, and one `read` sheet names both sentences. `texts take` refuses that
+     sheet's answer from the reviewer whose `read` accepted the passage, and from a later
+     version of that model with a proof of its own, and takes the answer of a proved
+     reviewer that is another model. With `read` and `compare` passed after the `use`
+     record it is `accepted` again and both lines of `flags.tsv` are `resolved`. With
+     either refused it is `refused`, and the lines are `resolved` all the same. A marked
+     passage that introduces a term needs a `source` record that is `pass` after the `use`
+     record as well. A second run of `texts check` before the review adds no `use` record.
+     Where a statement was marked, the passage stays `withdrawn` until its question's new
+     `answer` record is filed. Where that record is `refuse` and the other question was
+     refused before it, the passage is `refused`. Where the other is not yet judged, the
+     passage stays `withdrawn` until it is. File some runs of that other question before
+     the withdrawal and the rest during it. Their sheet IDs stay the same and together
+     they give one verdict. If a later mark names that question's own statement, all its
+     runs get new IDs and a late answer to its old round is refused. A mark on a passage
+     that is `refused` already is `resolved` and changes nothing else. A third mark that
+     arrives before the review's answers are filed adds no record, is still open when the
+     passage is put back, and withdraws it again at the next `texts check`. A build run
+     before that command stops at `link` and names it.
    - Change the English of a technical term that an accepted passage uses and that an
      accepted `describe` text is about, keeping the word and its concept. A build stops at
      `link` and names `texts check`. That command sets both texts to `withdrawn`, each
