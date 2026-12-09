@@ -922,12 +922,12 @@ accepted passages by the rules of 4.17.
    time. That holds for the passages a step has and for the passages a word stands in
    (4.11). A passage that has its row in the build's `passage` table (2.4), ready or not,
    counts for the words of its sentences there. A text with no such row yet, or no longer,
-   counts for the words its brief gave it to carry, which check 3 of 4.13 holds it to.
-   Each plan works its briefs out afresh, because every text filed changes what is still
-   lacking, and it replaces the briefs of the last plan that are still open. The answers
-   already written to the last plan's sheets are therefore filed before a new plan is
-   made: one that arrives after it is turned away, unless the new plan holds the same
-   brief under the same ID (3.1).
+   counts for the words its brief gave it to carry, which check 3 of 4.13 holds it to, and
+   for none where its brief names none. Each plan works its briefs out afresh, because
+   every text filed changes what is still lacking, and it replaces the briefs of the last
+   plan that are still open. The answers already written to the last plan's sheets are
+   therefore filed before a new plan is made: one that arrives after it is turned away,
+   unless the new plan holds the same brief under the same ID (3.1).
 2. **Write.** A person's text is taken where one fits the brief (below). Otherwise the
    writer, a model following `writer.md`, answers the brief. It states in English what
    each sentence means. That English is used in review and nowhere else. A writer that
