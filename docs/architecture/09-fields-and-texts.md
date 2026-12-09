@@ -42,7 +42,7 @@ Decisions taken for this module:
 | What a reading shows of its results | No score, no colour squares and no closing screen. After a sentence is read aloud its pitch curve is drawn, whatever the result. |
 | Cards | A technical term in a passage can always be touched for its card. An everyday word can be until the program holds it as firm, and after that it has no card. A card that is opened is recorded, and brings the word back sooner in review. A card opens at any step of a reading except while a sentence waits to be read aloud. |
 | The offer | Reading is an offer of its own on the opening screen, drawn in blue when it would introduce a term. It is never the suggested activity. A missed passage question counts toward suggesting review. |
-| Names | A small fixed set of personal names. A name is not a word to learn: it has no picture, no card and earns nothing. It carries the underline Chinese print gives a proper name, and is touched to be heard. A sentence with a name outside the set is left out. |
+| Names | A small fixed set of personal names. A name is not a word to learn: it has no picture, no card and earns nothing. It carries the underline Chinese print gives a proper name, and is touched to be heard. A text with a name outside the set is refused (4.23). |
 | Who writes the passages | A text written by a person is used where one fits. The rest are written by a model and kept in this repository with their origin marked. Models write and review outside the program, before a build. The program chooses among accepted passages by checking which ones the learner can read (4.17). |
 | How a text is checked | Four rules. Nobody checks their own work: writer and reviewer are different models, and the reviewer who reads a text sees only its Chinese. What can be checked exactly is checked by the pipeline and not by a model. A checker counts only once it has been proved on known answers. Each text keeps its record. Nothing waits on a Mandarin speaker. |
 | The voice | A generated voice speaks every sentence of a passage. The clips are made beforehand, with the engine file 05 already chooses, and pass its automatic checks. The learner does not listen through them first, as they do for the clips of lessons. A sentence plays at the careful pace or the natural one, as file 05 chooses for any phrase, and the learner can make it slower or faster still: the clip is then stretched in time with its pitch kept. |
@@ -252,13 +252,14 @@ in `fields.tsv`.
 
 ### 2.6 In the learner's profile
 
-This module adds no table. File 02 keeps what a reading leaves behind: its attempts, which
-name the passage in their `prompt`; a `consulted` event for a card opened in a reading
-(4.21); an `introduced` event for a term met in a passage (4.22); and a `flagged` event
-for a text marked as seeming wrong (4.12). Which passages have been shown, and how long
-ago, is read from the attempts (4.17). One preference is kept through file 02's preference
-commands: `reading.speed`, whose values are the steps of `reading_speeds` written as text,
-and whose default is `1` (4.16).
+This module adds no table. File 02 keeps what a reading leaves behind: its attempts, of
+which a question's names the passage in its `prompt` and a sentence read aloud names its
+sentence as the `phrase` (file 07 section 2.1); a `consulted` event for a card opened in a
+reading (4.21); an `introduced` event for a term met in a passage (4.22); and a `flagged`
+event for a text marked as seeming wrong (4.12). Which passages have been shown, and how
+long ago, is read from the attempts (4.17). One preference is kept through file 02's
+preference commands: `reading.speed`, whose values are the steps of `reading_speeds`
+written as text, and whose default is `1` (4.16).
 
 ### 2.7 Settings
 
@@ -1852,9 +1853,9 @@ exercise the one case.
   that word in full. File 02 takes it as a direct first try for the word, as it takes a
   character handwritten inside a word. A word that file 06's rule cannot tell gives no
   part, and none for its syllables.
-- **The syllables' own parts** follow as file 06 lists them, for the sounds of the words
-  that came out `right` or `wrong`. The order is fixed: those syllables in order, then the
-  words in the order of their items.
+- **The syllables' own parts** are as file 06 lists them, for the sounds of the words that
+  came out `right` or `wrong`. They stand first, in the order said, and the words' parts
+  after them, in the order of their items (file 06 section 2.3).
 - **The guess chance of each word** is worked out by file 07's rule for a spoken answer,
   from that word's judged syllables. The attempt's own `guess_chance` is the first word's.
   The prompt records every asked word in a field `said`, as `{ word, ord, guess_chance }`,
