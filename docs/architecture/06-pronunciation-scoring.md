@@ -380,6 +380,9 @@ span, candidates, tool)`. None reads a clock or a setting other than what is pas
 `place` has two values, which choose the row of the bands for a third or a fourth tone:
 `final`, for a syllable said alone, the last of an answer, or followed by a quiet stretch
 of `quiet_ms` or more; and `before`, where another syllable follows with no such stretch.
+A third tone that is `final` only for the quiet after it, with more of the answer still to
+come, may also pass by the `before` row, as file 05's table allows before a pause inside a
+careful phrase (its section 4.5).
 Rescoring an old attempt is a call with newer parameters.
 
 `speech install` publishes the checked model directory and its optional matching proof
