@@ -1152,13 +1152,13 @@ against the number in the code it runs with (3.1).
    and sets the status. A newly conflicting proposal gets a refusal at this check.
 6. **The questions.** A `passage` has two, and a text of another kind has none. For each:
    the statement is not a sentence of the passage, does not contain one, and is not
-   contained in one. The statement holds a word that tracks `read`. The gap selects a whole-item
-   match in the statement. For an older text with a string `gap`, a single match identifies it.
-   If several match, recover the occurrence from the reviewed sheet or have the author
-   mark it before review. The right choice and the three wrong ones are different texts,
-   and each stands in the passage as whole items. The right choice stands in a sentence
-   the question rests on. It rests on at least two sentences. Neither the statement nor
-   any choice holds a rude expression (4.8). The right choices of the two differ.
+   contained in one. The statement holds a word that tracks `read`. The gap's `text`
+   stands in the statement as whole items, and its `occurrence` names one of the places
+   where it does, counted from 0: a number with no such place fails. The right choice and
+   the three wrong ones are different texts, and each stands in the passage as whole
+   items. The right choice stands in a sentence the question rests on. It rests on at
+   least two sentences. Neither the statement nor any choice holds a rude expression
+   (4.8). The right choices of the two differ.
 7. **Pairs to look at.** This one refuses nothing. For each two words that stand side by
    side in a sentence or a statement, the checker looks for the same two side by side in
    text written by people: Tatoeba's sentences and the first `pair_pages` pages of Chinese
@@ -1322,7 +1322,7 @@ settings and checks of 4.16.
 **`writer.md`**
 
 ```
-version: 5
+version: 6
 
 You are writing a short text in Mandarin for a learner who can read only the words listed
 in your brief. Nobody who speaks Mandarin will correct your text before a learner reads
@@ -1369,7 +1369,8 @@ For a `passage`:
 4. Then write two questions. Each is a true statement about the passage, in Mandarin, made
    of `allowed` words. It must not be a sentence of the passage, hold one whole, or be a
    part of one. It must be true only because of what two or more sentences say together.
-   Mark one word or phrase of it as the gap.
+   Mark one word or phrase of it as the gap. Where it stands in the statement more than
+   once, say which of them is the gap.
 5. For each question give three wrong choices. The right choice and the wrong ones must
    all be words or phrases that stand in the passage, and of one kind: four people, four
    places, four times, four things. Each wrong choice must make the statement false.
