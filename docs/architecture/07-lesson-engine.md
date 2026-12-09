@@ -45,8 +45,9 @@ Settled from the research without a question, and listed so that nothing is sile
 
 Three words are used in one sense throughout this file:
 
-- **A run** is what the learner starts from the opening screen: a loop, a review, the
-  opening checks, a spelling lesson, or one node they opened themselves.
+- **A run** is what the learner starts: from the opening screen a loop, a review, the
+  opening checks, a spelling lesson or a reading (file 09), and from the map one node they
+  opened themselves.
 - **A step** is one thing put on the stage (3.2).
 - **A turn** is the unit a loop is counted in: one item's whole introduction, or one
   question with its tries and its follow-up (4.9).
@@ -1304,8 +1305,7 @@ has nothing left to teach (file 02 section 4.10), and the loop leaves it alone.
   always so by the time it is asked. A cold check is the one exception.
 - **Before a first question the loop checks that review has not asked it meanwhile.**
   Where `learner_loop` lists that node and skill in `answered_elsewhere`, the question is
-  skipped. A check of this loop that failed is not such a try: its side is then taught and
-  asked like any other.
+  skipped.
 - **A recognition skill's own questions are at most five in one loop**: `pick_passes` and
   `reask_max` together, however often it is missed. Three things are not counted in the
   five: the one check of a side marked `check`; the closing question; and questions asked
