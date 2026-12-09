@@ -582,10 +582,9 @@ show the picture of the word's meaning, it shows the term's English.
   English wrongly chosen is handed back to its own term, written and spoken.
 - **A term that needs its context has no guess and no `meet` step.** It is introduced in a
   passage (4.22).
-- **What an attempt records.** A picture entry of the prompt, `{ concept, asset, target
-  }`, has a null `asset` for a term, and so does a place of a field. The concept says
-  which English stood there. File 02 reads a concept as met through its English as it does
-  through a picture.
+- **What an attempt records.** File 07 section 2.1 stores the shown English in each
+  prompt entry that displayed a term. Its concept identifies the meaning for file 02,
+  even when a later build gives that concept a different English label.
 
 ### 4.7 When a term is offered
 
