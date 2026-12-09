@@ -749,7 +749,7 @@ acceptable read. It is the attempt's `score`.
 |---|---|---|
 | Stroke shapes | 0.5 | The average `shape` score over the reference strokes, counted as step 10 counts a part's: a stroke that is missing, or was refused for its length, is 0, and an extra stroke counts for nothing. |
 | Placement and proportion | 0.3 | How far strokes sit from their places, and how each part's size and position compare with the reference. |
-| Distinctness | 0.2 | How clearly the target fits better than its nearest lookalike. |
+| Distinctness | 0.2 | How clearly the target fits better than its nearest lookalike. Full marks for a character that file 01 gives no lookalike. |
 
 Each of the three runs from 0 to 1.
 
@@ -803,8 +803,8 @@ An extra stroke belongs to no part and lowers none.
   wrong order is another matter: its score is capped whatever the rest of 好 was like.
 - **A part's `correct`** is 1 when none of its strokes is missing, joined, broken,
   refused, reversed or out of order among themselves, and 0 otherwise. A part is not an
-  answer of its own and has no pass mark. File 02 moves its credit by the score and does
-  not read this.
+  answer of its own and has no pass mark. File 02 moves its credit by the score, and reads
+  this only to find the one weak part of an answer (its section 4.13).
 
 These become the attempt parts that move each part's credit in the learner model, in the
 order of 2.2.

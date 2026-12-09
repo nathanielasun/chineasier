@@ -1654,7 +1654,7 @@ the cause. At most one per failure, so it reads as a natural next question.
 
 A follow-up is `{ kind, node, host, phrase, for, against }`, with null in the fields its
 kind does not use. A character, part or syllable is the weak one when it alone, among the
-parts of the answer, did not pass.
+parts of the answer, has `correct` 0.
 
 A specific wrong answer at a first try also adds to the `mixup` table, with two
 exceptions. A wrong choice at a second or third try adds nothing. In a choice, the right
