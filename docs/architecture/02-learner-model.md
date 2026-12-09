@@ -2278,7 +2278,8 @@ Exact function names in these crates are confirmed when the project is scaffolde
       `write` of a word whose character has no stroke order on record is not returned: the
       word is a candidate for a loop instead. Neither is the `listen`, the `speak` or the
       `read_aloud` of a term taught in a reading while a sound it needs is unmet, nor its
-      `read` or its `read_aloud` while a character it needs is.
+      `read` or its `read_aloud` while a character it needs is, under any purpose: not as
+      owed after its card was opened in a later reading either.
     - Every item `learner_review_next` returns names one of the nine purposes. A mix-up
       comes with its partner.
     - A skill answered right once at one chance in four is returned as `unproved` once

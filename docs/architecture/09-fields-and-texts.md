@@ -1914,7 +1914,8 @@ teaches (4.22).
 - **Nothing in memory changes.** A card opened is not an answer.
 - **The word is owed.** Its `read` and its `read_aloud`, where it tracks them, are owed in
   review, with the purpose `consulted`, until each has its next first try. Where they
-  stand in the stream is file 02's to say (its section 4.12).
+  stand in the stream, and when one of them has to wait, is file 02's to say (its section
+  4.12).
 - **The word is not asked in this passage.** It earns nothing from the passage's question,
   and its syllables are not asked for when its sentence is read aloud, in this reading or
   in a later one of the same passage. An answer given just after the picture was seen and
