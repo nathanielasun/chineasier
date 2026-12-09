@@ -145,7 +145,7 @@ a round trip through the interface.
 |---|---|
 | `pad_begin(attempt_id, mode, characters)` | Opens an empty trace for an attempt and says which characters it will hold. A touch that began before the call is not a stroke of it. Where there is a force reader, this starts it (4.1). |
 | `pad_stream(channel)` | Opens the channel on which live events arrive (below). |
-| `pad_enter(rect)` | Starts write mode over the given rectangle of the window. Returns the kind and size of the device last used. The device itself is settled by the first touch that follows (4.2). While the pad is held it parks the cursor again whenever the window moves or changes size (4.1), so no second call is needed for that. |
+| `pad_enter(rect, gestures)` | Starts write mode over the given rectangle of the window. `gestures` says whether two-finger sliding and pinching are passed on (4.1): a lesson does not ask for them, and file 08's map does. Returns the kind and size of the device the pad expects: `mouse` where no trackpad can be read (4.2), and otherwise the trackpad last used. The trackpad itself is settled by the first touch that follows (4.2). While the pad is held it parks the cursor again whenever the window moves or changes size (4.1), so no second call is needed for that. |
 | `pad_leave()` | Ends write mode. |
 | `pad_undo()` / `pad_clear()` | Marks the last stroke, or every stroke of the current character, as removed. Returns how many strokes that was. |
 | `pad_next()` | Marks the current character done and starts the next. Refused on the last character, which `pad_finish` ends. |
@@ -162,8 +162,8 @@ a round trip through the interface.
   they are asked for. The pad counts on them, and in `guided` and `trace` modes it checks
   each stroke against them.
 - `rect` is `{ x, y, w, h }`, the stage's place in the window: in the window's own points,
-  from the top left of its content. `pad_enter` returns `{ kind, width_mm, height_mm }`,
-  as the trace's `device` has them.
+  from the top left of its content. `gestures` is true or false. `pad_enter` returns `{
+  kind, width_mm, height_mm }`, as the trace's `device` has them.
 - `prompt` is `{ shown_at, prompt_ms }`. `shown_at` is a time on the core's clock, in
   milliseconds. `prompt_ms` is the figure the holder will write in the attempt.
 - `pad_finish` and `pad_give_up` return `{ path, signals }`. `path` is the trace's, as
@@ -181,6 +181,8 @@ a round trip through the interface.
 |---|---|---|
 | `down`, `move`, `up` | `x`, `y` and `force` as a point of the trace has them, and `at`, the time on the core's clock in milliseconds. The trace's `t` is the same time, counted from the answer's first contact. | The pen touches, moves and lifts. |
 | `cancel` | The same | A touch ends without a lift (below). |
+| `scroll` | `dx` and `dy`, how far the system says the content moves, in points, and `at` | Two fingers slide, where `pad_enter` asked for gestures (4.1). |
+| `magnify` | `by`, the system's change of size since the last such event, so that the new size is the old one times 1 + `by`. `x` and `y`, the point midway between the two touches, as a point of the trace has them. `at`. | Two fingers pinch, where `pad_enter` asked for gestures. |
 | `stroke_checked` | `char`, the character's place in `characters`. `expected`, the number of the reference stroke that was due. `accepted`, true or false. `why`: null, or `direction`, `shape`, `length`, `place` or `order` for a stroke refused (4.7). `misses`, how often this stroke has now been refused. | A stroke ends in `guided` or `trace` mode. |
 | `released` | `reason`: `focus`, `sleep`, `leave` or `error` | Write mode ends. `leave` means that whoever held the pad gave it back with `pad_leave`. On any other reason file 07 pauses the lesson. |
 
@@ -289,14 +291,28 @@ lie outside the layer, and touches would go to whatever view was under it.
   trackpad, not from any rectangle on the screen.
 
 **Clicks.** A physical click or tap-to-click still lands where the cursor is parked. The
-capture layer takes every mouse, scroll and gesture event and does nothing with it, so no
-button in the interface can be pressed by accident while writing. The layer also sets a
-plain pressure behaviour, which stops a hard press from opening Look Up.
+capture layer takes every mouse, scroll and gesture event, so no button in the interface
+can be pressed by accident while writing. It does nothing with them, except with the two
+that the map asks for (below). The layer also sets a plain pressure behaviour, which stops
+a hard press from opening Look Up.
 
 **Which touch is the pen.** The first touch that begins while no pen is down, and is not
 resting, is the pen. It stays the pen until it lifts or is cancelled. Any other touch
 during that time is ignored and noted as a `stray_touch`. A resting palm is therefore
 harmless, and two fingers can never both draw.
+
+**Two fingers, for the map.** File 08's map is held as a lesson holds the pad, and also
+needs the sheet slid and pinched. Where `pad_enter` was called with `gestures` true:
+
+- The layer passes on the system's scroll and magnify events as `scroll` and `magnify`
+  on the channel (3.1). They carry the system's own speed and the learner's own
+  scrolling direction, and the coasting after the fingers lift arrives as further
+  `scroll` events.
+- A second touch that is not resting, begun while the pen is down, ends the pen's touch
+  with `cancel`. It is not a stray touch. No touch is the pen again until every finger
+  has lifted, so a slide or a pinch never chooses anything.
+
+With `gestures` false, as in every lesson, nothing here applies.
 
 **Coordinates and time.** AppKit's position has its origin at the lower left; the pad flips
 `y` to match file 00. The device size arrives in points and is converted to millimetres.
@@ -961,7 +977,7 @@ been tested on real traces.
 | The app loses focus, or a system gesture fires, while writing | Write mode ends, the cursor returns, strokes are kept, and the answer is marked interrupted. |
 | The window is moved or resized while the pad is held | The cursor is parked again at the centre of the capture layer, still detached and hidden. Touches keep arriving (4.1). |
 | The app crashes or is killed with the cursor hidden and detached | The guard restores it where it runs. Killed outright, the system is expected to show the cursor and attach it again, since both belong to the process (4.1). Untested. The app also attaches the cursor each time it starts. |
-| A second finger or a palm touches the pad | Ignored and noted. |
+| A second finger or a palm touches the pad | Ignored and noted. On the map, which asks for gestures, a second finger ends the pen's touch instead (4.1). |
 | The force reader cannot start, or its first scans make no sense | It switches itself off for the session. Force is null and the ink follows speed. Nothing else changes, and the log says why. |
 | The force reader's scan is stale, or no contact lies near the pen | That point's force is null, and the ink carries on from the stroke's last force. |
 | A system update changes the private framework | The same as the reader failing to start. Capture and scoring do not depend on it. |
@@ -987,6 +1003,7 @@ been tested on real traces.
 | Reading the private framework while a character is being written does not disturb system gestures or other apps | Use over a week | Leave the reader out |
 | The cursor comes back after the app is killed: visible, and moving with the trackpad. Hiding and detaching are both expected to end with the process (4.1). | Hands-on test 1: kill the app outright in write mode, once in a step that chooses and once in the middle of a character | A small watchdog process, which shows the cursor and attaches it when the app's process ends |
 | Parking the cursor again when the window moves keeps touches arriving, with no flash of the cursor | The same test: move and resize the window from the keyboard, and go to and from full screen, with the pad held | Give the pad back when the window moves, and take it again at the next touch on the stage |
+| Where gestures are asked for, the system's scroll and magnify events still reach the layer while the cursor is parked, frozen and hidden | Hands-on test 1 | The layer works both out from the two touches it sees, and sends the same `scroll` and `magnify` events |
 | One-finger writing rarely triggers a system gesture | Count interruptions over a week of use | Suggest turning the gestures off in System Settings |
 | Ink through a channel to a canvas keeps up with the finger | Measure in the same test | Live ink in the native layer |
 | A tap of Shift is reported cleanly to the web view | Same test | Detect keys in the native layer |
@@ -1020,9 +1037,12 @@ module, because file 07 chooses by touch from its first lesson. The rest follow 
    again.
 2. **Pen and strays.** With a palm resting on the pad, one finger still draws one stroke
    per contact, and the palm appears only as stray touches. A touch the system cancels
-   arrives as `cancel` and never as `up`, on the channel and inside the core, and a
-   stroke it ends is marked `cut`. So does a touch that never ends: with no update for
-   `stale_touch_ms`, it is ended as `cancel` when the next contact begins.
+   arrives as `cancel` and never as `up`, on the channel and inside the core, and a stroke
+   it ends is marked `cut`. So does a touch that never ends: with no update for
+   `stale_touch_ms`, it is ended as `cancel` when the next contact begins. With `gestures`
+   true, a second finger put down beside the pen sends `cancel` and no `stray_touch`, two
+   fingers sliding send `scroll` events and no `down`, and a pinch sends `magnify` events.
+   With `gestures` false none of the three is sent.
 3. **Trace buffer and file.** A removed stroke stays in the file with `removed_at` set.
    The file exists before `pad_finish` returns. Reading a file back gives the same points.
    The axes are correct for a pad that is not square: a circle drawn on the trackpad is a

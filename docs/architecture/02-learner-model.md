@@ -81,11 +81,12 @@ table takes the next number from one counter, `seq`, so the whole record has a s
 - **A new session starts** with a profile's first row; with the first learner row written
   more than `session_gap` after the last one; and with the first row written after the
   content version or the app's version has changed.
-- **A learner row** is an attempt, an event of the learner's own choosing, or a teaching
-  act they went through: `introduced`, `recap`, `recap_ended` and `spelled`. Rows the
-  program writes by itself, a `loop_ended`, a rescore, a parameter set adopted or a
-  calibration carried forward, neither start a session nor keep one going: a rescore
-  written in the middle of a long break must not join the two sides of it.
+- **A learner row** is an attempt, an event of the learner's own choosing, a look on the
+  map among them (`looked`), or a teaching act they went through: `introduced`, `recap`,
+  `recap_ended` and `spelled`. Rows the program writes by itself, a `loop_ended`, a
+  rescore, a parameter set adopted or a calibration carried forward, neither start a
+  session nor keep one going: a rescore written in the middle of a long break must not
+  join the two sides of it.
 - **The gap is wall time**, which runs while the machine sleeps. Closing the program and
   opening it again inside that time continues the session.
 - **A loop stays in one session.** While a loop is open its rows go to its session,
@@ -115,6 +116,7 @@ Event kinds:
 | `preference_changed` | A setting changed. |
 | `flagged` | The learner marked a picture, a clip, an earlier form or a character's strokes as seeming wrong (section 4.13). `data` says what was marked, fully enough to find it again after the content has been rebuilt: the asset's ID, or none for strokes; its role (`picture`, `clip`, `origin_form`, or `strokes`); the `source` and `source_ref` of the asset's row as they then stood; and the content version. |
 | `spelled` | A word's pinyin spelling was shown for the first time (file 04). |
+| `looked` | The learner looked at an unmet node on the map: its picture or its English was shown, its sound was played, or its detail view was opened (file 08 section 4.9). `data` names the node. |
 
 ### 2.2 Derived state
 
@@ -122,7 +124,7 @@ Rebuilt from the lasting record by replay (section 4.15). Safe to delete.
 
 | Table | Key | Holds |
 |---|---|---|
-| `exposure` | `node_id` | Whether the node is met, and whether by being taught or by being shown, with the skill it was shown through. For a character or part, whether its stroke order has been introduced (4.5). For a word, whether its spelling has been shown (a `spelled` event). |
+| `exposure` | `node_id` | Whether the node is met, and whether by being taught or by being shown, with the skill it was shown through. For a character or part, whether its stroke order has been introduced (4.5). For a word, whether its spelling has been shown (a `spelled` event). Whether the learner has looked at it on the map (a `looked` event, 4.11). |
 | `state` | `node_id`, `skill` | `status`, the memory engine's three state values, `last_direct_at`, `guess_left`, the sessions the current run of correct answers spans, the phrase IDs in that run for a pattern skill, `params_id`. |
 | `fluency` | `node_id`, `skill` | The skill's pace record, kept as a time, and the kind of device it was made with (4.6); `last_at`; count of observations; count of fluent ones. |
 | `indirect` | `node_id`, `skill` | Accumulated indirect credit from −1 to 1, `updated_at`. |
@@ -170,12 +172,14 @@ The shape of what each takes and returns is in 3.5.
 | `learner_restart(nodes, skills)` / `learner_cancel_restart(event)` | Starts over on part of the graph; takes a restart back. |
 | `learner_flag(node, asset)` | Records that a picture, a clip or an earlier form seemed wrong, or, with no asset, a character's strokes. It reads the asset's role, source and source reference from the content, through file 01's `asset`, and keeps them in the event (2.1). Changes nothing else. |
 | `learner_mark_spelled(words)` | Appends a `spelled` event for each previously unseen word after file 07 acknowledges its display. Repeating the acknowledgement leaves one event per word. |
+| `learner_spelled()` | The words whose spelling has been shown, for file 08's sounds sheet. |
+| `learner_mark_looked(nodes)` | Appends a `looked` event for each of these nodes that is unmet and has none, when file 08's map reports a look. A node that is met, or was looked at before, gets no event. What a look changes is in 4.11. |
 | `learner_calibration(id?)` / `learner_record_calibration(row)` | With no ID, the voice calibration in force, or, while none is, the newest provisional row. With an ID, that row, so that an old attempt can be scored on the scale it was made under. The second appends one. Rows are never changed (file 06). |
 | `learner_attempt(attempt_id)` | One attempt as stored: its record, its parts, and its newest rescore where it has one. |
 | `learner_unscored(capture_kind)` | Attempts of that capture kind with no scorer on the attempt or any rescore, oldest first. Excludes practice and "don't know". File 06 filters the returned speech rows by current proof coverage before backfill. A take marked `speech.gate` has already been settled. |
-| `learner_confidence(node)` | How the node stands: whether and how it is met, whether its stroke order has been introduced and its spelling shown, and how each of its skills stands. A value that rests on inference alone carries a mark (4.8). |
+| `learner_confidence(node)` | How the node stands: whether and how it is met, whether its stroke order has been introduced and its spelling shown, how each of its skills stands, and which restarts of it the map may still take back (4.16). A value that rests on inference alone carries a mark (4.8). |
 | `learner_confidence_map(view, nodes)` | One value per node for a view: `reading`, `writing`, `oral` or `combined`, with the same mark on a node whose value rests on inference alone. |
-| `learner_rollup(target)` | The share met and the average confidence of what is met, for one target (4.8). Where there is nothing to average it returns no average, and says so. |
+| `learner_rollup(target, view)` | The share met and the average confidence of what is met, for one target in one view (4.8). Where there is nothing to average it returns no average, and says so. |
 | `learner_frontier(max_cost)` | The frontier of 4.10, for the map. |
 | `learner_unsettled()` | The unsettled nodes, least confident first, for the program to show when pressure is high (4.9). |
 | `learner_preference_get(key)` / `learner_preference_set(key, value)` | Reads a setting; changes one, recording the change as an event. This is how any module asks whether the pinyin tool is on. |
@@ -315,6 +319,7 @@ while nothing ready that contains it, or is said with it, can carry the question
 | `learner_mark_recap(loop, items)` | `items`: a list of item IDs | Returns `recap`, the ID of the `recap` event. File 07 calls it the recap's mark. |
 | `learner_finish_recap(loop, recap, skipped, allow_new)` | `skipped`: a list of item IDs. `allow_new`: boolean, worked out by file 07 (its section 4.11) | Returns `{ skipped, allow_new }` as first recorded for that `recap`, whatever a later call passes. |
 | `learner_mark_spelled(words)` | a list of word IDs | |
+| `learner_mark_looked(nodes)` | a list of node IDs | |
 | `learner_set_askable(skills)` | a list of skills | |
 | `learner_set_destination(node)`, `learner_route(node)` | a node ID | Each returns `{ route, cost }`: the unmet nodes in order and their cost, with `route` null where no ready word needs the node (4.14). |
 | `learner_restart(nodes, skills)` | two lists | Returns the ID of its `restart` event, which `learner_cancel_restart` takes. |
@@ -328,14 +333,15 @@ while nothing ready that contains it, or is said with it, can carry the question
 | Command | Returns |
 |---|---|
 | `learner_loop(loop)` | `{ loop, session_id, started_at, content_version, app_version, events, attempts, ended, answered_elsewhere }`. The versions are those of the loop's session. `events` are the loop's `introduced`, `recap`, `recap_ended` and `loop_ended` events in order. `attempts` are its attempts as first stored, in order. With `loop` null it is the newest loop that has not ended, or null. |
-| `learner_confidence(node)` | `{ met, through, stroke_order, spelled, skills }`. `met` is `taught`, `shown` or null, and `through` is the skill a node met by being shown was shown through. `stroke_order` and `spelled` are true or false where they apply. `skills` has one entry for each skill the node tracks: `{ skill, status, memory, fluency, confidence, proved, firm, step, inferred }`, where `memory` is as adjusted (4.7) and `inferred` is true for a value that rests on inference alone. |
+| `learner_confidence(node)` | `{ met, through, stroke_order, spelled, skills, restarts }`. `met` is `taught`, `shown` or null, and `through` is the skill a node met by being shown was shown through. `stroke_order` and `spelled` are true or false where they apply. `skills` has one entry for each skill the node tracks: `{ skill, status, memory, fluency, confidence, proved, firm, step, inferred }`, where `memory` is as adjusted (4.7) and `inferred` is true for a value that rests on inference alone. `restarts` is a list of `{ event, skills }`, newest first: the restarts of the node that the map may still take back (4.16). |
 | `learner_confidence_map(view, nodes)` | A list of `{ node, met, value, inferred }`. `met` is as `learner_confidence` gives it. `value` is null for an unmet node, and for a family that does not apply to the node (4.8). |
-| `learner_rollup(target)` | `{ share_met, average }`, with `average` null where there is nothing to average, and both null for a target with no members. `target` is `{ kind, value }`: `kind` is `concept`, `domain`, `category`, `tier`, `tone`, `initial` or `final`, the targets of 4.8, the last three under the names of file 01's `sound` columns. `value` is the node's ID, the category's name, the tier's number, or that column's value. |
+| `learner_rollup(target, view)` | `{ share_met, average }`, with `average` null where there is nothing to average, and both null for a target with no members. `view` is as `learner_confidence_map` takes it. `target` is `{ kind, value }`: `kind` is `concept`, `domain`, `category`, `tier`, `tone`, `initial` or `final`, the targets of 4.8, the last three under the names of file 01's `sound` columns. `value` is the node's ID, the category's name, the tier's number, or that column's value. |
 | `learner_confusables(node, skill, n)` | At most `n` of `{ node, why }`, where `why` is `mixed_up`, `lookalike`, `close_sound` or `not_firm`, in that order. |
 | `learner_unsettled()` | A list of `{ node, skills }`. |
 | `learner_frontier(max_cost)` | A list of `{ item, cost }`. |
 | `learner_exercises_seen()` | A list of exercise type names. |
 | `learner_destinations()` | A list of node IDs. |
+| `learner_spelled()` | A list of word IDs: every word with a `spelled` event. |
 | `learner_attempt(attempt_id)` | `{ attempt, parts, rescore }`: the rows as stored, with `rescore` null where there is none. |
 | `learner_unscored(capture_kind)` | A list of attempts as stored. `capture_kind` is `strokes` or `audio`. |
 | `learner_calibration(id)` | A row of file 06 section 2.2, or null. `id` may be null (3.2). |
@@ -867,8 +873,9 @@ characters that contain it, as indirect credit for `write`.
   it.
 
 **Roll-ups** return two numbers: the share of member nodes met, and the average confidence
-of those met. Coverage and strength are kept apart so that a small, strong region and a
-large, weak one do not look alike. The targets:
+of those met, taken over their values in the view asked for. Coverage and strength are
+kept apart so that a small, strong region and a large, weak one do not look alike. The
+targets:
 
 | Target | Members |
 |---|---|
@@ -884,7 +891,9 @@ members and none met returns a share of zero and no average. In a family view wh
 met member has a value, the share is returned and no average.
 
 **Adjective steps** for the detail view, per skill: `new` (status `learning`), then `shaky`,
-`steady`, `fluent` by confidence once known, split at `step_shaky` and `step_fluent`.
+`steady`, `fluent` by confidence once known, split at `step_shaky` and `step_fluent`. A
+skill whose status is `none` or `inferred` has no step, and `learner_confidence` gives
+its `step` as null.
 
 ### 4.9 The allowance
 
@@ -1214,13 +1223,13 @@ context `cold`, or with the context `free` on a node that had not then been taug
 is how file 07 stores the check of a node the learner opened (its section 4.13). While a
 search is running, a cold check by its family's skill of the word of the rung it is
 waiting on is that rung's answer, whoever asked for it. The ladder and the rule say which
-rung that is at every point, so replay rebuilds the `edge` table from the attempts alone.
+rung that is at every point, so replay rebuilds the `edge` table from the record alone.
 
 **A rung that cannot be asked.** The search asks only about words the learner has not
 met, and only what can be played.
 
-- A rung whose word has been met since the search began is passed over for the next rung
-  above it.
+- A rung whose word has been met since the search began, or looked at on the map
+  (below), is passed over for the next rung above it.
 - A check that cannot be played, which file 07 names in `exclude` (4.12), is not replaced
   by the rung above it. Nothing in the record says that a check could not be played, so a
   search that moved on would not be rebuilt by replay. Its search stays on that rung and
@@ -1230,6 +1239,22 @@ met, and only what can be played.
   played. The oral ladder checks `listen`, which needs no microphone. When it runs later,
   the other families' checks of the same words were answered and confirmed long before, so
   nothing is being held back on its account.
+
+**A node the learner has looked at.** On the map an unmet node can be looked at: its
+picture is shown or its sound is played, and a `looked` event records it (file 08 section
+4.9). A look meets nothing and gives no credit. The node stays unmet, and a loop teaches
+it in full. What a look changes is what a right answer can show. From then on a right
+answer may come from the look, so it says nothing of what the learner knew before:
+
+- No search asks about a word that has been looked at, and no answer on it is a rung's
+  answer. Its rung is passed over (above).
+- An answer on it does not move the running estimate (below).
+- It is not queued for a cold check, and as a loop item none of its sides is marked
+  `check`.
+
+In every other way an answer on such a node counts as any answer does. The learner may
+try it from the map, and what they prove there is proved. A `looked` event is never taken
+back, and starting over (4.16) leaves it in force.
 
 A beginner answers "don't know" once in each family, three answers in all, and the first
 loop starts. The search is not a test to sit through: it can be left at any point, what it
@@ -1241,8 +1266,9 @@ sides. A word below the edge that is not known costs one failed check, and is th
 taught. A word above it that is known is found by the running estimate described under
 "During study".
 
-**What the edge changes.** Words at or below it are not marked as probably known and get no
-credit. They stay unmet. They are expected to be known, which has two effects:
+**What the edge changes.** Words at or below it are not marked as probably known and get
+no credit. They stay unmet. They are expected to be known, which has two effects, on every
+such word but one the learner has looked at (above):
 
 - They are queued for cold checks in the review stream, commonest first.
 - When one comes up as a loop item, the side of it that the family covers is marked `check`
@@ -1288,7 +1314,7 @@ likely an unmet word above the edge is to be known already.
   estimate)`.
 - **What does not.** The checks of the search, and of words at or below the edge, say
   what lies under the edge and not above it. An answer that comes back unscored moves
-  nothing.
+  nothing, and nor does an answer on a word the learner had looked at (above).
 - **What it changes.** While the estimate is at or under `prior_skip`, new items are
   taught directly. Above it, the side the family covers is marked `check`, as it is for
   a word under the edge. From zero, one item breezed through brings the estimate to 0.1,
@@ -1342,10 +1368,10 @@ The review stream, in order:
 3. **Speed**: proved skills that are not firm, the least fluent first. One is offered
    only when at least `prove_gap` first tries, of any node, have been made since its own
    last one.
-4. **Ahead**: cold checks of words at or below an edge, then of `inferred` items that a
-   question can reach. A character that is never asked on its own is checked through a
-   word spelled with it. A node that no question reaches (4.8) is left out: its `inferred`
-   status is final, and nothing is owed on it.
+4. **Ahead**: cold checks of words at or below an edge that the learner has not looked at
+   (4.11), then of `inferred` items that a question can reach. A character that is never
+   asked on its own is checked through a word spelled with it. A node that no question
+   reaches (4.8) is left out: its `inferred` status is final, and nothing is owed on it.
 
 **Sections 2 to 4 take turns.** Once nothing is owed, the stream deals one thing from
 each of the three in rotation, passing over a section that has nothing. Taken strictly
@@ -1611,6 +1637,11 @@ for them. Nothing is deleted.
   that restart had never been made. The earlier evidence counts again, and so does
   whatever was answered in between: those attempts are in the record like any others, in
   their place in its order.
+- **Which restarts the map offers to take back.** Any restart can be cancelled, whenever
+  it was made. The map offers it only until the node is next answered (file 08 section
+  4.13). So `learner_confidence` lists, for a node, the restarts that name it, that have
+  not been cancelled, and that no attempt on that node has followed in the record. Each
+  is given with the skills it names that the node tracks.
 
 ### 4.17 Profile lifecycle
 
@@ -1846,20 +1877,21 @@ Exact function names in these crates are confirmed when the project is scaffolde
 2. **Lasting record.** No lasting row is ever updated or deleted; a second write to the same
    attempt is rejected. `seq` has no gaps or repeats. A capture exists on disk before its
    row does, and when the capture cannot be written no row appears.
-3. **Replay.** Replaying the same record twice gives identical derived tables. Deleting the
-   derived tables and reopening restores them. State built row by row equals state built by
-   a full rebuild. Adding a rescore row triggers a rebuild that uses the new score. An
-   attempt rescored twice is read with the parts of its second rescore only. `learner
-   rescore` run with unchanged scorers appends nothing; after a scorer changes it appends
-   one rescore for each attempt whose result differs, a built answer among them. A rebuild
-   stopped halfway is detected and run again. A restart followed by its cancellation gives
-   the state from before the restart, with whatever was answered in between counted as
-   well. Restarting `write` on a word's character leaves the word met and its `listen`
-   still reviewed; the character has no stroke order on record, and the word is a
-   candidate again. A part's `write` restarted after its character was proved has no
-   stroke order on record either. A concept code retired with a replacement is read as
-   that replacement. A part that a new build adds beneath a taught character is unmet,
-   and its word is a candidate.
+3. **Replay.** Replaying the same record twice gives identical derived tables. Deleting
+   the derived tables and reopening restores them. State built row by row equals state
+   built by a full rebuild. Adding a rescore row triggers a rebuild that uses the new
+   score. An attempt rescored twice is read with the parts of its second rescore only.
+   `learner rescore` run with unchanged scorers appends nothing; after a scorer changes it
+   appends one rescore for each attempt whose result differs, a built answer among them. A
+   rebuild stopped halfway is detected and run again. A restart followed by its
+   cancellation gives the state from before the restart, with whatever was answered in
+   between counted as well. `learner_confidence` lists a restart of a node until an
+   attempt on that node is recorded or the restart is cancelled, and not after. Restarting
+   `write` on a word's character leaves the word met and its `listen` still reviewed; the
+   character has no stroke order on record, and the word is a candidate again. A part's
+   `write` restarted after its character was proved has no stroke order on record either.
+   A concept code retired with a replacement is read as that replacement. A part that a
+   new build adds beneath a taught character is unmet, and its word is a candidate.
 4. **Interpretation and memory.** A wrong fast answer gives `again`. A slow correct answer
    gives `hard`. Only first tries reach the engine. A first try in the introducing loop is
    never `easy`. A pause changes the pace ratio and is not counted as a mark. A right
@@ -2007,7 +2039,10 @@ Exact function names in these crates are confirmed when the project is scaffolde
     not come back as a candidate: it was named as taught, its sounds with it. Three right
     answers to one cold check asked three times with nothing confirmed between them leave
     `guess_left` at one in eight. A spoken cold check that comes back unscored settles
-    nothing and uses up none of the search's checks.
+    nothing and uses up none of the search's checks. A word with a `looked` event is
+    passed over by every search, has no side marked `check` in a loop, and a right answer
+    on it leaves the running estimate where it was. `learner_mark_looked` appends nothing
+    for a met node, and nothing the second time for an unmet one.
 14. **Proposals and review.** `learner_propose` returns a loop whenever a ready word or
     pattern that is not held back is unmet or still has something to teach that can be
     taught now. When something is left and none of it can be taught now, as while `listen`
@@ -2113,5 +2148,5 @@ Exact function names in these crates are confirmed when the project is scaffolde
 ## 9. Carried forward
 
 What this file handed to files 03 to 07 is stated in those files, and is not repeated
-here. What it hands to the two files still to be written is in the README's lists "File
-08 must settle" and "File 09 must settle".
+here. What it handed to file 08 is settled there. What it hands to file 09 is in the
+README's list "File 09 must settle".

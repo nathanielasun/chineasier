@@ -123,6 +123,7 @@ holds, it stops and names what lacks one. The table says who adds a row to each 
 | `registry/components.tsv` | `code`, `description`, `status` | Codes for parts Unicode does not encode. Same rules. A row is added by hand, together with the line of `curation/components.tsv` that forces the part in and names it by this code. |
 | `registry/patterns.tsv` | `code`, `syllabus_number`, `status` | Codes for grammar patterns. Same rules. `registry sync` adds a row for each grammar point of the syllabus that has none, matched by `syllabus_number`. |
 | `registry/phrases.tsv` | `code`, `source`, `text`, `status` | Codes for phrases. Same rules. `resolve phrases` adds a row for each phrase it accepts, matched by `source` and `text`. |
+| `registry/regions.tsv`, `registry/spans.tsv`, `registry/layout.tsv` | In file 08 section 2.1 | The map's regions, and the place of each word and pattern on it. File 08's `layout place` adds the rows, and its section 2.1 says from when a row may no longer be changed. |
 | `curation/words.tsv` | `written`, `reading`, `gloss_en`, `bound`, `origin`, `basis` | Words the dictionary lacks, and building-block words deliberately added. |
 | `curation/readings.tsv` | `written`, `reading`, `basis` | Which dictionary reading a syllabus word uses when matching fails. |
 | `curation/tone_changes.tsv` | `item`, `spoken_reading`, `basis`, `verified_by` | Words and phrases whose spoken tones the rules of section 4.8 get wrong. A Mandarin speaker's corrections. |
@@ -342,7 +343,9 @@ smaller ID in `from_id`.
 **`voice`**: one row for each voice that has clips in the build. Its columns are defined in
 file 05, whose `clips` hook writes it.
 
-**`layout`**: `node_id`, `x`, `y`. Reserved for file 08.
+**`layout`**, **`region`** and **`region_span`**: where each word, pattern and sound
+stands on the map, and the map's regions. Their columns are defined in file 08, whose
+`layout` hook writes them.
 
 **`gap`**: why a node or phrase is not ready.
 
@@ -382,7 +385,9 @@ Other modules add stages through named hooks: `clips` (file 05), `layout` (file 
 `domains` (file 09). A hook reads the staging data and writes rows to tables this file
 defines or lists. File 05 also adds commands of its own under `clips`, and a `review
 clips` page. Its hook only copies in clips that were made, checked and approved
-beforehand, so a build never runs a speech model.
+beforehand, so a build never runs a speech model. File 08 adds the command `layout place`,
+which is run before `build` and gives each new word its place on the map. Its hook copies
+those places in, and places nothing.
 
 ### 3.2 Rust `graph` crate (used by the other crates)
 
@@ -420,6 +425,7 @@ beforehand, so a build never runs a speech model.
 | `phrase(id)` | A phrase with its text; its items in order, each with its `ord`, its word, whether it is the pattern's word, and `syllable_start`, the zero-based index of its first syllable in `spoken_reading`; the pattern it shows, if it shows one; and how it is said: `reading`, `spoken_reading` and `spoken_alt`. |
 | `contrasts(word)` | Phrase pairs that differ only by that word, both ready: the phrase that has the word, the `ord` the word has in it, and the same phrase without it. |
 | `tiers()` / `tier_nodes(n)` | The tiers present in the build; all nodes in a tier. |
+| `layout(sheet)` / `regions()` | The rows of `layout` for one of the map's two sheets; the rows of `region` and `region_span`. File 08 defines them (its sections 2.2 and 3.3). |
 | `replaced_by(id)` | The ID that stands in place of a retired one, from `replaced`. Nothing for any other ID. |
 
 **One relation for what a node needs.** `prerequisites` and `dependents` follow exactly the
@@ -457,8 +463,9 @@ Links are loaded into memory when the graph opens; row details are read on deman
 `graph_get_node`, `graph_get_parts`, `graph_get_strokes`, `graph_get_assets`,
 `graph_get_neighbourhood` (a node with its links, for the map). The first four take and
 return what the crate's call of that name does, under the rule below.
-`graph_get_neighbourhood` takes a node ID, and the shape of what it returns is file 08's
-to fix.
+`graph_get_neighbourhood` takes a node ID and returns what file 08 section 3.2 lays down.
+The map's web view reaches it through file 08's `map_item`, which holds back what may not
+be shown yet.
 
 Rule: the Rust core never sends `concept.label_en` to the UI, and sends `word.gloss_en` only
 when the word is marked `technical`. `domain.name` is interface text and is sent. The
@@ -505,11 +512,11 @@ fetch → parse → select → link → curate → assets → emit → check
   marked (4.5), settles which words are grammar words (4.6), and writes every gap of a
   node's own that rests on a missing decision or on structure (4.7).
 - **assets**: collects approved pictures and earlier forms, from `pictures.tsv`,
-  `origins.tsv` and `curation/generated/`, then runs the hooks. The `clips` hook reads
-  file 05's store, and through it `clips.tsv` and `voices.toml`. The gaps that rest on
-  media, `picture` and `clip`, are written here. What depends on other gaps is worked out
-  last of all, once those are known: the inherited gaps, and a pattern's `phrases` gap
-  (4.7).
+  `origins.tsv` and `curation/generated/`, then runs the hooks. The `layout` hook reads
+  the three placement registries and `config.toml` (file 08). The `clips` hook reads file
+  05's store, and through it `clips.tsv` and `voices.toml`. The gaps that rest on media,
+  `picture` and `clip`, are written here. What depends on other gaps is worked out last of
+  all, once those are known: the inherited gaps, and a pattern's `phrases` gap (4.7).
 - **emit**: writes `content.db` and media. It reads `licences.toml`, which decides
   `meta.redistributable` (2.2).
 - **check**: the checks in section 8.
@@ -943,7 +950,9 @@ selection alone: only the reading the syllabus lists.
    links, and `near(concept, k)` returns its own closest `k` of them. Starting values are
    8 and 0.40, both in `config.toml`, to be tuned by the spot-check in section 7. A
    concept with no vector, or none close enough, has no `near` edges and is listed in the
-   report.
+   report. The unit vector of a built word that has no meaning yet is kept by this step as
+   well: file 08's `layout place` finds such a word its place on the map by it, under the
+   same `near_k` and `near_floor` (its section 4.2).
 
 Limit accepted for now: confidence is tracked per word, not per sense. A word's secondary
 meanings are linked in the graph but not separately tested.

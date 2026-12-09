@@ -7,7 +7,7 @@ These apply to every author, person or model.
 1. **`main` holds the accepted text.** Never commit to `main` directly. A file counts as
    accepted only when its text is on `main`.
 2. **Every change is a branch of small commits.** Branch from the branch under review
-   (today `architecture/consolidation`; once that is merged, from `main`) and name the
+   (today `architecture/baseline`; once that is merged, from `main`) and name the
    branch `architecture/<short-topic>`.
 3. **One reason per commit.** The message says what changed and why, and names the
    finding it answers. The files keep no change logs: the commit history is the log.

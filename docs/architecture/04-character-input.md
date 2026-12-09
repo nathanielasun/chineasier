@@ -42,7 +42,7 @@ Decisions taken for this module:
 - What an answer means for memory and confidence, and the mix-up record (file 02).
 - Reading the trackpad and controlling the cursor (file 03).
 - When a building or spelling question is asked, and how every screen looks (file 07).
-- Search and destinations on the map, which use the candidate bar (file 08).
+- Search on the map, which uses the candidate bar (file 08 section 4.14).
 
 ## 2. Data it owns
 
@@ -112,6 +112,8 @@ Readings are already in the content (file 01). This module adds no table of its 
 
 Named values in one table (section 4.14). Whether the pinyin tool is on is the
 preference `pinyin.use`, `off` by default, kept through file 02's preference commands.
+The preference `pinyin.mentioned`, `off` by default, is set to `on` by whichever screen
+makes the one mention of the tool (4.9), so that it is made once.
 
 ## 3. Interfaces
 
@@ -606,9 +608,9 @@ standing carries it. That is a neutral-tone sound for which the build holds fewe
 two frames (file 01's `frames`): its listening question needs two carriers. Without the
 waiver such a sound could never be spelled, whatever the learner studied.
 
-The second condition matters for tone changes. 你好 is said with `ní` and written `nǐ`.
-Unless some spelled word is actually written with `ní`, the learner is never asked to spell
-it.
+The second condition matters for tone changes. 你好 is said with `ní` and written `nǐ`. Its
+spelling therefore counts for the sound `nǐ` and not for `ní`: unless some spelled word is
+actually written with `ní`, the learner is never asked to spell it.
 
 **Scoring** (`spell.syllable`). The typed letters must be exactly the syllable as pinyin
 writes it, and the tone must match. `liou` for `liu` is wrong, and so is `jv` for `ju`. `ü`
@@ -866,5 +868,5 @@ this module, because file 07 uses it when it introduces a character. It only rea
 ## 9. Carried forward
 
 What this file handed to files 01, 02, 03 and 07 is stated in those files, and is not
-repeated here. What it hands to files 08 and 09 is in the README's lists "File 08 must
-settle" and "File 09 must settle", in the entries that begin "From file 04".
+repeated here. What it handed to file 08 is settled there. What it hands to file 09 is in
+the README's list "File 09 must settle", in the entries that begin "From file 04".
