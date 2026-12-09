@@ -383,12 +383,11 @@ and content version.
 Inside the `speech/` package the same work is four pure functions: `track(audio, range)`,
 `align(audio, reference)`, `judge(curve, tone, place, scale, params)` and `choose(audio,
 span, candidates, tool)`. None reads a clock or a setting other than what is passed in.
-`place` has two values, which choose the row of the bands for a third or a fourth tone:
-`final`, for a syllable said alone, the last of an answer, or followed by a quiet stretch
-of `quiet_ms` or more; and `before`, where another syllable follows with no such stretch.
-A third tone that is `final` only for the quiet after it, with more of the answer still to
-come, may also pass by the `before` row, as file 05's table allows before a pause inside a
-careful phrase (its section 4.5).
+`place` is `final` for a syllable said alone or last, `before_pause` for one followed by
+at least `quiet_ms` of quiet and then another syllable, and `before` for one followed by
+another syllable with a shorter gap. `before_pause` uses the final band. For a third tone
+there it also accepts the band for `before`, as file 05 section 4.5 allows. The distinct
+value lets `judge` grant this allowance without granting it to the last syllable.
 Rescoring an old attempt is a call with newer parameters.
 
 `speech install` publishes the checked model directory and its optional matching proof

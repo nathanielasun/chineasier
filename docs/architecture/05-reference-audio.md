@@ -469,7 +469,7 @@ This check asks whether each syllable was said with the tone it should have.
 | Second | It rises by at least 1.0 from its lowest point to its end, ends at 3.0 or above, ends less than 1.0 below its highest point, and spends less than `t3_low_share` of the judged stretch at or below 2.0. |
 | Third, said alone, at the end of a clip, or before a pause | Its lowest point is at most 1.5, or voicing breaks in the low middle, as a creaky third tone does; it stays at or below 2.0 for at least `t3_low_share` of the judged stretch; and it is not above 3.0 anywhere in the first half of that stretch. A rise at the end is neither needed nor a fault. Before a pause inside a careful phrase it may instead pass as the row below. |
 | Third, before another syllable | Its middle value is at most 2.0, and it does not rise above 3.0. A fuller dip that passes the row above passes too. |
-| Fourth | Its peak is at least 3.5 and comes in the first half of the judged stretch, and from that peak to its end it falls by at least 2.0, or by at least 1.0 when another syllable follows. |
+| Fourth | Its peak is at least 3.5 and comes in the first half of the judged stretch, and from that peak to its end it falls by at least 2.0, or by at least 1.0 when another syllable follows without a pause (`before` in file 06 section 3.2). |
 | Neutral | Not judged on pitch, which is recorded. Judged on its length, as file 06 judges a learner's: it passes when it is no longer than `neutral_len_right` of the nearest syllable before it that has a tone of its own. In a frame that is the carrier. In 妈妈的 the last syllable is measured against the first, not against the short one between. |
 
 - The table is shared with file 06, which holds a learner to the same bands (its section
