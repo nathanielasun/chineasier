@@ -592,7 +592,7 @@ Development (inside the repo, ignored by git):
 ```
 data/sources/        downloaded datasets, untouched
 data/work/           the pipeline's staging tables, made again by any build (file 01)
-data/order.tsv       the usual order of teaching, written by `learner order` (file 09)
+data/order.tsv       the usual order of teaching, written by `learner order` (files 02, 09)
 data/texts/          the bank's briefs, sheets, proving draws and word pairs (file 09)
 data/clips/          reference clips made or collected, kept across builds (file 05)
 data/build/          content.db and media/, one content version
