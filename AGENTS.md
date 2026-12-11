@@ -8,7 +8,10 @@ These apply to every author, person or model.
    accepted only when its text is on `main`.
 2. **Every change is a branch of small commits.** Branch from the branch under review
    (today `architecture/baseline`; once that is merged, from `main`) and name the
-   branch `architecture/<short-topic>`.
+   branch `architecture/<short-topic>`. One case goes elsewhere. While the program is
+   being built, a correction that a unit's code shows the text to need goes on that
+   stage's own branch, `build/<stage>-<topic>`, as a commit of its own beside the code
+   (`docs/orchestration/README.md`, section 7).
 3. **One reason per commit.** The message says what changed and why, and names the
    finding it answers. The files keep no change logs: the commit history is the log.
 4. **A review delivers findings, and its fixes as a branch.** Do not edit the files in

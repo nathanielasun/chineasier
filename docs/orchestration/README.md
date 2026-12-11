@@ -285,8 +285,8 @@ the architecture: it returns the question. The lead then does one of three thing
    alongside the code, or notes a rare case as one row of "Settled during the build". This
    is the rule that the README's status section gives for whatever a later read finds. The
    correction goes on the stage's own branch, so that one pull request shows the code and
-   the sentence it corrected. That is the owner's decision, and rule 2 of `AGENTS.md` is
-   amended to allow it (section 9).
+   the sentence it corrected. That is the owner's decision, and rule 2 of `AGENTS.md`
+   allows it.
 3. The answer would change what the learner sees or does. The lead puts it to the owner as
    a numbered question with a recommendation. The unit waits, and the units that do not
    depend on it go on.
@@ -319,8 +319,7 @@ that finds a name missing or wrong returns the question, as for a text at fault 
 ## 9. Standing rules for every agent
 
 These go into `AGENTS.md` when this outline is accepted, so that every agent is given them
-without a brief repeating them. `AGENTS.md` then also names the folder of section 11, and
-its rule 2 allows a correction to the text on a stage's branch (section 7).
+without a brief repeating them. `AGENTS.md` then also names the folder of section 11.
 
 - **The program stays local.** As it runs, the program calls nothing on the network. The
   only downloads are those the architecture names, such as the pipeline's `fetch` and the
@@ -472,5 +471,5 @@ home, and this table only points there.
 | 61 | What the lead may run without asking again | Within a stage that the owner has opened: runs of at most ten agents for one unit, for no more units at once than section 8 allows, inside the token target given with the stage (section 10) |
 | 62 | What of the owner's recordings an agent may read | No recording of the voice goes to a hosted model, and none goes into git. A trace of handwriting may be read (section 9). |
 | 63 | What may be added before the architecture is on `main` | The gate with its checks of the documents, the role files and the work list. Nothing of the program (section 13). |
-| 64 | Which branch a correction to the text goes on during the build | The stage's own branch, as a commit of its own. Rule 2 of `AGENTS.md` is amended to allow it (section 7). |
+| 64 | Which branch a correction to the text goes on during the build | The stage's own branch, as a commit of its own. Rule 2 of `AGENTS.md` allows it (section 7). |
 | 65 | Whether the scaffold is built before the feasibility tests | Yes: the tests that read the trackpad or draw the map need its window (section 13). |
