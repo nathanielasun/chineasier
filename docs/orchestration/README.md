@@ -22,9 +22,9 @@ There are three reasons for not giving the whole program to one model.
   readers err the other way: of 56 findings that four independent readers reported on one
   branch of these documents, 20 held. So a builder's work is read by another model, and a
   reader's finding counts only once it is proved.
-- **Price.** Section 12 has the figures. The model that reviews costs four times what the
-  model that builds does, token for token, and eighty times what the model that looks
-  things up does.
+- **Price.** Section 12 has the figures. Token for token, the model that reviews costs
+  twice what the model that builds a hard unit does, four times what the model that builds
+  a routine one does, and eighty times what the model that looks things up does.
 
 ## 2. The work, and its unit
 
@@ -72,7 +72,7 @@ owner sees it with the first pull request.
 |---|---|---|---|
 | Lead | The session's own model, which the owner chooses | Cuts the work into units and writes each brief. Writes the script that starts the agents for a unit or for a batch of them (section 5). Decides what no test can settle, joins units, corrects the text where the code shows it wrong, and puts to the owner what is the owner's. | Everything |
 | Reviewer | Fable 5.2, high effort | The primary review of every unit: reads its tests and then its code against the sections it implements, and reports faults. For a unit that is stuck it finds the cause (section 7). It writes no code of the program. | The brief, the unit's tests with their list, the diff of its code, and the gate's result. Never the builder's own account of the work. |
-| Builder | Sonnet 5.5: medium effort for a routine unit, high for a hard one | Writes the code of one unit, in a working copy of its own, until the gate passes. | The brief, and the unit's interface and tests |
+| Builder | Sonnet 5.5 at medium effort for a routine unit. Opus 5.5 at xhigh effort for a hard one, by the owner's decision. | Writes the code of one unit, in a working copy of its own, until the gate passes. | The brief, and the unit's interface and tests |
 | Test writer | Sonnet 5.5, medium effort | Writes a unit's interface and turns its acceptance checks into tests, before its code exists. Later it turns a reviewer's finding into a test. | The brief, at a time when the unit has no code. For a finding: the finding and the code. |
 | Gate runner | Haiku 5.5 | Runs the gate, or a unit's tests alone, in a unit's working copy and returns what failed, as data. It judges nothing and changes nothing. | The working copy and the command |
 | Scout | Haiku 5.5 | Looks one thing up and returns it with its source: a library's documentation, a licence, a file format, a call of the operating system, or the place in the architecture where a rule lives. It changes nothing. | One question |
@@ -85,8 +85,11 @@ read what it does not need.
 **A working copy** is a git worktree: a second checkout of the repository in a folder of
 its own, so that two builders never write to the same files.
 
-The efforts follow the makers' advice for these models: high for Fable 5.2, above which
-the gains are uneven, and medium for Sonnet 5.5 on coding work with tools.
+The efforts of the reviewer and of the routine builder follow the maker's advice for those
+models: high for Fable 5.2, above which the gains are uneven, and medium for Sonnet 5.5 on
+coding work with tools. For Opus 5.5 the maker advises starting at medium and raising the
+effort where a gain is measured. The owner has set xhigh for a hard unit, which is where a
+mistake costs most, and the pilot measures what that costs (section 13).
 
 The structure is flat. Only the lead starts agents, by hand or through a script, and no
 agent starts another.
@@ -141,7 +144,8 @@ reads the text once, and a misreading passes its own test. Two agents read it tw
 their readings differ the gate fails, somebody looks at the sentence, and an unclear
 sentence is found at the cheapest moment there is. Two agents of one model can still share
 a misreading. So the reviewer, which is another model, notes what it expects before it
-opens the tests. A hard unit has a third reading besides: the lead's, in its plan.
+opens the tests. A hard unit is read by three models, since its builder's model is not its
+test writer's, and it has the lead's reading besides, in its plan.
 
 **Why a finding must be proved.** The reviews of the architecture did not converge: four
 rounds each ended in a branch of 64 to 81 corrections. What did converge was what a script
@@ -225,10 +229,12 @@ each language's tools with the scaffold, and each unit's tests with the unit.
 
 **A unit that does not pass.** After two rounds of repair the lead reads the failure. If
 the fault is in the approach, the lead writes a new plan into the brief and the unit is
-built again. If the cause is not understood, the failure goes to Fable 5.2 as a question
-of its own: it finds the cause and writes no code, and the builder repairs the unit from
-what it found. So no unit is reviewed by the model that built it. A unit that still does
-not pass is put to the owner with what is known.
+built again. A routine unit that has come this far is a hard one, whatever the work list
+said: its class is changed, and the builder of a hard unit takes it. If the cause is not
+understood, the failure goes to Fable 5.2 as a question of its own: it finds the cause and
+writes no code, and the builder repairs the unit from what it found. So no unit is
+reviewed by the model that built it. A unit that still does not pass is put to the owner
+with what is known.
 
 **A text that is wrong, silent or of two minds.** A builder never guesses and never edits
 the architecture: it returns the question. The lead then does one of three things.
@@ -348,13 +354,19 @@ use in its own way, and in the same order.
 | Model | Read | Written | Role here |
 |---|---|---|---|
 | Fable 5.2 | 8.00 | 40.00 | Reviewer, and the lead where the session runs on it |
-| Sonnet 5.5 | 2.00 | 10.00 | Builder and test writer |
+| Opus 5.5 | 4.00 | 20.00 | Builder of a hard unit |
+| Sonnet 5.5 | 2.00 | 10.00 | Builder of a routine unit, and test writer |
 | Haiku 5.5 | 0.10 | 0.50 | Scout and gate runner |
 
 What a unit will cost is not known, and no figure is given here for it. Four things keep
 it down: a brief that points at sections; tests written first, so that a fault is found by
 the gate and not by a second review; look-ups by the cheapest model; and a limit of two
 rounds of repair. The pilot's first job is to put a number on a unit, by role.
+
+The build of a hard unit will cost more than twice that of a routine one of its size: its
+builder's tokens cost twice as much, and at xhigh effort it spends more of them. So the
+number of units that the work list classes as hard decides much of the bill, and one of
+the pilot's three units is a hard one.
 
 Haiku 5.5's price holds for a request of up to 100,000 tokens and is five times that
 beyond, which is one more reason to ask a scout one small question at a time.
@@ -377,12 +389,12 @@ beyond, which is one more reason to ask a scout one small question at a time.
    part is built, as the test of the voices is run once tier 1's words are selected, so
    items 4 to 6 overlap. What a test decides is written into the text before the units
    that rest on it are built.
-5. **The pilot**: the first three units of stage 1, of different kinds, built by this
-   outline and measured: tokens by role, how many findings held, how many rounds of
-   repair, how many units ran at once, and how long the owner's part took. It also shows
-   what an outline cannot: how a working copy passes from one agent to the next, and
-   whether the lightest model runs the gate reliably. This outline is corrected from what
-   the pilot shows before the rest is begun.
+5. **The pilot**: the first three units of stage 1, of different kinds and one of them
+   hard, built by this outline and measured: tokens by role, how many findings held, how
+   many rounds of repair, how many units ran at once, and how long the owner's part took.
+   It also shows what an outline cannot: how a working copy passes from one agent to the
+   next, and whether the lightest model runs the gate reliably. This outline is corrected
+   from what the pilot shows before the rest is begun.
 6. Stages 1 to 9 in the README's order.
 
 Stage 0, the feasibility tests and each later stage have a branch of their own, to which
@@ -396,7 +408,7 @@ column, and the section that holds it is named there.
 
 | Question | Asks | Proposed here |
 |---|---|---|
-| 59 | Who builds a hard unit | Sonnet 5.5 at high effort, from a plan that the lead writes into the brief. Fable 5.2 reviews it and writes none of the program's code: when a unit is stuck it finds the cause, and the builder repairs it (sections 3, 4 and 7). |
+| 59 | Who builds a hard unit | Opus 5.5 at xhigh effort builds it, and Fable 5.2 reviews it (sections 3 and 7). |
 | 60 | How often the owner reviews and merges | One pull request for each stage, and a large stage in parts (section 10) |
 | 61 | What the lead may run without asking again | Within a stage that the owner has opened: runs of at most ten agents for one unit, for no more units at once than section 8 allows, inside the token target given with the stage (section 10) |
 | 62 | What of the owner's recordings an agent may read | No recording of the voice goes to a hosted model. A trace of handwriting may be read (section 9). |
