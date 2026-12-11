@@ -158,16 +158,10 @@ def parse(document: Document) -> tuple[list[Entry], list[Failure]]:
                 key = None
             else:
                 entry.fields[key] = (number, (match.group(2) or "").strip())
-                if not entry.holds(key):
-                    fail(
-                        number,
-                        f"`{entry.name}`: `{key}` holds nothing, "
-                        f"and a line with nothing to hold is left out",
-                    )
             continue
         if line.startswith("  ") and key is not None:
             first, value = entry.fields[key]
-            entry.fields[key] = (first, f"{value} {line.strip()}")
+            entry.fields[key] = (first, f"{value} {line.strip()}".strip())
             continue
         fail(number, f"this line of `{entry.name}` is not a field")
 
@@ -185,6 +179,15 @@ def parse(document: Document) -> tuple[list[Entry], list[Failure]]:
         for key in ALWAYS:
             if key not in entry.fields:
                 fail(entry.line, f"`{entry.name}` has no field `{key}`")
+        # A value may begin on the line after its field's name, so a field is looked at
+        # once its lines are joined.
+        for key in entry.fields:
+            if not entry.holds(key):
+                fail(
+                    entry.at(key),
+                    f"`{entry.name}`: `{key}` holds nothing, "
+                    f"and a line with nothing to hold is left out",
+                )
     return entries, failures
 
 

@@ -516,6 +516,12 @@ CASES = [
         ("`01.2`: `reads` holds nothing",),
     ),
     Case(
+        "work list: a field whose value begins on the next line",
+        lambda: listed(
+            "- reads: 07: 3.1, 4.2; 01: 3.2", "- reads:\n  07: 3.1, 4.2;\n  01: 3.2"
+        ),
+    ),
+    Case(
         "work list: a line that is no field",
         lambda: listed("- class: hard\n\n## Stage 2", "- class: hard\nBuilt last.\n\n## Stage 2"),
         ("this line of `01.2` is not a field",),
