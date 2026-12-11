@@ -1708,7 +1708,7 @@ say what the term is.
 **A question can be asked** when every word of its statement is met, and it has not been
 **used**. A question is used once an attempt at it exists: an answer, or a "don't know".
 
-`lesson_start("reading")` takes the first of these that exists:
+`lesson_start("reading", rect)` takes the first of these that exists:
 
 1. **An introducing passage that is wanted**: one that can be read, whose term is unmet
    and belongs to an open field (4.7). The passage of a rude expression is wanted only
@@ -1989,7 +1989,7 @@ Reading is an offer of its own on file 07's opening screen, beside the loop and 
   colour of a route.
 - **It is never the suggestion.** File 02 suggests a loop, review, or the opening checks.
   Reading is there to be chosen. The arrow keys or Tab reach it, and "go on" starts it.
-- **It is absent** while `lesson_start("reading")` would find nothing (4.17).
+- **It is absent** while `lesson_start("reading", rect)` would find nothing (4.17).
 
 There are still no words on that screen.
 
