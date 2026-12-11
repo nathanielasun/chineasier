@@ -44,7 +44,7 @@ has shown how much one builder holds.
 
 ### `F.2` The voices
 
-- reads: README: "Feasibility tests"; 05: 2.1, 4.9, 4.12, 7; 06: 4.15, 5, 7; 09: 7
+- reads: README: "Feasibility tests"; 05: 2.1, 4.9, 4.12, 7; 06: 4.4, 4.15, 5, 7; 09: 7
 - writes: `harness/F.2/`
 - needs: `05.14`, `06.6`, `06.8`, `06.16`
 - waits: `06.5`
@@ -59,7 +59,7 @@ has shown how much one builder holds.
 
 ### `F.4` Picture coverage
 
-- reads: README: "Feasibility tests"; 01: 7
+- reads: README: "Feasibility tests"; 01: 4.6, 7
 - writes: `harness/F.4/`
 - needs: `01.6`
 - class: routine, by hand
@@ -107,7 +107,7 @@ has shown how much one builder holds.
 
 ### `01.3` Tier selection
 
-- reads: 01: 2.1, 2.3, 2.4, 4.1, 4.2, 4.8, 6, 7; 00: 2.2
+- reads: 01: 2.1, 2.3, 2.4, 4.1, 4.2, 4.7, 4.8, 4.9, 6, 7; 00: 2.2
 - writes: `pipeline/`
 - needs: `01.2`
 - waits: `01.9`, `01.11`
@@ -131,7 +131,7 @@ has shown how much one builder holds.
 
 ### `01.6` Concepts
 
-- reads: 01: 2.3, 2.4, 3.1, 4.1, 4.5, 4.7, 6, 7; 00: 2.2
+- reads: 01: 2.3, 2.4, 3.1, 4.1, 4.5, 4.7, 4.9, 6, 7; 00: 2.2
 - builds: `resolve senses`, `review senses`, `registry sync`
 - writes: `pipeline/`
 - needs: `01.5`
@@ -149,7 +149,7 @@ has shown how much one builder holds.
 
 ### `01.8` Closeness and hierarchy
 
-- reads: 01: 2.3, 2.4, 3.2, 4.5, 5, 6, 7; 00: 3
+- reads: 01: 2.3, 2.4, 3.2, 4.5, 4.7, 5, 6, 7; 00: 3
 - writes: `pipeline/`
 - needs: `01.6`
 - waits: `01.9`, `01.10`
@@ -174,8 +174,8 @@ has shown how much one builder holds.
 
 ### `01.10` Rust read side
 
-- reads: 01: 2.4, 3.2, 3.3, 4.1, 4.3, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10, 5, 6; 00: 2.2, 3,
-  5.5, 12; 04: 4.9; 08: 3.2
+- reads: 01: 2.4, 3.2, 3.3, 4.1, 4.3, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10, 5, 6; 00: 2.2, 3, 4,
+  5.5, 12; 04: 4.9; 05: 2.4; 08: 3.2
 - builds: `open`, `content_version`, `clips_hash`, `node`, `parts`, `pieces`, `slots`,
   `wholes`, `hint`, `spelling`, `words_using`, `meanings`, `words_for`, `hinted_by`,
   `domains_of`, `concepts_in`, `full_form`, `squeezed_forms`, `prerequisites`,
@@ -239,7 +239,7 @@ has shown how much one builder holds.
 
 ### `05.10` Careful phrases
 
-- reads: 05: 2.2, 3.2, 4.4, 4.12
+- reads: 05: 2.2, 3.2, 3.4, 4.4, 4.12; 01: 4.8
 - writes: `pipeline/`
 - needs: `05.3`
 - class: routine
@@ -253,7 +253,7 @@ has shown how much one builder holds.
 
 ### `06.8` Tones
 
-- reads: 06: 2.3, 3.2, 4.4, 4.5, 4.6, 4.7, 4.15, 6; 05: 4.5, 4.12
+- reads: 06: 2.3, 2.4, 3.2, 4.4, 4.5, 4.6, 4.7, 4.13, 4.15, 6; 05: 4.5, 4.12
 - builds: `judge`
 - writes: `speech/`
 - needs: `06.6`
@@ -322,7 +322,7 @@ has shown how much one builder holds.
 
 ### `08.2` The hook
 
-- reads: 08: 2.2, 3.1, 4.1, 4.2, 4.5, 4.16; 01: 4.1
+- reads: 08: 2.2, 3.1, 4.1, 4.2, 4.5, 4.16; 01: 2.4, 4.1, 4.8
 - builds: `layout hook`
 - calls: 01: `build`
 - writes: `pipeline/`
@@ -364,8 +364,8 @@ has shown how much one builder holds.
 
 ### `02.4` Interpretation and memory
 
-- reads: 02: 3.2, 3.5, 4.2, 4.3, 4.19, 5, 6; 00: 5.1, 5.3, 5.6, 5.7, 5.8, 6; 06: 2.2; 07:
-  4.4
+- reads: 02: 3.2, 3.5, 4.2, 4.3, 4.6, 4.19, 5, 6; 00: 5.1, 5.3, 5.6, 5.7, 5.8, 6; 06: 2.2;
+  07: 4.4
 - builds: `learner_unscored`, `learner_calibration`, `learner_record_calibration`,
   `learner speech`
 - writes: `crates/learner/`, `src-tauri/`
@@ -390,7 +390,7 @@ has shown how much one builder holds.
 
 ### `02.7` Met
 
-- reads: 02: 2.1, 2.2, 3.2, 3.5, 4.5; 00: 4, 5.7; 01: 3.2
+- reads: 02: 2.1, 2.2, 3.2, 3.5, 4.5, 4.10; 00: 4, 5.7; 01: 3.2
 - builds: `learner_mark_introduced`, `learner_mark_spelled`, `learner_spelled`
 - calls: 01: `node`, `parts`, `spelling`, `sounds`, `wholes`
 - writes: `crates/learner/`, `src-tauri/`
@@ -400,7 +400,7 @@ has shown how much one builder holds.
 
 ### `02.8` Fluency
 
-- reads: 02: 2.2, 3.4, 4.2, 4.6, 4.18, 4.19; 00: 5.6; 01: 3.2; 03: 4.9; 07: 4.4
+- reads: 02: 2.2, 3.4, 4.2, 4.4, 4.6, 4.18, 4.19; 00: 5.6; 01: 3.2; 03: 4.9; 07: 4.4
 - builds: `learner simulate`
 - calls: 01: `strokes`
 - writes: `crates/learner/`
@@ -410,7 +410,7 @@ has shown how much one builder holds.
 
 ### `02.9` Indirect evidence
 
-- reads: 02: 4.2, 4.7, 4.19; 00: 3, 5.5; 01: 3.2; 03: 2.2, 4.8
+- reads: 02: 4.2, 4.7, 4.19; 00: 3, 4, 5.5; 01: 3.2; 03: 2.2, 4.8
 - calls: 01: `parts`, `wholes`, `spelling`, `words_using`, `sounds`, `words_said_with`,
   `phrase`, `node`
 - writes: `crates/learner/`
@@ -453,8 +453,8 @@ has shown how much one builder holds.
 
 ### `02.13` Cold checks
 
-- reads: 02: 2.2, 3.2, 3.5, 4.4, 4.11, 4.19, 6; 00: 4; 01: 3.2; 07: 2.1, 4.5, 4.13; 08:
-  4.9
+- reads: 02: 2.2, 3.2, 3.5, 4.4, 4.10, 4.11, 4.19, 6; 00: 4; 01: 3.2; 07: 2.1, 4.5, 4.13;
+  08: 4.9
 - builds: `learner_cold_check`, `learner_mark_looked`
 - calls: 01: `node`, `tier_nodes`, `tiers`, `words_using`, `words_said_with`, `frames`,
   `phrases_for`, `phrase`, `words_for`, `meanings`, `hint`
@@ -498,7 +498,7 @@ has shown how much one builder holds.
 
 ### `03.2` Pen and strays
 
-- reads: 03: 3.1, 4.1, 6
+- reads: 03: 2.1, 3.1, 4.1, 6
 - writes: `crates/trackpad/`, `src-tauri/`, `harness/03.2/`
 - needs: `03.1`
 - waits: `03.3`
@@ -507,7 +507,7 @@ has shown how much one builder holds.
 ### `03.6a` Scorer on synthetic traces
 
 - part: `ink_reference`, which stage 3 builds ahead for the lesson engine
-- reads: 03: 3.2; 01: 3.2
+- reads: 03: 3.2; 01: 2.4, 3.2
 - builds: `ink_reference`
 - calls: 01: `strokes`
 - writes: `crates/ink/`, `src-tauri/`
@@ -664,7 +664,7 @@ has shown how much one builder holds.
 
 ### `07.14` The guess
 
-- reads: 07: 4.5, 4.8, 4.9, 4.23
+- reads: 07: 3.2, 4.5, 4.6, 4.8, 4.9, 4.14, 4.23
 - calls: 01: `spelling`, `hint`, `near`, `hinted_by`, `words_for`; 02:
   `learner_confidence`, `learner_record_attempt`, `learner_preference_get`; 05:
   `audio_model`
@@ -741,7 +741,7 @@ has shown how much one builder holds.
 
 ### `03.3` Trace buffer and file
 
-- reads: 03: 2.1, 3.1, 3.4, 4.2, 4.3, 4.9; 00: 5.6, 6, 7.1
+- reads: 03: 2.1, 3.1, 3.4, 4.1, 4.2, 4.3, 4.9; 00: 5.6, 6, 7.1
 - builds: `pad_begin`, `pad_undo`, `pad_clear`, `pad_next`, `pad_finish`, `pad_give_up`
 - writes: `crates/ink/`, `src-tauri/`
 - needs: `03.2`
@@ -835,7 +835,7 @@ has shown how much one builder holds.
 ### `07.6b` Introductions
 
 - part: tracing
-- reads: 07: 4.4, 4.7, 4.16, 6; 03: 3.1, 3.2, 4.7
+- reads: 07: 4.4, 4.7, 4.16, 6; 02: 4.5; 03: 3.1, 3.2, 4.7
 - calls: 02: `learner_record_attempt`, `learner_confidence`, `learner_mark_introduced`;
   03: `pad_begin`, `pad_next`, `pad_finish`, `pad_undo`, `pad_clear`, `ink_reference`
 - writes: `crates/lesson/`, `app/`
@@ -905,7 +905,7 @@ has shown how much one builder holds.
 
 ### `08.5` The look
 
-- reads: 08: 3.2, 4.8, 4.9, 6; 01: 3.3; 02: 3.2, 4.11; 05: 3.3, 4.10
+- reads: 08: 3.2, 4.8, 4.9, 4.10, 6; 01: 3.3; 02: 3.2, 4.11; 05: 3.3, 4.10
 - builds: `map_item`, `map_looked`
 - calls: 01: `meanings`, `assets`, `graph_get_neighbourhood`; 02: `learner_mark_looked`,
   `learner_confidence`; 04: `spell_show`; 05: `audio_model`
@@ -982,7 +982,7 @@ has shown how much one builder holds.
 
 ### `06.2` Opening and closing
 
-- reads: 06: 2.1, 3.1, 4.2, 4.15, 6
+- reads: 06: 2.1, 3.1, 4.2, 4.3, 4.15, 6
 - builds: `voice_stream`, `voice_hold`
 - calls: 01: `assets`
 - writes: `src-tauri/`
@@ -1070,7 +1070,7 @@ has shown how much one builder holds.
 
 ### `06.14` Proving and installing the tone scorer
 
-- reads: 06: 2.4, 3.2, 4.11, 4.13, 4.15, 6; 00: 8; 01: 2.1; 02: 3.5; 05: 4.5
+- reads: 06: 2.4, 3.2, 4.9, 4.11, 4.13, 4.15, 6; 00: 8; 01: 2.1; 02: 3.5; 05: 4.5
 - builds: `speech_can_score`, `speech install`, `speech prove`
 - calls: 01: `clips_hash`, `content_version`, `voices`, `close_sounds`; 02:
   `learner_unscored`, `learner_record_rescore`, `learner_preference_get`
@@ -1125,7 +1125,7 @@ has shown how much one builder holds.
 
 ### `04.2` Palette
 
-- reads: 04: 2.1, 3.1, 4.1, 4.4, 4.8, 6; 00: 2.2; 01: 3.2; 02: 3.2; 03: 3.2
+- reads: 04: 2.1, 3.1, 4.1, 4.4, 4.6, 4.8, 6; 00: 2.2; 01: 3.2; 02: 3.2; 03: 3.2
 - builds: `build_begin`
 - calls: 01: `node`, `parts`, `pieces`, `slots`, `strokes`, `lookalikes`, `hint`,
   `full_form`, `squeezed_forms`; 02: `learner_confusables`, `learner_confidence`; 03:
@@ -1179,7 +1179,7 @@ has shown how much one builder holds.
 
 ### `07.18` Building joins
 
-- reads: 07: 4.3, 4.4, 4.5, 4.16, 6; 04: 3.1, 4.2, 4.3, 4.5
+- reads: 07: 4.3, 4.4, 4.5, 4.9, 4.16, 6; 04: 3.1, 4.2, 4.3, 4.5
 - calls: 02: `learner_record_attempt`; 04: `build_begin`, `build_score`, `build_reveal`
 - writes: `crates/lesson/`, `app/`
 - needs: `02.2`, `04.4a`, `07.2a`, `07.5`, `07.7a`, `07.11b`, `07.16`, `04.2`, `04.5`
@@ -1298,8 +1298,8 @@ has shown how much one builder holds.
 
 ### `09.10` A reading
 
-- reads: 09: 2.6, 3.2, 3.3, 4.16, 4.17, 4.18, 4.25; 02: 3.5, 4.4, 4.5; 05: 3.3, 4.10,
-  4.11; 07: 2.1, 2.3, 3.1, 3.2, 4.2, 4.11, 4.14
+- reads: 09: 2.6, 3.2, 3.3, 4.16, 4.17, 4.18, 4.20, 4.25; 02: 3.5, 4.4, 4.5; 05: 3.3,
+  4.10, 4.11; 07: 2.1, 2.3, 3.1, 3.2, 4.2, 4.11, 4.14
 - calls: 02: `learner_readings`, `learner_confidence`, `learner_destinations`,
   `learner_preference_get`, `learner_preference_set`, `learner_record_attempt`; 05:
   `audio_stretched`, `audio_model`; 07: `lesson_start`, `lesson_offer`, `lesson_key`
@@ -1387,7 +1387,7 @@ has shown how much one builder holds.
 
 ### `04.12` Keys
 
-- reads: 04: 4.12, 4.13, 5, 6, 7; 07: 4.2
+- reads: 04: 3.2, 4.11, 4.12, 4.13, 5, 6, 7; 07: 4.2
 - writes: `app/`, `harness/04.12/`
 - needs: `04.10`, `04.11`
 - waits: `07.2b`, `07.21`
