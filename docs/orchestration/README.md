@@ -170,8 +170,9 @@ repaired as a failure after the join is. No reading of the steps finds every suc
 beforehand: a test writer that finds a statement to need a later unit which the entry does
 not name writes the test in the same way and says so, and the lead adds the unit to the
 entry. Where the unit's code calls a command that is not built yet, the lead first puts
-that command's signature in place with an empty body, from section 3 of its file, as it
-changes a file that belongs to no unit (section 8).
+that command's signature in place with an empty body, from section 3 of its file, in a
+commit of its own on the stage's branch. The signature is the beginning of the later
+unit's interface, and that unit's test writer finds it there.
 
 **Joined, and done.** A unit is **joined** when its Join phase has passed, and later units
 can then be built on it. It is **done** when it is joined and nothing of its own is owed.

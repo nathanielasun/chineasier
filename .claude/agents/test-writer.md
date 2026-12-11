@@ -21,7 +21,10 @@ You are given the unit's brief. It names the working copy you work in, the build
 sections to read, and the commands the unit builds.
 
 1. Write the unit's interface: the signatures of the commands it builds, taken from
-   section 3 of the owning file, with empty bodies.
+   section 3 of the owning file, with empty bodies. A signature may be there already,
+   with an empty body: the lead puts one in place for an earlier unit that calls the
+   command. It is not code of the unit. Keep it if it agrees with section 3, and say so
+   if it does not.
 2. Write the list of the step's acceptance statements, numbered in the order of the text.
    Begin each with the statement's own opening words, so that a script can find it in the
    step.
