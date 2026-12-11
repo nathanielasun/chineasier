@@ -317,7 +317,7 @@ without a brief repeating them. `AGENTS.md` then also names the folder of sectio
 - **Merging.** One pull request for each stage of the build order and one for the
   feasibility tests, and a large stage in two or three parts. The lead asks before it
   pushes a stage's branch and opens the pull request, and the owner reviews and merges it.
-  Inside a stage the lead joins units without asking (question 60).
+  Inside a stage the lead joins units without asking. The owner's decision.
 - **Opening a stage.** Nothing of a stage, or of the feasibility tests, is run until the
   owner opens it. From then on the lead may run workflows for that stage's units without
   asking again: at most ten agents in one run for one unit, and no more units at once than
