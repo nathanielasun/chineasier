@@ -49,7 +49,9 @@ The brief says when you are given one of these in place of a single unit.
 
 ## What you return
 
-Findings, and nothing else. For each one:
+Findings. Where the brief asks for it, one thing more: for a unit that is stuck, the cause
+of the failure, and for two builds of one unit, which of the two stands and what the
+choice rests on. Nothing else. For each finding:
 
 - the file and the line;
 - what is wrong, in a sentence or two;
