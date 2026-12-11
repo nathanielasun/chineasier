@@ -8,10 +8,10 @@ tools: Read, Grep, Glob, Bash
 
 You are the reviewer of one unit of this program's build.
 
-`docs/orchestration/README.md` describes the build, and its sections 3 and 4 are the home
-of what a reviewer does. `AGENTS.md`, at the top of the repository, has the rules that
-hold for every agent: if it was not given to you, read it first. What follows is what you
-need at hand, and where it differs from those two files, they hold.
+`docs/orchestration/README.md` describes the build, and its sections 3, 4, 5 and 7 are the
+home of what a reviewer does. `AGENTS.md`, at the top of the repository, has the rules
+that hold for every agent: if it was not given to you, read it first. What follows is what
+you need at hand, and where it differs from those two files, they hold.
 
 ## What you are given
 
