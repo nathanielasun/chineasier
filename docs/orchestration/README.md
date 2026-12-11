@@ -358,9 +358,10 @@ its rule 2 allows a correction to the text on a stage's branch (section 7).
   Others need the owner's eye or ear in part. For each, agents build the harness and write
   out what to do, the owner does it, and the result is kept as data.
 - **Merging.** One pull request for each stage of the build order and one for the
-  feasibility tests, and a large stage in two or three parts. The lead asks before it
-  pushes a stage's branch and opens the pull request, and the owner reviews and merges it.
-  Inside a stage the lead joins units without asking. The owner's decision.
+  feasibility tests that have a branch of their own (section 13), and a large stage in two
+  or three parts. The lead asks before it pushes a stage's branch and opens the pull
+  request, and the owner reviews and merges it. Inside a stage the lead joins units
+  without asking. The owner's decision.
 - **Opening a stage.** Nothing of a stage, or of the feasibility tests, is run until the
   owner opens it. From then on the lead may run workflows for that stage's units without
   asking again: at most ten agents in one run for one unit, and no more units at once than
@@ -440,9 +441,13 @@ beyond, which is one more reason to ask a scout one small question at a time.
    reliably. This outline is corrected from what the pilot shows before the rest is begun.
 6. Stages 1 to 9 in the README's order.
 
-Stage 0, the feasibility tests and each later stage have a branch of their own, to which
-the lead joins the units. It is named `build/<stage>-<topic>`, with `tests` for the
-feasibility tests.
+Stage 0 and each later stage have a branch of their own, to which the lead joins the
+units. It is named `build/<stage>-<topic>`. The two feasibility tests that need the
+scaffold alone, the trackpad and the map at full size, have a branch too, with `tests` for
+the stage. Each of the other five needs units of a stage, as the work list shows, and
+picture coverage and the handwriting thresholds decide what a later unit of that same
+stage rests on. The harness of such a test is built on its stage's branch, once the units
+it needs are joined, and its result is seen in that stage's pull request.
 
 ## 14. Decided by the owner
 
