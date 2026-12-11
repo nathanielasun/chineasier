@@ -358,13 +358,21 @@ def folders(readme: str) -> set[str]:
 
 
 def tests_named(readme: str) -> int:
-    """How many feasibility tests the README lists."""
+    """How many feasibility tests the README lists.
+
+    They are numbered from 1, in order. A line of running text may begin with a number and
+    a full stop where a sentence is wrapped, and it is a test only if its number is the next.
+    """
     match = re.search(r"^## Feasibility tests.*$", readme, re.M)
     if match is None:
         return 0
     following = re.search(r"^## ", readme[match.end() :], re.M)
     end = match.end() + following.start() if following else len(readme)
-    return len(re.findall(r"^\d+\. ", readme[match.end() : end], re.M))
+    count = 0
+    for number in re.findall(r"^(\d+)\. ", readme[match.end() : end], re.M):
+        if int(number) == count + 1:
+            count += 1
+    return count
 
 
 # ---------------------------------------------------------------------------------------

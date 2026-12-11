@@ -604,6 +604,18 @@ CASES = [
         ("`01.1` is a build step, and stands under no stage",),
     ),
     Case(
+        "work list: a wrapped line of the README that begins with a number is no test",
+        lambda: listed(
+            found=built(
+                README=BUILT["README"].replace(
+                    "2. The voices.\n",
+                    "2. The voices.\n\nWhat the second test fits is used again at build step\n"
+                    "6. No spoken answer is judged before then.\n",
+                )
+            )
+        ),
+    ),
+    Case(
         "work list: a feasibility test with no entry",
         lambda: listed(
             found=built(
