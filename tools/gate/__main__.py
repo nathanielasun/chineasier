@@ -4,8 +4,9 @@
 
 It prints one line for each thing that does not hold, as `path:line: check: message`, and
 exits with status 1. When everything holds it prints nothing and exits with status 0.
-Status 2 means that the gate itself is at fault: one of its checks no longer finds the
-fault that `selftest.py` puts before it, and no verdict is given.
+Status 2 means that no verdict is given: one of the checks no longer finds the fault that
+`selftest.py` puts before it, a file could not be read, or the command was not understood.
+The reason is then on standard error, and nothing is printed to standard output.
 
 `docs/orchestration/README.md` section 6 says what the gate decides and which parts it
 gains as the program is built. Today it has the checks of the documents, of the work
@@ -45,7 +46,11 @@ def main(arguments: list[str] | None = None) -> int:
         return 2
 
     root = Path(__file__).resolve().parents[2]
-    failures = documents.check(root) + worklist.check(root) + roles.check(root)
+    try:
+        failures = documents.check(root) + worklist.check(root) + roles.check(root)
+    except (OSError, UnicodeError) as error:
+        print(f"gate: a file could not be read, and no verdict is given: {error}", file=sys.stderr)
+        return 2
 
     if options.json:
         print(json.dumps([asdict(failure) for failure in failures], ensure_ascii=False, indent=2))

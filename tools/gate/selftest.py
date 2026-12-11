@@ -275,6 +275,7 @@ ROLE_FILES = {
     "builder-hard": ("opus", "xhigh"),
     "scout": ("haiku", "low"),
 }
+REVIEWER = "---\nname: reviewer\ndescription: Does one thing.\nmodel: fable\n"
 
 
 def role_file(name: str, model: str, effort: str, tools: str = "Read, Bash") -> str:
@@ -308,6 +309,28 @@ def reviewer(old: str, new: str) -> list[Failure]:
     if text.count(old) != 1:
         raise ValueError(f"the reviewer's file does not hold {old!r} once")
     return roled(reviewer=text.replace(old, new))
+
+
+def with_roles(**more: str | None) -> list[Failure]:
+    """Runs the whole check of the role files on a folder made for it.
+
+    The folder has the outline and a file for each role. `more` adds a file by its name,
+    or with None a folder of that name.
+    """
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        (root / roles.OUTLINE).parent.mkdir(parents=True)
+        (root / roles.OUTLINE).write_text(ROLES)
+        agents = root / roles.ROLE_FILES
+        agents.mkdir(parents=True)
+        for name, (model, effort) in ROLE_FILES.items():
+            (agents / f"{name}.md").write_text(role_file(name, model, effort))
+        for name, text in more.items():
+            if text is None:
+                (agents / f"{name}.md").mkdir()
+            else:
+                (agents / f"{name}.md").write_bytes(text.encode("latin-1"))
+        return roles.check(root)
 
 
 def with_nothing(check: Callable[[Path], list[Failure]]) -> list[Failure]:
@@ -1365,6 +1388,15 @@ CASES = [
         "roles: a closing line of dashes with something after it",
         lambda: reviewer("tools: Read, Bash\n---", "tools: Read, Bash\n--- #"),
         ("a role file opens with its fields",),
+    ),
+    Case(
+        "roles: a file that is not text in UTF-8",
+        lambda: with_roles(reviewer=REVIEWER + "effort: high\ntools: Read\n---\n\nCaf\xe9\n"),
+        (".claude/agents/reviewer.md:0: roles: the file is not text in UTF-8",),
+    ),
+    Case(
+        "roles: a folder with the name of a role file",
+        lambda: with_roles(notes=None),
     ),
     Case(
         "roles: every tool that a role file may name",

@@ -21,9 +21,11 @@ list and of the role files. This file says how its code is laid out.
 | `roles.py` | The checks of the role files in `.claude/agents/`. Each opens with a block of fields between two lines of three dashes. The runner reads that block as YAML, and the gate holds it to one way of writing a field: its name, a colon, a space and a plain value, all on one line. Anything else that YAML allows fails, so that the gate reads what the runner reads. Each file states its name, its description, its model, its effort and its tools, and no other field. The model and the effort are those that the outline's table of roles gives its role. A model is written by its family, as `opus`, or in full with the version that the table gives, as `claude-opus-5-5`. Every tool is on a list, kept in this file, of those that start no agent. |
 | `selftest.py` | A trial for each check: a small text with one fault put in, and the failure that must come back. |
 
-**A check is tried before it is trusted.** The gate runs every trial each time, before
-the checks. If a check no longer finds the fault put before it, the gate gives no verdict
-and exits with status 2.
+**A check is tried before it is trusted.** The gate runs every trial each time, before the
+checks. If a check no longer finds the fault put before it, the gate gives no verdict and
+exits with status 2. It gives none either where a file cannot be read or the command is
+not understood. With status 2 the reason is on standard error and nothing is printed to
+standard output, with `--json` or without.
 
 **To add a check**, write a function that takes texts and returns a list of `Failure`,
 call it from `check` in the file it belongs to, and give `selftest.py` one case with a

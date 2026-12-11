@@ -54,6 +54,8 @@ PLAIN = (
     "a value is written as YAML reads plain text: it opens with a letter or a digit, has "
     "no colon before a space and no space before a hash, and does not end with a colon"
 )
+# What stands in a text that was read as UTF-8 where its bytes were not.
+NOT_TEXT = "\ufffd"
 
 
 def reads_as_text(value: str) -> bool:
@@ -227,6 +229,9 @@ def check_roles(outline: Document, files: dict[str, Document]) -> list[Failure]:
             fail(0, "the outline's table of roles has no role that this file is for")
             continue
         role, said = wanted[stem]
+        if NOT_TEXT in found.text:
+            fail(0, "the file is not text in UTF-8")
+            continue
         opening = frontmatter(found.text)
         if opening is None:
             fail(
@@ -290,8 +295,15 @@ def check(root: Path) -> list[Failure]:
     outline = root / OUTLINE
     if not outline.is_file():
         return [Failure(CHECK, OUTLINE, 0, "the file is missing")]
+    # A folder is no role file, whatever its name. Bytes that are not UTF-8 are read as the
+    # mark that `check_roles` looks for, so such a file is reported and nothing is raised.
     files = {
-        path.stem: Document(path.name, f"{ROLE_FILES}/{path.name}", path.read_text())
+        path.stem: Document(
+            path.name,
+            f"{ROLE_FILES}/{path.name}",
+            path.read_text(encoding="utf-8", errors="replace"),
+        )
         for path in sorted((root / ROLE_FILES).glob("*.md"))
+        if path.is_file()
     }
     return check_roles(Document("README.md", OUTLINE, outline.read_text()), files)
