@@ -499,13 +499,15 @@ def check_work_list(
                 )
             elif staged and other.heading == TESTS:
                 # A unit that needs such a test is built on what the test needs as well.
-                for far in sorted(needed(other)):
-                    if by_name[far].place > entry.place:
-                        fail(
-                            entry.at("needs"),
-                            f"`{entry.name}` needs `{name}`, which is built on `{far}`, "
-                            f"and that stands later in the list",
-                        )
+                # Of those that stand later, the last is named.
+                built_on = [by_name[far] for far in needed(other)] or [other]
+                far = max(built_on, key=lambda unit: unit.place)
+                if far.place > entry.place:
+                    fail(
+                        entry.at("needs"),
+                        f"`{entry.name}` needs `{name}`, which is built on `{far.name}`, "
+                        f"and that stands later in the list",
+                    )
         if entry.name in needed(entry):
             fail(entry.at("needs"), f"the needs of `{entry.name}` lead back to it")
 

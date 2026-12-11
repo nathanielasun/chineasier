@@ -889,6 +889,12 @@ CASES = [
         ),
     ),
     Case(
+        "work list: a unit needs a test that needs nothing",
+        lambda: listed(
+            "- writes: `harness/F.1/`\n- needs: `00.a`\n", "- writes: `harness/F.1/`\n"
+        ),
+    ),
+    Case(
         "work list: a unit of a stage that lists the scaffold",
         lambda: listed("- needs: `01.2`, `F.1`", "- needs: `00.a`, `01.2`, `F.1`"),
         ("every unit of stages 1 to 9 is built on `00.a`",),
