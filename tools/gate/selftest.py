@@ -522,6 +522,49 @@ CASES = [
         ),
     ),
     Case(
+        "work list: a feasibility test whose class is empty",
+        lambda: listed("- needs: `00.a`\n- class: hard, by hand", "- needs: `00.a`\n- class: "),
+        ("`F.1`: `class` holds nothing",),
+    ),
+    Case(
+        "work list: a feasibility test with no class",
+        lambda: listed("- needs: `00.a`\n- class: hard, by hand\n", "- needs: `00.a`\n"),
+        ("`F.1` has no field `class`",),
+    ),
+    Case(
+        "work list: a unit checked by hand that writes nothing",
+        lambda: listed("- writes: `crates/lesson/`, `app/`, `harness/07.1a/`", "- writes: "),
+        ("`07.1a`: `writes` holds nothing",),
+    ),
+    Case(
+        "work list: a unit checked by hand with no line for what it writes",
+        lambda: listed("- writes: `crates/lesson/`, `app/`, `harness/07.1a/`\n", ""),
+        ("`07.1a` has no field `writes`",),
+    ),
+    Case(
+        "work list: a unit that builds nothing in a line of its own",
+        lambda: listed("- builds: `lesson_typed`", "- builds: "),
+        (
+            "`07.1b`: `builds` holds nothing",
+            "`lesson_typed`, which file 07 section 3 defines, is built by no unit",
+        ),
+    ),
+    Case(
+        "work list: a unit that needs nothing in a line of its own",
+        lambda: listed("- needs: `07.1a`", "- needs: "),
+        ("`07.1b`: `needs` holds nothing",),
+    ),
+    Case(
+        "work list: a unit that waits for nothing in a line of its own",
+        lambda: listed("- waits: `01.2`", "- waits: "),
+        ("`01.1`: `waits` holds nothing",),
+    ),
+    Case(
+        "work list: an open point with nothing in it",
+        lambda: listed("- open: The step names no source.", "- open: "),
+        ("`01.1`: `open` holds nothing",),
+    ),
+    Case(
         "work list: a line that is no field",
         lambda: listed("- class: hard\n\n## Stage 2", "- class: hard\nBuilt last.\n\n## Stage 2"),
         ("this line of `01.2` is not a field",),

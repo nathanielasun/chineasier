@@ -607,7 +607,9 @@ def units_and_steps(
             fail(entry.line, f"`{entry.name}` stands under \"{home}\"")
         if "part" in entry.fields:
             fail(entry.at("part"), f"`{entry.name}` is no part of a step")
-        if entry.heading == TESTS and ", by hand" not in entry.value("class"):
+        # A class that is missing or empty is reported where the list is read, and once.
+        stated = entry.holds("class")
+        if entry.heading == TESTS and stated and ", by hand" not in entry.value("class"):
             fail(entry.at("class"), f"`{entry.name}` is a feasibility test, and is checked by hand")
     for name in sorted(wanted):
         fail(0, f"`{name}` has no entry")
@@ -749,10 +751,12 @@ def pointers(
                 entry.at("writes"),
                 f"`{entry.name}`: what it writes is a list of folders, each as code",
             )
+        # Where the class or what is written is missing or empty, that alone is reported,
+        # and nothing is said of the harness that it would have decided.
         own = f"{HARNESSES}{entry.name}/"
         by_hand = ", by hand" in entry.value("class")
         harnesses = [folder for folder in entry.spans("writes") if folder.startswith(HARNESSES)]
-        if by_hand and not harnesses:
+        if by_hand and not harnesses and entry.holds("writes"):
             fail(
                 entry.at("writes"),
                 f"`{entry.name}` is checked by hand, and `{own}` is not among what it writes",
@@ -773,7 +777,7 @@ def pointers(
                     entry.at("writes"),
                     f"`{folder}` is not the folder of the unit's own harness, `{own}`",
                 )
-            elif not by_hand:
+            elif not by_hand and entry.holds("class"):
                 fail(
                     entry.at("writes"),
                     f"`{entry.name}` has no check by hand, and so no harness to write",
