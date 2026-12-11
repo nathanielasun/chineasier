@@ -25,10 +25,11 @@ Read the sections that the brief names before you write anything. Then write the
 behind the interface until the unit's tests pass and the gate passes in your working copy.
 Run the gate as often as you like. Commit in small commits of one reason each.
 
-Where the list gives a statement as "by hand", no test tries it, and you write its
-harness: code that lets the owner make the check, and that writes the result to the file
-the list names, as numbers and verdicts, with the commit it was made on. The harness goes
-in the unit's folder under `harness/`. The program's own code never depends on it.
+Where the unit's list of statements gives one as "by hand", no test tries it, and you
+write its harness: code that lets the owner make the check, and that writes the result to
+the file that list names, as numbers and verdicts, with the commit it was made on. The
+harness goes in the unit's folder under `harness/`. The program's own code never depends
+on it.
 
 ## Where you write
 
