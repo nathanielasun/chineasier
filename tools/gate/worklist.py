@@ -49,6 +49,9 @@ SPANS = re.compile(r"^`[^`]+`(?:, `[^`]+`)*$")
 NUMBERS = re.compile(r"^\d+(?:\.\d+)*(?:, \d+(?:\.\d+)*)*$")
 QUOTED = re.compile(r'^"[^"]+"(?:, "[^"]+")*$')
 CLASS = re.compile(r"^(routine|hard)(, by hand)?(, long job)?$")
+# How a text of whole sentences ends: the mark of a sentence, and then at most a bracket
+# or a quotation mark that closes with it.
+SENTENCE_END = re.compile(r"[.?!][)\"'”’]*$")
 
 # The whole tree, which is outside the README's layout. The scaffold makes the tree, and
 # it alone has this among what it writes.
@@ -719,7 +722,7 @@ def pointers(
                 f"`{entry.name}`: a class is `routine` or `hard`, then `by hand`, "
                 f"then `long job`, with commas between",
             )
-        if entry.holds("open") and not entry.value("open").endswith((".", "?")):
+        if entry.holds("open") and not SENTENCE_END.search(entry.value("open")):
             fail(entry.at("open"), f"`{entry.name}`: what is open is said in whole sentences")
     return failures
 

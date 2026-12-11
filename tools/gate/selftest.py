@@ -882,6 +882,13 @@ CASES = [
         ("`F.2`: a class is `routine` or `hard`",),
     ),
     Case(
+        "work list: an open point that ends inside a bracket",
+        lambda: listed(
+            "- open: The step names no source.",
+            "- open: The step names no source (the report lists what it found.)",
+        ),
+    ),
+    Case(
         "work list: an open point that is not a sentence",
         lambda: listed("- open: The step names no source.", "- open: no source"),
         ("`01.1`: what is open is said in whole sentences",),
