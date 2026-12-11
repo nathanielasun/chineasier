@@ -227,14 +227,14 @@ each language's tools with the scaffold, and each unit's tests with the unit.
 
 ## 7. When a unit is stuck, and when the text is at fault
 
-**A unit that does not pass.** After two rounds of repair the lead reads the failure. If
-the fault is in the approach, the lead writes a new plan into the brief and the unit is
-built again. A routine unit that has come this far is a hard one, whatever the work list
-said: its class is changed, and the builder of a hard unit takes it. If the cause is not
-understood, the failure goes to Fable 5.2 as a question of its own: it finds the cause and
-writes no code, and the builder repairs the unit from what it found. So no unit is
-reviewed by the model that built it. A unit that still does not pass is put to the owner
-with what is known.
+**A unit that does not pass.** After two rounds of repair the lead reads the failure. A
+routine unit that has failed two rounds is treated as a hard one from then on, whatever
+the work list said, and the builder of a hard unit takes it. If the fault is in the
+approach, the lead writes a new plan into the brief and the unit is built again. If the
+cause is not understood, the failure goes to Fable 5.2 as a question of its own: it finds
+the cause and writes no code, and the unit's builder repairs it from what was found. So no
+unit is reviewed by the model that built it. A unit that still does not pass is put to the
+owner with what is known.
 
 **A text that is wrong, silent or of two minds.** A builder never guesses and never edits
 the architecture: it returns the question. The lead then does one of three things.
