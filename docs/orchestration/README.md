@@ -351,8 +351,11 @@ Where this outline speaks of the standing rules, it means those.
 - **Merging.** One pull request for each stage of the build order and one for the two
   feasibility tests that share a branch of their own (section 13), and a large stage in
   two or three parts. The lead asks before it pushes a stage's branch and opens the pull
-  request, and the owner reviews and merges it. Inside a stage the lead joins units
-  without asking. The owner's decision.
+  request, and the owner reviews and merges it. The order of that review is the owner's:
+  the work is built and committed to its branch, the owner tries it on this machine, and
+  then approves the pull request or rejects it with reasons, after which the build goes on
+  or repairs what the reasons name. Inside a stage the lead joins units without asking.
+  The owner's decision.
 - **Opening a stage.** Nothing of a stage, or of the feasibility tests, is run until the
   owner opens it. From then on the lead may run workflows for that stage's units without
   asking again: at most ten agents in one run for one unit, and no more units at once than
@@ -444,7 +447,7 @@ request.
 
 ## 14. Decided by the owner
 
-Eight choices in this outline were the owner's to make, and each was put as a numbered
+Nine choices in this outline were the owner's to make, and each was put as a numbered
 question. The decision is written into the place named in the last column, which is its
 home, and this table only points there.
 
@@ -458,3 +461,4 @@ home, and this table only points there.
 | 64 | Which branch a correction to the text goes on during the build | The stage's own branch, as a commit of its own. Rule 2 of `AGENTS.md` allows it (section 7). |
 | 65 | Whether the scaffold is built before the feasibility tests | Yes: the tests that read the trackpad or draw the map need its window (section 13). |
 | 66 | Whether a trace of the owner's handwriting may be committed | No trace of anyone's handwriting goes into git: the repository is the same whoever uses the program, and a hand is formed by practising in it (`AGENTS.md`, with the standing rules). |
+| 67 | Where the five feasibility tests that need units of a stage are reviewed | Each in the pull request of the stage it is built on, by the order the owner gave for every review: built, committed to its branch, tried by the owner on this machine, and then the pull request approved or rejected with reasons (sections 10 and 13). |
