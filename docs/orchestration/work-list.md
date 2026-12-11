@@ -44,7 +44,8 @@ has shown how much one builder holds.
 
 ### `F.2` The voices
 
-- reads: README: "Feasibility tests"; 05: 2.1, 4.9, 4.12, 7; 06: 4.4, 4.15, 5, 7; 09: 7
+- reads: README: "Feasibility tests"; 05: 2.1, 4.9, 4.12, 7; 06: 4.4, 4.5, 4.6, 4.7, 4.13,
+  4.15, 5, 7; 09: 7
 - writes: `harness/F.2/`
 - needs: `05.14`, `06.6`, `06.8`, `06.16`
 - waits: `06.5`
@@ -941,7 +942,7 @@ has shown how much one builder holds.
 
 ### `08.8` Destinations
 
-- reads: 08: 3.2, 3.4, 4.6, 4.12; 02: 3.2, 4.14; 09: 4.7
+- reads: 08: 3.2, 3.4, 4.6, 4.12; 02: 3.2, 4.14; 09: 4.5, 4.7
 - calls: 02: `learner_set_destination`, `learner_clear_destination`,
   `learner_destinations`, `learner_route`
 - writes: `app/`
