@@ -39,38 +39,64 @@ TOOL_LIST = re.compile(r"^\w+(?:, \w+)*$")
 MODELS = ("fable", "opus", "sonnet", "haiku")
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 
-# A field of the block that opens a role file. Spaces may stand before its colon.
-FIELD = re.compile(r"^([A-Za-z_]+)\s*:\s*(.*)$")
+# A line of the block that opens a role file: a field's name, a colon, and then a space
+# and the value, all on that line. The runner reads the block as YAML, which has many
+# other ways to write a field: a name in quotes, a value on the lines that follow, a list
+# with a dash for each item, a value in quotes or with a comment after it. A role file
+# uses none of them, so that what the gate reads is what the runner reads.
+FIELD = re.compile(r"^([A-Za-z_]+):(?: (.*))?$")
+FENCE = "---"
+FORM = (
+    "each line of a role file's opening block is a field's name, a colon, a space and "
+    "the value, all on that line"
+)
+PLAIN = (
+    "a value is written as YAML reads plain text: it opens with a letter or a digit, has "
+    "no colon before a space and no space before a hash, and does not end with a colon"
+)
 
 
-def plain(value: str) -> str:
-    """A field's value as the runner reads it: with no comment after it or quotes round it."""
-    value = re.sub(r"(?:^|\s)#.*$", "", value).strip()
-    if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'":
-        value = value[1:-1]
-    return value
+def reads_as_text(value: str) -> bool:
+    """Whether YAML reads a value as the text that is written."""
+    return (
+        value[0].isalnum()
+        and ": " not in value
+        and " #" not in value
+        and not value.endswith(":")
+    )
 
 
-def frontmatter(text: str) -> tuple[dict[str, tuple[str, int]], list[tuple[str, int]]] | None:
+Fields = dict[str, tuple[str, int]]
+
+
+def frontmatter(text: str) -> tuple[Fields, list[tuple[str, int]], list[tuple[int, str]]] | None:
     """The fields between the two lines of dashes that open a role file.
 
     Each is given with its line. With them come the fields that the block states a second
-    time, each with the line of that second time. None means that the file does not open
-    with such a block.
+    time, each with the line of that second time, and the lines that are not written in
+    the form of a role file, each with what is asked of it. None means that the file does
+    not open with such a block.
     """
     lines = text.split("\n")
-    if not lines or lines[0].strip() != "---":
+    if lines[0] != FENCE:
         return None
-    fields: dict[str, tuple[str, int]] = {}
+    fields: Fields = {}
     again: list[tuple[str, int]] = []
+    unread: list[tuple[int, str]] = []
     for number, line in enumerate(lines[1:], 2):
-        if line.strip() == "---":
-            return fields, again
+        if line == FENCE:
+            return fields, again, unread
         found = FIELD.match(line)
-        if found and found.group(1) in fields:
-            again.append((found.group(1), number))
-        elif found:
-            fields[found.group(1)] = (plain(found.group(2)), number)
+        if found is None:
+            unread.append((number, FORM))
+            continue
+        key, value = found.group(1), (found.group(2) or "").strip()
+        if key in fields:
+            again.append((key, number))
+            continue
+        if value and not reads_as_text(value):
+            unread.append((number, PLAIN))
+        fields[key] = (value, number)
     return None
 
 
@@ -166,11 +192,21 @@ def check_roles(outline: Document, files: dict[str, Document]) -> list[Failure]:
         role, said = wanted[stem]
         opening = frontmatter(found.text)
         if opening is None:
-            fail(1, "a role file opens with its fields, between two lines of three dashes")
+            fail(
+                1,
+                "a role file opens with its fields, between two lines that hold three "
+                "dashes and nothing else",
+            )
             continue
-        fields, again = opening
+        fields, again, unread = opening
+        for line, message in unread:
+            fail(line, message)
         for key, line in again:
             fail(line, f"a role file states its `{key}` once, and this is a second time")
+        if unread:
+            # The runner may read such a block otherwise than the gate does, so nothing
+            # more is said of what it holds.
+            continue
         for key in FIELDS:
             if not fields.get(key, ("", 0))[0]:
                 fail(1, f"a role file states its `{key}`")

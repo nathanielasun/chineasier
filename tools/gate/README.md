@@ -18,7 +18,7 @@ list and of the role files. This file says how its code is laid out.
 | `__main__.py` | The command. It runs the trials, then the checks, and prints the failures. |
 | `documents.py` | The checks of the documents, which `docs/architecture/README.md` lists under "How the architecture files will be checked". |
 | `worklist.py` | The checks of the work list, `docs/orchestration/work-list.md`: each thing an entry points at is there. |
-| `roles.py` | The checks of the role files in `.claude/agents/`. Each states its name, its description, its model, its effort and its tools, and no other field. The model and the effort are those that the outline's table of roles gives its role. Every tool is on a list, kept in this file, of those that start no agent. |
+| `roles.py` | The checks of the role files in `.claude/agents/`. Each opens with a block of fields between two lines of three dashes. The runner reads that block as YAML, and the gate holds it to one way of writing a field: its name, a colon, a space and a plain value, all on one line. Anything else that YAML allows fails, so that the gate reads what the runner reads. Each file states its name, its description, its model, its effort and its tools, and no other field. The model and the effort are those that the outline's table of roles gives its role. Every tool is on a list, kept in this file, of those that start no agent. |
 | `selftest.py` | A trial for each check: a small text with one fault put in, and the failure that must come back. |
 
 **A check is tried before it is trusted.** The gate runs every trial each time, before

@@ -1258,10 +1258,6 @@ CASES = [
         lambda: roled(reviewer=role_file("reviewer", "claude-fable-5-2", "high")),
     ),
     Case(
-        "roles: a value in quotes, and one with a comment after it",
-        lambda: roled(reviewer=role_file("reviewer", '"fable"', "high  # as the outline has it")),
-    ),
-    Case(
         "roles: the lowest of the models and of the efforts",
         lambda: roled(scout=role_file("scout", "haiku", "medium")),
         ("agents/scout.md:5: roles: its effort is `medium`",),
@@ -1272,6 +1268,88 @@ CASES = [
             ROLES.replace("Fable 5.2, high effort", "Fable 5.2, max effort"),
             reviewer=role_file("reviewer", "fable", "max"),
         ),
+    ),
+    Case(
+        "roles: a value in quotes",
+        lambda: reviewer("model: fable", 'model: "fable"'),
+        ("agents/reviewer.md:4: roles: a value is written as YAML reads plain text",),
+    ),
+    Case(
+        "roles: a value with a comment after it",
+        lambda: reviewer("effort: high", "effort: high # as the outline has it"),
+        ("agents/reviewer.md:5: roles: a value is written as YAML reads plain text",),
+    ),
+    Case(
+        "roles: a description with a colon and a space in it",
+        lambda: reviewer("Does one thing.", "Reviews: one unit."),
+        ("agents/reviewer.md:3: roles: a value is written as YAML reads plain text",),
+    ),
+    Case(
+        "roles: a description that ends with a colon",
+        lambda: reviewer("Does one thing.", "Does one thing:"),
+        ("a value is written as YAML reads plain text",),
+    ),
+    Case(
+        "roles: a description that opens with a mark of YAML",
+        lambda: reviewer("Does one thing.", "*Does* one thing."),
+        ("a value is written as YAML reads plain text",),
+    ),
+    Case(
+        "roles: a description with a colon, a hash and a dash that YAML reads as text",
+        lambda: reviewer("Does one thing.", "1 thing - see docs/a.md:3, issue#12, a:b."),
+    ),
+    Case(
+        "roles: a field whose name is in quotes",
+        lambda: reviewer("tools:", '"isolation": worktree\ntools:'),
+        ("agents/reviewer.md:6: roles: each line of a role file's opening block is",),
+    ),
+    Case(
+        "roles: a field whose name has a hyphen",
+        lambda: reviewer("tools:", "run-in-background: true\ntools:"),
+        ("each line of a role file's opening block is",),
+    ),
+    Case(
+        "roles: a field written as a key of its own line",
+        lambda: reviewer("tools:", "? isolation\ntools:"),
+        ("each line of a role file's opening block is",),
+    ),
+    Case(
+        "roles: tools written as a list on the lines that follow",
+        lambda: reviewer("tools: Read, Bash", "tools:\n  - Read\n  - Agent"),
+        (
+            "agents/reviewer.md:7: roles: each line of a role file's opening block is",
+            "agents/reviewer.md:8: roles: each line of a role file's opening block is",
+        ),
+    ),
+    Case(
+        "roles: a field that is indented",
+        lambda: reviewer("effort: high", "  effort: high"),
+        ("each line of a role file's opening block is",),
+    ),
+    Case(
+        "roles: an empty line in the opening block",
+        lambda: reviewer("effort: high\n", "effort: high\n\n"),
+        ("each line of a role file's opening block is",),
+    ),
+    Case(
+        "roles: a field with no space after its colon",
+        lambda: reviewer("effort: high", "effort:high"),
+        ("each line of a role file's opening block is",),
+    ),
+    Case(
+        "roles: an opening line of dashes that is indented",
+        lambda: roled(reviewer="  " + role_file("reviewer", "fable", "high")),
+        ("agents/reviewer.md:1: roles: a role file opens with its fields",),
+    ),
+    Case(
+        "roles: a closing line of dashes that is indented",
+        lambda: reviewer("tools: Read, Bash\n---", "tools: Read, Bash\n  ---"),
+        ("a role file opens with its fields",),
+    ),
+    Case(
+        "roles: a closing line of dashes with something after it",
+        lambda: reviewer("tools: Read, Bash\n---", "tools: Read, Bash\n--- #"),
+        ("a role file opens with its fields",),
     ),
     Case(
         "roles: every tool that a role file may name",
@@ -1364,7 +1442,7 @@ CASES = [
     ),
     Case(
         "roles: tools that are not listed in the form of the role files",
-        lambda: roled(reviewer=role_file("reviewer", "fable", "high", "[Read, Agent]")),
+        lambda: roled(reviewer=role_file("reviewer", "fable", "high", "Read,Agent")),
         ("its tools are names with a comma and a space between",),
     ),
     Case(
@@ -1397,12 +1475,8 @@ CASES = [
     ),
     Case(
         "roles: a field with a space before its colon",
-        lambda: roled(
-            reviewer=role_file("reviewer", "fable", "high").replace(
-                "tools:", "isolation : worktree\ntools:"
-            )
-        ),
-        ("no role file asks the runner for one",),
+        lambda: reviewer("tools:", "isolation : worktree\ntools:"),
+        ("each line of a role file's opening block is",),
     ),
     Case(
         "roles: an outline with no table of roles",
