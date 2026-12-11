@@ -10,14 +10,15 @@ With `--json` it prints the failures as a JSON list, which is empty when everyth
 It needs only Python's standard library, and is run here on Python 3.15.
 
 `docs/orchestration/README.md` section 6 says what the gate decides and which parts it
-gains as the program is built. Today it has the checks of the documents and of the work
-list. This file says how its code is laid out.
+gains as the program is built. Today it has the checks of the documents, of the work
+list and of the role files. This file says how its code is laid out.
 
 | File | Holds |
 |---|---|
 | `__main__.py` | The command. It runs the trials, then the checks, and prints the failures. |
 | `documents.py` | The checks of the documents, which `docs/architecture/README.md` lists under "How the architecture files will be checked". |
 | `worklist.py` | The checks of the work list, `docs/orchestration/work-list.md`: each thing an entry points at is there. |
+| `roles.py` | The checks of the role files in `.claude/agents/`: each states the model and the effort that the outline's table of roles gives its role, and none can start an agent. |
 | `selftest.py` | A trial for each check: a small text with one fault put in, and the failure that must come back. |
 
 **A check is tried before it is trusted.** The gate runs every trial each time, before

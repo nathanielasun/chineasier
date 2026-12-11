@@ -8,8 +8,8 @@ Status 2 means that the gate itself is at fault: one of its checks no longer fin
 fault that `selftest.py` puts before it, and no verdict is given.
 
 `docs/orchestration/README.md` section 6 says what the gate decides and which parts it
-gains as the program is built. Today it has the checks of the documents and of the work
-list.
+gains as the program is built. Today it has the checks of the documents, of the work
+list and of the role files.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 import documents
+import roles
 import selftest
 import worklist
 
@@ -44,7 +45,7 @@ def main(arguments: list[str] | None = None) -> int:
         return 2
 
     root = Path(__file__).resolve().parents[2]
-    failures = documents.check(root) + worklist.check(root)
+    failures = documents.check(root) + worklist.check(root) + roles.check(root)
 
     if options.json:
         print(json.dumps([asdict(failure) for failure in failures], ensure_ascii=False, indent=2))

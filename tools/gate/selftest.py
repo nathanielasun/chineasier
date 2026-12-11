@@ -12,6 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 import documents
+import roles
 import worklist
 from documents import Document, Failure
 
@@ -228,6 +229,48 @@ def listed(old: str = "", new: str = "", found: dict[str, Document] | None = Non
     text = LIST.replace(old, new) if old else LIST
     found = built() if found is None else found
     return worklist.check_work_list(found, Document("list.md", "list.md", text))
+
+
+# An outline with a table of roles, and a file for each role but the lead.
+ROLES = (
+    "# Outline\n\n"
+    "## 3. The roles\n\n"
+    "| Role | Model and effort | What it does |\n|---|---|---|\n"
+    "| Lead | The session's own model | Plans. |\n"
+    "| Reviewer | Fable 5.2, high effort | Reviews. |\n"
+    "| Builder | Sonnet 5.5 at medium effort for a routine unit. Opus 5.5 at xhigh effort"
+    " for a hard one. | Builds. |\n"
+)
+ROLE_FILES = {
+    "reviewer": ("fable", "high"),
+    "builder-routine": ("sonnet", "medium"),
+    "builder-hard": ("opus", "xhigh"),
+}
+
+
+def role_file(name: str, model: str, effort: str, tools: str = "Read, Bash") -> str:
+    """The text of a role file."""
+    return (
+        f"---\nname: {name}\ndescription: Does one thing.\nmodel: {model}\n"
+        f"effort: {effort}\ntools: {tools}\n---\n\nStanding instructions.\n"
+    )
+
+
+def roled(outline_text: str = ROLES, **changed: str | None) -> list[Failure]:
+    """Checks the role files, with the texts given by name put in place or taken away.
+
+    A name is written with `_` where the file has `-`.
+    """
+    texts: dict[str, str | None] = {
+        name: role_file(name, model, effort) for name, (model, effort) in ROLE_FILES.items()
+    }
+    texts.update({name.replace("_", "-"): text for name, text in changed.items()})
+    files = {
+        name: Document(f"{name}.md", f"agents/{name}.md", text)
+        for name, text in texts.items()
+        if text is not None
+    }
+    return roles.check_roles(Document("README.md", "outline.md", outline_text), files)
 
 
 @dataclass(frozen=True)
@@ -713,6 +756,69 @@ CASES = [
         "work list: an open point that is not a sentence",
         lambda: listed("- open: The step names no source.", "- open: no source"),
         ("`01.1`: what is open is said in whole sentences",),
+    ),
+    # The role files.
+    Case("roles: a file for each role but the lead", lambda: roled()),
+    Case(
+        "roles: a role with no file",
+        lambda: roled(builder_hard=None),
+        ('the role "Builder" has no file `builder-hard.md`',),
+    ),
+    Case(
+        "roles: a file that is for no role",
+        lambda: roled(scout=role_file("scout", "haiku", "medium")),
+        ("the outline's table of roles has no role that this file is for",),
+    ),
+    Case(
+        "roles: a model that is not the role's",
+        lambda: roled(reviewer=role_file("reviewer", "opus", "high")),
+        ("its model is `opus`",),
+    ),
+    Case(
+        "roles: an effort that is not the role's",
+        lambda: roled(builder_hard=role_file("builder-hard", "opus", "high")),
+        ("its effort is `high`",),
+    ),
+    Case(
+        "roles: the routine builder with the hard builder's model",
+        lambda: roled(builder_routine=role_file("builder-routine", "opus", "medium")),
+        ("its model is `opus`",),
+    ),
+    Case(
+        "roles: a file that does not open with its fields",
+        lambda: roled(reviewer="Standing instructions.\n"),
+        ("a role file opens with its fields",),
+    ),
+    Case(
+        "roles: a field left out",
+        lambda: roled(
+            reviewer=role_file("reviewer", "fable", "high").replace("effort: high\n", "")
+        ),
+        ("a role file states its `effort`",),
+    ),
+    Case(
+        "roles: a name that is not the file's",
+        lambda: roled(reviewer=role_file("review", "fable", "high")),
+        ("the file is `reviewer.md`, and its name is `review`",),
+    ),
+    Case(
+        "roles: a role that can start an agent",
+        lambda: roled(reviewer=role_file("reviewer", "fable", "high", "Read, Agent")),
+        ("no role starts another agent",),
+    ),
+    Case(
+        "roles: a role file that asks the runner for a working copy",
+        lambda: roled(
+            reviewer=role_file("reviewer", "fable", "high").replace(
+                "tools:", "isolation: worktree\ntools:"
+            )
+        ),
+        ("no role file asks the runner for one",),
+    ),
+    Case(
+        "roles: an outline with no table of roles",
+        lambda: roled("# Outline\n\nNo table.\n"),
+        ('no table whose header begins with "Role" was found',),
     ),
 ]
 
