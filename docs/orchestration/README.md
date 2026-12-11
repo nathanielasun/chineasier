@@ -68,7 +68,7 @@ the architecture file that states it.
 | `builds` | The commands of its own file that it builds, each by its name in section 3 of that file. Every command that a section 3 defines is built by one unit. |
 | `calls` | The commands of other files that it calls, by file, each by its name in section 3 of that file |
 | `writes` | The folders it may change. Two units that run at once never share one. Until the scaffold has made the tree these are folders of the README's layout, which are too wide to keep two units of a stage apart, and the lead narrows them once it has. |
-| `needs` | The units that must be joined before it can start |
+| `needs` | The units it is built on directly, each of which must be joined before it can start. Every unit of stages 1 to 9 is built on `00.a` and `00.b`, and none lists them. |
 | `class` | Who builds it: `routine`, or `hard`, where the text leaves the approach open or a mistake would be costly to find later. After that come the marks that apply: `by hand`, where a check needs the owner's hands, ears or voice, and `long job`, where a check waits on hours of work by the machine. Section 4 says what becomes of a unit with a mark. |
 
 A command that one unit builds and another calls is a **seam** between the two.
