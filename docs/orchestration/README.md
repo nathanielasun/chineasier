@@ -321,7 +321,7 @@ without a brief repeating them. `AGENTS.md` then also names the folder of sectio
 - **Opening a stage.** Nothing of a stage, or of the feasibility tests, is run until the
   owner opens it. From then on the lead may run workflows for that stage's units without
   asking again: at most ten agents in one run for one unit, and no more units at once than
-  section 8 allows. A wider run is asked for first (question 61).
+  section 8 allows. A wider run is asked for first. The owner's decision.
 - **Spending.** The owner gives a token target with each stage. The lead keeps its runs
   within it, reports against it, and stops at it.
 - **A second opinion from another maker's model**, as the carbon review of the
