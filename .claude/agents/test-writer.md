@@ -76,6 +76,7 @@ sentence it turns on, and write the tests that do not depend on it.
 - The list of statements, and for each its test, or "by hand" with the reason and the file
   of its result, or the unit it waits for.
 - Each later unit that a statement needs and the brief did not list under `waits`.
+- Each signature that was in place before you and does not agree with section 3.
 - The questions that the text did not answer.
 
 For a finding: the commit of the new test and how it fails, or that the finding could not
