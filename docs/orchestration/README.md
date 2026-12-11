@@ -99,7 +99,11 @@ them. The architecture runs to about 240,000 words, and an agent given all of it
 read what it does not need.
 
 **A working copy** is a git worktree: a second checkout of the repository in a folder of
-its own, so that two builders never write to the same files.
+its own, so that two builders never write to the same files. The lead makes one for each
+unit, cut from the stage's branch, and every agent of the unit works in it. The runner can
+make a working copy for an agent by itself, and that way is not used: it cuts the copy
+from the repository's default branch, which does not hold the units already joined to the
+stage.
 
 **A role file** sets one role down for the runner: its model, its effort, the tools it may
 use and its standing instructions. The files are in `.claude/agents/`. There is one for
