@@ -7,8 +7,8 @@ is to be written: by several models, each given the work it does well for its pr
 one that plans, reviews and answers to the owner. It is an outline. It names the roles,
 the unit of work, the phases a unit passes through, the checks that decide whether a unit
 is done, and what stays with the owner. The work list and the role files are written from
-it, and are in the repository with it (sections 2 and 3). The briefs and the scripts are
-written as the build goes, a unit at a time.
+it, and are in the repository with it (sections 2 and 3). The briefs, and the scripts that
+start a unit's agents (section 5), are written as the build goes, a unit at a time.
 
 Nothing here runs until the owner says so. `AGENTS.md` allows no code before the
 architecture is accepted, and no agent is started for the build until the owner has opened
