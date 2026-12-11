@@ -148,12 +148,13 @@ decides.
 hold the trackpad, listen or speak. A unit with such a statement is marked `by hand`. It
 passes through the same phases, and what is built for that statement is its **harness**:
 code that lets the owner make the check and that writes the result to a file in the
-repository, as numbers and verdicts, with the commit it was made on. The recordings
-themselves stay out of git (section 9), and the program does not depend on a harness. A
-`long job` is a check that the machine works at for hours. It belongs to the slow part of
-the gate (section 6), which writes such a file too. The gate reads the file as the result
-of the check. Until the file is there the gate reports the check as **owed**, and fails
-nothing for it.
+repository, as numbers and verdicts, with the commit it was made on. A harness is kept
+under `harness/`, in a folder of its unit's name, and that folder stands among the unit's
+`writes`. The recordings themselves stay out of git (section 9), and the program does not
+depend on a harness. A `long job` is a check that the machine works at for hours. It
+belongs to the slow part of the gate (section 6), which writes such a file too. The gate
+reads the file as the result of the check. Until the file is there the gate reports the
+check as **owed**, and fails nothing for it.
 
 **A unit that waits.** A step can ask for more than can be tried when its unit is built.
 `learner rescore` of file 02 belongs to stage 2 and runs every scorer again, and the
