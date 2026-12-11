@@ -618,8 +618,10 @@ Each architecture file names its fallback in case its test fails.
    asked when its step arrives. Three things are built here ahead of their own steps,
    because the lesson engine cannot run without them: file 03's capture layer, since
    choosing is by touch, its `ink_reference`, from which a character's strokes are drawn,
-   and file 04's `build_reveal`, which an introduction uses. File 07 section 8 has a table
-   of what each step can teach, ask and capture.
+   and file 04's `build_reveal`, which an introduction uses. File 05's commands that play
+   a clip are built here too, since picking a clip reads step 2's learner model (file 05
+   section 8). File 07 section 8 has a table of what each step can teach, ask and
+   capture.
 4. Writing pad.
 5. Knowledge map. Its placement, `layout place`, is built with step 1, since `build`
    stops for a word that has no place (file 08 section 8).
@@ -633,6 +635,7 @@ Each architecture file names its fallback in case its test fails.
    of passages is written and reviewed outside the program. It can be begun once step 2's
    tool `learner order` has worked out the usual order of teaching over step 1's build,
    and it needs file 05's voices before a passage is in a build (file 09 section 8).
+   File 05's `audio_stretched`, which only a reading asks for, is built here.
 9. The pinyin tool.
 
 ## Settled during the build
