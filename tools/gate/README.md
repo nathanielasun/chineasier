@@ -53,6 +53,7 @@ with the architecture's files:
   row for "`layout place` (file 08)" does.
 - A unit needs, or waits for, the unit that builds each command it calls.
 - Every folder under `writes` is one of the README's layout, or the folder of the unit's
-  own harness, which a unit has when it is checked by hand and only then.
+  own harness, which a unit has when it is checked by hand and only then. The scaffold
+  alone writes `./`, the whole tree.
 - A unit's needs stand before it in the list and do not lead back to it. What it waits
   for stands after it, and is not among its needs.

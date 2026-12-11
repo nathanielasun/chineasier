@@ -646,6 +646,11 @@ CASES = [
         ("`data/` is not a folder of the README's layout",),
     ),
     Case(
+        "work list: the whole tree, written by a unit that is not the scaffold",
+        lambda: listed("- writes: `crates/`\n- needs: `00.a`", "- writes: `./`\n- needs: `00.a`"),
+        ("`./` is the whole tree, which only the scaffold writes, and `00.b` is not",),
+    ),
+    Case(
         "work list: a unit checked by hand with no folder for its harness",
         lambda: listed("`crates/lesson/`, `app/`, `harness/07.1a/`", "`crates/lesson/`, `app/`"),
         ("`07.1a` is checked by hand, and `harness/07.1a/` is not among what it writes",),

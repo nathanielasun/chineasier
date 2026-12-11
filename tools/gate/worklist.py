@@ -50,8 +50,9 @@ NUMBERS = re.compile(r"^\d+(?:\.\d+)*(?:, \d+(?:\.\d+)*)*$")
 QUOTED = re.compile(r'^"[^"]+"(?:, "[^"]+")*$')
 CLASS = re.compile(r"^(routine|hard)(, by hand)?(, long job)?$")
 
-# The folder outside the README's layout that the scaffold writes in: the whole tree.
-OTHER_FOLDERS = frozenset({"./"})
+# The whole tree, which is outside the README's layout. The scaffold makes the tree, and
+# it alone has this among what it writes.
+WHOLE_TREE = "./"
 # The folder that holds every harness. A unit's own is the folder of its name there.
 HARNESSES = "harness/"
 # The folders of the README's layout that no unit writes in.
@@ -518,7 +519,7 @@ def pointers(
     known = {key: headings(found.text) for key, found in architecture.items()}
     readme = architecture["README"].text if "README" in architecture else ""
     titles = re.findall(r"^#{2,3} (.+)$", readme, re.M)
-    allowed = (folders(readme) - NOT_WRITTEN) | OTHER_FOLDERS
+    allowed = folders(readme) - NOT_WRITTEN
     written = {
         key: written_in(section(found.text, "3"))
         for key, found in architecture.items()
@@ -598,7 +599,14 @@ def pointers(
                 f"`{entry.name}` is checked by hand, and `{own}` is not among what it writes",
             )
         for folder in entry.spans("writes"):
-            if folder not in harnesses:
+            if folder == WHOLE_TREE:
+                if entry.name != SCAFFOLD[0]:
+                    fail(
+                        entry.at("writes"),
+                        f"`{WHOLE_TREE}` is the whole tree, which only the scaffold writes, "
+                        f"and `{entry.name}` is not the scaffold",
+                    )
+            elif folder not in harnesses:
                 if folder not in allowed:
                     fail(entry.at("writes"), f"`{folder}` is not a folder of the README's layout")
             elif folder != own:
