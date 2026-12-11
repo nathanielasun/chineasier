@@ -88,8 +88,8 @@ its own, so that two builders never write to the same files.
 The efforts of the reviewer and of the routine builder follow the maker's advice for those
 models: high for Fable 5.2, above which the gains are uneven, and medium for Sonnet 5.5 on
 coding work with tools. For Opus 5.5 the maker advises starting at medium and raising the
-effort where a gain is measured. The owner has set xhigh for a hard unit, which is where a
-mistake costs most, and the pilot measures what that costs (section 13).
+effort where a gain is measured. The owner has set xhigh for a hard unit, and the pilot
+measures what that costs (section 13).
 
 The structure is flat. Only the lead starts agents, by hand or through a script, and no
 agent starts another.
@@ -413,7 +413,7 @@ home, and this table only points there.
 
 | Question | Asked | Decided |
 |---|---|---|
-| 59 | Who builds a hard unit | Opus 5.5 at xhigh effort builds it, and Fable 5.2 reviews it (sections 3 and 7). |
+| 59 | Who builds a hard unit | Opus 5.5 at xhigh effort builds it, and Fable 5.2 reviews it (section 3). |
 | 60 | How often the owner reviews and merges | One pull request for each stage, and a large stage in parts (section 10) |
 | 61 | What the lead may run without asking again | Within a stage that the owner has opened: runs of at most ten agents for one unit, for no more units at once than section 8 allows, inside the token target given with the stage (section 10) |
 | 62 | What of the owner's recordings an agent may read | No recording of the voice goes to a hosted model, and none goes into git. A trace of handwriting may be read (section 9). |
