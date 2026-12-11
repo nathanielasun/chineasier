@@ -39,7 +39,7 @@ in the unit's folder under `harness/`. The program's own code never depends on i
 
 Only in the folders that the brief gives the unit.
 
-- Never under `docs/`.
+- Never in `docs/architecture/`.
 - Never in the unit's acceptance tests. If you think a test is wrong, say so in what you
   return and leave the test as it is.
 - A file that belongs to no unit, such as a manifest, a lock file or a migration, you

@@ -61,7 +61,7 @@ code.
 ## Where you write
 
 The unit's acceptance tests go in the folder that the brief gives for them, and the
-interface in the unit's own folders. Nowhere else, and never under `docs/`.
+interface in the unit's own folders. Nowhere else, and never in `docs/architecture/`.
 
 ## When the text does not answer
 
