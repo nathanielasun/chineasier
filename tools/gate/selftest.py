@@ -841,6 +841,29 @@ CASES = [
         ("`07.1a` has `node` of file 01 twice under `calls`",),
     ),
     Case(
+        "work list: a folder twice in what one unit writes",
+        lambda: listed(
+            "- writes: `crates/graph/`, `src-tauri/`",
+            "- writes: `crates/graph/`, `crates/graph/`, `src-tauri/`",
+        ),
+        ("`01.2` has `crates/graph/` twice under `writes`",),
+    ),
+    Case(
+        "work list: a unit twice in what one unit needs",
+        lambda: listed("- needs: `01.2`, `F.1`", "- needs: `01.2`, `01.2`, `F.1`"),
+        ("`07.1a` has `01.2` twice under `needs`",),
+    ),
+    Case(
+        "work list: a unit twice in what one unit waits for",
+        lambda: listed("- waits: `07.1b`", "- waits: `07.1b`, `07.1b`"),
+        ("`07.1a` has `07.1b` twice under `waits`",),
+    ),
+    Case(
+        "work list: a file twice in what one unit calls",
+        lambda: listed("- calls: 01: `node`", "- calls: 01: `node`; 01: `words_using`"),
+        ("`07.1a` has file 01 twice under `calls`",),
+    ),
+    Case(
         "work list: a command that a table defines and no unit builds",
         lambda: listed("`clips make`,\n  `layout hook`", "`layout hook`"),
         (
@@ -880,6 +903,34 @@ CASES = [
             found=built(
                 **{"01": BUILT["01"].replace(ROW, "| `fetch [--all] <source>` | Fetches. |\n")}
             )
+        ),
+    ),
+    Case(
+        "work list: a command whose name has a colon",
+        lambda: listed(
+            found=built(**{"01": BUILT["01"].replace(ROW, ROW + "| `lesson:step` | Steps. |\n")})
+        ),
+        ("`lesson:step`, which file 01 section 3 defines, is built by no unit",),
+    ),
+    Case(
+        "work list: a command whose name has a flag",
+        lambda: listed(
+            found=built(
+                **{"01": BUILT["01"].replace(ROW, ROW + "| `review clips --speaker` | Is. |\n")}
+            )
+        ),
+        ("`review clips --speaker`, which file 01 section 3 defines, is built by no unit",),
+    ),
+    Case(
+        "work list: a row that names a command and something that cannot be read",
+        lambda: listed(
+            found=built(
+                **{"01": BUILT["01"].replace(ROW, ROW + "| `store` and `Zed.y` | Both. |\n")}
+            )
+        ),
+        (
+            "`store`, which file 01 section 3 defines, is built by no unit",
+            "file 01 section 3 has `Zed.y` in a table of commands",
         ),
     ),
     Case(
@@ -1003,6 +1054,22 @@ CASES = [
             "### `01.1` Lock and fetch\n\n- reads: 01: 3.1, 4.1\n"
             "- builds: `fetch`, `clips make`,\n  `layout hook`\n- writes: `pipeline/`\n",
             "- needs: `01.2`\n- class: routine, by hand, long job\n\n## Stage 1\n\n"
+            "### `01.1` Lock and fetch\n\n- reads: 01: 3.1, 4.1\n"
+            "- builds: `fetch`, `clips make`,\n  `layout hook`\n- writes: `pipeline/`\n"
+            "- needs: `F.2`\n",
+        ),
+        (
+            "`01.1` needs `F.2`, which is built on `01.2`, and that stands later in the list",
+            "`01.1` waits for `01.2`, which is joined before it starts",
+        ),
+    ),
+    Case(
+        "work list: a unit needs a test that is built on an earlier unit and a later one",
+        lambda: listed(
+            "- needs: `01.1`\n- class: routine, by hand, long job\n\n## Stage 1\n\n"
+            "### `01.1` Lock and fetch\n\n- reads: 01: 3.1, 4.1\n"
+            "- builds: `fetch`, `clips make`,\n  `layout hook`\n- writes: `pipeline/`\n",
+            "- needs: `F.1`, `01.2`\n- class: routine, by hand, long job\n\n## Stage 1\n\n"
             "### `01.1` Lock and fetch\n\n- reads: 01: 3.1, 4.1\n"
             "- builds: `fetch`, `clips make`,\n  `layout hook`\n- writes: `pipeline/`\n"
             "- needs: `F.2`\n",
