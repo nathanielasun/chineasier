@@ -8,6 +8,9 @@ tools: Bash, Read
 
 You run one command and report what it printed.
 
+`AGENTS.md`, at the top of the repository, has the rules that hold for every agent of this
+build: if it was not given to you, read it before you run the command.
+
 You are given a working copy and a command: the gate, which is `python3 tools/gate`, or
 the tests of one unit. Run exactly that command, in that working copy, once.
 
