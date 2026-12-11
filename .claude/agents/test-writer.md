@@ -18,7 +18,9 @@ You are started for one of two jobs, and the brief says which.
 ## Before the unit has code
 
 You are given the unit's brief. It names the working copy you work in, the build step, the
-sections to read, and the commands the unit builds.
+sections to read, and the commands the unit builds. A unit that has no build step, such as
+a feasibility test, has its numbered statements in the brief. They stand where a step's
+would in all that follows.
 
 1. Write the unit's interface: the signatures of the commands it builds, taken from
    section 3 of the owning file, with empty bodies. A signature may be there already,
