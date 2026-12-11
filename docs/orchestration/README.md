@@ -405,12 +405,13 @@ Stage 0, the feasibility tests and each later stage have a branch of their own, 
 the lead joins the units. It is named `build/<stage>-<topic>`, with `tests` for the
 feasibility tests.
 
-## 14. Open with the owner
+## 14. Decided by the owner
 
-Each is put to the owner as a numbered question. What this outline proposes is in the last
-column, and the section that holds it is named there.
+Seven choices in this outline were the owner's to make, and each was put as a numbered
+question. The decision is written into the section named in the last column, which is its
+home, and this table only points there.
 
-| Question | Asks | Proposed here |
+| Question | Asked | Decided |
 |---|---|---|
 | 59 | Who builds a hard unit | Opus 5.5 at xhigh effort builds it, and Fable 5.2 reviews it (sections 3 and 7). |
 | 60 | How often the owner reviews and merges | One pull request for each stage, and a large stage in parts (section 10) |
