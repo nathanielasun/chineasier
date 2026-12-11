@@ -101,6 +101,11 @@ read what it does not need.
 **A working copy** is a git worktree: a second checkout of the repository in a folder of
 its own, so that two builders never write to the same files.
 
+**A role file** sets one role down for the runner: its model, its effort, the tools it may
+use and its standing instructions. The files are in `.claude/agents/`. There is one for
+each role that an agent fills, and two for the builder, whose model and effort differ by
+the unit's class. The lead has none, since it is the session itself.
+
 The efforts of the reviewer and of the routine builder follow the maker's advice for those
 models: high for Fable 5.2, above which the gains are uneven, and medium for Sonnet 5.5 on
 coding work with tools. For Opus 5.5 the maker advises starting at medium and raising the
@@ -408,11 +413,10 @@ beyond, which is one more reason to ask a scout one small question at a time.
 
 1. The owner merges the architecture into `main`, which is what accepts it (the README's
    status section).
-2. The gate is begun, with the checks of the documents alone. The work list is cut. Each
-   role is set down as a file that holds its model, its effort and its standing
-   instructions. None of the three holds code of the program, and by the owner's decision
-   they may be added before step 1 is complete. The scaffold, the feasibility tests and
-   every unit wait for the merge.
+2. The gate is begun, with the checks of the documents alone. The work list is cut. The
+   role files are written (section 3). None of the three holds code of the program, and by
+   the owner's decision they may be added before step 1 is complete. The scaffold, the
+   feasibility tests and every unit wait for the merge.
 3. Stage 0, the scaffold, and the unit that writes the shared names of file 00 as code, so
    that every later unit meets the others at fixed seams. It comes before the feasibility
    tests because those that read the trackpad or draw the map need a window of the
