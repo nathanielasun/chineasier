@@ -67,7 +67,7 @@ the architecture file that states it.
 | `reads` | The sections a builder must read, by file: those of the owning file first, and then those of the others. A unit with no build step reads headings of the README as well. The rows of "Settled during the build" are not listed. Each of them names its place, and the lead adds those that apply when it writes the brief. |
 | `builds` | The commands of its own file that it builds, each by its name in section 3 of that file. Every command that a section 3 defines is built by one unit. |
 | `calls` | The commands of other files that it calls, by file, each by its name in section 3 of that file |
-| `writes` | The folders it may change. Two units that run at once never share one. |
+| `writes` | The folders it may change. Two units that run at once never share one. Until the scaffold has made the tree these are folders of the README's layout, which are too wide to keep two units of a stage apart, and the lead narrows them once it has. |
 | `needs` | The units that must be joined before it can start |
 | `class` | Who builds it: `routine`, or `hard`, where the text leaves the approach open or a mistake would be costly to find later. After that come the marks that apply: `by hand`, where a check needs the owner's hands, ears or voice, and `long job`, where a check waits on hours of work by the machine. Section 4 says what becomes of a unit with a mark. |
 
