@@ -623,8 +623,9 @@ Each architecture file names its fallback in case its test fails.
    section 8). File 07 section 8 has a table of what each step can teach, ask and
    capture.
 4. Writing pad.
-5. Knowledge map. Its placement, `layout place`, is built with step 1, since `build`
-   stops for a word that has no place (file 08 section 8).
+5. Knowledge map. Its placement, `layout place`, and the `layout` hook of `build` are
+   built with step 1, since `build` stops for a word that has no place (file 08 section
+   8).
 6. Reference audio second pass: the natural pace and further voices. Scoring the learner's
    voice adds the microphone, the learner's scale, and tone verdicts. Install verified
    models and proof together (file 06). Enable assessment only for utterances whose

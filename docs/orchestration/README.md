@@ -60,12 +60,12 @@ brief, from what the file says the command does.
 **The work list** is the file `work-list.md` beside this one, with an entry for each unit.
 The entries stand under a heading for each stage, and those of the feasibility tests under
 a heading of their own, so a unit's stage is the heading it stands under. Not every step
-of a file belongs to the file's own stage: file 08's first step is built with stage 1.
-Under a heading the entries are in an order in which they can be built. An entry's heading
-holds the unit's name and the title of its build step. Below it come the lines of this
-table, in this order, each as the field's name, a colon and what it holds, and a line with
-nothing to hold is left out. The list holds pointers and no rules, since a rule's home is
-the architecture file that states it.
+of a file belongs to the file's own stage: file 08's first two steps are built with stage
+1. Under a heading the entries are in an order in which they can be built. An entry's
+heading holds the unit's name and the title of its build step. Below it come the lines of
+this table, in this order, each as the field's name, a colon and what it holds, and a line
+with nothing to hold is left out. The list holds pointers and no rules, since a rule's
+home is the architecture file that states it.
 
 | Field | Holds |
 |---|---|

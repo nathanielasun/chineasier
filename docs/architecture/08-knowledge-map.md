@@ -962,7 +962,8 @@ to lift that is open in WebKit's tracker, and no setting does it.
 ## 8. Build steps and acceptance checks
 
 The map is step 5 of the overview's build order. Its placement is built with step 1,
-because `build` stops without it.
+because `build` stops without it, and so is the hook of step 2 below, which is what stops
+`build` and what copies the placement into it.
 
 1. **Placement** (with step 1 of the build order).
    - `layout place` on tier 1 gives every built word and pattern one row, no two in one
@@ -999,11 +1000,12 @@ because `build` stops without it.
    - Where the free arc is under twice `span_min`, no region is made and the report says
      so.
    - `build` stops and names a built word that has no row on a sheet it belongs to.
-2. **The hook.** `layout` has one row for each built word, pattern and sound on each sheet
-   it belongs to (4.1), and none for a name. Every `region` row has between one and
-   `mark_count` marks, or none where no word of it has a picture. No mark names a word
-   without an approved picture. `build` stops for a sound whose opening consonant is not
-   in `layout.sound_rows`, or whose rest of syllable is not in `layout.sound_columns`.
+2. **The hook** (with step 1 of the build order). `layout` has one row for each built
+   word, pattern and sound on each sheet it belongs to (4.1), and none for a name. Every
+   `region` row has between one and `mark_count` marks, or none where no word of it has a
+   picture. No mark names a word without an approved picture. `build` stops for a sound
+   whose opening consonant is not in `layout.sound_rows`, or whose rest of syllable is not
+   in `layout.sound_columns`.
 3. **The sheet, drawn** (step 5). With the pointer on:
    - On a new profile every tile is pale, the frontier's tiles are outlined, and nothing
      has a colour of the scale.
