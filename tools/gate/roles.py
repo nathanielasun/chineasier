@@ -22,7 +22,8 @@ LEAD = "Lead"
 # The role with a file for each class of unit, and the word that names each class in the
 # table's cell.
 BY_CLASS = {"Builder": ("routine", "hard")}
-# What every role file states.
+# What every role file states, and all that one states: the runner knows other fields,
+# and some of them would give an agent more than the outline gives its role.
 FIELDS = ("name", "description", "model", "effort", "tools")
 # The tools that start an agent, by the runner's name for them now and before. No role
 # has one: only the lead starts agents.
@@ -193,11 +194,19 @@ def check_roles(outline: Document, files: dict[str, Document]) -> list[Failure]:
                 fail(line, "no role starts another agent: only the lead does")
             elif tool not in TOOLS:
                 fail(line, f"`{tool}` is not among the tools that the gate knows to start no agent")
-        if "isolation" in fields:
-            fail(
-                fields["isolation"][1],
-                "the lead makes each unit's working copy, and no role file asks the runner for one",
-            )
+        for key, (_, line) in fields.items():
+            if key == "isolation":
+                fail(
+                    line,
+                    "the lead makes each unit's working copy, "
+                    "and no role file asks the runner for one",
+                )
+            elif key not in FIELDS:
+                fail(
+                    line,
+                    f"a role file states its {', '.join(FIELDS[:-1])} and {FIELDS[-1]}, "
+                    f"and `{key}` is none of them",
+                )
     return failures
 
 

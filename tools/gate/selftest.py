@@ -1025,6 +1025,15 @@ CASES = [
         ("no role file asks the runner for one",),
     ),
     Case(
+        "roles: a field that the outline does not give a role file",
+        lambda: roled(
+            reviewer=role_file("reviewer", "fable", "high").replace(
+                "tools:", "permissionMode: bypassPermissions\ntools:"
+            )
+        ),
+        ("and `permissionMode` is none of them",),
+    ),
+    Case(
         "roles: a field with a space before its colon",
         lambda: roled(
             reviewer=role_file("reviewer", "fable", "high").replace(
