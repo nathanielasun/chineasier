@@ -40,9 +40,10 @@ during the build".
 
 **A unit** is one build step of one file, and it is the smallest thing that is planned,
 built, reviewed and joined to the rest. A unit is named by its file and step: `02.14` is
-step 14 of file 02. A step is cut into parts, `07.9a` and `07.9b`, where it is too large
-for one builder to hold, or where its file divides it between two stages, as file 06
-divides its step 11. A part is a unit.
+step 14 of file 02. A step is cut into parts, lettered from `a`, where its file divides it
+between two stages: file 06 divides its step 11, which gives `06.11a` and `06.11b`. A step
+that proves too large for one builder to hold is cut in the same way, and the pilot shows
+how large that is (section 13). A part is a unit.
 
 Nine pieces of work have no build step behind them: the seven feasibility tests, the
 scaffold of stage 0, and the shared names of file 00 written as code. Each has an entry in
