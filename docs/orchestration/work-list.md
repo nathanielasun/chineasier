@@ -47,6 +47,7 @@ has shown how much one builder holds.
 - reads: README: "Feasibility tests"; 05: 2.1, 4.9, 4.12, 7; 06: 4.15, 5, 7; 09: 7
 - writes: `harness/F.2/`
 - needs: `05.14`, `06.6`, `06.8`, `06.16`
+- waits: `06.5`
 - class: hard, by hand, long job
 
 ### `F.3` Speaking, in the owner's voice
@@ -109,6 +110,7 @@ has shown how much one builder holds.
 - reads: 01: 2.1, 2.3, 2.4, 4.1, 4.2, 4.8, 6, 7; 00: 2.2
 - writes: `pipeline/`
 - needs: `01.2`
+- waits: `01.9`, `01.11`
 - class: routine
 
 ### `01.4` Characters, parts, strokes
@@ -117,6 +119,7 @@ has shown how much one builder holds.
 - builds: `resolve strokes`, `review strokes`, `resolve formation`, `review formation`
 - writes: `pipeline/`
 - needs: `01.3`
+- waits: `01.9`
 - class: hard
 
 ### `01.5` Words
@@ -132,6 +135,7 @@ has shown how much one builder holds.
 - builds: `resolve senses`, `review senses`, `registry sync`
 - writes: `pipeline/`
 - needs: `01.5`
+- waits: `01.9`
 - class: routine
 
 ### `01.7` Pictures
@@ -140,6 +144,7 @@ has shown how much one builder holds.
 - builds: `review pictures`, `review origins`, `flags`
 - writes: `pipeline/`
 - needs: `F.4`, `01.6`
+- waits: `01.9`
 - class: routine
 
 ### `01.8` Closeness and hierarchy
@@ -147,7 +152,7 @@ has shown how much one builder holds.
 - reads: 01: 2.3, 2.4, 3.2, 4.5, 5, 6, 7; 00: 3
 - writes: `pipeline/`
 - needs: `01.6`
-- waits: `01.10`
+- waits: `01.9`, `01.10`
 - class: routine
 
 ### `01.9` Readiness, emit and check
@@ -354,7 +359,7 @@ has shown how much one builder holds.
   `spell_score`; 06: `speech_score`
 - writes: `crates/learner/`, `src-tauri/`
 - needs: `01.10`, `02.2`
-- waits: `02.7`, `02.10`, `03.6b`, `06.9`, `04.5`, `04.10`
+- waits: `02.7`, `02.10`, `02.11`, `02.14`, `03.6b`, `06.9`, `04.5`, `04.10`
 - class: hard
 
 ### `02.4` Interpretation and memory
@@ -380,7 +385,7 @@ has shown how much one builder holds.
 - reads: 02: 4.4, 4.19; 00: 5.2, 5.4; 07: 4.4
 - writes: `crates/learner/`
 - needs: `02.4`
-- waits: `02.10`
+- waits: `02.10`, `02.11`
 - class: routine
 
 ### `02.7` Met
@@ -400,6 +405,7 @@ has shown how much one builder holds.
 - calls: 01: `strokes`
 - writes: `crates/learner/`
 - needs: `01.10`, `02.4`
+- waits: `02.12`, `02.13`, `02.14`, `03.9`
 - class: routine
 
 ### `02.9` Indirect evidence
@@ -431,7 +437,7 @@ has shown how much one builder holds.
   `tier_nodes`, `node`, `meanings`, `words_using`, `phrases_for`
 - writes: `crates/learner/`, `src-tauri/`
 - needs: `01.10`, `02.6`, `02.7`, `02.10`
-- waits: `09.3`
+- waits: `02.12`, `02.13`, `02.14`, `09.3`
 - class: hard
 
 ### `02.12` Loops
@@ -454,6 +460,7 @@ has shown how much one builder holds.
   `phrases_for`, `phrase`, `words_for`, `meanings`, `hint`
 - writes: `crates/learner/`, `src-tauri/`
 - needs: `01.10`, `02.12`
+- waits: `02.14`
 - class: routine
 
 ### `02.14` Proposals and review
@@ -468,7 +475,7 @@ has shown how much one builder holds.
   `words_using`, `node`, `sounds`, `spelling`, `parts`
 - writes: `crates/learner/`, `src-tauri/`
 - needs: `01.10`, `02.12`, `02.13`
-- waits: `09.3`, `09.12`, `09.13`
+- waits: `06.9`, `06.14`, `09.3`, `09.12`, `09.13`
 - class: hard
 
 ### `02.15` Refit
@@ -494,6 +501,7 @@ has shown how much one builder holds.
 - reads: 03: 3.1, 4.1, 6
 - writes: `crates/trackpad/`, `src-tauri/`, `harness/03.2/`
 - needs: `03.1`
+- waits: `03.3`
 - class: hard, by hand
 
 ### `03.6a` Scorer on synthetic traces
@@ -524,6 +532,7 @@ has shown how much one builder holds.
   `dependents`; 02: `learner_confidence`, `learner_preference_get`
 - writes: `src-tauri/`
 - needs: `01.10`, `05.8`, `05.9`, `02.10`, `02.14`
+- waits: `05.12`
 - class: routine
 
 ### `05.12` Replays
@@ -551,7 +560,7 @@ has shown how much one builder holds.
 - calls: 03: `pad_enter`, `pad_leave`, `pad_stream`
 - writes: `crates/lesson/`, `src-tauri/`, `app/`, `harness/07.1/`
 - needs: `F.1`, `03.1`
-- waits: `07.9`
+- waits: `07.5`, `07.9`, `07.12`
 - class: hard, by hand
 
 ### `07.2a` Keys
@@ -561,7 +570,7 @@ has shown how much one builder holds.
 - builds: `lesson_key`
 - writes: `crates/lesson/`, `src-tauri/`, `app/`, `harness/07.2a/`
 - needs: `07.1`
-- waits: `07.16`, `07.18`
+- waits: `07.8`, `07.12`, `07.15`, `07.16`, `07.18`
 - class: routine, by hand
 
 ### `07.4` Fields
@@ -572,7 +581,7 @@ has shown how much one builder holds.
   `learner_confusables`, `learner_confidence`
 - writes: `crates/lesson/`
 - needs: `01.10`, `02.10`, `02.14`, `07.1`
-- waits: `07.16`
+- waits: `07.5`, `07.7a`, `07.9`, `07.16`
 - class: routine
 
 ### `07.5` Questions
@@ -582,6 +591,7 @@ has shown how much one builder holds.
   `audio_prompt`
 - writes: `crates/lesson/`, `src-tauri/`, `app/`
 - needs: `01.10`, `02.2`, `02.10`, `05.11`, `07.1`, `07.4`
+- waits: `07.18`, `07.21`
 - class: routine
 
 ### `07.12` Sound
@@ -591,6 +601,7 @@ has shown how much one builder holds.
 - calls: 01: `frames`, `assets`; 05: `audio_prompt`, `audio_replay`, `audio_model`
 - writes: `crates/lesson/`, `src-tauri/`, `app/`
 - needs: `01.10`, `05.11`, `05.12`, `07.1`, `07.4`, `07.5`
+- waits: `07.6a`, `07.17`
 - class: hard
 
 ### `07.6a` Introductions
@@ -604,6 +615,7 @@ has shown how much one builder holds.
   05: `audio_model`
 - writes: `crates/lesson/`, `app/`, `src-tauri/`
 - needs: `01.10`, `02.2`, `02.7`, `02.10`, `03.6a`, `04.4a`, `05.11`, `07.1`, `07.12`
+- waits: `07.7a`, `07.17`
 - class: routine
 
 ### `07.3` Turns from the record
@@ -612,7 +624,7 @@ has shown how much one builder holds.
 - calls: 02: `learner_loop`, `learner_record_attempt`, `learner_mark_introduced`
 - writes: `crates/lesson/`, `src-tauri/`
 - needs: `02.2`, `02.7`, `02.12`, `07.1`, `07.4`, `07.5`, `07.6a`
-- waits: `07.16`
+- waits: `07.7a`, `07.16`
 - class: hard
 
 ### `07.7a` The loop
@@ -662,6 +674,7 @@ has shown how much one builder holds.
 - reads: 07: 2.4, 4.19, 4.20, 5, 6; 00: 12
 - writes: `app/`, `harness/07.20/`
 - needs: `07.1`, `07.6a`
+- waits: `07.6b`
 - class: routine, by hand
 
 ### `07.13` Feedback
@@ -681,6 +694,7 @@ has shown how much one builder holds.
 - calls: 02: `learner_review_next`, `learner_record_attempt`
 - writes: `crates/lesson/`, `src-tauri/`, `app/`
 - needs: `02.2`, `02.14`, `07.4`, `07.5`, `07.13`
+- waits: `07.9`
 - class: routine
 
 ### `07.9` The opening screen, the checks and the examples
@@ -703,6 +717,7 @@ has shown how much one builder holds.
 - calls: 01: `kinds`, `near`, `assets`; 02: `learner_flag`, `learner_confidence`
 - writes: `crates/lesson/`, `src-tauri/`, `app/`
 - needs: `01.10`, `02.10`, `02.14`, `07.1`, `07.2a`, `07.5`, `07.9`
+- waits: `07.16`, `07.17`
 - class: routine
 
 ### `07.19a` Settings and credits
@@ -736,6 +751,7 @@ has shown how much one builder holds.
 - builds: `pad_help`
 - writes: `app/`, `src-tauri/`, `crates/ink/`, `harness/03.4/`
 - needs: `03.1`, `03.3`
+- waits: `03.9`
 - class: routine, by hand
 
 ### `03.5` Ink
@@ -771,6 +787,7 @@ has shown how much one builder holds.
 - calls: 01: `parts`, `pieces`
 - writes: `crates/ink/`
 - needs: `01.10`, `03.6b`
+- waits: `03.9`
 - class: routine
 
 ### `03.9` Words
@@ -787,6 +804,7 @@ has shown how much one builder holds.
 - calls: 01: `strokes`
 - writes: `crates/ink/`, `src-tauri/`
 - needs: `01.10`, `03.3`, `03.6b`
+- waits: `07.6b`
 - class: hard
 
 ### `03.11` Interruptions
@@ -830,6 +848,7 @@ has shown how much one builder holds.
 - writes: `crates/lesson/`, `app/`, `src-tauri/`, `harness/07.16/`
 - needs: `02.2`, `02.10`, `03.6a`, `07.4`, `07.5`, `03.3`, `03.4`, `03.6b`, `03.11`,
   `07.6b`
+- waits: `07.11b`
 - class: routine, by hand
 
 ### `07.11b` Phrase loops
@@ -840,6 +859,7 @@ has shown how much one builder holds.
   `ink_score`
 - writes: `crates/lesson/`, `app/`
 - needs: `01.10`, `02.2`, `07.11a`, `03.3`, `03.6b`, `07.16`
+- waits: `07.18`
 - class: routine
 
 ## Stage 5
@@ -863,6 +883,7 @@ has shown how much one builder holds.
   `learner_frontier`, `learner_spelled`
 - writes: `app/`, `src-tauri/`, `crates/graph/`
 - needs: `F.6`, `01.10`, `08.1`, `08.2`, `02.7`, `02.10`, `02.11`, `02.14`
+- waits: `08.4`, `08.8`
 - class: hard
 - open: Section 4.7 draws a character's parts where its slots lie, and no command gives
   the web view the slots of every word in view.
@@ -875,7 +896,7 @@ has shown how much one builder holds.
   `pad_leave`, `pad_stream`
 - writes: `app/`, `src-tauri/`, `harness/08.4/`
 - needs: `F.1`, `02.14`, `03.1`, `08.3`
-- waits: `04.11`
+- waits: `08.5`, `08.6`, `04.11`
 - class: hard, by hand
 
 ### `08.5` The look
@@ -886,6 +907,7 @@ has shown how much one builder holds.
   `audio_model`
 - writes: `app/`, `src-tauri/`
 - needs: `01.10`, `02.10`, `02.13`, `05.11`, `08.4`
+- waits: `08.7`
 - class: routine
 
 ### `08.6` The detail view
@@ -916,6 +938,7 @@ has shown how much one builder holds.
   `learner_destinations`, `learner_route`
 - writes: `app/`
 - needs: `02.11`, `08.4`, `08.6`
+- waits: `09.3`
 - class: routine
 
 ### `08.9` Starting over
@@ -1013,6 +1036,7 @@ has shown how much one builder holds.
   `learner_record_rescore`
 - writes: `src-tauri/`
 - needs: `06.11a`, `02.3`, `02.4`, `02.14`, `06.9`
+- waits: `06.14`
 - class: hard
 
 ### `06.7` The scale
@@ -1091,6 +1115,7 @@ has shown how much one builder holds.
 - calls: 01: `tiers`, `tier_nodes`, `slots`
 - writes: `crates/lesson/`, `app/`
 - needs: `01.10`
+- waits: `04.5`
 - class: routine
 
 ### `04.2` Palette
@@ -1102,6 +1127,7 @@ has shown how much one builder holds.
   `ink_reference`
 - writes: `crates/lesson/`, `src-tauri/`
 - needs: `01.10`, `02.10`, `02.14`, `03.6a`, `04.1`
+- waits: `04.5`
 - class: routine
 
 ### `04.3` Choosing
@@ -1109,6 +1135,7 @@ has shown how much one builder holds.
 - reads: 04: 2.1, 3.1, 4.5, 6; 00: 5.6; 03: 3.1; 07: 2.1, 4.3
 - writes: `crates/lesson/`, `app/`, `harness/04.3/`
 - needs: `F.1`, `04.1`, `04.2`
+- waits: `07.18`, `07.21`
 - class: routine, by hand
 
 ### `04.4b` Slots
@@ -1134,6 +1161,7 @@ has shown how much one builder holds.
 - reads: 04: 2.2, 4.6, 4.7, 4.8; 00: 5.5, 5.6, 6; 02: 4.2, 4.7
 - writes: `crates/lesson/`
 - needs: `04.5`
+- waits: `07.18`
 - class: routine
 
 ### `04.7` One-off pieces
@@ -1178,6 +1206,7 @@ has shown how much one builder holds.
   2.1, 2.3, 4.5, 4.9
 - builds: `resolve terms`
 - writes: `pipeline/`
+- waits: `09.2`, `09.3`
 - class: routine
 
 ### `09.2` The build
@@ -1188,6 +1217,7 @@ has shown how much one builder holds.
 - calls: 01: `prerequisites`, `build`
 - writes: `pipeline/`, `crates/graph/`
 - needs: `01.9`, `01.10`, `09.1`
+- waits: `09.3`, `09.9`
 - class: routine
 - open: `build` stops for a word of a field that has no row on the fields sheet. Those
   rows are made by `layout place`, which step 5 extends, and step 5 needs this step's
@@ -1229,6 +1259,7 @@ has shown how much one builder holds.
 - calls: 02: `learner order`
 - writes: `pipeline/`
 - needs: `02.11`, `09.2`
+- waits: `09.8`, `09.9`
 - class: routine
 
 ### `09.7` `texts check`
@@ -1268,6 +1299,7 @@ has shown how much one builder holds.
   `audio_stretched`, `audio_model`
 - writes: `crates/lesson/`, `src-tauri/`, `app/`
 - needs: `F.1`, `02.2`, `02.10`, `02.11`, `02.14`, `05.11`, `05.13b`, `09.3`, `09.9`
+- waits: `09.11`
 - class: routine
 
 ### `09.11` What a reading records
@@ -1324,6 +1356,7 @@ has shown how much one builder holds.
 - calls: 01: `pinyin`, `sounds`; 02: `learner_spelled`, `learner_confidence`
 - writes: `crates/lesson/`, `src-tauri/`, `pipeline/`
 - needs: `01.10`, `02.7`, `02.10`, `04.8`
+- waits: `07.21`
 - class: routine
 
 ### `04.10` The `spell` skill
@@ -1350,6 +1383,7 @@ has shown how much one builder holds.
 - reads: 04: 4.12, 4.13, 5, 6, 7; 07: 4.2
 - writes: `app/`, `harness/04.12/`
 - needs: `04.10`, `04.11`
+- waits: `07.2b`, `07.21`
 - class: hard, by hand
 
 ### `07.2b` Keys
@@ -1359,6 +1393,7 @@ has shown how much one builder holds.
 - builds: `lesson_typed`
 - writes: `crates/lesson/`, `src-tauri/`, `app/`
 - needs: `07.2a`
+- waits: `07.21`
 - class: routine
 
 ### `07.21` Spelling
