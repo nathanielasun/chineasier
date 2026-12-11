@@ -65,10 +65,13 @@ the architecture file that states it.
 |---|---|
 | `part` | For a unit that is a part of a step, which part of it |
 | `reads` | The sections a builder must read: those of the owning file, those of file 00, and the rows of "Settled during the build" that apply |
-| `seams` | The commands of other files that it calls, and its own that others call, each by its name in section 3 of its file |
+| `builds` | The commands of its own file that it builds, each by its name in section 3 of that file. Every command that a section 3 defines is built by one unit. |
+| `calls` | The commands of other files that it calls, by file, each by its name in section 3 of that file |
 | `writes` | The folders it may change. Two units that run at once never share one. |
 | `needs` | The units that must be joined before it can start |
 | `class` | `routine`; `hard`, where the text leaves the approach open or a mistake would be costly to find later; `by hand`, where a check needs the owner's hands, ears or voice; or `long job`, where a check waits on hours of work by the machine. Section 4 says what becomes of the last two. |
+
+A command that one unit builds and another calls is a **seam** between the two.
 
 The lead cuts the work list from the sections 8 once, before the first stage, and the
 owner sees it with the first pull request.
@@ -210,7 +213,7 @@ say, and no reader's opinion stands in for it.
   words with the step, so that a statement changed in the text is noticed.
 - **The keeping of the tests**: a unit's acceptance tests are as the test writer committed
   them.
-- **The seams**: every command that the work list gives to a joined unit exists in the
+- **The seams**: every command that a joined unit builds, by the work list, exists in the
   code under the name, and with the arguments, that section 3 of its file gives it. A
   script reads both.
 - **The standing rules** of section 9, as far as a script can check them: the program as
