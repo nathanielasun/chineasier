@@ -345,9 +345,9 @@ Where this outline speaks of the standing rules, it means those.
   outside the program (the README's stage 8), and no run for a unit makes it. A later
   stage runs on real content only once the passes before it are made, so the lead says
   with each stage's pull request which of them the next stage waits for.
-- **Merging.** One pull request for each stage of the build order and one for the
-  feasibility tests that have a branch of their own (section 13), and a large stage in two
-  or three parts. The lead asks before it pushes a stage's branch and opens the pull
+- **Merging.** One pull request for each stage of the build order and one for the two
+  feasibility tests that share a branch of their own (section 13), and a large stage in
+  two or three parts. The lead asks before it pushes a stage's branch and opens the pull
   request, and the owner reviews and merges it. Inside a stage the lead joins units
   without asking. The owner's decision.
 - **Opening a stage.** Nothing of a stage, or of the feasibility tests, is run until the
@@ -432,11 +432,12 @@ beyond, which is one more reason to ask a scout one small question at a time.
 
 Stage 0 and each later stage have a branch of their own, to which the lead joins the
 units. It is named `build/<stage>-<topic>`. The two feasibility tests that need the
-scaffold alone, the trackpad and the map at full size, have a branch too, with `tests` for
-the stage. Each of the other five needs units of a stage, as the work list shows, and
-picture coverage and the handwriting thresholds decide what a later unit of that same
-stage rests on. The harness of such a test is built on its stage's branch, once the units
-it needs are joined, and its result is seen in that stage's pull request.
+scaffold alone, the trackpad and the map at full size, share one branch, with `tests` for
+the stage, and one pull request. Each of the other five needs units of a stage, as the
+work list shows, and picture coverage and the handwriting thresholds decide what a later
+unit of that same stage rests on. The harness of such a test is built on its stage's
+branch, once the units it needs are joined, and its result is seen in that stage's pull
+request.
 
 ## 14. Decided by the owner
 
