@@ -6,8 +6,9 @@ The files under `docs/architecture/` say what the program is. This file says how
 is to be written: by several models, each given the work it does well for its price, under
 one that plans, reviews and answers to the owner. It is an outline. It names the roles,
 the unit of work, the phases a unit passes through, the checks that decide whether a unit
-is done, and what stays with the owner. The work list, the briefs and the scripts come
-after it.
+is done, and what stays with the owner. The work list and the role files are written from
+it, and are in the repository with it (sections 2 and 3). The briefs and the scripts are
+written as the build goes, a unit at a time.
 
 Nothing here runs until the owner says so. `AGENTS.md` allows no code before the
 architecture is accepted, and no agent is started for the build until the owner has opened
@@ -80,8 +81,9 @@ the architecture file that states it.
 
 A command that one unit builds and another calls is a **seam** between the two.
 
-The lead cuts the work list from the sections 8 once, before the first stage, and the
-owner sees it with the first pull request.
+The lead cut the work list from the sections 8 before the first stage. Where the build
+shows an entry to be wrong, the lead corrects it in a commit of its own on the stage's
+branch, so that the stage's pull request shows the change.
 
 ## 3. The roles
 
