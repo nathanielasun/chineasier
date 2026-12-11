@@ -1,0 +1,641 @@
+"""The gate's checks of the work list.
+
+`docs/orchestration/work-list.md` has one entry for each unit of the build, and section 2
+of `docs/orchestration/README.md` says what each field of an entry holds. An entry holds
+pointers and no rules. So each check here compares a pointer with what it points at: a
+unit with the build step it is named after, a section with its file, a command with
+section 3 of the file that owns it, and a unit named in an entry with that unit's own
+entry.
+
+Like the checks of the documents, each takes texts and returns the failures it found, so
+that `selftest.py` can run it on a list with a fault put in.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from documents import (
+    Document,
+    Failure,
+    flatten,
+    headings,
+    load_architecture,
+    section,
+    split_row,
+)
+
+WORK_LIST = "docs/orchestration/work-list.md"
+CHECK = "work list"
+
+# The fields of an entry, in the order they are written in.
+FIELDS = ("part", "reads", "builds", "calls", "writes", "needs", "waits", "class", "open")
+# The fields that every entry has.
+ALWAYS = ("reads", "writes", "class")
+
+TESTS = "The feasibility tests"
+# The headings under which the entries stand, in order. A unit's stage is its heading.
+SECTIONS = ("Stage 0", TESTS) + tuple(f"Stage {number}" for number in range(1, 10))
+
+ENTRY = re.compile(r"^### `([^`]+)` (\S.*)$")
+FIELD = re.compile(r"^- ([a-z]+): (.*)$")
+STEP_UNIT = re.compile(r"^(0[1-9])\.(\d+)([a-z]?)$")
+SCAFFOLD = ("00.a", "00.b")
+TEST_UNIT = re.compile(r"^F\.(\d+)$")
+
+SPANS = re.compile(r"^`[^`]+`(?:, `[^`]+`)*$")
+NUMBERS = re.compile(r"^\d+(?:\.\d+)*(?:, \d+(?:\.\d+)*)*$")
+QUOTED = re.compile(r'^"[^"]+"(?:, "[^"]+")*$')
+CLASS = re.compile(r"^(routine|hard)(, by hand)?(, long job)?$")
+
+# The folder outside the README's layout that the scaffold writes in: the whole tree.
+OTHER_FOLDERS = frozenset({"./"})
+# The folder that holds every harness. A unit's own is the folder of its name there.
+HARNESSES = "harness/"
+# The folders of the README's layout that no unit writes in.
+NOT_WRITTEN = frozenset({"data/", "docs/architecture/"})
+# The first cell of the header of a table that defines commands, in a file's section 3.
+COMMAND_TABLES = frozenset({"Command", "Call", "Function"})
+
+
+@dataclass
+class Entry:
+    """One unit, as the work list has it."""
+
+    name: str
+    title: str
+    heading: str  # the `##` heading it stands under
+    line: int
+    place: int  # its place in the list, counted from 0
+    fields: dict[str, tuple[int, str]] = field(default_factory=dict)  # line and value
+
+    def value(self, key: str) -> str:
+        return self.fields[key][1] if key in self.fields else ""
+
+    def at(self, key: str) -> int:
+        return self.fields[key][0] if key in self.fields else self.line
+
+    def spans(self, key: str) -> list[str]:
+        return re.findall(r"`([^`]+)`", self.value(key))
+
+    @property
+    def file(self) -> str | None:
+        """The two digits of the file whose step the unit is, or nothing."""
+        match = STEP_UNIT.match(self.name)
+        return match.group(1) if match else None
+
+
+@dataclass(frozen=True)
+class Step:
+    """One build step of a file's section 8."""
+
+    number: str
+    title: str
+    line: int
+    stages: frozenset[str]  # the stages its heading marks it for, if it marks any
+
+
+# ---------------------------------------------------------------------------------------
+# Reading the list and the files
+# ---------------------------------------------------------------------------------------
+
+
+def parse(document: Document) -> tuple[list[Entry], list[Failure]]:
+    """Reads the entries of the list, and reports what is not in the form of one."""
+    entries: list[Entry] = []
+    failures: list[Failure] = []
+
+    def fail(line: int, message: str) -> None:
+        failures.append(Failure(CHECK, document.path, line, message))
+
+    found: list[tuple[int, str]] = []
+    heading: str | None = None
+    entry: Entry | None = None
+    key: str | None = None  # the field that a line of continuation belongs to
+    for number, line in enumerate(document.text.split("\n"), 1):
+        if line.startswith("## "):
+            heading = line[3:].strip()
+            found.append((number, heading))
+            entry = key = None
+            continue
+        if line.startswith("### "):
+            key = None
+            match = ENTRY.match(line)
+            if match is None or heading is None:
+                entry = None
+                fail(number, "an entry's heading is the unit's name as code, then its title")
+                continue
+            entry = Entry(match.group(1), match.group(2).strip(), heading, number, len(entries))
+            entries.append(entry)
+            continue
+        if entry is None:
+            continue
+        if not line.strip():
+            key = None
+            continue
+        match = FIELD.match(line)
+        if match is not None:
+            key = match.group(1)
+            if key not in FIELDS:
+                fail(number, f"`{key}` is not a field of an entry")
+                key = None
+            elif key in entry.fields:
+                fail(number, f"`{entry.name}` has the field `{key}` twice")
+                key = None
+            else:
+                entry.fields[key] = (number, match.group(2).strip())
+            continue
+        if line.startswith("  ") and key is not None:
+            first, value = entry.fields[key]
+            entry.fields[key] = (first, f"{value} {line.strip()}")
+            continue
+        fail(number, f"this line of `{entry.name}` is not a field")
+
+    if tuple(name for _, name in found) != SECTIONS:
+        line = next(
+            (number for (number, name), wanted in zip(found, SECTIONS) if name != wanted),
+            found[-1][0] if found else 0,
+        )
+        fail(line, "the headings of the list are " + ", ".join(SECTIONS) + ", in that order")
+
+    for entry in entries:
+        written = [key for key in entry.fields]
+        if written != [key for key in FIELDS if key in entry.fields]:
+            fail(entry.line, f"the fields of `{entry.name}` are not in the order of the list")
+        for key in ALWAYS:
+            if key not in entry.fields:
+                fail(entry.line, f"`{entry.name}` has no field `{key}`")
+    return entries, failures
+
+
+def steps(document: Document) -> dict[str, Step]:
+    """The build steps of a file's section 8, by their numbers."""
+    found: dict[str, Step] = {}
+    inside = False
+    for number, line in enumerate(document.text.split("\n"), 1):
+        if line.startswith("## "):
+            inside = line.startswith("## 8.")
+            continue
+        if not inside:
+            continue
+        match = re.match(r"^(\d+)\. \*\*(.+?)\*\*(.*)$", line)
+        if match is None:
+            continue
+        title = match.group(2).strip()
+        title = title[:-1] if title.endswith(".") else title
+        mark = re.match(r"\s*\(([^)]*)\)", match.group(3))
+        stages = frozenset(re.findall(r"\bstep (\d)\b", mark.group(1))) if mark else frozenset()
+        found[match.group(1)] = Step(match.group(1), title, number, stages)
+    return found
+
+
+def without_fences(text: str) -> str:
+    """A text without its fenced blocks, whose marks would be read as the marks of code."""
+    kept: list[str] = []
+    fenced = False
+    for line in text.split("\n"):
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+            kept.append("")
+        else:
+            kept.append("" if fenced else line)
+    return "\n".join(kept)
+
+
+def bare(span: str) -> str:
+    """A command's name without its arguments.
+
+    `node(id)` is `node`, and `clips make VOICE` is `clips make`. A flag is part of the
+    name, so `review clips --speaker` stays as it is.
+    """
+    call = re.match(r"^([a-z][a-z0-9_:]*)\(", span)
+    if call is not None:
+        return call.group(1)
+    words = span.split(" ")
+    while len(words) > 1 and (words[-1].isupper() or words[-1][:1] in "[<"):
+        words.pop()
+    return " ".join(words)
+
+
+def written_in(text: str) -> set[str]:
+    """The names that a text writes as code, with and without their arguments.
+
+    A hook is written as "the `layout` hook", and is named `layout hook` here, since the
+    word `layout` alone names something else.
+    """
+    flat, _ = flatten(without_fences(text))
+    spans = set(re.findall(r"`([^`]+)`", flat))
+    hooks = {f"{name} hook" for name in re.findall(r"`([^`]+)` hook\b", flat)}
+    return spans | {bare(span) for span in spans} | hooks
+
+
+def defined_in(text: str) -> dict[str, int]:
+    """The commands that the tables of a section 3 define, each with the line of its row.
+
+    The lines are counted from the start of `text`. A row that names another file, as
+    "`layout place` (file 08)" does in file 09, says what this file adds to that file's
+    command, and defines none of its own.
+    """
+    found: dict[str, int] = {}
+    defines = False
+    in_table = False
+    for number, line in enumerate(without_fences(text).split("\n"), 1):
+        if not line.startswith("|"):
+            in_table = False
+            continue
+        cells = split_row(line)
+        if not in_table:
+            in_table = True
+            defines = bool(cells) and cells[0] in COMMAND_TABLES
+            continue
+        if not defines or not cells or set(cells[0]) <= set("-: "):
+            continue
+        if re.search(r"\(file \d\d\)", cells[0]):
+            continue  # a row for what this file adds to a command of another file
+        hook = re.search(r"`([^`]+)` hook\b", cells[0])
+        if hook is not None:
+            found.setdefault(f"{hook.group(1)} hook", number)
+            continue
+        for span in re.findall(r"`([^`]+)`", cells[0]):
+            name = bare(span)
+            if re.match(r"^[a-z][a-z0-9_:]*(?: [a-z-]+)*$", name):
+                found.setdefault(name, number)
+    return found
+
+
+def folders(readme: str) -> set[str]:
+    """The folders of the README's layout, with one for each crate it names."""
+    found: set[str] = set()
+    fenced = False
+    crates = ""
+    in_crates = False
+    for line in readme.split("\n"):
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+            in_crates = False
+            continue
+        if not fenced:
+            continue
+        match = re.match(r"^([a-z][a-z-]*(?:/[a-z-]+)*/)\s+(.*)$", line)
+        if match is not None:
+            found.add(match.group(1))
+            in_crates = match.group(1) == "crates/"
+            if in_crates:
+                crates = match.group(2)
+        elif in_crates and line.startswith(" "):
+            crates += " " + line.strip()
+        else:
+            in_crates = False
+    for name in re.sub(r"\([^)]*\)", "", crates).split(","):
+        if name.strip():
+            found.add(f"crates/{name.strip()}/")
+    return found
+
+
+def tests_named(readme: str) -> int:
+    """How many feasibility tests the README lists."""
+    match = re.search(r"^## Feasibility tests.*$", readme, re.M)
+    if match is None:
+        return 0
+    following = re.search(r"^## ", readme[match.end() :], re.M)
+    end = match.end() + following.start() if following else len(readme)
+    return len(re.findall(r"^\d+\. ", readme[match.end() : end], re.M))
+
+
+# ---------------------------------------------------------------------------------------
+# The checks
+# ---------------------------------------------------------------------------------------
+
+
+def check_work_list(architecture: dict[str, Document], document: Document) -> list[Failure]:
+    """Every pointer of the work list points at something that is there."""
+    entries, failures = parse(document)
+
+    def fail(line: int, message: str) -> None:
+        failures.append(Failure(CHECK, document.path, line, message))
+
+    # A unit has one entry. A second is reported, and is left out of what follows.
+    by_name: dict[str, Entry] = {}
+    for entry in entries:
+        if entry.name in by_name:
+            fail(entry.line, f"`{entry.name}` has a second entry")
+        else:
+            by_name[entry.name] = entry
+    entries = list(by_name.values())
+
+    failures += units_and_steps(architecture, document, entries)
+    failures += pointers(architecture, document, entries)
+
+    # What each unit builds, and who builds each command. A command has one builder. Where
+    # the list gives it two, that is reported once, and either stands in what follows.
+    builders: dict[tuple[str, str], list[Entry]] = {}
+    for entry in entries:
+        for name in entry.spans("builds"):
+            if entry.file is None:
+                fail(entry.at("builds"), f"`{entry.name}` is no build step, and builds no command")
+                break
+            others = builders.setdefault((entry.file, name), [])
+            if others and entry not in others:
+                fail(
+                    entry.at("builds"),
+                    f"`{name}` of file {entry.file} is built by `{others[0].name}` "
+                    f"and by `{entry.name}`",
+                )
+            others.append(entry)
+
+    # Every command that a file's section 3 defines in a table is built by a unit.
+    built = {name for _, name in builders}
+    for key in sorted(architecture):
+        if key in ("README", "00"):
+            continue
+        for name in sorted(defined_in(section(architecture[key].text, "3"))):
+            if name not in built:
+                fail(0, f"`{name}`, which file {key} section 3 defines, is built by no unit")
+
+    def needed(entry: Entry, seen: set[str] | None = None) -> set[str]:
+        """Every unit that must be joined before this one, through the needs of its needs."""
+        seen = set() if seen is None else seen
+        for name in entry.spans("needs"):
+            if name not in seen and name in by_name:
+                seen.add(name)
+                needed(by_name[name], seen)
+        return seen
+
+    for entry in entries:
+        needs = entry.spans("needs")
+        waits = entry.spans("waits")
+        staged = entry.heading != TESTS and entry.heading != SECTIONS[0]
+
+        # A command it calls is built by a unit that it needs or waits for.
+        for group in filter(None, entry.value("calls").split("; ")):
+            owner, _, names = group.partition(": ")
+            for name in re.findall(r"`([^`]+)`", names):
+                makers = [maker.name for maker in builders.get((owner, name), [])]
+                if not makers:
+                    fail(entry.at("calls"), f"no unit of file {owner} builds `{name}`")
+                elif not any(maker in needs or maker in waits for maker in makers):
+                    fail(
+                        entry.at("calls"),
+                        f"`{entry.name}` calls `{name}`, which `{makers[0]}` builds, "
+                        f"and neither needs that unit nor waits for it",
+                    )
+
+        for name in needs:
+            other = by_name.get(name)
+            if other is None:
+                fail(entry.at("needs"), f"`{entry.name}` needs `{name}`, which has no entry")
+            elif other is entry:
+                fail(entry.at("needs"), f"`{entry.name}` needs itself")
+            elif staged and name in SCAFFOLD:
+                fail(
+                    entry.at("needs"),
+                    f"every unit of stages 1 to 9 is built on `{name}`, "
+                    f"and `{entry.name}` need not list it",
+                )
+            elif staged and other.heading != TESTS and other.place > entry.place:
+                fail(
+                    entry.at("needs"),
+                    f"`{entry.name}` needs `{name}`, which stands later in the list",
+                )
+        if entry.name in needed(entry):
+            fail(entry.at("needs"), f"the needs of `{entry.name}` lead back to it")
+
+        before = needed(entry)
+        for name in waits:
+            other = by_name.get(name)
+            if other is None:
+                fail(entry.at("waits"), f"`{entry.name}` waits for `{name}`, which has no entry")
+            elif name in before or other is entry:
+                fail(
+                    entry.at("waits"),
+                    f"`{entry.name}` waits for `{name}`, which is joined before it starts",
+                )
+            elif other.place < entry.place:
+                fail(
+                    entry.at("waits"),
+                    f"`{entry.name}` waits for `{name}`, which stands earlier in the list",
+                )
+    return failures
+
+
+def units_and_steps(
+    architecture: dict[str, Document], document: Document, entries: list[Entry]
+) -> list[Failure]:
+    """Every build step has its unit, and every unit its place.
+
+    A step has one entry under its own name, or parts lettered from `a`. An entry's title
+    is its step's. Where a step's heading says at which stages it is built, its entries
+    stand at those stages. The scaffold's two units and the feasibility tests, which have
+    no step, are each there once.
+    """
+    failures: list[Failure] = []
+
+    def fail(line: int, message: str) -> None:
+        failures.append(Failure(CHECK, document.path, line, message))
+
+    by_step: dict[tuple[str, str], list[Entry]] = {}
+    tests = tests_named(architecture["README"].text) if "README" in architecture else 0
+    wanted = set(SCAFFOLD) | {f"F.{number}" for number in range(1, tests + 1)}
+    for entry in entries:
+        match = STEP_UNIT.match(entry.name)
+        if match is not None:
+            by_step.setdefault((match.group(1), match.group(2)), []).append(entry)
+            if not re.match(r"^Stage [1-9]$", entry.heading):
+                fail(
+                    entry.line,
+                    f"`{entry.name}` is a build step, and stands under no stage of 1 to 9",
+                )
+            if bool(match.group(3)) != ("part" in entry.fields):
+                fail(
+                    entry.line,
+                    f"`{entry.name}`: a part of a step says which part it is, "
+                    f"and a whole step does not",
+                )
+            continue
+        if entry.name not in wanted:
+            fail(entry.line, f"`{entry.name}` is not the name of a unit")
+            continue
+        wanted.discard(entry.name)
+        home = SECTIONS[0] if entry.name in SCAFFOLD else TESTS
+        if entry.heading != home:
+            fail(entry.line, f"`{entry.name}` stands under \"{home}\"")
+        if "part" in entry.fields:
+            fail(entry.at("part"), f"`{entry.name}` is no part of a step")
+        if entry.heading == TESTS and ", by hand" not in entry.value("class"):
+            fail(entry.at("class"), f"`{entry.name}` is a feasibility test, and is checked by hand")
+    for name in sorted(wanted):
+        fail(0, f"`{name}` has no entry")
+
+    for key in sorted(architecture):
+        if key in ("README", "00"):
+            continue
+        found = steps(architecture[key])
+        for number, step in sorted(found.items(), key=lambda item: int(item[0])):
+            units = by_step.pop((key, number), [])
+            if not units:
+                fail(0, f"step {number} of file {key} has no entry")
+                continue
+            letters = sorted(STEP_UNIT.match(unit.name).group(3) for unit in units)
+            if len(units) > 1 and "" in letters:
+                fail(units[0].line, f"step {number} of file {key} has an entry and parts as well")
+            elif letters != [""] and letters != [chr(97 + n) for n in range(len(letters))]:
+                fail(
+                    units[0].line,
+                    f"the parts of step {number} of file {key} are lettered "
+                    f"{', '.join(letters)}, and not from a on",
+                )
+            for unit in units:
+                if unit.title != step.title:
+                    fail(
+                        unit.line,
+                        f"`{unit.name}` is titled \"{unit.title}\", and its step, on line "
+                        f"{step.line} of file {key}, \"{step.title}\"",
+                    )
+            stages = {unit.heading.removeprefix("Stage ") for unit in units}
+            if step.stages and stages != set(step.stages):
+                fail(
+                    units[0].line,
+                    f"step {number} of file {key} is marked for stage "
+                    f"{' and '.join(sorted(step.stages))}, and its entries stand at "
+                    f"{' and '.join(sorted(stages))}",
+                )
+    for (key, number), units in sorted(by_step.items()):
+        fail(units[0].line, f"`{units[0].name}`: file {key} has no step {number}")
+    return failures
+
+
+def pointers(
+    architecture: dict[str, Document], document: Document, entries: list[Entry]
+) -> list[Failure]:
+    """What an entry reads, builds, calls and writes is there, and is written in its form."""
+    failures: list[Failure] = []
+
+    def fail(line: int, message: str) -> None:
+        failures.append(Failure(CHECK, document.path, line, message))
+
+    known = {key: headings(found.text) for key, found in architecture.items()}
+    readme = architecture["README"].text if "README" in architecture else ""
+    titles = re.findall(r"^#{2,3} (.+)$", readme, re.M)
+    allowed = (folders(readme) - NOT_WRITTEN) | OTHER_FOLDERS
+    written = {
+        key: written_in(section(found.text, "3"))
+        for key, found in architecture.items()
+        if key != "README"
+    }
+
+    for entry in entries:
+        # reads
+        own = False
+        for group in filter(None, entry.value("reads").split("; ")):
+            key, _, items = group.partition(": ")
+            if key == "README" and QUOTED.match(items):
+                for title in re.findall(r'"([^"]+)"', items):
+                    if sum(1 for heading in titles if heading.startswith(title)) != 1:
+                        fail(
+                            entry.at("reads"),
+                            f"the README has not one heading that begins \"{title}\"",
+                        )
+            elif re.match(r"^\d\d$", key) and NUMBERS.match(items):
+                own = own or key == entry.file
+                for number in items.split(", "):
+                    if number not in known.get(key, set()):
+                        fail(entry.at("reads"), f"file {key} has no section {number}")
+            else:
+                fail(
+                    entry.at("reads"),
+                    f"`{entry.name}`: \"{group}\" does not name sections of a file",
+                )
+        if entry.file is not None and "reads" in entry.fields and not own:
+            fail(entry.at("reads"), f"`{entry.name}` reads no section of file {entry.file}")
+
+        # builds
+        if "builds" in entry.fields and not SPANS.match(entry.value("builds")):
+            fail(
+                entry.at("builds"),
+                f"`{entry.name}`: what it builds is a list of names, each as code",
+            )
+        if entry.file is not None:
+            for name in entry.spans("builds"):
+                if name not in written.get(entry.file, set()):
+                    fail(
+                        entry.at("builds"),
+                        f"`{name}` is not written in section 3 of file {entry.file}",
+                    )
+
+        # calls
+        for group in filter(None, entry.value("calls").split("; ")):
+            key, _, items = group.partition(": ")
+            if not re.match(r"^\d\d$", key) or not SPANS.match(items):
+                fail(
+                    entry.at("calls"),
+                    f"`{entry.name}`: \"{group}\" does not name commands of a file",
+                )
+                continue
+            if key == entry.file:
+                fail(
+                    entry.at("calls"),
+                    f"`{entry.name}` lists commands of its own file among those it calls: "
+                    f"the unit that builds them is one of its needs",
+                )
+            for name in re.findall(r"`([^`]+)`", items):
+                if name not in written.get(key, set()):
+                    fail(entry.at("calls"), f"`{name}` is not written in section 3 of file {key}")
+
+        # writes
+        if "writes" in entry.fields and not SPANS.match(entry.value("writes")):
+            fail(
+                entry.at("writes"),
+                f"`{entry.name}`: what it writes is a list of folders, each as code",
+            )
+        own = f"{HARNESSES}{entry.name}/"
+        by_hand = ", by hand" in entry.value("class")
+        harnesses = [folder for folder in entry.spans("writes") if folder.startswith(HARNESSES)]
+        if by_hand and not harnesses:
+            fail(
+                entry.at("writes"),
+                f"`{entry.name}` is checked by hand, and `{own}` is not among what it writes",
+            )
+        for folder in entry.spans("writes"):
+            if folder not in harnesses:
+                if folder not in allowed:
+                    fail(entry.at("writes"), f"`{folder}` is not a folder of the README's layout")
+            elif folder != own:
+                fail(
+                    entry.at("writes"),
+                    f"`{folder}` is not the folder of the unit's own harness, `{own}`",
+                )
+            elif not by_hand:
+                fail(
+                    entry.at("writes"),
+                    f"`{entry.name}` has no check by hand, and so no harness to write",
+                )
+
+        # needs and waits
+        for key in ("needs", "waits"):
+            if key in entry.fields and not SPANS.match(entry.value(key)):
+                fail(entry.at(key), f"`{entry.name}`: `{key}` is a list of units, each as code")
+
+        # class, and the two fields of free text
+        if "class" in entry.fields and not CLASS.match(entry.value("class")):
+            fail(
+                entry.at("class"),
+                f"`{entry.name}`: a class is `routine` or `hard`, then `by hand`, "
+                f"then `long job`, with commas between",
+            )
+        if "open" in entry.fields and not entry.value("open").endswith((".", "?")):
+            fail(entry.at("open"), f"`{entry.name}`: what is open is said in whole sentences")
+    return failures
+
+
+# ---------------------------------------------------------------------------------------
+
+
+def check(root: Path) -> list[Failure]:
+    """Runs the checks of the work list on the repository at `root`."""
+    architecture, _ = load_architecture(root)
+    path = root / WORK_LIST
+    if not path.is_file():
+        return [Failure(CHECK, WORK_LIST, 0, "the file is missing")]
+    return check_work_list(architecture, Document(path.name, WORK_LIST, path.read_text()))

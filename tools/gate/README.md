@@ -10,13 +10,14 @@ With `--json` it prints the failures as a JSON list, which is empty when everyth
 It needs only Python's standard library, and is run here on Python 3.15.
 
 `docs/orchestration/README.md` section 6 says what the gate decides and which parts it
-gains as the program is built. Today it has the checks of the documents. This file says
-how its code is laid out.
+gains as the program is built. Today it has the checks of the documents and of the work
+list. This file says how its code is laid out.
 
 | File | Holds |
 |---|---|
 | `__main__.py` | The command. It runs the trials, then the checks, and prints the failures. |
 | `documents.py` | The checks of the documents, which `docs/architecture/README.md` lists under "How the architecture files will be checked". |
+| `worklist.py` | The checks of the work list, `docs/orchestration/work-list.md`: each thing an entry points at is there. |
 | `selftest.py` | A trial for each check: a small text with one fault put in, and the failure that must come back. |
 
 **A check is tried before it is trusted.** The gate runs every trial each time, before
@@ -35,3 +36,22 @@ say what was true of an earlier text.
 names. `ELSEWHERE` lists the names that begin as a family's do and belong to another
 file. An entry of `ELSEWHERE` that is no longer needed fails the gate, so the table
 cannot outlive its reasons.
+
+**What the checks of the work list hold it to.** `docs/orchestration/README.md` section 2
+says what each line of an entry means. The checks take that meaning and compare the list
+with the architecture's files:
+
+- Every build step of every section 8 has one entry, or parts lettered from `a`, and an
+  entry's title is its step's. Where a step's heading says at which stages it is built,
+  as file 07's do, its entries stand at those stages. The two units of stage 0 and one
+  unit for each feasibility test that the README lists are there too.
+- Every section under `reads` is a heading of its file.
+- Every command under `builds` is written in section 3 of the unit's own file, and under
+  `calls` in section 3 of the file named. A command has one builder. Every command that a
+  section 3 defines in a table has one, unless its row names another file, as file 09's
+  row for "`layout place` (file 08)" does.
+- A unit needs, or waits for, the unit that builds each command it calls.
+- Every folder under `writes` is one of the README's layout, or the folder of the unit's
+  own harness, which a unit has when it is checked by hand and only then.
+- A unit's needs stand before it in the list and do not lead back to it. What it waits
+  for stands after it, and is not among its needs.
