@@ -291,7 +291,8 @@ has shown how much one builder holds.
 - open: Where the forced aligner does not install, section 5 falls back on lining a clip
   up with another voice's clip whose spans are known, by file 06's `align`. File 06 builds
   `align` at stage 6, so until then the case is the one that section 5 calls having
-  neither.
+  neither. No operation of the speech service gives `align` to the pipeline (file 06
+  section 3.3), so the brief settles how `clips check` reaches it.
 
 ### `05.5` Recognition check
 
