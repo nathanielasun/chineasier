@@ -159,8 +159,10 @@ has shown how much one builder holds.
 
 - reads: 01: 2.2, 2.4, 3.1, 4.1, 4.7, 4.9, 5, 6, 7, 9; 00: 2.2, 8, 9
 - builds: `build`, `report`, `install`
+- calls: 05: `clips hook`; 08: `layout hook`; 09: `domains hook`
 - writes: `pipeline/`, `src-tauri/`
 - needs: `01.7`, `01.8`
+- waits: `05.9`, `08.2`, `09.2`
 - class: hard
 
 ### `01.11` Sounds, patterns and phrases
@@ -231,7 +233,7 @@ has shown how much one builder holds.
 
 - reads: 05: 2.2, 2.4, 3.1, 4.7, 6; 01: 2.4, 4.1, 4.7
 - builds: `clips hook`
-- calls: 01: `tiers`, `tier_nodes`, `build`
+- calls: 01: `tiers`, `tier_nodes`
 - writes: `pipeline/`
 - needs: `01.9`, `01.10`, `05.1`
 - waits: `05.11`
@@ -324,7 +326,6 @@ has shown how much one builder holds.
 
 - reads: 08: 2.2, 3.1, 4.1, 4.2, 4.5, 4.16; 01: 2.4, 4.1, 4.8
 - builds: `layout hook`
-- calls: 01: `build`
 - writes: `pipeline/`
 - needs: `01.9`, `01.11`, `08.1`
 - class: routine
@@ -1220,7 +1221,7 @@ has shown how much one builder holds.
 - reads: 09: 2.2, 2.4, 3.1, 3.2, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.23; 00: 3; 01: 2.4, 3.2,
   4.1, 4.5, 4.7
 - builds: `domains hook`, `fields`, `field_terms`, `term`
-- calls: 01: `prerequisites`, `build`
+- calls: 01: `prerequisites`
 - writes: `pipeline/`, `crates/graph/`
 - needs: `01.9`, `01.10`, `02.11`, `09.1`
 - waits: `09.3`, `09.9`
