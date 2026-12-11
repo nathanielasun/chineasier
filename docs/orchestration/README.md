@@ -108,10 +108,11 @@ make a working copy for an agent by itself, and that way is not used: it cuts th
 from the repository's default branch, which does not hold the units already joined to the
 stage.
 
-**A role file** sets one role down for the runner: its model, its effort, the tools it may
-use and its standing instructions. The files are in `.claude/agents/`. There is one for
-each role that an agent fills, and two for the builder, whose model and effort differ by
-the unit's class. The lead has none, since it is the session itself.
+**A role file** sets one role down for the runner: its name, a description that says when
+the role is used, its model, its effort, the tools it may use and its standing
+instructions. The files are in `.claude/agents/`. There is one for each role that an agent
+fills, and two for the builder, whose model and effort differ by the unit's class. The
+lead has none, since it is the session itself.
 
 The efforts of the reviewer and of the routine builder follow the maker's advice for those
 models: high for Fable 5.2, above which the gains are uneven, and medium for Sonnet 5.5 on
