@@ -144,8 +144,8 @@ reads the text once, and a misreading passes its own test. Two agents read it tw
 their readings differ the gate fails, somebody looks at the sentence, and an unclear
 sentence is found at the cheapest moment there is. Two agents of one model can still share
 a misreading. So the reviewer, which is another model, notes what it expects before it
-opens the tests. A hard unit is read by three models, since its builder's model is not its
-test writer's, and it has the lead's reading besides, in its plan.
+opens the tests. For a hard unit the builder's model is not the test writer's either, and
+the lead has read the step for its plan.
 
 **Why a finding must be proved.** The reviews of the architecture did not converge: four
 rounds each ended in a branch of 64 to 81 corrections. What did converge was what a script
