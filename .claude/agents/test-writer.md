@@ -30,7 +30,9 @@ sections to read, and the commands the unit builds.
 Three kinds of statement are marked in the list:
 
 - One that no test can try, because the owner has to hold the trackpad, listen or speak,
-  is listed as "by hand", with the reason.
+  is listed as "by hand", with the reason and with the file that its result will be
+  written to. Give that file a name in the unit's folder under `harness/`, which the brief
+  lists among the folders the unit writes in. The builder writes the code that fills it.
 - One that needs a unit which the brief lists under `waits` has its test written all the
   same, and the test says which unit it waits for. The list of those units may be short of
   one. If a statement needs a later unit that the brief does not list, write the test in
@@ -66,8 +68,8 @@ sentence it turns on, and write the tests that do not depend on it.
 ## What you return
 
 - The commit that holds the interface and the tests.
-- The list of statements, and for each its test, or "by hand" with the reason, or the unit
-  it waits for.
+- The list of statements, and for each its test, or "by hand" with the reason and the file
+  of its result, or the unit it waits for.
 - Each later unit that a statement needs and the brief did not list under `waits`.
 - The questions that the text did not answer.
 
