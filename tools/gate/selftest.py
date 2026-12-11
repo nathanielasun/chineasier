@@ -1174,6 +1174,25 @@ CASES = [
         ),
     ),
     Case(
+        "work list: an open point that ends with a question",
+        lambda: listed(
+            "- open: The step names no source.",
+            "- open: Which source does the step name?",
+        ),
+    ),
+    Case(
+        "work list: an open point that ends with an exclamation",
+        lambda: listed("- open: The step names no source.", "- open: The step names no source!"),
+    ),
+    Case(
+        "work list: an open point that ends inside straight quotation marks",
+        lambda: listed("- open: The step names no source.", "- open: The step says \"no source.\""),
+    ),
+    Case(
+        "work list: an open point that ends inside curled quotation marks",
+        lambda: listed("- open: The step names no source.", "- open: The step says “no source.”"),
+    ),
+    Case(
         "work list: an open point that is not a sentence",
         lambda: listed("- open: The step names no source.", "- open: no source"),
         ("`01.1`: what is open is said in whole sentences",),
