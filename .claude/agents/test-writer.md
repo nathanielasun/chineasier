@@ -32,7 +32,10 @@ Three kinds of statement are marked in the list:
 - One that no test can try, because the owner has to hold the trackpad, listen or speak,
   is listed as "by hand", with the reason.
 - One that needs a unit which the brief lists under `waits` has its test written all the
-  same, and the test says which unit it waits for.
+  same, and the test says which unit it waits for. The list of those units may be short of
+  one. If a statement needs a later unit that the brief does not list, write the test in
+  the same way, and name the unit in what you return: the lead adds it to the unit's
+  entry. `docs/orchestration/work-list.md` says which unit builds a command.
 - One that empty code already satisfies, as a statement that something never happens can
   be, has its test marked so.
 
@@ -65,6 +68,7 @@ sentence it turns on, and write the tests that do not depend on it.
 - The commit that holds the interface and the tests.
 - The list of statements, and for each its test, or "by hand" with the reason, or the unit
   it waits for.
+- Each later unit that a statement needs and the brief did not list under `waits`.
 - The questions that the text did not answer.
 
 For a finding: the commit of the new test and how it fails, or that the finding could not

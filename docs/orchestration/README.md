@@ -165,9 +165,12 @@ scorers are built at stages 4, 6, 7 and 9. The work list names such later units 
 `waits`. The unit is built and joined without them. A test that needs one of them is
 written with the unit's other tests, and says which unit it waits for. Until that unit is
 joined the gate reports the test as owed. From then on the gate runs it, and a failure is
-repaired as a failure after the join is. Where the unit's code calls a command that is not
-built yet, the lead first puts that command's signature in place with an empty body, from
-section 3 of its file, as it changes a file that belongs to no unit (section 8).
+repaired as a failure after the join is. No reading of the steps finds every such unit
+beforehand: a test writer that finds a statement to need a later unit which the entry does
+not name writes the test in the same way and says so, and the lead adds the unit to the
+entry. Where the unit's code calls a command that is not built yet, the lead first puts
+that command's signature in place with an empty body, from section 3 of its file, as it
+changes a file that belongs to no unit (section 8).
 
 **Joined, and done.** A unit is **joined** when its Join phase has passed, and later units
 can then be built on it. It is **done** when it is joined and nothing of its own is owed.
