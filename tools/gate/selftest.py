@@ -146,6 +146,10 @@ BUILT = {
     ),
 }
 
+# The mark of file 07's step, which three trials write in another way.
+MARK = "(step 3; the typing keys at step 9)"
+assert BUILT["07"].count(MARK) == 1
+
 # The list is in four pieces, since two trials move the entry of a whole step or the
 # entry of a part to another place.
 OPENING = (
@@ -541,6 +545,27 @@ CASES = [
         "work list: a part at a stage its step is not marked for",
         lambda: listed("## Stage 9\n\n" + LAST, LAST + "\n## Stage 9\n"),
         ("is marked for stage 3 and 9, and its entries stand at 3 and 8",),
+    ),
+    Case(
+        "work list: a step marked for two stages in one phrase",
+        lambda: listed(found=built(**{"07": BUILT["07"].replace(MARK, "(steps 3 and 8)")})),
+        ("is marked for stage 3 and 8, and its entries stand at 3 and 9",),
+    ),
+    Case(
+        "work list: a step marked by the word stage",
+        lambda: listed(
+            found=built(**{"07": BUILT["07"].replace(MARK, "(stage 3; typing at stage 8)")})
+        ),
+        ("is marked for stage 3 and 8, and its entries stand at 3 and 9",),
+    ),
+    Case(
+        "work list: a bracket inside the bracket of a step's mark",
+        lambda: listed(
+            found=built(
+                **{"07": BUILT["07"].replace(MARK, "(step 3 (all but typing); typing at step 8)")}
+            )
+        ),
+        ("is marked for stage 3 and 8, and its entries stand at 3 and 9",),
     ),
     Case(
         "work list: a part that does not say which part it is",

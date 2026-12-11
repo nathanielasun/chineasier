@@ -175,6 +175,27 @@ def parse(document: Document) -> tuple[list[Entry], list[Failure]]:
     return entries, failures
 
 
+# A stage named in the bracket after a step's title, as "step 3", "steps 6 and 7" or
+# "stage 4". The files call a stage of the build order one of its steps.
+MARKED = re.compile(r"\b(?:step|stage)s? (\d(?:(?:, | and |, and )\d)*)\b")
+
+
+def bracket(text: str) -> str:
+    """What stands in the bracket that a text opens with, or nothing where it opens with none.
+
+    The bracket ends where it is closed, so a bracket inside it does not cut it short.
+    """
+    text = text.lstrip()
+    if not text.startswith("("):
+        return ""
+    depth = 0
+    for place, letter in enumerate(text):
+        depth += (letter == "(") - (letter == ")")
+        if depth == 0:
+            return text[1:place]
+    return text[1:]
+
+
 def steps(document: Document) -> dict[str, Step]:
     """The build steps of a file's section 8, by their numbers."""
     found: dict[str, Step] = {}
@@ -190,8 +211,8 @@ def steps(document: Document) -> dict[str, Step]:
             continue
         title = match.group(2).strip()
         title = title[:-1] if title.endswith(".") else title
-        mark = re.match(r"\s*\(([^)]*)\)", match.group(3))
-        stages = frozenset(re.findall(r"\bstep (\d)\b", mark.group(1))) if mark else frozenset()
+        marks = MARKED.findall(bracket(match.group(3)))
+        stages = frozenset(digit for mark in marks for digit in re.findall(r"\d", mark))
         found[match.group(1)] = Step(match.group(1), title, number, stages)
     return found
 
