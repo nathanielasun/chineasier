@@ -193,10 +193,11 @@ def parse(document: Document) -> tuple[list[Entry], list[Failure]]:
 MARKED = re.compile(r"\b(?:step|stage)s? (\d(?:(?:, | and |, and )\d)*)\b")
 
 
-def bracket(text: str) -> str:
-    """What stands in the bracket that a text opens with, or nothing where it opens with none.
+def bracket(text: str) -> str | None:
+    """What stands in the bracket that a text opens with: empty where it opens with none.
 
     The bracket ends where it is closed, so a bracket inside it does not cut it short.
+    Where the text ends before the bracket is closed, there is no answer yet.
     """
     text = text.lstrip()
     if not text.startswith("("):
@@ -206,14 +207,15 @@ def bracket(text: str) -> str:
         depth += (letter == "(") - (letter == ")")
         if depth == 0:
             return text[1:place]
-    return text[1:]
+    return None
 
 
 def steps(document: Document) -> dict[str, Step]:
     """The build steps of a file's section 8, by their numbers."""
     found: dict[str, Step] = {}
     inside = False
-    for number, line in enumerate(document.text.split("\n"), 1):
+    lines = document.text.split("\n")
+    for number, line in enumerate(lines, 1):
         if line.startswith("## "):
             inside = line.startswith("## 8.")
             continue
@@ -224,7 +226,16 @@ def steps(document: Document) -> dict[str, Step]:
             continue
         title = match.group(2).strip()
         title = title[:-1] if title.endswith(".") else title
-        marks = MARKED.findall(bracket(match.group(3)))
+        # The files are wrapped, so the bracket may be closed on a later line of the step's
+        # first paragraph. One that is never closed is read as far as that paragraph goes.
+        after = match.group(3)
+        marked = bracket(after)
+        for more in lines[number:]:
+            if marked is not None or not more.strip():
+                break
+            after = f"{after} {more.strip()}"
+            marked = bracket(after)
+        marks = MARKED.findall(after.lstrip()[1:] if marked is None else marked)
         stages = frozenset(digit for mark in marks for digit in re.findall(r"\d", mark))
         found[match.group(1)] = Step(match.group(1), title, number, stages)
     return found

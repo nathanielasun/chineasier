@@ -594,6 +594,27 @@ CASES = [
         ("is marked for stage 3 and 8, and its entries stand at 3 and 9",),
     ),
     Case(
+        "work list: a step's mark that is wrapped onto the next line",
+        lambda: listed(
+            found=built(
+                **{"07": BUILT["07"].replace(MARK, "(step 3; the typing\n   keys at step 9)")}
+            )
+        ),
+    ),
+    Case(
+        "work list: a step's mark whose bracket is never closed",
+        lambda: listed(
+            found=built(
+                **{
+                    "07": BUILT["07"].replace(
+                        MARK, "(step 3; the typing\n   keys at step 8\n\n   Not step 5)"
+                    )
+                }
+            )
+        ),
+        ("is marked for stage 3 and 8, and its entries stand at 3 and 9",),
+    ),
+    Case(
         "work list: a part that does not say which part it is",
         lambda: listed("- part: the typing keys\n", ""),
         ("`07.1b`: a part of a step says which part it is",),
