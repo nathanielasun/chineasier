@@ -270,14 +270,18 @@ def written_in(text: str) -> set[str]:
     return spans | {bare(span) for span in spans} | hooks
 
 
-def defined_in(text: str) -> dict[str, int]:
-    """The commands that the tables of a section 3 define, each with the line of its row.
+# The form of a command's name: `node`, `lesson:step`, `clips make`, `review clips --speaker`.
+COMMAND_NAME = re.compile(r"^[a-z][a-z0-9_:]*(?: [a-z-]+)*$")
 
-    The lines are counted from the start of `text`. A row that names another file, as
-    "`layout place` (file 08)" does in file 09, says what this file adds to that file's
-    command, and defines none of its own.
+
+def command_cells(text: str) -> list[tuple[int, str]]:
+    """The first cell of each row of the tables of a section 3 that define commands.
+
+    Each is given with its line, counted from the start of `text`. A row that names another
+    file, as "`layout place` (file 08)" does in file 09, says what this file adds to that
+    file's command. It defines none of its own, and is left out.
     """
-    found: dict[str, int] = {}
+    found: list[tuple[int, str]] = []
     defines = False
     in_table = False
     for number, line in enumerate(without_fences(text).split("\n"), 1):
@@ -291,17 +295,37 @@ def defined_in(text: str) -> dict[str, int]:
             continue
         if not defines or not cells or set(cells[0]) <= set("-: "):
             continue
-        if re.search(r"\(file \d\d\)", cells[0]):
-            continue  # a row for what this file adds to a command of another file
-        hook = re.search(r"`([^`]+)` hook\b", cells[0])
-        if hook is not None:
-            found.setdefault(f"{hook.group(1)} hook", number)
-            continue
-        for span in re.findall(r"`([^`]+)`", cells[0]):
-            name = bare(span)
-            if re.match(r"^[a-z][a-z0-9_:]*(?: [a-z-]+)*$", name):
-                found.setdefault(name, number)
+        if not re.search(r"\(file \d\d\)", cells[0]):
+            found.append((number, cells[0]))
     return found
+
+
+def names_in(cell: str) -> tuple[list[str], list[str]]:
+    """The commands that such a cell names, and what it holds that the gate cannot read.
+
+    A cell that names no command at all is itself what cannot be read.
+    """
+    hook = re.search(r"`([^`]+)` hook\b", cell)
+    if hook is not None:
+        return [f"{hook.group(1)} hook"], []
+    spans = re.findall(r"`([^`]+)`", cell)
+    names = [bare(span) for span in spans if COMMAND_NAME.match(bare(span))]
+    unread = [f"`{span}`" for span in spans if not COMMAND_NAME.match(bare(span))]
+    return names, unread if spans else [f'"{cell}"']
+
+
+def defined_in(text: str) -> dict[str, int]:
+    """The commands that the tables of a section 3 define, each with the line of its row."""
+    found: dict[str, int] = {}
+    for number, cell in command_cells(text):
+        for name in names_in(cell)[0]:
+            found.setdefault(name, number)
+    return found
+
+
+def unread_in(text: str) -> list[str]:
+    """What the first cells of those tables hold that is not a command's name."""
+    return [unread for _, cell in command_cells(text) for unread in names_in(cell)[1]]
 
 
 def folders(readme: str) -> set[str]:
@@ -409,14 +433,22 @@ def check_work_list(
         if frozenset(owners.get(name, [])) != keys:
             fail(0, f"`{name}` no longer needs its entry among the names that two files share")
 
-    # Every command that a file's section 3 defines in a table is built by a unit.
+    # Every command that a file's section 3 defines in a table is built by a unit. A row
+    # of such a table that the gate cannot read would be a command it never asks for.
     built = {name for _, name in builders}
     for key in sorted(architecture):
         if key in ("README", "00"):
             continue
-        for name in sorted(defined_in(section(architecture[key].text, "3"))):
+        defining = section(architecture[key].text, "3")
+        for name in sorted(defined_in(defining)):
             if name not in built:
                 fail(0, f"`{name}`, which file {key} section 3 defines, is built by no unit")
+        for unread in unread_in(defining):
+            fail(
+                0,
+                f"file {key} section 3 has {unread} in a table of commands, "
+                f"and the gate cannot read it as a command's name",
+            )
 
     def needed(entry: Entry, seen: set[str] | None = None) -> set[str]:
         """Every unit that must be joined before this one, through the needs of its needs."""

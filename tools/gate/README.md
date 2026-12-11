@@ -57,10 +57,11 @@ with the architecture's files:
   `calls` in section 3 of the file named. A command has one builder in the whole list.
   Every command that a section 3 defines in a table has one, unless its row names another
   file, as file 09's row for "`layout place` (file 08)" does. No line of an entry names a
-  thing twice. Of a name under `builds` the checks ask only that section 3 of the unit's
-  file writes it as code. More than thirty commands are defined there in prose and in no
-  table, so the gate cannot tell a command from another name of that section. Whoever
-  reads the list has to.
+  thing twice. A row of such a table whose first cell the gate cannot read as a command's
+  name is reported, since the gate would otherwise never ask who builds it. Of a name
+  under `builds` the checks ask only that section 3 of the unit's file writes it as code.
+  More than thirty commands are defined there in prose and in no table, so the gate
+  cannot tell a command from another name of that section. Whoever reads the list has to.
 - A unit needs, or waits for, the unit that builds each command it calls.
 - Every folder under `writes` is one of the README's layout, or the folder of the unit's
   own harness, which a unit has when it is checked by hand and only then. The scaffold

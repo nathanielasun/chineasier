@@ -146,6 +146,10 @@ BUILT = {
     ),
 }
 
+# A row of file 01's table of commands, after which two trials put a row of their own.
+ROW = "| `fetch` | Fetches. |\n"
+assert BUILT["01"].count(ROW) == 1
+
 # The mark of file 07's step, which three trials write in another way.
 MARK = "(step 3; the typing keys at step 9)"
 assert BUILT["07"].count(MARK) == 1
@@ -702,6 +706,20 @@ CASES = [
         "work list: a command that a table defines and no unit builds",
         lambda: listed("`clips make`,\n  `layout hook`", "`layout hook`"),
         ("`clips make`, which file 01 section 3 defines, is built by no unit",),
+    ),
+    Case(
+        "work list: a row of a table of commands whose name cannot be read",
+        lambda: listed(
+            found=built(**{"01": BUILT["01"].replace(ROW, ROW + "| `Fetch.all(x)` | Fetches. |\n")})
+        ),
+        ("file 01 section 3 has `Fetch.all(x)` in a table of commands",),
+    ),
+    Case(
+        "work list: a row of a table of commands that names none",
+        lambda: listed(
+            found=built(**{"01": BUILT["01"].replace(ROW, ROW + "| Fetching again | Fetches. |\n")})
+        ),
+        ('file 01 section 3 has "Fetching again" in a table of commands',),
     ),
     Case(
         "work list: a hook is not the command of the same name",
