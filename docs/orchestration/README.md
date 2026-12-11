@@ -90,8 +90,8 @@ owner sees it with the first pull request.
 | Reviewer | Fable 5.2, high effort | The primary review of every unit: reads its tests and then its code against the sections it implements, and reports faults. For a unit that is stuck it finds the cause (section 7). It writes no code of the program. | The brief, the unit's tests with their list, the diff of its code, and the gate's result. Never the builder's own account of the work. |
 | Builder | Sonnet 5.5 at medium effort for a routine unit. Opus 5.5 at xhigh effort for a hard one, by the owner's decision. | Writes the code of one unit, in a working copy of its own, until the gate passes. | The brief, and the unit's interface and tests |
 | Test writer | Sonnet 5.5, medium effort | Writes a unit's interface and turns its acceptance checks into tests, before its code exists. Later it turns a reviewer's finding into a test. | The brief, at a time when the unit has no code. For a finding: the finding and the code. |
-| Gate runner | Haiku 5.5 | Runs the gate, or a unit's tests alone, in a unit's working copy and returns what failed, as data. It judges nothing and changes nothing. | The working copy and the command |
-| Scout | Haiku 5.5 | Looks one thing up and returns it with its source: a library's documentation, a licence, a file format, a call of the operating system, or the place in the architecture where a rule lives. It changes nothing. | One question |
+| Gate runner | Haiku 5.5, low effort | Runs the gate, or a unit's tests alone, in a unit's working copy and returns what failed, as data. It judges nothing and changes nothing. | The working copy and the command |
+| Scout | Haiku 5.5, medium effort | Looks one thing up and returns it with its source: a library's documentation, a licence, a file format, a call of the operating system, or the place in the architecture where a rule lives. It changes nothing. | One question |
 
 **A brief** is what an agent starts from: the unit's entry in the work list, what is in
 scope and what is not, and what it must return. It points at sections and does not copy
@@ -105,7 +105,9 @@ The efforts of the reviewer and of the routine builder follow the maker's advice
 models: high for Fable 5.2, above which the gains are uneven, and medium for Sonnet 5.5 on
 coding work with tools. For Opus 5.5 the maker advises starting at medium and raising the
 effort where a gain is measured. The owner has set xhigh for a hard unit, and the pilot
-measures what that costs (section 13).
+measures what that costs (section 13). The gate runner works at low effort, since it runs
+a command and hands on what was printed. The scout works at medium, since it must tell
+what its source says from what it would have guessed.
 
 The structure is flat. Only the lead starts agents, by hand or through a script, and no
 agent starts another.
