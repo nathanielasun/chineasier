@@ -357,6 +357,14 @@ its rule 2 allows a correction to the text on a stage's branch (section 7).
   owner at the machine: the trackpad, the owner's voice and the owner's handwriting.
   Others need the owner's eye or ear in part. For each, agents build the harness and write
   out what to do, the owner does it, and the result is kept as data.
+- **The passes over the content.** A unit builds a page on which content is reviewed, and
+  its tests need only enough content to try the page. Going through the real content is no
+  unit. Files 01 and 05 call the pages for the pictures, the earlier forms and the clips
+  the learner's, so those passes are the owner's, and so is the listening that the second
+  pass over the audio asks for at stage 6. The bank of passages is written and reviewed
+  outside the program (the README's stage 8), and no run for a unit makes it. A later
+  stage runs on real content only once the passes before it are made, so the lead says
+  with each stage's pull request which of them the next stage waits for.
 - **Merging.** One pull request for each stage of the build order and one for the
   feasibility tests that have a branch of their own (section 13), and a large stage in two
   or three parts. The lead asks before it pushes a stage's branch and opens the pull
