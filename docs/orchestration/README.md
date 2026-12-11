@@ -157,8 +157,9 @@ under `harness/`, in a folder of its unit's name. That folder stands among the u
 statements gives it. The recordings themselves stay out of git, by the standing rules, and
 the program does not depend on a harness. A `long job` is a check that the machine works
 at for hours. It belongs to the slow part of the gate (section 6), which writes such a
-file too. The gate reads the file as the result of the check. Until the file is there the
-gate reports the check as **owed**, and fails nothing for it.
+file too, in a folder of the gate's own that the scaffold makes: no builder writes there.
+The gate reads the file as the result of the check. Until the file is there the gate
+reports the check as **owed**, and fails nothing for it.
 
 **A unit that waits.** A step can ask for more than can be tried when its unit is built.
 `learner rescore` of file 02 belongs to stage 2 and runs every scorer again, and the
