@@ -420,7 +420,8 @@ beyond, which is one more reason to ask a scout one small question at a time.
    as a unit, under the gate. A test that needs part of a stage is run when that part is
    built, as the test of the voices is run once tier 1's words are selected, so items 4 to
    6 overlap. What a test decides is written into the text before the units that rest on
-   it are built.
+   it are built. It goes the way of a text at fault (section 7), on the branch that holds
+   the test's harness.
 5. **The pilot**: three units of stage 1 whose needs are met early, chosen to differ in
    kind and with a hard one among them, built by this outline and measured: tokens by
    role, how many findings held, how many rounds of repair, how many units ran at once,
