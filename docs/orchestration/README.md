@@ -45,18 +45,24 @@ for one builder to hold, or where its file divides it between two stages, as fil
 divides its step 11. A part is a unit.
 
 Nine pieces of work have no build step behind them: the seven feasibility tests, the
-scaffold of stage 0, and the shared names of file 00 written as code. Each has a row and a
-name all the same: `F.1` to `F.7`, `00.a` and `00.b`. For these the lead writes the
-numbered statements into the brief, from what the README says a feasibility test measures
-and from file 00, and that list stands where a step's would.
+scaffold of stage 0, and the shared names of file 00 written as code. Each has an entry in
+the work list and a name all the same: `F.1` to `F.7`, `00.a` and `00.b`. For these the
+lead writes the numbered statements into the brief, from what the README says a
+feasibility test measures and from file 00, and that list stands where a step's would.
 
-**The work list** is one table with a row for each unit. It holds pointers and no rules,
-since a rule's home is the architecture file that states it.
+**The work list** is the file `work-list.md` beside this one, with an entry for each unit.
+The entries stand under a heading for each stage, and those of the feasibility tests under
+a heading of their own, so a unit's stage is the heading it stands under. Not every step
+of a file belongs to the file's own stage: file 08's first step is built with stage 1.
+Under a heading the entries are in an order in which they can be built. An entry's heading
+holds the unit's name and the title of its build step. Below it come the lines of this
+table, in this order, each as the field's name, a colon and what it holds, and a line with
+nothing to hold is left out. The list holds pointers and no rules, since a rule's home is
+the architecture file that states it.
 
 | Field | Holds |
 |---|---|
-| `unit` | The unit's name, as above |
-| `stage` | The stage of the README's build order at which it is built. Not every step of a file belongs to the file's own stage: file 08's first step is built with stage 1. A feasibility test has no stage, and its row says `tests`. |
+| `part` | For a unit that is a part of a step, which part of it |
 | `reads` | The sections a builder must read: those of the owning file, those of file 00, and the rows of "Settled during the build" that apply |
 | `seams` | The commands of other files that it calls, and its own that others call, each by its name in section 3 of its file |
 | `writes` | The folders it may change. Two units that run at once never share one. |
@@ -77,7 +83,7 @@ owner sees it with the first pull request.
 | Gate runner | Haiku 5.5 | Runs the gate, or a unit's tests alone, in a unit's working copy and returns what failed, as data. It judges nothing and changes nothing. | The working copy and the command |
 | Scout | Haiku 5.5 | Looks one thing up and returns it with its source: a library's documentation, a licence, a file format, a call of the operating system, or the place in the architecture where a rule lives. It changes nothing. | One question |
 
-**A brief** is what an agent starts from: the unit's row of the work list, what is in
+**A brief** is what an agent starts from: the unit's entry in the work list, what is in
 scope and what is not, and what it must return. It points at sections and does not copy
 them. The architecture runs to about 240,000 words, and an agent given all of it pays to
 read what it does not need.
