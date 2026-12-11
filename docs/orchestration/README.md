@@ -155,12 +155,12 @@ code that lets the owner make the check and that writes the result to a file in 
 repository, as numbers and verdicts, with the commit it was made on. A harness is kept
 under `harness/`, in a folder of its unit's name. That folder stands among the unit's
 `writes`, and the result's file is in it, under the name that the unit's list of
-statements gives it. The recordings themselves stay out of git, by the standing rules, and
-the program does not depend on a harness. A `long job` is a check that the machine works
-at for hours. It belongs to the slow part of the gate (section 6), which writes such a
-file too, in a folder of the gate's own that the scaffold makes: no builder writes there.
-The gate reads the file as the result of the check. Until the file is there the gate
-reports the check as **owed**, and fails nothing for it.
+statements gives it. The recordings and the traces themselves stay out of git, by the
+standing rules, and the program does not depend on a harness. A `long job` is a check that
+the machine works at for hours. It belongs to the slow part of the gate (section 6), which
+writes such a file too, in a folder of the gate's own that the scaffold makes: no builder
+writes there. The gate reads the file as the result of the check. Until the file is there
+the gate reports the check as **owed**, and fails nothing for it.
 
 **A unit that waits.** A step can ask for more than can be tried when its unit is built.
 `learner rescore` of file 02 belongs to stage 2 and runs every scorer again, and the
@@ -444,7 +444,7 @@ request.
 
 ## 14. Decided by the owner
 
-Seven choices in this outline were the owner's to make, and each was put as a numbered
+Eight choices in this outline were the owner's to make, and each was put as a numbered
 question. The decision is written into the place named in the last column, which is its
 home, and this table only points there.
 
@@ -457,3 +457,4 @@ home, and this table only points there.
 | 63 | What may be added before the architecture is on `main` | The gate with its checks of the documents, the role files and the work list. Nothing of the program (section 13). |
 | 64 | Which branch a correction to the text goes on during the build | The stage's own branch, as a commit of its own. Rule 2 of `AGENTS.md` allows it (section 7). |
 | 65 | Whether the scaffold is built before the feasibility tests | Yes: the tests that read the trackpad or draw the map need its window (section 13). |
+| 66 | Whether a trace of the owner's handwriting may be committed | No trace of anyone's handwriting goes into git: the repository is the same whoever uses the program, and a hand is formed by practising in it (`AGENTS.md`, with the standing rules). |

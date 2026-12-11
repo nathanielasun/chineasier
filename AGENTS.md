@@ -70,7 +70,10 @@ has to repeat them.
 - **The owner's recordings.** No recording of the owner's voice is given to a hosted
   model. An agent runs the program's own scorer on the file and reads the numbers. A trace
   of handwriting is a list of points, and an agent may read it. No recording goes into
-  git. The owner's decision.
+  git, and no trace of anyone's handwriting does either. The repository is the same
+  whoever uses the program, and a hand is formed by practising in the program, so a trace
+  kept from before that practice would stand for nobody. A test of the writing pad uses
+  traces made from the reference strokes. The owner's decisions.
 - **The thread between sessions** is kept in files under
   `~/code/agenttmp/chineasier-build/`, outside the repository (the outline's section 11).
   No rule and no decision has its home there.
