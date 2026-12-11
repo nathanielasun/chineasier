@@ -963,7 +963,7 @@ to lift that is open in WebKit's tracker, and no setting does it.
 
 The map is step 5 of the overview's build order. Its placement is built with step 1,
 because `build` stops without it, and so is the hook of step 2 below, which is what stops
-`build` and what copies the placement into it.
+`build` and what copies the placement into the tables of `content.db`.
 
 1. **Placement** (with step 1 of the build order).
    - `layout place` on tier 1 gives every built word and pattern one row, no two in one
