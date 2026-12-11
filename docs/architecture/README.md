@@ -742,9 +742,8 @@ Code starts only after the full set is accepted.
 **By script.** What a script can check, a script checks: that every section a file points
 to exists, that every command is named in the file that owns it and is called with the
 arguments that file gives it, and that every row of a table has the cells of its header.
-These are the scripted checks that the merge waits for ("Status", above). The scripts are
-not yet in the repository. Until they are, the author of a branch runs them, and the
-branch's description gives the result.
+These are the scripted checks that the merge waits for ("Status", above). One command
+runs them, `python3 tools/gate`, and it prints nothing when they hold.
 
 ## How each module will be verified
 
