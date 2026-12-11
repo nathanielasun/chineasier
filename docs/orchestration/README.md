@@ -64,7 +64,7 @@ the architecture file that states it.
 | Field | Holds |
 |---|---|
 | `part` | For a unit that is a part of a step, which part of it |
-| `reads` | The sections a builder must read: those of the owning file, those of file 00, and the rows of "Settled during the build" that apply |
+| `reads` | The sections a builder must read, by file: those of the owning file first, and then those of the others. A unit with no build step reads headings of the README as well. The rows of "Settled during the build" are not listed. Each of them names its place, and the lead adds those that apply when it writes the brief. |
 | `builds` | The commands of its own file that it builds, each by its name in section 3 of that file. Every command that a section 3 defines is built by one unit. |
 | `calls` | The commands of other files that it calls, by file, each by its name in section 3 of that file |
 | `writes` | The folders it may change. Two units that run at once never share one. |
@@ -112,7 +112,7 @@ tests, the gate runner makes that run.
 
 | Phase | Who | What happens | It passes when |
 |---|---|---|---|
-| Brief | Lead | The brief is written from the work list. For a hard unit the lead adds a plan: the approach, the order of work and the traps. The decision is then the lead's, and the carrying out is the builder's. | The lead has checked every section and command it names |
+| Brief | Lead | The brief is written from the unit's entry, with the rows of "Settled during the build" whose place is among the sections it reads. For a hard unit the lead adds a plan: the approach, the order of work and the traps. The decision is then the lead's, and the carrying out is the builder's. | The lead has checked every section and command it names |
 | Look-ups | Scouts | Only where the brief lists a fact that is not yet known. | Each fact comes with its source |
 | Tests | Test writer | First the unit's interface: the signatures of its commands, taken from section 3 of the owning file, with empty bodies. Then the list of the step's acceptance statements, numbered in order, and one test for each, named by its number. A statement that no test can try is listed as "by hand", with the reason. | The tests compile against the empty interface. Each fails there, or is marked as one that empty code passes, as a statement that something never happens does. |
 | Build | Builder | The code behind the interface, in the unit's own folders, in small commits of one reason each. The builder may run the gate as often as it likes. | The gate passes when the gate runner runs it. The builder's word is not taken for it. |
