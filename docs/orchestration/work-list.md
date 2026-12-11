@@ -410,7 +410,7 @@ has shown how much one builder holds.
 - calls: 01: `strokes`
 - writes: `crates/learner/`
 - needs: `01.10`, `02.4`, `02.6`
-- waits: `02.12`, `02.13`, `02.14`, `03.9`
+- waits: `03.9`
 - class: routine
 
 ### `02.9` Indirect evidence
@@ -759,7 +759,6 @@ has shown how much one builder holds.
 - builds: `pad_help`
 - writes: `app/`, `src-tauri/`, `crates/ink/`, `harness/03.4/`
 - needs: `03.1`, `03.3`
-- waits: `03.9`
 - class: routine, by hand
 
 ### `03.5` Ink
@@ -820,7 +819,7 @@ has shown how much one builder holds.
 - reads: 03: 2.1, 3.1, 4.1, 4.4, 4.9, 6
 - builds: `pad_abort`, `pad_strokes`
 - writes: `crates/ink/`, `src-tauri/`, `crates/trackpad/`
-- needs: `03.1`, `03.3`, `03.4`, `03.9`
+- needs: `03.1`, `03.3`, `03.4`
 - class: routine
 
 ### `03.12` Real traces
