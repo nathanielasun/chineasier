@@ -615,10 +615,11 @@ Each architecture file names its fallback in case its test fails.
    recognition is checked. A grammar word's form is taught and not yet tested, which the
    phrase-loop rules allow for (file 02): its first test is written, inside a phrase, and
    arrives with step 4. A skill whose exercise does not exist yet is left unasked, and is
-   asked when its step arrives. Two things are built here ahead of their own steps,
+   asked when its step arrives. Three things are built here ahead of their own steps,
    because the lesson engine cannot run without them: file 03's capture layer, since
-   choosing is by touch, and file 04's `build_reveal`, which an introduction uses. File
-   07 section 8 has a table of what each step can teach, ask and capture.
+   choosing is by touch, its `ink_reference`, from which a character's strokes are drawn,
+   and file 04's `build_reveal`, which an introduction uses. File 07 section 8 has a table
+   of what each step can teach, ask and capture.
 4. Writing pad.
 5. Knowledge map. Its placement, `layout place`, is built with step 1, since `build`
    stops for a word that has no place (file 08 section 8).
