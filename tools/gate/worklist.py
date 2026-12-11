@@ -188,9 +188,20 @@ def parse(document: Document) -> tuple[list[Entry], list[Failure]]:
     return entries, failures
 
 
-# A stage named in the bracket after a step's title, as "step 3", "steps 6 and 7" or
-# "stage 4". The files call a stage of the build order one of its steps.
-MARKED = re.compile(r"\b(?:step|stage)s? (\d(?:(?:, | and |, and )\d)*)\b")
+# The stages named in the bracket after a step's title, as "step 3", "steps 6 and 7",
+# "Stage 4" or "steps 3 to 5". The files call a stage of the build order one of its steps.
+JOINS = r", and |, | and | to "
+MARKED = re.compile(rf"\b(?:step|stage)s? (\d(?:(?:{JOINS})\d)*)\b", re.I)
+
+
+def stages_of(mark: str) -> set[str]:
+    """The stages that the numbers of a mark name. "3 to 5" names 3, 4 and 5."""
+    parts = re.split(f"({JOINS})", mark)
+    found = set(parts[::2])
+    for place in range(2, len(parts), 2):
+        if parts[place - 1] == " to ":
+            found.update(str(n) for n in range(int(parts[place - 2]), int(parts[place])))
+    return found
 
 
 def bracket(text: str) -> str | None:
@@ -236,7 +247,7 @@ def steps(document: Document) -> dict[str, Step]:
             after = f"{after} {more.strip()}"
             marked = bracket(after)
         marks = MARKED.findall(after.lstrip()[1:] if marked is None else marked)
-        stages = frozenset(digit for mark in marks for digit in re.findall(r"\d", mark))
+        stages = frozenset(stage for mark in marks for stage in stages_of(mark))
         found[match.group(1)] = Step(match.group(1), title, number, stages)
     return found
 

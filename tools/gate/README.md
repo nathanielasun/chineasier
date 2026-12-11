@@ -50,9 +50,10 @@ with the architecture's files:
 - Every build step of every section 8 has one entry, or parts lettered from `a`, and an
   entry's title is its step's. Where a step's heading says at which stages it is built, as
   file 07's do, its entries stand at those stages. The mark is read in the bracket after
-  the step's title, as "step 3", "steps 6 and 7" or "stage 4". The bracket may be closed
-  on a later line, since the files are wrapped. The two units of stage 0 and one unit for
-  each feasibility test that the README lists are there too.
+  the step's title, as "step 3", "steps 6 and 7", "Stage 4" or "steps 3 to 5", which names
+  each stage from 3 to 5. The bracket may be closed on a later line, since the files are
+  wrapped. The two units of stage 0 and one unit for each feasibility test that the README
+  lists are there too.
 - Every section under `reads` is a heading of its file.
 - Every command under `builds` is written in section 3 of the unit's own file, and under
   `calls` in section 3 of the file named. A command has one builder in the whole list.

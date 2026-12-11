@@ -578,6 +578,28 @@ CASES = [
         ("is marked for stage 3 and 8, and its entries stand at 3 and 9",),
     ),
     Case(
+        "work list: a step marked for three stages, with a comma",
+        lambda: listed(found=built(**{"07": BUILT["07"].replace(MARK, "(steps 3, 5 and 8)")})),
+        ("is marked for stage 3 and 5 and 8, and its entries stand at 3 and 9",),
+    ),
+    Case(
+        "work list: a step marked for three stages, with a comma before the and",
+        lambda: listed(found=built(**{"07": BUILT["07"].replace(MARK, "(steps 3, 5, and 8)")})),
+        ("is marked for stage 3 and 5 and 8, and its entries stand at 3 and 9",),
+    ),
+    Case(
+        "work list: a step marked for a run of stages",
+        lambda: listed(found=built(**{"07": BUILT["07"].replace(MARK, "(steps 3 to 5, and 8)")})),
+        ("is marked for stage 3 and 4 and 5 and 8, and its entries stand at 3 and 9",),
+    ),
+    Case(
+        "work list: a step's mark that begins with a capital letter",
+        lambda: listed(
+            found=built(**{"07": BUILT["07"].replace(MARK, "(Step 3; typing at Stage 8)")})
+        ),
+        ("is marked for stage 3 and 8, and its entries stand at 3 and 9",),
+    ),
+    Case(
         "work list: a step marked by the word stage",
         lambda: listed(
             found=built(**{"07": BUILT["07"].replace(MARK, "(stage 3; typing at stage 8)")})
