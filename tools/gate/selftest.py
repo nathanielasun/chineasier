@@ -267,11 +267,13 @@ ROLES = (
     "| Reviewer | Fable 5.2, high effort | Reviews. |\n"
     "| Builder | Sonnet 5.5 at medium effort for a routine unit. Opus 5.5 at xhigh effort"
     " for a hard one. | Builds. |\n"
+    "| Scout | Haiku 5.5, low effort | Looks up. |\n"
 )
 ROLE_FILES = {
     "reviewer": ("fable", "high"),
     "builder-routine": ("sonnet", "medium"),
     "builder-hard": ("opus", "xhigh"),
+    "scout": ("haiku", "low"),
 }
 
 
@@ -298,6 +300,14 @@ def roled(outline_text: str = ROLES, **changed: str | None) -> list[Failure]:
         if text is not None
     }
     return roles.check_roles(Document("README.md", "outline.md", outline_text), files)
+
+
+def reviewer(old: str, new: str) -> list[Failure]:
+    """Checks the role files after one piece of the reviewer's file is exchanged."""
+    text = role_file("reviewer", "fable", "high")
+    if text.count(old) != 1:
+        raise ValueError(f"the reviewer's file does not hold {old!r} once")
+    return roled(reviewer=text.replace(old, new))
 
 
 def with_nothing(check: Callable[[Path], list[Failure]]) -> list[Failure]:
@@ -1220,13 +1230,13 @@ CASES = [
     ),
     Case(
         "roles: a file that is for no role",
-        lambda: roled(scout=role_file("scout", "haiku", "medium")),
+        lambda: roled(helper=role_file("helper", "haiku", "medium")),
         ("the outline's table of roles has no role that this file is for",),
     ),
     Case(
         "roles: a model that is not the role's",
         lambda: roled(reviewer=role_file("reviewer", "opus", "high")),
-        ("its model is `opus`",),
+        ("agents/reviewer.md:4: roles: its model is `opus`",),
     ),
     Case(
         "roles: an effort that is not the role's",
@@ -1250,6 +1260,58 @@ CASES = [
     Case(
         "roles: a value in quotes, and one with a comment after it",
         lambda: roled(reviewer=role_file("reviewer", '"fable"', "high  # as the outline has it")),
+    ),
+    Case(
+        "roles: the lowest of the models and of the efforts",
+        lambda: roled(scout=role_file("scout", "haiku", "medium")),
+        ("agents/scout.md:5: roles: its effort is `medium`",),
+    ),
+    Case(
+        "roles: the highest of the efforts",
+        lambda: roled(
+            ROLES.replace("Fable 5.2, high effort", "Fable 5.2, max effort"),
+            reviewer=role_file("reviewer", "fable", "max"),
+        ),
+    ),
+    Case(
+        "roles: every tool that a role file may name",
+        lambda: roled(
+            reviewer=role_file(
+                "reviewer",
+                "fable",
+                "high",
+                "Read, Grep, Glob, Edit, Write, Bash, WebSearch, WebFetch",
+            )
+        ),
+    ),
+    Case(
+        "roles: no line for the tools",
+        lambda: reviewer("tools: Read, Bash\n", ""),
+        ("a role file states its `tools`",),
+    ),
+    Case(
+        "roles: a line for the tools with none on it",
+        lambda: reviewer("tools: Read, Bash", "tools:"),
+        ("agents/reviewer.md:1: roles: a role file states its `tools`",),
+    ),
+    Case(
+        "roles: a cell of the table with two models and one effort",
+        lambda: roled(ROLES.replace("Fable 5.2, high", "Fable 5.2 or Opus 5.5, high")),
+        ("outline.md:8: roles: the table must give `reviewer.md` one model and one effort",),
+    ),
+    Case(
+        "roles: a cell of the table with one model and two efforts",
+        lambda: roled(ROLES.replace("5.2, high effort", "5.2, high effort or medium effort")),
+        ("the table must give `reviewer.md` one model and one effort",),
+    ),
+    Case(
+        "roles: a cell of the table with an effort and not the word",
+        lambda: roled(ROLES.replace("Fable 5.2, high effort", "Fable 5.2 (high)")),
+        ("the table must give `reviewer.md` one model and one effort",),
+    ),
+    Case(
+        "roles: a cell of the table that names a model inside another word",
+        lambda: roled(ROLES.replace("Fable 5.2, high effort", "Fable 5.2, high effort, no haikus")),
     ),
     Case(
         "roles: a field stated twice",
