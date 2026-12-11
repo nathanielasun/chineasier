@@ -490,6 +490,16 @@ CASES = [
         ("`01.1` has no field `writes`",),
     ),
     Case(
+        "work list: a field with nothing in it",
+        lambda: listed("- calls: 01: `node`", "- calls: "),
+        ("`07.1a`: `calls` holds nothing, and a line with nothing to hold is left out",),
+    ),
+    Case(
+        "work list: a field with nothing after its colon",
+        lambda: listed("- reads: 01: 3.2\n- builds", "- reads:\n- builds"),
+        ("`01.2`: `reads` holds nothing",),
+    ),
+    Case(
         "work list: a line that is no field",
         lambda: listed("- class: hard\n\n## Stage 2", "- class: hard\nBuilt last.\n\n## Stage 2"),
         ("this line of `01.2` is not a field",),

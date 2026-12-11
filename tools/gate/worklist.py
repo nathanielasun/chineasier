@@ -40,7 +40,7 @@ TESTS = "The feasibility tests"
 SECTIONS = ("Stage 0", TESTS) + tuple(f"Stage {number}" for number in range(1, 10))
 
 ENTRY = re.compile(r"^### `([^`]+)` (\S.*)$")
-FIELD = re.compile(r"^- ([a-z]+): (.*)$")
+FIELD = re.compile(r"^- ([a-z]+):(?: (.*))?$")
 STEP_UNIT = re.compile(r"^(0[1-9])\.(\d+)([a-z]?)$")
 SCAFFOLD = ("00.a", "00.b")
 TEST_UNIT = re.compile(r"^F\.(\d+)$")
@@ -81,6 +81,10 @@ class Entry:
 
     def at(self, key: str) -> int:
         return self.fields[key][0] if key in self.fields else self.line
+
+    def holds(self, key: str) -> bool:
+        """Whether the entry has the field with something in it."""
+        return bool(self.value(key))
 
     def spans(self, key: str) -> list[str]:
         return re.findall(r"`([^`]+)`", self.value(key))
@@ -150,7 +154,13 @@ def parse(document: Document) -> tuple[list[Entry], list[Failure]]:
                 fail(number, f"`{entry.name}` has the field `{key}` twice")
                 key = None
             else:
-                entry.fields[key] = (number, match.group(2).strip())
+                entry.fields[key] = (number, (match.group(2) or "").strip())
+                if not entry.holds(key):
+                    fail(
+                        number,
+                        f"`{entry.name}`: `{key}` holds nothing, "
+                        f"and a line with nothing to hold is left out",
+                    )
             continue
         if line.startswith("  ") and key is not None:
             first, value = entry.fields[key]
@@ -625,11 +635,11 @@ def pointers(
                     entry.at("reads"),
                     f"`{entry.name}`: \"{group}\" does not name sections of a file",
                 )
-        if entry.file is not None and "reads" in entry.fields and not own:
+        if entry.file is not None and entry.holds("reads") and not own:
             fail(entry.at("reads"), f"`{entry.name}` reads no section of file {entry.file}")
 
         # builds
-        if "builds" in entry.fields and not SPANS.match(entry.value("builds")):
+        if entry.holds("builds") and not SPANS.match(entry.value("builds")):
             fail(
                 entry.at("builds"),
                 f"`{entry.name}`: what it builds is a list of names, each as code",
@@ -662,7 +672,7 @@ def pointers(
                     fail(entry.at("calls"), f"`{name}` is not written in section 3 of file {key}")
 
         # writes
-        if "writes" in entry.fields and not SPANS.match(entry.value("writes")):
+        if entry.holds("writes") and not SPANS.match(entry.value("writes")):
             fail(
                 entry.at("writes"),
                 f"`{entry.name}`: what it writes is a list of folders, each as code",
@@ -699,17 +709,17 @@ def pointers(
 
         # needs and waits
         for key in ("needs", "waits"):
-            if key in entry.fields and not SPANS.match(entry.value(key)):
+            if entry.holds(key) and not SPANS.match(entry.value(key)):
                 fail(entry.at(key), f"`{entry.name}`: `{key}` is a list of units, each as code")
 
         # class, and the two fields of free text
-        if "class" in entry.fields and not CLASS.match(entry.value("class")):
+        if entry.holds("class") and not CLASS.match(entry.value("class")):
             fail(
                 entry.at("class"),
                 f"`{entry.name}`: a class is `routine` or `hard`, then `by hand`, "
                 f"then `long job`, with commas between",
             )
-        if "open" in entry.fields and not entry.value("open").endswith((".", "?")):
+        if entry.holds("open") and not entry.value("open").endswith((".", "?")):
             fail(entry.at("open"), f"`{entry.name}`: what is open is said in whole sentences")
     return failures
 
