@@ -797,9 +797,26 @@ CASES = [
         ),
     ),
     Case(
+        "work list: a name built for two files where the table gives it to three",
+        lambda: listed(
+            "- builds: `lesson_typed`",
+            "- builds: `lesson_typed`, `node`",
+            built(**{"07": NAMES_NODE}),
+            {"node": frozenset({"01", "07", "08"})},
+        ),
+        (
+            "`node` is built by `01.2` for file 01 and by `07.1b` for file 07",
+            "the entry is for files 01 and 07 and 08, and the list has it built for file 01 "
+            "and file 07",
+        ),
+    ),
+    Case(
         "work list: an entry of the table of shared names that nothing needs",
         lambda: listed(same_name={"node": frozenset({"01", "07"})}),
-        ("`node` no longer needs its entry among the names that two files share",),
+        (
+            "`node` no longer needs its entry among the names that two files share: the entry "
+            "is for files 01 and 07, and the list has it built for file 01",
+        ),
     ),
     Case(
         "work list: a command twice in what one unit builds",
@@ -826,7 +843,10 @@ CASES = [
     Case(
         "work list: a command that a table defines and no unit builds",
         lambda: listed("`clips make`,\n  `layout hook`", "`layout hook`"),
-        ("`clips make`, which file 01 section 3 defines, is built by no unit",),
+        (
+            "01.md:10: work list: `clips make`, which file 01 section 3 defines, "
+            "is built by no unit",
+        ),
     ),
     Case(
         "work list: a table inside a fenced block defines no command",
@@ -867,7 +887,7 @@ CASES = [
         lambda: listed(
             found=built(**{"01": BUILT["01"].replace(ROW, ROW + "| `Fetch.all(x)` | Fetches. |\n")})
         ),
-        ("file 01 section 3 has `Fetch.all(x)` in a table of commands",),
+        ("01.md:10: work list: file 01 section 3 has `Fetch.all(x)` in a table of commands",),
     ),
     Case(
         "work list: a row of a table of commands that names none",

@@ -348,9 +348,13 @@ def defined_in(text: str) -> dict[str, int]:
     return found
 
 
-def unread_in(text: str) -> list[str]:
-    """What the first cells of those tables hold that is not a command's name."""
-    return [unread for _, cell in command_cells(text) for unread in names_in(cell)[1]]
+def unread_in(text: str) -> list[tuple[int, str]]:
+    """What the first cells of those tables hold that is not a command's name, with its line."""
+    return [
+        (number, unread)
+        for number, cell in command_cells(text)
+        for unread in names_in(cell)[1]
+    ]
 
 
 def folders(readme: str) -> set[str]:
@@ -463,25 +467,39 @@ def check_work_list(
                 f"and by `{second.name}` for file {keys[1]}",
             )
     for name, keys in sorted(shared.items()):
-        if frozenset(owners.get(name, [])) != keys:
-            fail(0, f"`{name}` no longer needs its entry among the names that two files share")
+        have = owners.get(name, [])
+        if frozenset(have) != keys:
+            fail(
+                0,
+                f"`{name}` no longer needs its entry among the names that two files share: "
+                f"the entry is for files {' and '.join(sorted(keys))}, and the list has "
+                f"it built for {' and '.join(f'file {key}' for key in have) or 'none'}",
+            )
 
     # Every command that a file's section 3 defines in a table is built by a unit. A row
     # of such a table that the gate cannot read would be a command it never asks for.
+    # Each is reported at the row's own line of its file, since that is where the fault is
+    # or where the command is found.
     built = {name for _, name in builders}
     for key in sorted(architecture):
         if key in ("README", "00"):
             continue
-        defining = section(architecture[key].text, "3")
-        for name in sorted(defined_in(defining)):
-            if name not in built:
-                fail(0, f"`{name}`, which file {key} section 3 defines, is built by no unit")
-        for unread in unread_in(defining):
-            fail(
-                0,
+        found = architecture[key]
+        defining = section(found.text, "3")
+        above = found.text[: found.text.find(defining)].count("\n") if defining else 0
+        rows = [
+            (number, f"`{name}`, which file {key} section 3 defines, is built by no unit")
+            for name, number in sorted(defined_in(defining).items())
+            if name not in built
+        ] + [
+            (
+                number,
                 f"file {key} section 3 has {unread} in a table of commands, "
                 f"and the gate cannot read it as a command's name",
             )
+            for number, unread in unread_in(defining)
+        ]
+        failures += [Failure(CHECK, found.path, above + number, said) for number, said in rows]
 
     def needed(entry: Entry, seen: set[str] | None = None) -> set[str]:
         """Every unit that must be joined before this one, through the needs of its needs."""
