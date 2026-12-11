@@ -565,7 +565,7 @@ has shown how much one builder holds.
 - calls: 03: `pad_enter`, `pad_leave`, `pad_stream`
 - writes: `crates/lesson/`, `src-tauri/`, `app/`, `harness/07.1/`
 - needs: `F.1`, `03.1`
-- waits: `07.5`, `07.9`, `07.12`
+- waits: `07.5`, `07.8`, `07.9`, `07.12`
 - class: hard, by hand
 
 ### `07.2a` Keys
@@ -575,7 +575,7 @@ has shown how much one builder holds.
 - builds: `lesson_key`
 - writes: `crates/lesson/`, `src-tauri/`, `app/`, `harness/07.2a/`
 - needs: `07.1`
-- waits: `07.8`, `07.12`, `07.15`, `07.16`, `07.18`
+- waits: `07.5`, `07.8`, `07.12`, `07.15`, `07.16`, `07.17`, `07.18`, `09.10`
 - class: routine, by hand
 
 ### `07.4` Fields
@@ -596,7 +596,7 @@ has shown how much one builder holds.
   `audio_prompt`
 - writes: `crates/lesson/`, `src-tauri/`, `app/`
 - needs: `01.10`, `02.2`, `02.10`, `05.11`, `07.1`, `07.4`
-- waits: `07.18`, `07.21`
+- waits: `07.7a`, `07.18`, `07.21`
 - class: routine
 
 ### `07.12` Sound
@@ -606,7 +606,7 @@ has shown how much one builder holds.
 - calls: 01: `frames`, `assets`; 05: `audio_prompt`, `audio_replay`, `audio_model`
 - writes: `crates/lesson/`, `src-tauri/`, `app/`
 - needs: `01.10`, `05.11`, `05.12`, `07.1`, `07.4`, `07.5`
-- waits: `07.6a`, `07.17`
+- waits: `07.6a`, `07.7a`, `07.17`
 - class: hard
 
 ### `07.6a` Introductions
