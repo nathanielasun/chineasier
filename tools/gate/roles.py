@@ -100,13 +100,25 @@ def frontmatter(text: str) -> tuple[Fields, list[tuple[str, int]], list[tuple[in
     return None
 
 
-def stated(said: str) -> tuple[str, str] | None:
-    """The model and the effort that some words of the table give: one of each, or nothing."""
-    models = {found.lower() for found in re.findall(rf"\b({'|'.join(MODELS)})\b", said, re.I)}
+def models_in(said: str) -> set[tuple[str, str]]:
+    """The models that some words name, each with the version that follows its name."""
+    named = re.findall(rf"\b({'|'.join(MODELS)})\b(?: (\d+(?:\.\d+)*))?", said, re.I)
+    return {(family.lower(), version) for family, version in named}
+
+
+def stated(said: str) -> tuple[str, str, str] | None:
+    """The model, its version and the effort that some words of the table give.
+
+    One model and one effort, or nothing. The version is empty where the words give none.
+    """
+    models = models_in(said)
     efforts = {
         found.lower() for found in re.findall(rf"\b({'|'.join(EFFORTS)}) effort\b", said, re.I)
     }
-    return (models.pop(), efforts.pop()) if len(models) == 1 and len(efforts) == 1 else None
+    if len(models) != 1 or len(efforts) != 1:
+        return None
+    (family, version), effort = models.pop(), efforts.pop()
+    return family, version, effort
 
 
 def role_table(outline: str) -> dict[str, tuple[str, int]]:
@@ -213,11 +225,13 @@ def check_roles(outline: Document, files: dict[str, Document]) -> list[Failure]:
         if "name" in fields and fields["name"][0] != stem:
             given, line = fields["name"]
             fail(line, f"the file is `{stem}.md`, and its name is `{given}`")
-        # A model may be written by its family alone or in full, as `claude-fable-5-2`.
-        for key, given in zip(("model", "effort"), stated(said) or ()):
+        # A model is written by its family alone, as the runner's short names are, or in
+        # full with the version that the table gives, as `claude-fable-5-2`.
+        family, version, effort = stated(said) or ("", "", "")
+        full = f"claude-{family}-{version.replace('.', '-')}" if version else family
+        for key, right in (("model", (family, full)), ("effort", (effort,))):
             value, line = fields.get(key, ("", 0))
-            same = value == given or (key == "model" and value.startswith(f"claude-{given}-"))
-            if value and not same:
+            if family and value and value not in right:
                 fail(
                     line,
                     f"its {key} is `{value}`, and the outline says of the role \"{role}\": {said}",

@@ -1258,6 +1258,21 @@ CASES = [
         lambda: roled(reviewer=role_file("reviewer", "claude-fable-5-2", "high")),
     ),
     Case(
+        "roles: a model written in full with another version",
+        lambda: roled(reviewer=role_file("reviewer", "claude-fable-5-1", "high")),
+        ("its model is `claude-fable-5-1`",),
+    ),
+    Case(
+        "roles: a model written in full with more after its version",
+        lambda: roled(reviewer=role_file("reviewer", "claude-fable-5-2-fast", "high")),
+        ("its model is `claude-fable-5-2-fast`",),
+    ),
+    Case(
+        "roles: a model written with a capital",
+        lambda: roled(reviewer=role_file("reviewer", "Fable", "high")),
+        ("its model is `Fable`",),
+    ),
+    Case(
         "roles: the lowest of the models and of the efforts",
         lambda: roled(scout=role_file("scout", "haiku", "medium")),
         ("agents/scout.md:5: roles: its effort is `medium`",),
