@@ -250,7 +250,8 @@ say, and no reader's opinion stands in for it.
   boundary that file 01 section 3.3 sets; every dependency's licence is on the list of
   those allowed; nothing that file 01 keeps out of git is in it.
 - **The documents**: the scripted checks that the README lists under "How the architecture
-  files will be checked".
+  files will be checked", and the checks of the work list: that each section, command,
+  folder and unit an entry names is there.
 
 The gate has a quick part and a slow part. The quick part runs in every phase of a unit,
 and where this outline says that the gate passes, it means that part. The slow part holds
@@ -261,8 +262,9 @@ result. It writes its results to files, as a check by hand does, and until a res
 there the quick part reports the check as owed. A run that fails for want of memory or
 time is the machine's failure, and is not counted as a round of repair.
 
-The gate is begun before the first unit, with the checks of the documents alone. It gains
-each language's tools with the scaffold, and each unit's tests with the unit.
+The gate is begun before the first unit, with the checks of the documents and of the work
+list. It gains each language's tools with the scaffold, and each unit's tests with the
+unit.
 
 ## 7. When a unit is stuck, and when the text is at fault
 
@@ -427,10 +429,10 @@ beyond, which is one more reason to ask a scout one small question at a time.
 
 1. The owner merges the architecture into `main`, which is what accepts it (the README's
    status section).
-2. The gate is begun, with the checks of the documents alone. The work list is cut. The
-   role files are written (section 3). None of the three holds code of the program, and by
-   the owner's decision they may be added before step 1 is complete. The scaffold, the
-   feasibility tests and every unit wait for the merge.
+2. The gate is begun, with the checks of the documents and of the work list. The work list
+   is cut. The role files are written (section 3). None of the three holds code of the
+   program, and by the owner's decision they may be added before step 1 is complete. The
+   scaffold, the feasibility tests and every unit wait for the merge.
 3. Stage 0, the scaffold, and the unit that writes the shared names of file 00 as code, so
    that every later unit meets the others at fixed seams. It comes before the feasibility
    tests because those that read the trackpad or draw the map need a window of the
