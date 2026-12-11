@@ -69,7 +69,7 @@ the architecture file that states it.
 | `calls` | The commands of other files that it calls, by file, each by its name in section 3 of that file |
 | `writes` | The folders it may change. Two units that run at once never share one. |
 | `needs` | The units that must be joined before it can start |
-| `class` | `routine`; `hard`, where the text leaves the approach open or a mistake would be costly to find later; `by hand`, where a check needs the owner's hands, ears or voice; or `long job`, where a check waits on hours of work by the machine. Section 4 says what becomes of the last two. |
+| `class` | Who builds it: `routine`, or `hard`, where the text leaves the approach open or a mistake would be costly to find later. After that come the marks that apply: `by hand`, where a check needs the owner's hands, ears or voice, and `long job`, where a check waits on hours of work by the machine. Section 4 says what becomes of a unit with a mark. |
 
 A command that one unit builds and another calls is a **seam** between the two.
 
@@ -128,10 +128,10 @@ the folder differs from it. A builder that thinks a test wrong says so, and the 
 decides.
 
 **A check by hand, and a long job.** Some statements no test can try: the owner has to
-hold the trackpad, listen or speak. A unit with such a statement is of the class `by
-hand`. It passes through the same phases, and what is built for that statement is its
-**harness**: code that lets the owner make the check and that writes the result to a file
-in the repository, as numbers and verdicts, with the commit it was made on. The recordings
+hold the trackpad, listen or speak. A unit with such a statement is marked `by hand`. It
+passes through the same phases, and what is built for that statement is its **harness**:
+code that lets the owner make the check and that writes the result to a file in the
+repository, as numbers and verdicts, with the commit it was made on. The recordings
 themselves stay out of git (section 9), and the program does not depend on a harness. A
 `long job` is a check that the machine works at for hours. It belongs to the slow part of
 the gate (section 6), which writes such a file too. The gate reads the file as the result
@@ -398,12 +398,12 @@ beyond, which is one more reason to ask a scout one small question at a time.
    that every later unit meets the others at fixed seams. It comes before the feasibility
    tests because those that read the trackpad or draw the map need a window of the
    scaffold's kind. The owner's decision.
-4. The feasibility tests, as units of the class `by hand`. Each has a harness of its own,
-   kept apart from the program's code as every harness is: what it shows to work is built
-   again as a unit, under the gate. A test that needs part of a stage is run when that
-   part is built, as the test of the voices is run once tier 1's words are selected, so
-   items 4 to 6 overlap. What a test decides is written into the text before the units
-   that rest on it are built.
+4. The feasibility tests, as units marked `by hand`. Each has a harness of its own, kept
+   apart from the program's code as every harness is: what it shows to work is built again
+   as a unit, under the gate. A test that needs part of a stage is run when that part is
+   built, as the test of the voices is run once tier 1's words are selected, so items 4 to
+   6 overlap. What a test decides is written into the text before the units that rest on
+   it are built.
 5. **The pilot**: three units of stage 1 whose needs are met early, chosen to differ in
    kind and with a hard one among them, built by this outline and measured: tokens by
    role, how many findings held, how many rounds of repair, how many units ran at once,
