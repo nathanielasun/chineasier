@@ -939,6 +939,41 @@ CASES = [
         ("its model is `opus`",),
     ),
     Case(
+        "roles: a model that is a word of the role's cell, and not its model",
+        lambda: roled(reviewer=role_file("reviewer", "high", "high")),
+        ("its model is `high`",),
+    ),
+    Case(
+        "roles: a model written in full",
+        lambda: roled(reviewer=role_file("reviewer", "claude-fable-5-2", "high")),
+    ),
+    Case(
+        "roles: a value in quotes, and one with a comment after it",
+        lambda: roled(reviewer=role_file("reviewer", '"fable"', "high  # as the outline has it")),
+    ),
+    Case(
+        "roles: a field stated twice",
+        lambda: roled(
+            reviewer=role_file("reviewer", "fable", "high").replace(
+                "tools: Read, Bash\n", "tools: Read, Bash\ntools: Read, Agent\n"
+            )
+        ),
+        ("a role file states its `tools` once, and this is a second time",),
+    ),
+    Case(
+        "roles: the two classes of builder divided by a semicolon",
+        lambda: roled(
+            ROLES.replace("for a routine unit. Opus", "for a routine unit; Opus"),
+            builder_routine=role_file("builder-routine", "opus", "xhigh"),
+        ),
+        ("its model is `opus`", "its effort is `xhigh`"),
+    ),
+    Case(
+        "roles: a sentence of the table that names both classes of builder",
+        lambda: roled(ROLES.replace("for a hard one.", "for a hard one, or a routine one twice.")),
+        ("the table must give `builder-routine.md` one model and one effort",),
+    ),
+    Case(
         "roles: a file that does not open with its fields",
         lambda: roled(reviewer="Standing instructions.\n"),
         ("a role file opens with its fields",),
@@ -985,6 +1020,15 @@ CASES = [
         lambda: roled(
             reviewer=role_file("reviewer", "fable", "high").replace(
                 "tools:", "isolation: worktree\ntools:"
+            )
+        ),
+        ("no role file asks the runner for one",),
+    ),
+    Case(
+        "roles: a field with a space before its colon",
+        lambda: roled(
+            reviewer=role_file("reviewer", "fable", "high").replace(
+                "tools:", "isolation : worktree\ntools:"
             )
         ),
         ("no role file asks the runner for one",),

@@ -34,25 +34,52 @@ TOOLS = frozenset({"Read", "Grep", "Glob", "Edit", "Write", "Bash", "WebSearch",
 # How a role file lists its tools: names, with a comma and a space between.
 TOOL_LIST = re.compile(r"^\w+(?:, \w+)*$")
 
-FIELD = re.compile(r"^([a-z_]+):\s*(.*)$")
+# The models and the efforts that the table can give a role, as a role file writes them.
+MODELS = ("fable", "opus", "sonnet", "haiku")
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
+
+# A field of the block that opens a role file. Spaces may stand before its colon.
+FIELD = re.compile(r"^([A-Za-z_]+)\s*:\s*(.*)$")
 
 
-def frontmatter(text: str) -> dict[str, tuple[str, int]] | None:
+def plain(value: str) -> str:
+    """A field's value as the runner reads it: with no comment after it or quotes round it."""
+    value = re.sub(r"(?:^|\s)#.*$", "", value).strip()
+    if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'":
+        value = value[1:-1]
+    return value
+
+
+def frontmatter(text: str) -> tuple[dict[str, tuple[str, int]], list[tuple[str, int]]] | None:
     """The fields between the two lines of dashes that open a role file.
 
-    Each is given with its line. None means that the file does not open with such a block.
+    Each is given with its line. With them come the fields that the block states a second
+    time, each with the line of that second time. None means that the file does not open
+    with such a block.
     """
     lines = text.split("\n")
     if not lines or lines[0].strip() != "---":
         return None
     fields: dict[str, tuple[str, int]] = {}
+    again: list[tuple[str, int]] = []
     for number, line in enumerate(lines[1:], 2):
         if line.strip() == "---":
-            return fields
+            return fields, again
         found = FIELD.match(line)
-        if found:
-            fields.setdefault(found.group(1), (found.group(2).strip(), number))
+        if found and found.group(1) in fields:
+            again.append((found.group(1), number))
+        elif found:
+            fields[found.group(1)] = (plain(found.group(2)), number)
     return None
+
+
+def stated(said: str) -> tuple[str, str] | None:
+    """The model and the effort that some words of the table give: one of each, or nothing."""
+    models = {found.lower() for found in re.findall(rf"\b({'|'.join(MODELS)})\b", said, re.I)}
+    efforts = {
+        found.lower() for found in re.findall(rf"\b({'|'.join(EFFORTS)}) effort\b", said, re.I)
+    }
+    return (models.pop(), efforts.pop()) if len(models) == 1 and len(efforts) == 1 else None
 
 
 def role_table(outline: str) -> dict[str, tuple[str, int]]:
@@ -81,7 +108,7 @@ def file_names(roles: dict[str, tuple[str, int]]) -> dict[str, tuple[str, str]]:
 
     Each file's name is given with its role, and with the words of the role's cell that
     hold for the file: the whole cell, or for a role with a file for each class, the
-    sentence that names the class.
+    sentence that names the class. A semicolon ends a sentence here as a full stop does.
     """
     wanted: dict[str, tuple[str, str]] = {}
     for role, (cell, _) in roles.items():
@@ -91,7 +118,7 @@ def file_names(roles: dict[str, tuple[str, int]]) -> dict[str, tuple[str, str]]:
         if role not in BY_CLASS:
             wanted[stem] = (role, cell)
             continue
-        sentences = re.split(r"(?<=\.)\s+", cell)
+        sentences = re.split(r"(?<=[.;])\s+", cell)
         for word in BY_CLASS[role]:
             said = " ".join(s for s in sentences if re.search(rf"\b{word}\b", s))
             wanted[f"{stem}-{word}"] = (role, said)
@@ -115,6 +142,17 @@ def check_roles(outline: Document, files: dict[str, Document]) -> list[Failure]:
         message = f"the role \"{role}\" has no file `{stem}.md`"
         failures.append(Failure(CHECK, outline.path, roles[role][1], message))
 
+    # The table gives each file one model and one effort. Where its words give more or
+    # fewer, the file cannot be held to them, and that is the table's fault.
+    for stem in sorted(wanted):
+        role, said = wanted[stem]
+        if stated(said) is None:
+            message = (
+                f"the table must give `{stem}.md` one model and one effort, "
+                f"and for it the cell of \"{role}\" says: {said or 'nothing'}"
+            )
+            failures.append(Failure(CHECK, outline.path, roles[role][1], message))
+
     for stem in sorted(files):
         found = files[stem]
 
@@ -125,20 +163,24 @@ def check_roles(outline: Document, files: dict[str, Document]) -> list[Failure]:
             fail(0, "the outline's table of roles has no role that this file is for")
             continue
         role, said = wanted[stem]
-        fields = frontmatter(found.text)
-        if fields is None:
+        opening = frontmatter(found.text)
+        if opening is None:
             fail(1, "a role file opens with its fields, between two lines of three dashes")
             continue
+        fields, again = opening
+        for key, line in again:
+            fail(line, f"a role file states its `{key}` once, and this is a second time")
         for key in FIELDS:
             if not fields.get(key, ("", 0))[0]:
                 fail(1, f"a role file states its `{key}`")
         if "name" in fields and fields["name"][0] != stem:
             given, line = fields["name"]
             fail(line, f"the file is `{stem}.md`, and its name is `{given}`")
-        for key in ("model", "effort"):
+        # A model may be written by its family alone or in full, as `claude-fable-5-2`.
+        for key, given in zip(("model", "effort"), stated(said) or ()):
             value, line = fields.get(key, ("", 0))
-            wording = rf"\b{re.escape(value)}\b" + (r" effort\b" if key == "effort" else "")
-            if value and not re.search(wording, said, re.I):
+            same = value == given or (key == "model" and value.startswith(f"claude-{given}-"))
+            if value and not same:
                 fail(
                     line,
                     f"its {key} is `{value}`, and the outline says of the role \"{role}\": {said}",
