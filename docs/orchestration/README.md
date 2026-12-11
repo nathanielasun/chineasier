@@ -49,7 +49,11 @@ Nine pieces of work have no build step behind them: the seven feasibility tests,
 scaffold of stage 0, and the shared names of file 00 written as code. Each has an entry in
 the work list and a name all the same: `F.1` to `F.7`, `00.a` and `00.b`. For these the
 lead writes the numbered statements into the brief, from what the README says a
-feasibility test measures and from file 00, and that list stands where a step's would.
+feasibility test measures and from file 00, and that list stands where a step's would. A
+few commands are in the same case: a section 3 defines them, and no statement of any build
+step tries them. `audio_stretched` of file 05 is one. The work list gives each to a unit,
+or to a part of one where its file builds the command at a stage of its own, and the lead
+writes its statements into the brief, from what the file says the command does.
 
 **The work list** is the file `work-list.md` beside this one, with an entry for each unit.
 The entries stand under a heading for each stage, and those of the feasibility tests under
