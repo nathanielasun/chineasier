@@ -595,7 +595,7 @@ has shown how much one builder holds.
 - calls: 01: `spelling`; 02: `learner_record_attempt`, `learner_confidence`; 05:
   `audio_prompt`
 - writes: `crates/lesson/`, `src-tauri/`, `app/`
-- needs: `01.10`, `02.2`, `02.10`, `05.11`, `07.1`, `07.4`
+- needs: `01.10`, `02.2`, `02.10`, `05.11`, `07.1`, `07.2a`, `07.4`
 - waits: `07.7a`, `07.18`, `07.21`
 - class: routine
 
@@ -1248,7 +1248,8 @@ has shown how much one builder holds.
 - reads: 09: 3.2, 4.4, 4.5, 4.6, 4.8; 02: 4.11; 07: 2.1, 4.5, 4.7, 4.8, 4.12, 4.17
 - calls: 02: `learner_cold_check`, `learner_confusables`
 - writes: `crates/lesson/`, `crates/learner/`, `app/`
-- needs: `02.13`, `02.14`, `07.6a`, `07.9`, `07.13`, `07.14`, `07.15`, `09.2`, `09.3`
+- needs: `02.13`, `02.14`, `07.6a`, `07.9`, `07.13`, `07.14`, `07.15`, `07.16`, `07.17`,
+  `07.18`, `09.2`, `09.3`
 - class: routine
 
 ### `09.5` The fields sheet
