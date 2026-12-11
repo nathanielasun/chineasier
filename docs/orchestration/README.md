@@ -259,8 +259,8 @@ say, and no reader's opinion stands in for it.
   allowed; nothing that file 01 keeps out of git is in it.
 - **The documents**: the scripted checks that the README lists under "How the architecture
   files will be checked", and the checks of the work list: that each section, command,
-  folder and unit an entry names is there. A role file is held to the table of section 3:
-  its model and effort are the role's.
+  folder and unit an entry names is there. A role file is held to section 3: its model and
+  effort are those the table gives its role, and none of its tools starts an agent.
 
 The gate has a quick part and a slow part. The quick part runs in every phase of a unit,
 and where this outline says that the gate passes, it means that part. The slow part holds
