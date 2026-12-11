@@ -1407,6 +1407,31 @@ CASES = [
         lambda: roled(ROLES.replace("Fable 5.2, high effort", "Fable 5.2, high effort, no haikus")),
     ),
     Case(
+        "roles: a role that the table has twice",
+        lambda: roled(ROLES + "| Scout | Haiku 5.5, medium effort | Looks up again. |\n"),
+        ('outline.md:11: roles: the table has the role "Scout" a second time',),
+    ),
+    Case(
+        "roles: a third class of builder, which has no file",
+        lambda: roled(
+            ROLES.replace(
+                "for a hard one.", "for a hard one. Haiku 5.5 at low effort for a small one."
+            )
+        ),
+        (
+            'the cell of "Builder" gives a model in a sentence that names neither of its '
+            "classes, routine and hard: Haiku 5.5 at low effort for a small one.",
+        ),
+    ),
+    Case(
+        "roles: a class of builder that the table does not name",
+        lambda: roled(ROLES.replace("for a hard one.", "for the other kind.")),
+        (
+            'and for it the cell of "Builder" says: nothing',
+            'the cell of "Builder" gives a model in a sentence that names neither',
+        ),
+    ),
+    Case(
         "roles: a field stated twice",
         lambda: roled(
             reviewer=role_file("reviewer", "fable", "high").replace(

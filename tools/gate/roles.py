@@ -121,13 +121,14 @@ def stated(said: str) -> tuple[str, str, str] | None:
     return family, version, effort
 
 
-def role_table(outline: str) -> dict[str, tuple[str, int]]:
+def role_table(outline: str) -> tuple[dict[str, tuple[str, int]], list[tuple[str, int]]]:
     """The roles of the outline's table: for each, the cell with its model and effort.
 
     The table is the one whose header begins with the cell "Role". Each role is given with
-    the line of its row.
+    the line of its row. With them come the roles that the table has a second time.
     """
     roles: dict[str, tuple[str, int]] = {}
+    again: list[tuple[str, int]] = []
     inside = False
     for number, line in enumerate(outline.split("\n"), 1):
         if not line.lstrip().startswith("|"):
@@ -138,8 +139,16 @@ def role_table(outline: str) -> dict[str, tuple[str, int]]:
             inside = bool(cells) and cells[0] == "Role"
             continue
         if len(cells) >= 2 and not set(cells[0]) <= set("-: "):
-            roles[cells[0]] = (cells[1], number)
-    return roles
+            if cells[0] in roles:
+                again.append((cells[0], number))
+            else:
+                roles[cells[0]] = (cells[1], number)
+    return roles, again
+
+
+def sentences(cell: str) -> list[str]:
+    """The sentences of a cell. A semicolon ends a sentence here as a full stop does."""
+    return re.split(r"(?<=[.;])\s+", cell)
 
 
 def file_names(roles: dict[str, tuple[str, int]]) -> dict[str, tuple[str, str]]:
@@ -147,7 +156,7 @@ def file_names(roles: dict[str, tuple[str, int]]) -> dict[str, tuple[str, str]]:
 
     Each file's name is given with its role, and with the words of the role's cell that
     hold for the file: the whole cell, or for a role with a file for each class, the
-    sentence that names the class. A semicolon ends a sentence here as a full stop does.
+    sentence that names the class.
     """
     wanted: dict[str, tuple[str, str]] = {}
     for role, (cell, _) in roles.items():
@@ -157,9 +166,8 @@ def file_names(roles: dict[str, tuple[str, int]]) -> dict[str, tuple[str, str]]:
         if role not in BY_CLASS:
             wanted[stem] = (role, cell)
             continue
-        sentences = re.split(r"(?<=[.;])\s+", cell)
         for word in BY_CLASS[role]:
-            said = " ".join(s for s in sentences if re.search(rf"\b{word}\b", s))
+            said = " ".join(s for s in sentences(cell) if re.search(rf"\b{word}\b", s))
             wanted[f"{stem}-{word}"] = (role, said)
     return wanted
 
@@ -170,11 +178,28 @@ def check_roles(outline: Document, files: dict[str, Document]) -> list[Failure]:
     `files` has each role file by its name without the ending.
     """
     failures: list[Failure] = []
-    roles = role_table(outline.text)
+    roles, repeated = role_table(outline.text)
     if not roles:
         missing = 'no table whose header begins with "Role" was found'
         return [Failure(CHECK, outline.path, 0, missing)]
     wanted = file_names(roles)
+
+    for role, line in repeated:
+        message = f"the table has the role \"{role}\" a second time"
+        failures.append(Failure(CHECK, outline.path, line, message))
+
+    # A role with a file for each class gives each class a sentence of its cell. A
+    # sentence that gives a model and names no class the gate knows would be a class with
+    # no file asked for.
+    for role, classes in BY_CLASS.items():
+        cell, line = roles.get(role, ("", 0))
+        for sentence in sentences(cell):
+            if models_in(sentence) and not re.search(rf"\b(?:{'|'.join(classes)})\b", sentence):
+                message = (
+                    f"the cell of \"{role}\" gives a model in a sentence that names neither "
+                    f"of its classes, {' and '.join(classes)}: {sentence}"
+                )
+                failures.append(Failure(CHECK, outline.path, line, message))
 
     for stem in sorted(set(wanted) - set(files)):
         role = wanted[stem][0]
