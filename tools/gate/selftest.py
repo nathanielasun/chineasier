@@ -222,13 +222,26 @@ def built(**changed: str) -> dict[str, Document]:
     return {key: Document(key, f"{key}.md", text) for key, text in texts.items()}
 
 
-def listed(old: str = "", new: str = "", found: dict[str, Document] | None = None) -> list[Failure]:
-    """Checks the work list after one piece of it, which must be there, is exchanged."""
+def listed(
+    old: str = "",
+    new: str = "",
+    found: dict[str, Document] | None = None,
+    same_name: dict[str, frozenset[str]] | None = None,
+) -> list[Failure]:
+    """Checks the work list after one piece of it, which must be there, is exchanged.
+
+    The list of the trials has no name that two files share, unless `same_name` gives one.
+    """
     if old and LIST.count(old) != 1:
         raise ValueError(f"the list of the trials does not hold {old!r} once")
     text = LIST.replace(old, new) if old else LIST
     found = built() if found is None else found
-    return worklist.check_work_list(found, Document("list.md", "list.md", text))
+    shared = {} if same_name is None else same_name
+    return worklist.check_work_list(found, Document("list.md", "list.md", text), shared)
+
+
+# File 07 with a section 3 that writes `node`, which is file 01's, as code.
+NAMES_NODE = BUILT["07"].replace("Takes letters. |", "Takes letters, as `node` does. |")
 
 
 # An outline with a table of roles, and a file for each role but the lead.
@@ -604,6 +617,51 @@ CASES = [
             "- builds: `fetch`, `clips make`,", "- builds: `fetch`, `node`, `clips make`,"
         ),
         ("`node` of file 01 is built by `01.1` and by `01.2`",),
+    ),
+    Case(
+        "work list: a command built by steps of two files",
+        lambda: listed(
+            "- builds: `lesson_typed`",
+            "- builds: `lesson_typed`, `node`",
+            built(**{"07": NAMES_NODE}),
+        ),
+        ("`node` is built by `01.2` for file 01 and by `07.1b` for file 07",),
+    ),
+    Case(
+        "work list: a name that two files each give to a command, as the table says",
+        lambda: listed(
+            "- builds: `lesson_typed`",
+            "- builds: `lesson_typed`, `node`",
+            built(**{"07": NAMES_NODE}),
+            {"node": frozenset({"01", "07"})},
+        ),
+    ),
+    Case(
+        "work list: an entry of the table of shared names that nothing needs",
+        lambda: listed(same_name={"node": frozenset({"01", "07"})}),
+        ("`node` no longer needs its entry among the names that two files share",),
+    ),
+    Case(
+        "work list: a command twice in what one unit builds",
+        lambda: listed(
+            "- builds: `node`, `words_using`", "- builds: `node`, `node`, `words_using`"
+        ),
+        ("`01.2` has `node` twice under `builds`",),
+    ),
+    Case(
+        "work list: a section twice in what one unit reads",
+        lambda: listed("- reads: 07: 3.1, 4.2; 01: 3.2", "- reads: 07: 3.1, 3.1, 4.2; 01: 3.2"),
+        ("`07.1a` has section 3.1 of file 07 twice under `reads`",),
+    ),
+    Case(
+        "work list: a file twice in what one unit reads",
+        lambda: listed("- reads: 07: 3.1, 4.2; 01: 3.2", "- reads: 07: 3.1; 07: 4.2; 01: 3.2"),
+        ("`07.1a` has file 07 twice under `reads`",),
+    ),
+    Case(
+        "work list: a command twice in what one unit calls",
+        lambda: listed("- calls: 01: `node`", "- calls: 01: `node`, `node`"),
+        ("`07.1a` has `node` of file 01 twice under `calls`",),
     ),
     Case(
         "work list: a command that a table defines and no unit builds",

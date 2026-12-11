@@ -38,6 +38,11 @@ names. `ELSEWHERE` lists the names that begin as a family's do and belong to ano
 file. An entry of `ELSEWHERE` that is no longer needed fails the gate, so the table
 cannot outlive its reasons.
 
+**One table in `worklist.py` does the same.** `SAME_NAME` lists the names that two files
+each give to a command of their own, as files 03 and 06 each have a `score`. Every other
+name has one builder in the whole list. An entry that is no longer needed fails the gate
+here too.
+
 **What the checks of the work list hold it to.** `docs/orchestration/README.md` section 2
 says what each line of an entry means. The checks take that meaning and compare the list
 with the architecture's files:
@@ -48,9 +53,13 @@ with the architecture's files:
   unit for each feasibility test that the README lists are there too.
 - Every section under `reads` is a heading of its file.
 - Every command under `builds` is written in section 3 of the unit's own file, and under
-  `calls` in section 3 of the file named. A command has one builder. Every command that a
-  section 3 defines in a table has one, unless its row names another file, as file 09's
-  row for "`layout place` (file 08)" does.
+  `calls` in section 3 of the file named. A command has one builder in the whole list.
+  Every command that a section 3 defines in a table has one, unless its row names another
+  file, as file 09's row for "`layout place` (file 08)" does. No line of an entry names a
+  thing twice. Of a name under `builds` the checks ask only that section 3 of the unit's
+  file writes it as code. More than thirty commands are defined there in prose and in no
+  table, so the gate cannot tell a command from another name of that section. Whoever
+  reads the list has to.
 - A unit needs, or waits for, the unit that builds each command it calls.
 - Every folder under `writes` is one of the README's layout, or the folder of the unit's
   own harness, which a unit has when it is checked by hand and only then. The scaffold

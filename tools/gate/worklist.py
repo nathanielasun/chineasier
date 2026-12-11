@@ -59,6 +59,10 @@ HARNESSES = "harness/"
 NOT_WRITTEN = frozenset({"data/", "docs/architecture/"})
 # The first cell of the header of a table that defines commands, in a file's section 3.
 COMMAND_TABLES = frozenset({"Command", "Call", "Function"})
+# The names that two files each give to a command of their own, with those files. Every
+# other name has one builder in the whole list. An entry that is no longer needed fails the
+# gate, so the table cannot outlive its reasons.
+SAME_NAME = {"score": frozenset({"03", "06"})}
 
 
 @dataclass
@@ -310,8 +314,15 @@ def tests_named(readme: str) -> int:
 # ---------------------------------------------------------------------------------------
 
 
-def check_work_list(architecture: dict[str, Document], document: Document) -> list[Failure]:
-    """Every pointer of the work list points at something that is there."""
+def check_work_list(
+    architecture: dict[str, Document],
+    document: Document,
+    same_name: dict[str, frozenset[str]] | None = None,
+) -> list[Failure]:
+    """Every pointer of the work list points at something that is there.
+
+    `same_name` stands in for `SAME_NAME` where a trial needs another table.
+    """
     entries, failures = parse(document)
 
     def fail(line: int, message: str) -> None:
@@ -333,18 +344,36 @@ def check_work_list(architecture: dict[str, Document], document: Document) -> li
     # the list gives it two, that is reported once, and either stands in what follows.
     builders: dict[tuple[str, str], list[Entry]] = {}
     for entry in entries:
-        for name in entry.spans("builds"):
+        for name in dict.fromkeys(entry.spans("builds")):
             if entry.file is None:
                 fail(entry.at("builds"), f"`{entry.name}` is no build step, and builds no command")
                 break
             others = builders.setdefault((entry.file, name), [])
-            if others and entry not in others:
+            if others:
                 fail(
                     entry.at("builds"),
                     f"`{name}` of file {entry.file} is built by `{others[0].name}` "
                     f"and by `{entry.name}`",
                 )
             others.append(entry)
+
+    # A name is one file's. Steps of two files build the same name only where each file
+    # gives it to a command of its own, and the table lists those names.
+    shared = SAME_NAME if same_name is None else same_name
+    owners: dict[str, list[str]] = {}
+    for key, name in sorted(builders):
+        owners.setdefault(name, []).append(key)
+    for name, keys in sorted(owners.items()):
+        if len(keys) > 1 and frozenset(keys) != shared.get(name):
+            first, second = (builders[(key, name)][0] for key in keys[:2])
+            fail(
+                second.at("builds"),
+                f"`{name}` is built by `{first.name}` for file {keys[0]} "
+                f"and by `{second.name}` for file {keys[1]}",
+            )
+    for name, keys in sorted(shared.items()):
+        if frozenset(owners.get(name, [])) != keys:
+            fail(0, f"`{name}` no longer needs its entry among the names that two files share")
 
     # Every command that a file's section 3 defines in a table is built by a unit.
     built = {name for _, name in builders}
@@ -537,7 +566,23 @@ def pointers(
         if key != "README"
     }
 
+    def once(entry: Entry, field: str, names: list[str], of: str = "{}") -> None:
+        """No list of an entry names a thing twice. `of` says what a name is."""
+        for name in sorted({name for name in names if names.count(name) > 1}):
+            fail(entry.at(field), f"`{entry.name}` has {of.format(name)} twice under `{field}`")
+
     for entry in entries:
+        for field in ("builds", "writes", "needs", "waits"):
+            once(entry, field, entry.spans(field), "`{}`")
+        for field in ("reads", "calls"):
+            groups = [group.partition(": ") for group in entry.value(field).split("; ")]
+            once(entry, field, [key for key, _, _ in groups if key], "file {}")
+            for key, _, items in groups:
+                if field == "reads":
+                    once(entry, field, items.split(", "), "section {} of file " + key)
+                else:
+                    once(entry, field, re.findall(r"`([^`]+)`", items), "`{}` of file " + key)
+
         # reads
         own = False
         for group in filter(None, entry.value("reads").split("; ")):
