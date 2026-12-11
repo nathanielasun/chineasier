@@ -961,6 +961,26 @@ CASES = [
         ("no role starts another agent",),
     ),
     Case(
+        "roles: the tool that starts an agent, under its older name",
+        lambda: roled(reviewer=role_file("reviewer", "fable", "high", "Read, Task")),
+        ("no role starts another agent",),
+    ),
+    Case(
+        "roles: tools that are not listed in the form of the role files",
+        lambda: roled(reviewer=role_file("reviewer", "fable", "high", "[Read, Agent]")),
+        ("its tools are names with a comma and a space between",),
+    ),
+    Case(
+        "roles: a tool with something written after its name",
+        lambda: roled(reviewer=role_file("reviewer", "fable", "high", "Read, Agent(scout)")),
+        ("its tools are names with a comma and a space between",),
+    ),
+    Case(
+        "roles: a tool that the gate does not know",
+        lambda: roled(reviewer=role_file("reviewer", "fable", "high", "Read, Fork")),
+        ("`Fork` is not among the tools that the gate knows to start no agent",),
+    ),
+    Case(
         "roles: a role file that asks the runner for a working copy",
         lambda: roled(
             reviewer=role_file("reviewer", "fable", "high").replace(

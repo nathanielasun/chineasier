@@ -24,8 +24,15 @@ LEAD = "Lead"
 BY_CLASS = {"Builder": ("routine", "hard")}
 # What every role file states.
 FIELDS = ("name", "description", "model", "effort", "tools")
-# The tool that starts an agent. No role has it: only the lead starts agents.
-STARTS_AGENTS = "Agent"
+# The tools that start an agent, by the runner's name for them now and before. No role
+# has one: only the lead starts agents.
+STARTS_AGENTS = frozenset({"Agent", "Task"})
+# The tools that a role file may name, none of which starts an agent. A tool that is not
+# here fails the gate until it is added, so that none is let through under a name that
+# the gate does not know.
+TOOLS = frozenset({"Read", "Grep", "Glob", "Edit", "Write", "Bash", "WebSearch", "WebFetch"})
+# How a role file lists its tools: names, with a comma and a space between.
+TOOL_LIST = re.compile(r"^\w+(?:, \w+)*$")
 
 FIELD = re.compile(r"^([a-z_]+):\s*(.*)$")
 
@@ -136,9 +143,14 @@ def check_roles(outline: Document, files: dict[str, Document]) -> list[Failure]:
                     line,
                     f"its {key} is `{value}`, and the outline says of the role \"{role}\": {said}",
                 )
-        tools = [tool.strip() for tool in fields.get("tools", ("", 0))[0].split(",")]
-        if STARTS_AGENTS in tools:
-            fail(fields["tools"][1], "no role starts another agent: only the lead does")
+        tools, line = fields.get("tools", ("", 0))
+        if tools and not TOOL_LIST.match(tools):
+            fail(line, "its tools are names with a comma and a space between, and nothing else")
+        for tool in tools.split(", ") if TOOL_LIST.match(tools) else ():
+            if tool in STARTS_AGENTS:
+                fail(line, "no role starts another agent: only the lead does")
+            elif tool not in TOOLS:
+                fail(line, f"`{tool}` is not among the tools that the gate knows to start no agent")
         if "isolation" in fields:
             fail(
                 fields["isolation"][1],
