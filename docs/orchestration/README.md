@@ -367,10 +367,10 @@ it down: a brief that points at sections; tests written first, so that a fault i
 the gate and not by a second review; look-ups by the cheapest model; and a limit of two
 rounds of repair. The pilot's first job is to put a number on a unit, by role.
 
-The build of a hard unit will cost more than twice that of a routine one of its size: its
-builder's tokens cost twice as much, and at xhigh effort it spends more of them. So the
-number of units that the work list classes as hard decides much of the bill, and one of
-the pilot's three units is a hard one.
+The builder of a hard unit costs twice as much for each token as the builder of a routine
+one, and at xhigh effort it is likely to spend more of them. So the number of hard units
+decides much of the bill, and one of the pilot's three units is a hard one, so that this
+is measured.
 
 Haiku 5.5's price holds for a request of up to 100,000 tokens and is five times that
 beyond, which is one more reason to ask a scout one small question at a time.
@@ -393,12 +393,12 @@ beyond, which is one more reason to ask a scout one small question at a time.
    part is built, as the test of the voices is run once tier 1's words are selected, so
    items 4 to 6 overlap. What a test decides is written into the text before the units
    that rest on it are built.
-5. **The pilot**: the first three units of stage 1, of different kinds and one of them
-   hard, built by this outline and measured: tokens by role, how many findings held, how
-   many rounds of repair, how many units ran at once, and how long the owner's part took.
-   It also shows what an outline cannot: how a working copy passes from one agent to the
-   next, and whether the lightest model runs the gate reliably. This outline is corrected
-   from what the pilot shows before the rest is begun.
+5. **The pilot**: three units of stage 1 whose needs are met early, chosen to differ in
+   kind and with a hard one among them, built by this outline and measured: tokens by
+   role, how many findings held, how many rounds of repair, how many units ran at once,
+   and how long the owner's part took. It also shows what an outline cannot: how a working
+   copy passes from one agent to the next, and whether the lightest model runs the gate
+   reliably. This outline is corrected from what the pilot shows before the rest is begun.
 6. Stages 1 to 9 in the README's order.
 
 Stage 0, the feasibility tests and each later stage have a branch of their own, to which
