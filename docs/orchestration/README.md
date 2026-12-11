@@ -382,7 +382,8 @@ beyond, which is one more reason to ask a scout one small question at a time.
 2. The gate is begun, with the checks of the documents alone. The work list is cut. Each
    role is set down as a file that holds its model, its effort and its standing
    instructions. None of the three holds code of the program, and by the owner's decision
-   they may be added before step 1 is complete.
+   they may be added before step 1 is complete. The scaffold, the feasibility tests and
+   every unit wait for the merge.
 3. Stage 0, the scaffold, and the unit that writes the shared names of file 00 as code, so
    that every later unit meets the others at fixed seams. It comes before the feasibility
    tests because those that read the trackpad or draw the map need a window of the
