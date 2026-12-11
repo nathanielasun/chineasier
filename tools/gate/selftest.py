@@ -8,8 +8,10 @@ if one of its checks has stopped finding its fault.
 
 from __future__ import annotations
 
+import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 import documents
 import roles
@@ -145,6 +147,10 @@ BUILT = {
         "1. **Keys** (step 3; the typing keys at step 9). Every key works.\n"
     ),
 }
+
+# The fenced block of file 01's section 3, in place of which one trial puts a table.
+FENCED = "```json\n{ \"id\": \"k17\" }\n```"
+assert BUILT["01"].count(FENCED) == 1
 
 # A row of file 01's table of commands, after which two trials put a row of their own.
 ROW = "| `fetch` | Fetches. |\n"
@@ -292,6 +298,12 @@ def roled(outline_text: str = ROLES, **changed: str | None) -> list[Failure]:
         if text is not None
     }
     return roles.check_roles(Document("README.md", "outline.md", outline_text), files)
+
+
+def with_nothing(check: Callable[[Path], list[Failure]]) -> list[Failure]:
+    """Runs a whole check on a folder that holds none of the files it reads."""
+    with tempfile.TemporaryDirectory() as folder:
+        return check(Path(folder))
 
 
 @dataclass(frozen=True)
@@ -630,6 +642,11 @@ CASES = [
         ('the README has not one heading that begins "Order"',),
     ),
     Case(
+        "work list: a heading of the README that another heading begins like",
+        lambda: listed(found=built(README=BUILT["README"] + "\n## Build order of the tests\n")),
+        ('the README has not one heading that begins "Build order"',),
+    ),
+    Case(
         "work list: sections written in another form",
         lambda: listed("- reads: 01: 3.2\n- builds", "- reads: 01 3.2\n- builds"),
         ('"01 3.2" does not name sections of a file', "`01.2` reads no section of file 01"),
@@ -708,6 +725,40 @@ CASES = [
         ("`clips make`, which file 01 section 3 defines, is built by no unit",),
     ),
     Case(
+        "work list: a table inside a fenced block defines no command",
+        lambda: listed(
+            found=built(
+                **{
+                    "01": BUILT["01"].replace(
+                        FENCED, "```\n| Command | Does |\n|---|---|\n| `ghost` | Nothing. |\n```"
+                    )
+                }
+            )
+        ),
+    ),
+    Case(
+        "work list: a table of section 3 that is not one of commands defines none",
+        lambda: listed(
+            found=built(
+                **{
+                    "01": BUILT["01"].replace(
+                        "### 3.2 The crate\n\n",
+                        "### 3.2 The crate\n\n"
+                        "| Field | Holds |\n|---|---|\n| `ghost` | A value. |\n\n",
+                    )
+                }
+            )
+        ),
+    ),
+    Case(
+        "work list: what stands after a command's name in its row is no part of the name",
+        lambda: listed(
+            found=built(
+                **{"01": BUILT["01"].replace(ROW, "| `fetch [--all] <source>` | Fetches. |\n")}
+            )
+        ),
+    ),
+    Case(
         "work list: a row of a table of commands whose name cannot be read",
         lambda: listed(
             found=built(**{"01": BUILT["01"].replace(ROW, ROW + "| `Fetch.all(x)` | Fetches. |\n")})
@@ -745,6 +796,20 @@ CASES = [
         "work list: a called command whose unit is neither needed nor waited for",
         lambda: listed("- needs: `01.2`, `F.1`", "- needs: `F.1`"),
         ("`07.1a` calls `node`, which `01.2` builds, and neither needs that unit nor waits",),
+    ),
+    Case(
+        "work list: a called command whose unit is needed only through another",
+        lambda: listed(
+            "- builds: `lesson_typed`\n", "- builds: `lesson_typed`\n- calls: 01: `node`\n"
+        ),
+        ("`07.1b` calls `node`, which `01.2` builds, and neither needs that unit nor waits",),
+    ),
+    Case(
+        "work list: a crate that the layout names on its second line",
+        lambda: listed(
+            "- writes: `crates/lesson/`\n- needs: `07.1a`",
+            "- writes: `crates/ink/`\n- needs: `07.1a`",
+        ),
     ),
     Case(
         "work list: a folder that is not in the layout",
@@ -850,6 +915,11 @@ CASES = [
         ("`07.1b` waits for `01.1`, which stands earlier in the list",),
     ),
     Case(
+        "work list: a unit that waits for itself",
+        lambda: listed("- waits: `07.1b`", "- waits: `07.1a`"),
+        ("`07.1a` waits for itself",),
+    ),
+    Case(
         "work list: a unit that needs itself",
         lambda: listed("- needs: `07.1a`\n- class: routine", "- needs: `07.1b`\n- class: routine"),
         ("`07.1b` needs itself", "the needs of `07.1b` lead back to it"),
@@ -911,8 +981,22 @@ CASES = [
         lambda: listed("- open: The step names no source.", "- open: no source"),
         ("`01.1`: what is open is said in whole sentences",),
     ),
+    Case(
+        "work list: the list is not there",
+        lambda: with_nothing(worklist.check),
+        ("work list: the file is missing",),
+    ),
     # The role files.
     Case("roles: a file for each role but the lead", lambda: roled()),
+    Case(
+        "roles: a later table of the outline is not the table of roles",
+        lambda: roled(ROLES + "\nText.\n\n| Shape | When |\n|---|---|\n| Plain | A unit |\n"),
+    ),
+    Case(
+        "roles: the outline is not there",
+        lambda: with_nothing(roles.check),
+        ("roles: the file is missing",),
+    ),
     Case(
         "roles: a role with no file",
         lambda: roled(builder_hard=None),

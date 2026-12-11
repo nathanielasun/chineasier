@@ -514,7 +514,9 @@ def check_work_list(
             other = by_name.get(name)
             if other is None:
                 fail(entry.at("waits"), f"`{entry.name}` waits for `{name}`, which has no entry")
-            elif name in before or other is entry:
+            elif other is entry:
+                fail(entry.at("waits"), f"`{entry.name}` waits for itself")
+            elif name in before:
                 fail(
                     entry.at("waits"),
                     f"`{entry.name}` waits for `{name}`, which is joined before it starts",
