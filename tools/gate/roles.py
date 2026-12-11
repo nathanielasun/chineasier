@@ -271,9 +271,17 @@ def check_roles(outline: Document, files: dict[str, Document]) -> list[Failure]:
             fail(line, "its tools are names with a comma and a space between, and nothing else")
         for tool in tools.split(", ") if TOOL_LIST.match(tools) else ():
             if tool in STARTS_AGENTS:
-                fail(line, "no role starts another agent: only the lead does")
+                fail(
+                    line,
+                    f"`{tool}` starts an agent, and no role starts another agent: "
+                    f"only the lead does",
+                )
             elif tool not in TOOLS:
-                fail(line, f"`{tool}` is not among the tools that the gate knows to start no agent")
+                fail(
+                    line,
+                    f"`{tool}` is not among the tools that the gate knows to start no agent, "
+                    f"which `TOOLS` in `tools/gate/roles.py` lists",
+                )
         for key, (_, line) in fields.items():
             if key == "isolation":
                 fail(

@@ -1420,6 +1420,14 @@ CASES = [
         ("agents/reviewer.md:1: roles: a role file states its `tools`",),
     ),
     Case(
+        "roles: both of the tools that start an agent",
+        lambda: roled(reviewer=role_file("reviewer", "fable", "high", "Agent, Task")),
+        (
+            "`Agent` starts an agent, and no role starts another agent",
+            "`Task` starts an agent, and no role starts another agent",
+        ),
+    ),
+    Case(
         "roles: a cell of the table with two models and one effort",
         lambda: roled(ROLES.replace("Fable 5.2, high", "Fable 5.2 or Opus 5.5, high")),
         ("outline.md:8: roles: the table must give `reviewer.md` one model and one effort",),
