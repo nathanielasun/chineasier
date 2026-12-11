@@ -69,6 +69,7 @@ the architecture file that states it.
 | `calls` | The commands of other files that it calls, by file, each by its name in section 3 of that file |
 | `writes` | The folders it may change. Two units that run at once never share one. Until the scaffold has made the tree these are folders of the README's layout, which are too wide to keep two units of a stage apart, and the lead narrows them once it has. |
 | `needs` | The units it is built on directly, each of which must be joined before it can start. Every unit of stages 1 to 9 is built on `00.a` and `00.b`, and none lists them. |
+| `waits` | The later units that it cannot be finished without: those whose commands it calls, and those that a statement of its step cannot be tried without (section 4) |
 | `class` | Who builds it: `routine`, or `hard`, where the text leaves the approach open or a mistake would be costly to find later. After that come the marks that apply: `by hand`, where a check needs the owner's hands, ears or voice, and `long job`, where a check waits on hours of work by the machine. Section 4 says what becomes of a unit with a mark. |
 
 A command that one unit builds and another calls is a **seam** between the two.
@@ -137,6 +138,16 @@ themselves stay out of git (section 9), and the program does not depend on a har
 the gate (section 6), which writes such a file too. The gate reads the file as the result
 of the check. Until the file is there the gate reports the check as **owed**, and fails
 nothing for it.
+
+**A unit that waits.** A step can ask for more than can be tried when its unit is built.
+`learner rescore` of file 02 belongs to stage 2 and runs every scorer again, and the
+scorers are built at stages 4, 6, 7 and 9. The work list names such later units under
+`waits`. The unit is built and joined without them. A test that needs one of them is
+written with the unit's other tests, and says which unit it waits for. Until that unit is
+joined the gate reports the test as owed. From then on the gate runs it, and a failure is
+repaired as a failure after the join is. Where the unit's code calls a command that is not
+built yet, the lead first puts that command's signature in place with an empty body, from
+section 3 of its file, as it changes a file that belongs to no unit (section 8).
 
 **Joined, and done.** A unit is **joined** when its Join phase has passed, and later units
 can then be built on it. It is **done** when it is joined and nothing of its own is owed.
@@ -208,9 +219,10 @@ say, and no reader's opinion stands in for it.
   the same state twice.
 - **Coverage of the checks**: every statement in a unit's list has a test of its number,
   or an entry "by hand" that names the file its result is written to. A result that is not
-  there yet is reported as owed (section 4). A script compares the list with the tests.
-  Where the list was taken from a build step, it also compares each statement's opening
-  words with the step, so that a statement changed in the text is noticed.
+  there yet is reported as owed, and so is a test that waits for a unit not yet joined
+  (section 4). A script compares the list with the tests. Where the list was taken from a
+  build step, it also compares each statement's opening words with the step, so that a
+  statement changed in the text is noticed.
 - **The keeping of the tests**: a unit's acceptance tests are as the test writer committed
   them.
 - **The seams**: every command that a joined unit builds, by the work list, exists in the
