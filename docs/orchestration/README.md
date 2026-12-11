@@ -121,8 +121,8 @@ decides.
 hold the trackpad, listen or speak. A unit with such a statement is of the class `by
 hand`. It passes through the same phases, and what is built for that statement is its
 **harness**: code that lets the owner make the check and that writes the result to a file
-in the repository, as numbers and verdicts, with the commit it was made on. The owner's
-recordings themselves stay out of git, and the program does not depend on a harness. A
+in the repository, as numbers and verdicts, with the commit it was made on. The recordings
+themselves stay out of git (section 9), and the program does not depend on a harness. A
 `long job` is a check that the machine works at for hours. It belongs to the slow part of
 the gate (section 6), which writes such a file too. The gate reads the file as the result
 of the check. Until the file is there the gate reports the check as **owed**, and fails
@@ -305,7 +305,8 @@ without a brief repeating them. `AGENTS.md` then also names the folder of sectio
   owner says so, and merging a pull request is the owner's.
 - **The owner's recordings.** No recording of the owner's voice is given to a hosted
   model. An agent runs the program's own scorer on the file and reads the numbers. A trace
-  of handwriting is a list of points, and an agent may read it (question 62).
+  of handwriting is a list of points, and an agent may read it. No recording goes into
+  git. The owner's decision.
 
 ## 10. What stays with the owner
 
@@ -411,7 +412,7 @@ column, and the section that holds it is named there.
 | 59 | Who builds a hard unit | Opus 5.5 at xhigh effort builds it, and Fable 5.2 reviews it (sections 3 and 7). |
 | 60 | How often the owner reviews and merges | One pull request for each stage, and a large stage in parts (section 10) |
 | 61 | What the lead may run without asking again | Within a stage that the owner has opened: runs of at most ten agents for one unit, for no more units at once than section 8 allows, inside the token target given with the stage (section 10) |
-| 62 | What of the owner's recordings an agent may read | No recording of the voice goes to a hosted model. A trace of handwriting may be read (section 9). |
+| 62 | What of the owner's recordings an agent may read | No recording of the voice goes to a hosted model, and none goes into git. A trace of handwriting may be read (section 9). |
 | 63 | What may be added before the architecture is on `main` | The gate with its checks of the documents, the role files and the work list. Nothing of the program (section 13). |
 | 64 | Which branch a correction to the text goes on during the build | The stage's own branch, as a commit of its own, so that one pull request shows the code and the sentence it corrected. Rule 2 of `AGENTS.md` is amended to allow it (section 7). |
 | 65 | Whether the scaffold is built before the feasibility tests | Yes. The tests that read the trackpad or draw the map need its window, and no unit of the program is built before the tests that it rests on (section 13). |
