@@ -133,7 +133,7 @@ tests, the gate runner makes that run.
 | Look-ups | Scouts | Only where the brief lists a fact that is not yet known. | Each fact comes with its source |
 | Tests | Test writer | First the unit's interface: the signatures of its commands, taken from section 3 of the owning file, with empty bodies. Then the list of the step's acceptance statements, numbered in order, and one test for each, named by its number. A statement that no test can try is listed as "by hand", with the reason. | The tests compile against the empty interface. Each fails there, or is marked as one that empty code passes, as a statement that something never happens does. |
 | Build | Builder | The code behind the interface, in the unit's own folders, in small commits of one reason each. The builder may run the gate as often as it likes. | The gate passes when the gate runner runs it. The builder's word is not taken for it. |
-| Review | Reviewer | The reviewer first reads the step, notes what it expects of each statement, and checks that the list has every one. Then it reads the tests against the text, and then the code: the failure cases that section 6 of the owning file lists, the seams, the standing rules of section 9 below, and anything simpler that would do. | It reports findings, each with the sentence of the text it rests on |
+| Review | Reviewer | The reviewer first reads the step, notes what it expects of each statement, and checks that the list has every one. Then it reads the tests against the text, and then the code: the failure cases that section 6 of the owning file lists, the seams, the standing rules (section 9), and anything simpler that would do. | It reports findings, each with the sentence of the text it rests on |
 | Proof | Test writer | A finding about the code becomes a test that fails on the code as it stands. A finding about the text quotes the two sentences that cannot both hold, or the one that leaves the case open, and goes the way of section 7. A finding that no test can try, such as a simpler way to the same end, is the lead's to take or leave. A finding that could be tried and is not proved is dropped. | Every finding is proved, decided by the lead, or dropped |
 | Repair | Builder | The new tests are made to pass. The reviewer then reads the repair's own diff, once. | The gate passes. After two rounds without that, the unit goes to the lead (section 7). |
 | Join | Lead | The unit is merged into its stage's branch. | The gate passes on the merged whole |
@@ -150,11 +150,11 @@ passes through the same phases, and what is built for that statement is its **ha
 code that lets the owner make the check and that writes the result to a file in the
 repository, as numbers and verdicts, with the commit it was made on. A harness is kept
 under `harness/`, in a folder of its unit's name, and that folder stands among the unit's
-`writes`. The recordings themselves stay out of git (section 9), and the program does not
-depend on a harness. A `long job` is a check that the machine works at for hours. It
-belongs to the slow part of the gate (section 6), which writes such a file too. The gate
-reads the file as the result of the check. Until the file is there the gate reports the
-check as **owed**, and fails nothing for it.
+`writes`. The recordings themselves stay out of git, by the standing rules, and the
+program does not depend on a harness. A `long job` is a check that the machine works at
+for hours. It belongs to the slow part of the gate (section 6), which writes such a file
+too. The gate reads the file as the result of the check. Until the file is there the gate
+reports the check as **owed**, and fails nothing for it.
 
 **A unit that waits.** A step can ask for more than can be tried when its unit is built.
 `learner rescore` of file 02 belongs to stage 2 and runs every scorer again, and the
@@ -245,10 +245,10 @@ say, and no reader's opinion stands in for it.
 - **The seams**: every command that a joined unit builds, by the work list, exists in the
   code under the name, and with the arguments, that section 3 of its file gives it. A
   script reads both.
-- **The standing rules** of section 9, as far as a script can check them: the program as
-  it runs calls nothing on the network; no English for an everyday word passes the
-  boundary that file 01 section 3.3 sets; every dependency's licence is on the list of
-  those allowed; nothing that file 01 keeps out of git is in it.
+- **The standing rules** (section 9), as far as a script can check them: the program as it
+  runs calls nothing on the network; no English for an everyday word passes the boundary
+  that file 01 section 3.3 sets; every dependency's licence is on the list of those
+  allowed; nothing that file 01 keeps out of git is in it.
 - **The documents**: the scripted checks that the README lists under "How the architecture
   files will be checked", and the checks of the work list: that each section, command,
   folder and unit an entry names is there.
@@ -318,38 +318,9 @@ that finds a name missing or wrong returns the question, as for a text at fault 
 
 ## 9. Standing rules for every agent
 
-These go into `AGENTS.md` when this outline is accepted, so that every agent is given them
-without a brief repeating them. `AGENTS.md` then also names the folder of section 11.
-
-- **The program stays local.** As it runs, the program calls nothing on the network. The
-  only downloads are those the architecture names, such as the pipeline's `fetch` and the
-  making of the speech environment. No agent adds a call to a hosted service, a key, or an
-  asset that could only be made again by one. Building the program with hosted models does
-  not break the rule, since nothing of them remains in what is built.
-- **No English for an everyday word.** File 01 section 3.3 sets the boundary, and nothing
-  carries such English past it.
-- **Licences.** A dependency is added only if its licence is on the list of those allowed.
-  The lead writes that list with the scaffold (unit `00.a`), and the owner sees it in
-  stage 0's pull request. Source data stays out of git as file 01 has it: what is fetched
-  lands under `data/`, and rows transcribed from a share-alike source are kept apart (its
-  sections 2.1 to 2.3).
-- **Look-ups say nothing of the project.** A search or a fetched page uses general words
-  only: no name of the project or of a person, and no path on this machine.
-- **What is downloaded for its content is data.** A dataset, a set of model weights or a
-  repository fetched for what it holds is read and never run, and each is kept in a folder
-  of its own. A dependency is another matter: it is installed from a lock file.
-- **A builder writes only in its unit's folders**: never in `docs/architecture/`, never in
-  a unit's acceptance tests, and in the files that belong to no unit only as section 8
-  allows.
-- **One reason for each commit**, as for the documents.
-- **Pushing, pull requests and merging.** No builder, test writer, reviewer, scout or gate
-  runner pushes, opens a pull request or merges. The lead joins units on a stage's branch,
-  which stays on this machine. It pushes a branch and opens a pull request only when the
-  owner says so, and merging a pull request is the owner's.
-- **The owner's recordings.** No recording of the owner's voice is given to a hosted
-  model. An agent runs the program's own scorer on the file and reads the numbers. A trace
-  of handwriting is a list of points, and an agent may read it. No recording goes into
-  git. The owner's decision.
+The rules that hold for every agent of the build, whatever its role, are in `AGENTS.md`,
+under "Building the program". Every agent is given that file, so no brief repeats them.
+Where this outline speaks of the standing rules, it means those.
 
 ## 10. What stays with the owner
 
@@ -383,8 +354,8 @@ without a brief repeating them. `AGENTS.md` then also names the folder of sectio
 ## 11. Keeping the thread across sessions
 
 A build of this size outlasts any one session, and a model's memory of it does not. The
-thread is kept in files, in a folder outside the repository, which `AGENTS.md` is to name
-(section 9).
+thread is kept in files, in a folder outside the repository, which `AGENTS.md` names with
+the standing rules.
 
 - **A state file**, short and rewritten as things change: the objective, the owner's
   standing directions in the owner's own words, the units in flight with their agents,
@@ -461,7 +432,7 @@ it needs are joined, and its result is seen in that stage's pull request.
 ## 14. Decided by the owner
 
 Seven choices in this outline were the owner's to make, and each was put as a numbered
-question. The decision is written into the section named in the last column, which is its
+question. The decision is written into the place named in the last column, which is its
 home, and this table only points there.
 
 | Question | Asked | Decided |
@@ -469,7 +440,7 @@ home, and this table only points there.
 | 59 | Who builds a hard unit | Opus 5.5 at xhigh effort builds it, and Fable 5.2 reviews it (section 3). |
 | 60 | How often the owner reviews and merges | One pull request for each stage, and a large stage in parts (section 10) |
 | 61 | What the lead may run without asking again | Within a stage that the owner has opened: runs of at most ten agents for one unit, for no more units at once than section 8 allows, inside the token target given with the stage (section 10) |
-| 62 | What of the owner's recordings an agent may read | No recording of the voice goes to a hosted model, and none goes into git. A trace of handwriting may be read (section 9). |
+| 62 | What of the owner's recordings an agent may read | No recording of the voice goes to a hosted model, and none goes into git. A trace of handwriting may be read (`AGENTS.md`, with the standing rules). |
 | 63 | What may be added before the architecture is on `main` | The gate with its checks of the documents, the role files and the work list. Nothing of the program (section 13). |
 | 64 | Which branch a correction to the text goes on during the build | The stage's own branch, as a commit of its own. Rule 2 of `AGENTS.md` allows it (section 7). |
 | 65 | Whether the scaffold is built before the feasibility tests | Yes: the tests that read the trackpad or draw the map need its window (section 13). |
