@@ -287,6 +287,10 @@ has shown how much one builder holds.
 - writes: `pipeline/`
 - needs: `05.1`, `05.2`, `05.6`, `06.16`
 - class: routine
+- open: Where the forced aligner does not install, section 5 falls back on lining a clip
+  up with another voice's clip whose spans are known, by file 06's `align`. File 06 builds
+  `align` at stage 6, so until then the case is the one that section 5 calls having
+  neither.
 
 ### `05.5` Recognition check
 
