@@ -395,11 +395,22 @@ def check_work_list(architecture: dict[str, Document], document: Document) -> li
                     f"every unit of stages 1 to 9 is built on `{name}`, "
                     f"and `{entry.name}` need not list it",
                 )
-            elif staged and other.heading != TESTS and other.place > entry.place:
+            elif other.place > entry.place and not (entry.heading == TESTS and other.file):
+                # A feasibility test may need build steps, and those stand after it. Nothing
+                # else needs a unit that stands later.
                 fail(
                     entry.at("needs"),
                     f"`{entry.name}` needs `{name}`, which stands later in the list",
                 )
+            elif staged and other.heading == TESTS:
+                # A unit that needs such a test is built on what the test needs as well.
+                for far in sorted(needed(other)):
+                    if by_name[far].place > entry.place:
+                        fail(
+                            entry.at("needs"),
+                            f"`{entry.name}` needs `{name}`, which is built on `{far}`, "
+                            f"and that stands later in the list",
+                        )
         if entry.name in needed(entry):
             fail(entry.at("needs"), f"the needs of `{entry.name}` lead back to it")
 

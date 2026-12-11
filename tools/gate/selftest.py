@@ -682,6 +682,37 @@ CASES = [
         ("`01.1` needs `01.2`, which stands later in the list",),
     ),
     Case(
+        "work list: the scaffold needs a unit of a stage",
+        lambda: listed(
+            "- writes: `./`\n- class: hard", "- writes: `./`\n- needs: `01.1`\n- class: hard"
+        ),
+        ("`00.a` needs `01.1`, which stands later in the list",),
+    ),
+    Case(
+        "work list: a feasibility test needs a later test",
+        lambda: listed(
+            "- writes: `harness/F.1/`\n- needs: `00.a`",
+            "- writes: `harness/F.1/`\n- needs: `00.a`, `F.2`",
+        ),
+        ("`F.1` needs `F.2`, which stands later in the list",),
+    ),
+    Case(
+        "work list: a unit needs a test that is built on a later unit",
+        lambda: listed(
+            "- needs: `01.1`\n- class: routine, by hand, long job\n\n## Stage 1\n\n"
+            "### `01.1` Lock and fetch\n\n- reads: 01: 3.1, 4.1\n"
+            "- builds: `fetch`, `clips make`,\n  `layout hook`\n- writes: `pipeline/`\n",
+            "- needs: `01.2`\n- class: routine, by hand, long job\n\n## Stage 1\n\n"
+            "### `01.1` Lock and fetch\n\n- reads: 01: 3.1, 4.1\n"
+            "- builds: `fetch`, `clips make`,\n  `layout hook`\n- writes: `pipeline/`\n"
+            "- needs: `F.2`\n",
+        ),
+        (
+            "`01.1` needs `F.2`, which is built on `01.2`, and that stands later in the list",
+            "`01.1` waits for `01.2`, which is joined before it starts",
+        ),
+    ),
+    Case(
         "work list: a unit of a stage that lists the scaffold",
         lambda: listed("- needs: `01.2`, `F.1`", "- needs: `00.a`, `01.2`, `F.1`"),
         ("every unit of stages 1 to 9 is built on `00.a`",),
