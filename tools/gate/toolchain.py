@@ -344,7 +344,7 @@ def read_rustc_errors(text: str) -> Iterable[tuple[str, int, str]]:
         yield match.group(2), int(match.group(3)), match.group(1)
 
 
-CARGO_FAILED = re.compile(r"^test (\S+) \.\.\. FAILED", re.M)
+CARGO_FAILED = re.compile(r"^test (\S+)(?: - should panic)? \.\.\. FAILED", re.M)
 PANIC = re.compile(r"^thread '([^']+)'(?: \(\d+\))? panicked at (.+?):(\d+):\d+:\n(.*)", re.M)
 
 

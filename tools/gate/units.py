@@ -414,9 +414,16 @@ def read_tool(printed: str, last: str) -> Outcome:
     return {name: word == "pass" for name, word in told["tests"].items()}, told["error"]
 
 
+# A line of what `cargo test` prints for one test: `test NAME ... ok`, or for a test marked
+# `should_panic`, `test NAME - should panic ... ok`.
+CARGO_TEST = re.compile(r"^test (\S+)(?: - should panic)? \.\.\. (ok|FAILED|ignored)", re.M)
+
+
 def read_cargo(printed: str, status: int, last: str) -> Outcome:
+    """What became of each test, by what `cargo test` printed, and the last line it printed
+    as the error where it failed and printed no test."""
     found: dict[str, bool] = {}
-    for match in re.finditer(r"^test (\S+) \.\.\. (ok|FAILED|ignored)", printed, re.M):
+    for match in CARGO_TEST.finditer(printed):
         name = match.group(1).rsplit("::", 1)[-1]
         found[name] = found.get(name, True) and match.group(2) == "ok"
     return found, (last if status != 0 and not found else None)

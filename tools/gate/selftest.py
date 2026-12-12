@@ -483,6 +483,14 @@ def read_by(reader: Callable[[str], units.Outcome], text: str) -> list[Failure]:
     return found + ([Failure("trial", "report", 0, error)] if error is not None else [])
 
 
+def cargo_read(printed: str, status: int) -> list[Failure]:
+    """What `read_cargo` makes of what `cargo test` printed: a failure for each test it read,
+    named by the test and saying whether it passed, and one for the error."""
+    found, error = units.read_cargo(printed, status, "error")
+    read = [Failure("trial", name, 0, "passed" if good else "failed") for name, good in sorted(found.items())]
+    return read + ([Failure("trial", "report", 0, error)] if error is not None else [])
+
+
 def none_run(root: Path, unit: str, runner: str, left_out: list[int]) -> units.Outcome:
     """Stands in for a runner that ran nothing and said nothing of it."""
     return {}, None
@@ -2564,6 +2572,15 @@ CASES = [
         ("s001_same",),
     ),
     Case(
+        "tests: tests of a Rust package marked `should_panic`, which panic, and one that does not",
+        lambda: cargo_read(
+            "test s001_plain ... ok\ntest checks::s002_panics - should panic ... ok\n"
+            "test s003_quiet - should panic ... FAILED\n",
+            101,
+        ),
+        ("s001_plain:0: trial: passed", "s002_panics:0: trial: passed", "s003_quiet:0: trial: failed"),
+    ),
+    Case(
         "tests: a Rust package whose tests did not compile",
         lambda: read_by(lambda text: units.read_cargo(text, 101, "error: could not compile"), ""),
         ("error: could not compile",),
@@ -2781,6 +2798,16 @@ CASES = [
             status=101,
         ),
         ("crates/lesson/src/lib.rs:5: rust: the test `fault::fails` fails",),
+    ),
+    Case(
+        "rust: a test marked `should_panic` that does not panic",
+        lambda: ran(
+            "test",
+            out="test fault::panics - should panic ... FAILED\n\n---- fault::panics stdout ----\n"
+            "note: test did not panic as expected at crates/lesson/src/lib.rs:7:8\n",
+            status=101,
+        ),
+        ("Cargo.toml:0: rust: the test `fault::panics` fails",),
     ),
     Case(
         "rust: a test that does not compile",
