@@ -8,6 +8,8 @@ if one of its checks has stopped finding its fault.
 
 from __future__ import annotations
 
+import json
+import subprocess
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -15,6 +17,7 @@ from pathlib import Path
 
 import documents
 import roles
+import units
 import worklist
 from documents import Document, Failure
 
@@ -337,6 +340,128 @@ def with_nothing(check: Callable[[Path], list[Failure]]) -> list[Failure]:
     """Runs a whole check on a folder that holds none of the files it reads."""
     with tempfile.TemporaryDirectory() as folder:
         return check(Path(folder))
+
+
+# ---------------------------------------------------------------------------------------
+# The acceptance tests
+# ---------------------------------------------------------------------------------------
+
+# One unit's folder with no fault in it: a list of one statement, and its test.
+STATEMENTS = (
+    "# `02.14` Replay\n\n"
+    "1. **A record replayed twice** gives the same state both times.\n"
+    "   - test\n"
+)
+
+
+def tool_test(*methods: tuple[str, bool]) -> str:
+    """A file of tests for a `tool/` folder: each method by its name, passing or not."""
+    text = "import unittest\n\n\nclass Tried(unittest.TestCase):\n"
+    for name, passes in methods:
+        text += f"    def {name}(self):\n        self.assertTrue({passes})\n\n"
+    return text
+
+
+def result(verdict: str = "holds", statement: int = 2, **changed: object) -> str:
+    """The result of a check by hand or of a slow test."""
+    fields: dict[str, object] = {
+        "unit": "02.14",
+        "statement": statement,
+        "verdict": verdict,
+        "commit": "0" * 40,
+        "numbers": {},
+    }
+    fields.update(changed)
+    return json.dumps(fields)
+
+
+def tried(
+    files: dict[str, str] | None = None,
+    *,
+    later: dict[str, str] | None = None,
+    later_committed: bool = False,
+    joined: str | None = "as it is",
+    named: bool = False,
+    empty: bool = False,
+    slow: bool = False,
+    step: str | None = None,
+    title: str = "Replay",
+    leaves: str | None = None,
+) -> list[Failure]:
+    """Runs the checks of the acceptance tests on a small repository made for the trial.
+
+    `files` are written under `acceptance/`, over those of the faultless unit, and
+    committed. `later` are written under the repository's top after that, and committed
+    too if `later_committed` says so. `joined` is the text of `acceptance/joined.tsv`:
+    by default a line for each unit, with its folder's tree as first committed. `named`
+    gives the gate the first commit as that of the tests of `02.14`. `leaves` is a file
+    that the run has to leave behind. What is owed comes back after the failures.
+    """
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+
+        def git(*words: str) -> str:
+            given = ["git", "-c", "user.name=gate", "-c", "user.email=gate@localhost"]
+            given += ["-c", "commit.gpgsign=false", *words]
+            done = subprocess.run(given, cwd=root, check=True, capture_output=True, text=True)
+            return done.stdout.strip()
+
+        def write(name: str, text: str) -> None:
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+
+        git("init", "--quiet")
+        first = {
+            "02.14/statements.md": STATEMENTS,
+            "02.14/tool/test_replay.py": tool_test(("test_s001_same_state", True)),
+        }
+        first.update(files or {})
+        for name, text in first.items():
+            write(f"acceptance/{name}", text)
+        git("add", "--all")
+        git("commit", "--quiet", "--message", "tests")
+        commit = git("rev-parse", "HEAD")
+        if joined == "as it is":
+            names = sorted({name.split("/")[0] for name in first})
+            joined = "".join(f"{name}\t{git('rev-parse', f'HEAD:acceptance/{name}')}\n" for name in names)
+        if joined is not None:
+            write("acceptance/joined.tsv", joined)
+        for name, text in (later or {}).items():
+            write(name, text)
+        if later_committed:
+            git("add", "--all")
+            git("commit", "--quiet", "--message", "later")
+        report = units.check_units(
+            root,
+            {"02.14": title, "03.9": "Scoring"},
+            {"02.14": step},
+            {"02.14": commit} if named else None,
+            frozenset({"02.14"}) if empty else frozenset(),
+            slow,
+        )
+        found = report.failures + report.owed
+        if leaves is not None and not (root / leaves).is_file():
+            found.append(Failure("trial", leaves, 0, "the run did not leave the file behind"))
+        return found
+
+
+def listed_as(text: str, **more: object) -> list[Failure]:
+    """The faultless unit with another list of statements."""
+    return tried({"02.14/statements.md": text}, **more)  # type: ignore[arg-type]
+
+
+TWO = (
+    "# `02.14` Replay\n\n"
+    "1. **A record replayed twice** gives the same state both times.\n"
+    "   - test\n"
+    "2. **Every scorer is run again** on the captures it scored.\n"
+)
+OTHER_UNIT = {
+    "03.9/statements.md": "# `03.9` Scoring\n\n1. **A stroke is scored** once.\n   - test\n",
+    "03.9/tool/test_scoring.py": tool_test(("test_s001_scored", True)),
+}
+TWO_TESTS = tool_test(("test_s001_same_state", True), ("test_s002_scorers", True))
 
 
 @dataclass(frozen=True)
@@ -1562,6 +1687,290 @@ CASES = [
         "roles: an outline with no table of roles",
         lambda: roled("# Outline\n\nNo table.\n"),
         ('no table whose header begins with "Role" was found',),
+    ),
+    # The acceptance tests.
+    Case("tests: a unit's folder with no fault", lambda: tried()),
+    Case(
+        "tests: a statement's number is left out",
+        lambda: listed_as(STATEMENTS.replace("1. **", "2. **")),
+        ("numbered from 1 with none left out",),
+    ),
+    Case(
+        "tests: a statement with no line that says how it is tried",
+        lambda: listed_as(STATEMENTS.replace("   - test\n", "")),
+        ("exactly one line that says how it is tried",),
+    ),
+    Case(
+        "tests: a mark that the list does not know",
+        lambda: listed_as(STATEMENTS.replace("- test", "- test, quick")),
+        ("a statement is tried by `test`, with its marks in their order",),
+    ),
+    Case(
+        "tests: marks out of their order",
+        lambda: listed_as(STATEMENTS.replace("- test", "- test, slow, waits for `03.9`")),
+        ("a statement is tried by `test`, with its marks in their order",),
+    ),
+    Case(
+        "tests: a check by hand with no file for its result",
+        lambda: listed_as(STATEMENTS.replace("- test", "- by hand: the owner has to listen.")),
+        ("a statement is tried by `test`, with its marks in their order",),
+    ),
+    Case(
+        "tests: a check by hand whose result is outside the unit's harness",
+        lambda: listed_as(
+            STATEMENTS.replace("- test", "- by hand: the owner listens. Result: `harness/F.1/s001.json`")
+        ),
+        ("a file under `harness/02.14/`",),
+    ),
+    Case(
+        "tests: a heading that names another unit",
+        lambda: listed_as(STATEMENTS.replace("`02.14`", "`02.15`")),
+        ("the heading names `02.15`",),
+    ),
+    Case(
+        "tests: a title that is not the entry's",
+        lambda: tried(title="Replaying"),
+        ("the heading's title is not that of the unit's entry",),
+    ),
+    Case(
+        "tests: a statement with no test",
+        lambda: listed_as(TWO + "   - test\n"),
+        ("statement 2 has no test",),
+    ),
+    Case(
+        "tests: a test with the number of no statement",
+        lambda: tried({"02.14/tool/test_replay.py": TWO_TESTS}),
+        ("`test_s002_scorers` has the number of no statement",),
+    ),
+    Case(
+        "tests: a test that is not named by a number",
+        lambda: tried(
+            {"02.14/tool/test_replay.py": tool_test(("test_s001_same_state", True), ("test_more", True))}
+        ),
+        ("`test_more` is not named by the number of a statement",),
+    ),
+    Case(
+        "tests: a test with a number of two digits",
+        lambda: tried({"02.14/tool/test_replay.py": tool_test(("test_s01_same_state", True))}),
+        ("`test_s01_same_state` is not named by the number", "statement 1 has no test"),
+    ),
+    Case(
+        "tests: a test that fails",
+        lambda: tried({"02.14/tool/test_replay.py": tool_test(("test_s001_same_state", False))}),
+        ("statement 1: `test_s001_same_state` fails",),
+    ),
+    Case(
+        "tests: a file of tests that cannot be loaded",
+        lambda: tried({"02.14/tool/test_replay.py": "import nothing_of_the_kind\n" + tool_test(("test_s001_same_state", True))}),
+        ("the tests under `tool/` could not be run",),
+    ),
+    Case(
+        "tests: a file that has no place in a unit's folder",
+        lambda: tried({"02.14/notes.txt": "A note.\n"}),
+        ("a unit's folder holds `statements.md` and a folder for each way",),
+    ),
+    Case(
+        "tests: a test changed after the unit was joined, and not committed",
+        lambda: tried(later={"acceptance/02.14/tool/test_replay.py": tool_test(("test_s001_same_state", True)) + "# Changed.\n"}),
+        ("the folder is not what `acceptance/joined.tsv` holds",),
+    ),
+    Case(
+        "tests: a test changed after the unit was joined, and committed",
+        lambda: tried(
+            later={"acceptance/02.14/tool/test_replay.py": tool_test(("test_s001_same_state", True)) + "# Changed.\n"},
+            later_committed=True,
+        ),
+        ("the folder is not what `acceptance/joined.tsv` holds",),
+    ),
+    Case(
+        "tests: a file added to a joined unit's folder",
+        lambda: tried(later={"acceptance/02.14/tool/test_more.py": tool_test(("test_s001_again", True))}),
+        ("the folder is not what `acceptance/joined.tsv` holds",),
+    ),
+    Case(
+        "tests: a unit that is neither joined nor named to the gate",
+        lambda: tried(joined=None),
+        ("the unit is not joined, and the gate was not given its tests' commit",),
+    ),
+    Case("tests: a unit in flight whose folder is as its commit has it", lambda: tried(joined=None, named=True)),
+    Case(
+        "tests: a unit in flight whose tests were changed after their commit",
+        lambda: tried(
+            joined=None,
+            named=True,
+            later={"acceptance/02.14/tool/test_replay.py": tool_test(("test_s001_same_state", True)) + "# Changed.\n"},
+            later_committed=True,
+        ),
+        ("the folder is not what the test writer's commit",),
+    ),
+    Case(
+        "tests: a line of the record of joined units that is not one",
+        lambda: tried(joined="02.14 a tree\n"),
+        ("a line is a unit's name, a tab, and the git tree", "the unit is not joined"),
+    ),
+    Case(
+        "tests: a joined unit with no folder",
+        lambda: tried(later={"acceptance/joined.tsv": "07.1\t" + "0" * 40 + "\n"}),
+        ("`07.1` is joined, and has no folder", "the unit is not joined"),
+    ),
+    Case(
+        "tests: a test that waits for a unit not yet joined is owed, and is not run",
+        lambda: tried(
+            {
+                "02.14/statements.md": TWO + "   - test, waits for `03.9`\n",
+                "02.14/tool/test_replay.py": tool_test(("test_s001_same_state", True), ("test_s002_scorers", False)),
+            }
+        ),
+        ("owed: statement 2: its test waits for `03.9`, which is not joined",),
+    ),
+    Case(
+        "tests: a test that waited is run once the unit it waited for is joined",
+        lambda: tried(
+            {
+                "02.14/statements.md": TWO + "   - test, waits for `03.9`\n",
+                "02.14/tool/test_replay.py": tool_test(("test_s001_same_state", True), ("test_s002_scorers", False)),
+                **OTHER_UNIT,
+            }
+        ),
+        ("statement 2: `test_s002_scorers` fails",),
+    ),
+    Case(
+        "tests: a statement that waits for something that is no unit",
+        lambda: tried(
+            {
+                "02.14/statements.md": TWO + "   - test, waits for `03.99`\n",
+                "02.14/tool/test_replay.py": TWO_TESTS,
+            }
+        ),
+        ("waits for `03.99`, which is no unit of the work list", "owed: statement 2"),
+    ),
+    Case(
+        "tests: a check by hand with no result yet is owed",
+        lambda: listed_as(TWO + "   - by hand: the owner has to listen. Result: `harness/02.14/s002.json`\n"),
+        ("owed: statement 2: it is checked by hand, and its result",),
+    ),
+    Case(
+        "tests: a check by hand whose result holds",
+        lambda: listed_as(
+            TWO + "   - by hand: the owner has to listen. Result: `harness/02.14/s002.json`\n",
+            later={"harness/02.14/s002.json": result()},
+        ),
+    ),
+    Case(
+        "tests: a check by hand whose result fails",
+        lambda: listed_as(
+            TWO + "   - by hand: the owner has to listen. Result: `harness/02.14/s002.json`\n",
+            later={"harness/02.14/s002.json": result("fails")},
+        ),
+        ("statement 2 of `02.14` fails, by its result",),
+    ),
+    Case(
+        "tests: a result that is another statement's",
+        lambda: listed_as(
+            TWO + "   - by hand: the owner has to listen. Result: `harness/02.14/s002.json`\n",
+            later={"harness/02.14/s002.json": result(statement=1)},
+        ),
+        ("the result is not that of statement 2 of `02.14`",),
+    ),
+    Case(
+        "tests: a result with a verdict that is neither",
+        lambda: listed_as(
+            TWO + "   - by hand: the owner has to listen. Result: `harness/02.14/s002.json`\n",
+            later={"harness/02.14/s002.json": result("passes")},
+        ),
+        ("a result's `verdict` is `holds` or `fails`",),
+    ),
+    Case(
+        "tests: a result that names no commit",
+        lambda: listed_as(
+            TWO + "   - by hand: the owner has to listen. Result: `harness/02.14/s002.json`\n",
+            later={"harness/02.14/s002.json": result(commit="today")},
+        ),
+        ("a result names the commit it was made on",),
+    ),
+    Case(
+        "tests: a slow test is not run by the quick part, and is owed until it has a result",
+        lambda: tried(
+            {
+                "02.14/statements.md": TWO + "   - test, slow\n",
+                "02.14/tool/test_replay.py": tool_test(("test_s001_same_state", True), ("test_s002_scorers", False)),
+            }
+        ),
+        ("owed: statement 2: its test is slow, and its result",),
+    ),
+    Case(
+        "tests: the slow part runs a slow test and leaves its result, which fails",
+        lambda: tried(
+            {
+                "02.14/statements.md": TWO + "   - test, slow\n",
+                "02.14/tool/test_replay.py": tool_test(("test_s001_same_state", True), ("test_s002_scorers", False)),
+            },
+            slow=True,
+            leaves="tools/gate/results/02.14/s002.json",
+        ),
+        ("statement 2 of `02.14` fails, by its result",),
+    ),
+    Case(
+        "tests: the slow part runs a slow test and leaves its result, which holds",
+        lambda: tried(
+            {"02.14/statements.md": TWO + "   - test, slow\n", "02.14/tool/test_replay.py": TWO_TESTS},
+            slow=True,
+            leaves="tools/gate/results/02.14/s002.json",
+        ),
+    ),
+    Case(
+        "tests: before the unit has code, a test that passes and is not marked so",
+        lambda: tried(joined=None, named=True, empty=True),
+        ("`test_s001_same_state` passes before the unit has code",),
+    ),
+    Case(
+        "tests: before the unit has code, a test that fails as it should",
+        lambda: tried(
+            {"02.14/tool/test_replay.py": tool_test(("test_s001_same_state", False))},
+            joined=None,
+            named=True,
+            empty=True,
+        ),
+    ),
+    Case(
+        "tests: before the unit has code, a test marked as passing that fails",
+        lambda: tried(
+            {
+                "02.14/statements.md": STATEMENTS.replace("- test", "- test, passes on empty code: nothing is written"),
+                "02.14/tool/test_replay.py": tool_test(("test_s001_same_state", False)),
+            },
+            joined=None,
+            named=True,
+            empty=True,
+        ),
+        ("`test_s001_same_state` is marked as passing on empty code, and fails there",),
+    ),
+    Case(
+        "tests: a test marked as passing on empty code passes with the code too",
+        lambda: listed_as(STATEMENTS.replace("- test", "- test, passes on empty code: nothing is written")),
+    ),
+    Case(
+        "tests: opening words that are not in the build step",
+        lambda: tried(step="14. **Replay.** A record replayed again gives the same state."),
+        ("statement 1: its opening words are not in the unit's build step",),
+    ),
+    Case(
+        "tests: opening words in the build step, across a line's end",
+        lambda: tried(step=documents.flatten("14. **Replay.** A record\nreplayed twice gives the same state.")[0]),
+    ),
+    Case(
+        "tests: opening words out of the build step's order",
+        lambda: tried(
+            {
+                "02.14/statements.md": TWO.replace("A record replayed twice", "Every scorer runs").replace(
+                    "Every scorer is run again", "A record replayed twice"
+                ).replace("Every scorer runs", "Every scorer is run again")
+                + "   - test\n",
+                "02.14/tool/test_replay.py": TWO_TESTS,
+            },
+            step="14. **Replay.** A record replayed twice gives one state. Every scorer is run again.",
+        ),
+        ("statement 2: its opening words stand in the build step before",),
     ),
 ]
 

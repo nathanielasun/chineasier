@@ -5,12 +5,16 @@
 It prints one line for each thing that does not hold, as `path:line: check: message`, and
 exits with status 1. When everything holds it prints nothing and exits with status 0.
 Status 2 means that no verdict is given: one of the checks no longer finds the fault that
-`selftest.py` puts before it, a file could not be read, or the command was not understood.
-The reason is then on standard error, and nothing is printed to standard output.
+`selftest.py` puts before it, a file could not be read, a tool that the tests need is not
+installed, or the command was not understood. The reason is then on standard error, and
+nothing is printed to standard output.
+
+What is owed fails nothing and is printed only when `--owed` asks for it, after the
+failures, as lines whose check is `owed`.
 
 `docs/orchestration/README.md` section 6 says what the gate decides and which parts it
 gains as the program is built. Today it has the checks of the documents, of the work
-list and of the role files.
+list, of the role files and of the acceptance tests.
 """
 
 from __future__ import annotations
@@ -24,6 +28,7 @@ from pathlib import Path
 import documents
 import roles
 import selftest
+import units
 import worklist
 
 
@@ -37,7 +42,37 @@ def main(arguments: list[str] | None = None) -> int:
         action="store_true",
         help="print the failures as a JSON list, which is empty when everything holds",
     )
+    parser.add_argument(
+        "--owed",
+        action="store_true",
+        help="print what is owed as well, after the failures; it changes no status",
+    )
+    parser.add_argument(
+        "--tests",
+        action="append",
+        default=[],
+        metavar="UNIT=COMMIT",
+        help="for a unit that is not joined yet, the commit that holds its acceptance tests",
+    )
+    parser.add_argument(
+        "--empty",
+        action="append",
+        default=[],
+        metavar="UNIT",
+        help="try the unit's tests before it has code: each must fail, or be marked as passing",
+    )
+    parser.add_argument(
+        "--slow",
+        action="store_true",
+        help="run the slow tests as well, and write their results",
+    )
     options = parser.parse_args(arguments)
+    in_flight: dict[str, str] = {}
+    for pair in options.tests:
+        unit, equals, commit = pair.partition("=")
+        if not unit or not equals or not commit:
+            parser.error(f"--tests takes UNIT=COMMIT, and was given {pair!r}")
+        in_flight[unit] = commit
 
     problems = selftest.run()
     if problems:
@@ -48,15 +83,21 @@ def main(arguments: list[str] | None = None) -> int:
     root = Path(__file__).resolve().parents[2]
     try:
         failures = documents.check(root) + worklist.check(root) + roles.check(root)
+        report = units.check(root, in_flight, frozenset(options.empty), options.slow)
     except (OSError, UnicodeError) as error:
         print(f"gate: a file could not be read, and no verdict is given: {error}", file=sys.stderr)
         return 2
+    except units.NoVerdict as error:
+        print(f"gate: no verdict is given: {error}", file=sys.stderr)
+        return 2
+    failures += report.failures
 
+    printed = failures + (report.owed if options.owed else [])
     if options.json:
-        print(json.dumps([asdict(failure) for failure in failures], ensure_ascii=False, indent=2))
+        print(json.dumps([asdict(line) for line in printed], ensure_ascii=False, indent=2))
     else:
-        for failure in failures:
-            print(failure)
+        for line in printed:
+            print(line)
     return 1 if failures else 0
 
 

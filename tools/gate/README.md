@@ -11,7 +11,16 @@ It needs only Python's standard library, and is run here on Python 3.15.
 
 `docs/orchestration/README.md` section 6 says what the gate decides and which parts it
 gains as the program is built. Today it has the checks of the documents, of the work
-list and of the role files. This file says how its code is laid out.
+list, of the role files and of the acceptance tests. This file says how its code is laid
+out.
+
+| Option | Does |
+|---|---|
+| `--json` | Prints what it would print as a JSON list. |
+| `--owed` | Prints what is owed as well, after the failures, as lines whose check is `owed`. What is owed never changes the status. |
+| `--tests UNIT=COMMIT` | Names the commit that holds the acceptance tests of a unit which is not joined yet. The unit's folder under `acceptance/` must be what that commit holds. It may be given once for each such unit. |
+| `--empty UNIT` | Tries the unit's tests before the unit has code, as the Tests phase asks: a test must fail, unless its statement is marked as passing on empty code, and then it must pass. |
+| `--slow` | Runs the slow tests as well, and writes each one's result under `tools/gate/results/`. |
 
 | File | Holds |
 |---|---|
@@ -19,13 +28,17 @@ list and of the role files. This file says how its code is laid out.
 | `documents.py` | The checks of the documents, which `docs/architecture/README.md` lists under "How the architecture files will be checked". |
 | `worklist.py` | The checks of the work list, `docs/orchestration/work-list.md`: each thing an entry points at is there. |
 | `roles.py` | The checks of the role files in `.claude/agents/`. Each opens with a block of fields between two lines of three dashes. The runner reads that block as YAML, and the gate holds it to one way of writing a field: its name, a colon, a space and a plain value, all on one line. Anything else that YAML allows fails, so that the gate reads what the runner reads. Each file states its name, its description, its model, its effort and its tools, and no other field. The model and the effort are those that the outline's table of roles gives its role. A model is written by its family, as `opus`, or in full with the version that the table gives, as `claude-opus-5-5`. Every tool is on a list, kept in this file, of those that start no agent. That is all the gate holds of a role's rights. It does not hold what the outline says a role may change, as that a reviewer writes no code, and it reads a tool's name and not what the tool can be made to do: a role with a shell can write a file or start a program. A role's own text forbids those, and whoever changes a role file reads its tools. |
-| `selftest.py` | A trial for each check: a small text with one fault put in, and the failure that must come back. |
+| `units.py` | The checks of the acceptance tests, which are under `acceptance/`. `acceptance/README.md` is the home of how a unit's tests are written down, and of what the gate holds a unit's folder to. This file reads a folder by those rules, runs its tests, and returns what is owed apart from what fails. |
+| `tool_tests.py` | Runs the tests of one `tool/` folder and prints what became of each. `units.py` starts it, in a process of its own for each folder. |
+| `licences.toml` | The licences a dependency may carry. The lead writes it, and the scaffold brings the check that reads it. |
+| `selftest.py` | A trial for each check: a small text with one fault put in, and the failure that must come back. A trial of the acceptance tests makes a small repository for itself. |
 
 **A check is tried before it is trusted.** The gate runs every trial each time, before the
 checks. If a check no longer finds the fault put before it, the gate gives no verdict and
-exits with status 2. It gives none either where a file cannot be read or the command is
-not understood. With status 2 the reason is on standard error and nothing is printed to
-standard output, with `--json` or without.
+exits with status 2. It gives none either where a file cannot be read, where a tool that
+the tests need is not installed, or where the command is not understood. With status 2
+the reason is on standard error and nothing is printed to standard output, with `--json`
+or without.
 
 **To add a check**, write a function that takes texts and returns a list of `Failure`,
 call it from `check` in the file it belongs to, and give `selftest.py` one case with a
@@ -79,3 +92,8 @@ with the architecture's files:
   test is the one exception: it may need units of a stage, which stand after it. A unit
   that needs such a test then has every unit the test is built on before it. What a unit
   waits for stands after it, and is not among its needs.
+
+**What is not yet tried.** Of the five ways of running a unit's tests, only `tool/` can be
+run before the scaffold is there. The commands for `pipeline/`, `speech/`, `rust/` and
+`web/` are written in `units.py` as the scaffold is planned, and unit `00.a` tries each
+on a test that fails and puts right what it finds.
