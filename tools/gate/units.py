@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import tool_tests
+import toolchain
 import worklist
 from documents import Document, Failure, flatten, load_architecture
 
@@ -364,7 +365,9 @@ def command(unit: str, runner: str, left_out: list[int], report: Path) -> list[s
         for name in names:
             words += ["--skip", f"{name}_"]
         return words
-    words = ["pnpm", "--dir", "app", "exec", "vitest", "run", f"../{folder}"]
+    # Vitest looks for tests under the folder that `--dir` names, which for `app/` itself is
+    # `app/src/`: the unit's folder is outside `app/`, and no pattern of its own would reach it.
+    words = ["pnpm", "--dir", "app", "exec", "vitest", "run", "--dir", f"../{folder}"]
     words += ["--reporter=json", f"--outputFile={report}"]
     if names:
         words += ["-t", "^(?!.*\\bs(?:" + "|".join(name[1:] for name in names) + ") )"]
@@ -378,7 +381,13 @@ def run_tests(root: Path, unit: str, runner: str, left_out: list[int]) -> Outcom
         words = command(unit, runner, left_out, report)
         try:
             done = subprocess.run(
-                words, cwd=root, capture_output=True, text=True, errors="replace", check=False
+                words,
+                cwd=root,
+                env=toolchain.offline_environment(),
+                capture_output=True,
+                text=True,
+                errors="replace",
+                check=False,
             )
         except FileNotFoundError as error:
             raise NoVerdict(f"`{words[0]}` is not installed, and the tests need it") from error

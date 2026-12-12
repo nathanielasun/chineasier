@@ -17,7 +17,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import documents
+import kept_out
+import licences
+import network
 import roles
+import toolchain
 import units
 import worklist
 from documents import Document, Failure
@@ -509,6 +513,357 @@ OTHER_UNIT = {
     "03.9/tool/test_scoring.py": tool_test(("test_s001_scored", True)),
 }
 TWO_TESTS = tool_test(("test_s001_same_state", True), ("test_s002_scorers", True))
+
+
+# ---------------------------------------------------------------------------------------
+# The tools of each language, the licences, what is kept out of git, and the network
+# ---------------------------------------------------------------------------------------
+
+
+def ran(tool: str, out: str = "", err: str = "", status: int = 1, report: str | None = None) -> list[Failure]:
+    """What the gate reads from the first command of the toolchain that runs `tool`, had it
+    printed `out` and `err` and ended with `status`. `{root}` in a text stands for the top
+    of the tree, which a tool that prints whole paths names. `report` is what vitest left."""
+    command = next(command for command in toolchain.commands() if toolchain.tool_of(command) == tool)
+    with tempfile.TemporaryDirectory() as scratch:
+        root = Path(scratch).resolve()
+        if report is not None:
+            path = root / command.folder / toolchain.VITEST_REPORT
+            path.parent.mkdir(parents=True)
+            path.write_text(report.replace("{root}", str(root)))
+        said = toolchain.Ran(command, status, out.replace("{root}", str(root)), err.replace("{root}", str(root)))
+        return toolchain.read(root, said)
+
+
+def clippy_said(path: str, line: int, message: str, code: str) -> str:
+    """One message of clippy, as `--message-format=json` prints it."""
+    span = {"file_name": path, "line_start": line, "is_primary": True}
+    told = {"level": "error", "message": message, "code": {"code": code}, "spans": [span]}
+    return json.dumps({"reason": "compiler-message", "message": told})
+
+
+# The dependency file that the compiler leaves beside what clippy built for a library, as
+# it is on this tree. `{deps}` stands for the folder of both, and the second argument for
+# the Rust files that the library was made from.
+DEPENDENCY_FILE = (
+    "{deps}/lesson-0dacce9a722adf2e.d: {sources} Cargo.toml\n\n"
+    "{deps}/liblesson-0dacce9a722adf2e.rmeta: {sources} Cargo.toml\n\n"
+    "{each}Cargo.toml:\n\n# env-dep:CLIPPY_ARGS=\n# env-dep:CLIPPY_CONF_DIR\n"
+)
+
+
+def dependency_file(deps: Path, *sources: str) -> str:
+    each = "".join(f"{source}:\n" for source in sources)
+    return DEPENDENCY_FILE.format(deps=deps, sources=" ".join(sources), each=each)
+
+
+def dependencies_read(files: dict[str, str], built: str) -> list[Failure]:
+    """What `dependencies_of` reads for `built`, in a folder of what the compiler made that
+    holds these files: a failure for each Rust file, or one that says it found none."""
+    with tempfile.TemporaryDirectory() as folder:
+        deps = Path(folder).resolve()
+        for name, text in files.items():
+            (deps / name).write_text(text.replace("{deps}", str(deps)))
+        found = toolchain.dependencies_of(deps / built)
+    if found is None:
+        return [Failure("trial", "", 0, "no dependency file")]
+    return [Failure("trial", path, 0, "read") for path in sorted(found)]
+
+
+def built_by_clippy(sources: dict[str, str], compiled: list[str] | None) -> list[Failure]:
+    """`check_built` on a small repository that holds the package `lesson` with these files,
+    and what clippy printed for it: the library, made from `compiled` as its dependency file
+    says, or with no dependency file where `compiled` is nothing. Clippy also built `serde`,
+    which is no package of the workspace and whose dependency file names every file."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder).resolve()
+        subprocess.run(["git", "init", "--quiet"], cwd=root, check=True)
+        (root / ".gitignore").write_text("target/\n")
+        for path, text in {"crates/lesson/Cargo.toml": '[package]\nname = "lesson"\n', **sources}.items():
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_text(text)
+        deps = root / "target" / "debug" / "deps"
+        deps.mkdir(parents=True)
+        lesson = deps / "liblesson-0dacce9a722adf2e.rmeta"
+        serde = deps / "libserde-1d2c3b4a59687706.rmeta"
+        lesson.write_text("")
+        serde.write_text("")
+        if compiled is not None:
+            (deps / "lesson-0dacce9a722adf2e.d").write_text(dependency_file(deps, *compiled))
+        (deps / "serde-1d2c3b4a59687706.d").write_text(f"{deps}/serde-1d2c3b4a59687706.d: {' '.join(sources)}\n")
+        identifier = f"path+file://{root}/crates/lesson#0.1.0"
+        manifest = str(root / "crates" / "lesson" / "Cargo.toml")
+        source = str(root / "crates" / "lesson" / "src" / "lib.rs")
+        target = {"kind": ["lib"], "crate_types": ["lib"], "name": "lesson", "src_path": source}
+        printed = [
+            {
+                "reason": "compiler-artifact",
+                "package_id": f"{CRATES_IO}serde@1.0.230",
+                "filenames": [str(serde)],
+                "fresh": True,
+            },
+            {
+                "reason": "compiler-artifact",
+                "package_id": identifier,
+                "manifest_path": manifest,
+                "target": target,
+                "features": [],
+                "filenames": [str(lesson)],
+                "executable": None,
+                "fresh": False,
+            },
+            {"reason": "build-finished", "success": True},
+        ]
+        packages: list[dict[str, object]] = [{"name": "lesson", "id": identifier, "manifest_path": manifest}]
+        return toolchain.check_built(root, packages, "\n".join(json.dumps(line) for line in printed) + "\n")
+
+
+def ready_in_nothing() -> list[Failure]:
+    """The reason that `ready` gives in a folder where nothing is installed, as a failure."""
+    with tempfile.TemporaryDirectory() as folder:
+        reason = toolchain.ready(Path(folder))
+    return [Failure("toolchain", "", 0, reason)] if reason is not None else []
+
+
+TRIAL_LICENCES = frozenset({"MIT", "ISC", "Apache-2.0 WITH LLVM-exception"})
+
+
+def judged(*expressions: str) -> list[Failure]:
+    """A failure for each expression of licences that the list of the trial refuses."""
+    return [
+        Failure("trial", "", 0, f"refused `{expression}`")
+        for expression in expressions
+        if not licences.allows(expression, TRIAL_LICENCES)
+    ]
+
+
+def excepting(*excepted: licences.Excepted) -> list[Failure]:
+    """Three dependencies, one of whose licence is allowed, held to the trial's list."""
+    found = [
+        licences.Package("cargo", "fine", "1.0.0", "MIT"),
+        licences.Package("cargo", "copyleft", "2.0.0", "GPL-3.0-only"),
+        licences.Package("app", "silent", "0.1.0", None),
+    ]
+    return licences.check_packages(found, TRIAL_LICENCES, list(excepted))
+
+
+def licence_list(text: str) -> list[Failure]:
+    """What the gate makes of `licences.toml` with this text."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        (root / licences.LIST).parent.mkdir(parents=True)
+        (root / licences.LIST).write_text(text)
+        return licences.read_list(root)[2]
+
+
+def installed_python(*metadata: str) -> list[Failure]:
+    """What the check makes of a Python environment with these distributions in it."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        for number, text in enumerate(metadata):
+            info = root / f"pipeline/.venv/lib/python3.15/site-packages/one{number}-1.0.dist-info"
+            info.mkdir(parents=True)
+            (info / "METADATA").write_text(text)
+        return licences.check_packages(licences.python_packages(root, "pipeline"), TRIAL_LICENCES, [])
+
+
+def cargo_printed(faults: bool) -> list[Failure]:
+    """What the check makes of a short sample of what `cargo metadata --format-version 1`
+    prints: two members of the workspace, one of which states no licence, and two
+    dependencies as they are. With `faults`, one dependency more whose licence is not
+    allowed and one that states none."""
+    registry = "registry+https://github.com/rust-lang/crates.io-index"
+
+    def package(name: str, version: str, licence: str | None, member: bool = False) -> dict[str, object]:
+        identifier = f"path+file:///top/{name}#{name}@{version}" if member else f"{registry}#{name}@{version}"
+        return {
+            "name": name,
+            "version": version,
+            "id": identifier,
+            "license": licence,
+            "license_file": None if licence or member else "LICENSE",
+            "source": None if member else registry,
+            "manifest_path": f"/top/{name}/Cargo.toml",
+        }
+
+    packages = [
+        package("chineasier", "0.1.0", "MIT", member=True),
+        package("acceptance-F-6", "0.0.0", None, member=True),
+        package("itoa", "1.0.19", "MIT OR Apache-2.0"),
+        package("r-efi", "5.3.0", "MIT OR Apache-2.0 OR LGPL-2.1-or-later"),
+    ]
+    if faults:
+        packages += [package("copyleft", "2.0.0", "GPL-3.0-only"), package("unstated", "0.1.0", None)]
+    printed = json.dumps(
+        {
+            "packages": packages,
+            "workspace_members": [item["id"] for item in packages[:2]],
+            "resolve": {"nodes": [], "root": None},
+            "target_directory": "/top/target",
+            "version": 1,
+            "workspace_root": "/top",
+        }
+    )
+    return licences.check_packages(licences.read_cargo_metadata(printed), TRIAL_LICENCES, [])
+
+
+def pnpm_printed(faults: bool) -> list[Failure]:
+    """What the check makes of a short sample of what `pnpm licenses list --json` prints: the
+    packages under each licence, one of them in two versions. With `faults`, a package in
+    two versions whose licence is not allowed, and one that pnpm puts under `Unknown`."""
+
+    def package(name: str, licence: str, *versions: str) -> dict[str, object]:
+        paths = [f"/top/app/node_modules/.pnpm/{name}@{version}/node_modules/{name}" for version in versions]
+        return {"name": name, "versions": list(versions), "paths": paths, "license": licence, "description": name}
+
+    listing: dict[str, list[dict[str, object]]] = {
+        "MIT": [package("cookie", "MIT", "2.0.2"), package("globals", "MIT", "16.5.0", "17.15.0")],
+        "MIT OR Apache-2.0": [package("either", "MIT OR Apache-2.0", "1.0.0")],
+    }
+    if faults:
+        listing["GPL-3.0-only"] = [package("copyleft", "GPL-3.0-only", "1.0.0", "1.1.0")]
+        listing["Unknown"] = [package("mystery", "Unknown", "0.0.1")]
+    return licences.check_packages(licences.read_pnpm_licences(json.dumps(listing)), TRIAL_LICENCES, [])
+
+
+def tracked_by_git(*paths: str) -> list[Failure]:
+    """The check of what is kept out, in a repository where these files are added by force."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        subprocess.run(["git", "init", "--quiet"], cwd=root, check=True)
+        for path in paths:
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_text("1\n")
+        if paths:
+            subprocess.run(["git", "add", "--force", "--", *paths], cwd=root, check=True)
+        return kept_out.check(root)
+
+
+def configured(security: object) -> list[Failure]:
+    """What the gate makes of the policies of a `tauri.conf.json` whose `app.security` is
+    this."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        path = root / network.POLICY
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps({"app": {"security": security}}, indent=2))
+        return network.check_config(root)
+
+
+def sources_holding(files: dict[str, str]) -> list[Failure]:
+    """The check of the addresses in the program's own sources, in a repository that holds
+    these files. Git lists them, so a file that is not added counts too."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        subprocess.run(["git", "init", "--quiet"], cwd=root, check=True)
+        for path, text in files.items():
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_text(text)
+        return network.check_sources(root)
+
+
+def configs_beside(paths: list[str]) -> list[Failure]:
+    """The check that the configuration has one file, in a repository that holds these
+    files, each with an empty object in it. Git lists them, so a file that is not added
+    counts too."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        subprocess.run(["git", "init", "--quiet"], cwd=root, check=True)
+        for path in paths:
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_text("{}\n")
+        return network.check_one_config(root)
+
+
+CRATES_IO ="registry+https://github.com/rust-lang/crates.io-index#"
+
+
+def cargo_metadata(edge: bool, hyper_listed: bool = True) -> dict[str, object]:
+    """A short sample of what `cargo metadata --format-version 1 --filter-platform …`
+    prints, with the fields that the gate reads. `reqwest` and `hyper` are among the
+    packages, and `tauri` requires `reqwest` only with `edge`, as Cargo leaves the edge out
+    for a platform that does not need it. Without `hyper_listed`, `hyper` is missing from
+    `packages`, and only its ID names it."""
+    app = "path+file:///top/src-tauri#chineasier@0.1.0"
+    lesson = "path+file:///top/crates/lesson#0.1.0"
+    tauri, serde, reqwest, hyper = (
+        CRATES_IO + name for name in ("tauri@2.13.0", "serde@1.0.230", "reqwest@0.13.5", "hyper@1.13.1")
+    )
+
+    def package(identifier: str, name: str, version: str, source: str | None) -> dict[str, object]:
+        return {"name": name, "version": version, "id": identifier, "license": "MIT", "source": source}
+
+    def node(identifier: str, *requires: str) -> dict[str, object]:
+        kinds = [{"kind": None, "target": None}]
+        deps = [{"name": item.split("#")[1].split("@")[0], "pkg": item, "dep_kinds": kinds} for item in requires]
+        return {"id": identifier, "dependencies": list(requires), "deps": deps, "features": ["default"]}
+
+    registry = CRATES_IO.rstrip("#")
+    packages = [
+        package(app, "chineasier", "0.1.0", None),
+        package(lesson, "lesson", "0.1.0", None),
+        package(tauri, "tauri", "2.13.0", registry),
+        package(serde, "serde", "1.0.230", registry),
+        package(reqwest, "reqwest", "0.13.5", registry),
+    ]
+    if hyper_listed:
+        packages.append(package(hyper, "hyper", "1.13.1", registry))
+    nodes = [
+        node(app, tauri, serde),
+        node(lesson),
+        node(tauri, serde, *([reqwest] if edge else [])),
+        node(serde),
+        node(reqwest, hyper),
+        node(hyper),
+    ]
+    return {
+        "packages": packages,
+        "workspace_members": [app, lesson],
+        "resolve": {"nodes": nodes, "root": None},
+        "target_directory": "/top/target",
+        "version": 1,
+        "workspace_root": "/top",
+    }
+
+
+# What Cargo's own resolution for the target would hold for the workspace of
+# `cargo_metadata`: its members and the crates that the program builds. The second holds
+# `reqwest` and `hyper` too, as it would if Tauri required `reqwest` on that target.
+RESOLVED = frozenset({"chineasier", "lesson", "tauri", "serde"})
+RESOLVED_WITH_REQWEST = RESOLVED | {"reqwest", "hyper"}
+
+# A short sample of what `network.TREE` prints, as it is on this tree: a member of the
+# workspace with its folder in brackets, a procedural macro, a package given a second time
+# with `(*)`, and a blank line before the next member.
+TREE_PRINTED = (
+    "chineasier v0.1.0 (/top/src-tauri)\n"
+    "serde v1.0.230\n"
+    "serde_core v1.0.230\n"
+    "serde_derive v1.0.230 (proc-macro)\n"
+    "proc-macro2 v1.0.107\n"
+    "specta v2.0.0-rc.29\n"
+    "tauri v2.13.0\n"
+    "serde v1.0.230 (*)\n"
+    "\n"
+    "lesson v0.1.0 (/top/crates/lesson)\n"
+)
+
+
+def tree_read(printed: str) -> list[Failure]:
+    """A failure for each name that the gate reads in what `cargo tree` printed, or one that
+    gives the reason it cannot read it."""
+    try:
+        names = network.read_tree(printed)
+    except ValueError as error:
+        return [Failure("trial", "", 0, f"cannot be read: {error}")]
+    return [Failure("trial", "", 0, f"read `{name}`") for name in sorted(names)]
+
+
+def chained() -> list[Failure]:
+    """The path by which the workspace requires a crate, as a failure."""
+    names = {"a": "app", "t": "tauri", "r": "reqwest", "s": "serde"}
+    requires = {"a": ["s", "t"], "t": ["r", "s"], "r": [], "s": []}
+    return [Failure("trial", "", 0, " → ".join(network.chain(names, requires, ["a"], "reqwest")))]
 
 
 @dataclass(frozen=True)
@@ -2353,6 +2708,694 @@ CASES = [
             }
         ),
         ("`99.9` is no unit of the work list",),
+    ),
+    # The tools of each language: what each one prints, read into failures.
+    Case(
+        "rust: a file that the formatter would change",
+        lambda: ran("fmt", out="Diff in {root}/crates/lesson/src/lib.rs:3:\n-pub   fn x() {}\n+pub fn x() {}\n"),
+        ("crates/lesson/src/lib.rs:3: rust: rustfmt would change this file",),
+    ),
+    Case(
+        "rust: a warning of clippy, given twice for two targets, is one failure",
+        lambda: ran(
+            "clippy",
+            out=clippy_said("crates/lesson/src/lib.rs", 2, "writing `&Vec` instead of `&[_]`", "clippy::ptr_arg")
+            + "\n"
+            + clippy_said("crates/lesson/src/lib.rs", 2, "writing `&Vec` instead of `&[_]`", "clippy::ptr_arg")
+            + '\n{"reason":"build-finished","success":false}\n',
+        ),
+        ("crates/lesson/src/lib.rs:2: rust: writing `&Vec` instead of `&[_]` (clippy::ptr_arg)",),
+    ),
+    Case(
+        "rust: a failing test, at the line where it panicked",
+        lambda: ran(
+            "test",
+            out="test fault::fails ... FAILED\n\n---- fault::fails stdout ----\n\n"
+            "thread 'fault::fails' (4242) panicked at crates/lesson/src/lib.rs:5:9:\n"
+            "assertion `left == right` failed\n  left: 2\n right: 3\n",
+            status=101,
+        ),
+        ("crates/lesson/src/lib.rs:5: rust: the test `fault::fails` fails",),
+    ),
+    Case(
+        "rust: a test that does not compile",
+        lambda: ran(
+            "test",
+            err="error[E0425]: cannot find value `y` in this scope\n  --> crates/lesson/src/lib.rs:4:5\n",
+            status=101,
+        ),
+        ("crates/lesson/src/lib.rs:4: rust: cannot find value `y` in this scope",),
+    ),
+    Case(
+        "rust: bindings that differ from what the Rust code generates",
+        lambda: ran("bindings", err="bindings: {root}/app/src/lib/bindings.ts differs from what the Rust code generates\n"),
+        ("app/src/lib/bindings.ts:0: rust: ",),
+    ),
+    Case(
+        "web: a file that prettier would change",
+        lambda: ran(
+            "prettier",
+            err="[warn] src/lib/ugly.ts\n[warn] Code style issues found in the above file. Run Prettier with --write to fix.\n",
+        ),
+        ("app/src/lib/ugly.ts:0: web: prettier would change this file",),
+    ),
+    Case(
+        "web: an error of eslint",
+        lambda: ran(
+            "eslint",
+            out=json.dumps(
+                [
+                    {"filePath": "{root}/app/src/lib/fine.ts", "messages": []},
+                    {
+                        "filePath": "{root}/app/src/lib/lint.ts",
+                        "messages": [{"line": 1, "ruleId": "no-debugger", "message": "Unexpected 'debugger' statement."}],
+                    },
+                ]
+            ),
+        ),
+        ("app/src/lib/lint.ts:1: web: Unexpected 'debugger' statement. (no-debugger)",),
+    ),
+    Case(
+        "web: a type error that svelte-check finds",
+        lambda: ran(
+            "svelte-check",
+            out='1797043218735 START "{root}/app"\n'
+            '1797043218736 ERROR "src/lib/typed.ts" 1:14 "Type \\"string\\" is not assignable to type \\"number\\"."\n'
+            "1797043218737 COMPLETED 222 FILES 1 ERRORS 0 WARNINGS 1 FILES_WITH_PROBLEMS\n",
+        ),
+        ('app/src/lib/typed.ts:1: web: Type "string" is not assignable to type "number".',),
+    ),
+    Case(
+        "web: a failing test of vitest, at the line of its stack",
+        lambda: ran(
+            "vitest",
+            report=json.dumps(
+                {
+                    "testResults": [
+                        {
+                            "name": "{root}/app/src/lib/broken.test.ts",
+                            "status": "failed",
+                            "assertionResults": [
+                                {
+                                    "title": "fails",
+                                    "status": "failed",
+                                    "failureMessages": [
+                                        "AssertionError: expected 2 to be 3\n    at {root}/app/src/lib/broken.test.ts:4:17"
+                                    ],
+                                },
+                                {"title": "passes", "status": "passed", "failureMessages": []},
+                            ],
+                        }
+                    ]
+                }
+            ),
+        ),
+        ("app/src/lib/broken.test.ts:4: web: the test `fails` fails: AssertionError: expected 2 to be 3",),
+    ),
+    Case(
+        "web: a file of vitest's tests that cannot be run",
+        lambda: ran(
+            "vitest",
+            report=json.dumps(
+                {
+                    "testResults": [
+                        {
+                            "name": "{root}/app/src/lib/broken.test.ts",
+                            "status": "failed",
+                            "message": "Transform failed",
+                            "assertionResults": [],
+                        }
+                    ]
+                }
+            ),
+        ),
+        ("app/src/lib/broken.test.ts:0: web: Transform failed",),
+    ),
+    Case(
+        "pipeline: a file that ruff would format",
+        lambda: ran("ruff format", out="unformatted: File would be reformatted\n --> src/pipeline/ugly.py:1:1\n"),
+        ("pipeline/src/pipeline/ugly.py:1: pipeline: ruff would format this file",),
+    ),
+    Case(
+        "pipeline: an error of ruff's linter",
+        lambda: ran("ruff check", out="src/pipeline/lint.py:1:8: F401 [*] `os` imported but unused\nFound 1 error.\n"),
+        ("pipeline/src/pipeline/lint.py:1: pipeline: F401 [*] `os` imported but unused",),
+    ),
+    Case(
+        "pipeline: a type error that mypy finds",
+        lambda: ran(
+            "mypy",
+            out='src/pipeline/typed.py:1: error: Incompatible types in assignment (expression has type "str", '
+            'variable has type "int")  [assignment]\nFound 1 error in 1 file (checked 4 source files)\n',
+        ),
+        ("pipeline/src/pipeline/typed.py:1: pipeline: Incompatible types in assignment",),
+    ),
+    Case(
+        "pipeline: a failing test of pytest",
+        lambda: ran(
+            "pytest",
+            out="{root}/pipeline/tests/test_fault.py:2: assert (1 + 1) == 3\n"
+            "FAILED tests/test_fault.py::test_fault - assert (1 + 1) == 3\n1 failed in 0.01s\n",
+        ),
+        ("pipeline/tests/test_fault.py:2: pipeline: assert (1 + 1) == 3",),
+    ),
+    Case(
+        "the tools: a command that passed fails nothing, whatever it printed",
+        lambda: ran("mypy", out="src/pipeline/typed.py:1: error: not this time\n", status=0),
+    ),
+    Case(
+        "the tools: a command that failed and named no file fails on its manifest",
+        lambda: ran("mypy", err="mypy: can't read file 'src': No such file or directory\n", status=2),
+        ("pipeline/pyproject.toml:0: pipeline: `uv run --offline --no-sync mypy` failed: status 2",),
+    ),
+    Case(
+        "rust: a package of the workspace that is neither the program's nor an acceptance package",
+        lambda: toolchain.check_named(["chineasier", "graph", "acceptance-F-6", "stray"]),
+        ("the package `stray`",),
+    ),
+    Case(
+        "rust: a Rust file that no target compiles",
+        lambda: toolchain.check_compiled(
+            ["crates/lesson/src/lib.rs", "crates/lesson/src/a b.rs", "crates/lesson/src/ugly.rs"],
+            {
+                path.removeprefix("/top/")
+                for path in toolchain.sources_in(
+                    "/top/x.rmeta: /top/crates/lesson/src/lib.rs /top/crates/lesson/src/a\\ b.rs\n\n"
+                    "/top/crates/lesson/src/lib.rs:\n"
+                )
+            },
+        ),
+        ("crates/lesson/src/ugly.rs:0: rust: no target of the workspace compiles this file",),
+    ),
+    Case(
+        "rust: every Rust file compiled",
+        lambda: toolchain.check_compiled(
+            ["crates/lesson/src/lib.rs", "crates/lesson/src/a b.rs"],
+            {"crates/lesson/src/lib.rs", "crates/lesson/src/a b.rs"},
+        ),
+    ),
+    Case(
+        "rust: the dependency file of a library that clippy built",
+        lambda: dependencies_read(
+            {
+                "liblesson-0dacce9a722adf2e.rmeta": "",
+                "lesson-0dacce9a722adf2e.d": dependency_file(
+                    Path("{deps}"), "crates/lesson/src/lib.rs", "crates/lesson/src/a\\ b.rs"
+                ),
+            },
+            "liblesson-0dacce9a722adf2e.rmeta",
+        ),
+        ("crates/lesson/src/a b.rs:0: trial: read", "crates/lesson/src/lib.rs:0: trial: read"),
+    ),
+    Case(
+        "rust: the dependency file of a build script",
+        lambda: dependencies_read(
+            {
+                "build-script-build": "",
+                "build_script_build-2e7a1b63a4c5b92d.d": (
+                    "{deps}/build_script_build-2e7a1b63a4c5b92d.d: src-tauri/build.rs\n\nsrc-tauri/build.rs:\n"
+                ),
+            },
+            "build-script-build",
+        ),
+        ("src-tauri/build.rs:0: trial: read",),
+    ),
+    Case(
+        "rust: something that clippy built with no dependency file beside it",
+        lambda: dependencies_read({"libgraph-5e6f7a8b9c0d1e2f.rmeta": ""}, "libgraph-5e6f7a8b9c0d1e2f.rmeta"),
+        ("no dependency file",),
+    ),
+    Case(
+        "rust: a Rust file that the artifacts of clippy show no target compiles",
+        lambda: built_by_clippy(
+            {
+                "crates/lesson/src/lib.rs": "pub mod util;\n",
+                "crates/lesson/src/util.rs": "",
+                "crates/lesson/src/ugly.rs": "",
+            },
+            ["crates/lesson/src/lib.rs", "crates/lesson/src/util.rs"],
+        ),
+        ("crates/lesson/src/ugly.rs:0: rust: no target of the workspace compiles this file",),
+    ),
+    Case(
+        "rust: every Rust file compiled, as the artifacts of clippy show",
+        lambda: built_by_clippy(
+            {"crates/lesson/src/lib.rs": "pub mod util;\n", "crates/lesson/src/util.rs": ""},
+            ["crates/lesson/src/lib.rs", "crates/lesson/src/util.rs"],
+        ),
+    ),
+    Case(
+        "rust: no dependency file beside what clippy built for the workspace",
+        lambda: built_by_clippy({"crates/lesson/src/lib.rs": ""}, None),
+        ("Cargo.toml:0: rust: no dependency file was found beside what clippy built",),
+    ),
+    Case("the tools: nothing installed", ready_in_nothing, ("`python3 tools/setup` installs them",)),
+    # The licences.
+    Case(
+        "licences: expressions allowed",
+        lambda: judged(
+            "MIT",
+            "MIT OR GPL-3.0-only",
+            "GPL-3.0-only OR MIT",
+            "MIT AND ISC",
+            "Apache-2.0 WITH LLVM-exception",
+            "(MIT OR GPL-3.0-only) AND ISC",
+            "GPL-3.0-only OR MIT AND ISC",
+            "MIT/GPL-3.0-only",
+            "((MIT))",
+        ),
+    ),
+    Case(
+        "licences: expressions refused",
+        lambda: judged(
+            "MIT-0",
+            "GPL-3.0-only",
+            "MIT AND GPL-3.0-only",
+            "MIT WITH LLVM-exception",
+            "GPL-3.0-only AND (MIT OR ISC)",
+            "MIT OR GPL-3.0-only AND LGPL-2.1-only AND ISC AND LGPL-3.0-only AND",
+            "(MIT",
+            "",
+        ),
+        (
+            "refused `MIT-0`",
+            "refused `GPL-3.0-only`",
+            "refused `MIT AND GPL-3.0-only`",
+            "refused `MIT WITH LLVM-exception`",
+            "refused `GPL-3.0-only AND (MIT OR ISC)`",
+            "refused `MIT OR GPL-3.0-only AND LGPL-2.1-only AND ISC AND LGPL-3.0-only AND`",
+            "refused `(MIT`",
+            "refused ``",
+        ),
+    ),
+    Case(
+        "licences: a licence not allowed, and one not stated",
+        excepting,
+        (
+            "copyleft 2.0.0, required in cargo, carries GPL-3.0-only",
+            "silent 0.1.0, required in app, states no licence",
+        ),
+    ),
+    Case(
+        "licences: exceptions that name the packages let them pass",
+        lambda: excepting(
+            licences.Excepted("cargo", "copyleft", "GPL-3.0-only", "read by a person"),
+            licences.Excepted("app", "silent", "MIT", "the licence is in its readme"),
+        ),
+    ),
+    Case(
+        "licences: an exception of another place, and one that gives no reason",
+        lambda: excepting(
+            licences.Excepted("app", "copyleft", "GPL-3.0-only", "read by a person"),
+            licences.Excepted("app", "silent", "MIT", " "),
+        ),
+        (
+            "copyleft 2.0.0, required in cargo",
+            "silent 0.1.0, required in app",
+            "the exception for copyleft in app is needed by no dependency",
+            "the exception for silent in app gives no reason",
+        ),
+    ),
+    Case(
+        "licences: an exception that records another licence than the package states",
+        lambda: excepting(
+            licences.Excepted("cargo", "copyleft", "AGPL-3.0-only", "read by a person"),
+            licences.Excepted("app", "silent", "MIT", "the licence is in its readme"),
+        ),
+        (
+            "copyleft 2.0.0, required in cargo, carries GPL-3.0-only, which tools/gate/licences.toml does not allow; "
+            "the exception for it records AGPL-3.0-only",
+        ),
+    ),
+    Case(
+        "licences: an exception that records the licence as the package writes it, but for case and spaces",
+        lambda: excepting(
+            licences.Excepted("cargo", "copyleft", "gpl-3.0-only ", "read by a person"),
+            licences.Excepted("app", "silent", "MIT", "the licence is in its readme"),
+        ),
+    ),
+    Case(
+        "licences: an exception for a package whose licence is allowed",
+        lambda: excepting(licences.Excepted("cargo", "fine", "MIT", "not needed")),
+        (
+            "copyleft 2.0.0, required in cargo",
+            "silent 0.1.0, required in app",
+            "the exception for fine in cargo is needed by no dependency",
+        ),
+    ),
+    Case(
+        "licences: an exception for a package that states no licence, in a version that states one",
+        lambda: licences.check_packages(
+            [licences.Package("app", "silent", "0.1.0", None), licences.Package("app", "silent", "0.2.0", "GPL-3.0-only")],
+            TRIAL_LICENCES,
+            [licences.Excepted("app", "silent", "CC-BY-4.0", "the licence is in its readme")],
+        ),
+        (
+            "silent 0.2.0, required in app, carries GPL-3.0-only, which tools/gate/licences.toml does not allow; "
+            "the exception for it records CC-BY-4.0",
+        ),
+    ),
+    Case(
+        "licences: the list with an exception that lacks its reason",
+        lambda: licence_list(
+            'allowed = ["MIT"]\n\n[[exception]]\nwhere = "cargo"\nname = "copyleft"\nlicence = "GPL-3.0-only"\n'
+        ),
+        ("an exception gives its place",),
+    ),
+    Case(
+        "licences: a list with no fault",
+        lambda: licence_list(
+            'allowed = ["MIT"]\n\n[[exception]]\nwhere = "cargo"\nname = "copyleft"\n'
+            'licence = "GPL-3.0-only"\nreason = "read by a person"\n'
+        ),
+    ),
+    Case(
+        "licences: Python's metadata, read by expression, by field and by one classifier",
+        lambda: installed_python(
+            "Name: one\nVersion: 1.0\nLicense-Expression: MIT\n",
+            "Name: two\nVersion: 2.0\nLicense: ISC\n",
+            "Name: three\nVersion: 3.0\nClassifier: License :: OSI Approved :: MIT License\n",
+            "Name: four\nVersion: 4.0\nLicense: The MIT License, of which a copy follows\n"
+            "Classifier: License :: OSI Approved :: MIT License\n",
+            "Name: five\nVersion: 5.0\nClassifier: License :: OSI Approved :: MIT License\n"
+            "Classifier: License :: OSI Approved :: Apache Software License\n",
+            "Name: six\nVersion: 6.0\nLicense-Expression: GPL-3.0-only\n",
+        ),
+        ("five 5.0, required in pipeline, states no licence", "six 6.0, required in pipeline, carries GPL-3.0-only"),
+    ),
+    Case(
+        "licences: what `cargo metadata` prints",
+        lambda: cargo_printed(faults=True),
+        ("copyleft 2.0.0, required in cargo, carries GPL-3.0-only", "unstated 0.1.0, required in cargo, states no licence"),
+    ),
+    Case("licences: what `cargo metadata` prints, with no fault", lambda: cargo_printed(faults=False)),
+    Case(
+        "licences: what pnpm lists",
+        lambda: pnpm_printed(faults=True),
+        (
+            "copyleft 1.0.0, required in app, carries GPL-3.0-only",
+            "copyleft 1.1.0, required in app, carries GPL-3.0-only",
+            "mystery 0.0.1, required in app, states no licence",
+        ),
+    ),
+    Case("licences: what pnpm lists, with no fault", lambda: pnpm_printed(faults=False)),
+    Case(
+        "licences: nothing to read",
+        lambda: with_nothing(licences.check),
+        (
+            "the list cannot be read",
+            "the dependencies of cargo could not be read",
+            "the dependencies of app could not be read",
+            "no dependency of pipeline was found",
+            "no dependency of speech was found",
+        ),
+    ),
+    # What is kept out of git.
+    Case(
+        "kept out: files under `data/` that git tracks",
+        lambda: kept_out.check_tracked(["README.md", "data/words.csv", "database/x.py", "app/src/data.ts", "data/a/b"]),
+        ("data/words.csv:0: kept out:", "data/a/b:0: kept out:"),
+    ),
+    Case("kept out: a file under `data/` added by force", lambda: tracked_by_git("data/x.csv"), ("data/x.csv",)),
+    Case("kept out: nothing under `data/`", lambda: tracked_by_git("datasets/x.csv")),
+    # The network.
+    Case(
+        "network: a policy that names hosts",
+        lambda: network.check_policy(
+            "policy",
+            "default-src 'self' cdn.example.org; connect-src ipc: http://ipc.localhost https://api.example.com "
+            "http://localhost.example.com; img-src https:; script-src *",
+        ),
+        ("`cdn.example.org`", "`https://api.example.com`", "`http://localhost.example.com`", "`https:`", "`*`"),
+    ),
+    Case(
+        "network: a policy with no host but this machine's",
+        lambda: network.check_policy(
+            "policy",
+            "default-src 'self'; connect-src ipc: http://ipc.localhost http://localhost:1420 ws://localhost:1420; "
+            "img-src 'self' data: blob: asset: http://asset.localhost; style-src 'self' 'unsafe-inline'",
+        ),
+    ),
+    Case(
+        "network: policies that restrict nothing",
+        lambda: network.check_policy("policy", " ; ") + network.check_policy("policy", "img-src 'self'; connect-src ipc:"),
+        ("the content security policy is empty", "has no `default-src`"),
+    ),
+    Case(
+        "network: the policy in use names no host, not even this machine's",
+        lambda: network.check_no_host(
+            "policy",
+            "default-src 'self'; connect-src ipc: http://localhost:1420 http://ipc.localhost https://example.com *",
+        ),
+        ("`http://localhost:1420`, a host: the policy in use names none", "`http://ipc.localhost`, a host"),
+    ),
+    Case(
+        "network: the policy in use with no host",
+        lambda: network.check_no_host("policy", "default-src 'self'; connect-src 'self' ipc:; img-src data: asset:"),
+    ),
+    Case("network: a config with no policy", lambda: configured({}), ("no content security policy is set",)),
+    Case(
+        "network: a config whose policy names this machine",
+        lambda: configured({"csp": "default-src 'self'; connect-src http://localhost:1420"}),
+        ("csp: `connect-src` names `http://localhost:1420`, a host: the policy in use names none",),
+    ),
+    Case(
+        "network: a policy written as an object, and one for development, that name other hosts",
+        lambda: configured(
+            {
+                "csp": {"default-src": "'self'", "connect-src": ["'self'", "https://example.com"]},
+                "devCsp": "default-src 'self'; connect-src https://example.org",
+            }
+        ),
+        ("csp: `connect-src` names `https://example.com`", "devCsp: `connect-src` names `https://example.org`"),
+    ),
+    Case(
+        "network: a policy written as an object with no host, and one for development that names this machine",
+        lambda: configured(
+            {
+                "csp": {"default-src": ["'self'"], "connect-src": "'self' ipc:"},
+                "devCsp": "default-src 'self'; connect-src http://localhost:1420 ws://localhost:1420",
+            }
+        ),
+    ),
+    Case(
+        "network: files beside the config that Tauri reads as configuration, whatever they hold",
+        lambda: configs_beside(
+            [
+                network.POLICY,
+                "src-tauri/tauri.macos.conf.json",
+                "src-tauri/Tauri.toml",
+                "src-tauri/tauri.conf.json5",
+                "src-tauri/tauri.ios.conf.json5",
+                "src-tauri/Tauri.windows.toml",
+                "src-tauri/tauri.linux.conf.json",
+            ]
+        )
+        + configs_beside([network.POLICY, "src-tauri/Tauri.MacOS.Conf.JSON"])
+        + configs_beside(["src-tauri/Tauri.conf.json"]),
+        (
+            "src-tauri/tauri.macos.conf.json:0: network: Tauri lays this file over `src-tauri/tauri.conf.json` when it "
+            "builds for macOS: the configuration has one file",
+            "src-tauri/Tauri.toml:0: network: Tauri reads this file as its configuration where",
+            "src-tauri/tauri.conf.json5:0: network: Tauri reads this file as its configuration where",
+            "src-tauri/tauri.ios.conf.json5:0: network: Tauri lays this file over `src-tauri/tauri.conf.json` when "
+            "it builds for iOS",
+            "src-tauri/Tauri.windows.toml:0: network: Tauri lays this file over `src-tauri/tauri.conf.json` when it "
+            "builds for Windows",
+            "src-tauri/tauri.linux.conf.json:0: network: Tauri lays this file over `src-tauri/tauri.conf.json` when "
+            "it builds for Linux",
+            "src-tauri/Tauri.MacOS.Conf.JSON:0: network: Tauri lays this file over `src-tauri/tauri.conf.json` when "
+            "it builds for macOS, as `tauri.macos.conf.json`, on a disk that does not tell capitals",
+            "src-tauri/Tauri.conf.json:0: network: its name differs from `tauri.conf.json`'s in capitals alone",
+        ),
+    ),
+    Case(
+        "network: the config alone, beside files that Tauri does not read as configuration",
+        lambda: configs_beside(
+            [
+                network.POLICY,
+                "src-tauri/notes.json",
+                "src-tauri/tauri.conf.json.orig",
+                "src-tauri/tauri.macos.json",
+                "src-tauri/capabilities/default.json",
+                "src-tauri/gen/tauri.macos.conf.json",
+                "app/tauri.macos.conf.json",
+                "Tauri.toml",
+            ]
+        ),
+    ),
+    Case(
+        "network: crates that speak to the network",
+        lambda: network.check_crates(
+            ["serde", "reqwest", "hyper", "h2", "uuid"],
+            {"hyper": "a reason", "h2": "", "ureq": "no longer required"},
+        ),
+        ("`reqwest` speaks to the network", "`h2` speaks to the network", "the exception for `ureq`"),
+    ),
+    Case("network: no crate that speaks to the network", lambda: network.check_crates(["serde", "tokio", "uuid"], {})),
+    Case("network: the path by which a crate is required", chained, ("app → tauri → reqwest",)),
+    Case(
+        "network: the crates that a member of the workspace reaches and the target builds, one named by its ID alone",
+        lambda: network.check_metadata(cargo_metadata(edge=True, hyper_listed=False), RESOLVED_WITH_REQWEST, {}),
+        ("; required by chineasier → tauri → reqwest → hyper", "`reqwest` speaks to the network"),
+    ),
+    Case(
+        "network: crates that Cargo lists and that no member of the workspace reaches",
+        lambda: network.check_metadata(cargo_metadata(edge=False), RESOLVED, {}),
+    ),
+    Case(
+        "network: crates of the list that the metadata reaches and the target's own resolution lacks",
+        lambda: network.check_metadata(cargo_metadata(edge=True), RESOLVED, {}),
+    ),
+    Case(
+        "network: an exception for a crate that the target's own resolution lacks",
+        lambda: network.check_metadata(cargo_metadata(edge=True), RESOLVED, {"reqwest": "a reason"}),
+        ("the exception for `reqwest` is needed by no dependency",),
+    ),
+    Case(
+        "network: crates that the target's own resolution holds and that no member reaches in the metadata",
+        lambda: network.check_metadata(cargo_metadata(edge=False), RESOLVED | {"reqwest", "zlib-rs"}, {}),
+        (
+            "`reqwest` is among what Cargo resolves for aarch64-apple-darwin, but no member of the workspace reaches it",
+            "`zlib-rs` is among what Cargo resolves for aarch64-apple-darwin, but no member",
+        ),
+    ),
+    Case(
+        "network: the packages in what `cargo tree` prints",
+        lambda: tree_read(TREE_PRINTED),
+        (
+            "read `chineasier`",
+            "read `lesson`",
+            "read `proc-macro2`",
+            "read `serde`",
+            "read `serde_core`",
+            "read `serde_derive`",
+            "read `specta`",
+            "read `tauri`",
+        ),
+    ),
+    Case(
+        "network: what `cargo tree` prints that names no package",
+        lambda: tree_read("chineasier v0.1.0 (/top/src-tauri)\n├── tauri v2.13.0\n")
+        + tree_read("[build-dependencies]\n")
+        + tree_read("\n\n"),
+        (
+            "cannot be read: line 2 of what `cargo tree` printed names no package: '├── tauri v2.13.0'",
+            "cannot be read: line 1 of what `cargo tree` printed names no package: '[build-dependencies]'",
+            "cannot be read: `cargo tree` printed no package",
+        ),
+    ),
+    Case(
+        "network: imports of the network in Python",
+        lambda: network.check_python(
+            "speech/src/speech/x.py",
+            "import os\nimport requests\nfrom urllib import request\n\n\ndef f():\n    import http.client\n\n\n"
+            "import importlib\nimportlib.import_module('httpx.sync')\n",
+        ),
+        ("x.py:2: network: it imports `requests`", "x.py:3:", "x.py:7:", "x.py:11:"),
+    ),
+    Case(
+        "network: sockets, the servers of the standard library, and the hub of models",
+        lambda: network.check_python(
+            "pipeline/src/pipeline/x.py",
+            "import socket\nfrom ssl import SSLContext\nimport socketserver\nfrom http import server\n"
+            "from http.server import HTTPServer\nimport huggingface_hub.file_download\n",
+        ),
+        ("x.py:1: network: it imports `socket`", "x.py:2:", "x.py:3:", "x.py:4:", "x.py:5:", "x.py:6:"),
+    ),
+    Case(
+        "network: modules beside those of the network",
+        lambda: network.check_python(
+            "speech/src/speech/x.py", "import http\nfrom http import HTTPStatus\nimport socketlike\nimport sslib\n"
+        ),
+    ),
+    Case(
+        "network: Python that names the network but does not import it",
+        lambda: network.check_python(
+            "pipeline/src/pipeline/x.py", "# import requests\nimport urllib.parse\nx = 'import httpx'\nimport httpxyz\n"
+        ),
+    ),
+    Case(
+        "network: a file that is not Python, which its package's tools fail",
+        lambda: network.check_python("pipeline/src/pipeline/x.py", 'pub const URL: &str = "https://example.com";\n'),
+    ),
+    Case(
+        "network: only the pipeline's `fetch` may import it",
+        lambda: network.check_python("pipeline/src/pipeline/fetch.py", "import urllib.request\n")
+        + network.check_python("pipeline/src/pipeline/sub/fetch.py", "import urllib.request\n"),
+        ("pipeline/src/pipeline/sub/fetch.py:1:",),
+    ),
+    Case(
+        "network: addresses of hosts in a source",
+        lambda: network.check_addresses(
+            "app/src/lib/x.ts",
+            "const a = 'https://example.com/api';\n// wss://stream.example.org\n"
+            "const b = 'http://192.168.1.5:8080';\nconst c = `https://${host}/x`;\nconst d = 'http://' + host;\n",
+        ),
+        ("x.ts:1:", "x.ts:2:", "x.ts:3:", "x.ts:4:", "x.ts:5: network: `http://` begins an address"),
+    ),
+    Case(
+        "network: addresses of this machine, and none",
+        lambda: network.check_addresses(
+            "src-tauri/src/main.rs",
+            '"http://localhost:1420" (ws://localhost) http://ipc.localhost tauri://drag "no address"\n',
+        ),
+    ),
+    Case(
+        "network: addresses of this machine by its number",
+        lambda: network.check_addresses("app/src/lib/x.ts", "'http://127.0.0.1:1420' 'ws://[::1]:1420/'\n"),
+        ("`http://127.0.0.1:1420` is the address", "`ws://[::1]:1420/` is the address"),
+    ),
+    Case(
+        "network: the names of XML namespaces, written whole",
+        lambda: network.check_addresses(
+            "app/src/lib/x.svelte",
+            '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"></svg>\n'
+            '<math xmlns="http://www.w3.org/1998/Math/MathML"></math>\n'
+            "// http://www.w3.org/1999/xhtml, http://www.w3.org/XML/1998/namespace and http://www.w3.org/2000/xmlns/.\n",
+        ),
+    ),
+    Case(
+        "network: what only begins as the name of a namespace",
+        lambda: network.check_addresses(
+            "app/src/lib/x.ts",
+            "'http://www.w3.org/2000/svgx' 'http://www.w3.org/' 'http://www.w3.org/2000/svg/x' 'https://www.w3.org/2000/svg'\n",
+        ),
+        ("`http://www.w3.org/2000/svgx`", "`http://www.w3.org/`", "`http://www.w3.org/2000/svg/x`", "`https://www.w3"),
+    ),
+    Case(
+        "network: addresses in the program's config, in a capability, and in a comment of its code",
+        lambda: sources_holding(
+            {
+                "src-tauri/tauri.conf.json": '{\n  "build": { "devUrl": "http://example.com:1420" }\n}\n',
+                "src-tauri/capabilities/default.json": '{ "remote": { "urls": ["https://example.org/*"] } }\n',
+                "crates/graph/src/lib.rs": "// See https://example.net/docs.\n",
+                "app/outside.ts": "const u = 'https://example.com';\n",
+            }
+        ),
+        (
+            "src-tauri/tauri.conf.json:2: network: `http://example.com:1420`",
+            "src-tauri/capabilities/default.json:1: network: `https://example.org/*`",
+            "crates/graph/src/lib.rs:1: network: `https://example.net/docs`",
+        ),
+    ),
+    Case(
+        "network: the program's config with no address but this machine's",
+        lambda: sources_holding(
+            {
+                "src-tauri/tauri.conf.json": '{\n  "build": { "devUrl": "http://localhost:1420" }\n}\n',
+                "src-tauri/capabilities/default.json": '{ "windows": ["main"], "permissions": ["core:default"] }\n',
+            }
+        ),
+    ),
+    Case(
+        "network: nothing to read",
+        lambda: with_nothing(network.check),
+        (
+            "the file is missing",
+            "the workspace's dependencies could not be read",
+            "what Cargo resolves for aarch64-apple-darwin could not be read",
+        ),
     ),
     # The acceptance tests: what one more read of the repairs showed.
     Case(

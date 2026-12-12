@@ -11,8 +11,12 @@ It needs only Python's standard library, and is run here on Python 3.15.
 
 `docs/orchestration/README.md` section 6 says what the gate decides and which parts it
 gains as the program is built. Today it has the checks of the documents, of the work
-list, of the role files and of the acceptance tests. This file says how its code is laid
-out.
+list, of the role files and of the acceptance tests; the tools of each language; and the
+standing rules of `AGENTS.md` that a script can check: the licences of the dependencies,
+what is kept out of git, and the network. This file says how its code is laid out.
+
+The tools of each language need the dependencies installed, which `python3 tools/setup`
+does from the lock files. The gate itself installs nothing and uses no network.
 
 | Option | Does |
 |---|---|
@@ -21,24 +25,30 @@ out.
 | `--tests UNIT=COMMIT` | Names the commit that holds the acceptance tests of a unit in flight: one that is not joined yet, or a joined one whose folder has gained a test for a finding under repair. The unit's folder under `acceptance/` must be what that commit holds, and for that unit the record of joined units is not consulted. It may be given once for each such unit. A join is checked without it. |
 | `--empty UNIT` | Tries the unit's tests before the unit has code, as the Tests phase asks: a test must fail, unless its statement is marked as passing on empty code, and then it must pass. A slow test is tried so only with `--slow`, and is otherwise reported as owed. |
 | `--slow` | Runs the slow tests as well, and writes each one's result under `tools/gate/results/`. |
+| `--checks` | Prints the commands of the tools of each language, in the order they are run, and runs none: one to a line, as the check's name, a colon, a space and the command. A command run in a folder of the tree is printed as `cd` to that folder and `&&` before it, so that each line can be run from the top of the tree. |
 
 | File | Holds |
 |---|---|
-| `__main__.py` | The command. It runs the trials, then the checks, and prints the failures. |
+| `__main__.py` | The command. It asks `toolchain.py` whether the dependencies are installed, runs the trials, then the checks, and prints the failures. |
 | `documents.py` | The checks of the documents, which `docs/architecture/README.md` lists under "How the architecture files will be checked". |
 | `worklist.py` | The checks of the work list, `docs/orchestration/work-list.md`: each thing an entry points at is there. |
 | `roles.py` | The checks of the role files in `.claude/agents/`. Each opens with a block of fields between two lines of three dashes. The runner reads that block as YAML, and the gate holds it to one way of writing a field: its name, a colon, a space and a plain value, all on one line. Anything else that YAML allows fails, so that the gate reads what the runner reads. Each file states its name, its description, its model, its effort and its tools, and no other field. The model and the effort are those that the outline's table of roles gives its role. A model is written by its family, as `opus`, or in full with the version that the table gives, as `claude-opus-5-5`. Every tool is on a list, kept in this file, of those that start no agent. That is all the gate holds of a role's rights. It does not hold what the outline says a role may change, as that a reviewer writes no code, and it reads a tool's name and not what the tool can be made to do: a role with a shell can write a file or start a program. A role's own text forbids those, and whoever changes a role file reads its tools. |
 | `units.py` | The checks of the acceptance tests, which are under `acceptance/`. `acceptance/README.md` is the home of how a unit's tests are written down, and of what the gate holds a unit's folder to. This file reads a folder by those rules, runs its tests, and returns what is owed apart from what fails. |
 | `tool_tests.py` | Runs the tests of one `tool/` folder and prints what became of each. `units.py` starts it, in a process of its own for each folder. |
-| `licences.toml` | The licences a dependency may carry. The lead writes it, and the scaffold brings the check that reads it. |
+| `toolchain.py` | The check of the tools of each language, under the check names `rust`, `web`, `pipeline` and `speech`: for each, its formatter, its linter, its type checker and its tests, run as `--checks` prints them. Every cargo command but the formatter is run `--locked --offline` and every uv command `--offline --no-sync`, and each tool is given an environment that tells it once more to use no network and to fetch no version of itself. The four languages are run at once. What each tool prints is read into failures at the file and line it gives; a command that fails and names nothing readable fails on its language's manifest, with the last line it printed. The packages of the acceptance tests are left out of the formatter, clippy and the tests: `units.py` runs them. Two more checks of `rust` follow clippy: every package of the workspace is the program's, and named to the formatter, or an acceptance package; and every Rust file of the program's packages is compiled by a target of the workspace, as the compiler's dependency files beside what clippy built say. A file that no target compiles is read by neither clippy nor the tests, so it fails. Where no dependency file is found beside anything that clippy built for the workspace, the gate cannot tell which files are compiled, and that fails too. `ready` says whether the dependencies are installed, and the gate gives no verdict until they are. |
+| `licences.py` | The check `licences`. It reads every dependency where it is locked and installed, with the network unused: Cargo's from `cargo metadata` for every platform, the interface's from pnpm's own listing, and each Python package's from the metadata of its environment, by its `License-Expression`, else a `License` field that is an expression, else its one licence classifier. Each licence is read as an SPDX expression and held to `licences.toml`: `OR` passes when one side does, `AND` when both do and binds more tightly, a licence `WITH` an exception only when the list has the two whole, and brackets group. A `/` is read as `OR`, as Cargo's older manifests meant it. A package that states no licence the check can read fails, and so does one whose licence is not allowed, unless an exception of `licences.toml` names it with its place and a reason, and records the licence that the package states: an exception does not hold for a package that has changed its licence since a person read it. For a package that states none, the exception records the licence a person read elsewhere. An exception that no dependency needs fails, as one for a package whose licence is allowed does. |
+| `licences.toml` | The licences a dependency may carry, and the exceptions. The lead writes it, and `licences.py` reads it. |
+| `kept_out.py` | The check `kept out`: no file that git tracks is under `data/`, which `.gitignore` keeps out of git (file 00 section 8, file 01 sections 2.1 and 2.2). |
+| `network.py` | The check `network`. The content security policy of `src-tauri/tauri.conf.json` is set, has a `default-src`, and names no host. A policy that restricts nothing fails, as one that is empty or has no `default-src` does, and so does one that allows a scheme of the network whole (`https:`) or `*`. The policy for development (`devCsp`), where there is one, is held to the same, except that it may name `localhost` and the names that end in `.localhost`. The policy is read from `src-tauri/tauri.conf.json` alone, so no other file in `src-tauri/` that Tauri reads as configuration may be among those git tracks, whatever it holds: `tauri.conf.json5` and `Tauri.toml`, which Tauri reads where `tauri.conf.json` is missing, and the file of each platform in its three forms, such as `tauri.macos.conf.json`, which Tauri lays over it, so that the program would be built with a policy that is not the one checked. The names are those of tauri-utils' `src/config/parse.rs`, held the same in capitals and small letters, as macOS's disk holds them by default. No crate of its list of those that speak to the network, `mio` and `socket2` among them, is among the workspace's dependencies, unless its table of exceptions names it with a reason; a failure names the path by which the crate is required. The dependencies are read for the one target that the program is built for, macOS on Apple silicon (`docs/architecture/README.md`): a crate that the lock file holds for another platform only, as Tauri requires `reqwest` on Android and iOS alone, is never built into the program. They are the crates of Cargo's own resolution for that target, `cargo tree --target aarch64-apple-darwin`, which works the features out for it alone; each is one that a member of the workspace reaches (`built`) in what `cargo metadata --filter-platform aarch64-apple-darwin` prints, which gives the path of a failure. The metadata alone would not do: it leaves out the edges declared for another platform but works the features out across all of them, so `reqwest`, required on Android and iOS, turns on tokio's `net`, and the metadata gives tokio edges to `mio` and `socket2` that no build for macOS compiles. A crate that the target's resolution holds and the metadata does not reach fails, since the two readings disagree, and so does a resolution that cannot be run or read. The licence check reads every platform. No Python module of `pipeline/` or `speech/` imports a module of its list of those of the network, at the top or inside a function: the sockets (`socket`, `ssl`), the clients and servers of a protocol, among them `socketserver` and `http.server`, and `huggingface_hub`, which fetches models. That holds for every file but those it lists as allowed to import one: today the pipeline's `fetch.py`. No address of a scheme of the network names a host other than `localhost`, or none, in the program's own sources under `app/src/`, `src-tauri/src/` and `crates/`, in `src-tauri/tauri.conf.json` or under `src-tauri/capabilities/`, comments included; a loopback number such as `127.0.0.1` is such a host. The names of the XML namespaces that a page uses, such as `http://www.w3.org/2000/svg`, pass when they are written whole. |
 | `selftest.py` | A trial for each check: a small text with one fault put in, and the failure that must come back. A trial of the acceptance tests makes a small repository for itself. The trials are run several at a time. |
 
 **A check is tried before it is trusted.** The gate runs every trial each time, before the
 checks. If a check no longer finds the fault put before it, the gate gives no verdict and
-exits with status 2. It gives none either where a file cannot be read, where a tool that
-the tests need is not installed, or where the command is not understood. With status 2
-the reason is on standard error and nothing is printed to standard output, with `--json`
-or without.
+exits with status 2. It gives none either where the dependencies have not been installed,
+and then names `python3 tools/setup`, which installs them; where a file cannot be read;
+where a tool that the tests need is not installed; or where the command is not
+understood. With status 2 the reason is on standard error and nothing is printed to
+standard output, with `--json` or without.
 
 **To add a check**, write a function that takes texts and returns a list of `Failure`,
 call it from `check` in the file it belongs to, and give `selftest.py` one case with a
@@ -93,7 +103,9 @@ with the architecture's files:
   that needs such a test then has every unit the test is built on before it. What a unit
   waits for stands after it, and is not among its needs.
 
-**What is not yet tried.** Of the five ways of running a unit's tests, only `tool/` can be
-run before the scaffold is there. The commands for `pipeline/`, `speech/`, `rust/` and
-`web/` are written in `units.py` as the scaffold is planned, and unit `00.a` tries each
-on a test that fails and puts right what it finds.
+**How a unit's tests are run in each folder.** `units.py` runs a unit's `tool/` folder
+with `tool_tests.py`; its `rust/` folder as the workspace's package `acceptance-<unit>`
+with `cargo test`; its `web/` folder with the interface's vitest, named by `--dir`, since
+vitest looks only under `app/src/` otherwise; and its `pipeline/` and `speech/` folders
+with pytest from that package's environment. Each is run with the environment of
+`toolchain.py` that uses no network.

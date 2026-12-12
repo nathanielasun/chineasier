@@ -1,0 +1,47 @@
+# The one Cargo workspace of the program: the Tauri shell and the five crates of the Rust
+# core (docs/architecture/README.md, "Architecture"). Each member is named here one by one.
+# A unit's acceptance tests in Rust are a package of their own, added to this list by name
+# (acceptance/README.md).
+[workspace]
+resolver = "3"
+members = [
+    "src-tauri",
+    "crates/graph",
+    "crates/learner",
+    "crates/lesson",
+    "crates/ink",
+    "crates/trackpad",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.96"
+license = "MIT"
+publish = false
+
+# Every dependency of every member is required here, at one exact version, and a member
+# takes it with `workspace = true`. A version moves only by a change to this table.
+[workspace.dependencies]
+# The shell (files 00 and 07): Tauri 2, and the types of the interface generated from Rust.
+tauri = "=2.13.0"
+tauri-build = "=2.8.0"
+tauri-specta = { version = "=2.0.0-rc.30", features = ["typescript"] }
+specta = "=2.0.0-rc.29"
+specta-typescript = "=0.0.16"
+# The learner model (file 02 section 5). `rusqlite` and `rusqlite_migration` are pinned
+# together: each release of the second is built for one release of the first.
+rusqlite = { version = "=0.43.0", features = ["bundled", "backup"] }
+rusqlite_migration = "=2.9.0"
+uuid = { version = "=1.29.3", features = ["v7"] }
+fsrs = "=7.0.0"
+
+[workspace.lints.rust]
+rust_2018_idioms = { level = "warn", priority = -1 }
+unused_lifetimes = "warn"
+unused_qualifications = "warn"
+
+[workspace.lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"
