@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import documents
+import kept_out
 import licences
 import roles
 import toolchain
@@ -514,7 +515,7 @@ TWO_TESTS = tool_test(("test_s001_same_state", True), ("test_s002_scorers", True
 
 
 # ---------------------------------------------------------------------------------------
-# The tools of each language and the licences
+# The tools of each language, the licences, and what is kept out of git
 # ---------------------------------------------------------------------------------------
 
 
@@ -587,6 +588,19 @@ def installed_python(*metadata: str) -> list[Failure]:
             info.mkdir(parents=True)
             (info / "METADATA").write_text(text)
         return licences.check_packages(licences.python_packages(root, "pipeline"), TRIAL_LICENCES, [])
+
+
+def tracked_by_git(*paths: str) -> list[Failure]:
+    """The check of what is kept out, in a repository where these files are added by force."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        subprocess.run(["git", "init", "--quiet"], cwd=root, check=True)
+        for path in paths:
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_text("1\n")
+        if paths:
+            subprocess.run(["git", "add", "--force", "--", *paths], cwd=root, check=True)
+        return kept_out.check(root)
 
 
 @dataclass(frozen=True)
@@ -2716,6 +2730,14 @@ CASES = [
             "no dependency of speech was found",
         ),
     ),
+    # What is kept out of git.
+    Case(
+        "kept out: files under `data/` that git tracks",
+        lambda: kept_out.check_tracked(["README.md", "data/words.csv", "database/x.py", "app/src/data.ts", "data/a/b"]),
+        ("data/words.csv:0: kept out:", "data/a/b:0: kept out:"),
+    ),
+    Case("kept out: a file under `data/` added by force", lambda: tracked_by_git("data/x.csv"), ("data/x.csv",)),
+    Case("kept out: nothing under `data/`", lambda: tracked_by_git("datasets/x.csv")),
 ]
 
 
