@@ -1,4 +1,8 @@
 //! What crosses a boundary: an attempt's signals, an error, and a scorer's version.
+//!
+//! A record that holds a field beyond those named here is still read, and the field is
+//! left aside: file 00's opening lets a module file add to a contract. A record of signals
+//! that lacks one of its twelve fields is refused, since section 5.6 gives each as a field.
 
 use std::fmt;
 use std::str::FromStr;
@@ -10,7 +14,6 @@ use crate::names::Device;
 
 /// A count and the total length, in milliseconds, of what was counted (section 5.6).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(deny_unknown_fields)]
 pub struct CountMs {
     pub count: u32,
     pub ms: u32,
@@ -31,7 +34,6 @@ fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
 /// number is 32 bits wide: the bindings cannot carry a wider one as a number, and 2³²
 /// milliseconds are forty-nine days, which no answer lasts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(deny_unknown_fields)]
 pub struct Signals {
     #[serde(deserialize_with = "present")]
     #[specta(type = Option<u32>)]
@@ -74,7 +76,6 @@ pub struct Signals {
 /// The signals of one part of an attempt: those of a character of a handwritten word
 /// (section 6, "Attempt parts"; file 03 section 4.9).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(deny_unknown_fields)]
 pub struct PartSignals {
     pub thinking_ms: u32,
     pub working_ms: u32,
@@ -84,7 +85,6 @@ pub struct PartSignals {
 /// message, and a detail whose type its module gives, `()` where it has none, which JSON
 /// writes as null.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(deny_unknown_fields)]
 pub struct BoundaryError<D> {
     pub code: String,
     pub message: String,

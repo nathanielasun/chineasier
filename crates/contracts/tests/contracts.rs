@@ -229,7 +229,7 @@ fn record() -> Value {
 }
 
 #[test]
-fn a_record_of_signals_has_each_of_its_fields_and_no_other() {
+fn a_record_of_signals_has_each_of_its_fields_and_leaves_a_field_more_aside() {
     let read: Signals = serde_json::from_value(record()).unwrap();
     assert_eq!(read.device, Some(Device::Mouse));
     assert_eq!(serde_json::to_value(&read).unwrap(), record());
@@ -241,18 +241,27 @@ fn a_record_of_signals_has_each_of_its_fields_and_no_other() {
             "without {field}"
         );
     }
+    // A field more is left aside whatever it holds, even a value that no signal could
+    // hold under a name that differs from a signal's by its case, and is not written back.
     let mut more = record();
-    more["pressure"] = json!(1);
-    assert!(serde_json::from_value::<Signals>(more).is_err());
-    for count in [
-        json!({"count": 1}),
-        json!({"count": 1, "ms": 2, "extra": 0}),
-    ] {
-        assert!(serde_json::from_value::<CountMs>(count).is_err());
-    }
-    assert!(
+    more["pressure"] = json!({"mean": [1, 2]});
+    more["Device"] = json!("pen");
+    let read_more: Signals = serde_json::from_value(more).unwrap();
+    assert_eq!(read_more, read);
+    assert_eq!(serde_json::to_value(&read_more).unwrap(), record());
+    assert!(serde_json::from_value::<CountMs>(json!({"count": 1})).is_err());
+    assert_eq!(
+        serde_json::from_value::<CountMs>(json!({"count": 1, "ms": 2, "extra": 0})).unwrap(),
+        CountMs { count: 1, ms: 2 }
+    );
+    assert!(serde_json::from_value::<PartSignals>(json!({"thinking_ms": 1})).is_err());
+    assert_eq!(
         serde_json::from_value::<PartSignals>(json!({"thinking_ms": 1, "working_ms": 2, "x": 3}))
-            .is_err()
+            .unwrap(),
+        PartSignals {
+            thinking_ms: 1,
+            working_ms: 2
+        }
     );
 }
 
@@ -267,9 +276,21 @@ fn a_whole_number_of_a_signal_is_32_bits_wide() {
 }
 
 #[test]
-fn an_error_holds_its_three_fields_and_no_other() {
-    let more = json!({"code": "a.b", "message": "m", "detail": null, "extra": 1});
-    assert!(serde_json::from_value::<BoundaryError<()>>(more).is_err());
+fn an_error_holds_its_three_fields_and_leaves_a_field_more_aside() {
+    let more = json!({"code": "a.b", "message": "m", "detail": null, "extra": {"x": 1}});
+    let read: BoundaryError<()> = serde_json::from_value(more).unwrap();
+    assert_eq!(
+        read,
+        BoundaryError {
+            code: "a.b".into(),
+            message: "m".into(),
+            detail: ()
+        }
+    );
+    assert_eq!(
+        serde_json::to_value(&read).unwrap(),
+        json!({"code": "a.b", "message": "m", "detail": null})
+    );
 }
 
 #[test]
