@@ -18,6 +18,7 @@ from pathlib import Path
 
 import documents
 import roles
+import toolchain
 import units
 import worklist
 from documents import Document, Failure
@@ -509,6 +510,40 @@ OTHER_UNIT = {
     "03.9/tool/test_scoring.py": tool_test(("test_s001_scored", True)),
 }
 TWO_TESTS = tool_test(("test_s001_same_state", True), ("test_s002_scorers", True))
+
+
+# ---------------------------------------------------------------------------------------
+# The tools of each language
+# ---------------------------------------------------------------------------------------
+
+
+def ran(tool: str, out: str = "", err: str = "", status: int = 1, report: str | None = None) -> list[Failure]:
+    """What the gate reads from the first command of the toolchain that runs `tool`, had it
+    printed `out` and `err` and ended with `status`. `{root}` in a text stands for the top
+    of the tree, which a tool that prints whole paths names. `report` is what vitest left."""
+    command = next(command for command in toolchain.commands() if toolchain.tool_of(command) == tool)
+    with tempfile.TemporaryDirectory() as scratch:
+        root = Path(scratch).resolve()
+        if report is not None:
+            path = root / command.folder / toolchain.VITEST_REPORT
+            path.parent.mkdir(parents=True)
+            path.write_text(report.replace("{root}", str(root)))
+        said = toolchain.Ran(command, status, out.replace("{root}", str(root)), err.replace("{root}", str(root)))
+        return toolchain.read(root, said)
+
+
+def clippy_said(path: str, line: int, message: str, code: str) -> str:
+    """One message of clippy, as `--message-format=json` prints it."""
+    span = {"file_name": path, "line_start": line, "is_primary": True}
+    told = {"level": "error", "message": message, "code": {"code": code}, "spans": [span]}
+    return json.dumps({"reason": "compiler-message", "message": told})
+
+
+def ready_in_nothing() -> list[Failure]:
+    """The reason that `ready` gives in a folder where nothing is installed, as a failure."""
+    with tempfile.TemporaryDirectory() as folder:
+        reason = toolchain.ready(Path(folder))
+    return [Failure("toolchain", "", 0, reason)] if reason is not None else []
 
 
 @dataclass(frozen=True)
@@ -2354,6 +2389,185 @@ CASES = [
         ),
         ("`99.9` is no unit of the work list",),
     ),
+    # The tools of each language: what each one prints, read into failures.
+    Case(
+        "rust: a file that the formatter would change",
+        lambda: ran("fmt", out="Diff in {root}/crates/lesson/src/lib.rs:3:\n-pub   fn x() {}\n+pub fn x() {}\n"),
+        ("crates/lesson/src/lib.rs:3: rust: rustfmt would change this file",),
+    ),
+    Case(
+        "rust: a warning of clippy, given twice for two targets, is one failure",
+        lambda: ran(
+            "clippy",
+            out=clippy_said("crates/lesson/src/lib.rs", 2, "writing `&Vec` instead of `&[_]`", "clippy::ptr_arg")
+            + "\n"
+            + clippy_said("crates/lesson/src/lib.rs", 2, "writing `&Vec` instead of `&[_]`", "clippy::ptr_arg")
+            + '\n{"reason":"build-finished","success":false}\n',
+        ),
+        ("crates/lesson/src/lib.rs:2: rust: writing `&Vec` instead of `&[_]` (clippy::ptr_arg)",),
+    ),
+    Case(
+        "rust: a failing test, at the line where it panicked",
+        lambda: ran(
+            "test",
+            out="test fault::fails ... FAILED\n\n---- fault::fails stdout ----\n\n"
+            "thread 'fault::fails' (4242) panicked at crates/lesson/src/lib.rs:5:9:\n"
+            "assertion `left == right` failed\n  left: 2\n right: 3\n",
+            status=101,
+        ),
+        ("crates/lesson/src/lib.rs:5: rust: the test `fault::fails` fails",),
+    ),
+    Case(
+        "rust: a test that does not compile",
+        lambda: ran(
+            "test",
+            err="error[E0425]: cannot find value `y` in this scope\n  --> crates/lesson/src/lib.rs:4:5\n",
+            status=101,
+        ),
+        ("crates/lesson/src/lib.rs:4: rust: cannot find value `y` in this scope",),
+    ),
+    Case(
+        "rust: bindings that differ from what the Rust code generates",
+        lambda: ran("bindings", err="bindings: {root}/app/src/lib/bindings.ts differs from what the Rust code generates\n"),
+        ("app/src/lib/bindings.ts:0: rust: ",),
+    ),
+    Case(
+        "web: a file that prettier would change",
+        lambda: ran(
+            "prettier",
+            err="[warn] src/lib/ugly.ts\n[warn] Code style issues found in the above file. Run Prettier with --write to fix.\n",
+        ),
+        ("app/src/lib/ugly.ts:0: web: prettier would change this file",),
+    ),
+    Case(
+        "web: an error of eslint",
+        lambda: ran(
+            "eslint",
+            out=json.dumps(
+                [
+                    {"filePath": "{root}/app/src/lib/fine.ts", "messages": []},
+                    {
+                        "filePath": "{root}/app/src/lib/lint.ts",
+                        "messages": [{"line": 1, "ruleId": "no-debugger", "message": "Unexpected 'debugger' statement."}],
+                    },
+                ]
+            ),
+        ),
+        ("app/src/lib/lint.ts:1: web: Unexpected 'debugger' statement. (no-debugger)",),
+    ),
+    Case(
+        "web: a type error that svelte-check finds",
+        lambda: ran(
+            "svelte-check",
+            out='1797043218735 START "{root}/app"\n'
+            '1797043218736 ERROR "src/lib/typed.ts" 1:14 "Type \\"string\\" is not assignable to type \\"number\\"."\n'
+            "1797043218737 COMPLETED 222 FILES 1 ERRORS 0 WARNINGS 1 FILES_WITH_PROBLEMS\n",
+        ),
+        ('app/src/lib/typed.ts:1: web: Type "string" is not assignable to type "number".',),
+    ),
+    Case(
+        "web: a failing test of vitest, at the line of its stack",
+        lambda: ran(
+            "vitest",
+            report=json.dumps(
+                {
+                    "testResults": [
+                        {
+                            "name": "{root}/app/src/lib/broken.test.ts",
+                            "status": "failed",
+                            "assertionResults": [
+                                {
+                                    "title": "fails",
+                                    "status": "failed",
+                                    "failureMessages": [
+                                        "AssertionError: expected 2 to be 3\n    at {root}/app/src/lib/broken.test.ts:4:17"
+                                    ],
+                                },
+                                {"title": "passes", "status": "passed", "failureMessages": []},
+                            ],
+                        }
+                    ]
+                }
+            ),
+        ),
+        ("app/src/lib/broken.test.ts:4: web: the test `fails` fails: AssertionError: expected 2 to be 3",),
+    ),
+    Case(
+        "web: a file of vitest's tests that cannot be run",
+        lambda: ran(
+            "vitest",
+            report=json.dumps(
+                {
+                    "testResults": [
+                        {
+                            "name": "{root}/app/src/lib/broken.test.ts",
+                            "status": "failed",
+                            "message": "Transform failed",
+                            "assertionResults": [],
+                        }
+                    ]
+                }
+            ),
+        ),
+        ("app/src/lib/broken.test.ts:0: web: Transform failed",),
+    ),
+    Case(
+        "pipeline: a file that ruff would format",
+        lambda: ran("ruff format", out="unformatted: File would be reformatted\n --> src/pipeline/ugly.py:1:1\n"),
+        ("pipeline/src/pipeline/ugly.py:1: pipeline: ruff would format this file",),
+    ),
+    Case(
+        "pipeline: an error of ruff's linter",
+        lambda: ran("ruff check", out="src/pipeline/lint.py:1:8: F401 [*] `os` imported but unused\nFound 1 error.\n"),
+        ("pipeline/src/pipeline/lint.py:1: pipeline: F401 [*] `os` imported but unused",),
+    ),
+    Case(
+        "pipeline: a type error that mypy finds",
+        lambda: ran(
+            "mypy",
+            out='src/pipeline/typed.py:1: error: Incompatible types in assignment (expression has type "str", '
+            'variable has type "int")  [assignment]\nFound 1 error in 1 file (checked 4 source files)\n',
+        ),
+        ("pipeline/src/pipeline/typed.py:1: pipeline: Incompatible types in assignment",),
+    ),
+    Case(
+        "pipeline: a failing test of pytest",
+        lambda: ran(
+            "pytest",
+            out="{root}/pipeline/tests/test_fault.py:2: assert (1 + 1) == 3\n"
+            "FAILED tests/test_fault.py::test_fault - assert (1 + 1) == 3\n1 failed in 0.01s\n",
+        ),
+        ("pipeline/tests/test_fault.py:2: pipeline: assert (1 + 1) == 3",),
+    ),
+    Case(
+        "the tools: a command that passed fails nothing, whatever it printed",
+        lambda: ran("mypy", out="src/pipeline/typed.py:1: error: not this time\n", status=0),
+    ),
+    Case(
+        "the tools: a command that failed and named no file fails on its manifest",
+        lambda: ran("mypy", err="mypy: can't read file 'src': No such file or directory\n", status=2),
+        ("pipeline/pyproject.toml:0: pipeline: `uv run --offline --no-sync mypy` failed: status 2",),
+    ),
+    Case(
+        "rust: a package of the workspace that is neither the program's nor an acceptance package",
+        lambda: toolchain.check_named(["chineasier", "graph", "acceptance-F-6", "stray"]),
+        ("the package `stray`",),
+    ),
+    Case(
+        "rust: a Rust file that no target compiles",
+        lambda: toolchain.check_compiled(
+            ["crates/lesson/src/lib.rs", "crates/lesson/src/a b.rs", "crates/lesson/src/ugly.rs"],
+            {
+                path.removeprefix("/top/")
+                for path in toolchain.sources_in(
+                    "/top/x.rmeta: /top/crates/lesson/src/lib.rs /top/crates/lesson/src/a\\ b.rs\n\n"
+                    "/top/crates/lesson/src/lib.rs:\n"
+                )
+            },
+        ),
+        ("crates/lesson/src/ugly.rs:0: rust: no target of the workspace compiles this file",),
+    ),
+    Case("the tools: nothing installed", ready_in_nothing, ("`python3 tools/setup` installs them",)),
 ]
 
 

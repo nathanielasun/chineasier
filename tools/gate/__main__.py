@@ -5,16 +5,18 @@
 It prints one line for each thing that does not hold, as `path:line: check: message`, and
 exits with status 1. When everything holds it prints nothing and exits with status 0.
 Status 2 means that no verdict is given: one of the checks no longer finds the fault that
-`selftest.py` puts before it, a file could not be read, a tool that the tests need is not
-installed, or the command was not understood. The reason is then on standard error, and
-nothing is printed to standard output.
+`selftest.py` puts before it, the dependencies have not been installed, a file could not
+be read, a tool that the tests need is not installed, or the command was not understood.
+The reason is then on standard error, and nothing is printed to standard output.
 
 What is owed fails nothing and is printed only when `--owed` asks for it, after the
 failures, as lines whose check is `owed`.
 
 `docs/orchestration/README.md` section 6 says what the gate decides and which parts it
 gains as the program is built. Today it has the checks of the documents, of the work
-list, of the role files and of the acceptance tests.
+list, of the role files and of the acceptance tests, and those that the scaffold brought:
+the tools of each language. `--checks` prints the commands of the tools of each
+language, and runs none.
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ from pathlib import Path
 import documents
 import roles
 import selftest
+import toolchain
 import units
 import worklist
 
@@ -66,6 +69,11 @@ def main(arguments: list[str] | None = None) -> int:
         action="store_true",
         help="run the slow tests as well, and write their results",
     )
+    parser.add_argument(
+        "--checks",
+        action="store_true",
+        help="print the commands of the tools of each language, one to a line, and run none",
+    )
     options = parser.parse_args(arguments)
     in_flight: dict[str, str] = {}
     for pair in options.tests:
@@ -74,15 +82,26 @@ def main(arguments: list[str] | None = None) -> int:
             parser.error(f"--tests takes UNIT=COMMIT, and was given {pair!r}")
         in_flight[unit] = commit
 
+    if options.checks:
+        for command in toolchain.commands():
+            print(command)
+        return 0
+
+    root = Path(__file__).resolve().parents[2]
+    reason = toolchain.ready(root)
+    if reason is not None:
+        print(f"gate: no verdict is given: {reason}", file=sys.stderr)
+        return 2
+
     problems = selftest.run()
     if problems:
         for problem in problems:
             print(f"gate: a check failed its own trial: {problem}", file=sys.stderr)
         return 2
 
-    root = Path(__file__).resolve().parents[2]
     try:
         failures = documents.check(root) + worklist.check(root) + roles.check(root)
+        failures += toolchain.check(root)
         report = units.check(root, in_flight, frozenset(options.empty), options.slow)
     except (OSError, UnicodeError) as error:
         print(f"gate: a file could not be read, and no verdict is given: {error}", file=sys.stderr)
