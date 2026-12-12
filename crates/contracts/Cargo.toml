@@ -12,5 +12,9 @@ icu_normalizer = { workspace = true }
 serde = { workspace = true }
 specta = { workspace = true, features = ["derive"] }
 
+# The crate's own tests write and read JSON; the crate does not.
+[dev-dependencies]
+serde_json = { workspace = true }
+
 [lints]
 workspace = true
