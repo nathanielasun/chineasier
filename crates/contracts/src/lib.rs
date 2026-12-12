@@ -1,6 +1,12 @@
-//! The shared names of `docs/architecture/00-contracts.md`, written once in Rust. This is
-//! the interface of unit `00.b` with empty bodies: every function is `todo!()`, every list
-//! empty, every number 0 and every text empty, until the unit's builder fills them in.
+//! The shared names of `docs/architecture/00-contracts.md`, written once in Rust: the kinds
+//! of node, the grammar of an ID, the edges, the skills, the values an attempt record may
+//! carry, and the forms of the names that cross a boundary.
+//!
+//! The crate checks form, and form alone, and reads no file and no clock. The interface is
+//! given these names by the bindings (`src-tauri`), and the pipeline and the speech
+//! service each carry a copy of `contracts.py`, whose model this crate is. Once unit `00.b`
+//! is joined only the lead changes this code: a builder that finds a name missing or wrong
+//! returns the question.
 
 mod files;
 mod ids;
