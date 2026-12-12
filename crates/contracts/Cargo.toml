@@ -1,0 +1,16 @@
+[package]
+name = "contracts"
+description = "The shared names of file 00: kinds, IDs, edges, skills and the forms that cross a boundary."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+icu_normalizer = { workspace = true }
+serde = { workspace = true }
+specta = { workspace = true, features = ["derive"] }
+
+[lints]
+workspace = true
