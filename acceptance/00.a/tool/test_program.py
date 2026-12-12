@@ -1,0 +1,157 @@
+"""Statements 10 to 16 of unit 00.a: the program, its window and its interface."""
+
+from __future__ import annotations
+
+import json
+import re
+import signal
+import subprocess
+import tempfile
+import time
+import unittest
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from scaffold import ROOT, build_site, run, said, toml
+
+CONFIG = ROOT / "src-tauri" / "tauri.conf.json"
+BINDINGS = ROOT / "app" / "src" / "lib" / "bindings.ts"
+CHECK = ["cargo", "run", "--locked", "--offline", "--package", "chineasier", "--bin", "bindings", "--", "--check"]
+
+
+def config() -> dict:
+    return json.loads(CONFIG.read_text())
+
+
+class BodyText(HTMLParser):
+    """The text of a page's body that a reader could see: not scripts, not styles."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.in_body = False
+        self.hidden = 0
+        self.text: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list) -> None:
+        if tag == "body":
+            self.in_body = True
+        if tag in ("script", "style", "template"):
+            self.hidden += 1
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in ("script", "style", "template"):
+            self.hidden -= 1
+        if tag == "body":
+            self.in_body = False
+
+    def handle_data(self, data: str) -> None:
+        if self.in_body and not self.hidden:
+            self.text.append(data)
+
+
+def hosts_of(policy: str | dict) -> list[str]:
+    """The host of every source of a policy that has one. A scheme alone has none."""
+    if isinstance(policy, dict):
+        policy = "; ".join(
+            f"{name} {value if isinstance(value, str) else ' '.join(value)}" for name, value in policy.items()
+        )
+    hosts: list[str] = []
+    for directive in policy.split(";"):
+        words = directive.split()
+        for source in words[1:]:
+            if source.startswith("'") or re.fullmatch(r"[a-z][a-z0-9+.-]*:", source):
+                continue  # a keyword, a hash, or a scheme
+            text = source if "://" in source else "//" + source
+            hosts.append((urlsplit(text).hostname or source).lower())
+    return hosts
+
+
+class Program(unittest.TestCase):
+    def test_s010_the_program_is_named_chineasier(self) -> None:
+        data = config()
+        self.assertEqual("chineasier", data["productName"])
+        self.assertEqual("org.chineasier.desktop", data["identifier"])
+        windows = data["app"]["windows"]
+        self.assertEqual(1, len(windows), "the program has not exactly one window")
+        self.assertEqual("chineasier", windows[0]["title"])
+        self.assertEqual("chineasier", toml(ROOT / "src-tauri" / "Cargo.toml")["package"]["name"])
+
+    def test_s011_the_window_shows_the_static_site_that_app_builds(self) -> None:
+        dist = config()["build"]["frontendDist"]
+        self.assertEqual((ROOT / "app" / "build").resolve(), (ROOT / "src-tauri" / dist).resolve())
+        kit = (ROOT / "app" / "svelte.config.js").read_text()
+        self.assertIn("@sveltejs/adapter-static", kit)
+        self.assertNotIn("adapter-auto", kit)
+        layouts = [ROOT / "app" / "src" / "routes" / name for name in ("+layout.ts", "+layout.js")]
+        found = [path.read_text() for path in layouts if path.is_file()]
+        self.assertTrue(
+            any(re.search(r"export\s+const\s+ssr\s*=\s*false\b", text) for text in found),
+            "no root layout switches rendering on a server off",
+        )
+        done = build_site()
+        self.assertEqual(0, done.returncode, said(done))
+        self.assertTrue((ROOT / "app" / "build" / "index.html").is_file())
+
+    def test_s012_the_one_page_shows_nothing(self) -> None:
+        done = build_site()
+        self.assertEqual(0, done.returncode, said(done))
+        page = BodyText()
+        page.feed((ROOT / "app" / "build" / "index.html").read_text())
+        self.assertEqual("", "".join(page.text).strip(), "the body of the page has text")
+
+    def test_s013_a_content_security_policy_is_set(self) -> None:
+        policy = config()["app"]["security"].get("csp")
+        self.assertTrue(policy, "no content security policy is set")
+        for host in hosts_of(policy):
+            self.assertTrue(
+                host == "localhost" or host.endswith(".localhost"),
+                f"the policy has a source on the host {host!r}",
+            )
+
+    def test_s014_svelte_is_compiled_in_runes_mode_and_typescript_is_strict(self) -> None:
+        kit = (ROOT / "app" / "svelte.config.js").read_text()
+        self.assertRegex(kit, r"runes\s*:\s*true", "runes mode is not switched on")
+        typescript = (ROOT / "app" / "tsconfig.json").read_text()
+        self.assertRegex(typescript, r'"strict"\s*:\s*true', "TypeScript is not in strict mode")
+
+    def test_s015_the_types_of_the_interface_are_generated_from_rust(self) -> None:
+        before = BINDINGS.read_bytes()
+        done = run(CHECK)
+        self.assertEqual(0, done.returncode, said(done))
+        self.assertEqual(before, BINDINGS.read_bytes(), "--check wrote the file")
+        with tempfile.TemporaryDirectory() as scratch:
+            other = Path(scratch) / "bindings.ts"
+            other.write_bytes(before + b"\n// a difference\n")
+            done = run([*CHECK, str(other)])
+            self.assertEqual(1, done.returncode, said(done))
+            self.assertEqual(before + b"\n// a difference\n", other.read_bytes(), "--check changed the file")
+        self.assertEqual(before, BINDINGS.read_bytes())
+
+    def test_s016_the_built_program_once_started_is_still_running_after_five_seconds(self) -> None:
+        build = run(
+            ["cargo", "build", "--locked", "--offline", "--package", "chineasier", "--bin", "chineasier", "--message-format=json"]
+        )
+        self.assertEqual(0, build.returncode, said(build))
+        executable = None
+        for line in build.stdout.splitlines():
+            try:
+                message = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if message.get("reason") == "compiler-artifact" and message.get("target", {}).get("name") == "chineasier":
+                executable = message.get("executable") or executable
+        self.assertTrue(executable, "cargo built no executable called chineasier")
+        process = subprocess.Popen([executable], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            time.sleep(5)
+            self.assertIsNone(process.poll(), f"the program ended within five seconds, with {process.returncode}")
+            process.send_signal(signal.SIGTERM)
+            try:
+                process.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                self.fail("the program did not end when it was told to")
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
