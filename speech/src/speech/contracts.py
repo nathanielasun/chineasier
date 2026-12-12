@@ -136,7 +136,14 @@ class IdError(ValueError):
 
 
 def is_nfc(text: str) -> bool:
-    """Whether the text is in NFC (section 11)."""
+    """Whether the text is in NFC (section 11), by this Python's tables of Unicode.
+
+    Each reader of IDs checks by its own tables, which may be of different versions: the
+    crate by its normaliser's data, the pipeline and the speech service each by its Python's
+    `unicodedata`. They differ only on text that holds a character the older tables lack,
+    such as a combining mark assigned since, which no text of the program holds; the
+    pipeline makes every ID, so its verdict is the one content is held to.
+    """
     return unicodedata.is_normalized("NFC", text)
 
 

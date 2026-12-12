@@ -39,6 +39,12 @@ impl std::error::Error for IdError {}
 
 /// Whether the text is in NFC (section 11), by the normaliser's compiled data, which is
 /// built into the program and read from no file.
+///
+/// Each reader of IDs checks by its own tables of Unicode, which may be of different
+/// versions: the crate by this data, the pipeline and the speech service each by its
+/// Python's `unicodedata`. They differ only on text that holds a character the older tables
+/// lack, such as a combining mark assigned since, which no text of the program holds; the
+/// pipeline makes every ID, so its verdict is the one content is held to.
 #[must_use]
 pub fn is_nfc(text: &str) -> bool {
     ComposingNormalizerBorrowed::new_nfc().is_normalized(text)
