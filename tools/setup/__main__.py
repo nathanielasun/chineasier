@@ -13,6 +13,14 @@ Run from anywhere in the tree as `python3 tools/setup`. It installs:
 something is missing from them: it is for a tree whose dependencies have been fetched
 once, such as a second working copy.
 
+`app/package.json` pins a release of pnpm in `packageManager`: the one that
+`app/pnpm-lock.yaml` was made with. With the network, pnpm fetches that release for itself
+and runs it. Offline it cannot, and the pnpm on the path runs instead. Any release of the
+pinned major version is accepted then, since the lock file is what fixes the packages and
+`--frozen-lockfile` refuses to change it; a pnpm of another major version is refused, and
+both versions are named. A package manager may upgrade pnpm on its own, and the set-up
+must not stop each time it does.
+
 It never writes a lock file. Each tool is told to refuse a lock file that would have to
 change, and the lock files are compared before and after all the same: a change fails.
 
@@ -118,6 +126,31 @@ def pinned_pnpm() -> str | None:
     return named[len("pnpm@") :].split("+", 1)[0]
 
 
+def major(version: str) -> str:
+    """The major version of a release such as `12.26.0`: what comes before the first dot."""
+    return version.split(".", 1)[0]
+
+
+def offline_pnpm(pinned: str, given: dict[str, str]) -> int:
+    """Offline, the pnpm on the path is held to the major version that is pinned, since it
+    cannot fetch the pinned release; another release of that major version will do."""
+    done = quiet(["pnpm", "--version"], given)
+    installed = done.stdout.strip() if done is not None and done.returncode == 0 else ""
+    if not installed:
+        return fail(
+            f"app/package.json pins pnpm {pinned}, and `pnpm --version` did not say which release is installed; "
+            "--offline cannot fetch the pinned release"
+        )
+    if major(installed) != major(pinned):
+        return fail(
+            f"app/package.json pins pnpm {pinned} and pnpm {installed} is installed, of another major version; "
+            f"--offline cannot fetch the pinned release: install a release of pnpm {major(pinned)}"
+        )
+    if installed != pinned:
+        say(f"app/package.json pins pnpm {pinned}, and pnpm {installed} of the same major version is used offline")
+    return 0
+
+
 def toolchain(offline: bool, given: dict[str, str]) -> int:
     """The Rust toolchain that `rust-toolchain.toml` pins, installed if it is missing."""
     probe = dict(given, RUSTUP_AUTO_INSTALL="0")
@@ -154,13 +187,8 @@ def main(arguments: list[str] | None = None) -> int:
         return fail(f"{named} must be on the path: install rustup, pnpm and uv, and run this again")
 
     pinned = pinned_pnpm()
-    done = quiet(["pnpm", "--version"], given)
-    installed = done.stdout.strip() if done is not None and done.returncode == 0 else None
-    if options.offline and pinned is not None and installed != pinned:
-        return fail(
-            f"app/package.json pins pnpm {pinned} and pnpm {installed} is installed; "
-            "--offline cannot fetch the pinned release"
-        )
+    if options.offline and pinned is not None and offline_pnpm(pinned, given) != 0:
+        return 1
 
     before = digests()
     if toolchain(options.offline, given) != 0:
