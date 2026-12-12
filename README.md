@@ -15,3 +15,14 @@ is installed by the first command below.
 | Start the program | `pnpm --dir app tauri dev` |
 | Build the program | `pnpm --dir app tauri build`, which leaves the application under `target/release/bundle/`. |
 | Run the gate | `python3 tools/gate`, whose options `tools/gate/README.md` gives. |
+
+The names that every part of the program shares are those of
+`docs/architecture/00-contracts.md`: the kinds of node and of edge, the skills, the forms
+of an ID, the records that cross a boundary. Each is written once as code. For Rust that
+is the crate `crates/contracts/`. For the interface it is `app/src/lib/bindings.ts`, which
+is generated from that crate and never edited by hand:
+`cargo run --package chineasier --bin bindings` writes it, and the gate fails when it is
+stale. For Python it is `contracts.py`, kept the same byte for byte in
+`pipeline/src/pipeline/` and `speech/src/speech/`. No other code spells one of these names
+by hand. While the program is being built, a change to them is the lead's to make, with
+file 00's text (`docs/orchestration/README.md`, section 8).
