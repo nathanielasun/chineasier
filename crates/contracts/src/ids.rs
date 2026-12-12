@@ -155,9 +155,15 @@ impl fmt::Display for NodeId {
 pub struct PhraseId;
 
 impl PhraseId {
-    /// The ID's text.
+    /// The whole text of the ID.
     #[must_use]
     pub fn as_str(&self) -> &str {
+        todo!()
+    }
+
+    /// The code alone, without its kind and colon.
+    #[must_use]
+    pub fn code(&self) -> &str {
         todo!()
     }
 }
@@ -175,9 +181,15 @@ impl FromStr for PhraseId {
 pub struct PassageId;
 
 impl PassageId {
-    /// The ID's text.
+    /// The whole text of the ID.
     #[must_use]
     pub fn as_str(&self) -> &str {
+        todo!()
+    }
+
+    /// The code alone, without its kind and colon.
+    #[must_use]
+    pub fn code(&self) -> &str {
         todo!()
     }
 }

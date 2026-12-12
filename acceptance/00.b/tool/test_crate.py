@@ -19,24 +19,16 @@ COPIES = (
 )
 
 ALLOWED = {"serde", "specta", "icu_normalizer"}
-DEPENDENCY_TABLES = ("dependencies", "dev-dependencies", "build-dependencies")
+FOR_TESTS = {"serde_json"}
+DEPENDENCY_TABLES = ("dependencies", "build-dependencies")
 
 # What a source file may not do: open a file, read a clock, read the environment, start a
-# process. Each pattern is tried on the code, with its comments and its strings blanked.
-FORBIDDEN = [
-    r"\bstd\s*::\s*(?:fs|env|process)\b",
-    r"\buse\s+std\s*::\s*\{[^}]*\b(?:fs|env|process)\b[^}]*\}",
-    r"\bSystemTime\b",
-    r"\bInstant\b",
-    r"\bUNIX_EPOCH\b",
-    r"\bFile\s*::",
-    r"\bOpenOptions\b",
-    r"\bCommand\s*::",
-    r"\bread_to_string\b",
-    r"\bread_dir\b",
-    r"\b(?:option_)?env!\s*\(",
-    r"\binclude_(?:str|bytes)!\s*\(",
-]
+# process, reach the network. The source is read as Rust's tokens, so that a string or a
+# comment never hides one; a token that names any of these fails wherever it stands in a path.
+FORBIDDEN = {
+    "fs", "env", "process", "net", "SystemTime", "Instant", "File", "OpenOptions", "Command",
+    "option_env", "include_str", "include_bytes", "include",
+}
 OFFENDERS = [
     "use std::fs;",
     "std::fs::read(path)",
@@ -47,38 +39,126 @@ OFFENDERS = [
     "let f = File::open(p);",
     "std::process::Command::new(\"ls\")",
     "let d = env!(\"CARGO_MANIFEST_DIR\");",
+    "let d = option_env!(\"CARGO_MANIFEST_DIR\");",
     "let s = include_str!(\"x.txt\");",
+    "let s = include_bytes!(\"x.bin\");",
+    "include!(\"x.rs\");",
     "use std::process;",
+    "use std::net::TcpStream;",
+    "let o = OpenOptions::new();",
+    "let process = 1;",
+    # A `//` inside a string must not swallow the rest of its line.
+    "const A: &str = \"media://localhost/asset/\"; std::fs::read(p);",
+    "const A: &str = \"media://localhost/asset/\"; let t = SystemTime::now(); const B: &str = \"media://localhost/capture/\";",
+    "use std::{io::{self, Read}, fs};\nfs::read(\"x\");",
+    # A literal that holds a quote must not open a string.
+    "let q = '\"'; File::open(p);",
+    "let q = '\\''; File::open(p);",
+    "fn f<'a>(x: &'a str) { std::fs::read(x) }",
+    "let s = r#\"a \"quoted\" b\"#; env::var(\"A\");",
+    "let s = br##\"a\"#b\"##; env::var(\"A\");",
+    "let s = b\"a\"; env::var(\"A\");",
+    "/* a */ std::fs::read(p); /* b */",
+    "let s = \"a\\\"b\"; std::fs::read(p);",
 ]
 CLEAN = [
     "use std::fmt;",
     "use std::str::FromStr;",
     "// reads no file, std::fs is not used",
+    "/// A doc comment that says std::env and File::open.\nfn f() {}",
     "/* std::env */ let a = 1;",
+    "/* a /* std::fs */ still a comment, SystemTime */ let a = 1;",
     "let word = \"std::fs\";",
-    "let environment = 1; let filed = 2; let commanded = 3;",
+    "let word = r#\"std::fs \"quoted\" env!(\"A\")\"#;",
+    "let word = b\"std::process\";",
+    "let q = '\"'; let slash = '/'; let quote = '\\''; let a = 1;",
+    "fn f<'a>(x: &'a str) -> &'a str { x }",
+    "let environment = 1; let filed = 2; let commanded = 3; let processed = 4; let internet = 5;",
+    "pub const MEDIA_ASSET: &str = \"media://localhost/asset/\";\npub const MEDIA_CAPTURE: &str = \"media://localhost/capture/\";\n",
+    "let a = x != y; let b = include != 1;".replace("include", "included"),
 ]
 
 
-def blanked(source: str) -> str:
-    source = re.sub(r"/\*.*?\*/", " ", source, flags=re.S)
-    source = re.sub(r"//[^\n]*", " ", source)
-    return re.sub(r'"(?:[^"\\]|\\.)*"', '""', source)
+def tokens(source: str) -> list[str]:
+    """The names in Rust source, with its comments, strings and character literals left out."""
+    found: list[str] = []
+    i, n = 0, len(source)
+    while i < n:
+        ch = source[i]
+        if source.startswith("//", i):
+            end = source.find("\n", i)
+            i = n if end < 0 else end
+        elif source.startswith("/*", i):
+            depth, i = 1, i + 2
+            while i < n and depth:
+                if source.startswith("/*", i):
+                    depth, i = depth + 1, i + 2
+                elif source.startswith("*/", i):
+                    depth, i = depth - 1, i + 2
+                else:
+                    i += 1
+        elif ch == '"':
+            i = after_string(source, i + 1)
+        elif ch == "'":
+            if i + 1 < n and source[i + 1] == "\\":
+                i = source.index("'", i + 3) + 1
+            elif i + 2 < n and source[i + 2] == "'":
+                i += 3
+            else:
+                i += 1  # a lifetime: its name follows as an ordinary name
+        elif ch.isidentifier():
+            j = i + 1
+            while j < n and (source[j].isalnum() or source[j] == "_"):
+                j += 1
+            word = source[i:j]
+            if word in ("r", "br", "cr") and j < n and source[j] in '#"':
+                k = j
+                while k < n and source[k] == "#":
+                    k += 1
+                if k < n and source[k] == '"':
+                    closing = '"' + "#" * (k - j)
+                    end = source.find(closing, k + 1)
+                    i = n if end < 0 else end + len(closing)
+                    continue
+            if word in ("b", "c") and j < n and source[j] == '"':
+                i = after_string(source, j + 1)
+                continue
+            if word == "b" and j + 1 < n and source[j] == "'":
+                i = source.index("'", j + 2 if source[j + 1] == "\\" else j + 1) + 1
+                continue
+            found.append(word)
+            i = j
+        else:
+            i += 1
+    return found
+
+
+def after_string(source: str, i: int) -> int:
+    while i < len(source):
+        if source[i] == "\\":
+            i += 2
+        elif source[i] == '"':
+            return i + 1
+        else:
+            i += 1
+    return i
 
 
 def offences(source: str) -> list[str]:
-    code = blanked(source)
-    return [pattern for pattern in FORBIDDEN if re.search(pattern, code)]
+    return [word for word in tokens(source) if word in FORBIDDEN]
 
 
-def required(manifest: dict) -> set[str]:
+def required(manifest: dict) -> tuple[set[str], set[str]]:
+    """The crates that a manifest requires, and the crates it requires for development alone."""
     names: set[str] = set()
+    development = set(manifest.get("dev-dependencies", {}))
     for table in DEPENDENCY_TABLES:
         names |= set(manifest.get(table, {}))
     for target in manifest.get("target", {}).values():
         for table in DEPENDENCY_TABLES:
             names |= set(target.get(table, {}))
-    return names
+        development |= set(target.get("dev-dependencies", {}))
+    return names, development
 
 
 class Crate(unittest.TestCase):
@@ -87,13 +167,15 @@ class Crate(unittest.TestCase):
         self.assertIn("crates/contracts", top["workspace"]["members"])
         manifest = tomllib.loads((CRATE / "Cargo.toml").read_text(encoding="utf-8"))
         self.assertEqual("contracts", manifest["package"]["name"])
-        self.assertEqual(ALLOWED, required(manifest))
-        sources = sorted(path for path in CRATE.rglob("*.rs") if "target" not in path.relative_to(CRATE).parts)
+        names, development = required(manifest)
+        self.assertEqual(ALLOWED, names)
+        self.assertLessEqual(development, FOR_TESTS)
+        sources = sorted((CRATE / "src").rglob("*.rs"))
         self.assertIn(CRATE / "src" / "lib.rs", sources)
         for path in sources:
             with self.subTest(file=path.relative_to(ROOT).as_posix()):
                 found = offences(path.read_text(encoding="utf-8"))
-                self.assertEqual([], found, "opens a file, reads a clock or the environment, or starts a process")
+                self.assertEqual([], found, "opens a file, reads a clock or the environment, starts a process, or names the network")
 
     def test_s026_the_check_can_tell(self) -> None:
         # The scan above must find each thing that the statement rules out, and none that it allows.
@@ -101,14 +183,16 @@ class Crate(unittest.TestCase):
             self.assertNotEqual([], offences(snippet), snippet)
         for snippet in CLEAN:
             self.assertEqual([], offences(snippet), snippet)
-        self.assertEqual({"serde"}, required({"dependencies": {"serde": {}}}))
+        self.assertEqual(["fs"], offences("const A: &str = \"media://localhost/asset/\"; std::fs::read(p);"))
+        self.assertEqual(["SystemTime"], offences(OFFENDERS[18]))
+        self.assertEqual(({"serde"}, set()), required({"dependencies": {"serde": {}}}))
         self.assertEqual(
-            {"serde", "serde_json", "cc"},
+            ({"serde", "cc"}, {"serde_json", "tempfile"}),
             required(
                 {
                     "dependencies": {"serde": {}},
                     "dev-dependencies": {"serde_json": {}},
-                    "target": {"cfg(unix)": {"build-dependencies": {"cc": {}}}},
+                    "target": {"cfg(unix)": {"build-dependencies": {"cc": {}}, "dev-dependencies": {"tempfile": {}}}},
                 }
             ),
         )

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+import string
 import sys
 from collections.abc import Callable
 from functools import lru_cache
@@ -45,13 +46,9 @@ def read(case: dict[str, Any]) -> dict[str, Any]:
             "text": str(node),
         }
     if reader == "phrase":
-        got = c.parse_phrase_id(text)
-        assert got in (text, text.split(":", 1)[1]), f"{text!r} read as {got!r}"
-        return {}
+        return {"code": c.parse_phrase_id(text)}
     if reader == "passage":
-        got = c.parse_passage_id(text)
-        assert got in (text, text.split(":", 1)[1]), f"{text!r} read as {got!r}"
-        return {}
+        return {"code": c.parse_passage_id(text)}
     if reader == "piece":
         character, path = c.parse_piece(text)
         return {"character": character, "path": path}
@@ -74,6 +71,8 @@ def expected(case: dict[str, Any]) -> dict[str, Any]:
     reader = case["reader"]
     if reader == "id":
         return {k: case[k] for k in ("kind", "key", "written", "reading")} | {"text": case["text"]}
+    if reader in ("phrase", "passage"):
+        return {"code": case["text"].split(":", 1)[1]}
     if reader == "piece":
         return {"character": case["character"], "path": case["path"]}
     if reader == "version":
@@ -251,6 +250,15 @@ def test_s014_a_reading_is_one_or_more_syllables_each_of_letters_and_a_tone() ->
     assert c.parse_reading("lv4") == ("lv4",)
     assert c.parse_reading("de5") == ("de5",)
     assert c.parse_reading("nar3") == ("nar3",)
+    for letter in string.ascii_lowercase:
+        syllable = f"{letter}v3"
+        if letter in "nl":
+            assert c.parse_reading(syllable) == (syllable,), syllable
+            assert str(c.parse_id(f"sound:{syllable}")) == f"sound:{syllable}"
+        else:
+            assert refuses(lambda s=syllable: c.parse_reading(s)), syllable  # type: ignore[misc]
+            assert refuses(lambda s=syllable: c.parse_id(f"sound:{s}")), syllable  # type: ignore[misc]
+            assert refuses(lambda s=syllable: c.parse_id(f"word:你好:ni3{s}")), syllable  # type: ignore[misc]
 
 
 def test_s015_a_reading_goes_between_its_two_notations() -> None:
@@ -280,6 +288,8 @@ def test_s017_a_phrase_a_passage_and_a_piece_are_named_and_are_no_nodes() -> Non
     assert c.parse_piece("piece:你:1.0") == ("你", "1.0")
     for text in ["phrase:p000123", "passage:t000123", "piece:你:1", "piece:你:1.0"]:
         assert refuses(lambda t=text: c.parse_id(t)), text  # type: ignore[misc]
+    assert c.parse_phrase_id("phrase:p000123") == "p000123"
+    assert c.parse_passage_id("passage:t000123") == "t000123"
     assert refuses(lambda: c.parse_phrase_id("passage:t000123"))
     assert refuses(lambda: c.parse_passage_id("phrase:p000123"))
     assert refuses(lambda: c.parse_piece("phrase:p000123"))
@@ -333,6 +343,8 @@ NAMED: list[tuple[str, str, bool]] = [
     ("id", "word:你 好:ni3hao3", False), ("id", "char:\t", False), ("id", "char:\n", False),
     ("id", "char:\u00a0", False), ("id", "char:\u3000", False),
     ("id", "char:\uf900", False), ("id", "word:\uf900:qi3", False),
+    ("id", "comp: ", False), ("id", "comp:\t", False), ("id", "comp:\u3000", False),
+    ("id", "comp:\uf900", False),
     ("id", "word:你好", False), ("id", "word::ni3", False), ("id", "word:你好:", False),
     ("id", "word:你:好:ni3", False),
     ("id", "sound:3", False), ("id", "sound:ni", False), ("id", "sound:ni0", False),

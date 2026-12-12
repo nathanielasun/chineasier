@@ -637,6 +637,24 @@
  },
  {
   "reader": "id",
+  "text": "comp: ",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "comp:\t",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "comp:\u3000",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
   "text": "char:\n",
   "ok": false,
   "stmt": 11
@@ -788,6 +806,12 @@
  {
   "reader": "id",
   "text": "char:\uf900",
+  "ok": false,
+  "stmt": 12
+ },
+ {
+  "reader": "id",
+  "text": "comp:\uf900",
   "ok": false,
   "stmt": 12
  },

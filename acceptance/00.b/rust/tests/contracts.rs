@@ -301,14 +301,12 @@ fn read(case: &Value) -> Option<Value> {
             })
         }),
         "phrase" => text.parse::<PhraseId>().ok().map(|id| {
-            let got = id.as_str();
-            assert!(got == text || Some(got) == text.split_once(':').map(|p| p.1), "{text:?} read as {got:?}");
-            json!({})
+            assert_eq!(id.as_str(), text, "the whole text");
+            json!({"code": id.code()})
         }),
         "passage" => text.parse::<PassageId>().ok().map(|id| {
-            let got = id.as_str();
-            assert!(got == text || Some(got) == text.split_once(':').map(|p| p.1), "{text:?} read as {got:?}");
-            json!({})
+            assert_eq!(id.as_str(), text, "the whole text");
+            json!({"code": id.code()})
         }),
         "piece" => text
             .parse::<Piece>()
@@ -332,6 +330,7 @@ fn expected(case: &Value) -> Value {
             "kind": case["kind"], "key": case["key"], "written": case["written"],
             "reading": case["reading"], "text": case["text"], "as_str": case["text"],
         }),
+        "phrase" | "passage" => json!({"code": case["text"].as_str().unwrap().split_once(':').unwrap().1}),
         "piece" => json!({"character": case["character"], "path": case["path"]}),
         "version" => json!({"major": case["major"], "minor": case["minor"]}),
         "spaced" => json!({"syllables": case["syllables"], "unspaced": case["unspaced"], "again": case["text"]}),
@@ -449,6 +448,17 @@ fn s014_a_reading_is_one_or_more_syllables_each_of_letters_and_a_tone() {
     for ok in ["nv3", "lv4", "nar3", "nve4"] {
         assert!(ok.parse::<Reading>().is_ok(), "{ok}");
     }
+    for letter in 'a'..='z' {
+        let syllable = format!("{letter}v3");
+        if letter == 'n' || letter == 'l' {
+            assert!(syllable.parse::<Reading>().is_ok(), "{syllable}");
+            assert!(format!("sound:{syllable}").parse::<NodeId>().is_ok(), "{syllable}");
+        } else {
+            assert!(syllable.parse::<Reading>().is_err(), "{syllable} is a reading");
+            assert!(format!("sound:{syllable}").parse::<NodeId>().is_err(), "sound:{syllable} is read");
+            assert!(format!("word:你好:ni3{syllable}").parse::<NodeId>().is_err(), "{syllable} in a word");
+        }
+    }
 }
 
 #[test]
@@ -488,6 +498,10 @@ fn s017_a_phrase_a_passage_and_a_piece_are_named_and_are_no_nodes() {
     for text in ["phrase:p000123", "passage:t000123", "piece:你:1", "piece:你:1.0"] {
         assert!(text.parse::<NodeId>().is_err(), "{text} is read as a node");
     }
+    let phrase: PhraseId = "phrase:p000123".parse().unwrap();
+    assert_eq!((phrase.as_str(), phrase.code()), ("phrase:p000123", "p000123"));
+    let passage: PassageId = "passage:t000123".parse().unwrap();
+    assert_eq!((passage.as_str(), passage.code()), ("passage:t000123", "t000123"));
     assert!("passage:t000123".parse::<PhraseId>().is_err());
     assert!("phrase:p000123".parse::<PassageId>().is_err());
     assert!("phrase:p000123".parse::<Piece>().is_err());

@@ -24,6 +24,44 @@ def doc() -> dict:
     return doctables.read()
 
 
+SAMPLE = """\
+/**
+ * A skill; one of seven, say: it's one, or "two".
+ */
+export type Skill =
+/**
+ * Hear it, then read; or not, */
+"listen" | // after a name; and, a comma
+"read" | /* block; with, both */ "read_aloud";
+
+/** A count of events; and their time, in ms. */
+export type CountMs = {
+/** The count; of, things. */
+count: number; // after it, a ; and a ,
+ms: number, /* b; c, */ other: string | null };
+
+export const maxTries = 3 as const; // note; here, too
+/* a block before */ export const mediaAsset = "media://localhost/asset/" as const;
+export const names = [
+// first, then; second
+"a", "b"] as const;
+"""
+
+
+def the_reader_can_tell(test: unittest.TestCase) -> None:
+    """The reader of `bindings.ts` is tried on text that carries comments, as specta writes them."""
+    test.assertEqual(["listen", "read", "read_aloud"], ts.union("Skill", SAMPLE))
+    test.assertEqual({"count": "number", "ms": "number", "other": "string|null"}, ts.fields("CountMs", SAMPLE))
+    test.assertEqual(3, ts.constant("maxTries", SAMPLE))
+    test.assertEqual("media://localhost/asset/", ts.constant("mediaAsset", SAMPLE))
+    test.assertEqual(["a", "b"], ts.constant("names", SAMPLE))
+    # A name that is not there is a failure, and so is a union of anything but names.
+    with test.assertRaises(AssertionError):
+        ts.union("Missing", SAMPLE)
+    with test.assertRaises(AssertionError):
+        ts.union("CountMs", SAMPLE)
+
+
 class Constants(unittest.TestCase):
     def test_s001_the_kinds_of_node_are_the_seven_of_section_2_1(self) -> None:
         self.assertEqual(doc()["node_kinds"], ts.constant("nodeKinds"))
@@ -115,6 +153,7 @@ class Types(unittest.TestCase):
         self.assertEqual("media://localhost/capture/", ts.constant("mediaCapture"))
 
     def test_s027_bindings_ts_carries_the_names(self) -> None:
+        the_reader_can_tell(self)  # the reader below is tried on comments before it is trusted with the file
         d = doc()
         unions = {
             "NodeKind": d["node_kinds"],
