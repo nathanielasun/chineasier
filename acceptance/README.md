@@ -1,0 +1,110 @@
+# The acceptance tests
+
+Each unit of the build has a folder here, under the name the work list gives it:
+`acceptance/02.14/`, `acceptance/06.11a/`, `acceptance/00.a/`, `acceptance/F.1/`. The
+folder holds the unit's numbered list of statements and one test or more for each.
+`docs/orchestration/README.md`, called the outline here, says why the tests are kept
+apart from the code and who writes them (its section 4). This file is the home of how
+they are written down, so that the gate can read them.
+
+Only a test writer writes in a unit's folder, and only the lead writes `joined.tsv`. No
+builder writes anywhere under `acceptance/`.
+
+## The list of statements
+
+`statements.md` opens with one heading, the unit's name in backticks and the title of its
+entry in the work list. After it comes one item for each statement, numbered from 1 with
+no number left out, in the order of the text:
+
+    # `02.14` Replay
+
+    1. **A record of attempts replayed twice** gives the same state both times.
+       - test
+    2. **Nothing is written to the profile** while a replay runs.
+       - test, passes on empty code: empty code writes nothing either
+    3. **Every scorer is run again** on the captures it scored.
+       - test, waits for `03.9`, `06.5`
+    4. **The replay of the full record** ends within the limit.
+       - test, slow
+    5. **The pressure during a light stroke** is above the floor.
+       - by hand: the owner has to hold the trackpad. Result: `harness/F.1/s005.json`
+
+A statement's first line is its number, a full stop, and its **opening words in bold**.
+Where the unit has a build step, the opening words are the step's own, letter for letter,
+so that a script can find them in the step. The rest of the statement may follow, on that
+line and on lines after it.
+
+Under each statement stands exactly one line that says how it is tried. It is indented by
+three spaces and begins with a hyphen. It has one of two forms.
+
+- `test`, which may be followed by any of these marks, each after a comma, in this order:
+  - `passes on empty code: ` and the reason. The statement holds of code that does
+    nothing, as a statement that something never happens can.
+  - `waits for ` and the units, each in backticks, that the test cannot be run without
+    (the outline's section 4, "A unit that waits").
+  - `slow`. The test takes minutes or hours and belongs to the slow part of the gate.
+- `by hand: `, the reason that no test can try it, a full stop, and then `Result: ` with
+  the path of the file that its result is written to, in backticks. The file is in the
+  unit's folder under `harness/`.
+
+## The tests
+
+A test is named by the number of its statement, written with three digits: statement 7 is
+`s007`. A statement may have several tests. Every test has the number of one statement of
+the list.
+
+Tests stand in a folder for each way of running them, and a unit has only the folders it
+needs.
+
+| Folder | Holds | Run by | A test is named |
+|---|---|---|---|
+| `tool/` | Tests that try the tree or a command from outside, with Python's standard library alone, in files named `test_*.py` | `python3 -m unittest`, with the Python that runs the gate | a method `test_s007_…` |
+| `pipeline/` | Tests of the `pipeline/` package, in files named `test_*.py` | `pytest`, in that package's environment | a function `test_s007_…` |
+| `speech/` | Tests of the `speech/` package, in files named `test_*.py` | `pytest`, in that package's environment | a function `test_s007_…` |
+| `rust/` | A Cargo package of its own, named `acceptance-` and the unit's name with each full stop written as a hyphen, and listed among the workspace's members | `cargo test` on that package | a function `s007_…` |
+| `web/` | Tests of what is under `app/`, in files named `*.test.ts` | `vitest`, as `app/` has it set up | a test whose title begins `s007 ` |
+
+A test fails on code that does not do what its statement says. A test that needs a
+network fails, since the gate is run with the network unused.
+
+## What the gate holds a folder to
+
+- **The list is well formed**, as above.
+- **Coverage.** Every statement tried by a test has at least one test of its number, and
+  no test has a number that the list lacks.
+- **The opening words.** Where the unit has a build step, each statement's opening words
+  stand in that step of the unit's file, and in the list's order.
+- **The tests pass**, apart from those that are owed.
+- **The tests are kept.** For a joined unit the folder is, bit for bit, what `joined.tsv`
+  records. For a unit in flight the gate is given the test writer's commit, as
+  `--tests 02.14=<commit>`, and the folder must be what that commit holds. A folder that
+  is neither joined nor named in this way fails.
+
+**Owed.** Three things are reported as owed and fail nothing: a test that waits for a unit
+which is not joined yet, a slow test whose result is not there, and a check by hand whose
+result is not there. Once the unit is joined the test is run like any other, and once a
+result is there the gate reads its verdict.
+
+## The record of joined units
+
+`joined.tsv` has a line for each joined unit, in the order they were joined: the unit's
+name, a tab, and the git tree of its folder here as it was joined
+(`git rev-parse HEAD:acceptance/02.14`). The lead adds the line as it joins the unit, and
+writes it again when a proof adds a test to a joined unit's folder. A unit is joined, for
+the gate, exactly when it has a line.
+
+## A result
+
+A check by hand and a slow test each leave a result: a JSON file with these fields.
+
+| Field | Holds |
+|---|---|
+| `unit` | The unit's name |
+| `statement` | The statement's number |
+| `verdict` | `holds` or `fails` |
+| `commit` | The commit the check was made on, in full |
+| `numbers` | What was measured, as an object of names and numbers. It may be empty. |
+| `note` | Optional: a sentence on anything the numbers do not say |
+
+A check by hand writes its result where its statement says. The slow part of the gate
+writes the result of statement 4 of unit `02.14` to `tools/gate/results/02.14/s004.json`.
