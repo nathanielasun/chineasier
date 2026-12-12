@@ -615,6 +615,57 @@ def configured(security: object) -> list[Failure]:
         return network.check_config(root)
 
 
+CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index#"
+
+
+def cargo_metadata(edge: bool, hyper_listed: bool = True) -> dict[str, object]:
+    """A short sample of what `cargo metadata --format-version 1 --filter-platform …`
+    prints, with the fields that the gate reads. `reqwest` and `hyper` are among the
+    packages, and `tauri` requires `reqwest` only with `edge`, as Cargo leaves the edge out
+    for a platform that does not need it. Without `hyper_listed`, `hyper` is missing from
+    `packages`, and only its ID names it."""
+    app = "path+file:///top/src-tauri#chineasier@0.1.0"
+    lesson = "path+file:///top/crates/lesson#0.1.0"
+    tauri, serde, reqwest, hyper = (
+        CRATES_IO + name for name in ("tauri@2.13.0", "serde@1.0.230", "reqwest@0.13.5", "hyper@1.13.1")
+    )
+
+    def package(identifier: str, name: str, version: str, source: str | None) -> dict[str, object]:
+        return {"name": name, "version": version, "id": identifier, "license": "MIT", "source": source}
+
+    def node(identifier: str, *requires: str) -> dict[str, object]:
+        kinds = [{"kind": None, "target": None}]
+        deps = [{"name": item.split("#")[1].split("@")[0], "pkg": item, "dep_kinds": kinds} for item in requires]
+        return {"id": identifier, "dependencies": list(requires), "deps": deps, "features": ["default"]}
+
+    registry = CRATES_IO.rstrip("#")
+    packages = [
+        package(app, "chineasier", "0.1.0", None),
+        package(lesson, "lesson", "0.1.0", None),
+        package(tauri, "tauri", "2.13.0", registry),
+        package(serde, "serde", "1.0.230", registry),
+        package(reqwest, "reqwest", "0.13.5", registry),
+    ]
+    if hyper_listed:
+        packages.append(package(hyper, "hyper", "1.13.1", registry))
+    nodes = [
+        node(app, tauri, serde),
+        node(lesson),
+        node(tauri, serde, *([reqwest] if edge else [])),
+        node(serde),
+        node(reqwest, hyper),
+        node(hyper),
+    ]
+    return {
+        "packages": packages,
+        "workspace_members": [app, lesson],
+        "resolve": {"nodes": nodes, "root": None},
+        "target_directory": "/top/target",
+        "version": 1,
+        "workspace_root": "/top",
+    }
+
+
 def chained() -> list[Failure]:
     """The path by which the workspace requires a crate, as a failure."""
     names = {"a": "app", "t": "tauri", "r": "reqwest", "s": "serde"}
@@ -2827,6 +2878,15 @@ CASES = [
     ),
     Case("network: no crate that speaks to the network", lambda: network.check_crates(["serde", "tokio", "uuid"], {})),
     Case("network: the path by which a crate is required", chained, ("app → tauri → reqwest",)),
+    Case(
+        "network: the crates that a member of the workspace reaches, one named by its ID alone",
+        lambda: network.check_metadata(cargo_metadata(edge=True, hyper_listed=False), {}),
+        ("; required by chineasier → tauri → reqwest → hyper", "`reqwest` speaks to the network"),
+    ),
+    Case(
+        "network: crates that Cargo lists and that no member of the workspace reaches",
+        lambda: network.check_metadata(cargo_metadata(edge=False), {}),
+    ),
     Case(
         "network: imports of the network in Python",
         lambda: network.check_python(

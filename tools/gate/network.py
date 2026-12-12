@@ -9,9 +9,10 @@ only downloads are those the architecture names. A script can hold four things t
   a scheme of the network alone does. The policy for development (`devCsp`), where there
   is one, is held to the same, except that it may name `localhost` and the names that end
   in `.localhost`, which Tauri gives its own schemes.
-- No crate that speaks to the network is among the workspace's dependencies, as Cargo
-  builds them for the program's target, unless `EXCEPTED` names it with a reason. The
-  crates are those of `CRATES`, and a failure names the path by which one is required.
+- No crate that speaks to the network is among the workspace's dependencies, unless
+  `EXCEPTED` names it with a reason. The dependencies are the crates that a member of the
+  workspace reaches (`built`) in what Cargo resolves for the program's target, `TARGET`.
+  The crates are those of `CRATES`, and a failure names the path by which one is required.
 - No Python module of the two packages imports a module of the network, but the files of
   `MAY_FETCH`. The modules are those of `MODULES`.
 - No address of a host but `localhost` is written in the program's own sources, under
@@ -39,7 +40,8 @@ POLICY = "src-tauri/tauri.conf.json"
 LOCK = "Cargo.lock"
 
 # The crates that speak to the network: clients and servers of HTTP, of WebSockets and of
-# QUIC, resolvers of names, mail, and the plugins of Tauri that reach a server.
+# QUIC, resolvers of names, mail, the plugins of Tauri that reach a server, and the crates
+# of sockets under all of them, `mio` and `socket2`.
 CRATES = frozenset(
     {
         "actix-web",
@@ -55,9 +57,11 @@ CRATES = frozenset(
         "hyper-util",
         "isahc",
         "lettre",
+        "mio",
         "quinn",
         "reqwest",
         "rocket",
+        "socket2",
         "surf",
         "tauri-plugin-http",
         "tauri-plugin-updater",
@@ -245,21 +249,63 @@ def built(metadata: dict[str, object]) -> list[str]:
     `dependencies` of `resolve.nodes`, in what `cargo metadata --format-version 1`
     prints. The members themselves are left out. A package that is listed under
     `packages` and that no member reaches is left out too."""
-    raise NotImplementedError
+    names, requires, members = graph(metadata)
+    seen = set(members)
+    queue = deque(members)
+    while queue:
+        for following in requires.get(queue.popleft(), []):
+            if following not in seen:
+                seen.add(following)
+                queue.append(following)
+    return sorted({name_of(names, identifier) for identifier in seen - set(members)})
 
 
-def crate_graph(root: Path) -> tuple[dict[str, str], dict[str, list[str]], list[str]]:
-    """The packages that Cargo builds for the program's target: each one's name by its ID,
-    what each one requires, and the workspace's own."""
+def graph(metadata: dict[str, object]) -> tuple[dict[str, str], dict[str, list[str]], list[str]]:
+    """From what `cargo metadata` prints: each package's name by its ID, what each one
+    requires by `resolve.nodes`, and the members of the workspace."""
+    packages = metadata.get("packages")
+    names = {
+        str(item["id"]): str(item["name"])
+        for item in (packages if isinstance(packages, list) else [])
+        if isinstance(item, dict) and "id" in item and "name" in item
+    }
+    resolve = metadata.get("resolve")
+    nodes = resolve.get("nodes") if isinstance(resolve, dict) else None
+    requires = {
+        str(node["id"]): [str(item) for item in node.get("dependencies") or []]
+        for node in (nodes if isinstance(nodes, list) else [])
+        if isinstance(node, dict) and "id" in node
+    }
+    members = metadata.get("workspace_members")
+    return names, requires, [str(item) for item in (members if isinstance(members, list) else [])]
+
+
+def name_of(names: dict[str, str], identifier: str) -> str:
+    """A package's name: as `packages` gives it, else as its ID holds it. Cargo writes an
+    ID as `source#name@version`, or `source#version` where the name is the folder's, and
+    before Rust 1.77 as `name version (source)`."""
+    if identifier in names:
+        return names[identifier]
+    source, hash_sign, fragment = identifier.rpartition("#")
+    if not hash_sign:
+        return identifier.split(" ", 1)[0]
+    if "@" in fragment:
+        return fragment.split("@", 1)[0]
+    return source.rstrip("/").rsplit("/", 1)[-1]
+
+
+def workspace_metadata(root: Path) -> dict[str, object]:
+    """What `cargo metadata` prints for the program's target: `resolve` then holds only the
+    edges that the target's dependencies give."""
     words = ["cargo", "metadata", "--locked", "--offline", "--format-version", "1", "--filter-platform", TARGET]
     environment = toolchain.offline_environment()
     done = subprocess.run(words, cwd=root, env=environment, capture_output=True, text=True, check=False)
     if done.returncode != 0:
         raise ValueError((done.stderr.strip() or "cargo metadata failed").splitlines()[-1])
     metadata = json.loads(done.stdout)
-    names = {item["id"]: item["name"] for item in metadata["packages"]}
-    requires = {node["id"]: list(node.get("dependencies") or []) for node in (metadata.get("resolve") or {}).get("nodes", [])}
-    return names, requires, list(metadata["workspace_members"])
+    if not isinstance(metadata, dict):
+        raise ValueError("cargo metadata printed no object")
+    return metadata
 
 
 def chain(names: dict[str, str], requires: dict[str, list[str]], members: list[str], target: str) -> list[str]:
@@ -268,8 +314,8 @@ def chain(names: dict[str, str], requires: dict[str, list[str]], members: list[s
     queue = deque([[member] for member in members])
     while queue:
         path = queue.popleft()
-        if names.get(path[-1]) == target:
-            return [names[item] for item in path]
+        if name_of(names, path[-1]) == target:
+            return [name_of(names, item) for item in path]
         for following in requires.get(path[-1], []):
             if following not in seen:
                 seen.add(following)
@@ -277,21 +323,26 @@ def chain(names: dict[str, str], requires: dict[str, list[str]], members: list[s
     return []
 
 
-def check_workspace(root: Path) -> list[Failure]:
-    try:
-        names, requires, members = crate_graph(root)
-    except (OSError, ValueError, KeyError, json.JSONDecodeError) as error:
-        return [Failure(CHECK, LOCK, 0, f"the workspace's dependencies could not be read: {error}")]
-    own = {names[member] for member in members if member in names}
-    found = check_crates([name for name in names.values() if name not in own], EXCEPTED)
+def check_metadata(metadata: dict[str, object], excepted: Mapping[str, str]) -> list[Failure]:
+    """`check_crates` on the crates that `built` finds, each failure with the path by which
+    a member of the workspace requires its crate."""
+    names, requires, members = graph(metadata)
     shown: list[Failure] = []
-    for failure in found:
+    for failure in check_crates(built(metadata), excepted):
         named = re.match(r"^`([^`]+)` speaks", failure.message)
         path = chain(names, requires, members, named.group(1)) if named else []
         if path:
             failure = Failure(failure.check, failure.path, failure.line, f"{failure.message}; required by {' → '.join(path)}")
         shown.append(failure)
     return shown
+
+
+def check_workspace(root: Path) -> list[Failure]:
+    try:
+        metadata = workspace_metadata(root)
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        return [Failure(CHECK, LOCK, 0, f"the workspace's dependencies could not be read: {error}")]
+    return check_metadata(metadata, EXCEPTED)
 
 
 # ---------------------------------------------------------------------------------------
