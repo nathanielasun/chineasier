@@ -1,0 +1,7 @@
+# What is built and installed, the lock file, and the types that the Rust code generates
+# (src-tauri/src/bin/bindings.rs).
+build/
+.svelte-kit/
+node_modules/
+pnpm-lock.yaml
+src/lib/bindings.ts
