@@ -374,6 +374,26 @@ def started_on(version: tuple[int, int, int] | None) -> list[Failure]:
     return [Failure("trial", "", done.returncode, said or "it printed nothing")]
 
 
+def uncommitted_after(changes: dict[str, str]) -> list[Failure]:
+    """Why the slow part would give no verdict on a repository of one commit, after these
+    files are written over it, as a failure, or none where it would give one."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        words = ["git", "-c", "user.name=gate", "-c", "user.email=gate@localhost", "-c", "commit.gpgsign=false"]
+        environment = toolchain.git_environment()
+        (root / "README.md").write_text("A tree.\n")
+        (root / units.RESULTS / "02.14").mkdir(parents=True)
+        (root / units.RESULTS / "02.14" / "s002.json").write_text("{}\n")
+        subprocess.run(["git", "init", "--quiet"], cwd=root, env=environment, check=True)
+        subprocess.run([*words, "add", "--all"], cwd=root, env=environment, check=True)
+        subprocess.run([*words, "commit", "--quiet", "-m", "one"], cwd=root, env=environment, check=True)
+        for name, text in changes.items():
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text(text)
+        reason = units.uncommitted(root)
+    return [Failure("trial", "", 0, reason)] if reason is not None else []
+
+
 def with_nothing(check: Callable[[Path], list[Failure]]) -> list[Failure]:
     """Runs a whole check on a folder that holds none of the files it reads."""
     with tempfile.TemporaryDirectory() as folder:
@@ -401,12 +421,13 @@ def tool_test(*methods: tuple[str, bool]) -> str:
 
 
 def result(verdict: str = "holds", statement: int = 2, **changed: object) -> str:
-    """The result of a check by hand or of a slow test."""
+    """The result of a check by hand or of a slow test, made on the commit that `{head}`
+    stands for where `tried` writes it."""
     fields: dict[str, object] = {
         "unit": "02.14",
         "statement": statement,
         "verdict": verdict,
-        "commit": "0" * 40,
+        "commit": "{head}",
         "numbers": {},
     }
     fields.update(changed)
@@ -418,6 +439,7 @@ def tried(
     *,
     later: dict[str, str] | None = None,
     later_committed: bool = False,
+    results: dict[str, str] | None = None,
     joined: str | None = "as it is",
     named: bool = False,
     empty: bool = False,
@@ -440,8 +462,10 @@ def tried(
     that the run has to leave behind, and `lacks` one that it must not. `given` names
     further commits to the gate, as `--tests` does, where `later` stands for the commit
     made last. `links` are made under `acceptance/` before the first commit, each to the
-    path it is given. `run` stands in for what runs a folder's tests. What is owed comes
-    back after the failures.
+    path it is given. `results` are written under `tools/gate/results/` after every commit,
+    and are not committed, as the slow part leaves them. In a text of `later` or of
+    `results`, `{head}` stands for the commit that is the head as it is written. `run`
+    stands in for what runs a folder's tests. What is owed comes back after the failures.
     """
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
@@ -456,7 +480,7 @@ def tried(
         def write(name: str, text: str) -> None:
             path = root / name
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text)
+            path.write_text(text.replace("{head}", git("rev-parse", "HEAD")) if "{head}" in text else text)
 
         git("init", "--quiet")
         first = {
@@ -482,6 +506,8 @@ def tried(
         if later_committed:
             git("add", "--all")
             git("commit", "--quiet", "--message", "later")
+        for name, text in (results or {}).items():
+            write(f"{units.RESULTS}/{name}", text)
         commits = {"02.14": commit} if named else {}
         for unit, which in (given or {}).items():
             commits[unit] = git("rev-parse", "HEAD") if which == "later" else which
@@ -573,6 +599,8 @@ OTHER_UNIT = {
     "03.9/tool/test_scoring.py": tool_test(("test_s001_scored", True)),
 }
 TWO_TESTS = tool_test(("test_s001_same_state", True), ("test_s002_scorers", True))
+# The faultless unit with a second statement, whose test is slow.
+SLOW_TWO = {"02.14/statements.md": TWO + "   - test, slow\n", "02.14/tool/test_replay.py": TWO_TESTS}
 
 
 # ---------------------------------------------------------------------------------------
@@ -2433,6 +2461,48 @@ CASES = [
             slow=True,
             leaves="tools/gate/results/02.14/s002.json",
         ),
+    ),
+    Case(
+        "tests: a slow test's stored result, made on the tree that stands, holds",
+        lambda: tried(SLOW_TWO, later_committed=True, results={"02.14/s002.json": result()}),
+    ),
+    Case(
+        "tests: a slow test's stored result, made on the tree that stands, fails",
+        lambda: tried(SLOW_TWO, later_committed=True, results={"02.14/s002.json": result("fails")}),
+        ("statement 2 of `02.14` fails, by its result",),
+    ),
+    Case(
+        "tests: a slow test's stored result, made on a commit that the tree has moved on from, is owed",
+        lambda: tried(
+            SLOW_TWO,
+            later={f"{units.RESULTS}/02.14/s002.json": result("fails"), "notes.txt": "A note.\n"},
+            later_committed=True,
+        ),
+        ("owed: statement 2: its test is slow, and its result, `tools/gate/results/02.14/s002.json`, says nothing of this tree: it was made on",),
+    ),
+    Case(
+        "tests: a slow test's stored result, made on the last commit of a tree with a change not committed, is owed",
+        lambda: tried(SLOW_TWO, results={"02.14/s002.json": result()}),
+        ("owed: statement 2: its test is slow, and its result, `tools/gate/results/02.14/s002.json`, says nothing of this tree: it was made on",),
+    ),
+    Case(
+        "tests: a slow test's stored result, made on a commit that the repository does not know, is owed",
+        lambda: tried(SLOW_TWO, later_committed=True, results={"02.14/s002.json": result(commit="1" * 40)}),
+        ("owed: statement 2: its test is slow, and its result, `tools/gate/results/02.14/s002.json`, says nothing of this tree: it names 111111111111, which the repository does not know",),
+    ),
+    Case(
+        "tests: the slow part on a tree with a change that is not committed",
+        lambda: uncommitted_after({"README.md": "A tree, changed.\n", "notes.txt": "A note.\n"}),
+        ("the tree holds a change that is not committed, as in `README.md`",),
+    ),
+    Case(
+        "tests: the slow part on a tree with a file that git does not track",
+        lambda: uncommitted_after({"notes.txt": "A note.\n"}),
+        ("the tree holds a change that is not committed, as in `notes.txt`",),
+    ),
+    Case(
+        "tests: the slow part on a tree whose results alone have changed",
+        lambda: uncommitted_after({f"{units.RESULTS}/02.14/s002.json": "[]\n", f"{units.RESULTS}/02.14/s003.json": "[]\n"}),
     ),
     Case(
         "tests: before the unit has code, a test that passes and is not marked so",

@@ -117,6 +117,15 @@ def gate(arguments: list[str] | None) -> int:
         return 0
 
     root = Path(__file__).resolve().parents[2]
+    if options.slow:
+        # The slow part's results name the commit they were made on, which must be the tree.
+        try:
+            changed = units.uncommitted(root)
+        except units.NoVerdict as error:
+            changed = str(error)
+        if changed is not None:
+            print("gate: no verdict is given: " + changed, file=sys.stderr)
+            return 2
     reason = toolchain.ready(root)
     if reason is not None:
         print("gate: no verdict is given: " + reason, file=sys.stderr)

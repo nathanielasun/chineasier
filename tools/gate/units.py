@@ -7,7 +7,10 @@ statement has its test, the opening words stand in the unit's build step, the fo
 what the test writer committed, and the tests pass.
 
 What is owed fails nothing, and is returned apart from the failures: a test that waits
-for a unit not yet joined, a slow test with no result, and a check by hand with no result.
+for a unit not yet joined, a slow test with no result, a slow test whose result was made on
+another tree than the one that stands, and a check by hand with no result. A slow test's
+result names the commit it was made on, and says nothing of a tree that differs from that
+commit outside `RESULTS`, where the results are committed after it.
 """
 
 from __future__ import annotations
@@ -524,11 +527,15 @@ def check_kept(root: Path, unit: str, tree: str | None, commit: str | None) -> l
     return []
 
 
-def read_result(path: str, text: str, unit: str, statement: Statement) -> tuple[bool, list[Failure]]:
-    """Reads the result of a check by hand or of a slow test. True when it holds."""
+def read_result(
+    path: str, text: str, unit: str, statement: Statement
+) -> tuple[dict[str, object] | None, list[Failure]]:
+    """Reads the result of a check by hand or of a slow test: the result, where it has the
+    form that `acceptance/README.md` gives it, else nothing and the fault of its form. A
+    result whose verdict is `fails` has that form; what it says is the caller's to read."""
 
-    def fail(message: str) -> tuple[bool, list[Failure]]:
-        return False, [Failure(CHECK, path, 0, message)]
+    def fail(message: str) -> tuple[dict[str, object] | None, list[Failure]]:
+        return None, [Failure(CHECK, path, 0, message)]
 
     try:
         result = json.loads(text)
@@ -546,11 +553,50 @@ def read_result(path: str, text: str, unit: str, statement: Statement) -> tuple[
         return fail("a result has its `numbers`, as an object of names and numbers that may be empty")
     if not isinstance(result.get("note", ""), str):
         return fail("a result's `note` is a sentence")
-    if result.get("verdict") == "holds":
-        return True, []
-    if result.get("verdict") == "fails":
-        return fail(f"statement {statement.number} of `{unit}` fails, by its result")
-    return fail("a result's `verdict` is `holds` or `fails`")
+    if result.get("verdict") not in ("holds", "fails"):
+        return fail("a result's `verdict` is `holds` or `fails`")
+    return result, []
+
+
+def changed_since(root: Path, commit: str) -> str | None:
+    """The first file outside `RESULTS` in which the tree as it stands differs from `commit`,
+    whether git tracks it or not, or nothing where the two are the same outside `RESULTS`.
+    The results are left out because they are committed after the commit they name."""
+    outside = ("--", ".", f":(exclude){RESULTS}")
+    tracked = ("diff", "--name-only", commit, *outside)
+    untracked = ("ls-files", "--others", "--exclude-standard", *outside)
+    for words in (tracked, untracked):
+        status, printed = git(root, *words)
+        if status != 0:
+            raise NoVerdict(f"`git {' '.join(words[:2])}` could not compare the tree with {commit}")
+        if printed:
+            return printed.splitlines()[0]
+    return None
+
+
+def made_elsewhere(root: Path, commit: str) -> str | None:
+    """Why a slow test's result, made on `commit`, says nothing of the tree as it stands:
+    the repository does not know the commit, or a file outside `RESULTS` differs from it.
+    Nothing where the result was made on this tree."""
+    if git(root, "cat-file", "-e", f"{commit}^{{commit}}")[0] != 0:
+        return f"it names {commit[:12]}, which the repository does not know"
+    changed = changed_since(root, commit)
+    if changed is not None:
+        return f"it was made on {commit[:12]}, and the tree differs from it, as in `{changed}`"
+    return None
+
+
+def uncommitted(root: Path) -> str | None:
+    """Why the slow part gives no verdict on the tree as it stands: it holds a change outside
+    `RESULTS` that is not committed, so the results would name a commit that the tree is
+    not. Nothing where the tree is its last commit outside `RESULTS`."""
+    changed = changed_since(root, "HEAD")
+    if changed is None:
+        return None
+    return (
+        f"the tree holds a change that is not committed, as in `{changed}`, and the slow part's results would name "
+        f"a commit that the tree is not: commit everything outside `{RESULTS}/` first"
+    )
 
 
 # ---------------------------------------------------------------------------------------
@@ -605,12 +651,22 @@ def check_unit(
     def fail(statement: Statement, message: str) -> None:
         report.failures.append(Failure(CHECK, path, statement.line, f"statement {statement.number}: {message}"))
 
-    def result_of(statement: Statement, where: str, what: str) -> None:
+    def result_of(statement: Statement, where: str, what: str, stored: bool = False) -> None:
+        """Reads a result. One that is `stored`, a slow test's left by an earlier run of the
+        slow part, is owed where it was made on another tree, and its verdict is not read."""
         if not (root / where).is_file():
             owe(statement, f"{what}, and its result, `{where}`, is not there yet")
             return
-        _, faults = read_result(where, (root / where).read_text(), unit, statement)
+        result, faults = read_result(where, (root / where).read_text(), unit, statement)
         report.failures += faults
+        if result is None:
+            return
+        elsewhere = made_elsewhere(root, str(result["commit"])) if stored else None
+        if elsewhere is not None:
+            owe(statement, f"{what}, and its result, `{where}`, says nothing of this tree: {elsewhere}")
+        elif result["verdict"] == "fails":
+            message = f"statement {statement.number} of `{unit}` fails, by its result"
+            report.failures.append(Failure(CHECK, where, 0, message))
 
     left_out: list[int] = []
     for statement in statements:
@@ -627,7 +683,7 @@ def check_unit(
             if empty:
                 owe(statement, "its test is slow, and was not tried before the unit has code")
             else:
-                result_of(statement, slow_result(unit, statement), "its test is slow")
+                result_of(statement, slow_result(unit, statement), "its test is slow", stored=True)
 
     by_number = {statement.number: statement for statement in statements}
     passed: dict[int, bool] = {}
