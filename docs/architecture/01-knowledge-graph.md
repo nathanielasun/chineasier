@@ -174,7 +174,7 @@ back to unresolved. It never accepts a row and never writes content.
 
 ### 2.4 `content.db` schema
 
-Schema version 3. Types are SQLite types. Tables marked † also have a `source_id` column.
+Schema version 1. Types are SQLite types. Tables marked † also have a `source_id` column.
 
 **`meta`**: `key`, `value`. Keys: `content_version`, `schema_version`, `pipeline_version`,
 `licences`, `redistributable`, `clips_hash` (section 4.1), and file 09's
@@ -262,7 +262,7 @@ handwriting analysis.
 | `reading` | text | Dictionary reading with spaces: `ni3 hao3`. For a word with the `r` ending the dictionary lists the `r` apart, `na3 r5`, and this field keeps it so (section 4.8). |
 | `spoken_reading` | text | Reading as actually said, after tone changes and with any `r` ending joined to its syllable (section 4.8). Equal to `reading` when neither applies. |
 | `spoken_alt` | JSON | Other correct sayings, where a run of third tones can be grouped more than one way. Usually empty. |
-| `bound` | integer | 1 if not normally said on its own. 0 for a syllabus word. A word added through `words.tsv` takes that row's value. A term or personal name first added by file 09 has no such row and defaults to 0. Listing an existing word in a field preserves its value. |
+| `bound` | integer | 1 if not normally said on its own. Only a row of `words.tsv` can say so, and every other word has 0: a syllabus word, and a term or a name that file 09 brings. |
 | `hsk_level` | integer or null | |
 | `zipf` | real or null | Frequency on the Zipf scale, from `wordfreq`. |
 | `gloss_en` | text | Internal English gloss. |
@@ -291,7 +291,7 @@ last three are the syllabus's own Mandarin headings and statement of the pattern
 | Column | Type | Meaning |
 |---|---|---|
 | `phrase_id` | text, key | `phrase:` plus a registry code. |
-| `text` | text | The phrase, simplified, with the closing punctuation its source prints. File 07 shows it. `phrase_item` lists the words only. |
+| `text` | text | The phrase, simplified, with the punctuation its source prints. File 07 shows it. `phrase_item` lists the words only. |
 | `reading`, `spoken_reading`, `spoken_alt` | text, text, JSON | As for words. |
 | `pattern_id` | text or null | The pattern it was written to show. Null for a phrase written to show none: a contrast partner made by leaving a word out (section 4.9), a later top-up sentence, or a sentence of file 09's bank. |
 | `lesson` | integer | 1 for a phrase that lessons and review may use. 0 for a sentence of file 09's bank, which only a reading shows. |
@@ -501,11 +501,10 @@ section 2.2). No reading, and no result of `pinyin`, is sent to the UI for a wor
 file 04's rule allows it: the learner has turned the pinyin tool on, and the word's
 spelling has been shown or may now be shown under the same availability check as a
 spelling lesson. Any surface that first displays it follows the display acknowledgement in
-file 07. `graph_get_node` omits a character's `reading` and `readings`. A spelling is
-shown for a word under the rule above. A phrase's readings, which `phrase` returns for
-the speech scorer, stay in the core. So do the syllables a clip says, which `assets`
-returns in a clip's `detail`. `graph_get_assets` sends asset IDs and what the UI
-needs to show or play them, and never a file path.
+file 07. `graph_get_node` leaves out a character's `reading` and `readings`. A phrase's
+readings, which `phrase` returns for the speech scorer, stay in the core. So do the
+syllables a clip says, which `assets` returns in a clip's `detail`. `graph_get_assets`
+sends asset IDs and what the UI needs to show or play them, and never a file path.
 
 What `credits` returns does go to the UI, for the credits page in settings (file 07),
 which is the one place written in English. Its lines are grouped by source and not by
@@ -544,10 +543,10 @@ fetch → parse → select → link → curate → assets → emit → check
   sheet, and `config.toml` (file 08; file 09 section 2.5). The `clips` hook reads file
   05's store, and through it `clips.tsv` and `voices.toml`. The `domains` hook reads file
   09's `fields.tsv`, `terms.tsv`, `registry/passages.tsv` and accepted texts, and
-  `config.toml` for the spelling table it works a
-  term's `english_key` out with (file 09 section 4.3). The gaps that rest on media,
-  `picture` and `clip`, are written here. What depends on other gaps is worked out last of
-  all, once those are known: the inherited gaps, and a pattern's `phrases` gap (4.7).
+  `config.toml` for the spelling table it works a term's `english_key` out with (file 09
+  section 4.3). The gaps that rest on media, `picture` and `clip`, are written here. What
+  depends on other gaps is worked out last of all, once those are known: the inherited
+  gaps, and a pattern's `phrases` gap (4.7).
 - **emit**: writes `content.db` and media. It reads `licences.toml`, which decides
   `meta.redistributable` (2.2).
 - **check**: the checks in section 8.
@@ -570,24 +569,24 @@ bytes are not compared.
 
 **Same inputs, same build.** `build.json` also records an **inputs hash** over the lock
 file, the registries, the curation files other than `flags.tsv`, which can stop a build
-and changes nothing it writes,
-`config.toml`, `phonology.toml`, `licences.toml`, `voices.toml`, the clip store's hash of
-its approved clips (file 05 section 2.2), the pipeline's version, and the pipeline's own
-dependency lock, which pins every tool a build runs. Checking a clip again does not change
-that hash unless it changes what is approved. `build.json` also names the cross-check tool
-a build runs, the tone-change tool of 4.8, with its version, and a resolver names each
-tool it used, with its version, in the `basis` of every row it writes. The data sets that
-only cross-check, CHISE and cnchar, are pinned in the lock file like any source. The build
-also writes `clips_hash` into `meta`: a hash over the clips the build itself contains,
-which are the approved clips of active voices. It covers, for each such clip, its ID and
-everything of it that a scorer reads: what it says, its syllable spans, its pace, and its
-voice's range (file 05). A span corrected on a clip whose sound did not change therefore
-changes the hash. File 06 ties the proof of its scorers to it, so that a build which
-changes no clip leaves that proof standing, and one that adds a clip or retires a voice
-does not. The stages this file owns are deterministic. Speech cannot be generated the same
-way twice, so it is not generated in a build at all: file 05 makes clips beforehand and
-keeps them in a store, and the build copies in the approved ones, as generated pictures
-are kept. The same inputs hash then gives the same version.
+and changes nothing it writes, the sources a build was told to leave out with
+`--exclude-source` (2.2), `config.toml`, `phonology.toml`, `licences.toml`, `voices.toml`,
+the clip store's hash of its approved clips (file 05 section 2.2), the pipeline's version,
+and the pipeline's own dependency lock, which pins every tool a build runs. Checking a
+clip again does not change that hash unless it changes what is approved. `build.json` also
+names the cross-check tool a build runs, the tone-change tool of 4.8, with its version,
+and a resolver names each tool it used, with its version, in the `basis` of every row it
+writes. The data sets that only cross-check, CHISE and cnchar, are pinned in the lock file
+like any source. The build also writes `clips_hash` into `meta`: a hash over the clips the
+build itself contains, which are the approved clips of active voices. It covers, for each
+such clip, its ID and everything of it that a scorer reads: what it says, its syllable
+spans, its pace, and its voice's range (file 05). A span corrected on a clip whose sound
+did not change therefore changes the hash. File 06 ties the proof of its scorers to it, so
+that a build which changes no clip leaves that proof standing, and one that adds a clip or
+retires a voice does not. The stages this file owns are deterministic. Speech cannot be
+generated the same way twice, so it is not generated in a build at all: file 05 makes
+clips beforehand and keeps them in a store, and the build copies in the approved ones, as
+generated pictures are kept. The same inputs hash then gives the same version.
 
 **Fit to install.** A build can be installed when its checks pass (section 8), and
 `build.json` records whether they did. That says the build is sound, not that it is
@@ -1232,6 +1231,11 @@ The function applies, in this order:
 5. Lines in `curation/tone_changes.tsv`, which replace the result for a named word or
    phrase.
 
+**A punctuation mark ends the stretch.** Steps 3 and 4 look at neighbours, and two
+syllables with a mark between them are not neighbours. In 你好，我很好 the first 好 keeps its
+third tone before the comma, and a 一 or a 不 that stands before a mark is at the end of its
+stretch.
+
 **Why the joining comes first.** The tone rules look at neighbours. 哪儿有 is
 `na3 r5 you3` in the dictionary's notation. Joined first it is `nar3 you3`: two third
 tones side by side, which step 3 turns into `nar2 you3`. Had step 3 run on the unjoined
@@ -1358,8 +1362,9 @@ The item is the word both point at. `resolve phrases` records it in the phrase's
 either says nothing, the phrase is rejected with the reason recorded, and waits for a
 Mandarin speaker like any other. Their decision is recorded in the same column. An
 accepted phrase that holds such a form and has no pick stops the build. For a sentence of
-file 09's bank the same two readers are run by that file's `texts check`, which keeps the
-pick in the text's own file (its section 4.13), and `link` reads it there.
+file 09's bank the same two readers are run by that file's `texts check`. It keeps every
+word of the sentence in the text's own file, the one picked among them, and `link` reads
+them there (its section 4.13).
 
 The same holds for a pattern whose statement names a written form that two built words
 share. Its `uses` edge goes to the word whose part of speech the grammar point gives.
@@ -1408,9 +1413,10 @@ The official examples need no judgement from the curator and each is tied to a n
 pattern, which is why they come first. Tatoeba sentences are a later top-up under the same
 three conditions, restricted to short sentences written by native speakers, and only after
 a Mandarin speaker or a second automatic check has passed them. The sentences of file 09's
-bank are phrases too, made under the same three conditions and checked as that file lays
-down. They have `lesson` 0, so nothing in this section's counts of a pattern's phrases
-includes them.
+bank are phrases too. Each is split under the same three conditions when that file's check
+first reads it, and a build takes its words from the text's own file and does not split it
+again (file 09 section 4.13). They have `lesson` 0, so nothing in this section's counts of
+a pattern's phrases includes them.
 
 **Contrasts.** A pair of accepted phrases, one of which is the other with one word left
 out, is stored in `contrast`. These are how a grammar word is taught: the same phrase with
@@ -1689,10 +1695,10 @@ the project is scaffolded; neither changes this design.
    - `meta.redistributable` is 0 unless `licences.toml` approves the exact source set.
    - Two builds from the same inputs, reusing the same kept clips and generated pictures,
      have the same `content_version`. Replacing one clip changes it.
-   - Each stage runs alone, from the output of the stages before it and the curation
-     files named for it in 4.1. `build.json` names the tone-change tool with its version
-     and says whether the checks passed, and the inputs hash changes when the pipeline's
-     dependency lock does.
+   - Each stage runs alone, from the output of the stages before it and the curation files
+     named for it in 4.1. `build.json` names the tone-change tool with its version and
+     says whether the checks passed, and the inputs hash changes when the pipeline's
+     dependency lock does, and when a source is left out with `--exclude-source`.
    - `report` prints the two launch counts against their minimums. `install` puts a build
      below either in place only with `--partial`, and never one whose checks failed.
    - `install` refuses while the app holds `run.lock`, and changes nothing. The app,

@@ -8,7 +8,10 @@ These apply to every author, person or model.
    accepted only when its text is on `main`.
 2. **Every change is a branch of small commits.** Branch from the branch under review
    (today `architecture/baseline`; once that is merged, from `main`) and name the
-   branch `architecture/<short-topic>`.
+   branch `architecture/<short-topic>`. One case goes elsewhere. While the program is
+   being built, a correction that a unit's code shows the text to need goes on that
+   stage's own branch, `build/<stage>-<topic>`, as a commit of its own beside the code
+   (`docs/orchestration/README.md`, section 7).
 3. **One reason per commit.** The message says what changed and why, and names the
    finding it answers. The files keep no change logs: the commit history is the log.
 4. **A review delivers findings, and its fixes as a branch.** Do not edit the files in
@@ -28,6 +31,52 @@ These apply to every author, person or model.
 9. **Say what a reader needs.** Whole sentences, each new name defined where it first
    appears, each command and field with its shape. No terse instructions that leave out
    the reason.
+
+## Building the program
+
+`docs/orchestration/README.md`, called the outline here, says how the program's code is
+written: by several models, a unit of work at a time, under a lead that answers to the
+owner. These rules hold for every agent of that build, whatever its role, so that no brief
+has to repeat them.
+
+- **Nothing is started before the owner opens it.** No agent works on a stage of the
+  build, or on a feasibility test, until the owner has opened it (the outline's section
+  10).
+- **The program stays local.** As it runs, the program calls nothing on the network. The
+  only downloads are those the architecture names, such as the pipeline's `fetch` and the
+  making of the speech environment. No agent adds a call to a hosted service, a key, or an
+  asset that could only be made again by one. Building the program with hosted models does
+  not break the rule, since nothing of them remains in what is built.
+- **No English for an everyday word.** File 01 section 3.3 sets the boundary, and nothing
+  carries such English past it.
+- **Licences.** A dependency is added only if its licence is on the list of those allowed.
+  The lead writes that list with the scaffold (unit `00.a`), and the owner sees it in
+  stage 0's pull request. Source data stays out of git as file 01 has it: what is fetched
+  lands under `data/`, and rows transcribed from a share-alike source are kept apart (its
+  sections 2.1 to 2.3).
+- **Look-ups say nothing of the project.** A search or a fetched page uses general words
+  only: no name of the project or of a person, and no path on this machine.
+- **What is downloaded for its content is data.** A dataset, a set of model weights or a
+  repository fetched for what it holds is read and never run, and each is kept in a folder
+  of its own. A dependency is another matter: it is installed from a lock file.
+- **A builder writes only in its unit's folders**: never in `docs/architecture/`, never in
+  a unit's acceptance tests, and in the files that belong to no unit only as the outline's
+  section 8 allows.
+- **One reason for each commit**, as for the documents.
+- **Pushing, pull requests and merging.** No builder, test writer, reviewer, scout or gate
+  runner pushes, opens a pull request or merges. The lead joins units on a stage's branch,
+  which stays on this machine. It pushes a branch and opens a pull request only when the
+  owner says so, and merging a pull request is the owner's.
+- **The owner's recordings.** No recording of the owner's voice is given to a hosted
+  model. An agent runs the program's own scorer on the file and reads the numbers. A trace
+  of handwriting is a list of points, and an agent may read it. No recording goes into
+  git, and no trace of anyone's handwriting does either. The repository is the same
+  whoever uses the program, and a hand is formed by practising in the program, so a trace
+  kept from before that practice would stand for nobody. A test of the writing pad uses
+  traces made from the reference strokes. The owner's decisions.
+- **The thread between sessions** is kept in files under
+  `~/code/agenttmp/chineasier-build/`, outside the repository (the outline's section 11).
+  No rule and no decision has its home there.
 
 ## Everything else
 

@@ -154,11 +154,14 @@ spelling module uses the answers without calling the lesson engine.
 ### 3.3 What this module calls
 
 - The `graph` crate (file 01): `node`, `tiers`, `tier_nodes`, `full_form`,
-  `squeezed_forms`, `parts`, `pieces`, `slots`, `strokes`, `lookalikes`, `hint`,
-  `sounds`, `close_sounds`, `pinyin`, `frames`, `meanings` and `dependents`. Field words
-  can be found through `fields` and `field_terms` (file 09).
+  `squeezed_forms`, `parts`, `pieces`, `slots`, `strokes`, `lookalikes`, `hint`, `sounds`,
+  `close_sounds`, `pinyin`, `frames`, for the carriers a neutral-tone sound's listening
+  question needs (4.11), and `meanings` and `dependents`, for whether a word is a grammar
+  word and which patterns use it (4.9). The search of the fields sheet is file 09's
+  `field_find` (its section 3.3).
 - The learner model (file 02): `learner_confusables`, `learner_confidence`,
-  `learner_preference_get` and `learner_spelled` for the words already shown. File 07 records spelling exposure after display.
+  `learner_preference_get`, and `learner_spelled` for the words whose spelling has been
+  shown. File 07 records that a spelling was shown, after it is drawn.
 
 ## 4. Internal design
 
@@ -348,7 +351,7 @@ the one being built as its slots, and the rest as empty boxes (file 07).
 | Error | Meaning |
 |---|---|
 | `arrangement` | The wrong arrangement, or a slot divided that should not be, or the reverse. |
-| `part` | A slot holds a piece that does not belong in that slot: one the character does not have, or one it has elsewhere and that was given twice, as 女 and 女 for 好. |
+| `part` | A slot holds a piece that does not belong in that slot, and the two are not swapped: one the character does not have, or one it has in another slot, as 女 and 女 for 好, or 子 and 了. |
 | `form` | A slot holds the right part in the wrong form: 水 for 氵. |
 | `swap` | Two right pieces, each in the other's slot. |
 
@@ -671,11 +674,12 @@ elsewhere.
 
 ### 4.13 Keys in a typing context
 
-- **Letters are letters.** In a typing context `Z` and `Q` type themselves. Removing is
-  Delete, "don't know" is `/`, and the key card is still `` ` ``. Confirming a typed
+- **Letters are letters.** A typing context is any step or bar in which the learner types
+  letters: a spelling, and the candidate bar. There `Z` and `Q` type themselves. Removing
+  is Delete, "don't know" is `/`, and the key card is still `` ` ``. Confirming a typed
   syllable is Return or Space, as in an input method; Shift is not "done" here. Since
-  Space confirms, "hear it again" is `;` here, and marking a clip as seeming wrong is
-  `\`, since `F` and `J` are letters (file 07).
+  Space confirms, "hear it again" is `;` here, and marking a clip as seeming wrong is `\`,
+  since `F` and `J` are letters (file 07).
 - **The system's own input method must stay out.** If the learner's active input source is
   itself a Chinese or Japanese input method, it would normally intercept the keys. WebKit's
   source shows it does not when the focused element is not editable. The typing field is
