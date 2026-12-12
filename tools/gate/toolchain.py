@@ -487,20 +487,30 @@ def check_rust_files(root: Path, printed: str, environment: dict[str, str]) -> l
     packages = workspace(root, environment)
     if packages is None:
         return [Failure("rust", MANIFESTS["rust"], 0, "the workspace's packages could not be read")]
-    failures = check_named([str(package["name"]) for package in packages])
+    return check_named([str(package["name"]) for package in packages]) + check_built(root, packages, printed)
+
+
+def check_built(root: Path, packages: list[dict[str, object]], printed: str) -> list[Failure]:
+    """Every Rust file of the program's packages is compiled by some target, as the
+    dependency files beside what clippy built for the workspace's packages say. `packages`
+    is what `cargo metadata --no-deps` gives for them, and `printed` what clippy printed.
+
+    Where no dependency file is found beside anything that clippy built, the gate cannot
+    tell which files are compiled, and that fails: it would otherwise pass every file."""
     members = {str(package["id"]) for package in packages}
     compiled: set[str] = set()
-    for line in printed.splitlines():
-        try:
-            message = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(message, dict) and message.get("reason") == "compiler-artifact":
-            if message.get("package_id") in members:
-                for name in message.get("filenames") or []:
-                    compiled |= dependencies_of(Path(name))
-    if not compiled:
-        return failures
+    found = False
+    for built in artifacts(printed, members):
+        sources = dependencies_of(built)
+        if sources is not None:
+            found = True
+            compiled |= sources
+    if not found:
+        message = (
+            "no dependency file was found beside what clippy built for the workspace, so the gate cannot tell "
+            "which Rust files a target compiles"
+        )
+        return [Failure("rust", MANIFESTS["rust"], 0, message)]
     top = root.resolve()
     folders = [
         Path(str(package["manifest_path"])).resolve().parent.relative_to(top).as_posix()
@@ -508,7 +518,23 @@ def check_rust_files(root: Path, printed: str, environment: dict[str, str]) -> l
         if not is_acceptance(str(package["name"]))
     ]
     listed = [path for path in files_of(root, folders) if path.endswith(".rs")]
-    return failures + check_compiled(listed, {relative(root, root, path) for path in compiled})
+    return check_compiled(listed, {relative(root, root, path) for path in compiled})
+
+
+def artifacts(printed: str, members: set[str]) -> list[Path]:
+    """What clippy built for the packages of `members`, as the `compiler-artifact` messages
+    of `--message-format=json` name it. A message is printed for what was built before
+    as well, as `fresh`."""
+    found: list[Path] = []
+    for line in printed.splitlines():
+        try:
+            message = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(message, dict) and message.get("reason") == "compiler-artifact":
+            if message.get("package_id") in members:
+                found += [Path(str(name)) for name in message.get("filenames") or []]
+    return found
 
 
 def check_named(names: list[str]) -> list[Failure]:
@@ -539,8 +565,9 @@ def check_compiled(files: list[str], compiled: set[str]) -> list[Failure]:
     ]
 
 
-def dependencies_of(built: Path) -> set[str]:
-    """The source files that the compiler read for one thing it built, from its `.d` file.
+def dependencies_of(built: Path) -> set[str] | None:
+    """The source files that the compiler read for one thing it built, from its `.d` file,
+    or nothing where no such file is found or it cannot be read.
 
     The file is beside what was built, under the same name: `libgraph-<hash>.rmeta` has
     `graph-<hash>.d`. A build script, which Cargo copies to `build-script-build`, has
@@ -556,9 +583,9 @@ def dependencies_of(built: Path) -> set[str]:
             try:
                 text = made.read_text(errors="replace")
             except OSError:
-                return set()
+                return None
             return sources_in(text)
-    return set()
+    return None
 
 
 def sources_in(text: str) -> set[str]:

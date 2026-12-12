@@ -542,6 +542,82 @@ def clippy_said(path: str, line: int, message: str, code: str) -> str:
     return json.dumps({"reason": "compiler-message", "message": told})
 
 
+# The dependency file that the compiler leaves beside what clippy built for a library, as
+# it is on this tree. `{deps}` stands for the folder of both, and the second argument for
+# the Rust files that the library was made from.
+DEPENDENCY_FILE = (
+    "{deps}/lesson-0dacce9a722adf2e.d: {sources} Cargo.toml\n\n"
+    "{deps}/liblesson-0dacce9a722adf2e.rmeta: {sources} Cargo.toml\n\n"
+    "{each}Cargo.toml:\n\n# env-dep:CLIPPY_ARGS=\n# env-dep:CLIPPY_CONF_DIR\n"
+)
+
+
+def dependency_file(deps: Path, *sources: str) -> str:
+    each = "".join(f"{source}:\n" for source in sources)
+    return DEPENDENCY_FILE.format(deps=deps, sources=" ".join(sources), each=each)
+
+
+def dependencies_read(files: dict[str, str], built: str) -> list[Failure]:
+    """What `dependencies_of` reads for `built`, in a folder of what the compiler made that
+    holds these files: a failure for each Rust file, or one that says it found none."""
+    with tempfile.TemporaryDirectory() as folder:
+        deps = Path(folder).resolve()
+        for name, text in files.items():
+            (deps / name).write_text(text.replace("{deps}", str(deps)))
+        found = toolchain.dependencies_of(deps / built)
+    if found is None:
+        return [Failure("trial", "", 0, "no dependency file")]
+    return [Failure("trial", path, 0, "read") for path in sorted(found)]
+
+
+def built_by_clippy(sources: dict[str, str], compiled: list[str] | None) -> list[Failure]:
+    """`check_built` on a small repository that holds the package `lesson` with these files,
+    and what clippy printed for it: the library, made from `compiled` as its dependency file
+    says, or with no dependency file where `compiled` is nothing. Clippy also built `serde`,
+    which is no package of the workspace and whose dependency file names every file."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder).resolve()
+        subprocess.run(["git", "init", "--quiet"], cwd=root, check=True)
+        (root / ".gitignore").write_text("target/\n")
+        for path, text in {"crates/lesson/Cargo.toml": '[package]\nname = "lesson"\n', **sources}.items():
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_text(text)
+        deps = root / "target" / "debug" / "deps"
+        deps.mkdir(parents=True)
+        lesson = deps / "liblesson-0dacce9a722adf2e.rmeta"
+        serde = deps / "libserde-1d2c3b4a59687706.rmeta"
+        lesson.write_text("")
+        serde.write_text("")
+        if compiled is not None:
+            (deps / "lesson-0dacce9a722adf2e.d").write_text(dependency_file(deps, *compiled))
+        (deps / "serde-1d2c3b4a59687706.d").write_text(f"{deps}/serde-1d2c3b4a59687706.d: {' '.join(sources)}\n")
+        identifier = f"path+file://{root}/crates/lesson#0.1.0"
+        manifest = str(root / "crates" / "lesson" / "Cargo.toml")
+        source = str(root / "crates" / "lesson" / "src" / "lib.rs")
+        target = {"kind": ["lib"], "crate_types": ["lib"], "name": "lesson", "src_path": source}
+        printed = [
+            {
+                "reason": "compiler-artifact",
+                "package_id": f"{CRATES_IO}serde@1.0.230",
+                "filenames": [str(serde)],
+                "fresh": True,
+            },
+            {
+                "reason": "compiler-artifact",
+                "package_id": identifier,
+                "manifest_path": manifest,
+                "target": target,
+                "features": [],
+                "filenames": [str(lesson)],
+                "executable": None,
+                "fresh": False,
+            },
+            {"reason": "build-finished", "success": True},
+        ]
+        packages: list[dict[str, object]] = [{"name": "lesson", "id": identifier, "manifest_path": manifest}]
+        return toolchain.check_built(root, packages, "\n".join(json.dumps(line) for line in printed) + "\n")
+
+
 def ready_in_nothing() -> list[Failure]:
     """The reason that `ready` gives in a folder where nothing is installed, as a failure."""
     with tempfile.TemporaryDirectory() as folder:
@@ -2764,6 +2840,68 @@ CASES = [
             },
         ),
         ("crates/lesson/src/ugly.rs:0: rust: no target of the workspace compiles this file",),
+    ),
+    Case(
+        "rust: every Rust file compiled",
+        lambda: toolchain.check_compiled(
+            ["crates/lesson/src/lib.rs", "crates/lesson/src/a b.rs"],
+            {"crates/lesson/src/lib.rs", "crates/lesson/src/a b.rs"},
+        ),
+    ),
+    Case(
+        "rust: the dependency file of a library that clippy built",
+        lambda: dependencies_read(
+            {
+                "liblesson-0dacce9a722adf2e.rmeta": "",
+                "lesson-0dacce9a722adf2e.d": dependency_file(
+                    Path("{deps}"), "crates/lesson/src/lib.rs", "crates/lesson/src/a\\ b.rs"
+                ),
+            },
+            "liblesson-0dacce9a722adf2e.rmeta",
+        ),
+        ("crates/lesson/src/a b.rs:0: trial: read", "crates/lesson/src/lib.rs:0: trial: read"),
+    ),
+    Case(
+        "rust: the dependency file of a build script",
+        lambda: dependencies_read(
+            {
+                "build-script-build": "",
+                "build_script_build-2e7a1b63a4c5b92d.d": (
+                    "{deps}/build_script_build-2e7a1b63a4c5b92d.d: src-tauri/build.rs\n\nsrc-tauri/build.rs:\n"
+                ),
+            },
+            "build-script-build",
+        ),
+        ("src-tauri/build.rs:0: trial: read",),
+    ),
+    Case(
+        "rust: something that clippy built with no dependency file beside it",
+        lambda: dependencies_read({"libgraph-5e6f7a8b9c0d1e2f.rmeta": ""}, "libgraph-5e6f7a8b9c0d1e2f.rmeta"),
+        ("no dependency file",),
+    ),
+    Case(
+        "rust: a Rust file that the artifacts of clippy show no target compiles",
+        lambda: built_by_clippy(
+            {
+                "crates/lesson/src/lib.rs": "pub mod util;\n",
+                "crates/lesson/src/util.rs": "",
+                "crates/lesson/src/ugly.rs": "",
+            },
+            ["crates/lesson/src/lib.rs", "crates/lesson/src/util.rs"],
+        ),
+        ("crates/lesson/src/ugly.rs:0: rust: no target of the workspace compiles this file",),
+    ),
+    Case(
+        "rust: every Rust file compiled, as the artifacts of clippy show",
+        lambda: built_by_clippy(
+            {"crates/lesson/src/lib.rs": "pub mod util;\n", "crates/lesson/src/util.rs": ""},
+            ["crates/lesson/src/lib.rs", "crates/lesson/src/util.rs"],
+        ),
+    ),
+    Case(
+        "rust: no dependency file beside what clippy built for the workspace",
+        lambda: built_by_clippy({"crates/lesson/src/lib.rs": ""}, None),
+        ("Cargo.toml:0: rust: no dependency file was found beside what clippy built",),
     ),
     Case("the tools: nothing installed", ready_in_nothing, ("`python3 tools/setup` installs them",)),
     # The licences.
