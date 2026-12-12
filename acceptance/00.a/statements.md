@@ -70,3 +70,23 @@
    - test
 35. **The address of a host other than `localhost`, written in the program's own sources**
    - test
+36. **A Rust test marked `should_panic` that passes is read as passed.**
+   - test
+37. **A runner that fails though every named test passed fails the gate.**
+   - test
+38. **An error inside the gate is no verdict.**
+   - test
+39. **The gate's git commands act on the folder they are given, whatever git's own variables say.**
+   - test
+40. **A file that no tool reads fails the gate.**
+   - test
+41. **A source that is not UTF-8 fails the gate.**
+   - test
+42. **A slow test's result that was made on another tree is owed.**
+   - test
+43. **What the outline asks of the gate, and the gate does not yet do, is owed.**
+   - test
+44. **Each Python package requires its build backend as a range within one minor series of uv.**
+   - test
+45. **A file of the interface reaches `app/src/lib/` as `#lib/` and the file's name with its extension.**
+   - test

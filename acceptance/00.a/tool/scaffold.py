@@ -31,12 +31,33 @@ def gate_module(name: str) -> ModuleType:
     return importlib.import_module(name)
 
 
+# Git's variables of place (statement 39): a hook sets them, and in a linked working copy they
+# point at the real repository, so a git command given them acts on the wrong one.
+GIT_PLACE = (
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_COMMON_DIR",
+    "GIT_NAMESPACE",
+    "GIT_PREFIX",
+)
+
+
+def without_git_place(env: dict[str, str] | os._Environ[str] | None = None) -> dict[str, str]:
+    """An environment, by default this process's, without git's variables of place."""
+    return {key: value for key, value in (os.environ if env is None else env).items() if key not in GIT_PLACE}
+
+
 def run(
     words: list[str],
     cwd: Path = ROOT,
     env: dict[str, str] | None = None,
     timeout: float = 20 * MINUTE,
 ) -> subprocess.CompletedProcess[str]:
+    if words and words[0] == "git":
+        env = without_git_place(env)
     return subprocess.run(
         words,
         cwd=cwd,
@@ -150,6 +171,18 @@ def gate_failures(folder: Path, *arguments: str) -> tuple[int, list[dict]]:
 def without_own_tests(folder: Path) -> None:
     """A copy's gate must not run this unit's own tests again."""
     shutil.rmtree(folder / "acceptance" / "00.a", ignore_errors=True)
+
+
+def without_any_tests(folder: Path) -> None:
+    """A copy's gate runs the acceptance tests of no unit: each unit's list and folders of
+    tests go, but its `rust/` package stays, since the workspace names it as a member."""
+    for unit in (folder / "acceptance").iterdir():
+        if not unit.is_dir():
+            continue
+        for entry in unit.iterdir():
+            if entry.name == "rust":
+                continue
+            shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
 
 
 # ---------------------------------------------------------------------------------------
@@ -291,3 +324,61 @@ def environment_without_network() -> dict[str, str]:
     env["UV_OFFLINE"] = "1"
     env["npm_config_offline"] = "true"
     return env
+
+
+# ---------------------------------------------------------------------------------------
+# The gate's main(), run in a copy with the slow tools left out
+# ---------------------------------------------------------------------------------------
+
+
+def gate_patched(
+    folder: Path,
+    arguments: list[str],
+    env: dict[str, str] | None = None,
+    patches: str = "",
+    real_selftest: bool = False,
+) -> subprocess.CompletedProcess[str]:
+    """Runs the gate's `__main__.py` of `folder` as `python3 tools/gate` would, with these
+    changes made first: the check that everything is installed says yes, the tools of each
+    language are not run (the check `toolchain` finds nothing), and, unless `real_selftest`,
+    the self-test finds no problem. `patches` is Python source run after those, in which
+    `GATE_DIR` and `raiser(filename, message)` (a function that raises, as if from that
+    file) are known. The gate's own checks of everything else run as they are.
+    """
+    gate_dir = folder / "tools" / "gate"
+    script = (
+        "import runpy, sys\n"
+        f"GATE_DIR = {str(gate_dir)!r}\n"
+        "sys.path.insert(0, GATE_DIR)\n"
+        "import toolchain, selftest, units, kept_out, network, licences\n"
+        + (
+            "selftest.run = lambda: []\n"
+            if not real_selftest
+            else "_ready, _check, _trial = toolchain.ready, toolchain.check, selftest.run\n"
+            "def _run_trials():\n"
+            "    patched = (toolchain.ready, toolchain.check)\n"
+            "    toolchain.ready, toolchain.check = _ready, _check\n"
+            "    try:\n"
+            "        return _trial()\n"
+            "    finally:\n"
+            "        toolchain.ready, toolchain.check = patched\n"
+            "selftest.run = _run_trials\n"
+        )
+        + "toolchain.ready = lambda root: None\n"
+        "toolchain.check = lambda root: []\n"
+        + "def raiser(filename, message):\n"
+        "    names = {}\n"
+        "    exec(compile('def f(*a, **k):\\n    raise RuntimeError(%r)\\n' % message, filename, 'exec'), names)\n"
+        "    return names['f']\n"
+        + patches
+        + "\n"
+        f"sys.argv = [{str(gate_dir / '__main__.py')!r}] + {arguments!r}\n"
+        f"runpy.run_path({str(gate_dir / '__main__.py')!r}, run_name='__main__')\n"
+    )
+    holder = Path(tempfile.mkdtemp(prefix="chineasier-00a-script-"))
+    try:
+        path = holder / "run_gate.py"
+        path.write_text(script)
+        return run([sys.executable, str(path)], cwd=folder, env=env if env is not None else dict(os.environ), timeout=10 * MINUTE)
+    finally:
+        shutil.rmtree(holder, ignore_errors=True)
