@@ -739,6 +739,20 @@ READ_PYTHON = ["pipeline/pyproject.toml", "pipeline/src/pipeline/cli.py", "pipel
 READ_WEB = ["app/vite.config.ts", "app/eslint.config.js", "app/src/routes/+page.svelte", "app/src/routes/page.test.ts"]
 
 
+def pytest_reported(*tests: tuple[str, str]) -> str:
+    """A report of pytest in JUnit's XML, as it leaves one, that names these tests, each by
+    its `classname` and its `name`."""
+    cases = "".join(f'<testcase classname="{classname}" name="{name}" time="0.001" />' for classname, name in tests)
+    return (
+        '<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest">'
+        f"{cases}</testsuite></testsuites>"
+    )
+
+
+# What pytest reports of the file of tests of `READ_PYTHON`.
+REPORTED = pytest_reported(("tests.test_cli", "test_help"))
+
+
 def vitest_ran(*paths: str) -> list[Failure]:
     """What the gate makes of the files of `READ_WEB` and these, where vitest's report says it
     ran `app/src/routes/page.test.ts`, which a whole path names, as vitest prints it."""
@@ -2996,6 +3010,7 @@ CASES = [
             "pipeline",
             PYPROJECT,
             [*READ_PYTHON, "pipeline/extra/typed.py", "pipeline/src/pipeline/test_inside.py", "pipeline/extra/check_test.py"],
+            REPORTED,
         ),
         (
             "pipeline/extra/typed.py:0: pipeline: mypy does not read this file",
@@ -3004,18 +3019,65 @@ CASES = [
             "pipeline/extra/check_test.py:0: pipeline: it is named as a file of tests, and pytest does not collect it",
         ),
     ),
-    Case("pipeline: every file that git tracks read by mypy and pytest", lambda: toolchain.unread_python("pipeline", PYPROJECT, READ_PYTHON)),
+    Case(
+        "pipeline: every file that git tracks read by mypy and pytest",
+        lambda: toolchain.unread_python("pipeline", PYPROJECT, READ_PYTHON, REPORTED),
+    ),
     Case(
         "pipeline: settings that name no folders for mypy and pytest",
-        lambda: toolchain.unread_python("pipeline", '[project]\nname = "pipeline"\n', READ_PYTHON),
+        lambda: toolchain.unread_python("pipeline", '[project]\nname = "pipeline"\n', READ_PYTHON, REPORTED),
         ("`files` of `[tool.mypy]` names no folder", "`testpaths` of `[tool.pytest.ini_options]` names no folder"),
     ),
     Case(
         "pipeline: `exclude` in the settings of mypy, which takes files away from it",
         lambda: toolchain.unread_python(
-            "pipeline", PYPROJECT.replace("[tool.mypy]\n", '[tool.mypy]\nexclude = ["hidden"]\n'), READ_PYTHON
+            "pipeline", PYPROJECT.replace("[tool.mypy]\n", '[tool.mypy]\nexclude = ["hidden"]\n'), READ_PYTHON, REPORTED
         ),
         ("pipeline/pyproject.toml:0: pipeline: `exclude` of `[tool.mypy]` takes files away from mypy",),
+    ),
+    Case(
+        "pipeline: files of tests under `testpaths` of which pytest's report names no test",
+        lambda: toolchain.unread_python(
+            "pipeline",
+            PYPROJECT,
+            [
+                *READ_PYTHON,
+                "pipeline/tests/build/test_never.py",
+                "pipeline/tests/test_empty.py",
+                "pipeline/tests/sub/test_class.py",
+                "pipeline/tests/sub/test_broken.py",
+            ],
+            pytest_reported(
+                ("tests.test_cli", "test_help"),
+                ("tests.sub.test_class.Short", "test_given[1.5]"),
+                ("", "tests.sub.test_broken"),
+            ),
+        ),
+        (
+            "pipeline/tests/build/test_never.py:0: pipeline: it is named as a file of tests, and the report that pytest "
+            "left names no test of it",
+            "pipeline/tests/test_empty.py:0: pipeline: it is named as a file of tests, and the report that pytest left "
+            "names no test of it",
+        ),
+    ),
+    Case(
+        "pipeline: the tests of a module in a folder are not taken for those of the module of its name",
+        lambda: toolchain.unread_python(
+            "pipeline",
+            PYPROJECT,
+            ["pipeline/tests/test_cli.py", "pipeline/tests/test_cli/test_more.py"],
+            pytest_reported(("tests.test_cli.test_more", "test_help")),
+        ),
+        ("pipeline/tests/test_cli.py:0: pipeline: it is named as a file of tests, and the report that pytest left",),
+    ),
+    Case(
+        "pipeline: no report of pytest to read",
+        lambda: toolchain.unread_python("pipeline", PYPROJECT, READ_PYTHON, None),
+        ("pipeline/.pytest_cache/gate.xml:0: pipeline: pytest left no report that the gate can read",),
+    ),
+    Case(
+        "pipeline: no report of pytest, and no file of tests to look for",
+        lambda: toolchain.unread_python("pipeline", PYPROJECT, ["pipeline/src/pipeline/cli.py"], None),
     ),
     Case(
         "web: files that git tracks and that svelte-check does not read",
