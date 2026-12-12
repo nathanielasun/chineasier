@@ -7,7 +7,8 @@ begins with `MARK` and holds, as JSON, each test's name with `pass`, `fail` or `
 and an error where the folder's files could not be loaded. `units.py` reads that line.
 A test is named by its method, so two classes of one folder that give a method the same
 name count as one test: it fails if either does, and is skipped if either is. A method
-that is a coroutine or a generator fails, since calling it would run none of its body.
+that is a generator fails, since calling it would run none of its body, and so does a
+coroutine in a class that is no `unittest.IsolatedAsyncioTestCase`.
 """
 
 from __future__ import annotations
