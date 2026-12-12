@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import unicodedata
 from dataclasses import dataclass
+from typing import TypedDict
 
 # --- Names (sections 2 to 8), each list in file 00's order --------------------------------
 
@@ -126,6 +127,17 @@ INSTALLED_JSON: str = "installed.json"
 PROOF_JSON: str = "proof.json"
 SETTINGS_JSON: str = "settings.json"
 RUN_LOCK: str = "run.lock"
+
+# The files and folders of development, inside the repository and kept out of git (section
+# 8), in that section's order. Each is a path relative to the top of the tree, with `/`
+# between its parts and none at its end.
+DATA_SOURCES: str = "data/sources"
+DATA_WORK: str = "data/work"
+DATA_ORDER_TSV: str = "data/order.tsv"
+DATA_TEXTS: str = "data/texts"
+DATA_CLIPS: str = "data/clips"
+DATA_BUILD: str = "data/build"
+DATA_SPEECH: str = "data/speech"
 
 
 # --- Text (sections 2.2 and 11) -------------------------------------------------------------
@@ -364,3 +376,30 @@ def parse_scorer_version(text: str) -> tuple[int, int]:
     if not dot or numbers[0] is None or numbers[1] is None:
         raise IdError(f"{text!r} is not a scorer's version")
     return numbers[0], numbers[1]
+
+
+# --- What crosses a boundary (section 9) ----------------------------------------------------
+
+
+class BoundaryError(TypedDict):
+    """An error that crosses a boundary (section 9), as the crate's `BoundaryError` writes
+    it: a code of the form `module.reason`, a message, and a detail whose shape its module
+    gives, None where it has none."""
+
+    code: str
+    message: str
+    detail: object
+
+
+def boundary_error(code: str, message: str, detail: object = None) -> BoundaryError:
+    """Makes an error that crosses a boundary: its keys are `code`, `message` and `detail`,
+    in that order, so that `json.dumps` writes it as the crate writes its `BoundaryError`.
+
+    The detail is kept as given. Nothing of the code's form is checked, as the crate checks
+    none: a code or a message that is not text is refused, since JSON would write it as
+    something else.
+    """
+    for name, value in (("code", code), ("message", message)):
+        if not isinstance(value, str):
+            raise TypeError(f"an error's {name} is text, not {type(value).__name__}")
+    return {"code": code, "message": message, "detail": detail}

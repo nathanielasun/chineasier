@@ -230,3 +230,36 @@ def outside_the_standard_library(source: str) -> list[str]:
             elif (node.module or "").split(".")[0] not in sys.stdlib_module_names:
                 found.append(node.module or "")
     return found
+
+
+class Development(unittest.TestCase):
+    def test_s029_rust_and_python_name_the_development_paths_alike(self) -> None:
+        source = "\n".join(path.read_text(encoding="utf-8") for path in sorted((CRATE / "src").rglob("*.rs")))
+        match = re.search(r"pub\s+mod\s+development\s*\{(.*?)\n\}", source, re.S)
+        self.assertIsNotNone(match, "no module `development` in the crate")
+        assert match is not None
+        rust = re.findall(r'pub\s+const\s+(\w+)\s*:\s*&(?:\'static\s+)?str\s*=\s*"([^"]*)"', match.group(1))
+        self.assertEqual(
+            ["SOURCES", "WORK", "ORDER_TSV", "TEXTS", "CLIPS", "BUILD", "SPEECH"], [n for n, _ in rust]
+        )
+        for path in COPIES:
+            with self.subTest(file=path.relative_to(ROOT).as_posix()):
+                text = path.read_text(encoding="utf-8")
+                found = re.findall(r'^(DATA_\w+)\s*(?::\s*\w+)?\s*=\s*"([^"]*)"', text, re.M)
+                self.assertEqual([("DATA_" + n, v) for n, v in rust], found)
+
+    def test_s030_both_copies_make_the_same_error(self) -> None:
+        import importlib.util
+        import json
+
+        made = []
+        for i, path in enumerate(COPIES):
+            spec = importlib.util.spec_from_file_location(f"copy_{i}", path)
+            assert spec is not None and spec.loader is not None
+            module = importlib.util.module_from_spec(spec)
+            sys.modules[spec.name] = module
+            spec.loader.exec_module(module)
+            self.assertTrue(hasattr(module, "boundary_error"), path.as_posix())
+            made.append(json.dumps(module.boundary_error("a.b", "m", {"k": 1})))
+        self.assertEqual(made[0], made[1])
+        self.assertEqual('{"code": "a.b", "message": "m", "detail": {"k": 1}}', made[0])

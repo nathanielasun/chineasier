@@ -6,7 +6,8 @@ use std::str::FromStr;
 
 use contracts::{
     BoundaryError, CountMs, Device, EdgeKind, Family, IdError, Media, NodeId, NodeKind,
-    PartSignals, PassageId, PhraseId, Piece, Reading, ScorerVersion, Signals, Skill, take_file,
+    PartSignals, PassageId, PhraseId, Piece, Reading, ScorerVersion, Signals, Skill, development,
+    take_file,
 };
 use serde_json::{Value, json};
 
@@ -327,4 +328,27 @@ fn a_media_address_is_read_back() {
     assert_eq!(Media::parse("media://localhost/capture/x/"), None);
     assert_eq!(Media::parse("media://LOCALHOST/asset/x"), None);
     assert_eq!(take_file("a", 10), "a.t10.flac");
+}
+
+#[test]
+fn each_development_path_is_one_name_under_data() {
+    let paths = [
+        development::SOURCES,
+        development::WORK,
+        development::ORDER_TSV,
+        development::TEXTS,
+        development::CLIPS,
+        development::BUILD,
+        development::SPEECH,
+    ];
+    let names: BTreeSet<&str> = paths
+        .iter()
+        .map(|path| {
+            let (top, name) = path.split_once('/').unwrap();
+            assert_eq!(top, "data", "{path}");
+            assert!(!name.is_empty() && !name.contains(['/', '\\']), "{path}");
+            name
+        })
+        .collect();
+    assert_eq!(names.len(), paths.len());
 }
