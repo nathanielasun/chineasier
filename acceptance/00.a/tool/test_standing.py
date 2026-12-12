@@ -294,6 +294,38 @@ class Network(unittest.TestCase):
         other = {"app": {"security": {**base, "devCsp": "default-src 'self'; connect-src https://example.com"}}}
         self.assertTrue(self._on_config(other), "a host in devCsp passed")
 
+    def _tracked_tree(self, files: dict[str, str]) -> Path:
+        folder = self._config_tree(files)
+        run(["git", "add", "-A"], cwd=folder)
+        return folder
+
+    def _second_file_failures(self, second: str, text: str) -> list:
+        sound = json.dumps({"app": {"security": {"csp": "default-src 'self'; connect-src ipc:"}}})
+        folder = self._tracked_tree({"src-tauri/tauri.conf.json": sound, f"src-tauri/{second}": text})
+        return [f for f in gate_module("network").check(folder) if f.path.startswith("src-tauri/") and second in line_text(f)]
+
+    def test_s032_a_second_configuration_file_with_a_wide_policy_fails(self) -> None:
+        wide = json.dumps({"app": {"security": {"csp": "default-src *; connect-src https:"}}})
+        failures = self._second_file_failures("tauri.macos.conf.json", wide)
+        self.assertTrue(failures, "tauri.macos.conf.json passed")
+        self.assertTrue(all(f.check == "network" for f in failures))
+
+    def test_s032_a_second_configuration_file_that_holds_nothing_fails_too(self) -> None:
+        failures = self._second_file_failures("tauri.macos.conf.json", "{}")
+        self.assertTrue(failures, "an empty tauri.macos.conf.json passed")
+        self.assertTrue(all(f.check == "network" for f in failures))
+
+    def test_s032_a_tauri_toml_beside_the_configuration_fails(self) -> None:
+        failures = self._second_file_failures("Tauri.toml", "")
+        self.assertTrue(failures, "Tauri.toml passed")
+        self.assertTrue(all(f.check == "network" for f in failures))
+
+    def test_s032_a_sound_configuration_alone_passes_beside_a_file_of_another_name(self) -> None:
+        sound = json.dumps({"app": {"security": {"csp": "default-src 'self'; connect-src ipc:"}}})
+        folder = self._tracked_tree({"src-tauri/tauri.conf.json": sound, "src-tauri/notes.json": "{}"})
+        failures = [f for f in gate_module("network").check(folder) if f.path.startswith("src-tauri/")]
+        self.assertEqual([], failures)
+
     def test_s033_a_crate_that_speaks_to_the_network_fails_unless_excepted(self) -> None:
         module = gate_module("network")
         failures = module.check_crates(["serde", "reqwest", "uuid"], {})
