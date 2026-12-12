@@ -31,6 +31,12 @@ vitest runs what its report says it ran.
 A `.py` file of a package that mypy does not read fails, as does a file named as a test
 that pytest does not collect; and a `.ts`, `.js` or `.svelte` file of `app/` that
 svelte-check does not read, as does a file named as a test that vitest did not run.
+
+Since the gate reads those settings from each package's `pyproject.toml`, that file is
+their one home: a file that mypy, pytest or ruff can read in its place, such as a
+`mypy.ini` or a `ruff.toml`, fails by its name wherever it is in the repository, among the
+files that git tracks or would track (`check_settings`). It fails on the check of the
+package whose folder holds it, and outside both packages on the check `python`.
 """
 
 from __future__ import annotations
@@ -240,7 +246,7 @@ def check(root: Path) -> list[Failure]:
     # The four languages are run at once, and the commands of each one after another.
     with ThreadPoolExecutor(max_workers=len(by_check)) as pool:
         found = list(pool.map(lambda name: check_one(root, name, by_check[name]), by_check))
-    return [failure for failures in found for failure in failures] + check_unread(root)
+    return [failure for failures in found for failure in failures] + check_unread(root) + check_settings(root)
 
 
 def check_one(root: Path, name: str, listed: list[Command]) -> list[Failure]:
@@ -914,3 +920,73 @@ def unread_by_vitest(root: Path, report: str | None, paths: list[str]) -> list[F
         for path in tests
         if path not in ran
     ]
+
+
+# ---------------------------------------------------------------------------------------
+# The one home of the settings of Python's tools
+# ---------------------------------------------------------------------------------------
+
+# The names of the files that mypy, pytest or ruff can read in place of the settings of a
+# package's `pyproject.toml`, and the tools that read each. Each tool takes one file and
+# merges nothing: mypy the first in a folder of `mypy.ini`, `.mypy.ini`, `pyproject.toml`
+# and `setup.cfg`; pytest the first of `pytest.toml`, `.pytest.toml`, `pytest.ini`,
+# `.pytest.ini`, `pyproject.toml`, `tox.ini` and `setup.cfg`, where a `pytest.toml` or a
+# `pytest.ini` wins even when empty; and ruff, for each file, the closest of `.ruff.toml`,
+# `ruff.toml` and `pyproject.toml`, so that one in a folder under a package governs the
+# files of that folder. The gate reads which files mypy and pytest read from the package's
+# `pyproject.toml` (`check_unread`), and would part from the tools if they read another.
+SETTINGS = {
+    "mypy.ini": "mypy",
+    ".mypy.ini": "mypy",
+    "setup.cfg": "mypy and pytest",
+    "tox.ini": "pytest",
+    "pytest.ini": "pytest",
+    ".pytest.ini": "pytest",
+    "pytest.toml": "pytest",
+    ".pytest.toml": "pytest",
+    "ruff.toml": "ruff",
+    ".ruff.toml": "ruff",
+    "pyproject.toml": "mypy, pytest and ruff",
+}
+# The one home of those settings in each package.
+HOMES = tuple(MANIFESTS[package] for package in PYTHON_PACKAGES)
+# The check of a file of settings outside both packages: it would govern a tool of Python,
+# and not plainly one package's.
+PYTHON_CHECK = "python"
+
+
+def check_settings(root: Path) -> list[Failure]:
+    """The files of settings out of place (`settings_elsewhere`) among every file of the
+    repository that git tracks or would track."""
+    return settings_elsewhere(files_of(root, ["."]))
+
+
+def settings_elsewhere(paths: list[str]) -> list[Failure]:
+    """A failure for each file of `paths`, from the top of the tree, that mypy, pytest or
+    ruff can read in place of a package's `pyproject.toml` (`SETTINGS`), wherever it is and
+    whatever it holds: the rule is on the name alone. A name is held the same in capitals
+    and small letters, as macOS's disk holds it by default. The failure is put on the file,
+    under the check of the package whose folder holds it, and under `PYTHON_CHECK` where it
+    is outside both packages."""
+    names = {name.casefold(): name for name in SETTINGS}
+    failures: list[Failure] = []
+    for path in paths:
+        name = path.rpartition("/")[2]
+        known = names.get(name.casefold())
+        if known is None or path in HOMES:
+            continue
+        package = next((package for package in PYTHON_PACKAGES if path.startswith(f"{package}/")), None)
+        home = f"`{MANIFESTS[package]}`" if package is not None else " or ".join(f"`{home}`" for home in HOMES)
+        message = f"{SETTINGS[known]} can read a file of this name in place of the settings in {home}"
+        if name != known:
+            message += (
+                f", as `{known}`, on a disk that does not tell capitals from small letters, as macOS's by default "
+                "does not"
+            )
+        message += (
+            ": the settings of mypy, of pytest and of ruff have one home in each package, its `pyproject.toml`, "
+            "which the gate reads to tell which files the tools read, so a file of this name fails wherever it is "
+            "and whatever it holds"
+        )
+        failures.append(Failure(package or PYTHON_CHECK, path, 0, message))
+    return failures

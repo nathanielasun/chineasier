@@ -3080,6 +3080,62 @@ CASES = [
         lambda: toolchain.unread_python("pipeline", PYPROJECT, ["pipeline/src/pipeline/cli.py"], None),
     ),
     Case(
+        "python: files that mypy, pytest or ruff can read in place of a package's `pyproject.toml`",
+        lambda: toolchain.settings_elsewhere(
+            [
+                *READ_PYTHON,
+                "speech/pyproject.toml",
+                "pipeline/mypy.ini",
+                "speech/setup.cfg",
+                "pipeline/tests/ruff.toml",
+                "speech/Tox.INI",
+                "pytest.toml",
+                "tools/pyproject.toml",
+                "acceptance/02.14/pipeline/.pytest.ini",
+            ]
+        ),
+        (
+            "pipeline/mypy.ini:0: pipeline: mypy can read a file of this name in place of the settings in "
+            "`pipeline/pyproject.toml`: the settings of mypy, of pytest and of ruff have one home in each package",
+            "speech/setup.cfg:0: speech: mypy and pytest can read a file of this name in place of the settings in "
+            "`speech/pyproject.toml`",
+            "pipeline/tests/ruff.toml:0: pipeline: ruff can read a file of this name",
+            "speech/Tox.INI:0: speech: pytest can read a file of this name in place of the settings in "
+            "`speech/pyproject.toml`, as `tox.ini`, on a disk that does not tell capitals from small letters",
+            "pytest.toml:0: python: pytest can read a file of this name in place of the settings in "
+            "`pipeline/pyproject.toml` or `speech/pyproject.toml`",
+            "tools/pyproject.toml:0: python: mypy, pytest and ruff can read a file of this name",
+            "acceptance/02.14/pipeline/.pytest.ini:0: python: pytest can read a file of this name",
+        ),
+    ),
+    Case(
+        "python: the settings in each package's `pyproject.toml` alone, beside files of other names",
+        lambda: toolchain.settings_elsewhere(
+            [
+                *READ_PYTHON,
+                "speech/pyproject.toml",
+                "pipeline/setup.py",
+                "pipeline/tests/conftest.py",
+                "pipeline/mypy.ini.orig",
+                "docs/ruff.toml.md",
+                "speech/pytest/notes.txt",
+            ]
+        ),
+    ),
+    Case(
+        "python: a file of settings that git would track counts, and one that it ignores does not",
+        lambda: sources_holding(
+            {
+                "pipeline/pyproject.toml": "[tool.mypy]\n",
+                "speech/.ruff.toml": "line-length = 200\n",
+                "speech/.venv/lib/setup.cfg": "[mypy]\n",
+                ".gitignore": "/speech/.venv/\n",
+            },
+            toolchain.check_settings,
+        ),
+        ("speech/.ruff.toml:0: speech: ruff can read a file of this name",),
+    ),
+    Case(
         "web: files that git tracks and that svelte-check does not read",
         lambda: toolchain.unread_by_svelte_check(
             TSCONFIG, [*READ_WEB, "app/extra/typed.ts", "app/extra/view.svelte", "app/src/service-worker/index.ts", "app/notes.md"]
