@@ -845,11 +845,16 @@ def kept_out_elsewhere(faulty: bool) -> list[Failure]:
 def configured(security: object) -> list[Failure]:
     """What the gate makes of the policies of a `tauri.conf.json` whose `app.security` is
     this."""
+    return configured_as({"app": {"security": security}})
+
+
+def configured_as(config: object) -> list[Failure]:
+    """What the gate makes of the policies of a `tauri.conf.json` that holds this."""
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         path = root / network.POLICY
         path.parent.mkdir(parents=True)
-        path.write_text(json.dumps({"app": {"security": security}}, indent=2))
+        path.write_text(json.dumps(config, indent=2))
         return network.check_config(root)
 
 
@@ -3326,6 +3331,35 @@ CASES = [
                 "devCsp": "default-src 'self'; connect-src http://localhost:1420 ws://localhost:1420",
             }
         ),
+    ),
+    Case(
+        "network: a config whose `app` is null",
+        lambda: configured_as({"app": None}),
+        ("tauri.conf.json:2: network: `app` is null, where an object is read, so Tauri would not read the file",),
+    ),
+    Case(
+        "network: a config whose `app.security` is null",
+        lambda: configured(None),
+        ("tauri.conf.json:3: network: `app.security` is null, where an object is read",),
+    ),
+    Case(
+        "network: a config that holds no object",
+        lambda: configured_as(["app"]),
+        ("tauri.conf.json:1: network: the file holds a list, where an object is read",),
+    ),
+    Case(
+        "network: a policy written as an object, one of whose directives gives null",
+        lambda: configured({"csp": {"default-src": None}}),
+        ("csp: the policy is not of a shape that Tauri reads, and restricts nothing: its directive `default-src` gives null",),
+    ),
+    Case(
+        "network: a policy for development that is a number, beside a policy in use with no host",
+        lambda: configured({"csp": "default-src 'self'", "devCsp": 5}),
+        ("devCsp: the policy is not of a shape that Tauri reads, and restricts nothing: it is a number",),
+    ),
+    Case(
+        "network: a policy for development that is null, beside a policy in use with no host",
+        lambda: configured({"csp": "default-src 'self'", "devCsp": None}),
     ),
     Case(
         "network: files beside the config that Tauri reads as configuration, whatever they hold",

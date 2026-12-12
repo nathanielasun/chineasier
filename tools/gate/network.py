@@ -5,8 +5,9 @@ only downloads are those the architecture names. A script can hold four things t
 
 - The content security policy of the program's window is set, has a `default-src`, and
   names no host. A policy that restricts nothing fails, as one that is empty or has no
-  `default-src` does, and so does a source that lets the page reach every host, as `*` or
-  a scheme of the network alone does. The policy for development (`devCsp`), where there
+  `default-src` does, or one of a shape that Tauri does not read (`"app": null`, a
+  directive that gives null), and so does a source that lets the page reach every host, as
+  `*` or a scheme of the network alone does. The policy for development (`devCsp`), where there
   is one, is held to the same, except that it may name `localhost` and the names that end
   in `.localhost`, which Tauri gives its own schemes. The policy is read from `POLICY`
   alone, so no other file that Tauri reads as configuration may be beside it, whatever it
@@ -278,19 +279,52 @@ def check_no_host(path: str, policy: str) -> list[Failure]:
     return failures
 
 
-def policies(config: object) -> list[tuple[str, str | None]]:
-    """The policies of `tauri.conf.json`: the one in use, and the one for development."""
-    security = config.get("app", {}).get("security", {}) if isinstance(config, dict) else {}
-    found: list[tuple[str, str | None]] = []
-    for key in ("csp", "devCsp"):
-        value = security.get(key) if isinstance(security, dict) else None
-        if isinstance(value, dict):
-            value = "; ".join(
-                f"{name} {item if isinstance(item, str) else ' '.join(str(part) for part in item)}"
-                for name, item in value.items()
-            )
-        found.append((key, value if isinstance(value, str) else None))
-    return found
+def kind(value: object) -> str:
+    """What a value read from JSON is, as a reader of the file would say it."""
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "a boolean"
+    if isinstance(value, (int, float)):
+        return "a number"
+    if isinstance(value, str):
+        return "a text"
+    return "a list" if isinstance(value, list) else "an object"
+
+
+def security_of(config: object) -> tuple[str, dict[str, object] | None]:
+    """The object `app.security` of `tauri.conf.json`, which is empty where it or `app` is
+    missing; or, where the file, `app` or `app.security` is not an object, what it is
+    instead, and nothing: Tauri would not read the file, and the gate reads no policy."""
+    if not isinstance(config, dict):
+        return f"the file holds {kind(config)}, where an object is read", None
+    app = config.get("app", {})
+    if not isinstance(app, dict):
+        return f"`app` is {kind(app)}, where an object is read", None
+    security = app.get("security", {})
+    if not isinstance(security, dict):
+        return f"`app.security` is {kind(security)}, where an object is read", None
+    return "", security
+
+
+def policy_text(value: object) -> str | None:
+    """A policy as Tauri reads it: a text, or an object each of whose directives gives a
+    source or a list of sources, which is joined into a text. Nothing where it is not set,
+    as missing or null. Any other shape raises `ValueError` with what it is: Tauri would not
+    read it, and a policy that is not read restricts nothing."""
+    if value is None or isinstance(value, str):
+        return value
+    if not isinstance(value, dict):
+        raise ValueError(f"it is {kind(value)}, where a text or an object of directives is read")
+    joined: list[str] = []
+    for name, sources in value.items():
+        if isinstance(sources, str):
+            joined.append(f"{name} {sources}")
+        elif isinstance(sources, list) and all(isinstance(source, str) for source in sources):
+            joined.append(" ".join([name, *sources]))
+        else:
+            raise ValueError(f"its directive `{name}` gives {kind(sources)}, where a source or a list of sources is read")
+    return "; ".join(joined)
 
 
 # ---------------------------------------------------------------------------------------
@@ -564,9 +598,23 @@ def check_config(root: Path) -> list[Failure]:
         config = json.loads(text)
     except json.JSONDecodeError as error:
         return [Failure(CHECK, POLICY, error.lineno, "the file cannot be read as JSON")]
+    def line_of(key: str) -> int:
+        return next((number for number, row in enumerate(text.splitlines(), 1) if f'"{key}"' in row), 0)
+
+    wrong, security = security_of(config)
+    if security is None:
+        place = wrong.split("`")[1].rpartition(".")[2] if "`" in wrong else ""
+        message = f"{wrong}, so Tauri would not read the file, and no content security policy is read"
+        return [Failure(CHECK, POLICY, line_of(place) if place else 1, message)]
     failures: list[Failure] = []
-    for key, policy in policies(config):
-        line = next((number for number, row in enumerate(text.splitlines(), 1) if f'"{key}"' in row), 0)
+    for key in ("csp", "devCsp"):
+        line = line_of(key)
+        try:
+            policy = policy_text(security.get(key))
+        except ValueError as error:
+            message = f"{key}: the policy is not of a shape that Tauri reads, and restricts nothing: {error}"
+            failures.append(Failure(CHECK, POLICY, line, message))
+            continue
         if policy is None:
             if key == "csp":
                 failures.append(Failure(CHECK, POLICY, line, "no content security policy is set"))
