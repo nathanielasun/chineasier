@@ -22,7 +22,9 @@ of an ID, the records that cross a boundary. Each is written once as code. For R
 is the crate `crates/contracts/`. For the interface it is `app/src/lib/bindings.ts`, which
 is generated from that crate and never edited by hand:
 `cargo run --package chineasier --bin bindings` writes it, and the gate fails when it is
-stale. For Python it is `contracts.py`, kept the same byte for byte in
+stale. A page imports from `app/src/lib/` by `#lib/` and the file's name with its
+extension, as `import { maxTries } from "#lib/bindings.ts"`, which the `imports` of
+`app/package.json` declare, since SvelteKit 3 has no `$lib`. For Python it is `contracts.py`, kept the same byte for byte in
 `pipeline/src/pipeline/` and `speech/src/speech/`. No other code spells one of these names
 by hand. While the program is being built, a change to them is the lead's to make, with
 file 00's text (`docs/orchestration/README.md`, section 8).
