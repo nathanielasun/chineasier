@@ -2038,7 +2038,7 @@ CASES = [
     Case(
         "tests: a mark out of its order after the reason for passing on empty code",
         lambda: listed_as(STATEMENTS.replace("- test", "- test, passes on empty code: nothing, slow, waits for `03.9`")),
-        ("a statement is tried by `test`, with its marks in their order",),
+        ("the reason for passing on empty code holds `, slow` or `, waits for`",),
     ),
     Case(
         "tests: text after a statement, with an empty line before it",
@@ -2206,11 +2206,11 @@ CASES = [
         ),
     ),
     Case(
-        "tests: two classes that give a test one name, one of which skips it",
+        "tests: two files that give a test one name, one of which skips it",
         lambda: tried(
             {
-                "02.14/tool/test_replay.py": tool_test(("test_s001_same_state", True))
-                + "\nclass Again(unittest.TestCase):\n    @unittest.skip('later')\n    def test_s001_same_state(self):\n        pass\n"
+                "02.14/tool/test_again.py": "import unittest\n\n\nclass Again(unittest.TestCase):\n"
+                "    @unittest.skip('later')\n    def test_s001_same_state(self):\n        pass\n"
             }
         ),
         ("statement 1: `test_s001_same_state` fails",),
@@ -2353,6 +2353,39 @@ CASES = [
             }
         ),
         ("`99.9` is no unit of the work list",),
+    ),
+    # The acceptance tests: what one more read of the repairs showed.
+    Case(
+        "tests: a result with a number too long to be read",
+        lambda: listed_as(
+            TWO + BY_HAND_TWO,
+            later={"harness/02.14/s002.json": result().replace("{}", '{"rate": ' + "9" * 5000 + "}")},
+        ),
+        ("a result is a JSON file",),
+    ),
+    Case(
+        "tests: a unit's folder that is itself a link",
+        lambda: tried(links={"03.9": "02.14"}),
+        ("nothing under `acceptance/` is a link",),
+    ),
+    Case(
+        "tests: two tests of one name in one file, of which only the second would be run",
+        lambda: tried({"02.14/tool/test_replay.py": tool_test(("test_s001_same_state", False), ("test_s001_same_state", True))}),
+        ("`test_s001_same_state` names two tests of this file",),
+    ),
+    Case(
+        "tests: a reason for passing on empty code that reads as a mark",
+        lambda: listed_as(STATEMENTS.replace("- test", "- test, passes on empty code: nothing runs at all, slow or not")),
+        ("the reason for passing on empty code holds `, slow` or `, waits for`",),
+    ),
+    Case(
+        "tests: a test that prints what is no text",
+        lambda: tried(
+            {
+                "02.14/tool/test_replay.py": "import os\n"
+                + tool_test(("test_s001_same_state", True)).replace("self.assertTrue(True)", 'self.assertTrue(os.write(1, b"\\xff\\xfe"))')
+            }
+        ),
     ),
 ]
 

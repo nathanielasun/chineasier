@@ -194,8 +194,11 @@ def read_how(
     """Reads the line that says how a statement is tried."""
     match = TEST.match(how)
     if match is not None and MARK_IN_REASON.search(match.group("empty") or ""):
-        match = None
-        how = ""  # and it is no check by hand either
+        fail(
+            "the reason for passing on empty code holds `, slow` or `, waits for`, which reads as "
+            "a mark out of its order: word the reason without them"
+        )
+        return None
     if match is not None:
         waits = tuple(re.findall(r"`([^`]+)`", match.group("waits") or ""))
         if unit in waits:
@@ -328,6 +331,12 @@ def check_coverage(path: str, statements: list[Statement], tests: list[Test]) ->
         elif test.number not in tried:
             message = f"`{test.name}` has the number of no statement that a test tries"
             failures.append(Failure(CHECK, test.path, test.line, message))
+    named: set[tuple[str, str]] = set()
+    for test in tests:
+        if test.runner != "rust" and (test.path, test.name) in named:
+            message = f"`{test.name}` names two tests of this file, and only one of them would be run"
+            failures.append(Failure(CHECK, test.path, test.line, message))
+        named.add((test.path, test.name))
     numbers = {test.number for test in tests}
     for statement in statements:
         if not statement.by_hand and statement.number not in numbers:
@@ -368,7 +377,9 @@ def run_tests(root: Path, unit: str, runner: str, left_out: list[int]) -> Outcom
         report = Path(scratch) / "report"
         words = command(unit, runner, left_out, report)
         try:
-            done = subprocess.run(words, cwd=root, capture_output=True, text=True, check=False)
+            done = subprocess.run(
+                words, cwd=root, capture_output=True, text=True, errors="replace", check=False
+            )
         except FileNotFoundError as error:
             raise NoVerdict(f"`{words[0]}` is not installed, and the tests need it") from error
         last = (done.stderr.strip() or done.stdout.strip() or "it printed nothing").splitlines()[-1]
@@ -389,7 +400,7 @@ def read_tool(printed: str, last: str) -> Outcome:
         return {}, last
     try:
         told = json.loads(printed[at + len(tool_tests.MARK) :].splitlines()[0])
-    except (json.JSONDecodeError, IndexError):
+    except (ValueError, IndexError):
         return {}, "what the tests' runner printed could not be read"
     return {name: word == "pass" for name, word in told["tests"].items()}, told["error"]
 
@@ -422,7 +433,7 @@ def read_vitest(text: str) -> Outcome:
             for test in file["assertionResults"]:
                 name = test["title"]
                 found[name] = found.get(name, True) and test["status"] == "passed"
-    except (json.JSONDecodeError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError):
         return {}, "the report that vitest left could not be read"
     return found, None
 
@@ -493,7 +504,7 @@ def read_result(path: str, text: str, unit: str, statement: Statement) -> tuple[
 
     try:
         result = json.loads(text)
-    except json.JSONDecodeError:
+    except ValueError:  # Not JSON, or a number too long to be read.
         return fail("a result is a JSON file")
     if not isinstance(result, dict):
         return fail("a result is a JSON object")
@@ -670,7 +681,12 @@ def check_units(
     if (root / JOINED).is_file():
         joined, failures = read_joined((root / JOINED).read_text())
         report.failures += failures
-    found = sorted(entry.name for entry in folder.iterdir() if entry.is_dir()) if folder.is_dir() else []
+    entries = sorted(folder.iterdir()) if folder.is_dir() else []
+    found = [entry.name for entry in entries if entry.is_dir() and not entry.is_symlink()]
+    for entry in entries:
+        if entry.is_symlink():
+            message = "nothing under `acceptance/` is a link: what a link points at could change unseen"
+            report.failures.append(Failure(CHECK, f"{ACCEPTANCE}/{entry.name}", 0, message))
     for unit in joined:
         if unit not in found:
             message = f"`{unit}` is joined, and has no folder under `{ACCEPTANCE}/`"

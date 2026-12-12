@@ -35,11 +35,13 @@ so that a script can find them in the step. The rest of the statement may follow
 line and on lines after it.
 
 Under each statement stands exactly one line that says how it is tried. It is indented by
-three spaces and begins with a hyphen. It has one of two forms.
+three spaces and begins with a hyphen. Where it is too long for one line it goes on, on
+the lines straight after it, each indented by five spaces. It has one of two forms.
 
 - `test`, which may be followed by any of these marks, each after a comma, in this order:
   - `passes on empty code: ` and the reason. The statement holds of code that does
-    nothing, as a statement that something never happens can.
+    nothing, as a statement that something never happens can. The reason is worded
+    without `, slow` and without `, waits for`, which would read as the marks below.
   - `waits for ` and the units, each in backticks, that the test cannot be run without
     (the outline's section 4, "A unit that waits").
   - `slow`. The test takes minutes or hours and belongs to the slow part of the gate.
@@ -66,8 +68,10 @@ needs.
 
 A test fails on code that does not do what its statement says. A test that needs a
 network is a fault of the tests: the gate is meant to be run with the network unused. A
-test that skips itself counts as one that failed, and so does a test under `tool/` that
-is a coroutine or a generator, whose body would never run.
+test that skips itself counts as one that failed. So does a test under `tool/` that is a
+generator, or a coroutine outside a class made to run one
+(`unittest.IsolatedAsyncioTestCase`): its body would never run. In one file of tests a
+name is used once, since the second test of a name would stand in place of the first.
 
 A file of tests has to load before any test of it is run. So a test that waits for a
 later unit calls what that unit builds inside the test itself, or through the signature
@@ -90,7 +94,7 @@ file.
   that test's commit, which is then held to in place of the record. The join is checked
   with no commit given.
 - **Nothing else is in the folder.** It holds the list and the folders of tests, and no
-  link, since what a link points at could change unseen.
+  link, since what a link points at could change unseen. The folder is no link either.
 
 **Owed.** Three things are reported as owed and fail nothing: a test that waits for a unit
 which is not joined yet, a slow test whose result is not there, and a check by hand whose
