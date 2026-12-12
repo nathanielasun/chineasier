@@ -759,7 +759,7 @@ elsewhere.
 | Two characters have the same pieces in the same arrangement | Cannot reach a lesson: file 01's build stops on it until a curation line settles which description is wrong, as for 我 and 找. Two characters that differ in one piece, such as 他 and 她, are told apart by the prompt's meaning. |
 | The trackpad cannot be read | Tiles are chosen with the mouse. |
 | The learner lifts on the wrong tile | They remove it with the remove key. It counts as an undone piece. |
-| The pinyin tool is off | No spelling appears anywhere, and search works by browsing. |
+| The pinyin tool is off | No pinyin is shown. Words on the meanings sheet are found by browsing. The fields sheet has its own English search (file 09 section 4.9). |
 | A word's oral confidence falls after its spelling was shown | The spelling stays available. |
 | The system's input method intercepts keys after all | The typing field stops and a notice asks the learner to switch to a Latin input source. It does not guess letters from key positions. |
 | A typed syllable is not a real syllable | It is wrong, the result says which part did not match, and no mix-up is recorded. |

@@ -129,6 +129,7 @@ Not used, and why:
 | `curation/fields.tsv` | `domain`, `name`, `groups` | One row for each field. `domain` is the slug of file 00, such as `physics.plasma`: a field is a sub-field of the field whose slug it extends by one part. `name` is the field's English name, which is interface text. `groups` names the conversion groups that may confirm the field's terms, with `;` between them, and may be empty. |
 | `curation/field_pages.tsv` | `domain`, `kind`, `title` | The pages of Chinese Wikipedia that count as the field's text. `kind` is `page` or `category`, and `title` is the title as the dump has it. A category stands for every page whose text names it. |
 | `curation/terms/`, with a file for each field named by its slug | `written`, `english`, `level`, `rude`, `reading`, `short`, `parts`, `context`, `source` | The field's list. `written` is the term in full, in Simplified characters as the mainland writes it. `english` is one English equivalent. `level` is 1 for a term a school leaver knows, 2 for one a first-year student of the field knows, and 3 for one used daily in the field and unknown outside it. `rude` is 1 for an expression that is vulgar or offensive, and otherwise 0. `reading` is empty unless 4.3 asks for it. `short` is the short form people use once the term has been named, or empty. `parts` and `context` are empty unless a person overrides the rules of 4.4 and 4.5. `source` says where the row came from, for whoever reads the list later, and no stage reads it. |
+| `registry/field_words.tsv` | `word`, `technical` | The word ID and first classification of every word accepted from a field. `resolve terms` keeps the row when the word leaves every field (4.2). |
 | `curation/terms.tsv` | `domain`, `written`, `reading`, `english`, `level`, `rude`, `short`, `parts`, `context`, `technical`, `confirmed`, `basis` | What `resolve terms` accepted (4.3), one row for each term in each field that lists it. `technical`, `confirmed` and `context` are 1 or 0. `technical` is the word's own, the same in every field that lists it (4.2). `parts` is the words the term is made of, with `+` between them, or empty. `basis` names what bore the term out, as file 01's resolvers do. |
 | `curation/names.tsv` | `written`, `reading` | The names (4.23). |
 
@@ -177,8 +178,8 @@ that a change shows as a small diff. It holds:
 | The head | `code`; `kind`, which is `passage`, `introduce` or `describe` (4.10); `step`, the step it was planned for (4.11), which is a step of the usual order, or for a text of a field a step of that field's order; `domain`, for a text of a field; `term`, where the text is about one term, as an `introduce` or a `describe` is, and such a text has no step; `origin`, which is `human` or `model`; `writer`, the model and its version, or for a person's text the source, its licence and its line of attribution; `instructions`, the version of the writer's instructions; and `brief`, the brief it answers, copied in whole. |
 | `sentence`, once for each | `text`; `meaning`, what the writer says it means, in English, which a model always gives and which is null where a person's text came with none, as a sentence taken from a page does; for a sentence taken from a source, `source_ref`; and `picks`, which `texts check` writes: for each place where the sentence holds a written form that two built words share, the word that stands there (4.13). |
 | `facts` | The separate facts the writer says the passage states, in English. |
-| `question`, at most two | `statement`, the whole true statement in Mandarin; `gap`, the word or phrase of it that is left out; `wrong`, three other choices; `rests_on`, the numbers of the sentences it rests on; and `meaning` and `picks`, each as a sentence has it. |
-| `record`, one for each thing done to the text | `step`, which is `write`, `rule`, `read`, `compare`, `answer`, `source` or `use`; `by`, the checker and its version, or the model and its version; `instructions`, for a model; `at`; `outcome`, which is `pass` or `refuse`; `findings`; `sheets`, the IDs of the sheets whose answers the record was made from, whoever gave them, a person included, and empty for a `rule` and a `use` record, which answer no sheet; for an `answer`, `question`, the number of the question it is about; and, for a `read`, `says`, what the reviewer wrote that each sentence and statement says, in English, from which the `compare` sheet is made (4.14). A `write` record is added each time a writer's answer is filed. Its outcome is `pass` where the answer holds a text, and `refuse`, with the writer's reason as its `findings`, where the writer refused the task (3.1). The text's **revision** is the number of its `write` records that are `pass`: the first writing is revision 1, and each rewrite makes the next. What became of a sentence's clips is file 05's to record, and the text's file holds none of it. |
+| `question`, at most two | `statement`, the whole true statement in Mandarin; `gap`, `{ text, occurrence }`, the word or phrase to leave out and its zero-based occurrence among whole-item matches in the statement, counted from the left; `wrong`, three other choices; `rests_on`, the numbers of the sentences it rests on; and `meaning` and `picks`, each as a sentence has it. |
+| `record`, one for each thing done to the text | `step`, which is `write`, `rule`, `read`, `compare`, `answer`, `source` or `use`; `by`, the checker and its version for `rule` and `use`, the `by` supplied on the answer for `write`, `read`, `compare` and `source`, or the list of those values in `sheets` order for the runs of an `answer`; `instructions`, for a model; `at`; `outcome`, which is `pass` or `refuse`; `findings`; `sheets`, the IDs of the sheets whose answers the record was made from, whoever gave them, a person included, and empty for a `rule` and a `use` record, which answer no sheet; for an `answer`, `question`, the number of the question it is about; and, for a `read`, `says`, what the reviewer wrote that each sentence and statement says, in English, from which the `compare` sheet is made (4.14). A `write` record is added each time a writer's answer is filed. Its outcome is `pass` where the answer holds a text, and `refuse`, with the writer's reason as its `findings`, where the writer refused the task (3.1). The text's **revision** is the number of its `write` records that are `pass`: the first writing is revision 1, and each rewrite makes the next. What became of a sentence's clips is file 05's to record, and the text's file holds none of it. |
 
 The English in such a file is for the checks. No build carries it, and no learner sees it.
 
@@ -196,7 +197,7 @@ The `domains` hook of file 01's `build` writes them (3.1).
 
 | Table | Columns | Holds |
 |---|---|---|
-| `domain` | `node_id`, `name` | File 01's table: one row for each field that has at least one built word, sub-fields' included. |
+| `domain` | `node_id`, `name`, `ord` | `ord` is the field’s zero-based row in `fields.tsv`. File 01's table: one row for each field that has at least one built word, sub-fields' included. |
 | `domain_term` | `domain_id`, `word_id`, `ord`, `level`, `own`, `confirmed`, `rude`, `context`, `short`, `english_key` | One row for each built word of the field, sub-fields' included. `ord` is the word's place in the field's order (4.7), from 0. `own` is 1 where the field's own list holds the word, and 0 where it comes from a sub-field alone. `level` is the level in the field's own list, and for a word that comes from sub-fields alone the level in the list of the first of them in `fields.tsv`. `confirmed`, `rude`, `context` and `short`, the term's short form or null, are the word's own and the same in each of its rows: which list gives them where two differ is on the README's list for the build. `english_key` is the word's own too: a technical term's accepted English in normal form (4.3), and null for any other word. Two terms share an English where their keys are the same (4.6). |
 | `term_line` | `word_id`, `ord`, `phrase_id` | The sentences in Mandarin that say what a term is (4.5), in order. |
 | `passage` | `passage_id`, `step`, `domain_id`, `teaches`, `origin` | One row for each accepted passage. A passage is **in the build** when its sentences and the statements of its passed questions (2.3) are all ready. Each is a phrase, and file 01 works a phrase's readiness out after the hooks have run (its section 4.7). `passages()`, `passage(id)` and `introducing` return no other. `passage_id` is `passage:` and the code. `step` is the step the passage was planned for: one of the usual order where `domain_id` is null, and one of the field's order otherwise. It is null for an introducing passage. `domain_id` is null for a passage of no field. `teaches` is the term a passage introduces, or null. |
@@ -268,7 +269,7 @@ Section 4.25 lists them with their starting values. Those of the pipeline are in
 
 | Command | Does |
 |---|---|
-| `resolve terms` | Reads the files of 2.2. Of `terms.tsv` it reads only each word's `technical`, 1 or 0, and of file 01's registry of concepts which words were given a term's concept: a word keeps what was first decided (4.2). Reads the sources of 2.1, and the parsed syllabus, which says which words a built tier lists. Writes `curation/terms.tsv`, and for each technical term the concept code and the line of `senses.tsv` that 4.5 gives it. Prints a report: for each field its terms accepted, those accepted with their English unconfirmed, those that need their context, those that share their English with another term (4.6), those refused with the reason of 4.3, and those whose list gives them a lower level than one of their parts (4.7); and the dictionary entries and conversion-group rows of the field that no list holds, as suggestions for the list. It is run before `build`, like file 01's resolvers, and a build never reads the dumps. |
+| `resolve terms` | Reads the files of 2.2. It reads and extends the classification registry of 4.2, and looks up a returning technical word’s concept in file 01’s concept registry. Reads the sources of 2.1, and the parsed syllabus, which says which words a built tier lists. Writes `curation/terms.tsv`, and for each technical term the concept code and the line of `senses.tsv` that 4.5 gives it. Prints a report: for each field its terms accepted, those accepted with their English unconfirmed, those that need their context, those that share their English with another term (4.6), those refused with the reason of 4.3, and those whose list gives them a lower level than one of their parts (4.7); and the dictionary entries and conversion-group rows of the field that no list holds, as suggestions for the list. It is run before `build`, like file 01's resolvers, and a build never reads the dumps. |
 | The stage `select` (file 01) | Reads `terms.tsv` and `names.tsv`, and adds each term and each name to the build as a word, as it adds the words of `words.tsv`. A word that `terms.tsv` holds as technical is built as a word of its field alone, with no tier, even where a tier's list has since come to hold it (4.2). |
 | The stage `link` (file 01) | Builds a term's `made_of` edges from its `parts`, and each accepted text's sentences and the statements of its passed questions as phrases with `lesson` 0, split by file 01's three conditions as every phrase is. It stops the build, and names `texts check`, where an accepted text has no `rule` record under the version of the checker in use: a build made after the checker changed and before that command ran would carry texts that the new version has not read (4.12). |
 | The `domains` hook | Runs inside `build`, last of the hooks (file 01 section 3.1). Writes the tables of 2.4, with a `passage` row for every accepted passage, the `domain` nodes with their `sub_domain` and `in_domain` edges, the `technical` and `gloss_en` of each technical term, and the spelling table of 4.3 into `meta`. |
@@ -276,9 +277,9 @@ Section 4.25 lists them with their starting values. Those of the pipeline are in
 | `texts plan` | Reads the build and the bank, works out what the bank lacks (4.11), with every text that is not `refused` counted as written (4.12), and writes one brief for each text wanted into `data/texts/briefs/` (4.12), which then holds this plan's briefs and no other. It writes no text of its own. Where a page of a field already holds a sentence that says what a term is, it writes that sentence out as an answer, with the `write` sheet of its brief (4.12). |
 | `texts check` | Runs the checks by rule on every text that is not `refused` and has no `rule` record under the current checker since its last `write` record (4.13), and adds the record. Where that record refuses a text for good by 4.12, the command sets it to `refused`: a person's text, a model's text with no rewrite left, and a text already accepted or withdrawn, which a new version of the checker is so run on. It then withdraws each text still `accepted` that file 01's `curation/flags.tsv` holds an open line of the kind `text` for, with a `use` record that names those lines, and closes such a line on a text that is `refused` (4.12). |
 | `texts sheet ROLE` | Writes, into `data/texts/sheets/`, the task sheets that a model outside the program is to answer: for the reviewer, every task of 4.14 that the present revision of a text has no record of yet, where the text is not `refused`, has passed the checks by rule in that revision, and has not been refused in review there, by a `read`, `compare` or `source` record that is `refuse` or by its questions (4.14); a `compare` only once the `read` it sets beside the writer's is filed; and the second review of each withdrawn text (4.12); for the writer, each brief of `data/texts/briefs/` that no text holds in its head, and each model's text sent back with its findings (4.12). A sheet holds only what its role may see. |
-| `texts take FILE` | Files an answer to a sheet (2.3). It refuses an answer whose sheet is not in `data/texts/sheets/`, one to a `write` sheet whose brief is no longer in `data/texts/briefs/`, which a later plan has stopped asking for, one whose sheet was answered before, one whose sheet was made from an earlier revision than the text now has, and one for a text that is `refused`. A sheet was answered before where a record of a text names it in `sheets`, or, for a run of the task `answer` whose record is not yet made, where its answer is kept beside it (4.14). The first of these is in git, so it still holds after the working files have been removed and made again. A writer's answer to a `write` sheet becomes a new file of `curation/texts/`, under a new code, with the status `proposed`. Its answer to a `rewrite` sheet replaces the sentences, facts and questions of the text's file and keeps its records. Either adds a `write` record. A writer may answer `{ refused }` instead, having written nothing (4.15). For a `write` sheet the new file then holds its head, with the brief, and no sentence. For a `rewrite` sheet the text keeps the sentences, facts and questions it has. In both cases the `write` record that is added is `refuse`, and the text is `refused`. A person's text is taken through the same door, as an answer to the `write` sheet of its brief, written by hand or by `texts plan` (4.12), whose `by` gives its source, licence and attribution. The head's `origin` and `writer` are set from `by`. A reviewer's answer is refused if the reviewer has no proof in force for the task (4.14) or wrote the text. So is the `read` of a withdrawn text from the reviewer whose `read` record last passed it (4.12). Any other answer adds its records. The record that settles a withdrawn text also closes the marks that withdrew it (4.12). A text that then meets the rule of 4.12 becomes `accepted` in the registry, and its sentences and the statements of its passed questions get their codes in file 01's `registry/phrases.tsv`. A question that passes when its text is `accepted` already gets its statement's code as its `answer` record is filed. A text that 4.12 refuses for good becomes `refused` there. |
+| `texts take FILE` | Files an answer to a sheet (2.3). It refuses an answer whose sheet is not in `data/texts/sheets/`, one to a `write` sheet whose brief is no longer in `data/texts/briefs/`, which a later plan has stopped asking for, one whose sheet was answered before, one whose sheet was made from an earlier revision than the text now has, and one for a text that is `refused`. A `write` also requires an unconsumed brief, including when two versions of a sheet name that brief. A `rewrite` requires a proposed model text and the outstanding findings that the sheet answers (4.12). Check these conditions as the record is filed. A sheet was answered before where a record of a text names it in `sheets`, or, for a run of the task `answer` whose record is not yet made, where its answer is kept beside it (4.14). The first of these is in git, so it still holds after the working files have been removed and made again. A writer's answer to a `write` sheet becomes a new file of `curation/texts/`, under a new code, with the status `proposed`. Its answer to a `rewrite` sheet replaces the sentences, facts and questions of the text's file and keeps its records. Either adds a `write` record. A writer may answer `{ refused }` instead, having written nothing (4.15). For a `write` sheet the new file then holds its head, with the brief, and no sentence. For a `rewrite` sheet the text keeps the sentences, facts and questions it has. In both cases the `write` record that is added is `refuse`, and the text is `refused`. A person's text is taken through the same door, as an answer to the `write` sheet of its brief, written by hand or by `texts plan` (4.12), whose `by` gives its source, licence and attribution. The head's `origin` and `writer` are set from `by`. A reviewer's answer is refused if the reviewer has no proof in force for the task (4.14) or wrote the text. So is the `read` of a withdrawn text from the reviewer whose `read` record last passed it (4.12). Any other answer adds its records. The record that settles a withdrawn text also closes the marks that withdrew it (4.12). A text that then meets the rule of 4.12 is published as specified there. A question that passes when its text is `accepted` already gets its statement's code as its `answer` record is filed. A text that 4.12 refuses for good becomes `refused` there. |
 | `texts prove REVIEWER TASK [DIR]` | `TASK` is `read` or `source`. With no `DIR` it makes the proving sheets of that task for the reviewer. With `DIR`, a folder that holds the reviewer's answers to them, it scores the answers and adds a row to `reviewers.tsv` (4.14). A proof on `read` is also the one that `compare` and `answer` need. |
-| `texts report` | For each step of the usual order and of each field's order: the passages accepted and those still wanted; each word's count of passages against `encounters_min`; the measured share of target words; how often each check refused, by writer and by reviewer, with each reviewer's two shares from its proof (4.14); how often each writer refused a brief or a rewrite; the texts withdrawn in use, counted by the reviewer whose `read` passed them, with those among them that no proved reviewer may read again (4.12); the passages left out of the build for a sentence with no approved clip (4.16); and the terms held back, each with what it lacks (4.5). |
+| `texts report` | Lists each accepted text about a term, or using a technical term in a built sentence or passed statement, whose brief gave that term a different English in normal form from its current `english_key`. The report gives the passage code, word ID, earlier English and current English for review. For each step of the usual order and of each field’s order: the passages accepted and those still wanted; each word's count of passages against `encounters_min`; the measured share of target words; how often each check refused, by writer and by reviewer, with each reviewer's two shares from its proof (4.14); how often each writer refused a brief or a rewrite; the texts withdrawn in use, counted by the reviewer whose `read` passed them, with those among them that no proved reviewer may read again (4.12); the passages left out of the build for a sentence with no approved clip (4.16); and the terms held back, each with what it lacks (4.5). |
 | `clips make` and `clips check` (file 05) | Voice the sentences of the bank (4.16). |
 
 The bank's writer and reviewer run separately. Whoever makes the bank gives each its
@@ -292,7 +293,7 @@ These join the functions of file 01 section 3.2.
 
 | Function | Returns |
 |---|---|
-| `fields()` | Every field, as `{ domain, name, parent }`, with `parent` null for a field of the top level. |
+| `fields()` | Every field in `domain.ord` order, as `{ domain, name, parent }`, with `parent` null for a field of the top level. |
 | `field_terms(domain)` | The rows of `domain_term` for that field, in the field's order. |
 | `term(word)` | `{ technical, english, same_english, short, parts, context, lines, domains }`. `english` is the shown English of 4.5, and null unless the word is technical. `same_english` lists, by their word IDs, the other technical terms whose `english_key` is this word's (2.4), which 4.6 treats as sharing its meaning, and is empty for most. `parts` is the words it is made of, and `lines` the ready phrases that describe it, in order, each a list that may be empty. `domains` lists the fields whose own lists hold the word. |
 | `find_english(text, limit)` | The technical terms that 4.9 finds for the text typed, as word IDs, at most `limit`. |
@@ -382,14 +383,13 @@ technical word ever shows English.
   and it stands on the fields sheet only (4.9). The tier that lists it is then taught
   without it, and the report of `resolve terms` names each such word.
 - **Where the first answer is kept.** `technical` is the word's own: one value, in every
-  field that lists the word. A word that `terms.tsv` already holds keeps the value it has
-  there, so a second field that comes to list it takes that value over. A technical word
-  is remembered beyond its rows as well. The concept that `resolve terms` issued for it
+  field that lists the word. On first acceptance the resolver saves that 0 or 1 in
+  `registry/field_words.tsv`. Later runs copy it into every current membership row. A
+  word that returns after an absence keeps its recorded value. The concept of a technical
+  word is remembered separately. The concept that `resolve terms` issued for it
   (4.5) stays in file 01's registry of concepts, whose rows are never deleted, with the
-  word's ID as its `anchor`. A word that left every list and comes back is technical where
-  the registry holds such a row, and has the concept it had. Any other word is judged as
-  new. Two rare cases of this are on the README's list for the build: a run in which no
-  list holds the word and a tier's list does, and a row that was retired.
+  word's ID as its `anchor`. The README gives the build defaults for a technical word
+  that no field lists while a tier lists it, and for a retired concept code.
 - **The other direction needs no rule.** A word that was in a built tier before any list
   named it was never technical.
 
@@ -582,10 +582,9 @@ show the picture of the word's meaning, it shows the term's English.
   English wrongly chosen is handed back to its own term, written and spoken.
 - **A term that needs its context has no guess and no `meet` step.** It is introduced in a
   passage (4.22).
-- **What an attempt records.** A picture entry of the prompt, `{ concept, asset, target
-  }`, has a null `asset` for a term, and so does a place of a field. The concept says
-  which English stood there. File 02 reads a concept as met through its English as it does
-  through a picture.
+- **What an attempt records.** File 07 section 2.1 stores the shown English in each
+  prompt entry that displayed a term. Its concept identifies the meaning for file 02,
+  even when a later build gives that concept a different English label.
 
 ### 4.7 When a term is offered
 
@@ -744,8 +743,9 @@ on the meanings sheet. Here the letters typed are English.
   those in which a later word of the key begins with it. A leading article or "to" is
   dropped from what is typed only once a space has followed it, so that the letters "to"
   still find a tokamak. Text that is empty in normal form finds nothing. Within each group
-  the terms come in the field's order, the fields in the order of `fields.tsv`. At most
-  `finder_max` are returned, each with its shown English.
+  the fields come in `domain.ord` order and their words in `domain_term.ord` order. A word
+  listed in several fields takes its first place in that order and appears once. The
+  limit counts distinct word IDs. Each comes with its shown English.
 - A space is part of the text typed. Return takes the highlighted candidate, and a digit
   takes one by its place.
 - A candidate is drawn as its English alone, so a list of candidates gives nothing away.
@@ -864,7 +864,9 @@ characters that the standard sets for its own level 1. For tier 1, which ends ne
 
 **Which words a passage is to carry.** `texts plan` gives each brief `brief_targets` words
 to carry: the words of the first `s` with the fewest passages so far, the later in the
-order first where two are level. The newest words are therefore written in first, and an
+order first where two are level. As each brief is made, count its carry words once for
+choosing targets of the remaining briefs in this plan. A new plan starts from the filed
+bank as in 4.12. The newest words are therefore written in first, and an
 older word that has fallen short is topped up by later steps.
 
 **The check on the bank.** `texts report` counts, for every word, the accepted passages it
@@ -969,8 +971,11 @@ the checker is the other: `texts check` runs it on every text that is not `refus
 text that is `accepted` or `withdrawn` and fails it becomes `refused`. Such a text is not
 sent back to be written again, for the reason that one which failed in use is not: a build
 has carried it under its code, and learners' records name that passage and its questions.
-A text still `proposed` is dealt with as at step 3. A build does not go ahead of that run:
-`link` stops where an accepted text has no `rule` record under the checker in use (3.1).
+A text still `proposed` that fails is dealt with as at step 3. A passing recheck can
+complete all the conditions of acceptance as well. Whichever command completes them sets
+`accepted` in the registry and assigns codes to its sentences and passed statements in
+file 01's `registry/phrases.tsv` in the same update. During a build, `link` stops where
+an accepted text has no `rule` record under the checker in use (3.1).
 The registry and the texts are in git, so a version of the checker that refused in error
 is undone by reverting what its run wrote.
 
@@ -1077,19 +1082,22 @@ against the number in the code it runs with (3.1).
    standing after the whole passage. In an `introduce` text the term occurs exactly once,
    in full, and no other word is outside `allowed`. In a `describe` text the term occurs
    once.
-5. **New to the bank.** No sentence of the text, and no statement of its questions, stands
-   as a sentence or a statement in another text that is not `refused` and was written
-   before it: one whose last `write` record is the earlier, or of two written at the same
-   moment the one with the smaller code. A passage that repeats another's sentences is no
-   new passage. And a sentence of the bank is one phrase, with one text's code, licence,
+5. **New to the bank.** A sentence or question statement already claimed by an accepted
+   or withdrawn text belongs to it. Between proposed texts the earlier last `write` has
+   priority, with the smaller code breaking a tie. One bank sentence is one phrase,
+   with one text's code, licence,
    attribution and voice (2.4, 4.16), so no two texts that may reach a build can hold the
    same one. The other text need not be accepted yet: of two texts under review that share
    a sentence, the later written fails, whichever is checked first. A sentence of a text
-   that is `refused` is free again.
+   that is `refused` is free again. Every publication and reinstatement repeats this
+   comparison against the current bank in the same update that grants the phrase codes
+   and sets the status. A newly conflicting proposal gets a refusal at this check.
 6. **The questions.** A `passage` has two, and a text of another kind has none. For each:
    the statement is not a sentence of the passage, does not contain one, and is not
-   contained in one. The statement holds a word that tracks `read`. The gap is whole items
-   of the statement. The right choice and the three wrong ones are four different texts,
+   contained in one. The statement holds a word that tracks `read`. The gap selects a whole-item
+   match in the statement. For an older text with a string `gap`, a single match identifies it.
+   If several match, recover the occurrence from the reviewed sheet or have the author
+   mark it before review. The right choice and the three wrong ones are different texts,
    and each stands in the passage as whole items. The right choice stands in a sentence
    the question rests on. It rests on at least two sentences. Neither the statement nor
    any choice holds a rude expression (4.8). The right choices of the two differ.
@@ -1217,7 +1225,9 @@ task of one sentence, and nothing on a sheet says which kind its sentence is.
   `reviewers.tsv`.
 - **How long a proof holds.** For that model, that version of it, and that version of
   `reviewer.md`. A change to any of the three needs a new proof, on a new draw of
-  sentences. `texts take` accepts no verdict from a reviewer without a proof in force.
+  sentences. A verdict needs a proof in force for that reviewer, task and the instructions
+  of the sheet answered. An outstanding sheet made under superseded instructions is
+  replaced. Runs of one question are aggregated only from its current sheets.
 - **The task `source` has a proof of its own**, and a `source` verdict is taken only while
   one is in force. `texts prove REVIEWER source` makes its `prove_n` sheets from the
   fields' pages. The text on each is one sentence of a page that holds two terms of its
@@ -1254,7 +1264,7 @@ settings and checks of 4.16.
 **`writer.md`**
 
 ```
-version: 3
+version: 5
 
 You are writing a short text in Mandarin for a learner who can read only the words listed
 in your brief. Nobody who speaks Mandarin will correct your text before a learner reads
@@ -1336,7 +1346,7 @@ Do not judge your own text, and do not say it is good. Others check it.
 **`reviewer.md`**
 
 ```
-version: 3
+version: 4
 
 You are checking Mandarin written for learners. Nobody who speaks Mandarin checks after
 you, and your answers decide whether a learner reads this text. You are not told who wrote
@@ -1941,15 +1951,19 @@ for connected speech.
 1. **`resolve terms`.**
    - A made-up row that fails each test of 4.3 is refused with that test's name, and one
      that fails two is refused with the first.
+   - Change a technical term’s English after a describing text has passed, keeping its
+     word and concept IDs. `texts report` names that text and both glosses when their
+     normal forms differ. A spelling change with the same normal form produces no entry.
    - A term found only in the field's text, `attest_min` times, is accepted, and its
      `basis` says so. Found once, it is refused with `use`.
    - English is confirmed by a dictionary gloss, by a conversion-group row and by a linked
      page's title, each in a row made for it. "The laser", "Laser" and "laser" are one
      normal form.
    - A row whose English nothing confirms is accepted with `confirmed` 0.
-   - On a first import with tier 1 present, 电脑 has `technical` 0. In a separate fixture
-     its first import is with tier 1 absent, so it has 1. Adding tier 1 keeps it at 1. It
-     then has no tier in the build and no tile on the meanings sheet, no loop holds it
+   - On a first import with tier 1 present, 电脑 has `technical` 0. Remove it from every
+     field for one run, then restore it with tier 1 absent. Its mark is still 0.
+     In a separate fixture its first import is with tier 1 absent, so it has 1. Adding
+     tier 1 keeps it at 1. It then has no tier in the build and no tile on the meanings sheet, no loop holds it
      while no destination is set, and the report names it. Taken off its list for one run
      and put back with tier 1 present, it has `technical` 1 and the concept code it had.
      Added then to the list of a second field, it has 1 in that field's row too. A term
@@ -2020,13 +2034,17 @@ for connected speech.
      of the spelling table in the build, the text typed in either spelling finds the same
      terms. `field_find("the las")` returns what `field_find("las")` does, and
      `field_find("to")` returns what those two letters find, a term whose English begins
-     with them among the first. `field_find("the ")` returns none.
+     with them among the first. `field_find("the ")` returns none. With two fields in
+     reverse slug order and a match in both, search follows file order and returns the
+     shared word once before applying its limit.
 6. **`texts plan`.**
    - On a made-up order, the briefs of step 150 number 67, those of step 200 number 23,
      and those of step 350 number 17.
    - A brief's `allowed` is the first words of the order up to its step, each with its
      taught meaning, and its `carry` holds the words with the fewest passages.
-   - With every word at `encounters_min`, it writes no brief.
+   - With 150 equally uncovered words and 15 targets per brief, the first ten briefs
+     together target every word once. Repeating the plan from the same bank gives the
+     same sets. With every word at `encounters_min`, it writes no brief.
    - The brief for a passage of a field holds the field and a step of the field's order.
      The text filed for it keeps both, and so does its row of `passage`.
    - The brief of a passage of a field's step 50, and the `describe` brief of a term of
@@ -2040,6 +2058,12 @@ for connected speech.
      and the same holds where the shared sentence is a statement in one of them. No new
      text may hold a sentence of a withdrawn text, and one may hold a sentence of a text
      that is `refused`.
+   - Let the higher of two codes pass first. Rewrite the lower code at the same recorded
+     time to claim its sentence. Publishing both grants the claim only once. If the
+     higher code was already accepted when the rewrite arrived, it keeps the claim.
+   - Give a statement containing its gap text twice and select occurrence 1. The reviewer
+     sees the second occurrence blank, and the built `gap_from` and `gap_to` name those
+     same items. Occurrence 2 fails check 6.
    - A text with a pair found nowhere passes, and the pair is on the reviewer's sheet.
    - A new version of the checker that fails an accepted text with no mark against it sets
      it to `refused`: the next build has no row for it, and no `rewrite` sheet is written.
@@ -2071,7 +2095,8 @@ for connected speech.
      judged, it still writes the runs of the other. For one both of whose questions are
      refused there, it writes no further sheet.
    - `texts take` refuses answers from a reviewer with no proof in force, with a proof
-     under an older `reviewer.md`, or named as the text's writer.
+     under an older `reviewer.md`, or named as the text's writer. An old sheet is still
+     refused after that same reviewer qualifies under the new instructions.
    - One `unsure`, one word under `sense`, one name under `names`, one `differ`, or fewer
      facts than `facts_min` each refuses the text.
    - Two runs on one sentence with identical displayed choices have distinct IDs.
@@ -2107,7 +2132,13 @@ for connected speech.
      answer to that brief's sheet is taken. A `{ refused }` to a `rewrite` sheet adds a
      `write` record that is `refuse` and names the sheet, and changes nothing else in the
      text's file: the text is `refused`, with the revision it had.
-   - A person's answer to a `write` sheet leaves a `write` record that names the sheet.
+   - A person's `write` record keeps the answer's source, licence and attribution as well
+     as its sheet ID. When two proved reviewers answer runs of one question, its record
+     identifies the reviewer of each sheet.
+   - With two sheets for one brief under different instructions, filing either consumes
+     the brief. With a rewrite pending after a rule failure, let a new checker pass that
+     revision with all its reviews passed. It gets its codes and accepted status. A late
+     rewrite or writer refusal leaves it as published.
    - Two briefs of one plan that ask the same have two IDs, and their sheets two.
    - With `data/texts/` emptied and the bank as it was, `texts plan` and `texts sheet`
      write the same briefs and sheets, under the IDs they had. Once an answer to one of

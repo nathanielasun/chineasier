@@ -12,7 +12,7 @@ Decisions taken for this module:
 | First slice | The current HSK syllabus levels 1 and 2 (500 rows of the word list, which make 498 words, since two pairs of rows share a written form and a reading; 372 characters once the word list and the character list are combined) plus the parts that at least two of those characters share. Called tier 1. |
 | Picture gaps | Emoji-style drawings, photos and locally generated images may all fill gaps. Every picture is reviewed before use. |
 | Writing as evidence | Stroke and writing analysis feeds confidence, so reference strokes carry what part-level and stroke-level analysis needs. |
-| Who curates | The curator is also the learner. They judge what needs no Mandarin: whether a picture clearly shows its concept, with the concept named in English, and whether a clip is clean. Meanings, formations, hints and phrases come from authoritative sources with automatic cross-checks, or wait for a Mandarin speaker. English appears in review only, never in a lesson. |
+| Who curates | The curator is also the learner. They judge what needs no Mandarin: whether a picture clearly shows its concept, with the concept named in English, and whether a clip is clean. Meanings, formations, hints and phrases come from authoritative sources with automatic cross-checks, or wait for a Mandarin speaker. |
 | Sounds | Each spoken syllable with its tone is a node, linked from the words said with it. |
 | Patterns and phrases | Grammar patterns are nodes. Phrases are practice material taken first from the syllabus's own examples. |
 
@@ -124,9 +124,10 @@ holds, it stops and names what lacks one. The table says who adds a row to each 
 | `registry/concepts.tsv` | `code`, `anchor`, `label_en`, `status`, `replaced_by` | Concept codes. Rows are never deleted or renumbered. A mistaken code is set to `retired`, optionally naming its replacement. A retired code has no node in any later build. A replacement that is named goes into the build's `replaced` table (2.4), which is the only trace of a retired code that reaches the app. Rows are added as section 4.5 says. |
 | `registry/components.tsv` | `code`, `description`, `status` | Codes for parts Unicode does not encode. Same rules. A row is added by hand, together with the line of `curation/components.tsv` that forces the part in and names it by this code. |
 | `registry/patterns.tsv` | `code`, `syllabus_number`, `status` | Codes for grammar patterns. Same rules. `registry sync` adds a row for each grammar point of the syllabus that has none, matched by `syllabus_number`. |
-| `registry/phrases.tsv` | `code`, `source`, `text`, `status` | Codes for phrases. Same rules. `resolve phrases` adds a row for each phrase it accepts, matched by `source` and `text`. File 09's `texts take` adds one, with the source `bank`, for each sentence of a text it accepts, and for the statement of each of that text's questions that has passed or passes later (file 09 section 3.1). |
+| `registry/phrases.tsv` | `code`, `source`, `text`, `status` | Codes for phrases. Same rules. `resolve phrases` adds a row for each phrase it accepts, matched by `source` and `text`. File 09’s publication step (its section 4.12) adds one with source `bank` for each sentence and passed question statement. A statement that passes later gets its code from `texts take`. |
 | `registry/regions.tsv`, `registry/spans.tsv`, `registry/layout.tsv` | In file 08 section 2.1 | The map's regions, and the place of each word and pattern on it. File 08's `layout place` adds the rows, and its section 2.1 says from when a row may no longer be changed. |
 | `registry/passages.tsv`, `registry/field_regions.tsv`, `registry/field_spans.tsv`, `registry/field_layout.tsv` | In file 09 sections 2.3 and 2.5 | The codes of the passages, and the fields sheet of the map. File 09's `texts take` and file 08's `layout place` add the rows. |
+| `registry/field_words.tsv` | In file 09 section 2.2 | Each field word’s first classification. |
 | `curation/fields.tsv`, `curation/field_pages.tsv`, `curation/terms/`, `curation/terms.tsv`, `curation/names.tsv`, `curation/texts/` | In file 09 sections 2.2 and 2.3 | The fields with their lists of terms, the names, and the texts of the bank with their records. |
 | `curation/words.tsv` | `written`, `reading`, `gloss_en`, `bound`, `origin`, `basis` | Words the dictionary lacks, and building-block words deliberately added. |
 | `curation/readings.tsv` | `written`, `reading`, `basis` | Which dictionary reading a syllabus word uses when matching fails. |
@@ -155,8 +156,8 @@ clean.
 **Who decides what.** The person curating is the person learning. They cannot yet judge
 Mandarin. English is their own language, so review may use it: seeing the English name of a
 concept while approving its picture is review work, not learning. The picture page shows no
-Mandarin, so it never pairs a Mandarin word with an English one. English still never appears
-in a lesson.
+Mandarin, so it never pairs a Mandarin word with an English one. File 00 section 12 gives
+the rule for English on learning screens.
 
 | Decision | Made by | `verified_by` |
 |---|---|---|
@@ -173,7 +174,7 @@ back to unresolved. It never accepts a row and never writes content.
 
 ### 2.4 `content.db` schema
 
-Schema version 1. Types are SQLite types. Tables marked † also have a `source_id` column.
+Schema version 3. Types are SQLite types. Tables marked † also have a `source_id` column.
 
 **`meta`**: `key`, `value`. Keys: `content_version`, `schema_version`, `pipeline_version`,
 `licences`, `redistributable`, `clips_hash` (section 4.1), and file 09's
@@ -274,9 +275,9 @@ handwriting analysis.
 a technical term, which is shown by its word's English and needs no picture: file 09
 section 4.5).
 
-**`domain`**: `node_id`, `name` (interface text, shown to the user). File 09 section 2.4
-defines the tables of its fields and passages: `domain_term`, `term_line`, `passage`,
-`passage_item`, `passage_question` and `passage_choice`.
+**`domain`**: `node_id`, `name` (interface text), and `ord` (field order).
+File 09 section 2.4 defines the tables of its fields and passages: `domain_term`,
+`term_line`, `passage`, `passage_item`, `passage_question` and `passage_choice`.
 
 **`sound`**: `node_id`, `initial`, `final`, `tone`. The opening consonant (or none), the
 rest of the syllable, and the tone from 1 to 5.

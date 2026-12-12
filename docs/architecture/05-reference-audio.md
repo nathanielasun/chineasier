@@ -630,9 +630,8 @@ yet begun, its opening examples; then that voice's clips.
   knows how a voice sounds, and a fault stands out against it. A sound that is only
   strange, and keeps coming back, is Mandarin.
 - **Nothing on the screen says what a clip is.** While clips play it shows a counter and
-  the keys: no characters, no pinyin, no meaning. Showing a meaning would pair Mandarin
-  with English, which the program never does. Showing characters would teach nothing and
-  could spoil a later cold check.
+  the keys: no characters, no pinyin, no meaning. A meaning would identify the word,
+  and showing its characters could spoil a later cold check.
 - **Three keys.** Clips play one after another. One key rejects the clip just heard, one
   plays it again, and one takes back the last decision. A clip heard through and not
   rejected is `clean`.
