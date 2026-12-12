@@ -6,8 +6,6 @@ import svelte from "eslint-plugin-svelte";
 import globals from "globals";
 import ts from "typescript-eslint";
 
-import svelteConfig from "./svelte.config.js";
-
 export default defineConfig(
   // What is built, and the types that the Rust code generates (src-tauri/src/bin/bindings.rs).
   globalIgnores(["build/", ".svelte-kit/", "src/lib/bindings.ts"]),
@@ -27,7 +25,6 @@ export default defineConfig(
         projectService: true,
         extraFileExtensions: [".svelte"],
         parser: ts.parser,
-        svelteConfig,
       },
     },
   },
