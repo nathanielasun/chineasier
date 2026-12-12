@@ -327,6 +327,14 @@ Unit `00.b` writes it, and once that unit is joined only the lead changes it: a 
 that finds a name missing or wrong returns the question, as for a text at fault (section
 7).
 
+**The generated bindings.** `app/src/lib/bindings.ts` is generated from the Rust code and
+follows it, so it belongs to no unit either. A unit that gives the interface a command, an
+event or a type lists it in `interface()`, in `src-tauri/src/lib.rs`, and writes the file
+again with `cargo run --package chineasier --bin bindings`, in a commit that holds nothing
+else. It does so whether or not its entry's `writes` name `app/`. The function
+`shared_names()` in the same file is part of the code of file 00's names, and stays the
+lead's.
+
 ## 9. Standing rules for every agent
 
 The rules that hold for every agent of the build, whatever its role, are in `AGENTS.md`,
