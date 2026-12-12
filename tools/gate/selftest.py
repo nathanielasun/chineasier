@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 import tempfile
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -17,9 +18,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import documents
+import errors
 import kept_out
 import licences
 import network
+import owed
 import roles
 import toolchain
 import units
@@ -341,6 +344,78 @@ def with_roles(**more: str | None) -> list[Failure]:
         return roles.check(root)
 
 
+def described(source: str) -> list[Failure]:
+    """What the gate says of the exception that `source` raises, run as if it were the first
+    line of `kept_out.py`: a failure whose message is the line, or none where nothing is
+    raised."""
+    folder = Path(kept_out.__file__).resolve().parent
+    try:
+        exec(compile(source, str(folder / "kept_out.py"), "exec"), {"json": json})
+    except Exception as error:
+        return [Failure("trial", "", 0, errors.describe(error, folder))]
+    return []
+
+
+def started_on(version: tuple[int, int, int] | None) -> list[Failure]:
+    """What the opening of `__main__.py` does on a Python that says it is of `version`, or on
+    this one: a failure for what it printed, with its status, where it printed something or
+    ended with a status other than 0. The file is run in a process of its own, under a name
+    that is not `__main__`, so that the command itself does not start, with the gate's
+    folder first on the path, as `python3 tools/gate` puts it."""
+    path = Path(__file__).resolve().parent / "__main__.py"
+    script = f"import runpy, sys\nsys.path.insert(0, {str(path.parent)!r})\n"
+    if version is not None:
+        script += f"sys.version_info = {(*version, 'final', 0)!r}\n"
+    script += f"runpy.run_path({str(path)!r}, run_name='opened')\n"
+    with tempfile.TemporaryDirectory() as folder:
+        done = subprocess.run([sys.executable, "-c", script], cwd=folder, capture_output=True, text=True, check=False)
+    said = (done.stdout + done.stderr).strip()
+    if done.returncode == 0 and not said:
+        return []
+    return [Failure("trial", "", done.returncode, said or "it printed nothing")]
+
+
+def uncommitted_after(changes: dict[str, str]) -> list[Failure]:
+    """Why the slow part would give no verdict on a repository of one commit, after these
+    files are written over it, as a failure, or none where it would give one."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        words = ["git", "-c", "user.name=gate", "-c", "user.email=gate@localhost", "-c", "commit.gpgsign=false"]
+        environment = toolchain.git_environment()
+        (root / "README.md").write_text("A tree.\n")
+        (root / units.RESULTS / "02.14").mkdir(parents=True)
+        (root / units.RESULTS / "02.14" / "s002.json").write_text("{}\n")
+        subprocess.run(["git", "init", "--quiet"], cwd=root, env=environment, check=True)
+        subprocess.run([*words, "add", "--all"], cwd=root, env=environment, check=True)
+        subprocess.run([*words, "commit", "--quiet", "-m", "one"], cwd=root, env=environment, check=True)
+        for name, text in changes.items():
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text(text)
+        reason = units.uncommitted(root)
+    return [Failure("trial", "", 0, reason)] if reason is not None else []
+
+
+# An outline whose section 6 names the two checks that the gate does not do yet, and
+# whose section 7 names the seams again, where they are not looked for.
+OWED_OUTLINE = (
+    "# Outline\n\n## 6. The gate\n\n"
+    "- **The tests**: each unit's own.\n"
+    "- **The seams**: every command that a joined unit builds exists.\n"
+    "- **The standing rules**: no English for an everyday word passes the boundary.\n\n"
+    "## 7. Afterwards\n\n- **The seams** again.\n"
+)
+
+
+def owed_by_the_gate(outline: str | None) -> list[Failure]:
+    """What the gate owes of section 6, in a tree whose outline is this, or has none."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        if outline is not None:
+            (root / owed.OUTLINE).parent.mkdir(parents=True)
+            (root / owed.OUTLINE).write_text(outline)
+        return owed.check(root)
+
+
 def with_nothing(check: Callable[[Path], list[Failure]]) -> list[Failure]:
     """Runs a whole check on a folder that holds none of the files it reads."""
     with tempfile.TemporaryDirectory() as folder:
@@ -368,12 +443,13 @@ def tool_test(*methods: tuple[str, bool]) -> str:
 
 
 def result(verdict: str = "holds", statement: int = 2, **changed: object) -> str:
-    """The result of a check by hand or of a slow test."""
+    """The result of a check by hand or of a slow test, made on the commit that `{head}`
+    stands for where `tried` writes it."""
     fields: dict[str, object] = {
         "unit": "02.14",
         "statement": statement,
         "verdict": verdict,
-        "commit": "0" * 40,
+        "commit": "{head}",
         "numbers": {},
     }
     fields.update(changed)
@@ -385,6 +461,7 @@ def tried(
     *,
     later: dict[str, str] | None = None,
     later_committed: bool = False,
+    results: dict[str, str] | None = None,
     joined: str | None = "as it is",
     named: bool = False,
     empty: bool = False,
@@ -407,8 +484,10 @@ def tried(
     that the run has to leave behind, and `lacks` one that it must not. `given` names
     further commits to the gate, as `--tests` does, where `later` stands for the commit
     made last. `links` are made under `acceptance/` before the first commit, each to the
-    path it is given. `run` stands in for what runs a folder's tests. What is owed comes
-    back after the failures.
+    path it is given. `results` are written under `tools/gate/results/` after every commit,
+    and are not committed, as the slow part leaves them. In a text of `later` or of
+    `results`, `{head}` stands for the commit that is the head as it is written. `run`
+    stands in for what runs a folder's tests. What is owed comes back after the failures.
     """
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
@@ -416,13 +495,14 @@ def tried(
         def git(*words: str) -> str:
             given = ["git", "-c", "user.name=gate", "-c", "user.email=gate@localhost"]
             given += ["-c", "commit.gpgsign=false", *words]
-            done = subprocess.run(given, cwd=root, check=True, capture_output=True, text=True)
+            environment = toolchain.git_environment()
+            done = subprocess.run(given, cwd=root, env=environment, check=True, capture_output=True, text=True)
             return done.stdout.strip()
 
         def write(name: str, text: str) -> None:
             path = root / name
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text)
+            path.write_text(text.replace("{head}", git("rev-parse", "HEAD")) if "{head}" in text else text)
 
         git("init", "--quiet")
         first = {
@@ -448,6 +528,8 @@ def tried(
         if later_committed:
             git("add", "--all")
             git("commit", "--quiet", "--message", "later")
+        for name, text in (results or {}).items():
+            write(f"{units.RESULTS}/{name}", text)
         commits = {"02.14": commit} if named else {}
         for unit, which in (given or {}).items():
             commits[unit] = git("rev-parse", "HEAD") if which == "later" else which
@@ -479,6 +561,32 @@ def read_by(reader: Callable[[str], units.Outcome], text: str) -> list[Failure]:
     outcomes, error = reader(text)
     found = [Failure("trial", name, 0, "did not pass") for name, good in outcomes.items() if not good]
     return found + ([Failure("trial", "report", 0, error)] if error is not None else [])
+
+
+def cargo_read(printed: str, status: int) -> list[Failure]:
+    """What `read_cargo` makes of what `cargo test` printed: a failure for each test it read,
+    named by the test and saying whether it passed, and one for the error."""
+    found, error = units.read_cargo(printed, status, "error")
+    read = [Failure("trial", name, 0, "passed" if good else "failed") for name, good in sorted(found.items())]
+    return read + ([Failure("trial", "report", 0, error)] if error is not None else [])
+
+
+def ended_with(status: int, passes: bool) -> units.Runner:
+    """Stands in for a runner that read the faultless unit's one test, which passed or not,
+    and ended with `status`, as `run_tests` reads them."""
+
+    def run(root: Path, unit: str, runner: str, left_out: list[int]) -> units.Outcome:
+        error = units.failing_status(f"acceptance/{unit}/{runner}", status, "test result: FAILED.")
+        return {"test_s001_same_state": passes}, error
+
+    return run
+
+
+def status_read(status: int) -> list[Failure]:
+    """The error that `failing_status` gives a runner of the faultless unit that ended with
+    `status`, as a failure."""
+    error = units.failing_status("acceptance/02.14/rust", status, "test result: FAILED.")
+    return [Failure("trial", "", 0, error)] if error is not None else []
 
 
 def none_run(root: Path, unit: str, runner: str, left_out: list[int]) -> units.Outcome:
@@ -513,6 +621,8 @@ OTHER_UNIT = {
     "03.9/tool/test_scoring.py": tool_test(("test_s001_scored", True)),
 }
 TWO_TESTS = tool_test(("test_s001_same_state", True), ("test_s002_scorers", True))
+# The faultless unit with a second statement, whose test is slow.
+SLOW_TWO = {"02.14/statements.md": TWO + "   - test, slow\n", "02.14/tool/test_replay.py": TWO_TESTS}
 
 
 # ---------------------------------------------------------------------------------------
@@ -577,7 +687,7 @@ def built_by_clippy(sources: dict[str, str], compiled: list[str] | None) -> list
     which is no package of the workspace and whose dependency file names every file."""
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder).resolve()
-        subprocess.run(["git", "init", "--quiet"], cwd=root, check=True)
+        subprocess.run(["git", "init", "--quiet"], cwd=root, env=toolchain.git_environment(), check=True)
         (root / ".gitignore").write_text("target/\n")
         for path, text in {"crates/lesson/Cargo.toml": '[package]\nname = "lesson"\n', **sources}.items():
             (root / path).parent.mkdir(parents=True, exist_ok=True)
@@ -616,6 +726,40 @@ def built_by_clippy(sources: dict[str, str], compiled: list[str] | None) -> list
         ]
         packages: list[dict[str, object]] = [{"name": "lesson", "id": identifier, "manifest_path": manifest}]
         return toolchain.check_built(root, packages, "\n".join(json.dumps(line) for line in printed) + "\n")
+
+
+# A package's settings of mypy and pytest, and the interface's of TypeScript, as on this tree.
+PYPROJECT = (
+    '[project]\nname = "pipeline"\n\n[tool.mypy]\nstrict = true\nfiles = ["src", "tests"]\n\n'
+    '[tool.pytest.ini_options]\ntestpaths = ["tests"]\n'
+)
+TSCONFIG = '{"extends": "$app/tsconfig", "include": ["src", "*"], "exclude": ["src/service-worker"]}\n'
+# The files of a package and of `app/` that each tool reads.
+READ_PYTHON = ["pipeline/pyproject.toml", "pipeline/src/pipeline/cli.py", "pipeline/tests/test_cli.py"]
+READ_WEB = ["app/vite.config.ts", "app/eslint.config.js", "app/src/routes/+page.svelte", "app/src/routes/page.test.ts"]
+
+
+def pytest_reported(*tests: tuple[str, str]) -> str:
+    """A report of pytest in JUnit's XML, as it leaves one, that names these tests, each by
+    its `classname` and its `name`."""
+    cases = "".join(f'<testcase classname="{classname}" name="{name}" time="0.001" />' for classname, name in tests)
+    return (
+        '<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest">'
+        f"{cases}</testsuite></testsuites>"
+    )
+
+
+# What pytest reports of the file of tests of `READ_PYTHON`.
+REPORTED = pytest_reported(("tests.test_cli", "test_help"))
+
+
+def vitest_ran(*paths: str) -> list[Failure]:
+    """What the gate makes of the files of `READ_WEB` and these, where vitest's report says it
+    ran `app/src/routes/page.test.ts`, which a whole path names, as vitest prints it."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder).resolve()
+        report = json.dumps({"testResults": [{"name": str(root / "app/src/routes/page.test.ts"), "assertionResults": []}]})
+        return toolchain.unread_by_vitest(root, report, [*READ_WEB, *paths])
 
 
 def ready_in_nothing() -> list[Failure]:
@@ -726,40 +870,94 @@ def pnpm_printed(faults: bool) -> list[Failure]:
     return licences.check_packages(licences.read_pnpm_licences(json.dumps(listing)), TRIAL_LICENCES, [])
 
 
+def tracking(root: Path, *paths: str) -> None:
+    """A repository at `root`, where these files are added by force."""
+    root.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "init", "--quiet"], cwd=root, env=toolchain.git_environment(), check=True)
+    for path in paths:
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_text("1\n")
+    if paths:
+        subprocess.run(["git", "add", "--force", "--", *paths], cwd=root, env=toolchain.git_environment(), check=True)
+
+
 def tracked_by_git(*paths: str) -> list[Failure]:
     """The check of what is kept out, in a repository where these files are added by force."""
     with tempfile.TemporaryDirectory() as folder:
-        root = Path(folder)
-        subprocess.run(["git", "init", "--quiet"], cwd=root, check=True)
-        for path in paths:
-            (root / path).parent.mkdir(parents=True, exist_ok=True)
-            (root / path).write_text("1\n")
-        if paths:
-            subprocess.run(["git", "add", "--force", "--", *paths], cwd=root, check=True)
-        return kept_out.check(root)
+        tracking(Path(folder), *paths)
+        return kept_out.check(Path(folder))
+
+
+# Run in a process of its own: the check of what is kept out on the repository that the first
+# argument names, with the gate's files found in the folder of the second, printed as JSON.
+KEPT_OUT_ELSEWHERE = (
+    "import json, sys\n"
+    "from dataclasses import asdict\n"
+    "from pathlib import Path\n"
+    "sys.path.insert(0, sys.argv[2])\n"
+    "import kept_out\n"
+    "print(json.dumps([asdict(failure) for failure in kept_out.check(Path(sys.argv[1]))]))\n"
+)
+
+
+def kept_out_elsewhere(faulty: bool) -> list[Failure]:
+    """The check of what is kept out, run on one repository while git's variables of place
+    point at another, as they do in a hook of a linked working copy. With `faulty`, the
+    repository checked tracks a file under `data/` and the other does not; without, the
+    other way round. The variables are set for a process of its own, since the trials run
+    at once and share this one's environment."""
+    with tempfile.TemporaryDirectory() as folder:
+        checked, other = Path(folder) / "checked", Path(folder) / "other"
+        tracking(checked, "data/x.csv" if faulty else "notes/x.csv")
+        tracking(other, "notes/x.csv" if faulty else "data/x.csv")
+        environment = toolchain.git_environment()
+        environment.update(
+            {
+                "GIT_DIR": str(other / ".git"),
+                "GIT_WORK_TREE": str(other),
+                "GIT_INDEX_FILE": str(other / ".git" / "index"),
+                "GIT_OBJECT_DIRECTORY": str(other / ".git" / "objects"),
+            }
+        )
+        words = [sys.executable, "-c", KEPT_OUT_ELSEWHERE, str(checked), str(Path(__file__).resolve().parent)]
+        done = subprocess.run(words, cwd=folder, env=environment, capture_output=True, text=True, check=False)
+        if done.returncode != 0:
+            return [Failure("trial", "", 0, (done.stderr.strip() or "it printed nothing").splitlines()[-1])]
+        return [Failure(**item) for item in json.loads(done.stdout)]
 
 
 def configured(security: object) -> list[Failure]:
     """What the gate makes of the policies of a `tauri.conf.json` whose `app.security` is
     this."""
+    return configured_as({"app": {"security": security}})
+
+
+def configured_as(config: object) -> list[Failure]:
+    """What the gate makes of the policies of a `tauri.conf.json` that holds this."""
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         path = root / network.POLICY
         path.parent.mkdir(parents=True)
-        path.write_text(json.dumps({"app": {"security": security}}, indent=2))
+        path.write_text(json.dumps(config, indent=2))
         return network.check_config(root)
 
 
-def sources_holding(files: dict[str, str]) -> list[Failure]:
-    """The check of the addresses in the program's own sources, in a repository that holds
-    these files. Git lists them, so a file that is not added counts too."""
+def sources_holding(
+    files: dict[str, str | bytes], check: Callable[[Path], list[Failure]] = network.check_sources
+) -> list[Failure]:
+    """The check of the addresses in the program's own sources, or another check, in a
+    repository that holds these files, each a text or its bytes. Git lists them, so a file
+    that is not added counts too."""
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
-        subprocess.run(["git", "init", "--quiet"], cwd=root, check=True)
+        subprocess.run(["git", "init", "--quiet"], cwd=root, env=toolchain.git_environment(), check=True)
         for path, text in files.items():
             (root / path).parent.mkdir(parents=True, exist_ok=True)
-            (root / path).write_text(text)
-        return network.check_sources(root)
+            if isinstance(text, bytes):
+                (root / path).write_bytes(text)
+            else:
+                (root / path).write_text(text)
+        return check(root)
 
 
 def configs_beside(paths: list[str]) -> list[Failure]:
@@ -768,7 +966,7 @@ def configs_beside(paths: list[str]) -> list[Failure]:
     counts too."""
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
-        subprocess.run(["git", "init", "--quiet"], cwd=root, check=True)
+        subprocess.run(["git", "init", "--quiet"], cwd=root, env=toolchain.git_environment(), check=True)
         for path in paths:
             (root / path).parent.mkdir(parents=True, exist_ok=True)
             (root / path).write_text("{}\n")
@@ -2321,6 +2519,48 @@ CASES = [
         ),
     ),
     Case(
+        "tests: a slow test's stored result, made on the tree that stands, holds",
+        lambda: tried(SLOW_TWO, later_committed=True, results={"02.14/s002.json": result()}),
+    ),
+    Case(
+        "tests: a slow test's stored result, made on the tree that stands, fails",
+        lambda: tried(SLOW_TWO, later_committed=True, results={"02.14/s002.json": result("fails")}),
+        ("statement 2 of `02.14` fails, by its result",),
+    ),
+    Case(
+        "tests: a slow test's stored result, made on a commit that the tree has moved on from, is owed",
+        lambda: tried(
+            SLOW_TWO,
+            later={f"{units.RESULTS}/02.14/s002.json": result("fails"), "notes.txt": "A note.\n"},
+            later_committed=True,
+        ),
+        ("owed: statement 2: its test is slow, and its result, `tools/gate/results/02.14/s002.json`, says nothing of this tree: it was made on",),
+    ),
+    Case(
+        "tests: a slow test's stored result, made on the last commit of a tree with a change not committed, is owed",
+        lambda: tried(SLOW_TWO, results={"02.14/s002.json": result()}),
+        ("owed: statement 2: its test is slow, and its result, `tools/gate/results/02.14/s002.json`, says nothing of this tree: it was made on",),
+    ),
+    Case(
+        "tests: a slow test's stored result, made on a commit that the repository does not know, is owed",
+        lambda: tried(SLOW_TWO, later_committed=True, results={"02.14/s002.json": result(commit="1" * 40)}),
+        ("owed: statement 2: its test is slow, and its result, `tools/gate/results/02.14/s002.json`, says nothing of this tree: it names 111111111111, which the repository does not know",),
+    ),
+    Case(
+        "tests: the slow part on a tree with a change that is not committed",
+        lambda: uncommitted_after({"README.md": "A tree, changed.\n", "notes.txt": "A note.\n"}),
+        ("the tree holds a change that is not committed, as in `README.md`",),
+    ),
+    Case(
+        "tests: the slow part on a tree with a file that git does not track",
+        lambda: uncommitted_after({"notes.txt": "A note.\n"}),
+        ("the tree holds a change that is not committed, as in `notes.txt`",),
+    ),
+    Case(
+        "tests: the slow part on a tree whose results alone have changed",
+        lambda: uncommitted_after({f"{units.RESULTS}/02.14/s002.json": "[]\n", f"{units.RESULTS}/02.14/s003.json": "[]\n"}),
+    ),
+    Case(
         "tests: before the unit has code, a test that passes and is not marked so",
         lambda: tried(joined=None, named=True, empty=True),
         ("`test_s001_same_state` passes before the unit has code",),
@@ -2519,6 +2759,33 @@ CASES = [
         ("s001_same",),
     ),
     Case(
+        "tests: tests of a Rust package marked `should_panic`, which panic, and one that does not",
+        lambda: cargo_read(
+            "test s001_plain ... ok\ntest checks::s002_panics - should panic ... ok\n"
+            "test s003_quiet - should panic ... FAILED\n",
+            101,
+        ),
+        ("s001_plain:0: trial: passed", "s002_panics:0: trial: passed", "s003_quiet:0: trial: failed"),
+    ),
+    Case(
+        "tests: a runner that ended with a failing status names its folder and the status",
+        lambda: status_read(101),
+        ("the runner of `acceptance/02.14/rust/` ended with status 101: test result: FAILED.",),
+    ),
+    Case("tests: a runner that ended with status 0 has no error", lambda: status_read(0)),
+    Case(
+        "tests: a runner that failed though every test of a statement passed",
+        lambda: tried(run=ended_with(101, passes=True)),
+        ("the tests under `tool/` failed, and no test of a statement there says why: the runner of "
+         "`acceptance/02.14/tool/` ended with status 101",),
+    ),
+    Case(
+        "tests: a runner that failed with a test of a statement that failed",
+        lambda: tried(run=ended_with(101, passes=False)),
+        ("statement 1: `test_s001_same_state` fails",),
+    ),
+    Case("tests: a runner that passed, with status 0", lambda: tried(run=ended_with(0, passes=True))),
+    Case(
         "tests: a Rust package whose tests did not compile",
         lambda: read_by(lambda text: units.read_cargo(text, 101, "error: could not compile"), ""),
         ("error: could not compile",),
@@ -2581,14 +2848,14 @@ CASES = [
         ("statement 1: `test_s001_same_state` was not run",),
     ),
     Case(
-        "tests: a file of a test that waits cannot be loaded, and its folder cannot be run",
+        "tests: a file of a test that waits cannot be loaded, and its folder fails",
         lambda: tried(
             {
                 "02.14/statements.md": TWO + "   - test, waits for `03.9`\n",
                 "02.14/tool/test_later.py": "import what_03_9_builds\n" + tool_test(("test_s002_scorers", True)),
             }
         ),
-        ("owed: statement 2: its test waits for `03.9`", "the tests under `tool/` could not be run"),
+        ("owed: statement 2: its test waits for `03.9`", "the tests under `tool/` failed, and no test of a statement there says why: ModuleNotFoundError"),
     ),
     Case(
         "tests: the step that a unit's opening words are looked for in",
@@ -2736,6 +3003,174 @@ CASES = [
             status=101,
         ),
         ("crates/lesson/src/lib.rs:5: rust: the test `fault::fails` fails",),
+    ),
+    Case(
+        "pipeline: files that git tracks and that neither mypy nor pytest reads",
+        lambda: toolchain.unread_python(
+            "pipeline",
+            PYPROJECT,
+            [*READ_PYTHON, "pipeline/extra/typed.py", "pipeline/src/pipeline/test_inside.py", "pipeline/extra/check_test.py"],
+            REPORTED,
+        ),
+        (
+            "pipeline/extra/typed.py:0: pipeline: mypy does not read this file",
+            "pipeline/src/pipeline/test_inside.py:0: pipeline: it is named as a file of tests, and pytest does not collect it",
+            "pipeline/extra/check_test.py:0: pipeline: mypy does not read this file",
+            "pipeline/extra/check_test.py:0: pipeline: it is named as a file of tests, and pytest does not collect it",
+        ),
+    ),
+    Case(
+        "pipeline: every file that git tracks read by mypy and pytest",
+        lambda: toolchain.unread_python("pipeline", PYPROJECT, READ_PYTHON, REPORTED),
+    ),
+    Case(
+        "pipeline: settings that name no folders for mypy and pytest",
+        lambda: toolchain.unread_python("pipeline", '[project]\nname = "pipeline"\n', READ_PYTHON, REPORTED),
+        ("`files` of `[tool.mypy]` names no folder", "`testpaths` of `[tool.pytest.ini_options]` names no folder"),
+    ),
+    Case(
+        "pipeline: `exclude` in the settings of mypy, which takes files away from it",
+        lambda: toolchain.unread_python(
+            "pipeline", PYPROJECT.replace("[tool.mypy]\n", '[tool.mypy]\nexclude = ["hidden"]\n'), READ_PYTHON, REPORTED
+        ),
+        ("pipeline/pyproject.toml:0: pipeline: `exclude` of `[tool.mypy]` takes files away from mypy",),
+    ),
+    Case(
+        "pipeline: files of tests under `testpaths` of which pytest's report names no test",
+        lambda: toolchain.unread_python(
+            "pipeline",
+            PYPROJECT,
+            [
+                *READ_PYTHON,
+                "pipeline/tests/build/test_never.py",
+                "pipeline/tests/test_empty.py",
+                "pipeline/tests/sub/test_class.py",
+                "pipeline/tests/sub/test_broken.py",
+            ],
+            pytest_reported(
+                ("tests.test_cli", "test_help"),
+                ("tests.sub.test_class.Short", "test_given[1.5]"),
+                ("", "tests.sub.test_broken"),
+            ),
+        ),
+        (
+            "pipeline/tests/build/test_never.py:0: pipeline: it is named as a file of tests, and the report that pytest "
+            "left names no test of it",
+            "pipeline/tests/test_empty.py:0: pipeline: it is named as a file of tests, and the report that pytest left "
+            "names no test of it",
+        ),
+    ),
+    Case(
+        "pipeline: the tests of a module in a folder are not taken for those of the module of its name",
+        lambda: toolchain.unread_python(
+            "pipeline",
+            PYPROJECT,
+            ["pipeline/tests/test_cli.py", "pipeline/tests/test_cli/test_more.py"],
+            pytest_reported(("tests.test_cli.test_more", "test_help")),
+        ),
+        ("pipeline/tests/test_cli.py:0: pipeline: it is named as a file of tests, and the report that pytest left",),
+    ),
+    Case(
+        "pipeline: no report of pytest to read",
+        lambda: toolchain.unread_python("pipeline", PYPROJECT, READ_PYTHON, None),
+        ("pipeline/.pytest_cache/gate.xml:0: pipeline: pytest left no report that the gate can read",),
+    ),
+    Case(
+        "pipeline: no report of pytest, and no file of tests to look for",
+        lambda: toolchain.unread_python("pipeline", PYPROJECT, ["pipeline/src/pipeline/cli.py"], None),
+    ),
+    Case(
+        "python: files that mypy, pytest or ruff can read in place of a package's `pyproject.toml`",
+        lambda: toolchain.settings_elsewhere(
+            [
+                *READ_PYTHON,
+                "speech/pyproject.toml",
+                "pipeline/mypy.ini",
+                "speech/setup.cfg",
+                "pipeline/tests/ruff.toml",
+                "speech/Tox.INI",
+                "pytest.toml",
+                "tools/pyproject.toml",
+                "acceptance/02.14/pipeline/.pytest.ini",
+            ]
+        ),
+        (
+            "pipeline/mypy.ini:0: pipeline: mypy can read a file of this name in place of the settings in "
+            "`pipeline/pyproject.toml`: the settings of mypy, of pytest and of ruff have one home in each package",
+            "speech/setup.cfg:0: speech: mypy and pytest can read a file of this name in place of the settings in "
+            "`speech/pyproject.toml`",
+            "pipeline/tests/ruff.toml:0: pipeline: ruff can read a file of this name",
+            "speech/Tox.INI:0: speech: pytest can read a file of this name in place of the settings in "
+            "`speech/pyproject.toml`, as `tox.ini`, on a disk that does not tell capitals from small letters",
+            "pytest.toml:0: python: pytest can read a file of this name in place of the settings in "
+            "`pipeline/pyproject.toml` or `speech/pyproject.toml`",
+            "tools/pyproject.toml:0: python: mypy, pytest and ruff can read a file of this name",
+            "acceptance/02.14/pipeline/.pytest.ini:0: python: pytest can read a file of this name",
+        ),
+    ),
+    Case(
+        "python: the settings in each package's `pyproject.toml` alone, beside files of other names",
+        lambda: toolchain.settings_elsewhere(
+            [
+                *READ_PYTHON,
+                "speech/pyproject.toml",
+                "pipeline/setup.py",
+                "pipeline/tests/conftest.py",
+                "pipeline/mypy.ini.orig",
+                "docs/ruff.toml.md",
+                "speech/pytest/notes.txt",
+            ]
+        ),
+    ),
+    Case(
+        "python: a file of settings that git would track counts, and one that it ignores does not",
+        lambda: sources_holding(
+            {
+                "pipeline/pyproject.toml": "[tool.mypy]\n",
+                "speech/.ruff.toml": "line-length = 200\n",
+                "speech/.venv/lib/setup.cfg": "[mypy]\n",
+                ".gitignore": "/speech/.venv/\n",
+            },
+            toolchain.check_settings,
+        ),
+        ("speech/.ruff.toml:0: speech: ruff can read a file of this name",),
+    ),
+    Case(
+        "web: files that git tracks and that svelte-check does not read",
+        lambda: toolchain.unread_by_svelte_check(
+            TSCONFIG, [*READ_WEB, "app/extra/typed.ts", "app/extra/view.svelte", "app/src/service-worker/index.ts", "app/notes.md"]
+        ),
+        (
+            "app/extra/typed.ts:0: web: svelte-check does not read this file",
+            "app/extra/view.svelte:0: web: svelte-check does not read this file",
+            "app/src/service-worker/index.ts:0: web: svelte-check does not read this file, and no tool type-checks it: "
+            "`include` of app/tsconfig.json names `src`, `*`, and `exclude` names `src/service-worker`",
+        ),
+    ),
+    Case("web: every file that git tracks read by svelte-check", lambda: toolchain.unread_by_svelte_check(TSCONFIG, READ_WEB)),
+    Case(
+        "web: files of tests that vitest did not run",
+        lambda: vitest_ran("app/extra/never.test.ts", "app/direct.test.ts"),
+        (
+            "app/extra/never.test.ts:0: web: it is named as a file of tests, and vitest did not run it",
+            "app/direct.test.ts:0: web: it is named as a file of tests, and vitest did not run it",
+        ),
+    ),
+    Case("web: every file of tests run by vitest", lambda: vitest_ran()),
+    Case(
+        "web: no report of vitest to read",
+        lambda: toolchain.unread_by_vitest(Path("."), None, READ_WEB),
+        ("vitest left no report that the gate can read",),
+    ),
+    Case(
+        "rust: a test marked `should_panic` that does not panic",
+        lambda: ran(
+            "test",
+            out="test fault::panics - should panic ... FAILED\n\n---- fault::panics stdout ----\n"
+            "note: test did not panic as expected at crates/lesson/src/lib.rs:7:8\n",
+            status=101,
+        ),
+        ("Cargo.toml:0: rust: the test `fault::panics` fails",),
     ),
     Case(
         "rust: a test that does not compile",
@@ -3118,6 +3553,15 @@ CASES = [
     ),
     Case("kept out: a file under `data/` added by force", lambda: tracked_by_git("data/x.csv"), ("data/x.csv",)),
     Case("kept out: nothing under `data/`", lambda: tracked_by_git("datasets/x.csv")),
+    Case(
+        "kept out: git's variables of place point at another repository, which tracks nothing under `data/`",
+        lambda: kept_out_elsewhere(faulty=True),
+        ("data/x.csv",),
+    ),
+    Case(
+        "kept out: git's variables of place point at another repository, which tracks a file under `data/`",
+        lambda: kept_out_elsewhere(faulty=False),
+    ),
     # The network.
     Case(
         "network: a policy that names hosts",
@@ -3177,6 +3621,73 @@ CASES = [
                 "devCsp": "default-src 'self'; connect-src http://localhost:1420 ws://localhost:1420",
             }
         ),
+    ),
+    Case(
+        "network: a config whose `app` is null",
+        lambda: configured_as({"app": None}),
+        ("tauri.conf.json:2: network: `app` is null, where an object is read, so Tauri would not read the file",),
+    ),
+    Case(
+        "network: a config whose `app.security` is null",
+        lambda: configured(None),
+        ("tauri.conf.json:3: network: `app.security` is null, where an object is read",),
+    ),
+    Case(
+        "network: a config that holds no object",
+        lambda: configured_as(["app"]),
+        ("tauri.conf.json:1: network: the file holds a list, where an object is read",),
+    ),
+    Case(
+        "network: a policy written as an object, one of whose directives gives null",
+        lambda: configured({"csp": {"default-src": None}}),
+        ("csp: the policy is not of a shape that Tauri reads, and restricts nothing: its directive `default-src` gives null",),
+    ),
+    Case(
+        "network: a policy for development that is a number, beside a policy in use with no host",
+        lambda: configured({"csp": "default-src 'self'", "devCsp": 5}),
+        ("devCsp: the policy is not of a shape that Tauri reads, and restricts nothing: it is a number",),
+    ),
+    Case(
+        "network: a policy for development that is null, beside a policy in use with no host",
+        lambda: configured({"csp": "default-src 'self'", "devCsp": None}),
+    ),
+    Case(
+        "network: a source that is not UTF-8, with an address after the stray byte",
+        lambda: sources_holding({"app/src/routes/hosted.ts": b'// \xff\nconst u = "https://example.com/x";\n'}),
+        (
+            "app/src/routes/hosted.ts:1: network: the file is not UTF-8",
+            "app/src/routes/hosted.ts:2: network: `https://example.com/x` is the address",
+        ),
+    ),
+    Case(
+        "network: a source in UTF-8 whose text is not all ASCII",
+        lambda: sources_holding({"app/src/routes/words.ts": 'export const word = "\u4f60\u597d";\n'.encode()}),
+    ),
+    Case(
+        "network: a picture, a font and a sound that are not UTF-8 are not read, and an SVG is",
+        lambda: sources_holding(
+            {
+                "app/src/lib/assets/mark.png": b"\x89PNG\r\n\x1a\n\xff https://example.com/x",
+                "app/src/lib/assets/Mark.JPEG": b"\xff\xd8\xff",
+                "app/src/lib/assets/kai.woff2": b"wOF2\xff",
+                "app/src/lib/assets/tone.Opus": b"OggS\xff",
+                "app/src/lib/assets/mark.SVG": b"<svg>\xff</svg>\n",
+            }
+        ),
+        ("app/src/lib/assets/mark.SVG:1: network: the file is not UTF-8",),
+    ),
+    Case(
+        "network: a Python module that is not UTF-8 and imports a module of the network",
+        lambda: sources_holding({"speech/src/speech/odd.py": b"import socket  # \xff\n"}, network.check_modules),
+        ("speech/src/speech/odd.py:1: network: the file is not UTF-8", "it imports `socket`"),
+    ),
+    Case(
+        "network: a config that is not UTF-8",
+        lambda: sources_holding(
+            {network.POLICY: b'{"app": {"security": {"csp": "default-src \'self\'"}}, "x": "\xff"}\n'},
+            network.check_config,
+        ),
+        ("src-tauri/tauri.conf.json:1: network: the file is not UTF-8",),
     ),
     Case(
         "network: files beside the config that Tauri reads as configuration, whatever they hold",
@@ -3388,6 +3899,41 @@ CASES = [
             }
         ),
     ),
+    # What the outline asks of the gate, and the gate does not do yet.
+    Case(
+        "owed: the two checks of section 6 that are not built, on the lines that name them",
+        lambda: owed_by_the_gate(OWED_OUTLINE),
+        (
+            "docs/orchestration/README.md:6: owed: section 6 gives the gate a check of the seams",
+            "docs/orchestration/README.md:7: owed: section 6 gives the gate a check that no English for an everyday word",
+        ),
+    ),
+    Case(
+        "owed: the two checks, where there is no outline to find their lines in",
+        lambda: owed_by_the_gate(None),
+        (
+            "docs/orchestration/README.md:0: owed: section 6 gives the gate a check of the seams",
+            "docs/orchestration/README.md:0: owed: section 6 gives the gate a check that no English",
+        ),
+    ),
+    # An error inside the gate.
+    Case(
+        "errors: an exception raised in one of the gate's files",
+        lambda: described("raise RuntimeError('a fault\\nof two lines')"),
+        ("RuntimeError: a fault of two lines, raised at tools/gate/kept_out.py, line 1",),
+    ),
+    Case(
+        "errors: an exception raised in a module of Python's, called from one of the gate's files",
+        lambda: described("json.loads('{')"),
+        (", called from tools/gate/kept_out.py, line 1",),
+    ),
+    Case("errors: nothing raised", lambda: described("pass")),
+    Case(
+        "errors: a Python older than the gate needs",
+        lambda: started_on((3, 9, 6)),
+        (":2: trial: gate: no verdict is given: the gate needs Python 3.11 or later, which reads TOML with `tomllib`, and this is Python 3.9.6",),
+    ),
+    Case("errors: a Python that the gate can run on", lambda: started_on(None)),
     Case(
         "network: nothing to read",
         lambda: with_nothing(network.check),

@@ -6,11 +6,15 @@ It prints one line for each thing that does not hold, as `path:line: check: mess
 exits with status 1. When everything holds it prints nothing and exits with status 0.
 Status 2 means that no verdict is given: one of the checks no longer finds the fault that
 `selftest.py` puts before it, the dependencies have not been installed, a file could not
-be read, a tool that the tests need is not installed, or the command was not understood.
-The reason is then on standard error, and nothing is printed to standard output.
+be read, a tool that the tests need is not installed, the command was not understood, the
+Python that runs it is older than the gate needs, or the gate itself raised an exception
+that it does not expect, in a check or in a trial.
+The reason is then on standard error, one line of it for an exception, and nothing is
+printed to standard output.
 
 What is owed fails nothing and is printed only when `--owed` asks for it, after the
-failures, as lines whose check is `owed`.
+failures, as lines whose check is `owed`: the tests of the units that are owed, then the
+checks that section 6 of the outline gives the gate and that are not built yet (`owed.py`).
 
 `docs/orchestration/README.md` section 6 says what the gate decides and which parts it
 gains as the program is built. Today it has the checks of the documents, of the work
@@ -20,18 +24,30 @@ and the network. `--checks` prints the commands of the tools of each language, a
 none.
 """
 
-from __future__ import annotations
+import sys
+
+# The gate reads TOML with `tomllib`, which Python has had since 3.11. An older Python is told
+# so, as no verdict, before anything else is imported, and this file is written so that any
+# Python 3 can read it: it has no f-string, and no annotation that is evaluated before here.
+NEEDED = (3, 11)
+if sys.version_info < NEEDED:
+    sys.stderr.write(
+        "gate: no verdict is given: the gate needs Python %d.%d or later, which reads TOML with "
+        "`tomllib`, and this is Python %d.%d.%d\n" % (NEEDED + tuple(sys.version_info[:3]))
+    )
+    sys.exit(2)
 
 import argparse
 import json
-import sys
 from dataclasses import asdict
 from pathlib import Path
 
 import documents
+import errors
 import kept_out
 import licences
 import network
+import owed
 import roles
 import selftest
 import toolchain
@@ -40,6 +56,17 @@ import worklist
 
 
 def main(arguments: list[str] | None = None) -> int:
+    """The command. An exception that the gate does not expect, in a check or in a trial,
+    gives no verdict: one line on standard error says what was raised and where."""
+    try:
+        return gate(arguments)
+    except Exception as error:
+        line = errors.describe(error, Path(__file__).resolve().parent)
+        print("gate: no verdict is given: an error inside the gate, " + line, file=sys.stderr)
+        return 2
+
+
+def gate(arguments: list[str] | None) -> int:
     parser = argparse.ArgumentParser(
         prog="python3 tools/gate",
         description="Runs every check a script can make, and prints what does not hold.",
@@ -79,11 +106,11 @@ def main(arguments: list[str] | None = None) -> int:
         help="print the commands of the tools of each language, one to a line, and run none",
     )
     options = parser.parse_args(arguments)
-    in_flight: dict[str, str] = {}
+    in_flight = {}  # type: dict[str, str]
     for pair in options.tests:
         unit, equals, commit = pair.partition("=")
         if not unit or not equals or not commit:
-            parser.error(f"--tests takes UNIT=COMMIT, and was given {pair!r}")
+            parser.error("--tests takes UNIT=COMMIT, and was given %r" % pair)
         in_flight[unit] = commit
 
     if options.checks:
@@ -92,15 +119,24 @@ def main(arguments: list[str] | None = None) -> int:
         return 0
 
     root = Path(__file__).resolve().parents[2]
+    if options.slow:
+        # The slow part's results name the commit they were made on, which must be the tree.
+        try:
+            changed = units.uncommitted(root)
+        except units.NoVerdict as error:
+            changed = str(error)
+        if changed is not None:
+            print("gate: no verdict is given: " + changed, file=sys.stderr)
+            return 2
     reason = toolchain.ready(root)
     if reason is not None:
-        print(f"gate: no verdict is given: {reason}", file=sys.stderr)
+        print("gate: no verdict is given: " + reason, file=sys.stderr)
         return 2
 
     problems = selftest.run()
     if problems:
         for problem in problems:
-            print(f"gate: a check failed its own trial: {problem}", file=sys.stderr)
+            print("gate: a check failed its own trial: " + problem, file=sys.stderr)
         return 2
 
     try:
@@ -111,14 +147,14 @@ def main(arguments: list[str] | None = None) -> int:
         failures += network.check(root)
         report = units.check(root, in_flight, frozenset(options.empty), options.slow)
     except (OSError, UnicodeError) as error:
-        print(f"gate: a file could not be read, and no verdict is given: {error}", file=sys.stderr)
+        print("gate: a file could not be read, and no verdict is given: %s" % error, file=sys.stderr)
         return 2
     except units.NoVerdict as error:
-        print(f"gate: no verdict is given: {error}", file=sys.stderr)
+        print("gate: no verdict is given: %s" % error, file=sys.stderr)
         return 2
     failures += report.failures
 
-    printed = failures + (report.owed if options.owed else [])
+    printed = failures + (report.owed + owed.check(root) if options.owed else [])
     if options.json:
         print(json.dumps([asdict(line) for line in printed], ensure_ascii=False, indent=2))
     else:

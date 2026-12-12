@@ -12,6 +12,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+import toolchain
 from documents import Failure
 
 CHECK = "kept out"
@@ -37,7 +38,8 @@ def check_tracked(paths: list[str]) -> list[Failure]:
 
 def check(root: Path) -> list[Failure]:
     try:
-        done = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True, check=False)
+        words = ["git", "ls-files", "-z"]
+        done = subprocess.run(words, cwd=root, env=toolchain.git_environment(), capture_output=True, check=False)
     except FileNotFoundError:
         return [Failure(CHECK, ".gitignore", 0, "`git` is not installed, and what it tracks could not be read")]
     if done.returncode != 0:

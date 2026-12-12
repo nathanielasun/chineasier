@@ -5,8 +5,9 @@ only downloads are those the architecture names. A script can hold four things t
 
 - The content security policy of the program's window is set, has a `default-src`, and
   names no host. A policy that restricts nothing fails, as one that is empty or has no
-  `default-src` does, and so does a source that lets the page reach every host, as `*` or
-  a scheme of the network alone does. The policy for development (`devCsp`), where there
+  `default-src` does, or one of a shape that Tauri does not read (`"app": null`, a
+  directive that gives null), and so does a source that lets the page reach every host, as
+  `*` or a scheme of the network alone does. The policy for development (`devCsp`), where there
   is one, is held to the same, except that it may name `localhost` and the names that end
   in `.localhost`, which Tauri gives its own schemes. The policy is read from `POLICY`
   alone, so no other file that Tauri reads as configuration may be beside it, whatever it
@@ -26,6 +27,12 @@ only downloads are those the architecture names. A script can hold four things t
   network, `http`, `https`, `ws`, `wss`, `ftp` or `ftps`, followed by `://`; one whose
   host is not written where it begins, but put together as the program runs, fails as
   well. The names of the XML namespaces of `NAMESPACES` pass when they are written whole.
+
+A file of those the check reads that cannot be read, or is not UTF-8, fails by name, since
+the check would otherwise pass over what it holds. It is read all the same, each stray
+byte taken as a mark of its own, so that one byte hides nothing else in the file. A file of
+the sources that is a picture, a font or a sound by its name (`NOT_TEXT`) is not text, and
+is not read; every other file must be UTF-8, an `.svg` among them.
 """
 
 from __future__ import annotations
@@ -174,6 +181,27 @@ PYTHON_PACKAGES = ("pipeline", "speech")
 # The program's own sources, where no address of another host may be written: its code,
 # and the configuration of its window and of what the window's page may call.
 SOURCES = ("app/src", "src-tauri/src", "crates", "src-tauri/tauri.conf.json", "src-tauri/capabilities")
+# The files of `SOURCES` that are a picture, a font or a sound by their names, in small
+# letters or capitals, as a component may import one from `app/src/lib/assets/`. They are
+# not text, and are not read (statement 41 of unit `00.a`). An `.svg` is text, and is read.
+NOT_TEXT = (
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".webp",
+    ".avif",
+    ".gif",
+    ".ico",
+    ".woff",
+    ".woff2",
+    ".ttf",
+    ".otf",
+    ".flac",
+    ".wav",
+    ".mp3",
+    ".ogg",
+    ".opus",
+)
 SCHEMES = ("http", "https", "ws", "wss", "ftp", "ftps")
 # The scheme; what follows `//` up to the path, where brackets are kept for an address of
 # IPv6 and braces for a host put in by a template; and the rest of the address. A quote,
@@ -278,19 +306,52 @@ def check_no_host(path: str, policy: str) -> list[Failure]:
     return failures
 
 
-def policies(config: object) -> list[tuple[str, str | None]]:
-    """The policies of `tauri.conf.json`: the one in use, and the one for development."""
-    security = config.get("app", {}).get("security", {}) if isinstance(config, dict) else {}
-    found: list[tuple[str, str | None]] = []
-    for key in ("csp", "devCsp"):
-        value = security.get(key) if isinstance(security, dict) else None
-        if isinstance(value, dict):
-            value = "; ".join(
-                f"{name} {item if isinstance(item, str) else ' '.join(str(part) for part in item)}"
-                for name, item in value.items()
-            )
-        found.append((key, value if isinstance(value, str) else None))
-    return found
+def kind(value: object) -> str:
+    """What a value read from JSON is, as a reader of the file would say it."""
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "a boolean"
+    if isinstance(value, (int, float)):
+        return "a number"
+    if isinstance(value, str):
+        return "a text"
+    return "a list" if isinstance(value, list) else "an object"
+
+
+def security_of(config: object) -> tuple[str, dict[str, object] | None]:
+    """The object `app.security` of `tauri.conf.json`, which is empty where it or `app` is
+    missing; or, where the file, `app` or `app.security` is not an object, what it is
+    instead, and nothing: Tauri would not read the file, and the gate reads no policy."""
+    if not isinstance(config, dict):
+        return f"the file holds {kind(config)}, where an object is read", None
+    app = config.get("app", {})
+    if not isinstance(app, dict):
+        return f"`app` is {kind(app)}, where an object is read", None
+    security = app.get("security", {})
+    if not isinstance(security, dict):
+        return f"`app.security` is {kind(security)}, where an object is read", None
+    return "", security
+
+
+def policy_text(value: object) -> str | None:
+    """A policy as Tauri reads it: a text, or an object each of whose directives gives a
+    source or a list of sources, which is joined into a text. Nothing where it is not set,
+    as missing or null. Any other shape raises `ValueError` with what it is: Tauri would not
+    read it, and a policy that is not read restricts nothing."""
+    if value is None or isinstance(value, str):
+        return value
+    if not isinstance(value, dict):
+        raise ValueError(f"it is {kind(value)}, where a text or an object of directives is read")
+    joined: list[str] = []
+    for name, sources in value.items():
+        if isinstance(sources, str):
+            joined.append(f"{name} {sources}")
+        elif isinstance(sources, list) and all(isinstance(source, str) for source in sources):
+            joined.append(" ".join([name, *sources]))
+        else:
+            raise ValueError(f"its directive `{name}` gives {kind(sources)}, where a source or a list of sources is read")
+    return "; ".join(joined)
 
 
 # ---------------------------------------------------------------------------------------
@@ -556,17 +617,31 @@ def check_config(root: Path) -> list[Failure]:
     """The policies of `tauri.conf.json`: the one in use must be set, and is held to
     `check_policy` and `check_no_host`; the one for development, where there is one, to
     `check_policy`. Each failure is put on the line that names its policy."""
-    config_path = root / POLICY
-    if not config_path.is_file():
+    if not (root / POLICY).is_file():
         return [Failure(CHECK, POLICY, 0, "the file is missing, and with it the content security policy")]
-    text = read(config_path)
+    text, unread = read(root, POLICY)
     try:
         config = json.loads(text)
     except json.JSONDecodeError as error:
-        return [Failure(CHECK, POLICY, error.lineno, "the file cannot be read as JSON")]
-    failures: list[Failure] = []
-    for key, policy in policies(config):
-        line = next((number for number, row in enumerate(text.splitlines(), 1) if f'"{key}"' in row), 0)
+        return [*unread, Failure(CHECK, POLICY, error.lineno, "the file cannot be read as JSON")]
+
+    def line_of(key: str) -> int:
+        return next((number for number, row in enumerate(text.splitlines(), 1) if f'"{key}"' in row), 0)
+
+    wrong, security = security_of(config)
+    if security is None:
+        place = wrong.split("`")[1].rpartition(".")[2] if "`" in wrong else ""
+        message = f"{wrong}, so Tauri would not read the file, and no content security policy is read"
+        return [*unread, Failure(CHECK, POLICY, line_of(place) if place else 1, message)]
+    failures: list[Failure] = list(unread)
+    for key in ("csp", "devCsp"):
+        line = line_of(key)
+        try:
+            policy = policy_text(security.get(key))
+        except ValueError as error:
+            message = f"{key}: the policy is not of a shape that Tauri reads, and restricts nothing: {error}"
+            failures.append(Failure(CHECK, POLICY, line, message))
+            continue
         if policy is None:
             if key == "csp":
                 failures.append(Failure(CHECK, POLICY, line, "no content security policy is set"))
@@ -616,26 +691,51 @@ def check(root: Path) -> list[Failure]:
 
     failures += check_workspace(root)
 
+    failures += check_modules(root)
+
+    # `POLICY` is among the sources too, and a fault in reading it is told once.
+    return list(dict.fromkeys(failures + check_sources(root)))
+
+
+def check_modules(root: Path) -> list[Failure]:
+    """`check_python` on every Python module of `PYTHON_PACKAGES` that git tracks or would
+    track."""
+    failures: list[Failure] = []
     for path in toolchain.files_of(root, list(PYTHON_PACKAGES)):
         if path.endswith(".py"):
-            failures += check_python(path, read(root / path))
-
-    return failures + check_sources(root)
-
-
-def check_sources(root: Path) -> list[Failure]:
-    """`check_addresses` on every file of `SOURCES` that git tracks or would track."""
-    failures: list[Failure] = []
-    for path in toolchain.files_of(root, list(SOURCES)):
-        text = read(root / path)
-        if text:
-            failures += check_addresses(path, text)
+            text, unread = read(root, path)
+            failures += unread + check_python(path, text)
     return failures
 
 
-def read(path: Path) -> str:
-    """The text of a file, or nothing for one that is not text."""
+def check_sources(root: Path) -> list[Failure]:
+    """`check_addresses` on every file of `SOURCES` that git tracks or would track, but those
+    that are a picture, a font or a sound by their names (`NOT_TEXT`)."""
+    failures: list[Failure] = []
+    for path in toolchain.files_of(root, list(SOURCES)):
+        if path.lower().endswith(NOT_TEXT):
+            continue
+        text, unread = read(root, path)
+        failures += unread + check_addresses(path, text)
+    return failures
+
+
+def read(root: Path, path: str) -> tuple[str, list[Failure]]:
+    """The text of one of the files that the check reads, and a failure that names it where it
+    cannot be read or is not UTF-8: the check would otherwise pass over what it holds. A file
+    that is not UTF-8 is read all the same, each byte that is not taken as a mark of its own,
+    so that one stray byte hides nothing else in it. A file that git tracks and that is no
+    longer there holds nothing, and is no failure."""
     try:
-        return path.read_text()
-    except (OSError, UnicodeDecodeError):
-        return ""
+        data = (root / path).read_bytes()
+    except FileNotFoundError:
+        return "", []
+    except OSError as error:
+        message = f"the file cannot be read, so the check cannot tell what it holds: {error.strerror or error}"
+        return "", [Failure(CHECK, path, 0, message)]
+    try:
+        return data.decode("utf-8"), []
+    except UnicodeDecodeError as error:
+        line = data.count(b"\n", 0, error.start) + 1
+        message = "the file is not UTF-8: a byte on this line cannot be read as text, and could hide what the check looks for"
+        return data.decode("utf-8", errors="replace"), [Failure(CHECK, path, line, message)]
