@@ -60,6 +60,11 @@ OFFENDERS = [
     "let s = b\"a\"; env::var(\"A\");",
     "/* a */ std::fs::read(p); /* b */",
     "let s = \"a\\\"b\"; std::fs::read(p);",
+    # A byte literal with an escape: its closing quote is the one after the escaped character.
+    "f(b'\\'','\"'); std::fs::read(p); g(\"x\");",
+    "#[rustfmt::skip]\nconst Q: (u8, char) = (b'\\'','\"');\nstd::fs::read(\"x\");\nstd::env::var(\"A\");",
+    # A format string that holds `//` and a call after it.
+    "format!(\"media://localhost/asset/{}{}\", id, std::env::var(\"HOME\").unwrap())",
 ]
 CLEAN = [
     "use std::fmt;",
@@ -75,6 +80,7 @@ CLEAN = [
     "fn f<'a>(x: &'a str) -> &'a str { x }",
     "let environment = 1; let filed = 2; let commanded = 3; let processed = 4; let internet = 5;",
     "pub const MEDIA_ASSET: &str = \"media://localhost/asset/\";\npub const MEDIA_CAPTURE: &str = \"media://localhost/capture/\";\n",
+    "let q = (b'\\'', b'\"', b'\\\\', b'\\x41', b'a'); let a = 1;",
     "let a = x != y; let b = include != 1;".replace("include", "included"),
 ]
 
@@ -124,7 +130,7 @@ def tokens(source: str) -> list[str]:
                 i = after_string(source, j + 1)
                 continue
             if word == "b" and j + 1 < n and source[j] == "'":
-                i = source.index("'", j + 2 if source[j + 1] == "\\" else j + 1) + 1
+                i = source.index("'", j + 3 if source[j + 1] == "\\" else j + 2) + 1
                 continue
             found.append(word)
             i = j
