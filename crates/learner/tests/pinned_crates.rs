@@ -5,7 +5,10 @@
 
 use std::time::Duration;
 
-use fsrs::{DEFAULT_PARAMETERS, FSRS, MemoryState, ModelVersion};
+use fsrs::{
+    ComputeParametersInput, ComputeParametersVersion, DEFAULT_PARAMETERS, FSRS, FSRSItem,
+    FSRSReview, MemoryState, ModelVersion, compute_parameters,
+};
 use rusqlite::Connection;
 use rusqlite::backup::Backup;
 use rusqlite_migration::{M, Migrations, SchemaVersion};
@@ -146,4 +149,68 @@ fn the_memory_engine_gives_the_state_after_a_review_with_a_fraction_of_a_day() {
         0.0 < later && later < soon && soon <= 1.0,
         "recall fades: {soon} then {later}"
     );
+}
+
+/// A made-up history of one learner and one family of skills: for each skill, a first try
+/// with no time before it, a repeat a quarter of an hour later, and then gaps of whole
+/// days, with a wrong answer now and then. Every run of its first two reviews or more is
+/// one item to fit on, whose last review is the one predicted.
+fn history_of_one_learner(skills: u32) -> Vec<Vec<FSRSItem>> {
+    (0..skills)
+        .map(|skill| {
+            let stretch = 1.0 + 0.1 * f32::from(u8::try_from(skill % 5).unwrap_or(0));
+            let mut reviews = vec![FSRSReview {
+                rating: 3,
+                delta_t: 0.0,
+            }];
+            for (n, gap) in (0_u32..).zip([0.01_f32, 1.0, 3.0, 7.5, 16.0, 35.0]) {
+                let rating = if (skill * 7 + n * 3) % 11 == 0 { 1 } else { 3 };
+                reviews.push(FSRSReview {
+                    rating,
+                    delta_t: gap * stretch,
+                });
+            }
+            (2..=reviews.len())
+                .map(|end| FSRSItem {
+                    reviews: reviews[..end].to_vec(),
+                })
+                .collect()
+        })
+        .collect()
+}
+
+#[test]
+fn the_memory_engine_fits_its_34_parameters_to_one_learners_history() {
+    // File 02 section 4.3: new parameters are fitted on the older four fifths of a
+    // family's history, and compared with the current set on the newest fifth. Here the
+    // fifth held out is that of the last skills, which is enough to try the calls.
+    let skills = history_of_one_learner(50);
+    let (older, newest) = skills.split_at(40);
+    let train_set: Vec<FSRSItem> = older.iter().flatten().cloned().collect();
+    let held_out: Vec<FSRSItem> = newest.iter().flatten().cloned().collect();
+
+    let fitted = compute_parameters(ComputeParametersInput {
+        train_set,
+        model_version: ComputeParametersVersion::Fsrs7,
+        ..ComputeParametersInput::default()
+    })
+    .expect("the crate's own fitting runs");
+    assert_eq!(fitted.len(), 34, "the fitting keeps the 34-parameter form");
+    assert!(fitted.iter().all(|parameter| parameter.is_finite()));
+    assert_ne!(
+        fitted.as_slice(),
+        DEFAULT_PARAMETERS.as_slice(),
+        "the parameters were fitted, and not the defaults handed back"
+    );
+
+    let fitted = FSRS::new(&fitted).expect("the fitted parameters are valid");
+    assert_eq!(fitted.version(), ModelVersion::Fsrs7);
+    let current = FSRS::new(&DEFAULT_PARAMETERS).expect("the default parameters are valid");
+    let new = fitted
+        .evaluate(held_out.clone(), |_| true)
+        .expect("the fitted set is scored on the newest fifth");
+    let old = current
+        .evaluate(held_out, |_| true)
+        .expect("the current set is scored on the newest fifth");
+    assert!(new.log_loss.is_finite() && old.log_loss.is_finite());
 }
