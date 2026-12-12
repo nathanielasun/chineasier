@@ -162,7 +162,7 @@ Not used, and why:
 |---|---|
 | `pipeline/texts/writer.md`, `pipeline/texts/reviewer.md` | The instructions to the two roles, in full in 4.15. Each opens with a line `version:` and a whole number, which is raised with every change to the text. |
 | `curation/texts/`, with a file for each text named by its code | One text as it was proposed, and everything that has happened to it since (below). |
-| `curation/texts/reviewers.tsv` | `model`, `version`, `task`, `instructions`, `proved_at`, `sound`, `damaged`, `passed_sound`, `refused_damaged`: one row for each time a reviewer was proved (4.14). `model` and `version` name the reviewer as the `by` of its answers does (below), each in a column of its own: a proof is of one version, and a reviewer is kept from a text by its model alone (4.12). `task` is `read` or `source`, the task the proof was made on. `instructions` is the version of `reviewer.md` it was made under, and `proved_at` the time, written as file 00 section 11 writes one. `sound` and `damaged` are how many sentences of each kind it was given, and the last two are the shares it judged rightly. |
+| `curation/texts/reviewers.tsv` | `model`, `version`, `task`, `instructions`, `draw`, `proved_at`, `sound`, `damaged`, `passed_sound`, `refused_damaged`: one row per scored draw (`draw` is its ID, or empty on an older row) (4.14). `model` and `version` name the reviewer as the `by` of its answers does (below), each in a column of its own: a proof is of one version, and a reviewer is kept from a text by its model alone (4.12). `task` is `read` or `source`, the task the proof was made on. `instructions` is the version of `reviewer.md` it was made under, and `proved_at` the time, written as file 00 section 11 writes one. `sound` and `damaged` are how many sentences of each kind it was given, and the last two are the shares it judged rightly. |
 | `registry/passages.tsv` | `code`, `status`: the passages' codes, `t` and six digits. A code is given when `texts take` files a text (3.1), and is never reused, as with every registry of file 01. `status` is `proposed`, `accepted`, `refused` or `withdrawn`. A build takes the texts that are `accepted` here and works no status out from their records: each command that adds a record sets the status as it does so (4.12). It makes sure first that `texts check` has run where the row of the stage `link` asks for it (3.1). |
 
 A question has **passed** when its latest `answer` record is `pass` and belongs to the
@@ -271,7 +271,7 @@ Section 4.25 lists them with their starting values. Those of the pipeline are in
 |---|---|
 | `resolve terms` | Reads the files of 2.2. It reads `registry/field_words.tsv` and adds a row for each word it accepts for the first time (4.2), and it finds the concept of a technical word that comes back in file 01's registry of concepts. Reads the sources of 2.1, and the parsed syllabus, which says which words a built tier lists. Writes `curation/terms.tsv`, and for each technical term the concept code and the line of `senses.tsv` that 4.5 gives it. Prints a report: for each field its terms accepted, those accepted with their English unconfirmed, those that need their context, those that share their English with another term (4.6), those whose accepted English this run changed, each with the English it had (4.12), those refused with the reason of 4.3, and those whose list gives them a lower level than one of their parts (4.7); and the dictionary entries and conversion-group rows of the field that no list holds, as suggestions for the list. It is run before `build`, like file 01's resolvers, and a build never reads the dumps. |
 | The stage `select` (file 01) | Reads `terms.tsv` and `names.tsv`, and adds each term and each name to the build as a word, as it adds the words of `words.tsv`. A word that `terms.tsv` holds as technical is built as a word of its field alone, with no tier, even where a tier's list has since come to hold it (4.2). |
-| The stage `link` (file 01) | Builds a term's `made_of` edges from its `parts`, and each accepted text's sentences and the statements of its passed questions as phrases with `lesson` 0, split by file 01's three conditions as every phrase is. It stops the build, and names `texts check`, where the latest `rule` record of an accepted text was not made with the version of the checker in use and with the lexicon the build has (4.13): a build made after either changed and before that command ran would carry texts that have not been read since (4.12). It stops in the same way where an accepted text is read with an earlier English of one of its terms, which that command withdraws (4.12). |
+| The stage `link` (file 01) | Builds a term's `made_of` edges from its `parts`, and each accepted text's sentences and the statements of its passed questions as phrases with `lesson` 0, split by file 01's three conditions as every phrase is. It stops the build, and names `texts check`, where the latest `rule` record of an accepted text was not made with the version of the checker in use and with the lexicon the build has (4.13): a build made after either changed and before that command ran would carry texts that have not been read since (4.12). It stops in the same way where an accepted text is read with an earlier English of one of its terms, or where file 01's `curation/flags.tsv` holds an open line of the kind `text` for an accepted text, each of which that command withdraws (4.12). |
 | The `domains` hook | Runs inside `build`, last of the hooks (file 01 section 3.1). Writes the tables of 2.4, with a `passage` row for every accepted passage, the `domain` nodes with their `sub_domain` and `in_domain` edges, the `technical` and `gloss_en` of each technical term, and the spelling table of 4.3 into `meta`. |
 | `layout place` (file 08) | Places the fields sheet as well (4.9), into the registries of 2.5. For that it also reads `fields.tsv` and `terms.tsv`, and works out the field's order itself (4.7), since no table holds it yet. |
 | `texts plan` | Reads the build and the bank, works out what the bank lacks (4.11), with every text that is not `refused` counted as written (4.12), and writes one brief for each text wanted into `data/texts/briefs/` (4.12), which then holds this plan's briefs and no other. It writes no text of its own. Where a page of a field already holds a sentence that says what a term is, it writes that sentence out as an answer, with the `write` sheet of its brief (4.12). |
@@ -396,7 +396,7 @@ technical word ever shows English.
 
 ### 4.3 Accepting a term
 
-`resolve terms` puts every row of every list through five tests, in this order. A row that
+`resolve terms` puts every row of every list through six tests, in this order. A row that
 fails one is refused, and the report gives the test's name as the reason.
 
 1. **`script`.** The term is written in Han characters alone. A term with a Latin letter
@@ -414,6 +414,9 @@ fails one is refused, and the report gives the test's name as the reason.
    dictionary or the list's `reading` gives the whole. Tone changes are file 01's to work
    out, as for any word.
 5. **`duplicate`.** No earlier row of the same field's list holds the same written form.
+6. **`english`.** Its `english` holds no Han character and is not empty in normal form
+   (below). A Han character there would put Chinese on the stage where English stands for
+   a picture (4.6), and an empty key would match any other empty key.
 
 A term that passes is accepted. Its English is then **confirmed**, or not:
 
@@ -421,13 +424,14 @@ A term that passes is accepted. Its English is then **confirmed**, or not:
   dictionary's entry for the term; the English original of a conversion-group row, among
   the field's groups, whose mainland term is the term; or the title of the English page
   that `zhwiki-langlinks` joins to a Chinese page whose title is the term.
-- **Normal form** is lower case, with a leading article ("a", "an" or "the") or "to"
-  removed, text in brackets removed, a hyphen read as a space, and British and American
-  spellings read alike through a short table in `config.toml`. The table is pairs: a
-  spelling, and the spelling it is read as. The `domains` hook copies it into the build's
-  `meta`, as a JSON list of those pairs under the key `english_spelling`, for the one
-  place where the program itself puts text into normal form, which is what a learner types
-  into the search (4.9).
+- **Normal form** is lower case with accented Latin letters folded to their plain ASCII
+  letters, apostrophes dropped, text in brackets removed, a hyphen, dash or slash read as
+  a space, runs of spaces collapsed and trimmed, a leading article ("a", "an" or "the") or
+  "to" removed, and British and American spellings read alike through a short table in
+  `config.toml`. The table is pairs: a spelling, and the spelling it is read as. The
+  `domains` hook copies it into the build's `meta`, as a JSON list of those pairs under
+  the key `english_spelling`, for the one place where the program itself puts text into
+  normal form, which is what a learner types into the search (4.9).
 - **A term whose English is not confirmed is still taught**, since its Chinese was borne
   out by test 3. Its English came from the list alone, and is shown with a question mark
   (4.5).
@@ -552,6 +556,7 @@ show the picture of the word's meaning, it shows the term's English.
 | The prompt of `picture_say`, `write` and `build` | Its picture | Its shown English |
 | The choices of `hear_pick` and `see_pick` | Pictures | Shown English, in every place of the ring |
 | Its card, on the map and in a reading | Its picture | Its shown English, its short form, and its describing sentences |
+| The closing screen (file 07 section 4.17) | Its picture | Its shown English |
 
 - **A field of choices holds English only.** A picture among English strings, or one
   English string among pictures, would give the answer away. So the wrong choices of a
@@ -606,6 +611,11 @@ calls it to place the fields sheet, and the `domains` hook calls it to write
 3. the commoner first, by file 01's `zipf`, a word with none coming after every word that
    has one;
 4. the smaller ID.
+
+Rules 1, 3 and 4 are one sort key, and rule 2 is kept by taking words one at a time: the
+next word is the first by that key among those whose parts in the field are all taken.
+A field's order is worked out over that field's own words, sub-fields' included, so a
+parent and a sub-field may order the same two words differently.
 
 Everything that orders a field uses it: the route, the search for the edge, the fields
 sheet and the choices of 4.6.
@@ -717,8 +727,8 @@ region.
   whose own list holds it. Of two equally deep, it is the one named first.
 - **Where a word stands.** By file 08's rule of placement (its section 4.3), with one
   change: where that rule takes the commonest word first, the fields sheet takes words in
-  the field's order. A field's most basic terms are then nearest the middle. A place once
-  given is never changed.
+  the field's order, each region in the order of its own field (4.7). A field's most basic
+  terms are then nearest the middle. A place once given is never changed.
 - **Room for later fields.** At the first placement the last `field_reserve` ticks of the
   turn are kept as a reserve that holds no word, and the fields of the top level divide
   what comes before it. A field of the top level that is added later takes a slice from
@@ -1332,7 +1342,11 @@ reviewer chooses, or says the text does not settle it.
 - Each run is a sheet of its own. Its ID includes the version of `reviewer.md`, the text
   code and revision, the review round (the initial review or its `use` record), the
   question number, the row of the table above, the sentence positions that row selects,
-  and the run number counted from zero within that case. The choice order is fixed for
+  and the run number counted from zero within that case. A question stays in its initial
+  round until a `use` record names its statement. Its round then follows the latest such
+  record in this revision. A withdrawal over another sentence leaves this question's
+  sheets and partial answers in their existing round. `texts take` checks the round as
+  it files each run and combines only runs of that round. The choice order is fixed for
   that run. Two runs therefore keep separate answers even if they show the same text and
   choices in the same order. Generating the sheets again reproduces the same IDs and
   choice orders. `texts take` keeps each answer beside its sheet and adds the question's
@@ -1358,6 +1372,15 @@ every check by rule.
 **Proving a reviewer.** `texts prove MODEL VERSION read` writes `prove_n` sheets, each a
 `read` task of one sentence, and nothing on a sheet says which kind its sentence is.
 
+- **Which answers belong to a proof.** For either task, the command keeps the draw under
+  `data/texts/prove/`. Its private key is `{ draw, model, version, task, instructions,
+  cases }`. `draw` is a fresh UUID for the set. `cases` pairs each sheet ID with `sound`
+  or `damaged`. The ID includes the draw and the case's position. Only the sheets go to
+  the reviewer. A new draw supersedes the previous one for that model, version and task.
+  With `DIR`, the command requires exactly one answer of the task's shape per sheet of
+  the current draw, with the matching `by` from 2.3 and the instructions still in use.
+  A missing, extra, repeated or mismatched answer leaves `reviewers.tsv` untouched.
+  Filing the complete draw writes its row once, even if the command is retried.
 - **Half are sound**: sentences from Tatoeba that split in full into built words, have
   eight characters or more, and were written by contributors Tatoeba lists as native
   speakers, as file 01 requires of any sentence from that source.
@@ -1838,9 +1861,10 @@ exercise the one case.
   and correctness by the same rule over its own syllables, and `whole` 1: the learner said
   that word in full. File 02 takes it as a direct first try for the word, as it takes a
   character handwritten inside a word. A word that file 06's rule cannot tell gives no
-  part.
-- **The syllables' own parts** follow as file 06 lists them, for the sounds. The order is
-  fixed: the syllables in order, then the words in the order of their items.
+  part, and none for its syllables.
+- **The syllables' own parts** follow as file 06 lists them, for the sounds of the words
+  that came out `right` or `wrong`. The order is fixed: those syllables in order, then the
+  words in the order of their items.
 - **The guess chance of each word** is worked out by file 07's rule for a spoken answer,
   from that word's judged syllables. The attempt's own `guess_chance` is the first word's.
   The prompt records every asked word in a field `said`, as `{ word, ord, guess_chance }`,
@@ -2111,7 +2135,9 @@ for connected speech.
      `basis` says so. Found once, it is refused with `use`.
    - English is confirmed by a dictionary gloss, by a conversion-group row and by a linked
      page's title, each in a row made for it. "The laser", "Laser" and "laser" are one
-     normal form.
+     normal form; "Ohm's law", "Schrödinger equation" and "Wave–particle duality" fold to
+     `ohms law`, `schrodinger equation` and `wave particle duality`; and an `english` that
+     holds a Han character or reduces to nothing in normal form is refused with `english`.
    - A row whose English nothing confirms is accepted with `confirmed` 0.
    - On a first import with tier 1 present, 电脑 has `technical` 0. Remove it from every
      field for one run, then restore it with tier 1 absent. Its mark is still 0. In a
@@ -2267,6 +2293,9 @@ for connected speech.
      and no brief gives it as the short form of 增殖包层.
    - A name outside the set that is no built word is refused. So is a turn whose speaker
      is not of the set, and a sentence that holds a name and no other word.
+   - In a conversation turn with a name, a colon and a comma between two words, `texts
+     check` and `link` agree on the words. The punctuation remains on the page and uses
+     no item positions in a question's gap or syllable positions in its recording.
 8. **Review.**
    - `texts sheet reviewer` writes no sheet for a text that is `refused`, for one that has
      not passed the checks by rule in its present revision, or for one whose `read` there
@@ -2300,7 +2329,10 @@ for connected speech.
      `refused` at once, with no `rewrite` sheet. The next plan does not put that sentence
      forward again, and its brief for the term has a writer's sheet.
    - `texts prove`, given made-up answers, writes the two shares it should, and a reviewer
-     under either bar is not proved. A `source` answer from a reviewer proved on `read`
+     under either bar is not proved. Swap a model version, change the instructions between
+     drawing and scoring, omit a sheet, repeat one or substitute one from an earlier
+     draw. Each leaves the proof table as it was. Filing one valid draw twice adds one
+     row. A `source` answer from a reviewer proved on `read`
      alone is refused. A `source` answer whose list has nothing `stated` refuses its text,
      as one `absent` does. On a proving sheet an empty list is no pass where the sentence
      is as its page has it, and is a refusal where its two terms have changed places.
@@ -2350,10 +2382,14 @@ for connected speech.
      stays `withdrawn` until its question's new `answer` record is filed. Where that
      record is `refuse` and the other question was refused before it, the passage is
      `refused`. Where the other is not yet judged, the passage stays `withdrawn` until it
-     is. A mark on a passage that is `refused` already is `resolved` and changes nothing
+     is. File some runs of that other question before the withdrawal and the rest during
+     it. Their sheet IDs stay the same and together they give one verdict. If a later
+     mark names that question's own statement, all its runs get new IDs and a late
+     answer to its old round is refused. A mark on a passage that is `refused` already
+     is `resolved` and changes nothing
      else. A third mark that arrives before the review's answers are filed adds no record,
      is still open when the passage is put back, and withdraws it again at the next `texts
-     check`.
+     check`. A build run before that command stops at `link` and names it.
    - Change the English of a technical term that an accepted passage uses and that an
      accepted `describe` text is about, keeping the word and its concept. A build stops at
      `link` and names `texts check`. That command sets both texts to `withdrawn`, each
@@ -2432,9 +2468,10 @@ for connected speech.
       front of the review stream with the purpose `passage`, and leaves it after its next
       first try.
     - A `sentence_say` on a sentence of three asked words gives one attempt and two parts
-      with `whole` 1, each right word graded `good` with no observation of pace. A word
-      that file 06's rule cannot tell gives no part, and one with a syllable judged wrong
-      is wrong whatever its other syllables were.
+      with `whole` 1, each right word graded `good` with no observation of pace, and
+      returns no follow-up. A word that file 06's rule cannot tell gives no part and no
+      syllable parts, and one with a syllable judged wrong is wrong whatever its other
+      syllables were.
     - Replay of the record rebuilds the same state.
 12. **Cards.**
     - A touch on an everyday word firm for `read` opens nothing. On one not firm it opens

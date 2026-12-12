@@ -144,13 +144,30 @@ A **scope** is a tier (`tier:1`) or a domain.
 
 ### 3.1 Profile commands (UI)
 
-`profile_list`, `profile_create`, `profile_open`, `profile_rename`, `profile_duplicate`,
-`profile_archive`, `profile_export`, `profile_import`, `profile_delete`,
-`profile_guest_start`, `profile_guest_end`.
+The profile returned here has the fields of `profile.json` in file 00 section 8. `id`
+means its `profile_id`, and `name` is its display name as text. Section 4.17 defines
+when a profile becomes visible and how confirmation, copying and recovery work.
+
+| Command | Successful result |
+|---|---|
+| `profile_list()` | The list of visible profiles. |
+| `profile_create(name)` / `profile_rename(id, name)` | The created learner profile or the renamed profile. |
+| `profile_open(id)` | The profile now open, after migration. |
+| `profile_duplicate(id)` / `profile_import(file)` | The profile created by copying or importing, with its assigned ID. |
+| `profile_export(id, file, include_unreferenced)` | Returns nothing once the archive is complete. The boolean includes captures that no attempt names when true. |
+| `profile_archive(id)` / `profile_delete(id)` | Returns nothing on completion. Delete follows explicit confirmation (4.17). |
+| `profile_guest_start()` / `profile_guest_end()` | Start returns the temporary profile. End closes it and returns nothing. |
+
+For import and export, `file` is a string token for the local archive the learner chose.
+The core resolves it to the source or destination. Errors use file 00 section 9.
 
 ### 3.2 Learner commands (UI and lesson engine)
 
-The shape of what each takes and returns is in 3.5.
+The shape of what each takes and returns is in 3.5. The Rust lesson engine and scorers
+use the full attempt and loop records. Calls that read those records or write attempts
+and rescores stay in the core. Screens receive the lesson step, feedback or map view
+that files 06 to 08 define for them. This keeps expected syllables, answer keys and
+capture paths out of the web view.
 
 | Command | Returns |
 |---|---|
@@ -260,7 +277,7 @@ as the `loop` row keeps it:
 | `carried` | boolean | |
 | `unasked` | list of `{ node, skill }` | For a carried item, its skills still unasked. Otherwise empty. |
 | `brings` | list of node IDs | The unmet nodes it brings, a carrier sound included. A node that two items bring is listed with the first. |
-| `sides` | `{ listen, read, write }`, or null for a pattern | Each is `teach` or `check`, or null for a side taught or proved before, which the loop leaves alone. |
+| `sides` | `{ listen, read, write }`, or null for a pattern | Each is `teach` or `check`, or null for a side that has nothing left to teach, which the loop leaves alone (4.10). |
 | `keep` | list of `{ node, through }` | Needed nodes met only by being shown, each with the skill it was shown through. |
 | `held_back` | list of word IDs | For a pattern, the words it uses that are held back, which are not named when it is recorded (4.10). |
 
@@ -311,8 +328,10 @@ its `host` gap, gives this one. `no_host` is for a ready node that is never aske
 own while nothing ready that contains it, or is said with it, can carry the question.
 `shared_meaning` is for the `write` of an untaught word whose first meaning another built
 word shares, and of the character of such a word that is written with one character, whose
-writing is the character's. Two technical terms with one English count as sharing a first
-meaning (4.11). With `skill` null it takes the first of `listen`, `read` and `write` that
+writing is the character's. It is also for the `write` or `assemble` of an untaught
+character or part asked by its hint, where another built word or piece stands for the same
+picture, as file 07 section 4.5 reads that rule for a cold check. Two technical terms with
+one English count as sharing a first meaning (4.11). With `skill` null it takes the first of `listen`, `read` and `write` that
 the node tracks.
 
 **`learner_record_attempt(attempt, parts)`** takes file 00's attempt record without
@@ -642,7 +661,8 @@ proved through its picture.
   the word's meaning. A `read` proof of a character or part meets the concept whose
   picture stood for its hint.
 - **Which picture.** The one the attempt's prompt records (file 07). In a choice that is
-  the concept at `prompt.field.answer`. In any other answer it is the picture that
+  the `concept` of the entry in `prompt.field.places` whose `place` matches
+  `prompt.field.answer`. In any other answer it is the picture that
   `prompt.pictures` records as the cue of the node asked. Only a direct result for that
   node counts, and every correct first try of the proving run is read this way.
 - **The picture is the one actually used.** The graph as it now is never supplies it, so
@@ -1046,9 +1066,17 @@ is then not named when the pattern is recorded, and it is taught when a build br
 phrase that holds it.
 
 A candidate may cost nothing when only a side or skill remains to teach. Introduce
-that side and retain the sides already taught or proved. A word stops being a
-candidate once its outstanding teaching conditions are satisfied. Naming a character
-in a phrase loop still leaves its stroke order to be traced.
+that side and retain the rest. For a word already taught, as in a phrase loop that
+traced no character or a reading that named only a term and its meaning (file 09
+section 4.22), no side is marked `check`: `listen` is `teach` when a sound the word
+needs, a carrier it brings or its first meaning is unmet; `read` is `teach` when a
+character or part it needs, a pictured hint it brings or its first meaning is unmet;
+`write` is `teach` when writing can be taught and a character or part it needs is unmet
+or has no stroke order on record; and any other side is null. For a word met only by
+being shown, any side neither proved nor covered above is `teach`, or `check` by 4.11,
+and a proved side with nothing unmet under it is null. A word stops being a candidate
+once its outstanding teaching conditions are satisfied. Naming a character in a phrase
+loop still leaves its stroke order to be traced.
 
 **Left to teach, and not teachable now.** An item is a candidate only while the lesson
 engine can teach what is left of it, which it says with `learner_set_askable`. A word
@@ -1283,8 +1311,11 @@ No attempt is marked as a search's. In the record, a cold check is a first try w
 context `cold`, or with the context `free` on a node that had not then been taught, which
 is how file 07 stores the check of a node the learner opened (its section 4.13). While a
 search is running, a cold check by its family's skill of the word of the rung it is
-waiting on is that rung's answer, whoever asked for it. The ladder and the rule say which
-rung that is at every point, so replay rebuilds the `edge` table from the record alone.
+waiting on is that rung's answer, whoever asked for it. For a one-character word on the
+writing ladder the attempt names the character. Its saved `prompt.word` identifies the
+word asked through it (file 07 section 2.1). A check of the character alone cannot stand
+for any word written that way. The ladder and the rule identify the rung at each point,
+so replay rebuilds the `edge` table from the record alone.
 
 **A rung that cannot be asked.** The search asks only about words the learner has not
 met, and only what can be played.
@@ -1598,7 +1629,7 @@ the cause. At most one per failure, so it reads as a natural next question.
 |---|---|---|
 | A word, `write`, with one weak character or part | That character or part alone, if it can be asked alone; otherwise the character that contains it. | `weak_part`: `node` is the character or part, and `host` the character to ask it through |
 | A character written with the right shape in the wrong stroke order | The order shown again, then the same character once more. | `order`: `node` is the character |
-| A word said, for `speak` or `read_aloud`, with one weak syllable | That sound, against a close neighbour. A neutral-tone syllable is put in a frame whose carrier is met. With none met there is no follow-up: the word has just been heard again as the question ended (file 07). | `weak_sound`: `node` is the sound, and `against` its neighbour, the first of file 01's `close_sounds` that is met |
+| A word said, for `speak` or `read_aloud`, with one weak syllable | That sound against a close neighbour. Both sounds must be met. A neutral-tone syllable also needs a frame with a met carrier. Where a required sound is missing there is no follow-up: the word has just been heard again as the question ended (file 07). | `weak_sound`: `node` is the sound, and `against` its neighbour, the first of file 01's `close_sounds` that is met |
 | A recognition question answered with a specific wrong item | The right and wrong items side by side. | `mixup`: `node` is the right item, and `against` the one chosen |
 | A phrase question | The one word that was new, where the phrase brought one; otherwise the pattern in a shorter ready phrase. | `phrase`: `node` is the word; or `node` is the pattern and `phrase` the shorter phrase |
 | A built character with a wrong piece | The piece given beside the piece expected. | `wrong_piece`: `node` is the character, `for` the piece expected, `against` the piece given |
@@ -1622,7 +1653,12 @@ file 07's scorer of choices writes (its section 2.1).
 
 From a built answer the pairs added are those file 04's scorer names in `mixups`: none
 for two right pieces put in each other's places, and under a wrong arrangement only where
-one piece was plainly taken for another.
+one piece was plainly taken for another. For handwriting, file 03's `read_as` names
+what the learner wrote in place of the expected character. That pair counts for `write`.
+For speech, use file 06's expected `sound` and its different built `heard` or
+`sound_heard` for `speak`. Count each distinct pair once per first try, only for an
+asked syllable of a judged word in a judged answer. Practice and diagnosis give no
+mix-up, and the cold-check exception below applies to all scorers.
 
 **A follow-up is coaching.** Its attempt is stored with the context `diagnosis`. The
 answer has just been shown, so it is interpreted as a correction, like a second try: it
@@ -1630,10 +1666,12 @@ gives no grade, no fluency and no proof, and adds no mix-up. Nothing follows a f
 The item's next evidence is the question file 07 asks again later, which is never in the
 turn straight after the miss.
 
-**Nothing follows a cold check.** A cold check, as 4.11 reads one from the record, returns
-no follow-up and adds no mix-up. The other pictures in its field stand for nothing the
-learner knows (file 07), so there is nothing to set beside the answer. A `free` attempt on
-a taught node is read like any other answer about it.
+**Nothing follows a cold check, or an answer in a reading.** A cold check, as 4.11 reads
+one from the record, returns no follow-up and adds no mix-up. The other pictures in its
+field stand for nothing the learner knows (file 07), so there is nothing to set beside the
+answer. An answer with the context `reading` returns no follow-up either: a reading goes
+on through its passage without breaking off to drill a pair (file 09 section 4.18). A
+`free` attempt on a taught node is read like any other answer about it.
 
 **Flags.** Separately from any answer, the learner can mark a picture, a clip, an earlier
 form or a character's strokes as seeming wrong (file 07), and in a reading a sentence of
@@ -1721,10 +1759,12 @@ for them. Nothing is deleted.
   route: no direct try, no indirect credit, and no proof of something that contains them.
   A character proved for `write` before the `write` of one of its parts was restarted no
   longer shows that the part's stroke order is known.
-- **A node stays met unless all of it was restarted.** An `introduced` event stops
-  counting only when the restart names every skill tracked for the node. Starting over on
-  one skill leaves the node met. Its other skills keep their state and are still
-  reviewed, and the restarted skill is unasked (4.12).
+- **A node stays met unless all of it has been restarted.** An `introduced` event stops
+  counting once every skill tracked for the node has been named by an uncancelled
+  `restart` after that event with no direct answer since, whether in one `restart` or
+  across several (file 08 section 4.13). Starting over on fewer leaves the node met. Its
+  other skills keep their state and are still reviewed, and the restarted skills are
+  unasked (4.12).
 - **Restarting `write` also clears the stroke order on record** for that character or
   part. The word it spells is then a candidate again (4.10), and a loop teaches its
   writing afresh.
@@ -1735,8 +1775,9 @@ for them. Nothing is deleted.
 - **Which restarts the map offers to take back.** Any restart can be cancelled, whenever
   it was made. The map offers it only until the node is next answered (file 08 section
   4.13). So `learner_confidence` lists, for a node, the restarts that name it, that have
-  not been cancelled, and that no attempt on that node has followed in the record. Each
-  is given with the skills it names that the node tracks.
+  not been cancelled, and that no answer on that node has followed in the record: an
+  attempt naming the node other than `practice` or `passage_pick`, or an `attempt_part`
+  naming it with `whole` 1. Each is given with the skills it names that the node tracks.
 
 ### 4.17 Profile lifecycle
 
@@ -2000,8 +2041,11 @@ Exact function names in these crates are confirmed when the project is scaffolde
    each attempt whose result differs, a built answer among them. A rebuild stopped halfway
    is detected and run again. A restart followed by its cancellation gives the state from
    before the restart, with whatever was answered in between counted as well.
-   `learner_confidence` lists a restart of a node until an attempt on that node is
-   recorded or the restart is cancelled, and not after. Restarting `write` on a word's
+   `learner_confidence` lists a restart of a node until an answer on that node — an
+   attempt other than `practice` or `passage_pick`, or a `whole` part — is recorded or the
+   restart is cancelled, and not after: tracing 好 leaves a restart of `char:好` listed,
+   and handwriting 你好 removes it. Restarting a word's oral skills and then its reading
+   skills across two restarts leaves the word unmet. Restarting `write` on a word's
    character leaves the word met and its `listen` still reviewed; the character has no
    stroke order on record, and the word is a candidate again. A part's `write` restarted
    after its character was proved has no stroke order on record either. A concept code
@@ -2235,7 +2279,7 @@ Exact function names in these crates are confirmed when the project is scaffolde
     - In a build that cannot trace, a word whose only lack is its stroke order is no
       candidate. With nothing else left, both `learner_propose` and a direct
       `learner_request_loop` give `waiting`. Restore tracing and the word becomes a
-      candidate again.
+      candidate again, with `write` as `teach` and `listen` and `read` null.
     - Replay a proof whose prompt shows sense A after a content version promotes
       sense B to rank zero. A stays met under its saved ID or explicit replacement.
       B remains unmet and the changed word is a candidate to teach its new meaning.

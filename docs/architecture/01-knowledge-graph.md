@@ -262,7 +262,7 @@ handwriting analysis.
 | `reading` | text | Dictionary reading with spaces: `ni3 hao3`. For a word with the `r` ending the dictionary lists the `r` apart, `na3 r5`, and this field keeps it so (section 4.8). |
 | `spoken_reading` | text | Reading as actually said, after tone changes and with any `r` ending joined to its syllable (section 4.8). Equal to `reading` when neither applies. |
 | `spoken_alt` | JSON | Other correct sayings, where a run of third tones can be grouped more than one way. Usually empty. |
-| `bound` | integer | 1 if not normally said on its own. 0 for every syllabus word, since the syllabus lists it as a word; for a word added through `words.tsv`, that line's `bound` value. |
+| `bound` | integer | 1 if not normally said on its own. 0 for a syllabus word. A word added through `words.tsv` takes that row's value. A term or personal name first added by file 09 has no such row and defaults to 0. Listing an existing word in a field preserves its value. |
 | `hsk_level` | integer or null | |
 | `zipf` | real or null | Frequency on the Zipf scale, from `wordfreq`. |
 | `gloss_en` | text | Internal English gloss. |
@@ -501,9 +501,10 @@ section 2.2). No reading, and no result of `pinyin`, is sent to the UI for a wor
 file 04's rule allows it: the learner has turned the pinyin tool on, and the word's
 spelling has been shown or may now be shown under the same availability check as a
 spelling lesson. Any surface that first displays it follows the display acknowledgement in
-file 07. A phrase's readings, which `phrase` returns for the speech scorer, are never sent
-to the UI at all. Nor are the syllables a clip says, which `assets` returns in a clip's
-`detail`: they are a spelling too. `graph_get_assets` sends asset IDs and what the UI
+file 07. `graph_get_node` omits a character's `reading` and `readings`. A spelling is
+shown for a word under the rule above. A phrase's readings, which `phrase` returns for
+the speech scorer, stay in the core. So do the syllables a clip says, which `assets`
+returns in a clip's `detail`. `graph_get_assets` sends asset IDs and what the UI
 needs to show or play them, and never a file path.
 
 What `credits` returns does go to the UI, for the credits page in settings (file 07),
@@ -531,16 +532,19 @@ fetch → parse → select → link → curate → assets → emit → check
   `components.tsv`, `part_ids.tsv`, `strokes.tsv`, `formation.tsv`, `senses.tsv`,
   `hints.tsv`, `phrases.tsv`, `tone_changes.tsv`, `hierarchy_stop.tsv`, `config.toml` and
   `phonology.toml`, and, for the `made_of` edges and the sentences of the bank, file 09's
-  `terms.tsv` and accepted texts.
+  `terms.tsv`, `fields.tsv`, `registry/passages.tsv`, which says which texts are
+  accepted, and those texts, with `flags.tsv` for the one test of file 09 section 3.1.
 - **curate**: the decisions that are not structure. It reads `pictures.tsv` for the
   concepts a curator marked unpicturable, which, with the particles `link` has already
   marked (4.5), settles which words are grammar words (4.6), and writes every gap of a
   node's own that rests on a missing decision or on structure (4.7).
 - **assets**: collects approved pictures and earlier forms, from `pictures.tsv`,
   `origins.tsv` and `curation/generated/`, then runs the hooks. The `layout` hook reads
-  the three placement registries and `config.toml` (file 08). The `clips` hook reads file
+  the six placement registries, three for the meanings sheet and three for the fields
+  sheet, and `config.toml` (file 08; file 09 section 2.5). The `clips` hook reads file
   05's store, and through it `clips.tsv` and `voices.toml`. The `domains` hook reads file
-  09's curation files and registries, and `config.toml` for the spelling table it works a
+  09's `fields.tsv`, `terms.tsv`, `registry/passages.tsv` and accepted texts, and
+  `config.toml` for the spelling table it works a
   term's `english_key` out with (file 09 section 4.3). The gaps that rest on media,
   `picture` and `clip`, are written here. What depends on other gaps is worked out last of
   all, once those are known: the inherited gaps, and a pattern's `phrases` gap (4.7).
@@ -551,8 +555,10 @@ fetch → parse → select → link → curate → assets → emit → check
 A curation file is an input, like a source. Each stage reads the output of the stages
 before it and the files named for it above, and nothing else, and can be rerun alone. The
 stage called `curate` is not where curation is first read: `select` and `link` already
-read the files that decide what they build. `flags.tsv` is read by the review pages and
-by no stage.
+read the files that decide what they build. `flags.tsv` is read by the review pages, and
+by one stage for one thing only: `link` stops where it holds an open line of the kind
+`text` for an accepted text of file 09 (its section 3.1). That changes nothing a build
+writes, so the file stays out of the inputs hash below.
 
 **What a version names.** The build computes a **content digest**: a hash over every table
 written out in a fixed order (tables by name, rows by key, one fixed text form per value,
@@ -563,7 +569,8 @@ the same media, and replacing a single clip or picture changes it. The database 
 bytes are not compared.
 
 **Same inputs, same build.** `build.json` also records an **inputs hash** over the lock
-file, the registries, the curation files other than `flags.tsv`, which no stage reads,
+file, the registries, the curation files other than `flags.tsv`, which can stop a build
+and changes nothing it writes,
 `config.toml`, `phonology.toml`, `licences.toml`, `voices.toml`, the clip store's hash of
 its approved clips (file 05 section 2.2), the pipeline's version, and the pipeline's own
 dependency lock, which pins every tool a build runs. Checking a clip again does not change
@@ -1322,6 +1329,11 @@ is added to each built word that the syllabus's statement of the pattern names.
 2. no other way of splitting it into built words puts a word across one of those
    boundaries; and
 3. an independent word-segmentation tool splits it the same way.
+
+All three conditions apply to each uninterrupted run of characters between punctuation
+marks. The marks stay in `phrase.text` for display. They separate words and have no
+`phrase_item` or syllable position of their own. Thus the name before the colon in a
+conversation is an item, and the first word after the colon is the next item (file 09).
 
 Dividing a longer word into shorter built words is not a different reading. 你好吗 is 你好
 and 吗, even though 你 and 好 are words too, and it is accepted. What condition 2 refuses is

@@ -134,7 +134,7 @@ example the learner hears 女 and chooses its picture.
 | `clips` | Every clip played up to the answer, in order, each as `{ asset, voice, pace, speed, at, replay }`: its asset, its voice and its pace written out (file 05), the speed it played at, the time it started in milliseconds from the start of the prompt, and whether the learner asked for it. `speed` is 1 for a clip played as it was made. Where a reading played the clip stretched, it is the speed that file 05's `audio_stretched` returned for that play (file 09 section 4.16), which is 1 again where the sound could not be stretched. |
 | `reference` | For a spoken answer, the clip it is to be compared with, as `{ asset, voice, pace }`. It is the clip last heard before the take that was kept, or, where the question played none, the clip of 4.15. The voice and the pace are written out because a later build may no longer hold the clip, and a rescore then needs them to choose the clip that stands in (file 06). Null for any other answer. |
 | `expected` | The saved speech specification from file 06 section 3.2, including utterance kind, accepted readings, judged positions and reference. Its judged positions come from `phrase_target` where applicable. This is core-only scoring data. Null for other exercises. |
-| `field` | The layout, which is `ring`, or `page` for a question on a passage (4.1), its places, the correct place as `answer`, and the expected learner node as `target`. Each entry of `places` has its `place` and what stands there: a picture's `concept` and `asset`; a strip's `phrase`; a sound tile's `clip`, as `{ asset, voice, pace }`; a pitch shape's `tone`, from 1 to 4; or, on a page, a written choice's `text`. A technical term stands as a picture does, with its `concept`, a null `asset`, and `shown_english` as a prompt picture has it. It also records `node` for mix-up attribution when an identifiable learner node applies. For a picture this is the named word of that first meaning or the character or part represented. For a strip it is the strip's pattern, if any. For a pitch shape it is the built sound with the asked syllable and chosen tone, if any. A cold distractor or other unattributed place has a null node. So has every place of a question on a passage, whose `target` is null as well, so that nothing there is read as a mix-up. A field stays fixed for every try and is null for written, built, typed or spoken answers. A built response holds its own palette (file 04). |
+| `field` | The layout, which is `ring`, or `page` for a question on a passage (4.1), its places, the correct place as `answer`, and the expected learner node as `target`. Each entry of `places` has its `place` and what stands there: a picture's `concept` and `asset`; a strip's `phrase`; a sound tile's `clip`, as `{ asset, voice, pace }`; a pitch shape's `tone`, from 1 to 4; or, on a page, a written choice's `text`. A technical term stands as a picture does, with its `concept`, a null `asset`, and `shown_english` as a prompt picture has it. It also records `node` for mix-up attribution when an identifiable learner node applies. For a picture this is the named word of that first meaning or the character or part represented. For a strip it is the strip's pattern, if any. For a sound tile it is the tile's sound. For a pitch shape it is the built sound with the asked syllable and chosen tone, if any. A cold distractor or other unattributed place has a null node. So has every place of a question on a passage, whose `target` is null as well, so that nothing there is read as a mix-up. A field stays fixed for every try and is null for written, built, typed or spoken answers. A built response holds its own palette (file 04). |
 | `for` | For a check, a follow-up or the drill of a mix-up that is put through a whole containing the node (file 02), the node it was made for. In a `build` asked again after a wrong piece, that is the piece expected. The attempt's `node_id` is then that whole. The lesson engine reads it back when it works out where a loop stands (4.11). Otherwise null. |
 | `against` | For a question asked straight after two things were set side by side, the node the answer was set beside. That is a question after a `pair` step, in a follow-up or in the drill of a mix-up in review, and also the `build` or `spell` that follows file 04's showing of one piece beside another, or of two sounds heard and spelled together (4.6, 4.13). In a `build` asked again after a wrong piece, that is the piece given. File 02 reads it, with `for` or else the attempt's own node, to know which pair has been drilled. Otherwise null. |
 | `recap` | For a recap question, `{ recap, item }`: the ID that `learner_mark_recap` returned, and the loop item the question counts for. The item ID can differ from the node being tested. Null otherwise. |
@@ -284,9 +284,15 @@ along the bottom, each from the left. On a page the four places of the choices a
   That step is not put in hand, and nothing is reported for it. An example that a run
   plays before a first use is an ordinary step of the run, and needs no call.
 - `lesson_summary()` returns `{ items, offer }`. Each item is `{ item, written, picture,
-  ear, eye, hand }`: its written form as text, its picture as `{ concept, asset }`, and
-  file 02's values for the `oral`, `reading` and `writing` families, each null where the
-  family does not apply (4.17). `offer` is as `lesson_offer` returns it.
+  phrase, tone, ear, eye, hand }`: `written` is its written form as text, the first
+  phrase's text for a pattern, or null for a sound; `picture` is `{ concept, asset }`,
+  with `asset` null and `shown_english` added for a technical term as in 2.1, or null for
+  a grammar word, a pattern, a sound or a piece with no picture; `phrase`, for a pattern,
+  is its first phrase's words in order, each as a `picture` entry or null for a grammar
+  word, and null otherwise; `tone`, for a sound, is 1 to 5, and null otherwise; and `ear`,
+  `eye` and `hand` are file 02's values for the `oral`, `reading` and `writing` families,
+  each null where the family does not apply (4.17). `offer` is as `lesson_offer` returns
+  it.
 - `lesson_leave`, `lesson_flag` and `lesson_shown` return nothing. `asset`, of
   `lesson_flag`, is null for a character's strokes and for a sentence.
 - `lesson_credits()` returns `{ sources, media, voices, app }`. The first two are the
@@ -398,7 +404,8 @@ never drawn: file 01's rule is about what is shown.
 - The `graph` crate (file 01): `node`, `parts`, `pieces`, `hint`, `meanings`,
   `words_for`, `words_using`, `near`, `kinds`, `narrower`, `spelling`, `sounds`,
   `strokes`, `assets`, `frames`, `full_form`, `phrase`, `phrases_for`, `contrasts`,
-  `close_sounds`, `hinted_by`, `credits`.
+  `close_sounds`, `hinted_by`, `credits` and `content_version` for the open loop and
+  the About page.
 - The learner model (file 02): `learner_propose`, `learner_request_loop`,
   `learner_review_next`, `learner_cold_check`, `learner_set_askable`, `learner_loop`,
   `learner_exercises_seen`, `learner_mark_introduced`, `learner_mark_recap`,
@@ -521,7 +528,7 @@ One hand is on the trackpad, so every action has a key under each hand.
 
 | Action | Left side | Right side | Acts |
 |---|---|---|---|
-| Go on, done | Left Shift, tapped alone | Right Shift, tapped alone; Return | Everywhere |
+| Go on, done | Left Shift, tapped alone | Right Shift, tapped alone; Return | Outside a typing context |
 | Hear it again | Space | Space | Where a clip has played, or a sequence can be played again |
 | Remove the last stroke or piece | `Z` | Delete | Writing, building |
 | Clear and start again | Shift + `Z` | Shift + Delete | Writing, building |
@@ -562,7 +569,8 @@ actions that sit on letters move:
 | The key card | `` ` `` |
 
 Tab, Delete and the keys of the candidate bar are file 04's. Escape has one meaning at a
-time: it clears while something is typed, and pauses only when nothing is.
+time: it clears while something is typed, and pauses only when nothing is. A tap of
+Shift alone has no action while typing (file 04 section 4.13).
 
 The band under the stage shows only the keys that act in the step in hand. The key card
 shows them all (4.18).
@@ -1582,8 +1590,10 @@ that begins a pause is such a key. After the program was closed or lost, that mo
 not known, and the time away is counted from the last thing the loop recorded. The
 practice steps of an introduction are recorded too, so that is never long before the
 learner really stopped. The time away is tested whenever the learner next acts: when a
-pause is lifted, when the machine wakes, when the opening screen is shown, and when a
-loop is started.
+pause is lifted, when the machine wakes, when the opening screen is shown, when a run of
+any kind is started, the map's included, and before any other learner row is recorded,
+such as a look, a destination or a restart on the map. So a loop that must be closed is
+closed before anything else is written, as file 02 section 2.1 requires.
 
 | Away for | What happens |
 |---|---|
@@ -1636,9 +1646,9 @@ with its next answer, since an open loop's rows stay in its session (file 02 sec
    no item is not made: nothing is recorded, and the loop goes on.
 2. **Right**: nothing more. The item's other questions take their turn.
 3. **Wrong, or "don't know"**: the question runs its tries and ends on the answer, as any
-   question does. Then the item is presented again (4.7), with its `watch` step where the
-   question was a written one. That presentation is the next turn (4.9). Its plan starts
-   again from its first question.
+   question does. Present the item again on the next turn (4.9). A word uses 4.7, with
+   its `watch` step where the question was a written one. A pattern uses its phrase
+   presentation in 4.10. The item's plan starts again from its first question.
 4. **If more than `recap_fail_share` of the recap's first tries were wrong, the loop takes
    on nothing new.** Items not yet introduced are left out, named in `left_out`, and go
    back to the queue. The loop goes on with what it has. Calculate the share among judged
@@ -2215,7 +2225,10 @@ The closing screen then shows which side of each item is weak.
         below, in the band: the next offer
 ```
 
-- Each item of the loop stands with its written form and its picture.
+- Each item stands with its written form and its picture, or with what stands in place of
+  one: a technical term's shown English (file 09 section 4.6), a grammar word's later
+  mark, a pattern's first phrase and strip, or, in review, a sound's pitch shape or a
+  shape-only piece's empty mark.
 - Under it are up to three squares: by ear, by sight and in writing. They are file 02's
   oral, reading and writing values for the item, from `learner_confidence_map`, each in
   its colour. A family that does not apply has no square. The three rows are named once,
@@ -2292,7 +2305,7 @@ word is not in the tier keeps its symbol.
 | The key card, the "show more" card, the marking card | 4.18 | None |
 | The card for speaking paused | 4.15 | None |
 | The card of a word, in a reading | 4.18 | A technical term's English |
-| The closing screen | 4.17 | Mandarin only |
+| The closing screen | 4.17 | Mandarin only; a technical term's English (file 09) |
 | Settings, with the voice check, the profiles and the credits | 4.21 | English, and names as the licences require |
 | Messages | No content installed (file 01). A damaged profile, or recordings that cannot be saved (file 02). The trackpad cannot be read, so the mouse is in use (file 03). The input-method notice (file 04). No sound can be played (file 05). Microphone permission (file 06). | English |
 | The map, and one item's detail view | File 08 | Mandarin only; a spelling where file 08 allows one; on the fields sheet a field's English name, a technical term's English, and what the learner types to find a term (file 09) |
@@ -2377,7 +2390,7 @@ and one at a time, a colour changes at once, the earlier forms are stepped throu
 3. Only what answers the learner, or writes a stroke, moves.
 4. No framed panels, no shadows, no textures and no decorative brushwork. The four cards
    of 4.18 are plain paper laid over the stage.
-5. In a lesson, no numbers and no words but Mandarin.
+5. A lesson shows no numbers. Its words follow the language rules for each screen in 4.19.
 
 **What was turned down**, so that the look is a choice and not a default. A cream ground
 with a serif and a clay accent: it is the commonest look of the moment, and a tinted

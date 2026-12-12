@@ -187,10 +187,11 @@ takes them as one piece of evidence.
 once. Its `expected` has the kind `sentence` and lists those words in `words` (3.2). Each
 word is judged by the rule of 4.8, taken over its own syllables. The answer's verdict,
 score and correctness are those of the first word, which is the attempt's node. Its parts
-are the syllables' as above, and after them one for each other word that came out `right`
-or `wrong`, in the order of `words`: `node_id` is the word, `skill` is `read_aloud`, with
-that word's score and correctness, and `whole` 1. Where the first word cannot be told, the
-answer is a can't-tell answer like any other and has no parts.
+are the syllables' as above for the words that came out `right` or `wrong`, leaving out
+the syllables of any word that could not be told, and after them one for each other word
+that came out `right` or `wrong`, in the order of `words`: `node_id` is the word, `skill`
+is `read_aloud`, with that word's score and correctness, and `whole` 1. Where the first
+word cannot be told, the answer is a can't-tell answer like any other and has no parts.
 
 ### 2.4 In the learner's profile, and in the installation
 
@@ -302,10 +303,18 @@ level for drawing.
   holds the signals of 4.2 under their names. `usable` says whether the take can be
   judged, and `reason` is one of the reasons for `unusable` (2.3) where it cannot. After
   "don't know" both are null.
-- `voice_check_end()` returns the new calibration row (2.2). `voice_retake`,
+- `voice_check_begin()` prepares the service (3.2) before recording for the current
+  profile. The microphone and session checks of `voice_begin` apply here too.
+  `voice_check_end()` returns the new calibration row (2.2) on success. If the service
+  cannot answer, the command fails with `voice.service_unavailable`. For unusable audio
+  or a recording with no measurable pitch it fails with `voice.unusable`, with the
+  recording reason in `detail`. In either case the existing scale and pool stay in force.
+  `voice_retake`,
   `voice_hold`, `voice_abort`, `voice_resume` and `voice_check_begin` return nothing.
 - `voice_feedback` returns `{ verdict, reasons, syllables }`, each syllable as
-  `{ verdict, tone, heard_tone, faults, curve, model_curve, bridged, model_bridged }`.
+  `{ asked, verdict, tone, heard_tone, faults, curve, model_curve, bridged, model_bridged
+  }`. `asked` is as in 2.3, and a syllable not asked, such as a frame's carrier, has a
+  null `verdict`, `heard_tone` and `faults`, so that file 07 boxes only those asked.
   The two curves are lists of `curve_points` values, and the two `bridged` lists say,
   point for point, whether the value was carried across a stretch with no pitch (4.5).
 - `voice_play` returns `{ url, gain_db }`.
@@ -339,6 +348,7 @@ core's clock; `stopped`, with `reason` (`quiet`, `key`, `max_length`, `idle`, `f
 | `asked` | list of integers | The syllables asked for, by their place in `syllables`, counted from 0. |
 | `words` | list of `{ word, from, to }`, or absent | For a `sentence` only: the words asked, in the order of their items in the phrase. `word` is the word's node ID, and `from` and `to` are the places in `syllables` of its first and last syllable. `asked` then holds every syllable of every one of them. |
 | `reference` | `{ asset, voice, pace }` | The clip the answer is compared with, as the prompt's `reference` has it (file 07 section 2.1). |
+| `phrase` | phrase ID, or null | For `phrase_word` and `sentence`, the phrase that owns the reference clip. |
 | `carrier` | sound ID, or null | For a frame, the carrier's sound. |
 
 - The syllables asked for are never named by a word or a sound: a word that stands twice
@@ -373,9 +383,11 @@ and content version.
 Inside the `speech/` package the same work is four pure functions: `track(audio, range)`,
 `align(audio, reference)`, `judge(curve, tone, place, scale, params)` and `choose(audio,
 span, candidates, tool)`. None reads a clock or a setting other than what is passed in.
-`place` has two values, which choose the row of the bands for a third or a fourth tone:
-`final`, for a syllable said alone, the last of an answer, or followed by a quiet stretch
-of `quiet_ms` or more; and `before`, where another syllable follows with no such stretch.
+`place` is `final` for a syllable said alone or last, `before_pause` for one followed by
+at least `quiet_ms` of quiet and then another syllable, and `before` for one followed by
+another syllable with a shorter gap. `before_pause` uses the final band. For a third tone
+there it also accepts the band for `before`, as file 05 section 4.5 allows. The distinct
+value lets `judge` grant this allowance without granting it to the last syllable.
 Rescoring an old attempt is a call with newer parameters.
 
 `speech install` publishes the checked model directory and its optional matching proof
@@ -392,7 +404,7 @@ path.
   "syllables": ["ni2", "hao3"], "alts": [], "asked": [0, 1],
   "reference": { "audio": "/…/media/3f9c….flac", "spans": [[40, 310], [310, 720]] },
   "scale": { "low_hz": 92.6, "high_hz": 185.3 },
-  "sounds": false, "pairs": [], "params_version": 3 }
+  "sounds": false, "near_misses": {}, "params_version": 3 }
 ```
 
 The reply below shows the verdict fields. A full `score` reply also carries the whole-answer
@@ -432,16 +444,20 @@ and per-syllable measurements in section 2.3, apart from the fields added by the
   entries produce attempt parts. Their `ord` counts only the parts actually emitted.
 - `scale` is null while the calibration is provisional. The service then builds the scale
   from the recording itself (4.6).
-- `pairs` lists the pairs of sounds that may be judged (4.9). The core takes them from
-  `proof.json`; the service reads no proof. It is empty while `sounds` is false.
+- `near_misses` gives, under each distinct asked syllable of `syllables` and `alts`, the
+  list of near-misses that may be judged against it (4.9), each as `{ syllable, part }`
+  with `part` set to `opening`, `rest` or `both`. The core builds each list from file 01's
+  `close_sounds`, keeping built sounds of the same tone whose contrasting pair is in
+  `proof.json`, so the service needs neither `content.db` nor `phonology.toml`. It is
+  empty while `sounds` is false.
 - `ms` is the time the request took. It is not part of the detail.
 - A failed request is answered with `ok` false and `error`, which is `{ code, message,
   detail }` as file 00 has it.
 
 ### 3.4 What this module calls
 
-- The `graph` crate (file 01): `clips_hash`, `sounds`, `phrase`, `close_sounds`, `assets`, `voices`,
-  `frames`, `node`.
+- The `graph` crate (file 01): `clips_hash`, `content_version`, `sounds`, `phrase`,
+  `close_sounds`, `assets`, `voices`, `frames`, `node`.
 - The learner model (file 02):
   - `learner_preference_get` and `learner_preference_set`;
   - `learner_calibration` and `learner_record_calibration`, which read and append
@@ -658,8 +674,11 @@ finds no speech at all, only a door or a cough, is `unusable`, as `silent`.
   with the same clip.
 - **When that clip is gone**, as it may be for an attempt scored again after the content
   was rebuilt, another clip of the same owner that says the same syllables stands in. For
-  a frame that is one on the same carrier, which `expected` names. Among those, it is one
-  of the same voice and pace where the build has it, otherwise one of the same pace,
+  a frame that is one on the same carrier, and for `phrase_word` or `sentence` one of the
+  same `phrase`, each of which `expected` names. When an older `expected` lacks `phrase`,
+  take it from the saved `prompt.phrase` (file 07 section 2.1). If neither records it,
+  the reference cannot be substituted and the rule below for no reference applies.
+  Prefer a clip of the same voice and pace where the build has it, then the same pace,
   otherwise the first. The lost clip's voice and pace are read from the attempt's prompt,
   which writes them beside `reference` for this (file 07): the clip itself can no longer
   be asked. The result says so. `reference` names the clip that was used, and
@@ -786,7 +805,7 @@ and a scale stretched over whatever range they produce would call it correct.
   app closes before that, the pool goes on from its last `carried` row and the ordinary
   test of `calib_shift` applies.
 - **The voice check** in settings records `voice_check_ms` of the learner talking, in any
-  language, and writes a `voice_check` row at once. That row is in force from then on.
+  language, and writes a `voice_check` row once the measurement succeeds (3.1). That row is in force from then on.
   Its speech has no tones to sort it by, so it stays in its row and the pool starts
   empty. Later answers fill the pool, and their middle takes over only when the pool is
   full enough for a first row and that middle lies `calib_shift` or more from the
@@ -1566,7 +1585,9 @@ overview's build order. The rest follow at its step 6.
      pooled middle has moved by `calib_shift`, although the app was restarted between the
      sessions.
    - After a voice check that check's row is in force and the pool is empty. Answers
-     whose pooled middle lies under `calib_shift` from the check's write no row.
+     whose pooled middle lies under `calib_shift` from the check's write no row. Run the
+     check from settings with the service idle, then with silent audio and with the
+     service down. Only the successful check changes the calibration and clears the pool.
    - An answer recorded through another device empties the pool and leaves the row in
      force. Twelve syllables later, in three tones, a `running` row names the new device.
    - Values are counted in semitones: on a scale from 93 Hz to 185 Hz, 131 Hz is 2.5.
@@ -1640,8 +1661,10 @@ overview's build order. The rest follow at its step 6.
 10. **Repeatable.** The same recording, expected answer, scale and versions give
     byte-identical detail. The time taken is beside the detail, not in it. Scoring an old
     recording under a new version appends a rescore and changes nothing else. An attempt
-    scored again after its reference clip has gone from the content is lined up with
-    another clip of the same owner, and its result has `reference_substituted` set.
+    scored again after its reference clip has gone from the content, a `phrase_word` or a
+    `sentence` included, is lined up with another clip of the same owner, and its result
+    has `reference_substituted` set. An older prompt with the phrase ID outside `expected`
+    finds the same clip. Without either ID the scorer cannot substitute a phrase.
 11. **The service.**
     - `speech_prepare` starts it, and its first line lists its scorers and versions. It
       is not started while `speech.use` is off. A service that writes no line within
