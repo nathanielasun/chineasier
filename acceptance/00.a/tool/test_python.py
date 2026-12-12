@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
+from pathlib import Path
 
-from scaffold import ROOT, only_python, run, said, toml
+from scaffold import ROOT, only_python, read_json, run, said, toml
 
 LOCKS = ("Cargo.lock", "app/pnpm-lock.yaml", "pipeline/uv.lock", "speech/uv.lock")
 
@@ -59,3 +64,53 @@ class Packages(unittest.TestCase):
         done = run([sys.executable, "tools/setup", "--offline"])
         self.assertEqual(0, done.returncode, said(done))
         self.assertEqual(before, digest(), "a lock file was changed")
+
+
+class SetupWithAnotherPnpm(unittest.TestCase):
+    """Statement 20: any release of the pinned major version is accepted, another major
+    version is refused and both versions are named. A stand-in `pnpm` that reports the
+    wanted version and hands every other call to the real one is put first on the path."""
+
+    def pinned(self) -> str:
+        named = read_json(ROOT / "app" / "package.json")["packageManager"]
+        return named.split("@", 1)[1].split("+", 1)[0]
+
+    def setup_with(self, reported: str) -> tuple[subprocess.CompletedProcess[str], dict[str, str], dict[str, str]]:
+        real = shutil.which("pnpm")
+        self.assertIsNotNone(real, "pnpm is not on the path")
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder, True)
+        stand_in = folder / "pnpm"
+        stand_in.write_text(
+            "#!/bin/sh\n"
+            f'if [ "$1" = "--version" ]; then echo {reported}; exit 0; fi\n'
+            f'exec "{real}" "$@"\n'
+        )
+        stand_in.chmod(0o755)
+        env = dict(os.environ)
+        env["PATH"] = f"{folder}{os.pathsep}{env.get('PATH', '')}"
+
+        def digest() -> dict[str, str]:
+            return {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest() for name in LOCKS}
+
+        before = digest()
+        done = run([sys.executable, "tools/setup", "--offline"], env=env)
+        return done, before, digest()
+
+    def test_s020_another_release_of_the_pinned_major_version_is_accepted(self) -> None:
+        pinned = self.pinned()
+        major = pinned.split(".")[0]
+        real = run(["pnpm", "--version"]).stdout.strip()
+        reported = next(f"{major}.99.{n}" for n in range(1000) if f"{major}.99.{n}" not in (pinned, real))
+        done, before, after = self.setup_with(reported)
+        self.assertEqual(0, done.returncode, said(done))
+        self.assertEqual(before, after, "a lock file was changed")
+
+    def test_s020_another_major_version_is_refused_and_both_versions_are_named(self) -> None:
+        pinned = self.pinned()
+        reported = f"{int(pinned.split('.')[0]) + 1}.0.0"
+        done, _, _ = self.setup_with(reported)
+        self.assertNotEqual(0, done.returncode, said(done))
+        text = done.stdout + done.stderr
+        self.assertIn(pinned, text, "the refusal does not name the pinned version")
+        self.assertIn(reported, text, "the refusal does not name the installed version")
