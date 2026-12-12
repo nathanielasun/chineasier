@@ -454,7 +454,9 @@ def read_vitest(text: str) -> Outcome:
 
 def git(root: Path, *words: str) -> tuple[int, str]:
     try:
-        done = subprocess.run(["git", *words], cwd=root, capture_output=True, text=True, check=False)
+        done = subprocess.run(
+            ["git", *words], cwd=root, env=toolchain.git_environment(), capture_output=True, text=True, check=False
+        )
     except FileNotFoundError as error:
         raise NoVerdict("`git` is not installed, and the keeping of the tests needs it") from error
     return done.returncode, done.stdout.strip()

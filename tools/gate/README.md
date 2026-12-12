@@ -18,6 +18,13 @@ what is kept out of git, and the network. This file says how its code is laid ou
 The tools of each language need the dependencies installed, which `python3 tools/setup`
 does from the lock files. The gate itself installs nothing and uses no network.
 
+**Git acts on the folder it is given.** Git sets variables of place for a hook, such as
+`GIT_DIR` and `GIT_INDEX_FILE`, and in a linked working copy they point at the real
+repository: a git command given them acts there, whatever folder it is run in, and a
+trial's `git commit` would write onto the branch that is checked out. Every git command
+that the gate and its trials start, and every tool, is given an environment without them
+(`GIT_PLACE` in `toolchain.py`).
+
 | Option | Does |
 |---|---|
 | `--json` | Prints what it would print as a JSON list. |

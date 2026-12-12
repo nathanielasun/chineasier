@@ -105,9 +105,32 @@ def commands() -> list[Command]:
     return found
 
 
+# Git's variables of place. Git sets them for a hook, and in a linked working copy they point
+# at the real repository, so that a git command given them acts there, whatever folder it is
+# run in: a trial's `git commit` would write onto the branch that is checked out. Every git
+# command that the gate starts is given an environment without them, and so is every tool.
+GIT_PLACE = (
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_COMMON_DIR",
+    "GIT_NAMESPACE",
+    "GIT_PREFIX",
+)
+
+
+def git_environment() -> dict[str, str]:
+    """This process's environment without git's variables of place (`GIT_PLACE`): a git
+    command given it acts on the folder it is run in."""
+    return {key: value for key, value in os.environ.items() if key not in GIT_PLACE}
+
+
 def offline_environment() -> dict[str, str]:
-    """The environment of every tool the gate runs: no network, no fetching, no colour."""
-    environment = dict(os.environ)
+    """The environment of every tool the gate runs: no network, no fetching, no colour, and
+    none of git's variables of place."""
+    environment = git_environment()
     # A Python environment that is active where the gate is started is not the package's.
     environment.pop("VIRTUAL_ENV", None)
     environment.pop("FORCE_COLOR", None)
@@ -607,7 +630,7 @@ def files_of(root: Path, folders: list[str]) -> list[str]:
     if not folders:
         return []
     words = ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", *folders]
-    done = subprocess.run(words, cwd=root, capture_output=True, check=False)
+    done = subprocess.run(words, cwd=root, env=git_environment(), capture_output=True, check=False)
     if done.returncode != 0:
         return []
     return sorted({path for path in done.stdout.decode(errors="replace").split("\0") if path})

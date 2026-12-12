@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 import tempfile
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -416,7 +417,8 @@ def tried(
         def git(*words: str) -> str:
             given = ["git", "-c", "user.name=gate", "-c", "user.email=gate@localhost"]
             given += ["-c", "commit.gpgsign=false", *words]
-            done = subprocess.run(given, cwd=root, check=True, capture_output=True, text=True)
+            environment = toolchain.git_environment()
+            done = subprocess.run(given, cwd=root, env=environment, check=True, capture_output=True, text=True)
             return done.stdout.strip()
 
         def write(name: str, text: str) -> None:
@@ -577,7 +579,7 @@ def built_by_clippy(sources: dict[str, str], compiled: list[str] | None) -> list
     which is no package of the workspace and whose dependency file names every file."""
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder).resolve()
-        subprocess.run(["git", "init", "--quiet"], cwd=root, check=True)
+        subprocess.run(["git", "init", "--quiet"], cwd=root, env=toolchain.git_environment(), check=True)
         (root / ".gitignore").write_text("target/\n")
         for path, text in {"crates/lesson/Cargo.toml": '[package]\nname = "lesson"\n', **sources}.items():
             (root / path).parent.mkdir(parents=True, exist_ok=True)
@@ -726,17 +728,60 @@ def pnpm_printed(faults: bool) -> list[Failure]:
     return licences.check_packages(licences.read_pnpm_licences(json.dumps(listing)), TRIAL_LICENCES, [])
 
 
+def tracking(root: Path, *paths: str) -> None:
+    """A repository at `root`, where these files are added by force."""
+    root.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "init", "--quiet"], cwd=root, env=toolchain.git_environment(), check=True)
+    for path in paths:
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_text("1\n")
+    if paths:
+        subprocess.run(["git", "add", "--force", "--", *paths], cwd=root, env=toolchain.git_environment(), check=True)
+
+
 def tracked_by_git(*paths: str) -> list[Failure]:
     """The check of what is kept out, in a repository where these files are added by force."""
     with tempfile.TemporaryDirectory() as folder:
-        root = Path(folder)
-        subprocess.run(["git", "init", "--quiet"], cwd=root, check=True)
-        for path in paths:
-            (root / path).parent.mkdir(parents=True, exist_ok=True)
-            (root / path).write_text("1\n")
-        if paths:
-            subprocess.run(["git", "add", "--force", "--", *paths], cwd=root, check=True)
-        return kept_out.check(root)
+        tracking(Path(folder), *paths)
+        return kept_out.check(Path(folder))
+
+
+# Run in a process of its own: the check of what is kept out on the repository that the first
+# argument names, with the gate's files found in the folder of the second, printed as JSON.
+KEPT_OUT_ELSEWHERE = (
+    "import json, sys\n"
+    "from dataclasses import asdict\n"
+    "from pathlib import Path\n"
+    "sys.path.insert(0, sys.argv[2])\n"
+    "import kept_out\n"
+    "print(json.dumps([asdict(failure) for failure in kept_out.check(Path(sys.argv[1]))]))\n"
+)
+
+
+def kept_out_elsewhere(faulty: bool) -> list[Failure]:
+    """The check of what is kept out, run on one repository while git's variables of place
+    point at another, as they do in a hook of a linked working copy. With `faulty`, the
+    repository checked tracks a file under `data/` and the other does not; without, the
+    other way round. The variables are set for a process of its own, since the trials run
+    at once and share this one's environment."""
+    with tempfile.TemporaryDirectory() as folder:
+        checked, other = Path(folder) / "checked", Path(folder) / "other"
+        tracking(checked, "data/x.csv" if faulty else "notes/x.csv")
+        tracking(other, "notes/x.csv" if faulty else "data/x.csv")
+        environment = toolchain.git_environment()
+        environment.update(
+            {
+                "GIT_DIR": str(other / ".git"),
+                "GIT_WORK_TREE": str(other),
+                "GIT_INDEX_FILE": str(other / ".git" / "index"),
+                "GIT_OBJECT_DIRECTORY": str(other / ".git" / "objects"),
+            }
+        )
+        words = [sys.executable, "-c", KEPT_OUT_ELSEWHERE, str(checked), str(Path(__file__).resolve().parent)]
+        done = subprocess.run(words, cwd=folder, env=environment, capture_output=True, text=True, check=False)
+        if done.returncode != 0:
+            return [Failure("trial", "", 0, (done.stderr.strip() or "it printed nothing").splitlines()[-1])]
+        return [Failure(**item) for item in json.loads(done.stdout)]
 
 
 def configured(security: object) -> list[Failure]:
@@ -755,7 +800,7 @@ def sources_holding(files: dict[str, str]) -> list[Failure]:
     these files. Git lists them, so a file that is not added counts too."""
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
-        subprocess.run(["git", "init", "--quiet"], cwd=root, check=True)
+        subprocess.run(["git", "init", "--quiet"], cwd=root, env=toolchain.git_environment(), check=True)
         for path, text in files.items():
             (root / path).parent.mkdir(parents=True, exist_ok=True)
             (root / path).write_text(text)
@@ -768,7 +813,7 @@ def configs_beside(paths: list[str]) -> list[Failure]:
     counts too."""
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
-        subprocess.run(["git", "init", "--quiet"], cwd=root, check=True)
+        subprocess.run(["git", "init", "--quiet"], cwd=root, env=toolchain.git_environment(), check=True)
         for path in paths:
             (root / path).parent.mkdir(parents=True, exist_ok=True)
             (root / path).write_text("{}\n")
@@ -3118,6 +3163,15 @@ CASES = [
     ),
     Case("kept out: a file under `data/` added by force", lambda: tracked_by_git("data/x.csv"), ("data/x.csv",)),
     Case("kept out: nothing under `data/`", lambda: tracked_by_git("datasets/x.csv")),
+    Case(
+        "kept out: git's variables of place point at another repository, which tracks nothing under `data/`",
+        lambda: kept_out_elsewhere(faulty=True),
+        ("data/x.csv",),
+    ),
+    Case(
+        "kept out: git's variables of place point at another repository, which tracks a file under `data/`",
+        lambda: kept_out_elsewhere(faulty=False),
+    ),
     # The network.
     Case(
         "network: a policy that names hosts",
