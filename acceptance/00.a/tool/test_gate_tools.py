@@ -152,28 +152,46 @@ class Checks(unittest.TestCase):
 
     # -- Slow: each puts a fault into a copy of the tree, where setup has been run. -------
 
-    def _faulted(self, files: dict[str, str], check: str) -> None:
+    def _faulted(self, files: dict[str, str], check: str, appended: bool = False) -> None:
+        """Puts a fault into a copy where setup has been run. With `appended`, each text is
+        added to the end of the file, which must be there already."""
         folder = set_up_copy()
         reset(folder)
         without_own_tests(folder)
-        _, before = gate_failures(folder)
-        self.assertEqual([], [f for f in before if f["check"] == check], "the copy fails before the fault")
-        for relative, text in files.items():
-            write(folder, relative, text)
-        status, after = gate_failures(folder)
-        self.assertEqual(1, status)
-        self.assertTrue([f for f in after if f["check"] == check], f"no line of check {check!r} for the fault")
-        reset(folder)
+        try:
+            _, before = gate_failures(folder)
+            self.assertEqual([], [f for f in before if f["check"] == check], "the copy fails before the fault")
+            for relative, text in files.items():
+                if appended:
+                    text = (folder / relative).read_text() + text
+                write(folder, relative, text)
+            status, after = gate_failures(folder)
+            self.assertEqual(1, status)
+            mine = [f for f in after if f["check"] == check]
+            self.assertTrue(mine, f"no line of check {check!r} for the fault")
+            if check == "rust":
+                # The fault is in a file that the crate compiles, so the line is a tool's own,
+                # and not the one that says that no target compiles a file.
+                tools = [f for f in mine if "compiles this file" not in f["message"]]
+                self.assertTrue(tools, f"only the line about a file that no target compiles: {mine}")
+        finally:
+            reset(folder)
+
+    LESSON = "crates/lesson/src/lib.rs"
 
     def test_s024_a_rust_file_that_the_formatter_would_change(self) -> None:
-        self._faulted({"crates/lesson/src/ugly.rs": "pub   fn   ugly ( )  ->  u8 {   1   }\n"}, "rust")
+        self._faulted({self.LESSON: "\npub   fn   ugly ( )  ->  u8 {   1   }\n"}, "rust", appended=True)
 
     def test_s024_a_clippy_warning(self) -> None:
-        self._faulted({"crates/lesson/src/lint.rs": "pub fn length(items: &Vec<u8>) -> usize {\n    items.len()\n}\n"}, "rust")
+        text = "\npub fn length(items: &Vec<u8>) -> usize {\n    items.len()\n}\n"
+        self._faulted({self.LESSON: text}, "rust", appended=True)
 
     def test_s024_a_failing_test_of_a_crate(self) -> None:
-        text = "#[cfg(test)]\nmod fault {\n    #[test]\n    fn fails() {\n        assert_eq!(1 + 1, 3);\n    }\n}\n"
-        self._faulted({"crates/lesson/src/broken.rs": text}, "rust")
+        text = (
+            "\n#[cfg(test)]\nmod fault {\n    fn two() -> u8 {\n        2\n    }\n\n"
+            "    #[test]\n    fn fails() {\n        assert_eq!(two(), 3);\n    }\n}\n"
+        )
+        self._faulted({self.LESSON: text}, "rust", appended=True)
 
     def test_s025_a_file_that_prettier_would_change(self) -> None:
         self._faulted({"app/src/lib/ugly.ts": "export   const    ugly  =   1\n"}, "web")

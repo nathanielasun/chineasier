@@ -194,6 +194,14 @@ def check_crates(names: list[str], excepted: Mapping[str, str]) -> list[Failure]
     return failures
 
 
+def built(metadata: dict[str, object]) -> list[str]:
+    """The names of the crates that a member of the workspace reaches, by the
+    `dependencies` of `resolve.nodes`, in what `cargo metadata --format-version 1`
+    prints. The members themselves are left out. A package that is listed under
+    `packages` and that no member reaches is left out too."""
+    raise NotImplementedError
+
+
 def crate_graph(root: Path) -> tuple[dict[str, str], dict[str, list[str]], list[str]]:
     """The packages that Cargo builds for the program's target: each one's name by its ID,
     what each one requires, and the workspace's own."""

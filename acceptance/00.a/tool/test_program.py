@@ -16,6 +16,8 @@ from urllib.parse import urlsplit
 from scaffold import ROOT, build_site, run, said, toml
 
 CONFIG = ROOT / "src-tauri" / "tauri.conf.json"
+VITE = ROOT / "app" / "vite.config.ts"
+FRAME = ROOT / "app" / "src" / "app.html"
 BINDINGS = ROOT / "app" / "src" / "lib" / "bindings.ts"
 CHECK = ["cargo", "run", "--locked", "--offline", "--package", "chineasier", "--bin", "bindings", "--", "--check"]
 
@@ -50,6 +52,13 @@ class BodyText(HTMLParser):
             self.text.append(data)
 
 
+def frame_text(html: str) -> str:
+    """What a reader could read in the body of the frame, with SvelteKit's places taken out."""
+    page = BodyText()
+    page.feed(re.sub(r"%sveltekit\.[a-z.]+%", "", html))
+    return "".join(page.text).strip()
+
+
 def hosts_of(policy: str | dict) -> list[str]:
     """The host of every source of a policy that has one. A scheme alone has none."""
     if isinstance(policy, dict):
@@ -80,9 +89,14 @@ class Program(unittest.TestCase):
     def test_s011_the_window_shows_the_static_site_that_app_builds(self) -> None:
         dist = config()["build"]["frontendDist"]
         self.assertEqual((ROOT / "app" / "build").resolve(), (ROOT / "src-tauri" / dist).resolve())
-        kit = (ROOT / "app" / "svelte.config.js").read_text()
-        self.assertIn("@sveltejs/adapter-static", kit)
-        self.assertNotIn("adapter-auto", kit)
+        self.assertFalse(
+            (ROOT / "app" / "svelte.config.js").exists(), "SvelteKit 3 has no svelte.config.js: its options are in vite.config.ts"
+        )
+        vite = VITE.read_text()
+        self.assertIn("@sveltejs/adapter-static", vite)
+        self.assertNotIn("adapter-auto", vite)
+        self.assertRegex(vite, r"adapter\s*:\s*adapter\s*\(", "the plugin is not given the adapter")
+        self.assertRegex(vite, r"fallback\s*:\s*[\"']index\.html[\"']", "the adapter has no fallback of index.html")
         layouts = [ROOT / "app" / "src" / "routes" / name for name in ("+layout.ts", "+layout.js")]
         found = [path.read_text() for path in layouts if path.is_file()]
         self.assertTrue(
@@ -93,25 +107,25 @@ class Program(unittest.TestCase):
         self.assertEqual(0, done.returncode, said(done))
         self.assertTrue((ROOT / "app" / "build" / "index.html").is_file())
 
-    def test_s012_the_one_page_shows_nothing(self) -> None:
-        done = build_site()
-        self.assertEqual(0, done.returncode, said(done))
-        page = BodyText()
-        page.feed((ROOT / "app" / "build" / "index.html").read_text())
-        self.assertEqual("", "".join(page.text).strip(), "the body of the page has text")
+    def test_s012_the_frame_of_the_page_carries_no_text(self) -> None:
+        html = FRAME.read_text()
+        # The helper itself must see a word that is put into the body.
+        self.assertEqual("word", frame_text(html.replace("<body>", "<body>word")))
+        self.assertEqual("word", frame_text(html.replace("<div>", "<div>word")))
+        self.assertEqual("", frame_text(html), "the body of the frame holds text")
 
     def test_s013_a_content_security_policy_is_set(self) -> None:
         policy = config()["app"]["security"].get("csp")
         self.assertTrue(policy, "no content security policy is set")
-        for host in hosts_of(policy):
-            self.assertTrue(
-                host == "localhost" or host.endswith(".localhost"),
-                f"the policy has a source on the host {host!r}",
-            )
+        if isinstance(policy, dict):
+            self.assertIn("default-src", policy)
+        else:
+            self.assertIn("default-src", [d.split()[0] for d in policy.split(";") if d.split()])
+        self.assertEqual([], hosts_of(policy), "the policy has a source that is a host")
 
     def test_s014_svelte_is_compiled_in_runes_mode_and_typescript_is_strict(self) -> None:
-        kit = (ROOT / "app" / "svelte.config.js").read_text()
-        self.assertRegex(kit, r"runes\s*:\s*true", "runes mode is not switched on")
+        self.assertFalse((ROOT / "app" / "svelte.config.js").exists(), "SvelteKit 3 has no svelte.config.js")
+        self.assertRegex(VITE.read_text(), r"runes\s*:\s*true", "runes mode is not switched on in vite.config.ts")
         typescript = (ROOT / "app" / "tsconfig.json").read_text()
         self.assertRegex(typescript, r'"strict"\s*:\s*true', "TypeScript is not in strict mode")
 
@@ -126,6 +140,11 @@ class Program(unittest.TestCase):
             done = run([*CHECK, str(other)])
             self.assertEqual(1, done.returncode, said(done))
             self.assertEqual(before + b"\n// a difference\n", other.read_bytes(), "--check changed the file")
+            same = Path(scratch) / "same.ts"
+            same.write_bytes(before)
+            done = run([*CHECK, str(same)])
+            self.assertEqual(0, done.returncode, said(done))
+            self.assertEqual(before, same.read_bytes(), "--check changed the file")
         self.assertEqual(before, BINDINGS.read_bytes())
 
     def test_s016_the_built_program_once_started_is_still_running_after_five_seconds(self) -> None:

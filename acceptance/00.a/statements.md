@@ -22,7 +22,7 @@
    - test
 11. **The window shows the static site that `app/` builds**
    - test
-12. **The one page shows nothing**
+12. **The frame of the page carries no text**
    - test
 13. **A content security policy is set**
    - test
@@ -60,9 +60,9 @@
    - test
 30. **The dependencies are read where they are locked and installed**
    - test
-31. **A file under `data/` that git tracks fails the gate**
+31. **A file under `data/` that git tracks fails the gate.**
    - test
-32. **A content security policy that names a host fails the gate**
+32. **A content security policy that names a host fails the gate.**
    - test
 33. **A crate that speaks to the network, among the workspace's dependencies, fails the gate**
    - test

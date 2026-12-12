@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import tempfile
 import unittest
+from pathlib import Path
 from collections.abc import Callable
 
 from scaffold import (
@@ -53,6 +56,22 @@ class Licences(unittest.TestCase):
         self.assertFalse(self.allows("MIT WITH Classpath-exception-2.0"))
         self.assertFalse(self.allows("ISC WITH LLVM-exception"))
         self.assertTrue(self.allows("GPL-3.0-only OR Apache-2.0 WITH LLVM-exception"))
+
+    def test_s028_without_brackets_and_binds_before_or_both_ways_round(self) -> None:
+        # Read left to right, `A OR B AND C` is false when C is, and `A AND B OR C` is false
+        # when A is; read with AND first, each is true when the lone licence is allowed.
+        self.assertTrue(self.allows("MIT OR GPL-3.0-only AND LGPL-2.1-only"))
+        self.assertTrue(self.allows("GPL-3.0-only AND LGPL-2.1-only OR MIT"))
+        self.assertFalse(self.allows("GPL-3.0-only OR MIT AND LGPL-2.1-only"))
+        self.assertFalse(self.allows("MIT AND GPL-3.0-only OR LGPL-2.1-only"))
+        self.assertTrue(self.allows("MIT AND ISC OR GPL-3.0-only"))
+        self.assertTrue(self.allows("GPL-3.0-only OR MIT AND ISC"))
+
+    def test_s028_a_slash_between_two_licences_is_or(self) -> None:
+        self.assertTrue(self.allows("MIT/Apache-2.0"))
+        self.assertTrue(self.allows("MIT/GPL-3.0-only"))
+        self.assertTrue(self.allows("GPL-3.0-only/MIT"))
+        self.assertFalse(self.allows("GPL-3.0-only/LGPL-2.1-only"))
 
     def test_s028_brackets_group(self) -> None:
         self.assertTrue(self.allows("(MIT OR GPL-3.0-only) AND ISC"))
@@ -112,6 +131,30 @@ class Licences(unittest.TestCase):
         texts = [line_text(f) for f in failures]
         self.assertTrue(any("badcrate" in text and "cargo" in text for text in texts), "badcrate passed")
         self.assertEqual(3, len(failures), "badcrate, silent and the exception that is not needed should fail")
+
+    def test_s029_an_exception_for_another_licence_than_the_package_states_does_not_hold(self) -> None:
+        module = gate_module("licences")
+        stale = module.Excepted("cargo", "badcrate", "AGPL-3.0-only", "the package once stated this")
+        failures = module.check_packages(self.packages(), ALLOWED, [stale])
+        texts = [line_text(f) for f in failures]
+        self.assertTrue(any("badcrate" in text and "GPL-3.0-only" in text for text in texts), f"badcrate passed: {texts}")
+
+    def test_s029_an_exception_without_a_reason_does_not_hold(self) -> None:
+        module = gate_module("licences")
+        for reason in ("", "   "):
+            with self.subTest(reason=reason):
+                bare = module.Excepted("cargo", "badcrate", "GPL-3.0-only", reason)
+                failures = module.check_packages(self.packages(), ALLOWED, [bare])
+                texts = [line_text(f) for f in failures]
+                self.assertTrue(any("badcrate" in text for text in texts), f"badcrate passed with no reason: {texts}")
+
+    def test_s029_an_exception_for_a_package_with_an_allowed_licence_is_needed_by_none(self) -> None:
+        module = gate_module("licences")
+        needless = module.Excepted("cargo", "fine-crate", "MIT", "not needed, the licence is allowed")
+        failures = module.check_packages(self.packages(), ALLOWED, [needless])
+        texts = [line_text(f) for f in failures]
+        self.assertTrue(any("fine-crate" in text for text in texts), f"the needless exception passed: {texts}")
+        self.assertEqual(3, len(failures), "badcrate, silent and the needless exception should fail")
 
     def test_s030_the_dependencies_are_read_where_they_are_locked_and_installed(self) -> None:
         saved = {key: os.environ.get(key) for key in environment_without_network()}
@@ -176,6 +219,21 @@ class Network(unittest.TestCase):
                 self.assertTrue(all(f.check == "network" for f in failures))
                 self.assertTrue(all(f.path == "src-tauri/tauri.conf.json" for f in failures))
 
+    def test_s032_a_policy_that_restricts_nothing_fails(self) -> None:
+        module = gate_module("network")
+        for policy in (
+            "img-src 'self'",
+            "",
+            "default-src https:",
+            "default-src 'self'; connect-src wss:",
+            "default-src *",
+            "default-src 'self'; connect-src *",
+        ):
+            with self.subTest(policy=policy):
+                failures = module.check_policy("src-tauri/tauri.conf.json", policy)
+                self.assertTrue(failures)
+                self.assertTrue(all(f.check == "network" for f in failures))
+
     def test_s032_a_policy_with_no_host_but_localhost_passes(self) -> None:
         module = gate_module("network")
         for policy in (
@@ -198,6 +256,44 @@ class Network(unittest.TestCase):
             self.assertTrue(failures, "the policy that names a host was not found")
             self.assertTrue(all(f.check == "network" for f in failures))
 
+    def _config_tree(self, files: dict[str, str]) -> Path:
+        folder = Path(tempfile.mkdtemp(prefix="network-tree-"))
+        self.addCleanup(shutil.rmtree, folder, True)
+        run(["git", "init", "-q"], cwd=folder)
+        for relative, text in files.items():
+            write(folder, relative, text)
+        return folder
+
+    def _on_config(self, config: dict) -> list:
+        folder = self._config_tree({"src-tauri/tauri.conf.json": json.dumps(config, indent=2)})
+        return [f for f in gate_module("network").check(folder) if f.path == "src-tauri/tauri.conf.json"]
+
+    def test_s032_a_config_with_no_policy_fails(self) -> None:
+        for security in ({}, {"csp": None}):
+            with self.subTest(security=security):
+                failures = self._on_config({"app": {"security": security}})
+                self.assertTrue(failures, "no policy passed")
+                self.assertTrue(all(f.check == "network" for f in failures))
+        self.assertTrue(self._on_config({"app": {}}), "a config with no security passed")
+
+    def test_s032_a_config_with_an_empty_policy_fails(self) -> None:
+        failures = self._on_config({"app": {"security": {"csp": ""}}})
+        self.assertTrue(failures, "an empty policy passed")
+        self.assertTrue(all(f.check == "network" for f in failures))
+
+    def test_s032_a_config_with_a_sound_policy_passes_and_one_with_a_host_fails(self) -> None:
+        sound = {"app": {"security": {"csp": "default-src 'self'; connect-src ipc:"}}}
+        self.assertEqual([], self._on_config(sound))
+        hosted = {"app": {"security": {"csp": "default-src 'self'; connect-src https://example.com"}}}
+        self.assertTrue(self._on_config(hosted))
+
+    def test_s032_the_policy_for_development_may_name_localhost_and_no_other_host(self) -> None:
+        base = {"csp": "default-src 'self'"}
+        local = {"app": {"security": {**base, "devCsp": "default-src 'self'; connect-src http://localhost:1420 ws://app.localhost"}}}
+        self.assertEqual([], self._on_config(local))
+        other = {"app": {"security": {**base, "devCsp": "default-src 'self'; connect-src https://example.com"}}}
+        self.assertTrue(self._on_config(other), "a host in devCsp passed")
+
     def test_s033_a_crate_that_speaks_to_the_network_fails_unless_excepted(self) -> None:
         module = gate_module("network")
         failures = module.check_crates(["serde", "reqwest", "uuid"], {})
@@ -206,6 +302,63 @@ class Network(unittest.TestCase):
         self.assertIn("reqwest", line_text(failures[0]))
         self.assertEqual([], module.check_crates(["serde", "uuid", "anyhow"], {}))
         self.assertEqual([], module.check_crates(["serde", "reqwest"], {"reqwest": "used to fetch nothing at run time"}))
+
+    def test_s033_mio_and_socket2_are_on_the_list(self) -> None:
+        module = gate_module("network")
+        for name in ("mio", "socket2", "reqwest", "hyper"):
+            with self.subTest(name=name):
+                failures = module.check_crates([name], {})
+                self.assertEqual(1, len(failures))
+                self.assertIn(name, line_text(failures[0]))
+
+    def test_s033_built_reads_what_a_member_reaches_and_no_more(self) -> None:
+        module = gate_module("network")
+        member = "path+file:///w/app#0.1.0"
+        other = "path+file:///w/lib#0.1.0"
+        registry = "registry+https://github.com/rust-lang/crates.io-index#"
+        ids = {
+            "mid": registry + "mid@1.0.0",
+            "reqwest": registry + "reqwest@0.12.0",
+            "hyper": registry + "hyper@1.0.0",
+            "serde": registry + "serde@1.0.0",
+        }
+
+        def package(identifier: str, name: str) -> dict:
+            return {"id": identifier, "name": name, "version": "1.0.0"}
+
+        def node(identifier: str, depends: list[str]) -> dict:
+            deps = [{"name": "x", "pkg": d, "dep_kinds": [{"kind": None, "target": None}]} for d in depends]
+            return {"id": identifier, "dependencies": depends, "deps": deps, "features": []}
+
+        metadata = {
+            "packages": [
+                package(member, "app"),
+                package(other, "lib"),
+                *[package(ids[name], name) for name in ids],
+            ],
+            "workspace_members": [member, other],
+            "resolve": {
+                "nodes": [
+                    node(member, [ids["mid"], other]),
+                    node(other, [ids["serde"]]),
+                    node(ids["mid"], [ids["reqwest"]]),
+                    node(ids["reqwest"], []),
+                    node(ids["serde"], []),
+                    node(ids["hyper"], []),
+                ],
+                "root": None,
+            },
+            "target_directory": "/w/target",
+            "version": 1,
+            "workspace_root": "/w",
+        }
+        found = module.built(metadata)
+        self.assertEqual({"mid", "reqwest", "serde"}, set(found))
+        self.assertEqual(len(found), len(set(found)), "a name is given twice")
+        self.assertNotIn("hyper", found, "a package that no member reaches was read")
+        self.assertNotIn("app", found, "a member was given")
+        self.assertNotIn("lib", found, "a member was given")
+        self.assertEqual(1, len(module.check_crates(found, {})), "reqwest is reached, and fails")
 
     def test_s033_an_exception_that_no_dependency_needs_fails(self) -> None:
         module = gate_module("network")
@@ -238,6 +391,22 @@ class Network(unittest.TestCase):
                 self.assertTrue(all(f.check == "network" for f in failures))
                 self.assertTrue(all(f.path == "speech/src/speech/x.py" for f in failures))
                 self.assertEqual(3, failures[0].line)
+
+    def test_s034_each_module_of_the_network_as_import_and_as_from_import(self) -> None:
+        module = gate_module("network")
+        for name, member in (
+            ("socket", "socket"),
+            ("ssl", "SSLContext"),
+            ("socketserver", "TCPServer"),
+            ("http.server", "HTTPServer"),
+            ("huggingface_hub", "hf_hub_download"),
+        ):
+            for line in (f"import {name}\n", f"from {name} import {member}\n"):
+                with self.subTest(line=line):
+                    failures = module.check_python("pipeline/src/pipeline/y.py", "import os\n" + line)
+                    self.assertTrue(failures, f"{line.strip()} passed")
+                    self.assertTrue(all(f.check == "network" for f in failures))
+                    self.assertEqual(2, failures[0].line)
 
     def test_s034_an_import_inside_a_function_counts_and_a_comment_does_not(self) -> None:
         module = gate_module("network")
@@ -279,6 +448,65 @@ class Network(unittest.TestCase):
                 self.assertTrue(failures)
                 self.assertTrue(all(f.check == "network" for f in failures))
                 self.assertTrue(all(f.path == "app/src/lib/x.ts" for f in failures))
+
+    def test_s035_the_xml_namespaces_pass_when_written_whole(self) -> None:
+        module = gate_module("network")
+        for name in (
+            "http://www.w3.org/2000/svg",
+            "http://www.w3.org/1999/xlink",
+            "http://www.w3.org/1999/xhtml",
+            "http://www.w3.org/1998/Math/MathML",
+            "http://www.w3.org/XML/1998/namespace",
+            "http://www.w3.org/2000/xmlns/",
+        ):
+            with self.subTest(name=name):
+                self.assertEqual([], module.check_addresses("app/src/lib/x.svelte", f'<svg xmlns="{name}"></svg>\n'))
+
+    def test_s035_what_is_not_a_namespace_written_whole_fails(self) -> None:
+        module = gate_module("network")
+        for text in (
+            '<svg xmlns="http://www.w3.org/2000/svgx"></svg>\n',
+            'const u = "http://www.w3.org/";\n',
+            'const u = "http://www.w3.org/2000/svg/extra";\n',
+        ):
+            with self.subTest(text=text):
+                self.assertTrue(module.check_addresses("app/src/lib/x.ts", text))
+
+    def test_s035_an_address_with_no_host_written_fails(self) -> None:
+        module = gate_module("network")
+        for text in (
+            'const u = "https://" + host;\n',
+            "let u = format!(\"http://{}\", host);\n",
+            "const u = `https://${host}/x`;\n",
+        ):
+            with self.subTest(text=text):
+                self.assertTrue(module.check_addresses("app/src/lib/x.ts", text))
+
+    def test_s035_a_loopback_number_fails_like_any_host_not_named_localhost(self) -> None:
+        module = gate_module("network")
+        for text in ('const u = "http://127.0.0.1:1420";\n', 'const u = "http://[::1]:1420/";\n'):
+            with self.subTest(text=text):
+                self.assertTrue(module.check_addresses("app/src/lib/x.ts", text))
+
+    def test_s035_an_address_in_a_comment_fails(self) -> None:
+        module = gate_module("network")
+        self.assertTrue(module.check_addresses("src-tauri/src/x.rs", "// see https://example.com/docs\nfn main() {}\n"))
+        self.assertTrue(module.check_addresses("app/src/lib/x.ts", "/* https://example.com */\n"))
+
+    def test_s035_the_whole_check_reads_the_config_and_the_capabilities(self) -> None:
+        config = {"app": {"security": {"csp": "default-src 'self'"}}, "build": {"devUrl": "http://example.com:1420"}}
+        folder = self._config_tree(
+            {
+                "src-tauri/tauri.conf.json": json.dumps(config, indent=2),
+                "src-tauri/capabilities/default.json": '{"remote": {"urls": ["https://example.org/*"]}}\n',
+            }
+        )
+        found = [f for f in gate_module("network").check(folder) if f.check == "network"]
+        paths = {f.path for f in found}
+        self.assertIn("src-tauri/tauri.conf.json", paths)
+        self.assertIn("src-tauri/capabilities/default.json", paths)
+        mine = [f for f in found if f.path == "src-tauri/tauri.conf.json"]
+        self.assertTrue(any("example.com" in f.message for f in mine), "the address is not the one that failed")
 
     def test_s035_localhost_and_no_address_pass(self) -> None:
         module = gate_module("network")

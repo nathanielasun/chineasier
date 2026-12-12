@@ -46,7 +46,9 @@ class Tree(unittest.TestCase):
     def test_s003_what_the_tools_leave_behind_is_ignored(self) -> None:
         paths = [
             "target/debug/x",
-            "app/node_modules/svelte/index.js",
+            "app/node_modules/made-up-package",
+            "app/node_modules/made-up-package/index.js",
+            "app/node_modules/.pnpm/made-up@1.0.0/node_modules/made-up/index.js",
             "app/build/index.html",
             "app/.svelte-kit/output/x",
             "pipeline/.venv/bin/python",
@@ -59,6 +61,22 @@ class Tree(unittest.TestCase):
         for path in paths:
             with self.subTest(path=path):
                 self.assertTrue(ignored(path), f"{path} is not ignored")
+
+    def test_s003_pnpm_keeps_its_own_layout(self) -> None:
+        """No setting of `nodeLinker` in `app/`: the default layout refuses an import of a
+        package that `app/package.json` does not require."""
+        places = [
+            ROOT / "app" / "pnpm-workspace.yaml",
+            ROOT / "app" / ".npmrc",
+            ROOT / "app" / "package.json",
+            ROOT / ".npmrc",
+        ]
+        for place in places:
+            if place.is_file():
+                self.assertIsNone(
+                    re.search(r"node[-_]?linker", place.read_text(), re.I),
+                    f"{place.relative_to(ROOT)} sets pnpm's node linker",
+                )
 
     def test_s004_one_cargo_workspace_at_the_top(self) -> None:
         data = toml(ROOT / "Cargo.toml")
@@ -127,6 +145,7 @@ class Tree(unittest.TestCase):
             self.assertIn(name, held, f"{name} is not required")
             self.assertRegex(held[name], r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?$", f"{name}: {held[name]!r} is a range")
         self.assertTrue(held["svelte"].startswith("5."), "svelte is not of version 5")
+        self.assertTrue(held["@sveltejs/kit"].startswith("3."), "@sveltejs/kit is not of version 3")
         lock = (ROOT / "app" / "pnpm-lock.yaml").read_text()
         self.assertIsNone(
             re.search(r"(?m)^\s*['\"]?/?react(?:@|['\"]?:)", lock),
