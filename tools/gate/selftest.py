@@ -728,6 +728,26 @@ def built_by_clippy(sources: dict[str, str], compiled: list[str] | None) -> list
         return toolchain.check_built(root, packages, "\n".join(json.dumps(line) for line in printed) + "\n")
 
 
+# A package's settings of mypy and pytest, and the interface's of TypeScript, as on this tree.
+PYPROJECT = (
+    '[project]\nname = "pipeline"\n\n[tool.mypy]\nstrict = true\nfiles = ["src", "tests"]\n\n'
+    '[tool.pytest.ini_options]\ntestpaths = ["tests"]\n'
+)
+TSCONFIG = '{"extends": "$app/tsconfig", "include": ["src", "*"], "exclude": ["src/service-worker"]}\n'
+# The files of a package and of `app/` that each tool reads.
+READ_PYTHON = ["pipeline/pyproject.toml", "pipeline/src/pipeline/cli.py", "pipeline/tests/test_cli.py"]
+READ_WEB = ["app/vite.config.ts", "app/eslint.config.js", "app/src/routes/+page.svelte", "app/src/routes/page.test.ts"]
+
+
+def vitest_ran(*paths: str) -> list[Failure]:
+    """What the gate makes of the files of `READ_WEB` and these, where vitest's report says it
+    ran `app/src/routes/page.test.ts`, which a whole path names, as vitest prints it."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder).resolve()
+        report = json.dumps({"testResults": [{"name": str(root / "app/src/routes/page.test.ts"), "assertionResults": []}]})
+        return toolchain.unread_by_vitest(root, report, [*READ_WEB, *paths])
+
+
 def ready_in_nothing() -> list[Failure]:
     """The reason that `ready` gives in a folder where nothing is installed, as a failure."""
     with tempfile.TemporaryDirectory() as folder:
@@ -2969,6 +2989,53 @@ CASES = [
             status=101,
         ),
         ("crates/lesson/src/lib.rs:5: rust: the test `fault::fails` fails",),
+    ),
+    Case(
+        "pipeline: files that git tracks and that neither mypy nor pytest reads",
+        lambda: toolchain.unread_python(
+            "pipeline",
+            PYPROJECT,
+            [*READ_PYTHON, "pipeline/extra/typed.py", "pipeline/src/pipeline/test_inside.py", "pipeline/extra/check_test.py"],
+        ),
+        (
+            "pipeline/extra/typed.py:0: pipeline: mypy does not read this file",
+            "pipeline/src/pipeline/test_inside.py:0: pipeline: it is named as a file of tests, and pytest does not collect it",
+            "pipeline/extra/check_test.py:0: pipeline: mypy does not read this file",
+            "pipeline/extra/check_test.py:0: pipeline: it is named as a file of tests, and pytest does not collect it",
+        ),
+    ),
+    Case("pipeline: every file that git tracks read by mypy and pytest", lambda: toolchain.unread_python("pipeline", PYPROJECT, READ_PYTHON)),
+    Case(
+        "pipeline: settings that name no folders for mypy and pytest",
+        lambda: toolchain.unread_python("pipeline", '[project]\nname = "pipeline"\n', READ_PYTHON),
+        ("`files` of `[tool.mypy]` names no folder", "`testpaths` of `[tool.pytest.ini_options]` names no folder"),
+    ),
+    Case(
+        "web: files that git tracks and that svelte-check does not read",
+        lambda: toolchain.unread_by_svelte_check(
+            TSCONFIG, [*READ_WEB, "app/extra/typed.ts", "app/extra/view.svelte", "app/src/service-worker/index.ts", "app/notes.md"]
+        ),
+        (
+            "app/extra/typed.ts:0: web: svelte-check does not read this file",
+            "app/extra/view.svelte:0: web: svelte-check does not read this file",
+            "app/src/service-worker/index.ts:0: web: svelte-check does not read this file, and no tool type-checks it: "
+            "`include` of app/tsconfig.json names `src`, `*`, and `exclude` names `src/service-worker`",
+        ),
+    ),
+    Case("web: every file that git tracks read by svelte-check", lambda: toolchain.unread_by_svelte_check(TSCONFIG, READ_WEB)),
+    Case(
+        "web: files of tests that vitest did not run",
+        lambda: vitest_ran("app/extra/never.test.ts", "app/direct.test.ts"),
+        (
+            "app/extra/never.test.ts:0: web: it is named as a file of tests, and vitest did not run it",
+            "app/direct.test.ts:0: web: it is named as a file of tests, and vitest did not run it",
+        ),
+    ),
+    Case("web: every file of tests run by vitest", lambda: vitest_ran()),
+    Case(
+        "web: no report of vitest to read",
+        lambda: toolchain.unread_by_vitest(Path("."), None, READ_WEB),
+        ("vitest left no report that the gate can read",),
     ),
     Case(
         "rust: a test marked `should_panic` that does not panic",

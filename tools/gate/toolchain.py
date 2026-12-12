@@ -20,6 +20,15 @@ Two more checks of `rust` follow clippy. Every package of the workspace is one o
 program's, which the formatter is given by name, or an acceptance package. And every Rust
 file of the program's packages is compiled by some target of the workspace: a file that no
 `mod` declares is read neither by clippy nor by the tests, and would pass whatever it held.
+
+Of the other languages, a file that git tracks and that no tool reads fails as well, once
+the commands have run (`check_unread`). mypy reads the folders that `files` of `[tool.mypy]`
+names in each package's `pyproject.toml`, and pytest collects a file named as a test only
+under `testpaths` of `[tool.pytest.ini_options]`; svelte-check reads what `include` of
+`app/tsconfig.json` names, and vitest runs what its report says it ran. A `.py` file of a
+package that mypy does not read fails, as does a file named as a test that pytest does not
+collect; and a `.ts`, `.js` or `.svelte` file of `app/` that svelte-check does not read, as
+does a file named as a test that vitest did not run.
 """
 
 from __future__ import annotations
@@ -27,9 +36,11 @@ from __future__ import annotations
 import json
 import os
 import re
+import fnmatch
 import shlex
 import shutil
 import subprocess
+import tomllib
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -218,7 +229,7 @@ def check(root: Path) -> list[Failure]:
     # The four languages are run at once, and the commands of each one after another.
     with ThreadPoolExecutor(max_workers=len(by_check)) as pool:
         found = list(pool.map(lambda name: check_one(root, name, by_check[name]), by_check))
-    return [failure for failures in found for failure in failures]
+    return [failure for failures in found for failure in failures] + check_unread(root)
 
 
 def check_one(root: Path, name: str, listed: list[Command]) -> list[Failure]:
@@ -634,3 +645,204 @@ def files_of(root: Path, folders: list[str]) -> list[str]:
     if done.returncode != 0:
         return []
     return sorted({path for path in done.stdout.decode(errors="replace").split("\0") if path})
+
+
+# ---------------------------------------------------------------------------------------
+# The files that no tool reads
+# ---------------------------------------------------------------------------------------
+
+# How pytest names a file of tests where `python_files` does not say, and how vitest does.
+PYTEST_FILES = ("test_*.py", "*_test.py")
+VITEST_FILE = re.compile(r"\.(?:test|spec)\.[cm]?[jt]sx?$")
+# The files of `app/` that svelte-check reads, by their extensions.
+WEB_SOURCES = (".ts", ".js", ".svelte")
+TSCONFIG = "app/tsconfig.json"
+
+
+def check_unread(root: Path) -> list[Failure]:
+    """A failure for each file that git tracks and that no tool of `pipeline`, `speech` or
+    `web` reads, as each tool's own configuration has it, and vitest's report of the files
+    it ran. Run after the commands, since it reads that report."""
+    tracked = tracked_files(root, ["app", *PYTHON_PACKAGES])
+    failures: list[Failure] = []
+    for package in PYTHON_PACKAGES:
+        mine = [path for path in tracked if path.startswith(f"{package}/")]
+        failures += unread_python(package, read_text(root / MANIFESTS[package]), mine)
+    web = [path for path in tracked if path.startswith("app/")]
+    failures += unread_by_svelte_check(read_text(root / TSCONFIG), web)
+    failures += unread_by_vitest(root, read_text(root / "app" / VITEST_REPORT), web)
+    return failures
+
+
+def tracked_files(root: Path, folders: list[str]) -> list[str]:
+    """The files under the folders that git tracks, from the top of the tree."""
+    words = ["git", "ls-files", "-z", "--", *folders]
+    done = subprocess.run(words, cwd=root, env=git_environment(), capture_output=True, check=False)
+    return sorted(path for path in done.stdout.decode(errors="replace").split("\0") if path)
+
+
+def read_text(path: Path) -> str | None:
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def words_of(value: object) -> list[str] | None:
+    """A setting that is a list of texts, or one text of them parted by commas or spaces, as
+    mypy and pytest each read theirs; nothing for a setting of another shape."""
+    if isinstance(value, str):
+        return [word for word in re.split(r"[\s,]+", value) if word]
+    if isinstance(value, list) and all(isinstance(word, str) for word in value):
+        return list(value)
+    return None
+
+
+def glob_pattern(pattern: str) -> re.Pattern[str]:
+    """A pattern of paths as TypeScript and mypy read one: `**/` stands for any folders,
+    `*` for any part of one name and `?` for one character of it."""
+    found = ""
+    index = 0
+    while index < len(pattern):
+        if pattern.startswith("**/", index):
+            found, index = found + "(?:.*/)?", index + 3
+        elif pattern.startswith("**", index):
+            found, index = found + ".*", index + 2
+        elif pattern[index] == "*":
+            found, index = found + "[^/]*", index + 1
+        elif pattern[index] == "?":
+            found, index = found + "[^/]", index + 1
+        else:
+            found, index = found + re.escape(pattern[index]), index + 1
+    return re.compile(found)
+
+
+def named(path: str, entry: str) -> bool:
+    """`path` is named by `entry` of a list of paths: as the file itself, as a folder that
+    holds it, or by a pattern that matches it, both from the same folder."""
+    entry = entry.removeprefix("./").rstrip("/")
+    if entry in ("", "."):
+        return True
+    if not any(mark in entry for mark in "*?"):
+        return path == entry or path.startswith(f"{entry}/")
+    return glob_pattern(entry).fullmatch(path) is not None
+
+
+def unread_python(package: str, pyproject: str | None, paths: list[str]) -> list[Failure]:
+    """A failure for each `.py` file of `paths`, those that git tracks in the package, that
+    mypy does not read, and for each file named as a test that pytest does not collect, as
+    `pyproject` has them. A setting the gate cannot read fails on the manifest."""
+    manifest = MANIFESTS[package]
+    try:
+        tool = tomllib.loads(pyproject or "").get("tool", {})
+    except tomllib.TOMLDecodeError:
+        tool = None
+    if pyproject is None or not isinstance(tool, dict):
+        message = "the file could not be read, so the gate cannot tell which files mypy and pytest read"
+        return [Failure(package, manifest, 0, message)]
+    mypy = tool.get("mypy", {})
+    pytest = tool.get("pytest", {})
+    options = pytest.get("ini_options", {}) if isinstance(pytest, dict) else None
+    files = words_of(mypy.get("files")) if isinstance(mypy, dict) else None
+    testpaths = words_of(options.get("testpaths")) if isinstance(options, dict) else None
+    names = words_of(options.get("python_files", list(PYTEST_FILES))) if isinstance(options, dict) else None
+    failures: list[Failure] = []
+    if files is None:
+        message = "`files` of `[tool.mypy]` names no folder, so the gate cannot tell which files mypy reads"
+        failures.append(Failure(package, manifest, 0, message))
+    if testpaths is None or names is None:
+        message = (
+            "`testpaths` of `[tool.pytest.ini_options]` names no folder, so the gate cannot tell which files pytest "
+            "collects"
+        )
+        failures.append(Failure(package, manifest, 0, message))
+    for path in paths:
+        inside = path.removeprefix(f"{package}/")
+        if not path.endswith(".py"):
+            continue
+        if files is not None and not any(named(inside, entry) or named_under(inside, entry) for entry in files):
+            shown = ", ".join(f"`{entry}`" for entry in files)
+            message = (
+                f"mypy does not read this file, and no tool type-checks it: `files` of `[tool.mypy]` in {manifest} "
+                f"names {shown}"
+            )
+            failures.append(Failure(package, path, 0, message))
+        test = names is not None and any(fnmatch.fnmatchcase(path.rpartition("/")[2], name) for name in names)
+        if test and testpaths is not None and not any(named(inside, entry) for entry in testpaths):
+            shown = ", ".join(f"`{entry}`" for entry in testpaths)
+            message = (
+                f"it is named as a file of tests, and pytest does not collect it, so no test of it is run: `testpaths` "
+                f"of `[tool.pytest.ini_options]` in {manifest} names {shown}"
+            )
+            failures.append(Failure(package, path, 0, message))
+    return failures
+
+
+def named_under(path: str, entry: str) -> bool:
+    """`path` is under a folder that a pattern of mypy's `files` matches: mypy reads a
+    folder that a pattern names, and every file under it."""
+    if not any(mark in entry for mark in "*?"):
+        return False
+    parts = path.split("/")
+    return any(named("/".join(parts[:end]), entry) for end in range(1, len(parts)))
+
+
+def unread_by_svelte_check(tsconfig: str | None, paths: list[str]) -> list[Failure]:
+    """A failure for each `.ts`, `.js` or `.svelte` file of `paths`, those that git tracks
+    in `app/`, that svelte-check does not read: one that neither `include` nor `files` of
+    `tsconfig` names, or that `exclude` does. A wildcard names files there and no folder,
+    as TypeScript has it, so `*` is the files directly in `app/`."""
+    try:
+        config = json.loads(tsconfig or "")
+    except json.JSONDecodeError:
+        config = None
+    if not isinstance(config, dict):
+        message = "the file could not be read as JSON, so the gate cannot tell which files svelte-check reads"
+        return [Failure("web", TSCONFIG, 0, message)]
+    include = words_of(config.get("include", [] if "files" in config else ["**/*"]))
+    exclude = words_of(config.get("exclude", []))
+    files = words_of(config.get("files", []))
+    if include is None or exclude is None or files is None:
+        message = (
+            "`include`, `exclude` or `files` is not a list of paths, so the gate cannot tell which files svelte-check "
+            "reads"
+        )
+        return [Failure("web", TSCONFIG, 0, message)]
+    failures: list[Failure] = []
+    for path in paths:
+        inside = path.removeprefix("app/")
+        if not path.endswith(WEB_SOURCES) or inside in [entry.removeprefix("./") for entry in files]:
+            continue
+        message = f"svelte-check does not read this file, and no tool type-checks it: `include` of {TSCONFIG} names "
+        message += ", ".join(f"`{entry}`" for entry in include)
+        if not any(named(inside, entry) for entry in include):
+            failures.append(Failure("web", path, 0, message))
+        elif any(named(inside, entry) for entry in exclude):
+            message += ", and `exclude` names " + ", ".join(f"`{entry}`" for entry in exclude)
+            failures.append(Failure("web", path, 0, message))
+    return failures
+
+
+def unread_by_vitest(root: Path, report: str | None, paths: list[str]) -> list[Failure]:
+    """A failure for each file of `paths`, those that git tracks in `app/`, that is named as
+    vitest names a file of tests and that vitest did not run, as the report that it left
+    says. A report that cannot be read fails, where there is such a file to look for."""
+    tests = [path for path in paths if VITEST_FILE.search(path)]
+    if not tests:
+        return []
+    try:
+        ran = {relative(root, root / "app", str(file["name"])) for file in json.loads(report or "")["testResults"]}
+    except (json.JSONDecodeError, KeyError, TypeError):
+        message = "vitest left no report that the gate can read, so it cannot tell which files of tests vitest ran"
+        return [Failure("web", f"app/{VITEST_REPORT}", 0, message)]
+    return [
+        Failure(
+            "web",
+            path,
+            0,
+            "it is named as a file of tests, and vitest did not run it, so no test of it is run: vitest looks under "
+            "`dir` and by `include` of `test` in app/vite.config.ts",
+        )
+        for path in tests
+        if path not in ran
+    ]
