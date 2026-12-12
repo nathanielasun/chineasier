@@ -25,3 +25,6 @@ rustc-ice-*.txt
 
 # Python's compiled files, which running the gate leaves behind
 __pycache__/
+
+# The working copies of units in flight (docs/orchestration/README.md, section 3)
+.worktrees/
