@@ -33,7 +33,7 @@ NODE_KINDS: tuple[str, ...] = (
 )
 
 # The twelve edges (section 3): for each, the kinds it may leave from and those it may
-# arrive at. `near` runs both ways, which file 01 says how to store.
+# arrive at. `near` runs both ways, and file 01 says how such a pair is stored.
 EDGES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "built_from": (("char",), ("char", "comp")),
     "form_of": (("comp",), ("char",)),
