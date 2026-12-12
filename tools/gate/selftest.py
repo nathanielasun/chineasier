@@ -3031,6 +3031,18 @@ CASES = [
         ),
     ),
     Case(
+        "licences: an exception for a package that states no licence, in a version that states one",
+        lambda: licences.check_packages(
+            [licences.Package("app", "silent", "0.1.0", None), licences.Package("app", "silent", "0.2.0", "GPL-3.0-only")],
+            TRIAL_LICENCES,
+            [licences.Excepted("app", "silent", "CC-BY-4.0", "the licence is in its readme")],
+        ),
+        (
+            "silent 0.2.0, required in app, carries GPL-3.0-only, which tools/gate/licences.toml does not allow; "
+            "the exception for it records CC-BY-4.0",
+        ),
+    ),
+    Case(
         "licences: the list with an exception that lacks its reason",
         lambda: licence_list(
             'allowed = ["MIT"]\n\n[[exception]]\nwhere = "cargo"\nname = "copyleft"\nlicence = "GPL-3.0-only"\n'
