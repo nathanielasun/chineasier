@@ -426,3 +426,36 @@ def test_s025_the_files_of_the_installed_program_are_named_as_section_8_names_th
     }  # fmt: skip
     for constant, text in names.items():
         assert getattr(c, constant) == text, constant
+
+
+DEVELOPMENT = {
+    "DATA_SOURCES": "data/sources", "DATA_WORK": "data/work", "DATA_ORDER_TSV": "data/order.tsv",
+    "DATA_TEXTS": "data/texts", "DATA_CLIPS": "data/clips", "DATA_BUILD": "data/build",
+    "DATA_SPEECH": "data/speech",
+}  # fmt: skip
+
+
+def test_s029_the_development_paths_of_section_8_are_named_once() -> None:
+    for constant, text in DEVELOPMENT.items():
+        assert getattr(c, constant) == text, constant
+    assert list(DEVELOPMENT) == [n for n in vars(c) if n.startswith("DATA_")]
+
+
+def test_s030_an_error_that_crosses_a_boundary_is_made_the_same_way_in_python() -> None:
+    made = getattr(c, "boundary_error")("speech.busy", "try later")
+    assert list(made) == ["code", "message", "detail"]
+    assert made == {"code": "speech.busy", "message": "try later", "detail": None}
+    assert json.dumps(made) == '{"code": "speech.busy", "message": "try later", "detail": null}'
+    detail = {"holder": "install", "since_ms": 12}
+    full = getattr(c, "boundary_error")("lock.taken", "waiting", detail)
+    assert list(full) == ["code", "message", "detail"]
+    assert full["detail"] == detail
+    assert getattr(c, "boundary_error")("a.b", "m", detail=0)["detail"] == 0
+    for bad in [(None, "m"), ("a.b", None), (1, "m"), ("a.b", 2), (b"a.b", "m"), ("a.b", b"m")]:
+        try:
+            getattr(c, "boundary_error")(*bad)
+        except TypeError:
+            continue
+        raise AssertionError(f"{bad!r} is made")
+    # the form of the code is not checked
+    assert getattr(c, "boundary_error")("nodot", "")["code"] == "nodot"

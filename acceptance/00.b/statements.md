@@ -83,3 +83,12 @@
 
 28. **The two copies of `contracts.py` are the same byte for byte**
    - test, passes on empty code: the two stubs are the same file, and import nothing outside the standard library
+
+29. **The development paths of section 8 are named once**, in Rust and Python, as text
+    relative to the top of the tree: `data/sources`, `data/work`, `data/order.tsv`,
+    `data/texts`, `data/clips`, `data/build`, `data/speech`. The two languages agree.
+   - test
+
+30. **An error that crosses a boundary is made the same way in Python**: `boundary_error`
+    returns a record of `code`, `message` and `detail`, which the crate reads.
+   - test
