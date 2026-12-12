@@ -591,6 +591,65 @@ def installed_python(*metadata: str) -> list[Failure]:
         return licences.check_packages(licences.python_packages(root, "pipeline"), TRIAL_LICENCES, [])
 
 
+def cargo_printed(faults: bool) -> list[Failure]:
+    """What the check makes of a short sample of what `cargo metadata --format-version 1`
+    prints: two members of the workspace, one of which states no licence, and two
+    dependencies as they are. With `faults`, one dependency more whose licence is not
+    allowed and one that states none."""
+    registry = "registry+https://github.com/rust-lang/crates.io-index"
+
+    def package(name: str, version: str, licence: str | None, member: bool = False) -> dict[str, object]:
+        identifier = f"path+file:///top/{name}#{name}@{version}" if member else f"{registry}#{name}@{version}"
+        return {
+            "name": name,
+            "version": version,
+            "id": identifier,
+            "license": licence,
+            "license_file": None if licence or member else "LICENSE",
+            "source": None if member else registry,
+            "manifest_path": f"/top/{name}/Cargo.toml",
+        }
+
+    packages = [
+        package("chineasier", "0.1.0", "MIT", member=True),
+        package("acceptance-F-6", "0.0.0", None, member=True),
+        package("itoa", "1.0.19", "MIT OR Apache-2.0"),
+        package("r-efi", "5.3.0", "MIT OR Apache-2.0 OR LGPL-2.1-or-later"),
+    ]
+    if faults:
+        packages += [package("copyleft", "2.0.0", "GPL-3.0-only"), package("unstated", "0.1.0", None)]
+    printed = json.dumps(
+        {
+            "packages": packages,
+            "workspace_members": [item["id"] for item in packages[:2]],
+            "resolve": {"nodes": [], "root": None},
+            "target_directory": "/top/target",
+            "version": 1,
+            "workspace_root": "/top",
+        }
+    )
+    return licences.check_packages(licences.read_cargo_metadata(printed), TRIAL_LICENCES, [])
+
+
+def pnpm_printed(faults: bool) -> list[Failure]:
+    """What the check makes of a short sample of what `pnpm licenses list --json` prints: the
+    packages under each licence, one of them in two versions. With `faults`, a package in
+    two versions whose licence is not allowed, and one that pnpm puts under `Unknown`."""
+
+    def package(name: str, licence: str, *versions: str) -> dict[str, object]:
+        paths = [f"/top/app/node_modules/.pnpm/{name}@{version}/node_modules/{name}" for version in versions]
+        return {"name": name, "versions": list(versions), "paths": paths, "license": licence, "description": name}
+
+    listing: dict[str, list[dict[str, object]]] = {
+        "MIT": [package("cookie", "MIT", "2.0.2"), package("globals", "MIT", "16.5.0", "17.15.0")],
+        "MIT OR Apache-2.0": [package("either", "MIT OR Apache-2.0", "1.0.0")],
+    }
+    if faults:
+        listing["GPL-3.0-only"] = [package("copyleft", "GPL-3.0-only", "1.0.0", "1.1.0")]
+        listing["Unknown"] = [package("mystery", "Unknown", "0.0.1")]
+    return licences.check_packages(licences.read_pnpm_licences(json.dumps(listing)), TRIAL_LICENCES, [])
+
+
 def tracked_by_git(*paths: str) -> list[Failure]:
     """The check of what is kept out, in a repository where these files are added by force."""
     with tempfile.TemporaryDirectory() as folder:
@@ -2828,6 +2887,22 @@ CASES = [
         ),
         ("five 5.0, required in pipeline, states no licence", "six 6.0, required in pipeline, carries GPL-3.0-only"),
     ),
+    Case(
+        "licences: what `cargo metadata` prints",
+        lambda: cargo_printed(faults=True),
+        ("copyleft 2.0.0, required in cargo, carries GPL-3.0-only", "unstated 0.1.0, required in cargo, states no licence"),
+    ),
+    Case("licences: what `cargo metadata` prints, with no fault", lambda: cargo_printed(faults=False)),
+    Case(
+        "licences: what pnpm lists",
+        lambda: pnpm_printed(faults=True),
+        (
+            "copyleft 1.0.0, required in app, carries GPL-3.0-only",
+            "copyleft 1.1.0, required in app, carries GPL-3.0-only",
+            "mystery 0.0.1, required in app, states no licence",
+        ),
+    ),
+    Case("licences: what pnpm lists, with no fault", lambda: pnpm_printed(faults=False)),
     Case(
         "licences: nothing to read",
         lambda: with_nothing(licences.check),

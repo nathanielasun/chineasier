@@ -240,7 +240,13 @@ def cargo_packages(root: Path, environment: dict[str, str]) -> list[Package]:
     done = subprocess.run(words, cwd=root, env=environment, capture_output=True, text=True, check=False)
     if done.returncode != 0:
         raise ValueError((done.stderr.strip() or "cargo metadata failed").splitlines()[-1])
-    metadata = json.loads(done.stdout)
+    return read_cargo_metadata(done.stdout)
+
+
+def read_cargo_metadata(printed: str) -> list[Package]:
+    """The packages in what `cargo metadata --format-version 1` prints, but the members of
+    the workspace, each with the licence its manifest states."""
+    metadata = json.loads(printed)
     own = set(metadata["workspace_members"])
     return [
         Package("cargo", item["name"], item["version"], item.get("license") or None)
@@ -255,7 +261,14 @@ def app_packages(root: Path, environment: dict[str, str]) -> list[Package]:
     done = subprocess.run(words, cwd=root / "app", env=environment, capture_output=True, text=True, check=False)
     if done.returncode != 0:
         raise ValueError((done.stderr.strip() or done.stdout.strip() or "pnpm licenses failed").splitlines()[-1])
-    listing = json.loads(done.stdout or "{}")
+    return read_pnpm_licences(done.stdout)
+
+
+def read_pnpm_licences(printed: str) -> list[Package]:
+    """The packages in what `pnpm licenses list --json` prints: a list of packages under
+    each licence, each with its versions. pnpm puts a package whose licence it cannot read
+    under `Unknown`."""
+    listing = json.loads(printed or "{}")
     found: list[Package] = []
     for heading, items in listing.items():
         for item in items:
