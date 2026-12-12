@@ -75,8 +75,8 @@ Proposed layout:
 ```
 app/          SvelteKit (static, Svelte 5) UI
 src-tauri/    Tauri shell and commands
-crates/       graph, learner, lesson (what a loop does next), ink (stroke scoring),
-              trackpad (macOS touch capture)
+crates/       contracts (file 00's names), graph, learner, lesson (what a loop does next),
+              ink (stroke scoring), trackpad (macOS touch capture)
 pipeline/     Python + uv: dataset import, graph build, audio and image preparation
 speech/       Python + uv: pronunciation scoring service, also run by the pipeline's clip checks
 data/         gitignored: downloaded sources, the clip store, and build output
