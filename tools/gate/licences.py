@@ -157,7 +157,13 @@ def one(found: list[str], at: int, wanted: set[str]) -> tuple[int, bool]:
 
 def check_packages(packages: list[Package], allowed: frozenset[str], excepted: list[Excepted]) -> list[Failure]:
     """A failure for each package whose licence is not allowed or cannot be read, and for
-    each exception that no package needs."""
+    each exception that no package needs.
+
+    An exception lets a package pass when it names the package and its place and gives a
+    reason, and only while the package states the licence that the exception records: a
+    package that has changed its licence since a person read it is read again. Where the
+    package states no licence, the exception records the one a person read elsewhere, and
+    holds."""
     failures: list[Failure] = []
     granted = {(item.where, item.name): item for item in excepted if item.reason.strip()}
     needed: set[tuple[str, str]] = set()
@@ -165,9 +171,11 @@ def check_packages(packages: list[Package], allowed: frozenset[str], excepted: l
         if package.licence is not None and allows(package.licence, allowed):
             continue
         key = (package.where, package.name)
-        if key in granted:
+        exception = granted.get(key)
+        if exception is not None:
             needed.add(key)
-            continue
+            if package.licence is None or same(exception.licence, package.licence):
+                continue
         path = LOCKS.get(package.where, package.where)
         if package.licence is None:
             message = (
@@ -179,6 +187,8 @@ def check_packages(packages: list[Package], allowed: frozenset[str], excepted: l
                 f"{package.name} {package.version}, required in {package.where}, carries "
                 f"{package.licence}, which {LIST} does not allow"
             )
+            if exception is not None:
+                message += f"; the exception for it records {exception.licence}, which is not the licence it states"
         failures.append(Failure(CHECK, path, 0, message))
     for item in excepted:
         if (item.where, item.name) in needed:
@@ -189,6 +199,12 @@ def check_packages(packages: list[Package], allowed: frozenset[str], excepted: l
             message = f"the exception for {item.name} in {item.where} is needed by no dependency"
         failures.append(Failure(CHECK, LIST, 0, message))
     return failures
+
+
+def same(one: str, other: str) -> bool:
+    """Whether two expressions of licences are written alike. SPDX reads its identifiers
+    without regard to case, and spaces between words do not count."""
+    return " ".join(one.split()).casefold() == " ".join(other.split()).casefold()
 
 
 def packages(root: Path) -> list[Package]:

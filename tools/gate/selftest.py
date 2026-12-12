@@ -2774,6 +2774,33 @@ CASES = [
         ),
     ),
     Case(
+        "licences: an exception that records another licence than the package states",
+        lambda: excepting(
+            licences.Excepted("cargo", "copyleft", "AGPL-3.0-only", "read by a person"),
+            licences.Excepted("app", "silent", "MIT", "the licence is in its readme"),
+        ),
+        (
+            "copyleft 2.0.0, required in cargo, carries GPL-3.0-only, which tools/gate/licences.toml does not allow; "
+            "the exception for it records AGPL-3.0-only",
+        ),
+    ),
+    Case(
+        "licences: an exception that records the licence as the package writes it, but for case and spaces",
+        lambda: excepting(
+            licences.Excepted("cargo", "copyleft", "gpl-3.0-only ", "read by a person"),
+            licences.Excepted("app", "silent", "MIT", "the licence is in its readme"),
+        ),
+    ),
+    Case(
+        "licences: an exception for a package whose licence is allowed",
+        lambda: excepting(licences.Excepted("cargo", "fine", "MIT", "not needed")),
+        (
+            "copyleft 2.0.0, required in cargo",
+            "silent 0.1.0, required in app",
+            "the exception for fine in cargo is needed by no dependency",
+        ),
+    ),
+    Case(
         "licences: the list with an exception that lacks its reason",
         lambda: licence_list(
             'allowed = ["MIT"]\n\n[[exception]]\nwhere = "cargo"\nname = "copyleft"\nlicence = "GPL-3.0-only"\n'
