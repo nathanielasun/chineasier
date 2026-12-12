@@ -7,7 +7,10 @@ One command that runs every check a script can make:
 It prints one line for each thing that does not hold, as `path:line: check: message`, and
 exits with status 1. When everything holds it prints nothing and exits with status 0.
 With `--json` it prints the failures as a JSON list, which is empty when everything holds.
-It needs only Python's standard library, and is run here on Python 3.15.
+It needs only Python's standard library, and is run here on Python 3.15. It needs Python
+3.11 or later, which reads TOML with `tomllib`: an older Python gets no verdict, status 2,
+and a line on standard error that names the version needed, before anything else is
+imported, so `__main__.py` is written in a form that any Python 3 can read.
 
 `docs/orchestration/README.md` section 6 says what the gate decides and which parts it
 gains as the program is built. Today it has the checks of the documents, of the work

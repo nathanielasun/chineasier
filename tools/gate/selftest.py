@@ -355,6 +355,25 @@ def described(source: str) -> list[Failure]:
     return []
 
 
+def started_on(version: tuple[int, int, int] | None) -> list[Failure]:
+    """What the opening of `__main__.py` does on a Python that says it is of `version`, or on
+    this one: a failure for what it printed, with its status, where it printed something or
+    ended with a status other than 0. The file is run in a process of its own, under a name
+    that is not `__main__`, so that the command itself does not start, with the gate's
+    folder first on the path, as `python3 tools/gate` puts it."""
+    path = Path(__file__).resolve().parent / "__main__.py"
+    script = f"import runpy, sys\nsys.path.insert(0, {str(path.parent)!r})\n"
+    if version is not None:
+        script += f"sys.version_info = {(*version, 'final', 0)!r}\n"
+    script += f"runpy.run_path({str(path)!r}, run_name='opened')\n"
+    with tempfile.TemporaryDirectory() as folder:
+        done = subprocess.run([sys.executable, "-c", script], cwd=folder, capture_output=True, text=True, check=False)
+    said = (done.stdout + done.stderr).strip()
+    if done.returncode == 0 and not said:
+        return []
+    return [Failure("trial", "", done.returncode, said or "it printed nothing")]
+
+
 def with_nothing(check: Callable[[Path], list[Failure]]) -> list[Failure]:
     """Runs a whole check on a folder that holds none of the files it reads."""
     with tempfile.TemporaryDirectory() as folder:
@@ -3530,6 +3549,12 @@ CASES = [
         (", called from tools/gate/kept_out.py, line 1",),
     ),
     Case("errors: nothing raised", lambda: described("pass")),
+    Case(
+        "errors: a Python older than the gate needs",
+        lambda: started_on((3, 9, 6)),
+        (":2: trial: gate: no verdict is given: the gate needs Python 3.11 or later, which reads TOML with `tomllib`, and this is Python 3.9.6",),
+    ),
+    Case("errors: a Python that the gate can run on", lambda: started_on(None)),
     Case(
         "network: nothing to read",
         lambda: with_nothing(network.check),
