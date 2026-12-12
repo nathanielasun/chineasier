@@ -319,6 +319,47 @@ class UnreadFiles(unittest.TestCase):
         finally:
             reset(folder)
 
+    def test_s040_a_test_file_under_tests_that_pytest_does_not_collect_fails_by_name(self) -> None:
+        # pytest does not enter a folder named `build` (its default `norecursedirs`).
+        relative = "pipeline/tests/build/test_never.py"
+        folder = set_up_copy()
+        reset(folder)
+        without_any_tests(folder)
+        try:
+            write(folder, relative, "def test_never() -> None:\n    raise AssertionError()\n")
+            run(["git", "add", "-A"], cwd=folder)
+            status, failures = gate_failures(folder)
+            self.assertEqual(1, status)
+            self.assertTrue(
+                [f for f in failures if f["path"] == relative or relative in f["message"]],
+                f"no failure names {relative}: {failures}",
+            )
+        finally:
+            reset(folder)
+
+    def test_s040_exclude_in_the_mypy_settings_of_either_package_fails_by_name(self) -> None:
+        for package in ("pipeline", "speech"):
+            with self.subTest(package=package):
+                folder = set_up_copy()
+                reset(folder)
+                without_any_tests(folder)
+                try:
+                    config = folder / package / "pyproject.toml"
+                    text = config.read_text()
+                    self.assertIn("[tool.mypy]\n", text)
+                    config.write_text(text.replace("[tool.mypy]\n", '[tool.mypy]\nexclude = ["hidden"]\n', 1))
+                    write(folder, f"{package}/src/{package}/hidden.py", 'VALUE: int = "x"\n')
+                    run(["git", "add", "-A"], cwd=folder)
+                    status, failures = gate_failures(folder)
+                    self.assertEqual(1, status)
+                    name = f"{package}/pyproject.toml"
+                    self.assertTrue(
+                        [f for f in failures if f["path"] == name or (name in f["message"] and "exclude" in f["message"])],
+                        f"no failure names {name} and exclude: {failures}",
+                    )
+                finally:
+                    reset(folder)
+
 
 # ---------------------------------------------------------------------------------------
 # 41: a source that is not UTF-8
@@ -370,6 +411,32 @@ class NotUtf8(unittest.TestCase):
         relative = "app/src/routes/words.ts"
         folder = self.tree({relative: 'export const word = "你好";\n'.encode()})
         self.assertEqual([], [f for f in gate_module("network").check(folder) if f.path == relative])
+
+    MEDIA = (
+        ".png .jpg .jpeg .webp .avif .gif .ico .woff .woff2 .ttf .otf .flac .wav .mp3 .ogg .opus"
+    ).split()
+    NOT_TEXT = b"\x89PNG\r\n\x1a\n\xff\xfe\x00"
+
+    def test_s041_a_picture_a_font_or_a_sound_by_its_name_is_not_read(self) -> None:
+        for extension in self.MEDIA + [e.upper() for e in self.MEDIA]:
+            with self.subTest(extension=extension):
+                relative = f"app/src/lib/assets/picture{extension}"
+                folder = self.tree({relative: self.NOT_TEXT})
+                failures = [f for f in gate_module("network").check(folder) if f.path == relative]
+                self.assertEqual([], failures)
+
+    def test_s041_the_same_bytes_in_a_ts_file_fail_by_name_and_this_holds_already(self) -> None:
+        relative = "app/src/lib/assets/picture.ts"
+        folder = self.tree({relative: self.NOT_TEXT})
+        self.assertTrue([f for f in gate_module("network").check(folder) if f.path == relative])
+
+    def test_s041_the_same_bytes_in_an_svg_fail_by_name(self) -> None:
+        for relative in ("app/src/lib/assets/picture.svg", "app/src/lib/assets/picture.SVG"):
+            with self.subTest(file=relative):
+                folder = self.tree({relative: self.NOT_TEXT})
+                failures = [f for f in gate_module("network").check(folder) if f.path == relative]
+                self.assertTrue(failures, f"{relative} passed")
+                self.assertTrue(all(f.check == "network" for f in failures))
 
 
 # ---------------------------------------------------------------------------------------
