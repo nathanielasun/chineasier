@@ -115,4 +115,7 @@ with `tool_tests.py`; its `rust/` folder as the workspace's package `acceptance-
 with `cargo test`; its `web/` folder with the interface's vitest, named by `--dir`, since
 vitest looks only under `app/src/` otherwise; and its `pipeline/` and `speech/` folders
 with pytest from that package's environment. Each is run with the environment of
-`toolchain.py` that uses no network.
+`toolchain.py` that uses no network. The runner's own status is read as well as what it
+says of each test: one that ends with a failing status though no test of a statement
+failed, as when a doc test fails or a test whose name the gate does not find in the source,
+fails the folder on a line that names the folder and the status.

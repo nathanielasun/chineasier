@@ -491,6 +491,24 @@ def cargo_read(printed: str, status: int) -> list[Failure]:
     return read + ([Failure("trial", "report", 0, error)] if error is not None else [])
 
 
+def ended_with(status: int, passes: bool) -> units.Runner:
+    """Stands in for a runner that read the faultless unit's one test, which passed or not,
+    and ended with `status`, as `run_tests` reads them."""
+
+    def run(root: Path, unit: str, runner: str, left_out: list[int]) -> units.Outcome:
+        error = units.failing_status(f"acceptance/{unit}/{runner}", status, "test result: FAILED.")
+        return {"test_s001_same_state": passes}, error
+
+    return run
+
+
+def status_read(status: int) -> list[Failure]:
+    """The error that `failing_status` gives a runner of the faultless unit that ended with
+    `status`, as a failure."""
+    error = units.failing_status("acceptance/02.14/rust", status, "test result: FAILED.")
+    return [Failure("trial", "", 0, error)] if error is not None else []
+
+
 def none_run(root: Path, unit: str, runner: str, left_out: list[int]) -> units.Outcome:
     """Stands in for a runner that ran nothing and said nothing of it."""
     return {}, None
@@ -2581,6 +2599,24 @@ CASES = [
         ("s001_plain:0: trial: passed", "s002_panics:0: trial: passed", "s003_quiet:0: trial: failed"),
     ),
     Case(
+        "tests: a runner that ended with a failing status names its folder and the status",
+        lambda: status_read(101),
+        ("the runner of `acceptance/02.14/rust/` ended with status 101: test result: FAILED.",),
+    ),
+    Case("tests: a runner that ended with status 0 has no error", lambda: status_read(0)),
+    Case(
+        "tests: a runner that failed though every test of a statement passed",
+        lambda: tried(run=ended_with(101, passes=True)),
+        ("the tests under `tool/` failed, and no test of a statement there says why: the runner of "
+         "`acceptance/02.14/tool/` ended with status 101",),
+    ),
+    Case(
+        "tests: a runner that failed with a test of a statement that failed",
+        lambda: tried(run=ended_with(101, passes=False)),
+        ("statement 1: `test_s001_same_state` fails",),
+    ),
+    Case("tests: a runner that passed, with status 0", lambda: tried(run=ended_with(0, passes=True))),
+    Case(
         "tests: a Rust package whose tests did not compile",
         lambda: read_by(lambda text: units.read_cargo(text, 101, "error: could not compile"), ""),
         ("error: could not compile",),
@@ -2643,14 +2679,14 @@ CASES = [
         ("statement 1: `test_s001_same_state` was not run",),
     ),
     Case(
-        "tests: a file of a test that waits cannot be loaded, and its folder cannot be run",
+        "tests: a file of a test that waits cannot be loaded, and its folder fails",
         lambda: tried(
             {
                 "02.14/statements.md": TWO + "   - test, waits for `03.9`\n",
                 "02.14/tool/test_later.py": "import what_03_9_builds\n" + tool_test(("test_s002_scorers", True)),
             }
         ),
-        ("owed: statement 2: its test waits for `03.9`", "the tests under `tool/` could not be run"),
+        ("owed: statement 2: its test waits for `03.9`", "the tests under `tool/` failed, and no test of a statement there says why: ModuleNotFoundError"),
     ),
     Case(
         "tests: the step that a unit's opening words are looked for in",

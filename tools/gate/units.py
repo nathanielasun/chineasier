@@ -395,12 +395,21 @@ def run_tests(root: Path, unit: str, runner: str, left_out: list[int]) -> Outcom
         if runner == "tool":
             return read_tool(done.stdout, last)
         if runner == "rust":
-            return read_cargo(done.stdout, done.returncode, last)
-        if not report.is_file():
-            return {}, last
-        if runner == "web":
-            return read_vitest(report.read_text())
-        return read_junit(report.read_text())
+            found, error = read_cargo(done.stdout, done.returncode, last)
+        elif not report.is_file():
+            found, error = {}, last
+        else:
+            found, error = (read_vitest if runner == "web" else read_junit)(report.read_text())
+        return found, error or failing_status(f"{ACCEPTANCE}/{unit}/{runner}", done.returncode, last)
+
+
+def failing_status(folder: str, status: int, last: str) -> str | None:
+    """The error of a runner that ended with a failing status, which its report may not
+    explain: a doc test that failed, or a test whose name the gate does not find in the
+    source. Nothing for status 0, and for `tool_tests.py`, which always ends with it."""
+    if status == 0:
+        return None
+    return f"the runner of `{folder}/` ended with status {status}: {last}"
 
 
 def read_tool(printed: str, last: str) -> Outcome:
@@ -421,7 +430,8 @@ CARGO_TEST = re.compile(r"^test (\S+)(?: - should panic)? \.\.\. (ok|FAILED|igno
 
 def read_cargo(printed: str, status: int, last: str) -> Outcome:
     """What became of each test, by what `cargo test` printed, and the last line it printed
-    as the error where it failed and printed no test."""
+    as the error where it failed and printed no test. `run_tests` adds the error of a
+    failing status that the tests read here may not explain."""
     found: dict[str, bool] = {}
     for match in CARGO_TEST.finditer(printed):
         name = match.group(1).rsplit("::", 1)[-1]
@@ -627,13 +637,23 @@ def check_unit(
         if not mine:
             continue
         outcomes, error = run(root, unit, runner, sorted(left_out))
-        if error is not None:
+        read = [test for test in mine if test.name in outcomes]
+        if error is not None and not read:
             message = f"the tests under `{runner}/` could not be run: {error}"
             report.failures.append(Failure(CHECK, path, 1, message))
             for test in mine:
                 assert test.number is not None
                 passed[test.number] = False
             continue
+        # A runner that ran the tests and still says that something failed, by its status or
+        # its error, fails the folder, unless a test of a statement failed and says why: a doc
+        # test may have failed, or a test whose name the gate does not find in the source.
+        if error is not None and all(outcomes[test.name] for test in read):
+            message = f"the tests under `{runner}/` failed, and no test of a statement there says why: {error}"
+            report.failures.append(Failure(CHECK, path, 1, message))
+            for test in mine:
+                assert test.number is not None
+                passed[test.number] = False
         seen: set[str] = set()
         for test in mine:
             assert test.number is not None
