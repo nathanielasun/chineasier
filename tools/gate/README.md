@@ -18,6 +18,12 @@ list, of the role files and of the acceptance tests; the tools of each language;
 standing rules of `AGENTS.md` that a script can check: the licences of the dependencies,
 what is kept out of git, and the network. This file says how its code is laid out.
 
+Two checks that `docs/orchestration/README.md` section 6 gives the gate are not built yet,
+the check of the seams and the check that no English for an everyday word passes the
+boundary that file 01 section 3.3 sets, and so `--owed` prints a line of the check `owed`
+for each, naming that section, until the check is there (`owed.py`). Both are to be built
+before the first unit of stage 1 that builds a command is joined.
+
 The tools of each language need the dependencies installed, which `python3 tools/setup`
 does from the lock files. The gate itself installs nothing and uses no network.
 
@@ -31,7 +37,7 @@ that the gate and its trials start, and every tool, is given an environment with
 | Option | Does |
 |---|---|
 | `--json` | Prints what it would print as a JSON list. |
-| `--owed` | Prints what is owed as well, after the failures, as lines whose check is `owed`. What is owed never changes the status. |
+| `--owed` | Prints what is owed as well, after the failures, as lines whose check is `owed`: the tests of the units that are owed, then the checks of section 6 of the outline that the gate does not do yet. What is owed never changes the status. |
 | `--tests UNIT=COMMIT` | Names the commit that holds the acceptance tests of a unit in flight: one that is not joined yet, or a joined one whose folder has gained a test for a finding under repair. The unit's folder under `acceptance/` must be what that commit holds, and for that unit the record of joined units is not consulted. It may be given once for each such unit. A join is checked without it. |
 | `--empty UNIT` | Tries the unit's tests before the unit has code, as the Tests phase asks: a test must fail, unless its statement is marked as passing on empty code, and then it must pass. A slow test is tried so only with `--slow`, and is otherwise reported as owed. |
 | `--slow` | Runs the slow tests as well, and writes each one's result under `tools/gate/results/`, naming the commit it was made on. It gives no verdict, and runs nothing, where the tree holds a change outside `tools/gate/results/` that is not committed, since the results would name a commit that the tree is not. Without it, a slow test's stored result is read only where nothing outside `tools/gate/results/` differs between the commit it names and the tree as it stands; otherwise, or where the repository does not know that commit, the test is owed and fails nothing. The lead runs the slow part on the head that a stage's pull request offers, and commits the results last. |
@@ -41,6 +47,7 @@ that the gate and its trials start, and every tool, is given an environment with
 |---|---|
 | `__main__.py` | The command. It asks `toolchain.py` whether the dependencies are installed, runs the trials, then the checks, and prints the failures. |
 | `errors.py` | The one line that the gate prints, with status 2, for an exception it does not expect: what was raised, and where, as the innermost place and, where that is outside the gate's files, the innermost place among them. |
+| `owed.py` | The checks that section 6 of the outline gives the gate and that are not built yet, the seams and the English boundary, each as a line of what is owed on the line of the section that names it. A line goes when its check comes. |
 | `documents.py` | The checks of the documents, which `docs/architecture/README.md` lists under "How the architecture files will be checked". |
 | `worklist.py` | The checks of the work list, `docs/orchestration/work-list.md`: each thing an entry points at is there. |
 | `roles.py` | The checks of the role files in `.claude/agents/`. Each opens with a block of fields between two lines of three dashes. The runner reads that block as YAML, and the gate holds it to one way of writing a field: its name, a colon, a space and a plain value, all on one line. Anything else that YAML allows fails, so that the gate reads what the runner reads. Each file states its name, its description, its model, its effort and its tools, and no other field. The model and the effort are those that the outline's table of roles gives its role. A model is written by its family, as `opus`, or in full with the version that the table gives, as `claude-opus-5-5`. Every tool is on a list, kept in this file, of those that start no agent. That is all the gate holds of a role's rights. It does not hold what the outline says a role may change, as that a reviewer writes no code, and it reads a tool's name and not what the tool can be made to do: a role with a shell can write a file or start a program. A role's own text forbids those, and whoever changes a role file reads its tools. |

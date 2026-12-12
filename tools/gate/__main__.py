@@ -13,7 +13,8 @@ The reason is then on standard error, one line of it for an exception, and nothi
 printed to standard output.
 
 What is owed fails nothing and is printed only when `--owed` asks for it, after the
-failures, as lines whose check is `owed`.
+failures, as lines whose check is `owed`: the tests of the units that are owed, then the
+checks that section 6 of the outline gives the gate and that are not built yet (`owed.py`).
 
 `docs/orchestration/README.md` section 6 says what the gate decides and which parts it
 gains as the program is built. Today it has the checks of the documents, of the work
@@ -46,6 +47,7 @@ import errors
 import kept_out
 import licences
 import network
+import owed
 import roles
 import selftest
 import toolchain
@@ -152,7 +154,7 @@ def gate(arguments: list[str] | None) -> int:
         return 2
     failures += report.failures
 
-    printed = failures + (report.owed if options.owed else [])
+    printed = failures + (report.owed + owed.check(root) if options.owed else [])
     if options.json:
         print(json.dumps([asdict(line) for line in printed], ensure_ascii=False, indent=2))
     else:

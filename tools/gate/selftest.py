@@ -22,6 +22,7 @@ import errors
 import kept_out
 import licences
 import network
+import owed
 import roles
 import toolchain
 import units
@@ -392,6 +393,27 @@ def uncommitted_after(changes: dict[str, str]) -> list[Failure]:
             (root / name).write_text(text)
         reason = units.uncommitted(root)
     return [Failure("trial", "", 0, reason)] if reason is not None else []
+
+
+# An outline whose section 6 names the two checks that the gate does not do yet, and
+# whose section 7 names the seams again, where they are not looked for.
+OWED_OUTLINE = (
+    "# Outline\n\n## 6. The gate\n\n"
+    "- **The tests**: each unit's own.\n"
+    "- **The seams**: every command that a joined unit builds exists.\n"
+    "- **The standing rules**: no English for an everyday word passes the boundary.\n\n"
+    "## 7. Afterwards\n\n- **The seams** again.\n"
+)
+
+
+def owed_by_the_gate(outline: str | None) -> list[Failure]:
+    """What the gate owes of section 6, in a tree whose outline is this, or has none."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        if outline is not None:
+            (root / owed.OUTLINE).parent.mkdir(parents=True)
+            (root / owed.OUTLINE).write_text(outline)
+        return owed.check(root)
 
 
 def with_nothing(check: Callable[[Path], list[Failure]]) -> list[Failure]:
@@ -3670,6 +3692,23 @@ CASES = [
                 "src-tauri/tauri.conf.json": '{\n  "build": { "devUrl": "http://localhost:1420" }\n}\n',
                 "src-tauri/capabilities/default.json": '{ "windows": ["main"], "permissions": ["core:default"] }\n',
             }
+        ),
+    ),
+    # What the outline asks of the gate, and the gate does not do yet.
+    Case(
+        "owed: the two checks of section 6 that are not built, on the lines that name them",
+        lambda: owed_by_the_gate(OWED_OUTLINE),
+        (
+            "docs/orchestration/README.md:6: owed: section 6 gives the gate a check of the seams",
+            "docs/orchestration/README.md:7: owed: section 6 gives the gate a check that no English for an everyday word",
+        ),
+    ),
+    Case(
+        "owed: the two checks, where there is no outline to find their lines in",
+        lambda: owed_by_the_gate(None),
+        (
+            "docs/orchestration/README.md:0: owed: section 6 gives the gate a check of the seams",
+            "docs/orchestration/README.md:0: owed: section 6 gives the gate a check that no English",
         ),
     ),
     # An error inside the gate.
