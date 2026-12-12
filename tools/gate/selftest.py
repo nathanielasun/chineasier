@@ -813,6 +813,39 @@ def cargo_metadata(edge: bool, hyper_listed: bool = True) -> dict[str, object]:
     }
 
 
+# What Cargo's own resolution for the target would hold for the workspace of
+# `cargo_metadata`: its members and the crates that the program builds. The second holds
+# `reqwest` and `hyper` too, as it would if Tauri required `reqwest` on that target.
+RESOLVED = frozenset({"chineasier", "lesson", "tauri", "serde"})
+RESOLVED_WITH_REQWEST = RESOLVED | {"reqwest", "hyper"}
+
+# A short sample of what `network.TREE` prints, as it is on this tree: a member of the
+# workspace with its folder in brackets, a procedural macro, a package given a second time
+# with `(*)`, and a blank line before the next member.
+TREE_PRINTED = (
+    "chineasier v0.1.0 (/top/src-tauri)\n"
+    "serde v1.0.230\n"
+    "serde_core v1.0.230\n"
+    "serde_derive v1.0.230 (proc-macro)\n"
+    "proc-macro2 v1.0.107\n"
+    "specta v2.0.0-rc.29\n"
+    "tauri v2.13.0\n"
+    "serde v1.0.230 (*)\n"
+    "\n"
+    "lesson v0.1.0 (/top/crates/lesson)\n"
+)
+
+
+def tree_read(printed: str) -> list[Failure]:
+    """A failure for each name that the gate reads in what `cargo tree` printed, or one that
+    gives the reason it cannot read it."""
+    try:
+        names = network.read_tree(printed)
+    except ValueError as error:
+        return [Failure("trial", "", 0, f"cannot be read: {error}")]
+    return [Failure("trial", "", 0, f"read `{name}`") for name in sorted(names)]
+
+
 def chained() -> list[Failure]:
     """The path by which the workspace requires a crate, as a failure."""
     names = {"a": "app", "t": "tauri", "r": "reqwest", "s": "serde"}
@@ -3131,13 +3164,55 @@ CASES = [
     Case("network: no crate that speaks to the network", lambda: network.check_crates(["serde", "tokio", "uuid"], {})),
     Case("network: the path by which a crate is required", chained, ("app → tauri → reqwest",)),
     Case(
-        "network: the crates that a member of the workspace reaches, one named by its ID alone",
-        lambda: network.check_metadata(cargo_metadata(edge=True, hyper_listed=False), {}),
+        "network: the crates that a member of the workspace reaches and the target builds, one named by its ID alone",
+        lambda: network.check_metadata(cargo_metadata(edge=True, hyper_listed=False), RESOLVED_WITH_REQWEST, {}),
         ("; required by chineasier → tauri → reqwest → hyper", "`reqwest` speaks to the network"),
     ),
     Case(
         "network: crates that Cargo lists and that no member of the workspace reaches",
-        lambda: network.check_metadata(cargo_metadata(edge=False), {}),
+        lambda: network.check_metadata(cargo_metadata(edge=False), RESOLVED, {}),
+    ),
+    Case(
+        "network: crates of the list that the metadata reaches and the target's own resolution lacks",
+        lambda: network.check_metadata(cargo_metadata(edge=True), RESOLVED, {}),
+    ),
+    Case(
+        "network: an exception for a crate that the target's own resolution lacks",
+        lambda: network.check_metadata(cargo_metadata(edge=True), RESOLVED, {"reqwest": "a reason"}),
+        ("the exception for `reqwest` is needed by no dependency",),
+    ),
+    Case(
+        "network: crates that the target's own resolution holds and that no member reaches in the metadata",
+        lambda: network.check_metadata(cargo_metadata(edge=False), RESOLVED | {"reqwest", "zlib-rs"}, {}),
+        (
+            "`reqwest` is among what Cargo resolves for aarch64-apple-darwin, but no member of the workspace reaches it",
+            "`zlib-rs` is among what Cargo resolves for aarch64-apple-darwin, but no member",
+        ),
+    ),
+    Case(
+        "network: the packages in what `cargo tree` prints",
+        lambda: tree_read(TREE_PRINTED),
+        (
+            "read `chineasier`",
+            "read `lesson`",
+            "read `proc-macro2`",
+            "read `serde`",
+            "read `serde_core`",
+            "read `serde_derive`",
+            "read `specta`",
+            "read `tauri`",
+        ),
+    ),
+    Case(
+        "network: what `cargo tree` prints that names no package",
+        lambda: tree_read("chineasier v0.1.0 (/top/src-tauri)\n├── tauri v2.13.0\n")
+        + tree_read("[build-dependencies]\n")
+        + tree_read("\n\n"),
+        (
+            "cannot be read: line 2 of what `cargo tree` printed names no package: '├── tauri v2.13.0'",
+            "cannot be read: line 1 of what `cargo tree` printed names no package: '[build-dependencies]'",
+            "cannot be read: `cargo tree` printed no package",
+        ),
     ),
     Case(
         "network: imports of the network in Python",
@@ -3245,7 +3320,11 @@ CASES = [
     Case(
         "network: nothing to read",
         lambda: with_nothing(network.check),
-        ("the file is missing", "the workspace's dependencies could not be read"),
+        (
+            "the file is missing",
+            "the workspace's dependencies could not be read",
+            "what Cargo resolves for aarch64-apple-darwin could not be read",
+        ),
     ),
     # The acceptance tests: what one more read of the repairs showed.
     Case(

@@ -10,8 +10,10 @@ only downloads are those the architecture names. A script can hold four things t
   is one, is held to the same, except that it may name `localhost` and the names that end
   in `.localhost`, which Tauri gives its own schemes.
 - No crate that speaks to the network is among the workspace's dependencies, unless
-  `EXCEPTED` names it with a reason. The dependencies are the crates that a member of the
-  workspace reaches (`built`) in what Cargo resolves for the program's target, `TARGET`.
+  `EXCEPTED` names it with a reason. The dependencies are the crates that Cargo's own
+  resolution for the program's target, `TARGET`, holds (`TREE`), each of which a member of
+  the workspace reaches (`built`) in what `cargo metadata` prints. A crate that the
+  resolution holds and the metadata does not reach fails, as the two readings disagree.
   The crates are those of `CRATES`, and a failure names the path by which one is required.
 - No Python module of the two packages imports a module of the network, but the files of
   `MAY_FETCH`. The modules are those of `MODULES`.
@@ -30,7 +32,7 @@ import json
 import re
 import subprocess
 from collections import deque
-from collections.abc import Mapping
+from collections.abc import Mapping, Set
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -81,8 +83,33 @@ CRATES = frozenset(
 # The platform that the program is built for, and so the one whose dependencies are read:
 # "macOS on this laptop (M1, 16 GB) is the only target for now" (docs/architecture/README.md).
 # A crate that the lock file holds only for another platform, as Tauri requires `reqwest`
-# only on iOS and Android, is never built into the program.
+# only on iOS and Android, is never built into the program. Nor is one that only a feature
+# turned on for another platform brings in, as `reqwest` turns on tokio's `net`, and with it
+# `mio` and `socket2`.
 TARGET = "aarch64-apple-darwin"
+# What Cargo resolves for `TARGET` alone, with the features worked out for that target: every
+# package that a member of the workspace builds there, by its normal, build and development
+# dependencies, one to a line, its name first. `cargo metadata` would not do alone: it leaves
+# out the edges declared for another platform, but works the features out across all of them.
+TREE = (
+    "cargo",
+    "tree",
+    "--locked",
+    "--offline",
+    "--workspace",
+    "--target",
+    TARGET,
+    "-e",
+    "normal,build,dev",
+    "--prefix",
+    "none",
+    "--format",
+    "{p}",
+)
+# A line of what `TREE` prints: a package's name, `v` and its version, and what Cargo adds in
+# brackets: the folder of a package of a path, `(proc-macro)`, or `(*)` for a package whose
+# dependencies were printed before.
+TREE_LINE = re.compile(r"(\S+) v(\d\S*)(?: \(.*\))?")
 # A crate of `CRATES` that may stay among the dependencies, by name, with the reason a
 # person gave. The lead writes an entry, and the owner sees it in a stage's pull request.
 EXCEPTED: dict[str, str] = {}
@@ -320,7 +347,9 @@ def name_of(names: dict[str, str], identifier: str) -> str:
 
 def workspace_metadata(root: Path) -> dict[str, object]:
     """What `cargo metadata` prints for the program's target: `resolve` then holds only the
-    edges that the target's dependencies give."""
+    edges that are declared for the target. Cargo still works the features out across every
+    platform, so it may hold an edge that only a feature of another platform turns on, which
+    is why `TREE` is read as well."""
     words = ["cargo", "metadata", "--locked", "--offline", "--format-version", "1", "--filter-platform", TARGET]
     environment = toolchain.offline_environment()
     done = subprocess.run(words, cwd=root, env=environment, capture_output=True, text=True, check=False)
@@ -330,6 +359,34 @@ def workspace_metadata(root: Path) -> dict[str, object]:
     if not isinstance(metadata, dict):
         raise ValueError("cargo metadata printed no object")
     return metadata
+
+
+def read_tree(printed: str) -> set[str]:
+    """The names of the packages in what `TREE` prints. Each line begins with a package's
+    name, a package may be given more than once, and a blank line stands between the trees
+    of two members of the workspace. A line of another form, or a text that names no package,
+    cannot be read, and raises `ValueError`: nothing is passed over in silence."""
+    names: set[str] = set()
+    for number, line in enumerate(printed.splitlines(), 1):
+        if not line.strip():
+            continue
+        read = TREE_LINE.fullmatch(line.rstrip())
+        if read is None:
+            raise ValueError(f"line {number} of what `cargo tree` printed names no package: {line.strip()!r}")
+        names.add(read.group(1))
+    if not names:
+        raise ValueError("`cargo tree` printed no package")
+    return names
+
+
+def target_tree(root: Path) -> set[str]:
+    """The names of the packages that Cargo resolves for `TARGET` alone, by `TREE`, run as
+    the gate runs its other tools."""
+    environment = toolchain.offline_environment()
+    done = subprocess.run(list(TREE), cwd=root, env=environment, capture_output=True, text=True, check=False)
+    if done.returncode != 0:
+        raise ValueError((done.stderr.strip() or "cargo tree failed").splitlines()[-1])
+    return read_tree(done.stdout)
 
 
 def chain(names: dict[str, str], requires: dict[str, list[str]], members: list[str], target: str) -> list[str]:
@@ -347,12 +404,25 @@ def chain(names: dict[str, str], requires: dict[str, list[str]], members: list[s
     return []
 
 
-def check_metadata(metadata: dict[str, object], excepted: Mapping[str, str]) -> list[Failure]:
-    """`check_crates` on the crates that `built` finds, each failure with the path by which
-    a member of the workspace requires its crate."""
+def check_metadata(metadata: dict[str, object], resolved: Set[str], excepted: Mapping[str, str]) -> list[Failure]:
+    """`check_crates` on the crates that `built` finds in the metadata and that `resolved`,
+    what Cargo resolves for the target (`target_tree`), holds too, each failure with the
+    path by which a member of the workspace requires its crate, as the metadata gives it.
+
+    A crate that `resolved` holds, that is no member of the workspace and that `built` does
+    not find, fails: the two readings disagree, and the check does not choose between
+    them."""
     names, requires, members = graph(metadata)
+    reached = built(metadata)
+    own = {name_of(names, member) for member in members}
     shown: list[Failure] = []
-    for failure in check_crates(built(metadata), excepted):
+    for name in sorted(resolved - set(reached) - own):
+        message = (
+            f"`{name}` is among what Cargo resolves for {TARGET}, but no member of the workspace reaches it "
+            "in what `cargo metadata` prints: the two readings of the dependencies disagree"
+        )
+        shown.append(Failure(CHECK, LOCK, 0, message))
+    for failure in check_crates([name for name in reached if name in resolved], excepted):
         named = re.match(r"^`([^`]+)` speaks", failure.message)
         path = chain(names, requires, members, named.group(1)) if named else []
         if path:
@@ -362,11 +432,22 @@ def check_metadata(metadata: dict[str, object], excepted: Mapping[str, str]) -> 
 
 
 def check_workspace(root: Path) -> list[Failure]:
+    """The crates of the workspace, read from `cargo metadata` and from what Cargo resolves
+    for the target. Where either cannot be read, the check says so and goes no further."""
+    failures: list[Failure] = []
+    metadata: dict[str, object] | None = None
+    resolved: set[str] | None = None
     try:
         metadata = workspace_metadata(root)
-    except (OSError, ValueError, json.JSONDecodeError) as error:
-        return [Failure(CHECK, LOCK, 0, f"the workspace's dependencies could not be read: {error}")]
-    return check_metadata(metadata, EXCEPTED)
+    except (OSError, ValueError) as error:
+        failures.append(Failure(CHECK, LOCK, 0, f"the workspace's dependencies could not be read: {error}"))
+    try:
+        resolved = target_tree(root)
+    except (OSError, ValueError) as error:
+        failures.append(Failure(CHECK, LOCK, 0, f"what Cargo resolves for {TARGET} could not be read: {error}"))
+    if metadata is None or resolved is None:
+        return failures
+    return check_metadata(metadata, resolved, EXCEPTED)
 
 
 # ---------------------------------------------------------------------------------------
