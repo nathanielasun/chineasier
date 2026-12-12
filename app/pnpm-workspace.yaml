@@ -1,0 +1,7 @@
+# pnpm's settings for the interface. There is no workspace: `app/` is one package.
+#
+# nodeLinker: each package is installed as a folder of its own in node_modules/, and not
+# as a link into pnpm's store. Git does not look at a path beyond a link, so with links
+# `git check-ignore app/node_modules/<package>/<file>` fails instead of saying that the
+# file is ignored, and so does anything else that asks git about a file under them.
+nodeLinker: hoisted
