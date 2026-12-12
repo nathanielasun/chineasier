@@ -144,14 +144,23 @@ def is_nfc(text: str) -> bool:
 # `str.isspace` would not do: it counts four codepoints more.
 _NOT_IN_AN_ID = frozenset({"Zs", "Zl", "Zp", "Cc"})
 
+# Unicode's category of a surrogate. Python's text can hold one alone, as `json.loads` makes
+# of an escaped surrogate with no partner, and UTF-8 cannot. An ID is UTF-8 (section 2.2),
+# so no ID holds one: the crate cannot even be given such text.
+_SURROGATE = "Cs"
+
 # A scorer's numbers are 32 bits wide in the crate, and so here, so that the two agree.
 _LARGEST_NUMBER = 2**32 - 1
 
 
 def _is_plain(text: str) -> bool:
-    """Whether the text could stand in an ID: in NFC, and with no space or control character."""
-    return is_nfc(text) and not any(
-        unicodedata.category(c) in _NOT_IN_AN_ID for c in text
+    """Whether the text could stand in an ID: UTF-8, in NFC, and with no space or control
+    character."""
+    categories = {unicodedata.category(c) for c in text}
+    return (
+        _SURROGATE not in categories
+        and categories.isdisjoint(_NOT_IN_AN_ID)
+        and is_nfc(text)
     )
 
 

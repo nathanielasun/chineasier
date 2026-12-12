@@ -3,6 +3,7 @@ which the builder thought of and those tests do not hold. The speech service hol
 tests of its own copy."""
 
 import dataclasses
+import json
 import unicodedata
 
 import pytest
@@ -62,6 +63,24 @@ def test_a_space_or_a_control_character_is_one_of_four_categories() -> None:
         chr(code) for code in (0x200B, 0xFEFF, 0x180E)
     ]:  # Cf, which shows little
         assert str(c.parse_id(f"char:{ch}")) == f"char:{ch}"
+
+
+def test_no_id_holds_a_lone_surrogate() -> None:
+    # Two surrogates side by side are still two codepoints of Cs in Python's text, and no
+    # UTF-8. They are made with `chr`, since the Pythons here join a pair of escapes written
+    # in one literal; `json.loads` joins an escaped pair into the one codepoint it stands for.
+    pair = chr(0xD83D) + chr(0xDE00)
+    assert len(pair) == 2
+    for text in [
+        f"word:{pair}:ni3",
+        "word:好\udfff:hao3",
+        "comp:\udbff",
+        json.loads('"char:\\ud800"'),
+    ]:
+        assert refused(c.parse_id, text), ascii(text)
+    assert refused(c.make_id, "word", f"{pair}:ni3")
+    assert refused(c.parse_piece, f"piece:{pair}:1")
+    assert str(c.parse_id(json.loads('"char:\\ud83d\\ude00"'))) == "char:\U0001f600"
 
 
 def test_a_kind_is_one_of_the_seven() -> None:
