@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import documents
+import errors
 import kept_out
 import licences
 import network
@@ -340,6 +341,18 @@ def with_roles(**more: str | None) -> list[Failure]:
             else:
                 (agents / f"{name}.md").write_bytes(text.encode("latin-1"))
         return roles.check(root)
+
+
+def described(source: str) -> list[Failure]:
+    """What the gate says of the exception that `source` raises, run as if it were the first
+    line of `kept_out.py`: a failure whose message is the line, or none where nothing is
+    raised."""
+    folder = Path(kept_out.__file__).resolve().parent
+    try:
+        exec(compile(source, str(folder / "kept_out.py"), "exec"), {"json": json})
+    except Exception as error:
+        return [Failure("trial", "", 0, errors.describe(error, folder))]
+    return []
 
 
 def with_nothing(check: Callable[[Path], list[Failure]]) -> list[Failure]:
@@ -3505,6 +3518,18 @@ CASES = [
             }
         ),
     ),
+    # An error inside the gate.
+    Case(
+        "errors: an exception raised in one of the gate's files",
+        lambda: described("raise RuntimeError('a fault\\nof two lines')"),
+        ("RuntimeError: a fault of two lines, raised at tools/gate/kept_out.py, line 1",),
+    ),
+    Case(
+        "errors: an exception raised in a module of Python's, called from one of the gate's files",
+        lambda: described("json.loads('{')"),
+        (", called from tools/gate/kept_out.py, line 1",),
+    ),
+    Case("errors: nothing raised", lambda: described("pass")),
     Case(
         "network: nothing to read",
         lambda: with_nothing(network.check),

@@ -6,8 +6,10 @@ It prints one line for each thing that does not hold, as `path:line: check: mess
 exits with status 1. When everything holds it prints nothing and exits with status 0.
 Status 2 means that no verdict is given: one of the checks no longer finds the fault that
 `selftest.py` puts before it, the dependencies have not been installed, a file could not
-be read, a tool that the tests need is not installed, or the command was not understood.
-The reason is then on standard error, and nothing is printed to standard output.
+be read, a tool that the tests need is not installed, the command was not understood, or
+the gate itself raised an exception that it does not expect, in a check or in a trial.
+The reason is then on standard error, one line of it for an exception, and nothing is
+printed to standard output.
 
 What is owed fails nothing and is printed only when `--owed` asks for it, after the
 failures, as lines whose check is `owed`.
@@ -29,6 +31,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 import documents
+import errors
 import kept_out
 import licences
 import network
@@ -40,6 +43,17 @@ import worklist
 
 
 def main(arguments: list[str] | None = None) -> int:
+    """The command. An exception that the gate does not expect, in a check or in a trial,
+    gives no verdict: one line on standard error says what was raised and where."""
+    try:
+        return gate(arguments)
+    except Exception as error:
+        line = errors.describe(error, Path(__file__).resolve().parent)
+        print(f"gate: no verdict is given: an error inside the gate, {line}", file=sys.stderr)
+        return 2
+
+
+def gate(arguments: list[str] | None) -> int:
     parser = argparse.ArgumentParser(
         prog="python3 tools/gate",
         description="Runs every check a script can make, and prints what does not hold.",

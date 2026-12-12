@@ -37,6 +37,7 @@ that the gate and its trials start, and every tool, is given an environment with
 | File | Holds |
 |---|---|
 | `__main__.py` | The command. It asks `toolchain.py` whether the dependencies are installed, runs the trials, then the checks, and prints the failures. |
+| `errors.py` | The one line that the gate prints, with status 2, for an exception it does not expect: what was raised, and where, as the innermost place and, where that is outside the gate's files, the innermost place among them. |
 | `documents.py` | The checks of the documents, which `docs/architecture/README.md` lists under "How the architecture files will be checked". |
 | `worklist.py` | The checks of the work list, `docs/orchestration/work-list.md`: each thing an entry points at is there. |
 | `roles.py` | The checks of the role files in `.claude/agents/`. Each opens with a block of fields between two lines of three dashes. The runner reads that block as YAML, and the gate holds it to one way of writing a field: its name, a colon, a space and a plain value, all on one line. Anything else that YAML allows fails, so that the gate reads what the runner reads. Each file states its name, its description, its model, its effort and its tools, and no other field. The model and the effort are those that the outline's table of roles gives its role. A model is written by its family, as `opus`, or in full with the version that the table gives, as `claude-opus-5-5`. Every tool is on a list, kept in this file, of those that start no agent. That is all the gate holds of a role's rights. It does not hold what the outline says a role may change, as that a reviewer writes no code, and it reads a tool's name and not what the tool can be made to do: a role with a shell can write a file or start a program. A role's own text forbids those, and whoever changes a role file reads its tools. |
@@ -53,9 +54,11 @@ that the gate and its trials start, and every tool, is given an environment with
 checks. If a check no longer finds the fault put before it, the gate gives no verdict and
 exits with status 2. It gives none either where the dependencies have not been installed,
 and then names `python3 tools/setup`, which installs them; where a file cannot be read;
-where a tool that the tests need is not installed; or where the command is not
-understood. With status 2 the reason is on standard error and nothing is printed to
-standard output, with `--json` or without.
+where a tool that the tests need is not installed; where the command is not understood;
+or where the gate itself raises an exception that it does not expect, in a check or in a
+trial, which is no failure of the tree. With status 2 the reason is on standard error and
+nothing is printed to standard output, with `--json` or without. An exception is told on
+one line, which names what was raised and where (`errors.py`), and no traceback.
 
 **To add a check**, write a function that takes texts and returns a list of `Failure`,
 call it from `check` in the file it belongs to, and give `selftest.py` one case with a
