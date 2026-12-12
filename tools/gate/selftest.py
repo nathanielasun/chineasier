@@ -3539,6 +3539,19 @@ CASES = [
         lambda: sources_holding({"app/src/routes/words.ts": 'export const word = "\u4f60\u597d";\n'.encode()}),
     ),
     Case(
+        "network: a picture, a font and a sound that are not UTF-8 are not read, and an SVG is",
+        lambda: sources_holding(
+            {
+                "app/src/lib/assets/mark.png": b"\x89PNG\r\n\x1a\n\xff https://example.com/x",
+                "app/src/lib/assets/Mark.JPEG": b"\xff\xd8\xff",
+                "app/src/lib/assets/kai.woff2": b"wOF2\xff",
+                "app/src/lib/assets/tone.Opus": b"OggS\xff",
+                "app/src/lib/assets/mark.SVG": b"<svg>\xff</svg>\n",
+            }
+        ),
+        ("app/src/lib/assets/mark.SVG:1: network: the file is not UTF-8",),
+    ),
+    Case(
         "network: a Python module that is not UTF-8 and imports a module of the network",
         lambda: sources_holding({"speech/src/speech/odd.py": b"import socket  # \xff\n"}, network.check_modules),
         ("speech/src/speech/odd.py:1: network: the file is not UTF-8", "it imports `socket`"),

@@ -30,7 +30,9 @@ only downloads are those the architecture names. A script can hold four things t
 
 A file of those the check reads that cannot be read, or is not UTF-8, fails by name, since
 the check would otherwise pass over what it holds. It is read all the same, each stray
-byte taken as a mark of its own, so that one byte hides nothing else in the file.
+byte taken as a mark of its own, so that one byte hides nothing else in the file. A file of
+the sources that is a picture, a font or a sound by its name (`NOT_TEXT`) is not text, and
+is not read; every other file must be UTF-8, an `.svg` among them.
 """
 
 from __future__ import annotations
@@ -179,6 +181,27 @@ PYTHON_PACKAGES = ("pipeline", "speech")
 # The program's own sources, where no address of another host may be written: its code,
 # and the configuration of its window and of what the window's page may call.
 SOURCES = ("app/src", "src-tauri/src", "crates", "src-tauri/tauri.conf.json", "src-tauri/capabilities")
+# The files of `SOURCES` that are a picture, a font or a sound by their names, in small
+# letters or capitals, as a component may import one from `app/src/lib/assets/`. They are
+# not text, and are not read (statement 41 of unit `00.a`). An `.svg` is text, and is read.
+NOT_TEXT = (
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".webp",
+    ".avif",
+    ".gif",
+    ".ico",
+    ".woff",
+    ".woff2",
+    ".ttf",
+    ".otf",
+    ".flac",
+    ".wav",
+    ".mp3",
+    ".ogg",
+    ".opus",
+)
 SCHEMES = ("http", "https", "ws", "wss", "ftp", "ftps")
 # The scheme; what follows `//` up to the path, where brackets are kept for an address of
 # IPv6 and braces for a host put in by a template; and the rest of the address. A quote,
@@ -686,9 +709,12 @@ def check_modules(root: Path) -> list[Failure]:
 
 
 def check_sources(root: Path) -> list[Failure]:
-    """`check_addresses` on every file of `SOURCES` that git tracks or would track."""
+    """`check_addresses` on every file of `SOURCES` that git tracks or would track, but those
+    that are a picture, a font or a sound by their names (`NOT_TEXT`)."""
     failures: list[Failure] = []
     for path in toolchain.files_of(root, list(SOURCES)):
+        if path.lower().endswith(NOT_TEXT):
+            continue
         text, unread = read(root, path)
         failures += unread + check_addresses(path, text)
     return failures
