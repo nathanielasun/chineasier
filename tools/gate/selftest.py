@@ -604,6 +604,17 @@ def tracked_by_git(*paths: str) -> list[Failure]:
         return kept_out.check(root)
 
 
+def configured(security: object) -> list[Failure]:
+    """What the gate makes of the policies of a `tauri.conf.json` whose `app.security` is
+    this."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        path = root / network.POLICY
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps({"app": {"security": security}}, indent=2))
+        return network.check_config(root)
+
+
 def chained() -> list[Failure]:
     """The path by which the workspace requires a crate, as a failure."""
     names = {"a": "app", "t": "tauri", "r": "reqwest", "s": "serde"}
@@ -2762,6 +2773,48 @@ CASES = [
             "policy",
             "default-src 'self'; connect-src ipc: http://ipc.localhost http://localhost:1420 ws://localhost:1420; "
             "img-src 'self' data: blob: asset: http://asset.localhost; style-src 'self' 'unsafe-inline'",
+        ),
+    ),
+    Case(
+        "network: policies that restrict nothing",
+        lambda: network.check_policy("policy", " ; ") + network.check_policy("policy", "img-src 'self'; connect-src ipc:"),
+        ("the content security policy is empty", "has no `default-src`"),
+    ),
+    Case(
+        "network: the policy in use names no host, not even this machine's",
+        lambda: network.check_no_host(
+            "policy",
+            "default-src 'self'; connect-src ipc: http://localhost:1420 http://ipc.localhost https://example.com *",
+        ),
+        ("`http://localhost:1420`, a host: the policy in use names none", "`http://ipc.localhost`, a host"),
+    ),
+    Case(
+        "network: the policy in use with no host",
+        lambda: network.check_no_host("policy", "default-src 'self'; connect-src 'self' ipc:; img-src data: asset:"),
+    ),
+    Case("network: a config with no policy", lambda: configured({}), ("no content security policy is set",)),
+    Case(
+        "network: a config whose policy names this machine",
+        lambda: configured({"csp": "default-src 'self'; connect-src http://localhost:1420"}),
+        ("csp: `connect-src` names `http://localhost:1420`, a host: the policy in use names none",),
+    ),
+    Case(
+        "network: a policy written as an object, and one for development, that name other hosts",
+        lambda: configured(
+            {
+                "csp": {"default-src": "'self'", "connect-src": ["'self'", "https://example.com"]},
+                "devCsp": "default-src 'self'; connect-src https://example.org",
+            }
+        ),
+        ("csp: `connect-src` names `https://example.com`", "devCsp: `connect-src` names `https://example.org`"),
+    ),
+    Case(
+        "network: a policy written as an object with no host, and one for development that names this machine",
+        lambda: configured(
+            {
+                "csp": {"default-src": ["'self'"], "connect-src": "'self' ipc:"},
+                "devCsp": "default-src 'self'; connect-src http://localhost:1420 ws://localhost:1420",
+            }
         ),
     ),
     Case(

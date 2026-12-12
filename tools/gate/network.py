@@ -3,9 +3,12 @@
 `AGENTS.md` has the rule: as it runs, the program calls nothing on the network, and the
 only downloads are those the architecture names. A script can hold four things to it.
 
-- The content security policy of the program's window names no host but `localhost` and
-  the names that end in `.localhost`, which Tauri gives its own schemes. A source that lets
-  the page reach every host, as `*` or a scheme of the network alone does, fails too.
+- The content security policy of the program's window is set, has a `default-src`, and
+  names no host. A policy that restricts nothing fails, as one that is empty or has no
+  `default-src` does, and so does a source that lets the page reach every host, as `*` or
+  a scheme of the network alone does. The policy for development (`devCsp`), where there
+  is one, is held to the same, except that it may name `localhost` and the names that end
+  in `.localhost`, which Tauri gives its own schemes.
 - No crate that speaks to the network is among the workspace's dependencies, as Cargo
   builds them for the program's target, unless `EXCEPTED` names it with a reason. The
   crates are those of `CRATES`, and a failure names the path by which one is required.
@@ -128,26 +131,69 @@ def host_of(authority: str) -> str:
 # ---------------------------------------------------------------------------------------
 
 
-def check_policy(path: str, policy: str) -> list[Failure]:
-    """A failure for each source of the policy that lets the window reach a host other
-    than `localhost`."""
-    failures: list[Failure] = []
+def directives(policy: str) -> list[tuple[str, list[str]]]:
+    """Each directive of a policy: its name, in small letters as CSP reads it, and its
+    sources."""
+    found: list[tuple[str, list[str]]] = []
     for directive in policy.split(";"):
         words = directive.split()
-        if not words:
-            continue
-        for source in words[1:]:
-            if source.startswith("'"):
-                continue  # a keyword, a nonce or a hash
-            scheme_only = re.fullmatch(r"([a-z][a-z0-9+.-]*):", source, re.I)
-            if scheme_only:
-                if scheme_only.group(1).casefold() in SCHEMES:
-                    message = f"`{words[0]}` allows `{source}`, which lets the window reach any host"
-                    failures.append(Failure(CHECK, path, 0, message))
+        if words:
+            found.append((words[0].casefold(), words[1:]))
+    return found
+
+
+def source_host(source: str) -> str | None:
+    """The host that a source of a policy names, or nothing for a keyword, a nonce, a hash
+    or a scheme alone."""
+    if source.startswith("'") or re.fullmatch(r"[a-z][a-z0-9+.-]*:", source, re.I):
+        return None
+    try:
+        return urlsplit(source if "://" in source else "//" + source).hostname or source
+    except ValueError:
+        return source  # not a source that a browser could read: it fails as a host
+
+
+def check_policy(path: str, policy: str) -> list[Failure]:
+    """A failure for a policy that restricts nothing, as one that is empty or has no
+    `default-src` does, and for each source that lets the window reach a host other than
+    `localhost`: a host, `*`, or a scheme of the network alone.
+
+    This is the rule for the policy for development (`devCsp`). The policy in use is held
+    to it and to `check_no_host` besides (statement 32 of unit `00.a`)."""
+    read = directives(policy)
+    if not read:
+        return [Failure(CHECK, path, 0, "the content security policy is empty, and restricts nothing")]
+    failures: list[Failure] = []
+    if "default-src" not in {name for name, _ in read}:
+        message = "the content security policy has no `default-src`, so what it does not name may reach any host"
+        failures.append(Failure(CHECK, path, 0, message))
+    for name, sources in read:
+        for source in sources:
+            scheme = re.fullmatch(r"([a-z][a-z0-9+.-]*):", source, re.I)
+            if scheme and scheme.group(1).casefold() in SCHEMES:
+                message = f"`{name}` allows `{source}`, which lets the window reach any host"
+                failures.append(Failure(CHECK, path, 0, message))
                 continue
-            host = urlsplit(source if "://" in source else "//" + source).hostname or source
-            if source == "*" or not local(host):
-                message = f"`{words[0]}` names `{source}`, a host other than `localhost`"
+            host = source_host(source)
+            if host is not None and (source == "*" or not local(host)):
+                message = f"`{name}` names `{source}`, a host other than `localhost`"
+                failures.append(Failure(CHECK, path, 0, message))
+    return failures
+
+
+def check_no_host(path: str, policy: str) -> list[Failure]:
+    """A failure for each source of the policy in use that names `localhost` or a name
+    under it: that policy names no host at all, and only the one for development may name
+    this machine's. `check_policy` fails every other host."""
+    failures: list[Failure] = []
+    for name, sources in directives(policy):
+        for source in sources:
+            host = source_host(source)
+            if host is not None and source != "*" and local(host):
+                message = (
+                    f"`{name}` names `{source}`, a host: the policy in use names none, and only the policy "
+                    "for development (`devCsp`) may name `localhost`"
+                )
                 failures.append(Failure(CHECK, path, 0, message))
     return failures
 
@@ -317,27 +363,34 @@ def check_addresses(path: str, text: str) -> list[Failure]:
 # ---------------------------------------------------------------------------------------
 
 
-def check(root: Path) -> list[Failure]:
-    failures: list[Failure] = []
-
+def check_config(root: Path) -> list[Failure]:
+    """The policies of `tauri.conf.json`: the one in use must be set, and is held to
+    `check_policy` and `check_no_host`; the one for development, where there is one, to
+    `check_policy`. Each failure is put on the line that names its policy."""
     config_path = root / POLICY
     if not config_path.is_file():
-        failures.append(Failure(CHECK, POLICY, 0, "the file is missing, and with it the content security policy"))
-    else:
-        text = config_path.read_text()
-        try:
-            config = json.loads(text)
-        except json.JSONDecodeError as error:
-            failures.append(Failure(CHECK, POLICY, error.lineno, "the file cannot be read as JSON"))
-            config = None
-        if config is not None:
-            for key, policy in policies(config):
-                line = next((number for number, row in enumerate(text.splitlines(), 1) if f'"{key}"' in row), 0)
-                if policy is None:
-                    if key == "csp":
-                        failures.append(Failure(CHECK, POLICY, line, "no content security policy is set"))
-                    continue
-                failures += [Failure(f.check, f.path, line, f.message) for f in check_policy(POLICY, policy)]
+        return [Failure(CHECK, POLICY, 0, "the file is missing, and with it the content security policy")]
+    text = read(config_path)
+    try:
+        config = json.loads(text)
+    except json.JSONDecodeError as error:
+        return [Failure(CHECK, POLICY, error.lineno, "the file cannot be read as JSON")]
+    failures: list[Failure] = []
+    for key, policy in policies(config):
+        line = next((number for number, row in enumerate(text.splitlines(), 1) if f'"{key}"' in row), 0)
+        if policy is None:
+            if key == "csp":
+                failures.append(Failure(CHECK, POLICY, line, "no content security policy is set"))
+            continue
+        found = check_policy(POLICY, policy)
+        if key == "csp":
+            found += check_no_host(POLICY, policy)
+        failures += [Failure(f.check, f.path, line, f"{key}: {f.message}") for f in found]
+    return failures
+
+
+def check(root: Path) -> list[Failure]:
+    failures = check_config(root)
 
     failures += check_workspace(root)
 
