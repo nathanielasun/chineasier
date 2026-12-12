@@ -38,7 +38,7 @@ HARNESSES = "harness"
 RUNNERS = ("tool", "pipeline", "speech", "rust", "web")
 
 HEADING = re.compile(r"^# `([^`]+)` (\S.*)$")
-ITEM = re.compile(r"^(\d+)\. \*\*(.+?)\*\*")
+ITEM = re.compile(r"^(\d{1,4})\. \*\*(.+?)\*\*")
 HOW = re.compile(r"^   - (\S.*)$")
 MORE = re.compile(r"^     (\S.*)$")
 UNITS = r"`[^`]+`(?:, `[^`]+`)*"
@@ -48,6 +48,8 @@ TEST = re.compile(
     rf"(?:, waits for (?P<waits>{UNITS}))?"
     r"(?P<slow>, slow)?$"
 )
+# A reason that itself holds a mark is a line whose marks are out of their order.
+MARK_IN_REASON = re.compile(r", (?:slow\b|waits for `)")
 BY_HAND = re.compile(r"^by hand: (?P<reason>.+)\. Result: `(?P<result>[^`]+)`$")
 COMMIT = re.compile(r"^[0-9a-f]{40}$")
 STEP_LINE = re.compile(r"^(\d+)\. \*\*")
@@ -130,13 +132,14 @@ def parse_list(path: str, text: str, unit: str) -> tuple[str, list[Statement], l
         if not line.strip():
             continue
         match = HEADING.match(line)
+        start = number
         if match is None:
             fail(number, "the list opens with a heading: the unit in backticks, then its title")
+            start = number - 1  # The line may be the first statement.
         elif match.group(1) != unit:
             fail(number, f"the heading names `{match.group(1)}`, and the folder is `{unit}`'s")
         else:
             title = match.group(2).strip()
-        start = number
         break
     else:
         fail(1, "the list is empty")
@@ -165,20 +168,23 @@ def parse_list(path: str, text: str, unit: str) -> tuple[str, list[Statement], l
             continue
         how_at, how = found[0]
         # A line that says how may go on, on lines indented two spaces further.
+        going_on = True
         for number, line in body:
             if number <= how_at:
                 continue
             more = MORE.match(line)
-            if more is None:
-                if line.strip():
-                    fail(number, "after the line that says how a statement is tried comes the next statement")
+            if more is not None and going_on:
+                how = f"{how} {more.group(1)}"
+            elif line.strip():
+                fail(number, "after the line that says how a statement is tried comes the next statement")
                 break
-            how = f"{how} {more.group(1)}"
+            else:
+                going_on = False
         statement = read_how(place, at, match.group(2).strip(), how, unit, lambda m: fail(how_at, m))
         if statement is not None:
             statements.append(statement)
     if not items:
-        fail(start, "the list has no statement")
+        fail(max(start, 1), "the list has no statement")
     return title, statements, failures
 
 
@@ -187,6 +193,9 @@ def read_how(
 ) -> Statement | None:
     """Reads the line that says how a statement is tried."""
     match = TEST.match(how)
+    if match is not None and MARK_IN_REASON.search(match.group("empty") or ""):
+        match = None
+        how = ""  # and it is no check by hand either
     if match is not None:
         waits = tuple(re.findall(r"`([^`]+)`", match.group("waits") or ""))
         if unit in waits:
@@ -280,8 +289,13 @@ def discover(root: Path, unit: str) -> tuple[list[Test], list[Failure]]:
     folder = root / ACCEPTANCE / unit
     tests: list[Test] = []
     failures: list[Failure] = []
+    for link in sorted(path for path in folder.rglob("*") if path.is_symlink()):
+        message = "a unit's folder holds no link: what a link points at could change unseen"
+        failures.append(Failure(CHECK, link.relative_to(root).as_posix(), 0, message))
     for entry in sorted(folder.iterdir()):
         relative = f"{ACCEPTANCE}/{unit}/{entry.name}"
+        if entry.is_symlink():
+            continue
         if entry.name == LIST and entry.is_file():
             continue
         if entry.name not in RUNNERS or not entry.is_dir():
@@ -296,7 +310,7 @@ def discover(root: Path, unit: str) -> tuple[list[Test], list[Failure]]:
         else:
             files = sorted(entry.rglob("test_*.py"))
         for file in files:
-            if "target" in file.relative_to(entry).parts:
+            if "target" in file.relative_to(entry).parts or file.is_symlink() or not file.is_file():
                 continue
             path = file.relative_to(root).as_posix()
             tests.extend(tests_in(runner, path, file.read_text()))
@@ -370,24 +384,31 @@ def run_tests(root: Path, unit: str, runner: str, left_out: list[int]) -> Outcom
 
 
 def read_tool(printed: str, last: str) -> Outcome:
-    for line in reversed(printed.splitlines()):
-        if line.startswith(tool_tests.MARK):
-            told = json.loads(line[len(tool_tests.MARK) :])
-            return {name: word == "pass" for name, word in told["tests"].items()}, told["error"]
-    return {}, last
+    at = printed.rfind(tool_tests.MARK)
+    if at < 0:
+        return {}, last
+    try:
+        told = json.loads(printed[at + len(tool_tests.MARK) :].splitlines()[0])
+    except (json.JSONDecodeError, IndexError):
+        return {}, "what the tests' runner printed could not be read"
+    return {name: word == "pass" for name, word in told["tests"].items()}, told["error"]
 
 
 def read_cargo(printed: str, status: int, last: str) -> Outcome:
-    found = {
-        match.group(1).rsplit("::", 1)[-1]: match.group(2) == "ok"
-        for match in re.finditer(r"^test (\S+) \.\.\. (ok|FAILED|ignored)", printed, re.M)
-    }
+    found: dict[str, bool] = {}
+    for match in re.finditer(r"^test (\S+) \.\.\. (ok|FAILED|ignored)", printed, re.M):
+        name = match.group(1).rsplit("::", 1)[-1]
+        found[name] = found.get(name, True) and match.group(2) == "ok"
     return found, (last if status != 0 and not found else None)
 
 
 def read_junit(text: str) -> Outcome:
     found: dict[str, bool] = {}
-    for case in ElementTree.fromstring(text).iter("testcase"):
+    try:
+        cases = list(ElementTree.fromstring(text).iter("testcase"))
+    except ElementTree.ParseError:
+        return {}, "the report that pytest left could not be read"
+    for case in cases:
         name = (case.get("name") or "").split("[", 1)[0]
         passed = not any(child.tag in ("failure", "error", "skipped") for child in case)
         found[name] = found.get(name, True) and passed
@@ -396,10 +417,13 @@ def read_junit(text: str) -> Outcome:
 
 def read_vitest(text: str) -> Outcome:
     found: dict[str, bool] = {}
-    for file in json.loads(text).get("testResults", []):
-        for test in file.get("assertionResults", []):
-            name = test.get("title", "")
-            found[name] = found.get(name, True) and test.get("status") == "passed"
+    try:
+        for file in json.loads(text)["testResults"]:
+            for test in file["assertionResults"]:
+                name = test["title"]
+                found[name] = found.get(name, True) and test["status"] == "passed"
+    except (json.JSONDecodeError, KeyError, TypeError):
+        return {}, "the report that vitest left could not be read"
     return found, None
 
 
@@ -435,7 +459,12 @@ def read_joined(text: str) -> tuple[dict[str, str], list[Failure]]:
 
 
 def check_kept(root: Path, unit: str, tree: str | None, commit: str | None) -> list[Failure]:
-    """The folder is what was joined, or what the test writer's commit holds."""
+    """The folder is what was joined, or what the test writer's commit holds.
+
+    A commit given to the gate is held to before the record of joined units is. A joined
+    unit gains a test when a finding about it is proved, and its record is written again
+    only as the repair is joined. The join itself is checked with no commit given.
+    """
     folder = f"{ACCEPTANCE}/{unit}"
     path = f"{folder}/{LIST}"
     if commit is not None:
@@ -468,12 +497,16 @@ def read_result(path: str, text: str, unit: str, statement: Statement) -> tuple[
         return fail("a result is a JSON file")
     if not isinstance(result, dict):
         return fail("a result is a JSON object")
-    if result.get("unit") != unit or result.get("statement") != statement.number:
+    number = result.get("statement")
+    if result.get("unit") != unit or type(number) is not int or number != statement.number:
         return fail(f"the result is not that of statement {statement.number} of `{unit}`")
     if not isinstance(result.get("commit"), str) or not COMMIT.match(result["commit"]):
         return fail("a result names the commit it was made on, in full")
-    if not isinstance(result.get("numbers"), dict):
-        return fail("a result has its `numbers`, as an object that may be empty")
+    numbers = result.get("numbers")
+    if not isinstance(numbers, dict) or not all(type(value) in (int, float) for value in numbers.values()):
+        return fail("a result has its `numbers`, as an object of names and numbers that may be empty")
+    if not isinstance(result.get("note", ""), str):
+        return fail("a result's `note` is a sentence")
     if result.get("verdict") == "holds":
         return True, []
     if result.get("verdict") == "fails":
@@ -550,9 +583,11 @@ def check_unit(
             left_out.append(statement.number)
             names = ", ".join(f"`{other}`" for other in missing)
             owe(statement, f"its test waits for {names}, which is not joined")
-        elif statement.slow and (empty or not slow):
+        elif statement.slow and not slow:
             left_out.append(statement.number)
-            if not empty:
+            if empty:
+                owe(statement, "its test is slow, and was not tried before the unit has code")
+            else:
                 result_of(statement, slow_result(unit, statement), "its test is slow")
 
     by_number = {statement.number: statement for statement in statements}
@@ -566,9 +601,16 @@ def check_unit(
         if error is not None:
             message = f"the tests under `{runner}/` could not be run: {error}"
             report.failures.append(Failure(CHECK, path, 1, message))
+            for test in mine:
+                assert test.number is not None
+                passed[test.number] = False
             continue
+        seen: set[str] = set()
         for test in mine:
             assert test.number is not None
+            if test.name in seen:
+                continue  # Two tests of one name are one to the runner.
+            seen.add(test.name)
             statement = by_number[test.number]
             if test.name not in outcomes:
                 fail(statement, f"`{test.name}` was not run")
@@ -668,9 +710,14 @@ def check(
         return Report()  # The checks of the work list say that it is missing.
     entries, _ = worklist.parse(Document(path.name, worklist.WORK_LIST, path.read_text()))
     titles = {entry.name: entry.title for entry in entries}
+    return check_units(root, titles, steps_of(list(titles), architecture), tests, empty, slow)
+
+
+def steps_of(names: list[str], architecture: Mapping[str, Document]) -> dict[str, str | None]:
+    """The text of each unit's build step, for the units that have one."""
     steps: dict[str, str | None] = {}
-    for entry in entries:
-        match = worklist.STEP_UNIT.match(entry.name)
+    for name in names:
+        match = worklist.STEP_UNIT.match(name)
         if match is not None and match.group(1) in architecture:
-            steps[entry.name] = step_text(architecture[match.group(1)], match.group(2))
-    return check_units(root, titles, steps, tests, empty, slow)
+            steps[name] = step_text(architecture[match.group(1)], match.group(2))
+    return steps

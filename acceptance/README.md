@@ -65,7 +65,14 @@ needs.
 | `web/` | Tests of what is under `app/`, in files named `*.test.ts` | `vitest`, as `app/` has it set up | a test whose title begins `s007 ` |
 
 A test fails on code that does not do what its statement says. A test that needs a
-network fails, since the gate is run with the network unused.
+network is a fault of the tests: the gate is meant to be run with the network unused. A
+test that skips itself counts as one that failed, and so does a test under `tool/` that
+is a coroutine or a generator, whose body would never run.
+
+A file of tests has to load before any test of it is run. So a test that waits for a
+later unit calls what that unit builds inside the test itself, or through the signature
+that the lead has put in place (the outline's section 4), and never at the top of its
+file.
 
 ## What the gate holds a folder to
 
@@ -78,12 +85,22 @@ network fails, since the gate is run with the network unused.
 - **The tests are kept.** For a joined unit the folder is, bit for bit, what `joined.tsv`
   records. For a unit in flight the gate is given the test writer's commit, as
   `--tests 02.14=<commit>`, and the folder must be what that commit holds. A folder that
-  is neither joined nor named in this way fails.
+  is neither joined nor named in this way fails. A joined unit is in flight again while
+  a finding about it is repaired: its folder has gained a test, and the gate is given
+  that test's commit, which is then held to in place of the record. The join is checked
+  with no commit given.
+- **Nothing else is in the folder.** It holds the list and the folders of tests, and no
+  link, since what a link points at could change unseen.
 
 **Owed.** Three things are reported as owed and fail nothing: a test that waits for a unit
 which is not joined yet, a slow test whose result is not there, and a check by hand whose
 result is not there. Once the unit is joined the test is run like any other, and once a
 result is there the gate reads its verdict.
+
+**Before the unit has code**, the gate is asked with `--empty 02.14` whether the tests
+are fit to build against: each must fail, unless its statement is marked as passing on
+empty code, and then it must pass. A slow test is tried in this way only when the slow
+part is asked for as well. Otherwise it is reported as owed.
 
 ## The record of joined units
 

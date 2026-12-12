@@ -6,11 +6,13 @@ The numbers are those of statements whose tests are left out. The last line prin
 begins with `MARK` and holds, as JSON, each test's name with `pass`, `fail` or `skip`,
 and an error where the folder's files could not be loaded. `units.py` reads that line.
 A test is named by its method, so two classes of one folder that give a method the same
-name count as one test, which fails if either does.
+name count as one test: it fails if either does, and is skipped if either is. A method
+that is a coroutine or a generator fails, since calling it would run none of its body.
 """
 
 from __future__ import annotations
 
+import inspect
 import json
 import re
 import sys
@@ -18,6 +20,10 @@ import unittest
 
 MARK = "GATE-TOOL-TESTS "
 NUMBER = re.compile(r"^test_s(\d{3})_")
+
+
+# Of two tests with one name, the worse outcome is kept.
+RANK = {"pass": 0, "skip": 1, "fail": 2}
 
 
 class Outcomes(unittest.TestResult):
@@ -34,7 +40,7 @@ class Outcomes(unittest.TestResult):
         if name is None:
             # A file that could not be loaded, or a class whose set-up failed.
             self.broken.append(f"{test}: {error}")
-        elif self.found.get(name) != "fail":
+        elif RANK[word] > RANK[self.found.get(name, "pass")] or name not in self.found:
             self.found[name] = word
 
     def addSuccess(self, test: unittest.TestCase) -> None:
@@ -83,11 +89,25 @@ def main(arguments: list[str]) -> int:
         if match is None or int(match.group(1)) not in left_out:
             chosen.addTest(test)
     outcomes = Outcomes()
+    never_run: list[str] = []
+    for test in flat(chosen):
+        name = getattr(test, "_testMethodName", "")
+        method = getattr(test, name, None) if name else None
+        plain = not isinstance(test, unittest.IsolatedAsyncioTestCase)
+        if method is not None and (
+            (plain and inspect.iscoroutinefunction(method))
+            or inspect.isgeneratorfunction(method)
+            or inspect.isasyncgenfunction(method)
+        ):
+            never_run.append(name)
     chosen.run(outcomes)
+    for name in never_run:
+        outcomes.found[name] = "fail"
     broken = [str(error) for error in loader.errors] + outcomes.broken
     error = broken[0].strip().splitlines()[-1] if broken else None
     sys.stdout.flush()
-    print(MARK + json.dumps({"tests": outcomes.found, "error": error}))
+    # A test, or a process it started, may have left a line unfinished.
+    print("\n" + MARK + json.dumps({"tests": outcomes.found, "error": error}))
     return 0
 
 

@@ -18,8 +18,8 @@ out.
 |---|---|
 | `--json` | Prints what it would print as a JSON list. |
 | `--owed` | Prints what is owed as well, after the failures, as lines whose check is `owed`. What is owed never changes the status. |
-| `--tests UNIT=COMMIT` | Names the commit that holds the acceptance tests of a unit which is not joined yet. The unit's folder under `acceptance/` must be what that commit holds. It may be given once for each such unit. |
-| `--empty UNIT` | Tries the unit's tests before the unit has code, as the Tests phase asks: a test must fail, unless its statement is marked as passing on empty code, and then it must pass. |
+| `--tests UNIT=COMMIT` | Names the commit that holds the acceptance tests of a unit in flight: one that is not joined yet, or a joined one whose folder has gained a test for a finding under repair. The unit's folder under `acceptance/` must be what that commit holds, and for that unit the record of joined units is not consulted. It may be given once for each such unit. A join is checked without it. |
+| `--empty UNIT` | Tries the unit's tests before the unit has code, as the Tests phase asks: a test must fail, unless its statement is marked as passing on empty code, and then it must pass. A slow test is tried so only with `--slow`, and is otherwise reported as owed. |
 | `--slow` | Runs the slow tests as well, and writes each one's result under `tools/gate/results/`. |
 
 | File | Holds |
@@ -31,7 +31,7 @@ out.
 | `units.py` | The checks of the acceptance tests, which are under `acceptance/`. `acceptance/README.md` is the home of how a unit's tests are written down, and of what the gate holds a unit's folder to. This file reads a folder by those rules, runs its tests, and returns what is owed apart from what fails. |
 | `tool_tests.py` | Runs the tests of one `tool/` folder and prints what became of each. `units.py` starts it, in a process of its own for each folder. |
 | `licences.toml` | The licences a dependency may carry. The lead writes it, and the scaffold brings the check that reads it. |
-| `selftest.py` | A trial for each check: a small text with one fault put in, and the failure that must come back. A trial of the acceptance tests makes a small repository for itself. |
+| `selftest.py` | A trial for each check: a small text with one fault put in, and the failure that must come back. A trial of the acceptance tests makes a small repository for itself. The trials are run several at a time. |
 
 **A check is tried before it is trusted.** The gate runs every trial each time, before the
 checks. If a check no longer finds the fault put before it, the gate gives no verdict and
