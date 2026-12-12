@@ -615,6 +615,18 @@ def configured(security: object) -> list[Failure]:
         return network.check_config(root)
 
 
+def sources_holding(files: dict[str, str]) -> list[Failure]:
+    """The check of the addresses in the program's own sources, in a repository that holds
+    these files. Git lists them, so a file that is not added counts too."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        subprocess.run(["git", "init", "--quiet"], cwd=root, check=True)
+        for path, text in files.items():
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_text(text)
+        return network.check_sources(root)
+
+
 CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index#"
 
 
@@ -2941,6 +2953,53 @@ CASES = [
         lambda: network.check_addresses(
             "src-tauri/src/main.rs",
             '"http://localhost:1420" (ws://localhost) http://ipc.localhost tauri://drag "no address"\n',
+        ),
+    ),
+    Case(
+        "network: addresses of this machine by its number",
+        lambda: network.check_addresses("app/src/lib/x.ts", "'http://127.0.0.1:1420' 'ws://[::1]:1420/'\n"),
+        ("`http://127.0.0.1:1420` is the address", "`ws://[::1]:1420/` is the address"),
+    ),
+    Case(
+        "network: the names of XML namespaces, written whole",
+        lambda: network.check_addresses(
+            "app/src/lib/x.svelte",
+            '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"></svg>\n'
+            '<math xmlns="http://www.w3.org/1998/Math/MathML"></math>\n'
+            "// http://www.w3.org/1999/xhtml, http://www.w3.org/XML/1998/namespace and http://www.w3.org/2000/xmlns/.\n",
+        ),
+    ),
+    Case(
+        "network: what only begins as the name of a namespace",
+        lambda: network.check_addresses(
+            "app/src/lib/x.ts",
+            "'http://www.w3.org/2000/svgx' 'http://www.w3.org/' 'http://www.w3.org/2000/svg/x' 'https://www.w3.org/2000/svg'\n",
+        ),
+        ("`http://www.w3.org/2000/svgx`", "`http://www.w3.org/`", "`http://www.w3.org/2000/svg/x`", "`https://www.w3"),
+    ),
+    Case(
+        "network: addresses in the program's config, in a capability, and in a comment of its code",
+        lambda: sources_holding(
+            {
+                "src-tauri/tauri.conf.json": '{\n  "build": { "devUrl": "http://example.com:1420" }\n}\n',
+                "src-tauri/capabilities/default.json": '{ "remote": { "urls": ["https://example.org/*"] } }\n',
+                "crates/graph/src/lib.rs": "// See https://example.net/docs.\n",
+                "app/outside.ts": "const u = 'https://example.com';\n",
+            }
+        ),
+        (
+            "src-tauri/tauri.conf.json:2: network: `http://example.com:1420`",
+            "src-tauri/capabilities/default.json:1: network: `https://example.org/*`",
+            "crates/graph/src/lib.rs:1: network: `https://example.net/docs`",
+        ),
+    ),
+    Case(
+        "network: the program's config with no address but this machine's",
+        lambda: sources_holding(
+            {
+                "src-tauri/tauri.conf.json": '{\n  "build": { "devUrl": "http://localhost:1420" }\n}\n',
+                "src-tauri/capabilities/default.json": '{ "windows": ["main"], "permissions": ["core:default"] }\n',
+            }
         ),
     ),
     Case(

@@ -16,9 +16,11 @@ only downloads are those the architecture names. A script can hold four things t
 - No Python module of the two packages imports a module of the network, but the files of
   `MAY_FETCH`. The modules are those of `MODULES`.
 - No address of a host but `localhost` is written in the program's own sources, under
-  `app/src/`, `src-tauri/src/` and `crates/`. An address is one of a scheme of the network,
-  `http`, `https`, `ws`, `wss`, `ftp` or `ftps`, followed by `://`; one whose host is not
-  written where it begins, but put together as the program runs, fails as well.
+  `app/src/`, `src-tauri/src/` and `crates/`, and in `src-tauri/tauri.conf.json` and under
+  `src-tauri/capabilities/`, comments included. An address is one of a scheme of the
+  network, `http`, `https`, `ws`, `wss`, `ftp` or `ftps`, followed by `://`; one whose
+  host is not written where it begins, but put together as the program runs, fails as
+  well. The names of the XML namespaces of `NAMESPACES` pass when they are written whole.
 """
 
 from __future__ import annotations
@@ -117,12 +119,26 @@ MODULES = (
 MAY_FETCH = frozenset({"pipeline/src/pipeline/fetch.py"})
 PYTHON_PACKAGES = ("pipeline", "speech")
 
-# The program's own sources, where no address of another host may be written.
-SOURCES = ("app/src", "src-tauri/src", "crates")
+# The program's own sources, where no address of another host may be written: its code,
+# and the configuration of its window and of what the window's page may call.
+SOURCES = ("app/src", "src-tauri/src", "crates", "src-tauri/tauri.conf.json", "src-tauri/capabilities")
 SCHEMES = ("http", "https", "ws", "wss", "ftp", "ftps")
-# The scheme, and what follows `//` up to the path: brackets are kept for an address of IPv6
-# and braces for a host put in by a template, and a closing round bracket ends it.
-ADDRESS = re.compile(r"\b(" + "|".join(SCHEMES) + r")://([^\s/?#'\"`<>\\()]*)", re.I)
+# The scheme; what follows `//` up to the path, where brackets are kept for an address of
+# IPv6 and braces for a host put in by a template; and the rest of the address. A quote,
+# a space or a round bracket ends it.
+ADDRESS = re.compile(r"\b(" + "|".join(SCHEMES) + r")://([^\s/?#'\"`<>\\()]*)([^\s'\"`<>\\()]*)", re.I)
+# The names of the XML namespaces that a page uses. Each has the form of an address and
+# names no place that is reached: it passes when it is written whole, and only then.
+NAMESPACES = frozenset(
+    {
+        "http://www.w3.org/2000/svg",
+        "http://www.w3.org/1999/xlink",
+        "http://www.w3.org/1999/xhtml",
+        "http://www.w3.org/1998/Math/MathML",
+        "http://www.w3.org/XML/1998/namespace",
+        "http://www.w3.org/2000/xmlns/",
+    }
+)
 
 
 def local(host: str) -> bool:
@@ -402,17 +418,25 @@ def check_python(path: str, text: str) -> list[Failure]:
 
 
 def check_addresses(path: str, text: str) -> list[Failure]:
-    """A failure for each address of a host other than `localhost` in a source file."""
+    """A failure for each address of a host other than `localhost` in a source file, and for
+    each address whose host is not written there but put together as the program runs. The
+    name of an XML namespace, written whole, is no address."""
     failures: list[Failure] = []
     for match in ADDRESS.finditer(text):
+        # A full stop or a comma after an address, in a sentence, is not part of it.
+        whole = match.group(0).rstrip(".,;:!?")
+        if whole in NAMESPACES:
+            continue
         host = host_of(match.group(2))
-        if local(host):
+        written = bool(host) and not re.search(r"[{}$%]", host)
+        if written and local(host):
             continue
         line = text.count("\n", 0, match.start()) + 1
-        if host:
-            message = f"`{match.group(0)}` is the address of a host other than `localhost`"
+        if written:
+            message = f"`{whole}` is the address of a host other than `localhost`"
         else:
-            message = f"`{match.group(0)}` begins an address whose host is not written, and may be any"
+            begun = match.group(1) + "://" + match.group(2)
+            message = f"`{begun}` begins an address whose host is not written, and may be any"
         failures.append(Failure(CHECK, path, line, message))
     return failures
 
@@ -457,6 +481,12 @@ def check(root: Path) -> list[Failure]:
         if path.endswith(".py"):
             failures += check_python(path, read(root / path))
 
+    return failures + check_sources(root)
+
+
+def check_sources(root: Path) -> list[Failure]:
+    """`check_addresses` on every file of `SOURCES` that git tracks or would track."""
+    failures: list[Failure] = []
     for path in toolchain.files_of(root, list(SOURCES)):
         text = read(root / path)
         if text:
