@@ -2897,6 +2897,21 @@ CASES = [
         ("x.py:2: network: it imports `requests`", "x.py:3:", "x.py:7:", "x.py:11:"),
     ),
     Case(
+        "network: sockets, the servers of the standard library, and the hub of models",
+        lambda: network.check_python(
+            "pipeline/src/pipeline/x.py",
+            "import socket\nfrom ssl import SSLContext\nimport socketserver\nfrom http import server\n"
+            "from http.server import HTTPServer\nimport huggingface_hub.file_download\n",
+        ),
+        ("x.py:1: network: it imports `socket`", "x.py:2:", "x.py:3:", "x.py:4:", "x.py:5:", "x.py:6:"),
+    ),
+    Case(
+        "network: modules beside those of the network",
+        lambda: network.check_python(
+            "speech/src/speech/x.py", "import http\nfrom http import HTTPStatus\nimport socketlike\nimport sslib\n"
+        ),
+    ),
+    Case(
         "network: Python that names the network but does not import it",
         lambda: network.check_python(
             "pipeline/src/pipeline/x.py", "# import requests\nimport urllib.parse\nx = 'import httpx'\nimport httpxyz\n"

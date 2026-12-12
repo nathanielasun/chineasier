@@ -85,24 +85,32 @@ TARGET = "aarch64-apple-darwin"
 # person gave. The lead writes an entry, and the owner sees it in a stage's pull request.
 EXCEPTED: dict[str, str] = {}
 
-# The modules of Python that speak to the network: those of its standard library that are
-# clients of a protocol of the network, and the clients that are packages of their own. A
-# module counts with every module under it.
+# The modules of Python that speak to the network: the sockets under all of them and their
+# encryption (`socket`, `ssl`), those of its standard library that are clients or servers
+# of a protocol of the network, the clients that are packages of their own, and the
+# package that fetches models from their hub. A module counts with every module under it.
 MODULES = (
     "aiohttp",
     "ftplib",
     "http.client",
+    "http.server",
     "httpx",
+    "huggingface_hub",
     "imaplib",
     "poplib",
     "pycurl",
     "requests",
     "smtplib",
+    "socket",
+    "socketserver",
+    "ssl",
     "urllib.request",
     "urllib3",
     "websocket",
     "websockets",
+    "wsgiref.simple_server",
     "xmlrpc.client",
+    "xmlrpc.server",
 )
 # The files that may import one, because a file of the architecture has them fetch: the
 # pipeline's `fetch` (file 01 section 2.1).
