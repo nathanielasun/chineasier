@@ -339,6 +339,8 @@ dependencies = [
 name = "chineasier"
 version = "0.1.0"
 dependencies = [
+ "contracts",
+ "serde",
  "specta",
  "specta-typescript",
  "tauri",
