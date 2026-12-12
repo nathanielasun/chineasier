@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import documents
+import licences
 import roles
 import toolchain
 import units
@@ -513,7 +514,7 @@ TWO_TESTS = tool_test(("test_s001_same_state", True), ("test_s002_scorers", True
 
 
 # ---------------------------------------------------------------------------------------
-# The tools of each language
+# The tools of each language and the licences
 # ---------------------------------------------------------------------------------------
 
 
@@ -544,6 +545,48 @@ def ready_in_nothing() -> list[Failure]:
     with tempfile.TemporaryDirectory() as folder:
         reason = toolchain.ready(Path(folder))
     return [Failure("toolchain", "", 0, reason)] if reason is not None else []
+
+
+TRIAL_LICENCES = frozenset({"MIT", "ISC", "Apache-2.0 WITH LLVM-exception"})
+
+
+def judged(*expressions: str) -> list[Failure]:
+    """A failure for each expression of licences that the list of the trial refuses."""
+    return [
+        Failure("trial", "", 0, f"refused `{expression}`")
+        for expression in expressions
+        if not licences.allows(expression, TRIAL_LICENCES)
+    ]
+
+
+def excepting(*excepted: licences.Excepted) -> list[Failure]:
+    """Three dependencies, one of whose licence is allowed, held to the trial's list."""
+    found = [
+        licences.Package("cargo", "fine", "1.0.0", "MIT"),
+        licences.Package("cargo", "copyleft", "2.0.0", "GPL-3.0-only"),
+        licences.Package("app", "silent", "0.1.0", None),
+    ]
+    return licences.check_packages(found, TRIAL_LICENCES, list(excepted))
+
+
+def licence_list(text: str) -> list[Failure]:
+    """What the gate makes of `licences.toml` with this text."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        (root / licences.LIST).parent.mkdir(parents=True)
+        (root / licences.LIST).write_text(text)
+        return licences.read_list(root)[2]
+
+
+def installed_python(*metadata: str) -> list[Failure]:
+    """What the check makes of a Python environment with these distributions in it."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        for number, text in enumerate(metadata):
+            info = root / f"pipeline/.venv/lib/python3.15/site-packages/one{number}-1.0.dist-info"
+            info.mkdir(parents=True)
+            (info / "METADATA").write_text(text)
+        return licences.check_packages(licences.python_packages(root, "pipeline"), TRIAL_LICENCES, [])
 
 
 @dataclass(frozen=True)
@@ -2568,6 +2611,111 @@ CASES = [
         ("crates/lesson/src/ugly.rs:0: rust: no target of the workspace compiles this file",),
     ),
     Case("the tools: nothing installed", ready_in_nothing, ("`python3 tools/setup` installs them",)),
+    # The licences.
+    Case(
+        "licences: expressions allowed",
+        lambda: judged(
+            "MIT",
+            "MIT OR GPL-3.0-only",
+            "GPL-3.0-only OR MIT",
+            "MIT AND ISC",
+            "Apache-2.0 WITH LLVM-exception",
+            "(MIT OR GPL-3.0-only) AND ISC",
+            "GPL-3.0-only OR MIT AND ISC",
+            "MIT/GPL-3.0-only",
+            "((MIT))",
+        ),
+    ),
+    Case(
+        "licences: expressions refused",
+        lambda: judged(
+            "MIT-0",
+            "GPL-3.0-only",
+            "MIT AND GPL-3.0-only",
+            "MIT WITH LLVM-exception",
+            "GPL-3.0-only AND (MIT OR ISC)",
+            "MIT OR GPL-3.0-only AND LGPL-2.1-only AND ISC AND LGPL-3.0-only AND",
+            "(MIT",
+            "",
+        ),
+        (
+            "refused `MIT-0`",
+            "refused `GPL-3.0-only`",
+            "refused `MIT AND GPL-3.0-only`",
+            "refused `MIT WITH LLVM-exception`",
+            "refused `GPL-3.0-only AND (MIT OR ISC)`",
+            "refused `MIT OR GPL-3.0-only AND LGPL-2.1-only AND ISC AND LGPL-3.0-only AND`",
+            "refused `(MIT`",
+            "refused ``",
+        ),
+    ),
+    Case(
+        "licences: a licence not allowed, and one not stated",
+        excepting,
+        (
+            "copyleft 2.0.0, required in cargo, carries GPL-3.0-only",
+            "silent 0.1.0, required in app, states no licence",
+        ),
+    ),
+    Case(
+        "licences: exceptions that name the packages let them pass",
+        lambda: excepting(
+            licences.Excepted("cargo", "copyleft", "GPL-3.0-only", "read by a person"),
+            licences.Excepted("app", "silent", "MIT", "the licence is in its readme"),
+        ),
+    ),
+    Case(
+        "licences: an exception of another place, and one that gives no reason",
+        lambda: excepting(
+            licences.Excepted("app", "copyleft", "GPL-3.0-only", "read by a person"),
+            licences.Excepted("app", "silent", "MIT", " "),
+        ),
+        (
+            "copyleft 2.0.0, required in cargo",
+            "silent 0.1.0, required in app",
+            "the exception for copyleft in app is needed by no dependency",
+            "the exception for silent in app gives no reason",
+        ),
+    ),
+    Case(
+        "licences: the list with an exception that lacks its reason",
+        lambda: licence_list(
+            'allowed = ["MIT"]\n\n[[exception]]\nwhere = "cargo"\nname = "copyleft"\nlicence = "GPL-3.0-only"\n'
+        ),
+        ("an exception gives its place",),
+    ),
+    Case(
+        "licences: a list with no fault",
+        lambda: licence_list(
+            'allowed = ["MIT"]\n\n[[exception]]\nwhere = "cargo"\nname = "copyleft"\n'
+            'licence = "GPL-3.0-only"\nreason = "read by a person"\n'
+        ),
+    ),
+    Case(
+        "licences: Python's metadata, read by expression, by field and by one classifier",
+        lambda: installed_python(
+            "Name: one\nVersion: 1.0\nLicense-Expression: MIT\n",
+            "Name: two\nVersion: 2.0\nLicense: ISC\n",
+            "Name: three\nVersion: 3.0\nClassifier: License :: OSI Approved :: MIT License\n",
+            "Name: four\nVersion: 4.0\nLicense: The MIT License, of which a copy follows\n"
+            "Classifier: License :: OSI Approved :: MIT License\n",
+            "Name: five\nVersion: 5.0\nClassifier: License :: OSI Approved :: MIT License\n"
+            "Classifier: License :: OSI Approved :: Apache Software License\n",
+            "Name: six\nVersion: 6.0\nLicense-Expression: GPL-3.0-only\n",
+        ),
+        ("five 5.0, required in pipeline, states no licence", "six 6.0, required in pipeline, carries GPL-3.0-only"),
+    ),
+    Case(
+        "licences: nothing to read",
+        lambda: with_nothing(licences.check),
+        (
+            "the list cannot be read",
+            "the dependencies of cargo could not be read",
+            "the dependencies of app could not be read",
+            "no dependency of pipeline was found",
+            "no dependency of speech was found",
+        ),
+    ),
 ]
 
 
