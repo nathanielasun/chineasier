@@ -99,7 +99,11 @@ file.
 **Owed.** Three things are reported as owed and fail nothing: a test that waits for a unit
 which is not joined yet, a slow test whose result is not there, and a check by hand whose
 result is not there. Once the unit is joined the test is run like any other, and once a
-result is there the gate reads its verdict.
+result is there the gate reads its verdict. A slow test's result counts only for the tree
+it was made on. The test is owed again where anything outside `tools/gate/results/`
+differs between the commit that the result names and the tree as it stands, or where the
+repository does not know that commit. So the slow part is run on the head that a stage's
+pull request offers, and its results are committed last.
 
 **Before the unit has code**, the gate is asked with `--empty 02.14` whether the tests
 are fit to build against: each must fail, unless its statement is marked as passing on
