@@ -3011,6 +3011,13 @@ CASES = [
         ("`files` of `[tool.mypy]` names no folder", "`testpaths` of `[tool.pytest.ini_options]` names no folder"),
     ),
     Case(
+        "pipeline: `exclude` in the settings of mypy, which takes files away from it",
+        lambda: toolchain.unread_python(
+            "pipeline", PYPROJECT.replace("[tool.mypy]\n", '[tool.mypy]\nexclude = ["hidden"]\n'), READ_PYTHON
+        ),
+        ("pipeline/pyproject.toml:0: pipeline: `exclude` of `[tool.mypy]` takes files away from mypy",),
+    ),
+    Case(
         "web: files that git tracks and that svelte-check does not read",
         lambda: toolchain.unread_by_svelte_check(
             TSCONFIG, [*READ_WEB, "app/extra/typed.ts", "app/extra/view.svelte", "app/src/service-worker/index.ts", "app/notes.md"]

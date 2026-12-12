@@ -23,12 +23,13 @@ file of the program's packages is compiled by some target of the workspace: a fi
 
 Of the other languages, a file that git tracks and that no tool reads fails as well, once
 the commands have run (`check_unread`). mypy reads the folders that `files` of `[tool.mypy]`
-names in each package's `pyproject.toml`, and pytest collects a file named as a test only
-under `testpaths` of `[tool.pytest.ini_options]`; svelte-check reads what `include` of
-`app/tsconfig.json` names, and vitest runs what its report says it ran. A `.py` file of a
-package that mypy does not read fails, as does a file named as a test that pytest does not
-collect; and a `.ts`, `.js` or `.svelte` file of `app/` that svelte-check does not read, as
-does a file named as a test that vitest did not run.
+names in each package's `pyproject.toml`, and `exclude` there, which takes files away from
+mypy by patterns that the gate does not follow, fails on that file; pytest collects a file
+named as a test only under `testpaths` of `[tool.pytest.ini_options]`; svelte-check reads
+what `include` of `app/tsconfig.json` names, and vitest runs what its report says it ran.
+A `.py` file of a package that mypy does not read fails, as does a file named as a test
+that pytest does not collect; and a `.ts`, `.js` or `.svelte` file of `app/` that
+svelte-check does not read, as does a file named as a test that vitest did not run.
 """
 
 from __future__ import annotations
@@ -731,7 +732,9 @@ def named(path: str, entry: str) -> bool:
 def unread_python(package: str, pyproject: str | None, paths: list[str]) -> list[Failure]:
     """A failure for each `.py` file of `paths`, those that git tracks in the package, that
     mypy does not read, and for each file named as a test that pytest does not collect, as
-    `pyproject` has them. A setting the gate cannot read fails on the manifest."""
+    `pyproject` has them. A setting the gate cannot read fails on the manifest, and so does
+    `exclude` of `[tool.mypy]`, which takes files away from mypy by patterns that the gate
+    does not follow."""
     manifest = MANIFESTS[package]
     try:
         tool = tomllib.loads(pyproject or "").get("tool", {})
@@ -749,6 +752,12 @@ def unread_python(package: str, pyproject: str | None, paths: list[str]) -> list
     failures: list[Failure] = []
     if files is None:
         message = "`files` of `[tool.mypy]` names no folder, so the gate cannot tell which files mypy reads"
+        failures.append(Failure(package, manifest, 0, message))
+    if isinstance(mypy, dict) and "exclude" in mypy:
+        message = (
+            "`exclude` of `[tool.mypy]` takes files away from mypy, and the gate does not follow it, so a file it "
+            "leaves out would be type-checked by no tool: mypy reads every file under the folders that `files` names"
+        )
         failures.append(Failure(package, manifest, 0, message))
     if testpaths is None or names is None:
         message = (
