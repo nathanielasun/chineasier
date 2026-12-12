@@ -19,6 +19,7 @@ from pathlib import Path
 import documents
 import kept_out
 import licences
+import network
 import roles
 import toolchain
 import units
@@ -515,7 +516,7 @@ TWO_TESTS = tool_test(("test_s001_same_state", True), ("test_s002_scorers", True
 
 
 # ---------------------------------------------------------------------------------------
-# The tools of each language, the licences, and what is kept out of git
+# The tools of each language, the licences, what is kept out of git, and the network
 # ---------------------------------------------------------------------------------------
 
 
@@ -601,6 +602,13 @@ def tracked_by_git(*paths: str) -> list[Failure]:
         if paths:
             subprocess.run(["git", "add", "--force", "--", *paths], cwd=root, check=True)
         return kept_out.check(root)
+
+
+def chained() -> list[Failure]:
+    """The path by which the workspace requires a crate, as a failure."""
+    names = {"a": "app", "t": "tauri", "r": "reqwest", "s": "serde"}
+    requires = {"a": ["s", "t"], "t": ["r", "s"], "r": [], "s": []}
+    return [Failure("trial", "", 0, " → ".join(network.chain(names, requires, ["a"], "reqwest")))]
 
 
 @dataclass(frozen=True)
@@ -2738,6 +2746,80 @@ CASES = [
     ),
     Case("kept out: a file under `data/` added by force", lambda: tracked_by_git("data/x.csv"), ("data/x.csv",)),
     Case("kept out: nothing under `data/`", lambda: tracked_by_git("datasets/x.csv")),
+    # The network.
+    Case(
+        "network: a policy that names hosts",
+        lambda: network.check_policy(
+            "policy",
+            "default-src 'self' cdn.example.org; connect-src ipc: http://ipc.localhost https://api.example.com "
+            "http://localhost.example.com; img-src https:; script-src *",
+        ),
+        ("`cdn.example.org`", "`https://api.example.com`", "`http://localhost.example.com`", "`https:`", "`*`"),
+    ),
+    Case(
+        "network: a policy with no host but this machine's",
+        lambda: network.check_policy(
+            "policy",
+            "default-src 'self'; connect-src ipc: http://ipc.localhost http://localhost:1420 ws://localhost:1420; "
+            "img-src 'self' data: blob: asset: http://asset.localhost; style-src 'self' 'unsafe-inline'",
+        ),
+    ),
+    Case(
+        "network: crates that speak to the network",
+        lambda: network.check_crates(
+            ["serde", "reqwest", "hyper", "h2", "uuid"],
+            {"hyper": "a reason", "h2": "", "ureq": "no longer required"},
+        ),
+        ("`reqwest` speaks to the network", "`h2` speaks to the network", "the exception for `ureq`"),
+    ),
+    Case("network: no crate that speaks to the network", lambda: network.check_crates(["serde", "tokio", "uuid"], {})),
+    Case("network: the path by which a crate is required", chained, ("app → tauri → reqwest",)),
+    Case(
+        "network: imports of the network in Python",
+        lambda: network.check_python(
+            "speech/src/speech/x.py",
+            "import os\nimport requests\nfrom urllib import request\n\n\ndef f():\n    import http.client\n\n\n"
+            "import importlib\nimportlib.import_module('httpx.sync')\n",
+        ),
+        ("x.py:2: network: it imports `requests`", "x.py:3:", "x.py:7:", "x.py:11:"),
+    ),
+    Case(
+        "network: Python that names the network but does not import it",
+        lambda: network.check_python(
+            "pipeline/src/pipeline/x.py", "# import requests\nimport urllib.parse\nx = 'import httpx'\nimport httpxyz\n"
+        ),
+    ),
+    Case(
+        "network: a file that is not Python, which its package's tools fail",
+        lambda: network.check_python("pipeline/src/pipeline/x.py", 'pub const URL: &str = "https://example.com";\n'),
+    ),
+    Case(
+        "network: only the pipeline's `fetch` may import it",
+        lambda: network.check_python("pipeline/src/pipeline/fetch.py", "import urllib.request\n")
+        + network.check_python("pipeline/src/pipeline/sub/fetch.py", "import urllib.request\n"),
+        ("pipeline/src/pipeline/sub/fetch.py:1:",),
+    ),
+    Case(
+        "network: addresses of hosts in a source",
+        lambda: network.check_addresses(
+            "app/src/lib/x.ts",
+            "const a = 'https://example.com/api';\n// wss://stream.example.org\n"
+            "const b = 'http://192.168.1.5:8080';\nconst c = `https://${host}/x`;\nconst d = 'http://' + host;\n",
+        ),
+        ("x.ts:1:", "x.ts:2:", "x.ts:3:", "x.ts:4:", "x.ts:5: network: `http://` begins an address"),
+    ),
+    Case(
+        "network: addresses of this machine, and none",
+        lambda: network.check_addresses(
+            "src-tauri/src/main.rs",
+            '"http://localhost:1420" (ws://localhost) http://ipc.localhost tauri://drag "no address"\n',
+        ),
+    ),
+    Case(
+        "network: nothing to read",
+        lambda: with_nothing(network.check),
+        ("the file is missing", "the workspace's dependencies could not be read"),
+    ),
 ]
 
 

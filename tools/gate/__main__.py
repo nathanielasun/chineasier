@@ -15,8 +15,9 @@ failures, as lines whose check is `owed`.
 `docs/orchestration/README.md` section 6 says what the gate decides and which parts it
 gains as the program is built. Today it has the checks of the documents, of the work
 list, of the role files and of the acceptance tests, and those that the scaffold brought:
-the tools of each language, the licences of the dependencies, and what is kept out of
-git. `--checks` prints the commands of the tools of each language, and runs none.
+the tools of each language, the licences of the dependencies, what is kept out of git,
+and the network. `--checks` prints the commands of the tools of each language, and runs
+none.
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from pathlib import Path
 import documents
 import kept_out
 import licences
+import network
 import roles
 import selftest
 import toolchain
@@ -106,6 +108,7 @@ def main(arguments: list[str] | None = None) -> int:
         failures += toolchain.check(root)
         failures += licences.check(root)
         failures += kept_out.check(root)
+        failures += network.check(root)
         report = units.check(root, in_flight, frozenset(options.empty), options.slow)
     except (OSError, UnicodeError) as error:
         print(f"gate: a file could not be read, and no verdict is given: {error}", file=sys.stderr)

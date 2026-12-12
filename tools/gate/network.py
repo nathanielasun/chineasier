@@ -1,31 +1,352 @@
 """The gate's check that the program uses no network. Check name: `network`.
 
-Interface only: the bodies are written by the unit's builder.
+`AGENTS.md` has the rule: as it runs, the program calls nothing on the network, and the
+only downloads are those the architecture names. A script can hold four things to it.
+
+- The content security policy of the program's window names no host but `localhost` and
+  the names that end in `.localhost`, which Tauri gives its own schemes. A source that lets
+  the page reach every host, as `*` or a scheme of the network alone does, fails too.
+- No crate that speaks to the network is among the workspace's dependencies, as Cargo
+  builds them for the program's target, unless `EXCEPTED` names it with a reason. The
+  crates are those of `CRATES`, and a failure names the path by which one is required.
+- No Python module of the two packages imports a module of the network, but the files of
+  `MAY_FETCH`. The modules are those of `MODULES`.
+- No address of a host but `localhost` is written in the program's own sources, under
+  `app/src/`, `src-tauri/src/` and `crates/`. An address is one of a scheme of the network,
+  `http`, `https`, `ws`, `wss`, `ftp` or `ftps`, followed by `://`; one whose host is not
+  written where it begins, but put together as the program runs, fails as well.
 """
 
 from __future__ import annotations
 
+import ast
+import json
+import re
+import subprocess
+from collections import deque
 from collections.abc import Mapping
 from pathlib import Path
+from urllib.parse import urlsplit
 
+import toolchain
 from documents import Failure
+
+CHECK = "network"
+POLICY = "src-tauri/tauri.conf.json"
+LOCK = "Cargo.lock"
+
+# The crates that speak to the network: clients and servers of HTTP, of WebSockets and of
+# QUIC, resolvers of names, mail, and the plugins of Tauri that reach a server.
+CRATES = frozenset(
+    {
+        "actix-web",
+        "async-tungstenite",
+        "attohttpc",
+        "awc",
+        "axum",
+        "curl",
+        "h2",
+        "h3",
+        "hickory-resolver",
+        "hyper",
+        "hyper-util",
+        "isahc",
+        "lettre",
+        "quinn",
+        "reqwest",
+        "rocket",
+        "surf",
+        "tauri-plugin-http",
+        "tauri-plugin-updater",
+        "tauri-plugin-upload",
+        "tauri-plugin-websocket",
+        "tiny_http",
+        "tokio-tungstenite",
+        "trust-dns-resolver",
+        "tungstenite",
+        "ureq",
+        "warp",
+        "websocket",
+    }
+)
+# The platform that the program is built for, and so the one whose dependencies are read:
+# "macOS on this laptop (M1, 16 GB) is the only target for now" (docs/architecture/README.md).
+# A crate that the lock file holds only for another platform, as Tauri requires `reqwest`
+# only on iOS and Android, is never built into the program.
+TARGET = "aarch64-apple-darwin"
+# A crate of `CRATES` that may stay among the dependencies, by name, with the reason a
+# person gave. The lead writes an entry, and the owner sees it in a stage's pull request.
+EXCEPTED: dict[str, str] = {}
+
+# The modules of Python that speak to the network: those of its standard library that are
+# clients of a protocol of the network, and the clients that are packages of their own. A
+# module counts with every module under it.
+MODULES = (
+    "aiohttp",
+    "ftplib",
+    "http.client",
+    "httpx",
+    "imaplib",
+    "poplib",
+    "pycurl",
+    "requests",
+    "smtplib",
+    "urllib.request",
+    "urllib3",
+    "websocket",
+    "websockets",
+    "xmlrpc.client",
+)
+# The files that may import one, because a file of the architecture has them fetch: the
+# pipeline's `fetch` (file 01 section 2.1).
+MAY_FETCH = frozenset({"pipeline/src/pipeline/fetch.py"})
+PYTHON_PACKAGES = ("pipeline", "speech")
+
+# The program's own sources, where no address of another host may be written.
+SOURCES = ("app/src", "src-tauri/src", "crates")
+SCHEMES = ("http", "https", "ws", "wss", "ftp", "ftps")
+# The scheme, and what follows `//` up to the path: brackets are kept for an address of IPv6
+# and braces for a host put in by a template, and a closing round bracket ends it.
+ADDRESS = re.compile(r"\b(" + "|".join(SCHEMES) + r")://([^\s/?#'\"`<>\\()]*)", re.I)
+
+
+def local(host: str) -> bool:
+    host = host.casefold().rstrip(".")
+    return host == "localhost" or host.endswith(".localhost")
+
+
+def host_of(authority: str) -> str:
+    """The host of the part of an address between `//` and the path."""
+    host = authority.rpartition("@")[2]
+    if host.startswith("["):
+        return host[1 : host.find("]")] if "]" in host else host[1:]
+    return host.partition(":")[0]
+
+
+# ---------------------------------------------------------------------------------------
+# The content security policy
+# ---------------------------------------------------------------------------------------
 
 
 def check_policy(path: str, policy: str) -> list[Failure]:
-    raise NotImplementedError
+    """A failure for each source of the policy that lets the window reach a host other
+    than `localhost`."""
+    failures: list[Failure] = []
+    for directive in policy.split(";"):
+        words = directive.split()
+        if not words:
+            continue
+        for source in words[1:]:
+            if source.startswith("'"):
+                continue  # a keyword, a nonce or a hash
+            scheme_only = re.fullmatch(r"([a-z][a-z0-9+.-]*):", source, re.I)
+            if scheme_only:
+                if scheme_only.group(1).casefold() in SCHEMES:
+                    message = f"`{words[0]}` allows `{source}`, which lets the window reach any host"
+                    failures.append(Failure(CHECK, path, 0, message))
+                continue
+            host = urlsplit(source if "://" in source else "//" + source).hostname or source
+            if source == "*" or not local(host):
+                message = f"`{words[0]}` names `{source}`, a host other than `localhost`"
+                failures.append(Failure(CHECK, path, 0, message))
+    return failures
+
+
+def policies(config: object) -> list[tuple[str, str | None]]:
+    """The policies of `tauri.conf.json`: the one in use, and the one for development."""
+    security = config.get("app", {}).get("security", {}) if isinstance(config, dict) else {}
+    found: list[tuple[str, str | None]] = []
+    for key in ("csp", "devCsp"):
+        value = security.get(key) if isinstance(security, dict) else None
+        if isinstance(value, dict):
+            value = "; ".join(
+                f"{name} {item if isinstance(item, str) else ' '.join(str(part) for part in item)}"
+                for name, item in value.items()
+            )
+        found.append((key, value if isinstance(value, str) else None))
+    return found
+
+
+# ---------------------------------------------------------------------------------------
+# Crates
+# ---------------------------------------------------------------------------------------
 
 
 def check_crates(names: list[str], excepted: Mapping[str, str]) -> list[Failure]:
-    raise NotImplementedError
+    """A failure for each crate that speaks to the network among `names`, unless an
+    exception with a reason names it, and for each exception that no crate needs."""
+    failures: list[Failure] = []
+    present = sorted({name for name in names if name in CRATES})
+    for name in present:
+        if (excepted.get(name) or "").strip():
+            continue
+        message = (
+            f"`{name}` speaks to the network, and is among the workspace's dependencies; "
+            "tools/gate/network.py allows one only by name, with a reason"
+        )
+        failures.append(Failure(CHECK, LOCK, 0, message))
+    for name, reason in sorted(excepted.items()):
+        if name in present and reason.strip():
+            continue
+        if name not in present:
+            message = f"the exception for `{name}` is needed by no dependency"
+            failures.append(Failure(CHECK, LOCK, 0, message))
+    return failures
+
+
+def crate_graph(root: Path) -> tuple[dict[str, str], dict[str, list[str]], list[str]]:
+    """The packages that Cargo builds for the program's target: each one's name by its ID,
+    what each one requires, and the workspace's own."""
+    words = ["cargo", "metadata", "--locked", "--offline", "--format-version", "1", "--filter-platform", TARGET]
+    environment = toolchain.offline_environment()
+    done = subprocess.run(words, cwd=root, env=environment, capture_output=True, text=True, check=False)
+    if done.returncode != 0:
+        raise ValueError((done.stderr.strip() or "cargo metadata failed").splitlines()[-1])
+    metadata = json.loads(done.stdout)
+    names = {item["id"]: item["name"] for item in metadata["packages"]}
+    requires = {node["id"]: list(node.get("dependencies") or []) for node in (metadata.get("resolve") or {}).get("nodes", [])}
+    return names, requires, list(metadata["workspace_members"])
+
+
+def chain(names: dict[str, str], requires: dict[str, list[str]], members: list[str], target: str) -> list[str]:
+    """The shortest path by which a member of the workspace requires a crate."""
+    seen = set(members)
+    queue = deque([[member] for member in members])
+    while queue:
+        path = queue.popleft()
+        if names.get(path[-1]) == target:
+            return [names[item] for item in path]
+        for following in requires.get(path[-1], []):
+            if following not in seen:
+                seen.add(following)
+                queue.append([*path, following])
+    return []
+
+
+def check_workspace(root: Path) -> list[Failure]:
+    try:
+        names, requires, members = crate_graph(root)
+    except (OSError, ValueError, KeyError, json.JSONDecodeError) as error:
+        return [Failure(CHECK, LOCK, 0, f"the workspace's dependencies could not be read: {error}")]
+    own = {names[member] for member in members if member in names}
+    found = check_crates([name for name in names.values() if name not in own], EXCEPTED)
+    shown: list[Failure] = []
+    for failure in found:
+        named = re.match(r"^`([^`]+)` speaks", failure.message)
+        path = chain(names, requires, members, named.group(1)) if named else []
+        if path:
+            failure = Failure(failure.check, failure.path, failure.line, f"{failure.message}; required by {' → '.join(path)}")
+        shown.append(failure)
+    return shown
+
+
+# ---------------------------------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------------------------------
+
+
+def network_module(name: str) -> str | None:
+    for module in MODULES:
+        if name == module or name.startswith(module + "."):
+            return module
+    return None
 
 
 def check_python(path: str, text: str) -> list[Failure]:
-    raise NotImplementedError
+    """A failure for each import of a module of the network, unless the file may fetch."""
+    if path in MAY_FETCH:
+        return []
+    try:
+        tree = ast.parse(text, filename=path)
+    except (SyntaxError, ValueError):
+        # A file that is not Python imports nothing when it is run, since it cannot be;
+        # the package's own tools fail it.
+        return []
+    failures: list[Failure] = []
+    for node in ast.walk(tree):
+        imported: list[str] = []
+        if isinstance(node, ast.Import):
+            imported = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            imported = [node.module, *[f"{node.module}.{alias.name}" for alias in node.names]]
+        elif isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant):
+            called = node.func
+            name = called.attr if isinstance(called, ast.Attribute) else called.id if isinstance(called, ast.Name) else ""
+            if name in ("import_module", "__import__") and isinstance(node.args[0].value, str):
+                imported = [node.args[0].value]
+        for name in imported:
+            module = network_module(name)
+            if module is not None:
+                message = f"it imports `{module}`, a module of the network, and is not among the files that may fetch"
+                failures.append(Failure(CHECK, path, getattr(node, "lineno", 0), message))
+                break
+    return sorted(failures, key=lambda failure: failure.line)
+
+
+# ---------------------------------------------------------------------------------------
+# Addresses
+# ---------------------------------------------------------------------------------------
 
 
 def check_addresses(path: str, text: str) -> list[Failure]:
-    raise NotImplementedError
+    """A failure for each address of a host other than `localhost` in a source file."""
+    failures: list[Failure] = []
+    for match in ADDRESS.finditer(text):
+        host = host_of(match.group(2))
+        if local(host):
+            continue
+        line = text.count("\n", 0, match.start()) + 1
+        if host:
+            message = f"`{match.group(0)}` is the address of a host other than `localhost`"
+        else:
+            message = f"`{match.group(0)}` begins an address whose host is not written, and may be any"
+        failures.append(Failure(CHECK, path, line, message))
+    return failures
+
+
+# ---------------------------------------------------------------------------------------
+# The whole check
+# ---------------------------------------------------------------------------------------
 
 
 def check(root: Path) -> list[Failure]:
-    raise NotImplementedError
+    failures: list[Failure] = []
+
+    config_path = root / POLICY
+    if not config_path.is_file():
+        failures.append(Failure(CHECK, POLICY, 0, "the file is missing, and with it the content security policy"))
+    else:
+        text = config_path.read_text()
+        try:
+            config = json.loads(text)
+        except json.JSONDecodeError as error:
+            failures.append(Failure(CHECK, POLICY, error.lineno, "the file cannot be read as JSON"))
+            config = None
+        if config is not None:
+            for key, policy in policies(config):
+                line = next((number for number, row in enumerate(text.splitlines(), 1) if f'"{key}"' in row), 0)
+                if policy is None:
+                    if key == "csp":
+                        failures.append(Failure(CHECK, POLICY, line, "no content security policy is set"))
+                    continue
+                failures += [Failure(f.check, f.path, line, f.message) for f in check_policy(POLICY, policy)]
+
+    failures += check_workspace(root)
+
+    for path in toolchain.files_of(root, list(PYTHON_PACKAGES)):
+        if path.endswith(".py"):
+            failures += check_python(path, read(root / path))
+
+    for path in toolchain.files_of(root, list(SOURCES)):
+        text = read(root / path)
+        if text:
+            failures += check_addresses(path, text)
+    return failures
+
+
+def read(path: Path) -> str:
+    """The text of a file, or nothing for one that is not text."""
+    try:
+        return path.read_text()
+    except (OSError, UnicodeDecodeError):
+        return ""
