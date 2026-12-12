@@ -38,6 +38,116 @@ export const tauriEvents = {
 	dragLeave: makeEvent<null>("tauri://drag-leave"),
 };
 
+/* Constants */
+export const captureKinds = ["strokes","audio"] as const;
+
+export const containment = ["built_from","spelled_with","said_with"] as const;
+
+export const contexts = ["loop","review","cold","diagnosis","free","reading","practice"] as const;
+
+export const devices = ["trackpad","mouse","keys"] as const;
+
+export const edges = [{"edge":"built_from","from":["char"],"to":["char","comp"]},{"edge":"form_of","from":["comp"],"to":["char"]},{"edge":"variant_of","from":["char"],"to":["char"]},{"edge":"spelled_with","from":["word"],"to":["char"]},{"edge":"said_with","from":["word"],"to":["sound"]},{"edge":"uses","from":["pattern"],"to":["word"]},{"edge":"made_of","from":["word"],"to":["word"]},{"edge":"means","from":["word","char","comp"],"to":["concept"]},{"edge":"kind_of","from":["concept"],"to":["concept"]},{"edge":"near","from":["concept"],"to":["concept"]},{"edge":"in_domain","from":["concept"],"to":["domain"]},{"edge":"sub_domain","from":["domain"],"to":["domain"]}] as const;
+
+export const families = [{"family":"reading","skills":["read","read_aloud"]},{"family":"writing","skills":["write","assemble"]},{"family":"oral","skills":["listen","speak"]}] as const;
+
+export const maxTries = 3 as const;
+
+export const mediaAsset = "media://localhost/asset/" as const;
+
+export const mediaCapture = "media://localhost/capture/" as const;
+
+export const needs = ["built_from","spelled_with","said_with","uses","made_of","form_of"] as const;
+
+export const nodeKinds = ["char","comp","word","sound","concept","pattern","domain"] as const;
+
+export const paces = ["careful","natural","single"] as const;
+
+export const profileKinds = ["learner","guest","simulated"] as const;
+
+export const skills = ["listen","read","read_aloud","speak","write","assemble","spell"] as const;
+
+export const skillsOfKind = [{"kind":"char","skills":["read","write","assemble"]},{"kind":"comp","skills":["read","write"]},{"kind":"word","skills":["listen","read","read_aloud","speak","write"]},{"kind":"sound","skills":["listen","speak","spell"]},{"kind":"concept","skills":[]},{"kind":"pattern","skills":["listen","read"]},{"kind":"domain","skills":[]}] as const;
+
+/* Types */
+/**
+ *  An error that crosses a boundary (section 9): a code of the form `module.reason`, a
+ *  message, and a detail whose type its module gives, `()` where it has none, which JSON
+ *  writes as null.
+ */
+export type BoundaryError<D> = {
+	code: string,
+	message: string,
+	detail: D,
+};
+
+/**  The kind of a capture (section 6). */
+export type CaptureKind = "strokes" | "audio";
+
+/**  An attempt's context (section 6). */
+export type Context = "loop" | "review" | "cold" | "diagnosis" | "free" | "reading" | "practice";
+
+/**  A count and the total length, in milliseconds, of what was counted (section 5.6). */
+export type CountMs = {
+	count: number,
+	ms: number,
+};
+
+/**  What an answer given by hand was given with (section 5.6). */
+export type Device = "trackpad" | "mouse" | "keys";
+
+/**  The twelve edges (section 3). */
+export type EdgeKind = "built_from" | "form_of" | "variant_of" | "spelled_with" | "said_with" | "uses" | "made_of" | "means" | "kind_of" | 
+/**  Runs both ways (section 3); file 01 says how it is stored. */
+"near" | "in_domain" | "sub_domain";
+
+/**  The three families of skills (section 4), in lowercase as files 02 and 08 write them. */
+export type Family = "reading" | "writing" | "oral";
+
+/**  The seven kinds of node (section 2.1). */
+export type NodeKind = "char" | "comp" | "word" | "sound" | "concept" | "pattern" | "domain";
+
+/**  The pace of a clip (section 1). */
+export type Pace = "careful" | "natural" | "single";
+
+/**
+ *  The signals of one part of an attempt: those of a character of a handwritten word
+ *  (section 6, "Attempt parts"; file 03 section 4.9).
+ */
+export type PartSignals = {
+	thinking_ms: number,
+	working_ms: number,
+};
+
+/**  The kind of a profile (section 8.1). */
+export type ProfileKind = "learner" | "guest" | "simulated";
+
+/**
+ *  The twelve passive signals of an attempt (section 5.6), each a field of its own name.
+ *  A signal that the answer did not produce is null, and is still a field. Every whole
+ *  number is 32 bits wide: the bindings cannot carry a wider one as a number, and 2³²
+ *  milliseconds are forty-nine days, which no answer lasts.
+ */
+export type Signals = {
+	prompt_ms: number | null,
+	first_action_ms: number | null,
+	active_ms: number | null,
+	total_ms: number | null,
+	pauses: CountMs | null,
+	changes: number | null,
+	undos: number | null,
+	restarts: number | null,
+	replays: number | null,
+	interruptions: CountMs | null,
+	retakes: number | null,
+	device: Device | null,
+};
+
+/**  The seven skills (section 4). */
+export type Skill = "listen" | "read" | "read_aloud" | "speak" | "write" | "assemble" | 
+/**  The tool skill for pinyin, which belongs to no family. */
+"spell";
+
 /* Tauri Specta runtime */
 type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;
 
