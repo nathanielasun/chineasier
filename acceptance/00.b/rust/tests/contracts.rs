@@ -625,6 +625,29 @@ fn s020_the_signals_of_an_attempt_are_the_twelve_of_section_5_6() {
     assert_eq!(value["device"], json!("keys"));
     assert_eq!(serde_json::from_value::<Signals>(value).unwrap(), both);
 
+    // A record that holds a field more is read, and the field is left aside.
+    let plain = serde_json::to_value(signals()).unwrap();
+    let mut more = plain.clone();
+    more["extra"] = json!(1);
+    assert_eq!(serde_json::from_value::<Signals>(more).unwrap(), signals(), "a field more");
+    let mut more = plain.clone();
+    more["pauses"]["extra"] = json!("x");
+    assert_eq!(serde_json::from_value::<Signals>(more).unwrap(), signals(), "a field more in pauses");
+    let both = Signals { interruptions: Some(CountMs { count: 1, ms: 40 }), ..signals() };
+    let mut more = serde_json::to_value(&both).unwrap();
+    more["interruptions"]["extra"] = json!(true);
+    assert_eq!(serde_json::from_value::<Signals>(more).unwrap(), both, "a field more in interruptions");
+    let count: CountMs = serde_json::from_value(json!({"count": 1, "ms": 2, "extra": 3})).unwrap();
+    assert_eq!(count, CountMs { count: 1, ms: 2 });
+    let part: PartSignals = serde_json::from_value(json!({"thinking_ms": 1, "working_ms": 2, "extra": 3})).unwrap();
+    assert_eq!(part, PartSignals { thinking_ms: 1, working_ms: 2 });
+    // A record lacking one of the twelve is refused.
+    for name in &table {
+        let mut lacking = plain.clone();
+        lacking.as_object_mut().unwrap().remove(name);
+        assert!(serde_json::from_value::<Signals>(lacking).is_err(), "lacking {name}");
+    }
+
     // A record that is not whole numbers, or whose device is none of the three, is refused.
     let numbers = ["prompt_ms", "first_action_ms", "active_ms", "total_ms", "changes", "undos", "restarts", "replays", "retakes"];
     for field in numbers {
@@ -692,6 +715,10 @@ fn s022_an_error_that_crosses_a_boundary_has_a_code_a_message_and_a_detail() {
     let value = serde_json::to_value(&unit).unwrap();
     assert_eq!(value, json!({"code": "profile.missing", "message": "none", "detail": null}));
     assert_eq!(serde_json::from_value::<BoundaryError<()>>(value).unwrap(), unit);
+
+    let more: BoundaryError<Option<u32>> =
+        serde_json::from_value(json!({"code": "a.b", "message": "m", "detail": null, "extra": 1})).unwrap();
+    assert_eq!(more, BoundaryError { code: "a.b".into(), message: "m".into(), detail: None });
 
     let busy = Busy { holder: "install".into(), since_ms: 12 };
     let full = BoundaryError { code: "lock.taken".into(), message: "waiting".into(), detail: busy.clone() };

@@ -212,6 +212,31 @@ def test_s010_a_well_formed_id_of_each_kind_is_read() -> None:
 
 def test_s011_a_malformed_id_is_refused() -> None:
     assert faults(ids_beside(11)) == []
+    lone = [
+        "char:\ud800", "char:\udfff", "comp:\ud800", "comp:\udfff",
+        "word:\ud83d:ni3", "piece:\udc00:1",
+    ]  # fmt: skip
+    for text in lone:
+        for parse in (c.parse_id, c.parse_piece) if text.startswith("piece:") else (c.parse_id,):
+            try:
+                parse(text)
+            except c.IdError:
+                pass
+            else:
+                raise AssertionError(f"{text!r} is read by {parse.__name__}")
+    for call in (
+        lambda: c.parse_piece("piece:\udc00:1"),
+        lambda: c.make_id("char", "\ud800"),
+        lambda: c.make_id("comp", "\udfff"),
+        lambda: c.word_id("\udc80", "ni3"),
+        lambda: c.word_id("\ud83d", "ni3"),
+    ):
+        try:
+            call()
+        except c.IdError:
+            pass
+        else:
+            raise AssertionError("a lone surrogate was made into an ID")
 
 
 def test_s012_text_that_is_not_in_nfc_is_no_id() -> None:
