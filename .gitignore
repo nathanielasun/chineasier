@@ -5,11 +5,13 @@
 /data/
 
 # What the tools of each language leave behind: Cargo's builds, the interface's packages,
-# its build and SvelteKit's generated files, the Python environments, and the caches.
+# its build and SvelteKit's generated files, the schemas that
+# tauri-build writes on every build, the Python environments, and the caches.
 target/
 /app/node_modules/
 /app/build/
 /app/.svelte-kit/
+/src-tauri/gen/
 /pipeline/.venv/
 /speech/.venv/
 __pycache__/

@@ -1,0 +1,21 @@
+[package]
+name = "chineasier"
+description = "The Tauri shell of the program: its window, and the commands of the Rust core."
+default-run = "chineasier"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[build-dependencies]
+tauri-build = { workspace = true }
+
+[dependencies]
+tauri = { workspace = true }
+tauri-specta = { workspace = true }
+specta = { workspace = true }
+specta-typescript = { workspace = true }
+
+[lints]
+workspace = true
