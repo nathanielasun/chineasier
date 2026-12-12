@@ -762,7 +762,20 @@ def sources_holding(files: dict[str, str]) -> list[Failure]:
         return network.check_sources(root)
 
 
-CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index#"
+def configs_beside(paths: list[str]) -> list[Failure]:
+    """The check that the configuration has one file, in a repository that holds these
+    files, each with an empty object in it. Git lists them, so a file that is not added
+    counts too."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        subprocess.run(["git", "init", "--quiet"], cwd=root, check=True)
+        for path in paths:
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_text("{}\n")
+        return network.check_one_config(root)
+
+
+CRATES_IO ="registry+https://github.com/rust-lang/crates.io-index#"
 
 
 def cargo_metadata(edge: bool, hyper_listed: bool = True) -> dict[str, object]:
@@ -3163,6 +3176,52 @@ CASES = [
                 "csp": {"default-src": ["'self'"], "connect-src": "'self' ipc:"},
                 "devCsp": "default-src 'self'; connect-src http://localhost:1420 ws://localhost:1420",
             }
+        ),
+    ),
+    Case(
+        "network: files beside the config that Tauri reads as configuration, whatever they hold",
+        lambda: configs_beside(
+            [
+                network.POLICY,
+                "src-tauri/tauri.macos.conf.json",
+                "src-tauri/Tauri.toml",
+                "src-tauri/tauri.conf.json5",
+                "src-tauri/tauri.ios.conf.json5",
+                "src-tauri/Tauri.windows.toml",
+                "src-tauri/tauri.linux.conf.json",
+            ]
+        )
+        + configs_beside([network.POLICY, "src-tauri/Tauri.MacOS.Conf.JSON"])
+        + configs_beside(["src-tauri/Tauri.conf.json"]),
+        (
+            "src-tauri/tauri.macos.conf.json:0: network: Tauri lays this file over `src-tauri/tauri.conf.json` when it "
+            "builds for macOS: the configuration has one file",
+            "src-tauri/Tauri.toml:0: network: Tauri reads this file as its configuration where",
+            "src-tauri/tauri.conf.json5:0: network: Tauri reads this file as its configuration where",
+            "src-tauri/tauri.ios.conf.json5:0: network: Tauri lays this file over `src-tauri/tauri.conf.json` when "
+            "it builds for iOS",
+            "src-tauri/Tauri.windows.toml:0: network: Tauri lays this file over `src-tauri/tauri.conf.json` when it "
+            "builds for Windows",
+            "src-tauri/tauri.linux.conf.json:0: network: Tauri lays this file over `src-tauri/tauri.conf.json` when "
+            "it builds for Linux",
+            "src-tauri/Tauri.MacOS.Conf.JSON:0: network: Tauri lays this file over `src-tauri/tauri.conf.json` when "
+            "it builds for macOS, as `tauri.macos.conf.json`, on a disk that does not tell capitals",
+            "src-tauri/Tauri.conf.json:0: network: its name differs from `tauri.conf.json`'s in capitals alone",
+        ),
+    ),
+    Case(
+        "network: the config alone, beside files that Tauri does not read as configuration",
+        lambda: configs_beside(
+            [
+                network.POLICY,
+                "src-tauri/notes.json",
+                "src-tauri/tauri.conf.json.orig",
+                "src-tauri/tauri.macos.json",
+                "src-tauri/capabilities/default.json",
+                "src-tauri/gen/tauri.macos.conf.json",
+                "app/tauri.macos.conf.json",
+                "Tauri.toml",
+            ]
         ),
     ),
     Case(

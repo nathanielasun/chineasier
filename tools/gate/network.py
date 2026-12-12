@@ -8,7 +8,10 @@ only downloads are those the architecture names. A script can hold four things t
   `default-src` does, and so does a source that lets the page reach every host, as `*` or
   a scheme of the network alone does. The policy for development (`devCsp`), where there
   is one, is held to the same, except that it may name `localhost` and the names that end
-  in `.localhost`, which Tauri gives its own schemes.
+  in `.localhost`, which Tauri gives its own schemes. The policy is read from `POLICY`
+  alone, so no other file that Tauri reads as configuration may be beside it, whatever it
+  holds (`CONFIGURATIONS`): Tauri would lay the file of a platform over it, and read
+  `tauri.conf.json5` or `Tauri.toml` where it is missing.
 - No crate that speaks to the network is among the workspace's dependencies, unless
   `EXCEPTED` names it with a reason. The dependencies are the crates that Cargo's own
   resolution for the program's target, `TARGET`, holds (`TREE`), each of which a member of
@@ -42,6 +45,28 @@ from documents import Failure
 CHECK = "network"
 POLICY = "src-tauri/tauri.conf.json"
 LOCK = "Cargo.lock"
+
+# The platforms for which Tauri reads a file of configuration of their own, by the word of
+# the file's name, with the name a reader knows them by.
+PLATFORMS = {"macos": "macOS", "windows": "Windows", "linux": "Linux", "android": "Android", "ios": "iOS"}
+# Each name of a file that Tauri reads as its configuration in the folder of `POLICY`, with
+# the platform it is read for, or nothing: tauri-utils' `src/config/parse.rs`, whose
+# `read_from` reads `tauri.conf.json`, else `tauri.conf.json5`, else `Tauri.toml`, and lays
+# over it, by JSON Merge Patch, the file of the platform it builds for, in any of the three
+# forms. The program has one target and one file, `POLICY`: a file of any other of these
+# names fails whatever it holds, since the policy the program is built with would not be
+# the one that is checked. The names are held the same in capitals and small letters, as
+# macOS's disk holds them by default, so that Tauri finds `Tauri.MacOS.conf.json` there.
+CONFIGURATIONS: dict[str, str | None] = {
+    "tauri.conf.json": None,
+    "tauri.conf.json5": None,
+    "Tauri.toml": None,
+    **{
+        name: platform
+        for platform in PLATFORMS
+        for name in (f"tauri.{platform}.conf.json", f"tauri.{platform}.conf.json5", f"Tauri.{platform}.toml")
+    },
+}
 
 # The crates that speak to the network: clients and servers of HTTP, of WebSockets and of
 # QUIC, resolvers of names, mail, the plugins of Tauri that reach a server, and the crates
@@ -553,8 +578,41 @@ def check_config(root: Path) -> list[Failure]:
     return failures
 
 
+def check_one_config(root: Path) -> list[Failure]:
+    """A failure for each file beside `POLICY`, among those git tracks or would track, that
+    Tauri would read as configuration (`CONFIGURATIONS`), whatever it holds. Tauri reads
+    only the folder itself, so a file in a folder under it is not read, and passes."""
+    folder, _, own = POLICY.rpartition("/")
+    names = {name.casefold(): name for name in CONFIGURATIONS}
+    failures: list[Failure] = []
+    for path in toolchain.files_of(root, [folder]):
+        parent, _, name = path.rpartition("/")
+        known = names.get(name.casefold())
+        if parent != folder or path == POLICY or known is None:
+            continue
+        platform = CONFIGURATIONS[known]
+        if known == own:
+            role = (
+                f"its name differs from `{own}`'s in capitals alone, and a disk that does not tell capitals from "
+                "small letters, as macOS's by default does not, reads the two names as one file"
+            )
+        else:
+            if platform is not None:
+                role = f"Tauri lays this file over `{POLICY}` when it builds for {PLATFORMS[platform]}"
+            else:
+                role = f"Tauri reads this file as its configuration where `{POLICY}` is missing"
+            if name != known:
+                role += (
+                    f", as `{known}`, on a disk that does not tell capitals from small letters, as macOS's by "
+                    "default does not"
+                )
+        message = f"{role}: the configuration has one file, `{POLICY}`, whose policy alone the gate checks"
+        failures.append(Failure(CHECK, path, 0, message))
+    return failures
+
+
 def check(root: Path) -> list[Failure]:
-    failures = check_config(root)
+    failures = check_config(root) + check_one_config(root)
 
     failures += check_workspace(root)
 
