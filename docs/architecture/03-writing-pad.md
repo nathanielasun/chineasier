@@ -63,9 +63,9 @@ fixes every field.
   "chars": [ { "done_at": 5230 } ],
   "strokes": [
     { "char": 0, "removed_at": 3100, "cut": false,
-      "points": [[0.412, 0.233, 0, null], [0.415, 0.241, 11, null]] },
+      "points": [[0.412, 0.233, 0, null], [0.42, 0.245, 11, null]] },
     { "char": 0, "removed_at": null, "cut": false,
-      "points": [[0.41, 0.24, 3700, null], [0.57, 0.24, 4050, null]] }
+      "points": [[0.41, 0.24, 3700, null], [0.42, 0.24, 3711, null]] }
   ],
   "events": [ { "t": 3100, "kind": "undo" }, { "t": 5230, "kind": "done" } ]
 }

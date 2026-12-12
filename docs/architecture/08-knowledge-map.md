@@ -687,10 +687,12 @@ common:
 | A sound | Its pitch shape, larger. The sound plays. |
 
 **A look** is the moment an unmet item's meaning or sound was given away: its card
-appeared with a picture or English on it, its sound played, or its detail view opened.
-The web view reports it with `map_looked` at that moment. File 02 records a `looked`
-event, and from then on takes no answer on that node as a sign of what the learner knew
-before (its section 4.11).
+appeared with a picture or English on it, its sound played, or its detail view opened. On
+the fields sheet a term taken from the search by its English is looked at too, and file 09
+section 4.9 says which term that is where several are shown by one English. The web view
+reports it with `map_looked` at that moment. File 02 records a `looked` event, and from
+then on takes no answer on that node as a sign of what the learner knew before (its
+section 4.11).
 
 - **A quick touch and "go on" is not a look.** The card has not appeared, nothing was
   given away, and the item is tried cold.

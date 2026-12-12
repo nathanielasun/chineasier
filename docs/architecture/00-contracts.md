@@ -537,7 +537,7 @@ File `{attempt_id}.strokes.json`:
   "device": { "kind": "trackpad", "source": "appkit-touch", "width_mm": 132.0, "height_mm": 82.0,
               "force_source": "multitouch-private" },
   "strokes": [
-    { "char": 0, "removed_at": null, "points": [[0.412, 0.233, 0, 0.31], [0.415, 0.241, 8, 0.36]] }
+    { "char": 0, "removed_at": null, "points": [[0.412, 0.233, 0, 0.31], [0.42, 0.245, 11, 0.36]] }
   ]
 }
 ```
