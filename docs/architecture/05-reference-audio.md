@@ -200,9 +200,12 @@ Four preferences, read and changed through file 02's preference commands:
 | `audio.intro_voice` | `default`, or the ID of a voice that qualifies (4.10) |
 
 An attempt's `prompt` (file 00 section 6) lists every clip played for the question, in
-order, each by its asset ID, its voice and its pace, with the time it started. The voice
-and the pace are written out, not left to be looked up: a later build may have replaced
-the clip or dropped its voice, and the record must still show exactly what was heard.
+order, each by its asset ID, its voice and its pace, with the speed it played at and the
+time it started. The voice and the pace are written out, not left to be looked up: a later
+build may have replaced the clip or dropped its voice, and the record must still show
+exactly what was heard. The speed is written for the same reason. A clip that a reading
+stretched keeps the asset, the voice and the pace of the clip it was made from (3.3), so
+those three do not say how fast it was heard.
 
 The output device is a setting of the installation, in `settings.json`.
 

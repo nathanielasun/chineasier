@@ -104,7 +104,7 @@ example the learner hears 女 and chooses its picture.
   "phrase": null,
   "phrase_target": null,
   "clips": [ { "asset": "3f9c21aa04be7d55", "voice": "chaowen", "pace": "careful",
-               "at": 0, "replay": false } ],
+               "speed": 1, "at": 0, "replay": false } ],
   "reference": null,
   "expected": null,
   "field": { "layout": "ring", "places": [
@@ -131,7 +131,7 @@ example the learner hears 女 and chooses its picture.
 | `word` | When the node is a character and the question was put through a word, the word that was asked for (file 00). Otherwise null. |
 | `phrase` | The phrase the question was asked through, or null. |
 | `phrase_target` | For a word asked inside a phrase, `{ word, ord, char_index }`, as file 02's context names them (its section 3.5), with `char_index` null except in a gap build. Where the node is a character, `word` above holds the same word. Null for a whole-phrase choice and for prompts without a phrase target. |
-| `clips` | Every clip played up to the answer, in order, each as `{ asset, voice, pace, at, replay }`: its asset, its voice and its pace written out (file 05), the time it started in milliseconds from the start of the prompt, and whether the learner asked for it. |
+| `clips` | Every clip played up to the answer, in order, each as `{ asset, voice, pace, speed, at, replay }`: its asset, its voice and its pace written out (file 05), the speed it played at, the time it started in milliseconds from the start of the prompt, and whether the learner asked for it. `speed` is 1 for a clip played as it was made. Where a reading played the clip stretched, it is the speed that file 05's `audio_stretched` returned for that play (file 09 section 4.16), which is 1 again where the sound could not be stretched. |
 | `reference` | For a spoken answer, the clip it is to be compared with, as `{ asset, voice, pace }`. It is the clip last heard before the take that was kept, or, where the question played none, the clip of 4.15. The voice and the pace are written out because a later build may no longer hold the clip, and a rescore then needs them to choose the clip that stands in (file 06). Null for any other answer. |
 | `expected` | The saved speech specification from file 06 section 3.2, including utterance kind, accepted readings, judged positions and reference. Its judged positions come from `phrase_target` where applicable. This is core-only scoring data. Null for other exercises. |
 | `field` | The layout, which is `ring`, or `page` for a question on a passage (4.1), its places, the correct place as `answer`, and the expected learner node as `target`. Each entry of `places` has its `place` and what stands there: a picture's `concept` and `asset`; a strip's `phrase`; a sound tile's `clip`, as `{ asset, voice, pace }`; a pitch shape's `tone`, from 1 to 4; or, on a page, a written choice's `text`. A technical term stands as a picture does, with a null `asset`. It also records `node` for mix-up attribution when an identifiable learner node applies. For a picture this is the named word of that first meaning or the character or part represented. For a strip it is the strip's pattern, if any. For a pitch shape it is the built sound with the asked syllable and chosen tone, if any. A cold distractor or other unattributed place has a null node. So has every place of a question on a passage, whose `target` is null as well, so that nothing there is read as a mix-up. A field stays fixed for every try and is null for written, built, typed or spoken answers. A built response holds its own palette (file 04). |
@@ -838,6 +838,12 @@ or built answer the picture does that. For the rest:
 | `picture_say` | A word whose picture another met word also means is not asked this way while both are met. File 01's report lists such pairs. |
 | `write` of a word, in a cold check | The picture stands alone there (4.4), with no clip to say which word is meant. A word whose first meaning is also the first meaning of another built word is therefore not checked cold in writing, by the program or from the map: it is on no writing ladder, `learner_cold_check` gives no question for it, nor for its character where it is written with one (file 02 section 4.11), and its writing is taught and never marked `check`. |
 | `write`, `build` of a piece asked as itself | Its picture is the picture of no met word and of no other met character or part whose `hint` is that concept. Where it is, as the picture for grass would be for 艹 once 草 is met, the picture no longer says which of the two to write, and the piece is not asked to be written alone. It is still recognised, by `see_pick`, and its writing is still credited from the characters that contain it (file 02). The answers a picture could be asking for are found with file 01's `hinted_by`, for characters and parts, whether the concept is their own hint or the first meaning of their word, and `words_for` at rank 0, for words. File 01's report lists pieces that share a hint. |
+
+A technical term's English stands where a picture would (file 09 section 4.6). In the
+rules of this table that turn on a picture or on a first meaning, two terms whose English
+is the same are two words with one picture, though each has a concept of its own. File
+09's `term` returns the terms that share a term's English (its section 3.2), and the
+report of its `resolve terms` lists them.
 
 **Pictures, for a cold check.** The learner has not been taught the word, so the first
 rule is turned round: every other picture is of a concept they have not met. Nothing can
@@ -2772,7 +2778,7 @@ could not be asked is owed as unasked once it can be.
    - A choice is scored by `lesson.pick`, whose detail names the node chosen. The
      attempt's `prompt` has `pictures`, `written`, `word` and `phrase` filled as the step
      showed them, lists the field with a node for each picture, and lists every clip with
-     its voice and pace. Its `response` lists every touch.
+     its voice, its pace and its speed. Its `response` lists every touch.
    - A check put through a whole has that whole as its `node_id` and the node it was made
      for in `prompt.for`.
    - A question whose first try was wrong comes back at least `again_gap` turns later, or

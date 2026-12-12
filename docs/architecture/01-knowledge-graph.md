@@ -124,7 +124,7 @@ holds, it stops and names what lacks one. The table says who adds a row to each 
 | `registry/concepts.tsv` | `code`, `anchor`, `label_en`, `status`, `replaced_by` | Concept codes. Rows are never deleted or renumbered. A mistaken code is set to `retired`, optionally naming its replacement. A retired code has no node in any later build. A replacement that is named goes into the build's `replaced` table (2.4), which is the only trace of a retired code that reaches the app. Rows are added as section 4.5 says. |
 | `registry/components.tsv` | `code`, `description`, `status` | Codes for parts Unicode does not encode. Same rules. A row is added by hand, together with the line of `curation/components.tsv` that forces the part in and names it by this code. |
 | `registry/patterns.tsv` | `code`, `syllabus_number`, `status` | Codes for grammar patterns. Same rules. `registry sync` adds a row for each grammar point of the syllabus that has none, matched by `syllabus_number`. |
-| `registry/phrases.tsv` | `code`, `source`, `text`, `status` | Codes for phrases. Same rules. `resolve phrases` adds a row for each phrase it accepts, matched by `source` and `text`. File 09's `texts take` adds one, with the source `bank`, for each sentence of a text it accepts. |
+| `registry/phrases.tsv` | `code`, `source`, `text`, `status` | Codes for phrases. Same rules. `resolve phrases` adds a row for each phrase it accepts, matched by `source` and `text`. File 09's `texts take` adds one, with the source `bank`, for each sentence of a text it accepts, and for the statement of each of that text's questions that has passed or passes later (file 09 section 3.1). |
 | `registry/regions.tsv`, `registry/spans.tsv`, `registry/layout.tsv` | In file 08 section 2.1 | The map's regions, and the place of each word and pattern on it. File 08's `layout place` adds the rows, and its section 2.1 says from when a row may no longer be changed. |
 | `registry/passages.tsv`, `registry/field_regions.tsv`, `registry/field_spans.tsv`, `registry/field_layout.tsv` | In file 09 sections 2.3 and 2.5 | The codes of the passages, and the fields sheet of the map. File 09's `texts take` and file 08's `layout place` add the rows. |
 | `curation/fields.tsv`, `curation/field_pages.tsv`, `curation/terms/`, `curation/terms.tsv`, `curation/names.tsv`, `curation/texts/` | In file 09 sections 2.2 and 2.3 | The fields with their lists of terms, the names, and the texts of the bank with their records. |
@@ -176,9 +176,9 @@ back to unresolved. It never accepts a row and never writes content.
 Schema version 1. Types are SQLite types. Tables marked † also have a `source_id` column.
 
 **`meta`**: `key`, `value`. Keys: `content_version`, `schema_version`, `pipeline_version`,
-`licences`, `redistributable`, `clips_hash` (section 4.1). No timestamps: the time of a
-build goes in `data/build/build.json`, beside the database, so the database depends only
-on its inputs.
+`licences`, `redistributable`, `clips_hash` (section 4.1), and file 09's
+`english_spelling` (its section 4.3). No timestamps: the time of a build goes in
+`data/build/build.json`, beside the database, so the database depends only on its inputs.
 
 **`source`**: `source_id`, `name`, `version`, `licence`, `url`, `retrieved_on`, `sha256`.
 All copied from the lock file.
@@ -538,9 +538,10 @@ fetch → parse → select → link → curate → assets → emit → check
   `origins.tsv` and `curation/generated/`, then runs the hooks. The `layout` hook reads
   the three placement registries and `config.toml` (file 08). The `clips` hook reads file
   05's store, and through it `clips.tsv` and `voices.toml`. The `domains` hook reads file
-  09's curation files and registries. The gaps that rest on media, `picture` and `clip`,
-  are written here. What depends on other gaps is worked out last of all, once those are
-  known: the inherited gaps, and a pattern's `phrases` gap (4.7).
+  09's curation files and registries, and `config.toml` for the spelling table it works a
+  term's `english_key` out with (file 09 section 4.3). The gaps that rest on media,
+  `picture` and `clip`, are written here. What depends on other gaps is worked out last of
+  all, once those are known: the inherited gaps, and a pattern's `phrases` gap (4.7).
 - **emit**: writes `content.db` and media. It reads `licences.toml`, which decides
   `meta.redistributable` (2.2).
 - **check**: the checks in section 8.
@@ -962,10 +963,11 @@ selection alone: only the reading the syllabus lists.
    grammar word.
 4. **A concept's code is issued when the decision that needs it is saved**, by a resolver
    or a review page as it writes `senses.tsv`. For a technical term that resolver is file
-   09's `resolve terms`, which gives the term a concept of its own, marked `english`, and
-   `resolve senses` passes such a term over. The one exception is a hierarchy ancestor,
-   which rests on no decision and gets its code from `registry sync` (step 5). `build`
-   issues none and stops if a decision refers to a concept without an active code.
+   09's `resolve terms`, which gives the term a concept of its own, marked `english`, with
+   the term's word ID as the `anchor` of its row in the registry (file 09 section 4.2),
+   and `resolve senses` passes such a term over. The one exception is a hierarchy
+   ancestor, which rests on no decision and gets its code from `registry sync` (step 5).
+   `build` issues none and stops if a decision refers to a concept without an active code.
 5. **Hierarchy.** An ancestor is kept when it is the lowest shared ancestor of at least one
    pair of built concepts and is not in `hierarchy_stop.tsv`. Each concept gets a `kind_of`
    edge to its nearest kept ancestor on each line of descent. Kept ancestors are concept

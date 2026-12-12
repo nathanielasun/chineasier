@@ -461,7 +461,7 @@ One row per try, written once and never changed.
 | `skill` | text | One of the skills of section 4. |
 | `exercise` | text | Exercise type, from the catalogue in file 07. |
 | `guess_chance` | real | The exercise's guess chance as presented. For a choice it depends on the number of choices shown, and for a choice of tone on the tones the learner has met (file 07). |
-| `prompt` | JSON | What was shown and played, plus the scoring data that file 07 fixes. Includes the target cue picture or field with the right place and the available choice attributions, the phrase and target occurrence when applicable, and clips by asset, start time, voice and pace. For speech it includes the reference and the exact expected utterance, its kind, accepted readings and judged positions (files 06 and 07). |
+| `prompt` | JSON | What was shown and played, plus the scoring data that file 07 fixes. Includes the target cue picture or field with the right place and the available choice attributions, the phrase and target occurrence when applicable, and clips by asset, start time, voice, pace and speed. For speech it includes the reference and the exact expected utterance, its kind, accepted readings and judged positions (files 06 and 07). |
 | `response` | JSON or null | The answer when it is not a capture: option chosen, parts placed, or "don't know". |
 | `capture_kind` | text or null | `strokes`, `audio`, or null. |
 | `capture_path` | text or null | Path of the capture file, relative to the captures folder. |

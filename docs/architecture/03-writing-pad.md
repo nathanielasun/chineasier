@@ -216,7 +216,7 @@ ended (section 6). Both arrive as `cancel`.
 
 | Command | Returns |
 |---|---|
-| `ink_score(capture_path, expected)` | `{ score, correct, detail, parts }` for a saved trace: the attempt's fields of those names and its attempt parts (2.2). `expected` takes the same ordered IDs as `pad_begin`, including the part's own ID when a writable part was asked on its own. It needs nothing else: the time from the prompt to the first contact is in the trace (2.1), so an old attempt is scored again from its file alone. Where the reference of an expected character is missing, the result is unscored: `score` and `correct` are null, `parts` is empty, and `detail` is `{ reason, missing }`, with the reason `no_reference` and the characters that have none. |
+| `ink_score(capture_path, expected)` | `{ score, correct, detail, parts }` for a saved trace: the attempt's fields of those names and its attempt parts (2.2). `expected` takes the same ordered IDs as `pad_begin`, including the part's own ID when a writable part was asked on its own. The trace supplies the timing (2.1). To rescore, the caller supplies the expected IDs again and the scorer looks up their reference strokes. Where a reference is missing, the result is unscored: `score` and `correct` are null, `parts` is empty, and `detail` is `{ reason, missing }`, with the reason `no_reference` and the expected IDs whose strokes are missing. |
 | `ink_reference(char)` | For a character or writable part ID, its reference strokes prepared for drawing an outline and animating stroke order: a list, in stroke order, of `{ outline, median }` as file 01's `stroke` table has them, in coordinates from 0 to 1. |
 
 Inside the `ink` crate the same work is three pure functions: `prepare(reference)`,

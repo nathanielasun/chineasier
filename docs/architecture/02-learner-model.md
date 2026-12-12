@@ -311,8 +311,9 @@ its `host` gap, gives this one. `no_host` is for a ready node that is never aske
 own while nothing ready that contains it, or is said with it, can carry the question.
 `shared_meaning` is for the `write` of an untaught word whose first meaning another built
 word shares, and of the character of such a word that is written with one character, whose
-writing is the character's. With `skill` null it takes the first of `listen`, `read` and
-`write` that the node tracks.
+writing is the character's. Two technical terms with one English count as sharing a first
+meaning (4.11). With `skill` null it takes the first of `listen`, `read` and `write` that
+the node tracks.
 
 **`learner_record_attempt(attempt, parts)`** takes file 00's attempt record without
 `session_id` and `content_version`, which it stamps. It returns:
@@ -1208,6 +1209,8 @@ marked `keep`, with the skill it was shown through. It is not brought and costs 
   reviews is therefore never left with nothing new on offer. Where every phrase of the
   pattern contains a word that is unmet, or that still needs something unmet, the pattern
   waits for the phrase that lacks the fewest such words, the smaller ID breaking a tie.
+  Before this comparison, leave out lines containing an unmet technical term that the
+  pattern cannot bring. Where every line is left out, the tier rule below applies.
   Those words are candidates for a building-block loop.
 - **One new thing.** Each phrase brings at most one new thing: the pattern, or a new word
   whose characters are met along with everything those characters need. Such a word brings
@@ -1224,8 +1227,11 @@ usefulness for each unit of one plus cost, and the building-block loop where the
 level. A phrase loop that would bring nothing new is not proposed. Ageing applies to
 patterns and words alike, so neither kind starves the other.
 
-**Tiers.** Candidates come from the next tier only when every ready word and pattern of the
-current one is met, held-back words apart. There are two exceptions.
+**Tiers.** Candidates come from the next tier only when every ready word and pattern of
+the current one is met, held-back words apart. A pattern whose only usable lines require
+an unmet technical term kept outside the tier (file 09 section 4.2) waits, and like a
+held-back word it does not keep the tier closed. Its lines can be used once their words
+meet the phrase-loop rules above. Two exceptions let a word be offered ahead of its tier.
 
 - **A destination.** Nodes on its route may come from any tier, and take up to
   `destination_share` of each allowance in force, rounded up to a whole element, so that a
@@ -1353,11 +1359,12 @@ A grammar word is never on a ladder and never marked `check`. No cold check can 
 outside a phrase (file 00 section 4). It is taught, and without the microphone its first
 check comes inside a phrase. A word whose first meaning another built word shares is on no
 writing ladder, and its writing side is never marked `check`: a cold check in writing
-shows the picture alone, which would ask for either word (file 07 section 4.5).
-`learner_cold_check` gives no question for its writing either while it is untaught, nor
-for that of its character where it is written with one, and says `shared_meaning`, so the
-map goes on to another of its skills (file 08 section 4.11). Its checks by ear and by
-sight are as any word's.
+shows the picture alone, which would ask for either word (file 07 section 4.5). Two
+technical terms whose English is the same are such words, though their concepts differ:
+file 09's `term` names them (its sections 3.2 and 4.6). `learner_cold_check` gives no
+question for its writing either while it is untaught, nor for that of its character where
+it is written with one, and says `shared_meaning`, so the map goes on to another of its
+skills (file 08 section 4.11). Its checks by ear and by sight are as any word's.
 
 **During study.** For each family and scope the model keeps a running estimate of how
 likely an unmet word above the edge is to be known already.
@@ -1737,7 +1744,7 @@ for them. Nothing is deleted.
 | Duplicate | The database is copied first, with SQLite's backup mechanism, and the captures folder after it, so that every row in the copy has its capture. No run is in hand while this is done: profiles are managed from settings, which opens only from the opening screen. The copy gets a new ID and `copied_from`. |
 | Archive | `archived_at` is set. The profile is hidden, not removed. |
 | Export | The folder is packed into one file, an archive with a format number, in the same order: the database, then the captures. Before it is written the learner is told, in settings, that the file holds every recording of their voice and every stroke they have drawn. |
-| Import | The file is checked before anything is unpacked. Its format number is one this program reads. It holds a `profile.json` and a `user.db`, and nothing outside the layout of file 00 section 8. No name in it is absolute or climbs out of the folder. The database opens, and its schema version is no newer than the program's. Then it is unpacked into a new folder and migrated. If its ID is already present, it gets a new one and `copied_from`. A file that fails any check is refused whole, with the reason. |
+| Import | The file is checked before anything is unpacked. Its format number is one this program reads. It holds a `profile.json` and a `user.db`, and nothing outside the layout of file 00 section 8. No name in it is absolute or climbs out of the folder. The database opens, and its schema version is no newer than the program's. The capture of every attempt whose `capture_path` is not null is in the file. An attempt that has no capture, as a choice has none, is in order. So is a capture that no attempt names, and so is a file that holds none of those, which an export may leave out (below). Then the file is unpacked into a new folder and migrated. If its ID is already present, it gets a new one and `copied_from`. A file that fails any check is refused whole, with the reason. |
 | Delete | After explicit confirmation, the folder is removed. |
 | Guest | A profile of kind `guest` is created and removed when the guest session ends. Any left behind by a crash are removed at the next start. |
 
@@ -1758,13 +1765,15 @@ pause until it works. The attempt row and its parts are written in one transacti
 **A capture with no row is expected, and harmless.** Three things leave one: a take that
 was set aside, a trace abandoned when a lesson was left (files 03 and 06), and an answer
 lost to a crash between its capture and its row. Nothing reads such a file but the tools
-that study raw captures, and it stays in the folder until the profile is deleted.
-They are kept on purpose. Every stroke and every recording is kept so that scoring can be
-run again as it improves, and a take that was set aside is part of how an answer was
-reached. `learner captures` reports how many there are and how much room they take.
-Duplicating copies the folder whole. An export includes these too, unless the learner
-chooses to leave out the captures that no attempt names, which the export's own message
-offers. Every attempt in an export has its capture either way.
+that study raw captures, and it stays in the folder until the profile is deleted. They are
+kept on purpose. Every stroke and every recording is kept so that scoring can be run again
+as it improves, and a take that was set aside is part of how an answer was reached.
+`learner captures` reports how many there are and how much room they take. Duplicating
+copies the folder whole. An export includes these too, unless the learner chooses to leave
+out the captures that no attempt names, which the export's own message offers. A voice
+check's recording is one of those: its calibration row names it and no attempt does, and
+the row already holds what was measured from it (file 06 section 2.2). Every attempt in an
+export has its capture either way.
 
 ### 4.18 Simulated learners
 
@@ -1967,11 +1976,14 @@ Exact function names in these crates are confirmed when the project is scaffolde
 1. **Profile store.** Create, duplicate, export and import. An exported and re-imported
    profile replays to identical derived state. Every attempt row in a duplicate or an
    export has its capture. An import file that names a path outside its folder, or holds a
-   database newer than the program, is refused and nothing is unpacked. A capture with no
-   row is left where it is and read by nothing. A guest folder left behind is removed at
-   start. A duplicate stopped after its database is copied and before its captures are is
-   in no list of profiles, and its folder is gone after the next start. A failed migration
-   leaves the original intact.
+   database newer than the program, is refused and nothing is unpacked. So is one that
+   lacks the capture of an attempt whose `capture_path` is not null. One that holds an
+   attempt with no capture and a capture that no attempt names is taken. So is an export
+   of a profile with a voice check, made without the captures that no attempt names. A
+   capture with no row is left where it is and read by nothing. A guest folder left behind
+   is removed at start. A duplicate stopped after its database is copied and before its
+   captures are is in no list of profiles, and its folder is gone after the next start. A
+   failed migration leaves the original intact.
 2. **Lasting record.** No lasting row is ever updated or deleted; a second write to the same
    attempt is rejected. `seq` has no gaps or repeats. A capture exists on disk before its
    row does, and when the capture cannot be written no row appears.
@@ -2148,7 +2160,11 @@ Exact function names in these crates are confirmed when the project is scaffolde
     taught now. When something is left and none of it can be taught now, as while `listen`
     is not askable, it returns no loop with `waiting`. When nothing is left it returns
     `all_met`. A tier whose only unmet word is a held-back grammar word is finished, and
-    the next tier opens. A pattern that uses two words, one of them held back, is offered
+    the next tier opens. The same happens when the only unmet pattern has just one example
+    and that example needs an unmet technical term in a closed field. The term is offered
+    under the field rules. Give the pattern a second line waiting for a later-tier
+    ordinary word. That word becomes a candidate even when the field term's line has the
+    smaller ID. A pattern that uses two words, one of them held back, is offered
     once the other is met. Review distinguishes owed work from extra practice even with
     three met nodes. With every met skill firm and nothing due it is empty, and says so. A
     learner who never reviews is never blocked, and their loops shrink to the floor. With
