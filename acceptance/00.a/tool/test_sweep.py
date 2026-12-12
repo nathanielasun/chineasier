@@ -360,6 +360,74 @@ class UnreadFiles(unittest.TestCase):
                 finally:
                     reset(folder)
 
+    # The settings of mypy, of pytest and of ruff have one home in each package: a file that
+    # one of these tools would read in its place fails by name, wherever it is.
+    def _fails_by_name(self, files: dict[str, str], untracked: tuple[str, ...] = ()) -> None:
+        folder = set_up_copy()
+        reset(folder)
+        without_any_tests(folder)
+        try:
+            for relative, text in files.items():
+                write(folder, relative, text)
+            tracked = [r for r in files if r not in untracked]
+            run(["git", "add", "-f", "--", *tracked], cwd=folder)
+            status, failures = gate_failures(folder)
+            self.assertEqual(1, status)
+            for relative in files:
+                self.assertTrue(
+                    [f for f in failures if f["path"] == relative or relative in f["message"]],
+                    f"no failure names {relative}: {failures}",
+                )
+        finally:
+            reset(folder)
+
+    def test_s040_a_mypy_ini_beside_the_settings_fails_by_its_name(self) -> None:
+        self._fails_by_name({"pipeline/mypy.ini": "[mypy]\nfiles = src\n"})
+
+    def test_s040_a_setup_cfg_in_the_speech_package_fails_by_its_name(self) -> None:
+        self._fails_by_name({"speech/setup.cfg": "[mypy]\nfiles = src\n"})
+
+    def test_s040_a_ruff_toml_in_a_sub_folder_fails_by_its_name(self) -> None:
+        self._fails_by_name({"pipeline/tests/ruff.toml": "line-length = 200\n"})
+
+    def test_s040_a_pytest_toml_at_the_top_of_the_repository_fails_by_its_name(self) -> None:
+        self._fails_by_name({"pytest.toml": ""})
+
+    def test_s040_a_second_pyproject_toml_fails_by_its_name(self) -> None:
+        self._fails_by_name({"tools/pyproject.toml": "[tool.ruff]\nline-length = 200\n"})
+
+    def test_s040_each_other_name_of_the_list_fails_by_its_name(self) -> None:
+        names = (
+            ".mypy.ini",
+            "tox.ini",
+            "pytest.ini",
+            ".pytest.ini",
+            ".pytest.toml",
+            "ruff.toml",
+            ".ruff.toml",
+            "setup.cfg",
+        )
+        for name in names:
+            with self.subTest(name=name):
+                self._fails_by_name({f"pipeline/{name}": ""})
+
+    def test_s040_a_file_that_git_does_not_track_yet_and_would_fails_by_its_name(self) -> None:
+        self._fails_by_name({"speech/.ruff.toml": "line-length = 200\n"}, untracked=("speech/.ruff.toml",))
+
+    def test_s040_the_two_packages_own_pyproject_toml_are_not_named(self) -> None:
+        folder = set_up_copy()
+        reset(folder)
+        without_any_tests(folder)
+        try:
+            _, failures = gate_failures(folder)
+            for relative in ("pipeline/pyproject.toml", "speech/pyproject.toml"):
+                self.assertFalse(
+                    [f for f in failures if f["path"] == relative],
+                    f"{relative} is the home of the settings, and fails: {failures}",
+                )
+        finally:
+            reset(folder)
+
 
 # ---------------------------------------------------------------------------------------
 # 41: a source that is not UTF-8
