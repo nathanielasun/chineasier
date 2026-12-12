@@ -2684,13 +2684,13 @@ Exact versions of Svelte, SvelteKit and Tauri are fixed when the project is scaf
 ## 8. Build steps and acceptance checks
 
 The lesson engine comes at step 3 of the overview's build order. That step also builds,
-ahead of their own steps, the two things it cannot run without: file 03's capture layer,
-because choosing is by touch, and file 04's `build_reveal`, which a `parts` step uses and
-which only reads file 01's data. The pad's scoring and modes arrive at step 4, speech at
-step 6, building at step 7, fields and readings at step 8, and the pinyin tool at step 9.
-Until a kind of exercise exists, `learner_set_askable` leaves its skills out, and they are
-asked as unasked skills once it does. Each group below names the step at which it can
-first be checked.
+ahead of their own steps, the three things it cannot run without: file 03's capture layer,
+because choosing is by touch, its `ink_reference`, from which a `watch` step draws, and
+file 04's `build_reveal`, which a `parts` step uses. The last two only read file 01's
+data. The pad's scoring and modes arrive at step 4, speech at step 6, building at step 7,
+fields and readings at step 8, and the pinyin tool at step 9. Until a kind of exercise
+exists, `learner_set_askable` leaves its skills out, and they are asked as unasked skills
+once it does. Each group below names the step at which it can first be checked.
 
 | Overview step | Taught | Asked | Captured |
 |---|---|---|---|

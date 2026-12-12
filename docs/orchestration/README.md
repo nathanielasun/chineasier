@@ -6,8 +6,9 @@ The files under `docs/architecture/` say what the program is. This file says how
 is to be written: by several models, each given the work it does well for its price, under
 one that plans, reviews and answers to the owner. It is an outline. It names the roles,
 the unit of work, the phases a unit passes through, the checks that decide whether a unit
-is done, and what stays with the owner. The work list, the briefs and the scripts come
-after it.
+is done, and what stays with the owner. The work list and the role files are written from
+it, and are in the repository with it (sections 2 and 3). The briefs, and the scripts that
+start a unit's agents (section 5), are written as the build goes, a unit at a time.
 
 Nothing here runs until the owner says so. `AGENTS.md` allows no code before the
 architecture is accepted, and no agent is started for the build until the owner has opened
@@ -50,28 +51,29 @@ scaffold of stage 0, and the shared names of file 00 written as code. Each has a
 the work list and a name all the same: `F.1` to `F.7`, `00.a` and `00.b`. For these the
 lead writes the numbered statements into the brief, from what the README says a
 feasibility test measures and from file 00, and that list stands where a step's would. A
-few commands are in the same case: a section 3 defines them, and no statement of any build
-step tries them. `audio_stretched` of file 05 is one. The work list gives each to a unit,
-or to a part of one where its file builds the command at a stage of its own, and the lead
-writes its statements into the brief, from what the file says the command does.
+few commands are in the same case: a section 3 defines them, and no statement of their own
+file's build steps tries them. `audio_stretched` of file 05 is one, which only a statement
+of file 09 tries. The work list gives each to a unit, or to a part of one where its file
+builds the command at a stage of its own, and the lead writes its statements into the
+brief, from what the file says the command does.
 
 **The work list** is the file `work-list.md` beside this one, with an entry for each unit.
 The entries stand under a heading for each stage, and those of the feasibility tests under
 a heading of their own, so a unit's stage is the heading it stands under. Not every step
-of a file belongs to the file's own stage: file 08's first step is built with stage 1.
-Under a heading the entries are in an order in which they can be built. An entry's heading
-holds the unit's name and the title of its build step. Below it come the lines of this
-table, in this order, each as the field's name, a colon and what it holds, and a line with
-nothing to hold is left out. The list holds pointers and no rules, since a rule's home is
-the architecture file that states it.
+of a file belongs to the file's own stage: file 08's first two steps are built with stage
+1. Under a heading the entries are in an order in which they can be built. An entry's
+heading holds the unit's name and the title of its build step. Below it come the lines of
+this table, in this order, each as the field's name, a colon and what it holds, and a line
+with nothing to hold is left out. The list holds pointers and no rules, since a rule's
+home is the architecture file that states it.
 
 | Field | Holds |
 |---|---|
 | `part` | For a unit that is a part of a step, which part of it |
-| `reads` | The sections a builder must read, by file: those of the owning file first, and then those of the others. A unit with no build step reads headings of the README as well. The rows of "Settled during the build" are not listed. Each of them names its place, and the lead adds those that apply when it writes the brief. |
-| `builds` | The commands of its own file that it builds, each by its name in section 3 of that file. Every command that a section 3 defines is built by one unit. |
+| `reads` | The sections a builder must read, by file: those of the owning file first, and then those of the others. The scaffold and the feasibility tests read headings of the README as well. The rows of "Settled during the build" are not listed. Each of them names its place, and the lead adds those that apply when it writes the brief. |
+| `builds` | The commands of its own file that it builds, each by its name in section 3 of that file. Every command that a section 3 defines is built by one unit. Where a later step adds to what a command does or returns, the command stays with the unit that first built it: the later unit is built on that one, and does not list the command again. |
 | `calls` | The commands of other files that it calls, by file, each by its name in section 3 of that file |
-| `writes` | The folders it may change. Two units that run at once never share one. Until the scaffold has made the tree these are folders of the README's layout, which are too wide to keep two units of a stage apart, and the lead narrows them once it has. |
+| `writes` | The folders it may change. Two units that run at once never share one. Until the scaffold has made the tree these are folders of the README's layout, which are too wide to keep two units of a stage apart, and the lead narrows them once it has. Two folders are not of that layout: the harness folder of a unit that is checked by hand (section 4), and the whole tree, written `./`, which is the scaffold's alone. |
 | `needs` | The units it is built on directly, each of which must be joined before it can start. Every unit of stages 1 to 9 is built on `00.a` and `00.b`, and none lists them. |
 | `waits` | The later units that it cannot be finished without: those whose commands it calls, and those that a statement of its step cannot be tried without (section 4) |
 | `class` | Who builds it: `routine`, or `hard`, where the text leaves the approach open or a mistake would be costly to find later. After that come the marks that apply: `by hand`, where a check needs the owner's hands, ears or voice, and `long job`, where a check waits on hours of work by the machine. Section 4 says what becomes of a unit with a mark. |
@@ -79,8 +81,9 @@ the architecture file that states it.
 
 A command that one unit builds and another calls is a **seam** between the two.
 
-The lead cuts the work list from the sections 8 once, before the first stage, and the
-owner sees it with the first pull request.
+The lead cut the work list from the sections 8 before the first stage. Where the build
+shows an entry to be wrong, the lead corrects it in a commit of its own on the stage's
+branch, so that the stage's pull request shows the change.
 
 ## 3. The roles
 
@@ -105,10 +108,11 @@ make a working copy for an agent by itself, and that way is not used: it cuts th
 from the repository's default branch, which does not hold the units already joined to the
 stage.
 
-**A role file** sets one role down for the runner: its model, its effort, the tools it may
-use and its standing instructions. The files are in `.claude/agents/`. There is one for
-each role that an agent fills, and two for the builder, whose model and effort differ by
-the unit's class. The lead has none, since it is the session itself.
+**A role file** sets one role down for the runner: its name, a description that says when
+the role is used, its model, its effort, the tools it may use and its standing
+instructions. The files are in `.claude/agents/`. There is one for each role that an agent
+fills, and two for the builder, whose model and effort differ by the unit's class. The
+lead has none, since it is the session itself.
 
 The efforts of the reviewer and of the routine builder follow the maker's advice for those
 models: high for Fable 5.2, above which the gains are uneven, and medium for Sonnet 5.5 on
@@ -131,9 +135,9 @@ tests, the gate runner makes that run.
 |---|---|---|---|
 | Brief | Lead | The brief is written from the unit's entry, with the rows of "Settled during the build" whose place is among the sections it reads. What the entry gives as open the lead settles in the brief, or lists there as a fact for a scout to find. For a hard unit the lead adds a plan: the approach, the order of work and the traps. The decision is then the lead's, and the carrying out is the builder's. | The lead has checked every section and command it names |
 | Look-ups | Scouts | Only where the brief lists a fact that is not yet known. | Each fact comes with its source |
-| Tests | Test writer | First the unit's interface: the signatures of its commands, taken from section 3 of the owning file, with empty bodies. Then the list of the step's acceptance statements, numbered in order, and one test for each, named by its number. A statement that no test can try is listed as "by hand", with the reason. | The tests compile against the empty interface. Each fails there, or is marked as one that empty code passes, as a statement that something never happens does. |
-| Build | Builder | The code behind the interface, in the unit's own folders, in small commits of one reason each. The builder may run the gate as often as it likes. | The gate passes when the gate runner runs it. The builder's word is not taken for it. |
-| Review | Reviewer | The reviewer first reads the step, notes what it expects of each statement, and checks that the list has every one. Then it reads the tests against the text, and then the code: the failure cases that section 6 of the owning file lists, the seams, the standing rules of section 9 below, and anything simpler that would do. | It reports findings, each with the sentence of the text it rests on |
+| Tests | Test writer | First the unit's interface: the signatures of its commands, taken from section 3 of the owning file, with empty bodies. Then the list of the step's acceptance statements, numbered in order, and one test for each, named by its number. A statement that no test can try is listed as "by hand", with the reason and with the file that its result is written to, which is in the unit's harness folder. | The tests compile against the empty interface. Each fails there, or is marked as one that empty code passes, as a statement that something never happens does. |
+| Build | Builder | The code behind the interface, in the unit's own folders, in small commits of one reason each. For a statement that the unit's list of statements gives as "by hand", the builder writes its harness. The builder may run the gate as often as it likes. | The gate passes when the gate runner runs it. The builder's word is not taken for it. |
+| Review | Reviewer | The reviewer first reads the step, notes what it expects of each statement, and checks that the list has every one. Then it reads the tests against the text, and then the code: the failure cases that section 6 of the owning file lists, the seams, the standing rules (section 9), and anything simpler that would do. | It reports findings, each with the sentence of the text it rests on |
 | Proof | Test writer | A finding about the code becomes a test that fails on the code as it stands. A finding about the text quotes the two sentences that cannot both hold, or the one that leaves the case open, and goes the way of section 7. A finding that no test can try, such as a simpler way to the same end, is the lead's to take or leave. A finding that could be tried and is not proved is dropped. | Every finding is proved, decided by the lead, or dropped |
 | Repair | Builder | The new tests are made to pass. The reviewer then reads the repair's own diff, once. | The gate passes. After two rounds without that, the unit goes to the lead (section 7). |
 | Join | Lead | The unit is merged into its stage's branch. | The gate passes on the merged whole |
@@ -149,12 +153,14 @@ hold the trackpad, listen or speak. A unit with such a statement is marked `by h
 passes through the same phases, and what is built for that statement is its **harness**:
 code that lets the owner make the check and that writes the result to a file in the
 repository, as numbers and verdicts, with the commit it was made on. A harness is kept
-under `harness/`, in a folder of its unit's name, and that folder stands among the unit's
-`writes`. The recordings themselves stay out of git (section 9), and the program does not
-depend on a harness. A `long job` is a check that the machine works at for hours. It
-belongs to the slow part of the gate (section 6), which writes such a file too. The gate
-reads the file as the result of the check. Until the file is there the gate reports the
-check as **owed**, and fails nothing for it.
+under `harness/`, in a folder of its unit's name. That folder stands among the unit's
+`writes`, and the result's file is in it, under the name that the unit's list of
+statements gives it. The recordings and the traces themselves stay out of git, by the
+standing rules, and the program does not depend on a harness. A `long job` is a check that
+the machine works at for hours. It belongs to the slow part of the gate (section 6), which
+writes such a file too, in a folder of the gate's own that the scaffold makes: no builder
+writes there. The gate reads the file as the result of the check. Until the file is there
+the gate reports the check as **owed**, and fails nothing for it.
 
 **A unit that waits.** A step can ask for more than can be tried when its unit is built.
 `learner rescore` of file 02 belongs to stage 2 and runs every scorer again, and the
@@ -162,9 +168,13 @@ scorers are built at stages 4, 6, 7 and 9. The work list names such later units 
 `waits`. The unit is built and joined without them. A test that needs one of them is
 written with the unit's other tests, and says which unit it waits for. Until that unit is
 joined the gate reports the test as owed. From then on the gate runs it, and a failure is
-repaired as a failure after the join is. Where the unit's code calls a command that is not
-built yet, the lead first puts that command's signature in place with an empty body, from
-section 3 of its file, as it changes a file that belongs to no unit (section 8).
+repaired as a failure after the join is. No reading of the steps finds every such unit
+beforehand: a test writer that finds a statement to need a later unit which the entry does
+not name writes the test in the same way and says so, and the lead adds the unit to the
+entry. Where the unit's code calls a command that is not built yet, the lead first puts
+that command's signature in place with an empty body, from section 3 of its file, in a
+commit of its own on the stage's branch. The signature is the beginning of the later
+unit's interface, and that unit's test writer finds it there.
 
 **Joined, and done.** A unit is **joined** when its Join phase has passed, and later units
 can then be built on it. It is **done** when it is joined and nothing of its own is owed.
@@ -245,13 +255,14 @@ say, and no reader's opinion stands in for it.
 - **The seams**: every command that a joined unit builds, by the work list, exists in the
   code under the name, and with the arguments, that section 3 of its file gives it. A
   script reads both.
-- **The standing rules** of section 9, as far as a script can check them: the program as
-  it runs calls nothing on the network; no English for an everyday word passes the
-  boundary that file 01 section 3.3 sets; every dependency's licence is on the list of
-  those allowed; nothing that file 01 keeps out of git is in it.
+- **The standing rules** (section 9), as far as a script can check them: the program as it
+  runs calls nothing on the network; no English for an everyday word passes the boundary
+  that file 01 section 3.3 sets; every dependency's licence is on the list of those
+  allowed; nothing that file 01 keeps out of git is in it.
 - **The documents**: the scripted checks that the README lists under "How the architecture
   files will be checked", and the checks of the work list: that each section, command,
-  folder and unit an entry names is there.
+  folder and unit an entry names is there. A role file is held to section 3: its model and
+  effort are those the table gives its role, and none of its tools starts an agent.
 
 The gate has a quick part and a slow part. The quick part runs in every phase of a unit,
 and where this outline says that the gate passes, it means that part. The slow part holds
@@ -262,9 +273,9 @@ result. It writes its results to files, as a check by hand does, and until a res
 there the quick part reports the check as owed. A run that fails for want of memory or
 time is the machine's failure, and is not counted as a round of repair.
 
-The gate is begun before the first unit, with the checks of the documents and of the work
-list. It gains each language's tools with the scaffold, and each unit's tests with the
-unit.
+The gate is begun before the first unit, with the checks of the documents, of the work
+list and of the role files. It gains each language's tools with the scaffold, and each
+unit's tests with the unit.
 
 ## 7. When a unit is stuck, and when the text is at fault
 
@@ -285,8 +296,8 @@ the architecture: it returns the question. The lead then does one of three thing
    alongside the code, or notes a rare case as one row of "Settled during the build". This
    is the rule that the README's status section gives for whatever a later read finds. The
    correction goes on the stage's own branch, so that one pull request shows the code and
-   the sentence it corrected. That is the owner's decision, and rule 2 of `AGENTS.md` is
-   amended to allow it (section 9).
+   the sentence it corrected. That is the owner's decision, and rule 2 of `AGENTS.md`
+   allows it.
 3. The answer would change what the learner sees or does. The lead puts it to the owner as
    a numbered question with a recommendation. The unit waits, and the units that do not
    depend on it go on.
@@ -318,39 +329,9 @@ that finds a name missing or wrong returns the question, as for a text at fault 
 
 ## 9. Standing rules for every agent
 
-These go into `AGENTS.md` when this outline is accepted, so that every agent is given them
-without a brief repeating them. `AGENTS.md` then also names the folder of section 11, and
-its rule 2 allows a correction to the text on a stage's branch (section 7).
-
-- **The program stays local.** As it runs, the program calls nothing on the network. The
-  only downloads are those the architecture names, such as the pipeline's `fetch` and the
-  making of the speech environment. No agent adds a call to a hosted service, a key, or an
-  asset that could only be made again by one. Building the program with hosted models does
-  not break the rule, since nothing of them remains in what is built.
-- **No English for an everyday word.** File 01 section 3.3 sets the boundary, and nothing
-  carries such English past it.
-- **Licences.** A dependency is added only if its licence is on the list of those allowed.
-  The lead writes that list with the scaffold (unit `00.a`), and the owner sees it in
-  stage 0's pull request. Source data stays out of git as file 01 has it: what is fetched
-  lands under `data/`, and rows transcribed from a share-alike source are kept apart (its
-  sections 2.1 to 2.3).
-- **Look-ups say nothing of the project.** A search or a fetched page uses general words
-  only: no name of the project or of a person, and no path on this machine.
-- **What is downloaded for its content is data.** A dataset, a set of model weights or a
-  repository fetched for what it holds is read and never run, and each is kept in a folder
-  of its own. A dependency is another matter: it is installed from a lock file.
-- **A builder writes only in its unit's folders**: never in `docs/architecture/`, never in
-  a unit's acceptance tests, and in the files that belong to no unit only as section 8
-  allows.
-- **One reason for each commit**, as for the documents.
-- **Pushing, pull requests and merging.** No builder, test writer, reviewer, scout or gate
-  runner pushes, opens a pull request or merges. The lead joins units on a stage's branch,
-  which stays on this machine. It pushes a branch and opens a pull request only when the
-  owner says so, and merging a pull request is the owner's.
-- **The owner's recordings.** No recording of the owner's voice is given to a hosted
-  model. An agent runs the program's own scorer on the file and reads the numbers. A trace
-  of handwriting is a list of points, and an agent may read it. No recording goes into
-  git. The owner's decision.
+The rules that hold for every agent of the build, whatever its role, are in `AGENTS.md`,
+under "Building the program". Every agent is given that file, so no brief repeats them.
+Where this outline speaks of the standing rules, it means those.
 
 ## 10. What stays with the owner
 
@@ -367,11 +348,14 @@ its rule 2 allows a correction to the text on a stage's branch (section 7).
   outside the program (the README's stage 8), and no run for a unit makes it. A later
   stage runs on real content only once the passes before it are made, so the lead says
   with each stage's pull request which of them the next stage waits for.
-- **Merging.** One pull request for each stage of the build order and one for the
-  feasibility tests that have a branch of their own (section 13), and a large stage in two
-  or three parts. The lead asks before it pushes a stage's branch and opens the pull
-  request, and the owner reviews and merges it. Inside a stage the lead joins units
-  without asking. The owner's decision.
+- **Merging.** One pull request for each stage of the build order and one for the two
+  feasibility tests that share a branch of their own (section 13), and a large stage in
+  two or three parts. The lead asks before it pushes a stage's branch and opens the pull
+  request, and the owner reviews and merges it. The order of that review is the owner's:
+  the work is built and committed to its branch, the owner tries it on this machine, and
+  then approves the pull request or rejects it with reasons, after which the build goes on
+  or repairs what the reasons name. Inside a stage the lead joins units without asking.
+  The owner's decision.
 - **Opening a stage.** Nothing of a stage, or of the feasibility tests, is run until the
   owner opens it. From then on the lead may run workflows for that stage's units without
   asking again: at most ten agents in one run for one unit, and no more units at once than
@@ -384,8 +368,8 @@ its rule 2 allows a correction to the text on a stage's branch (section 7).
 ## 11. Keeping the thread across sessions
 
 A build of this size outlasts any one session, and a model's memory of it does not. The
-thread is kept in files, in a folder outside the repository, which `AGENTS.md` is to name
-(section 9).
+thread is kept in files, in a folder outside the repository, which `AGENTS.md` names with
+the standing rules.
 
 - **A state file**, short and rewritten as things change: the objective, the owner's
   standing directions in the owner's own words, the units in flight with their agents,
@@ -429,10 +413,10 @@ beyond, which is one more reason to ask a scout one small question at a time.
 
 1. The owner merges the architecture into `main`, which is what accepts it (the README's
    status section).
-2. The gate is begun, with the checks of the documents and of the work list. The work list
-   is cut. The role files are written (section 3). None of the three holds code of the
-   program, and by the owner's decision they may be added before step 1 is complete. The
-   scaffold, the feasibility tests and every unit wait for the merge.
+2. The gate is begun, with the checks of the documents, of the work list and of the role
+   files. The work list is cut. The role files are written (section 3). None of the three
+   holds code of the program, and by the owner's decision they may be added before step 1
+   is complete. The scaffold, the feasibility tests and every unit wait for the merge.
 3. Stage 0, the scaffold, and the unit that writes the shared names of file 00 as code, so
    that every later unit meets the others at fixed seams. It comes before the feasibility
    tests because those that read the trackpad or draw the map need a window of the
@@ -442,7 +426,8 @@ beyond, which is one more reason to ask a scout one small question at a time.
    as a unit, under the gate. A test that needs part of a stage is run when that part is
    built, as the test of the voices is run once tier 1's words are selected, so items 4 to
    6 overlap. What a test decides is written into the text before the units that rest on
-   it are built.
+   it are built. It goes the way of a text at fault (section 7), on the branch that holds
+   the test's harness.
 5. **The pilot**: three units of stage 1 whose needs are met early, chosen to differ in
    kind and with a hard one among them, built by this outline and measured: tokens by
    role, how many findings held, how many rounds of repair, how many units ran at once,
@@ -453,16 +438,17 @@ beyond, which is one more reason to ask a scout one small question at a time.
 
 Stage 0 and each later stage have a branch of their own, to which the lead joins the
 units. It is named `build/<stage>-<topic>`. The two feasibility tests that need the
-scaffold alone, the trackpad and the map at full size, have a branch too, with `tests` for
-the stage. Each of the other five needs units of a stage, as the work list shows, and
-picture coverage and the handwriting thresholds decide what a later unit of that same
-stage rests on. The harness of such a test is built on its stage's branch, once the units
-it needs are joined, and its result is seen in that stage's pull request.
+scaffold alone, the trackpad and the map at full size, share one branch, with `tests` for
+the stage, and one pull request. Each of the other five needs units of a stage, as the
+work list shows, and picture coverage and the handwriting thresholds decide what a later
+unit of that same stage rests on. The harness of such a test is built on its stage's
+branch, once the units it needs are joined, and its result is seen in that stage's pull
+request.
 
 ## 14. Decided by the owner
 
-Seven choices in this outline were the owner's to make, and each was put as a numbered
-question. The decision is written into the section named in the last column, which is its
+Nine choices in this outline were the owner's to make, and each was put as a numbered
+question. The decision is written into the place named in the last column, which is its
 home, and this table only points there.
 
 | Question | Asked | Decided |
@@ -470,7 +456,9 @@ home, and this table only points there.
 | 59 | Who builds a hard unit | Opus 5.5 at xhigh effort builds it, and Fable 5.2 reviews it (section 3). |
 | 60 | How often the owner reviews and merges | One pull request for each stage, and a large stage in parts (section 10) |
 | 61 | What the lead may run without asking again | Within a stage that the owner has opened: runs of at most ten agents for one unit, for no more units at once than section 8 allows, inside the token target given with the stage (section 10) |
-| 62 | What of the owner's recordings an agent may read | No recording of the voice goes to a hosted model, and none goes into git. A trace of handwriting may be read (section 9). |
+| 62 | What of the owner's recordings an agent may read | No recording of the voice goes to a hosted model, and none goes into git. A trace of handwriting may be read (`AGENTS.md`, with the standing rules). |
 | 63 | What may be added before the architecture is on `main` | The gate with its checks of the documents, the role files and the work list. Nothing of the program (section 13). |
-| 64 | Which branch a correction to the text goes on during the build | The stage's own branch, as a commit of its own. Rule 2 of `AGENTS.md` is amended to allow it (section 7). |
+| 64 | Which branch a correction to the text goes on during the build | The stage's own branch, as a commit of its own. Rule 2 of `AGENTS.md` allows it (section 7). |
 | 65 | Whether the scaffold is built before the feasibility tests | Yes: the tests that read the trackpad or draw the map need its window (section 13). |
+| 66 | Whether a trace of the owner's handwriting may be committed | No trace of anyone's handwriting goes into git: the repository is the same whoever uses the program, and a hand is formed by practising in it (`AGENTS.md`, with the standing rules). |
+| 67 | Where the five feasibility tests that need units of a stage are reviewed | Each in the pull request of the stage it is built on, by the order the owner gave for every review: built, committed to its branch, tried by the owner on this machine, and then the pull request approved or rejected with reasons (sections 10 and 13). |

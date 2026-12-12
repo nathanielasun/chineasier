@@ -1029,8 +1029,9 @@ been tested on real traces.
 ## 8. Build steps and acceptance checks
 
 Steps 1 and 2 are built at step 3 of the overview's build order, ahead of the rest of this
-module, because file 07 chooses by touch from its first lesson. The rest follow at step
-4.
+module, because file 07 chooses by touch from its first lesson. So is `ink_reference`,
+from which file 07 draws a character stroke by stroke, and which only reads file 01's
+data. The rest follow at step 4.
 
 1. **Capture layer.** Touch positions are logged with the cursor parked, frozen and
    hidden. Giving the pad back, as a pause on Escape does, restores the cursor, and so do

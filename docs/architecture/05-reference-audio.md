@@ -1020,6 +1020,13 @@ speakers become further voices for sounds.
 
 ## 8. Build steps and acceptance checks
 
+Steps 1 to 10 and step 14 are built at step 1 of the overview's build order, with the
+pipeline. Steps 11 to 13 are about playing a clip: which one, its replays and its timing.
+Picking reads what file 02 holds of the learner, so these three are built at step 3,
+where file 07 first plays a clip. `audio_stretched`, which only a reading asks for (file
+09 section 4.16), is built at step 8. The second pass at step 6 makes further clips with
+the commands of step 1, and is no step of this section.
+
 1. **Voices and store.** A voice entry with an unknown licence is refused. A clip put in
    the store twice is stored once. The same file made for 他 and for 她 gives two rows
    with two IDs and one stored file, and a decision on one row leaves the other alone. A

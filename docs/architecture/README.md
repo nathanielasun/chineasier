@@ -615,13 +615,17 @@ Each architecture file names its fallback in case its test fails.
    recognition is checked. A grammar word's form is taught and not yet tested, which the
    phrase-loop rules allow for (file 02): its first test is written, inside a phrase, and
    arrives with step 4. A skill whose exercise does not exist yet is left unasked, and is
-   asked when its step arrives. Two things are built here ahead of their own steps,
+   asked when its step arrives. Three things are built here ahead of their own steps,
    because the lesson engine cannot run without them: file 03's capture layer, since
-   choosing is by touch, and file 04's `build_reveal`, which an introduction uses. File
-   07 section 8 has a table of what each step can teach, ask and capture.
+   choosing is by touch, its `ink_reference`, from which a character's strokes are drawn,
+   and file 04's `build_reveal`, which an introduction uses. File 05's commands that play
+   a clip are built here too, since picking a clip reads step 2's learner model (file 05
+   section 8). File 07 section 8 has a table of what each step can teach, ask and
+   capture.
 4. Writing pad.
-5. Knowledge map. Its placement, `layout place`, is built with step 1, since `build`
-   stops for a word that has no place (file 08 section 8).
+5. Knowledge map. Its placement, `layout place`, and the `layout` hook of `build` are
+   built with step 1, since `build` stops for a word that has no place (file 08 section
+   8).
 6. Reference audio second pass: the natural pace and further voices. Scoring the learner's
    voice adds the microphone, the learner's scale, and tone verdicts. Install verified
    models and proof together (file 06). Enable assessment only for utterances whose
@@ -632,6 +636,7 @@ Each architecture file names its fallback in case its test fails.
    of passages is written and reviewed outside the program. It can be begun once step 2's
    tool `learner order` has worked out the usual order of teaching over step 1's build,
    and it needs file 05's voices before a passage is in a build (file 09 section 8).
+   File 05's `audio_stretched`, which only a reading asks for, is built here.
 9. The pinyin tool.
 
 ## Settled during the build
@@ -742,9 +747,8 @@ Code starts only after the full set is accepted.
 **By script.** What a script can check, a script checks: that every section a file points
 to exists, that every command is named in the file that owns it and is called with the
 arguments that file gives it, and that every row of a table has the cells of its header.
-These are the scripted checks that the merge waits for ("Status", above). The scripts are
-not yet in the repository. Until they are, the author of a branch runs them, and the
-branch's description gives the result.
+These are the scripted checks that the merge waits for ("Status", above). One command
+runs them, `python3 tools/gate`, and it prints nothing when they hold.
 
 ## How each module will be verified
 
