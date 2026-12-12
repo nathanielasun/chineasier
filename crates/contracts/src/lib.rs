@@ -14,7 +14,7 @@ mod names;
 mod records;
 
 pub use files::{
-    MEDIA_ASSET, MEDIA_CAPTURE, Media, audio_file, installed, strokes_file, take_file,
+    MEDIA_ASSET, MEDIA_CAPTURE, Media, audio_file, development, installed, strokes_file, take_file,
     voice_check_file,
 };
 pub use ids::{IdError, NodeId, PassageId, PhraseId, Piece, Reading, Syllable, is_nfc};

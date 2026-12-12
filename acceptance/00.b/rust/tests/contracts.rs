@@ -819,3 +819,34 @@ fn s025_the_files_of_the_installed_program_are_named_as_section_8_names_them() {
         assert_eq!(constant, text);
     }
 }
+
+#[test]
+fn s029_the_development_paths_of_section_8_are_named_once() {
+    use contracts::development;
+    let held = [
+        (development::SOURCES, "data/sources"), (development::WORK, "data/work"),
+        (development::ORDER_TSV, "data/order.tsv"), (development::TEXTS, "data/texts"),
+        (development::CLIPS, "data/clips"), (development::BUILD, "data/build"),
+        (development::SPEECH, "data/speech"),
+    ];
+    for (constant, text) in held {
+        assert_eq!(constant, text);
+        assert!(!constant.starts_with('/') && !constant.ends_with('/') && !constant.contains('\\'));
+    }
+}
+
+#[test]
+fn s030_an_error_written_by_python_is_read_as_a_boundary_error() {
+    // The text is what `json.dumps(boundary_error(...))` writes: three keys, in order.
+    let with_none = r#"{"code": "speech.busy", "message": "try later", "detail": null}"#;
+    let read: BoundaryError<Option<u32>> = serde_json::from_str(with_none).unwrap();
+    assert_eq!(read, BoundaryError { code: "speech.busy".into(), message: "try later".into(), detail: None });
+    let with_detail = r#"{"code": "lock.taken", "message": "waiting", "detail": {"holder": "install", "since_ms": 12}}"#;
+    let read: BoundaryError<Busy> = serde_json::from_str(with_detail).unwrap();
+    assert_eq!(read.detail, Busy { holder: "install".into(), since_ms: 12 });
+    // And what the crate writes has the same three keys, in the same order.
+    let text = serde_json::to_string(&read).unwrap();
+    assert!(text.find("\"code\"").unwrap() < text.find("\"message\"").unwrap());
+    assert!(text.find("\"message\"").unwrap() < text.find("\"detail\"").unwrap());
+}
+
