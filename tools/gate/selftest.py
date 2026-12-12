@@ -1,0 +1,1587 @@
+"""The gate tries its own checks before it trusts them.
+
+A check that cannot fail checks nothing. Each case here runs one check on a small text
+with one fault put in, and says which failures must come back. A case with no fault says
+that none may. The gate runs the cases first, every time, and refuses to give a verdict
+if one of its checks has stopped finding its fault.
+"""
+
+from __future__ import annotations
+
+import tempfile
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+import documents
+import roles
+import worklist
+from documents import Document, Failure
+
+# A small architecture with no fault in it. File 01 defines a function in a table, file
+# 07 defines three commands, and file 09 calls them and points at sections that exist.
+CLEAN = {
+    "README": "# Overview\n\nFile 07 section 3.1 has the commands.\n",
+    "01": (
+        "# Graph\n\n"
+        "## 3. Interfaces\n\n"
+        "### 3.2 The crate\n\n"
+        "| Function | Returns |\n|---|---|\n"
+        "| `words_using(node)` | The words that use a node. |\n"
+    ),
+    "07": (
+        "# Lessons\n\n"
+        "## 3. Interfaces\n\n"
+        "### 3.1 Commands\n\n"
+        "| Command | Does |\n|---|---|\n"
+        "| `lesson_start(what, rect)` | Starts a lesson. |\n"
+        "| `lesson_more(n?)` | Asks for more. |\n"
+        "| `lesson_leave()` | Leaves. |\n\n"
+        "## 4. Design\n\n"
+        "### 4.1 Steps\n\n"
+        "A step is started by a command (3.1).\n"
+    ),
+    "09": (
+        "# Fields\n\n"
+        "## 3. Interfaces\n\n"
+        'A reading is started by `lesson_start("reading", rect)`, which file 07\n'
+        "section 3.1 defines, and `lesson_more()` and `lesson_more(3)` ask for more.\n"
+        "The words come from `words_using(term)`. File 07 has it in its section 4.1.\n\n"
+        "## 4. Design\n\n"
+        "### 4.2 Readings\n\n"
+        "A reading has sentences (4.2). `lesson_leave` ends it.\n"
+    ),
+}
+
+OUTLINE = (
+    "# Outline\n\n"
+    "## 1. One\n\nSee file 07 section 4.1 (section 2).\n\n"
+    "## 2. Two\n\nAs said (sections 1 and 2).\n"
+)
+
+
+def architecture(**changed: str) -> dict[str, Document]:
+    """The clean architecture, with the texts given by key put in place of its own."""
+    texts = {**CLEAN, **changed}
+    return {key: Document(key, f"{key}.md", text) for key, text in texts.items()}
+
+
+def with_line(key: str, line: str) -> dict[str, Document]:
+    """The clean architecture with one more line at the end of one file."""
+    return architecture(**{key: CLEAN[key] + "\n" + line + "\n"})
+
+
+def outline(text: str = OUTLINE) -> list[Document]:
+    return [Document("outline.md", "outline.md", text)]
+
+
+def sections(found: dict[str, Document], others: list[Document] | None = None) -> list[Failure]:
+    return documents.check_sections(found, outline() if others is None else others)
+
+
+def commands(found: dict[str, Document], elsewhere: dict[str, str] | None = None) -> list[Failure]:
+    return documents.check_commands(found, [], {} if elsewhere is None else elsewhere)
+
+
+def tables(text: str) -> list[Failure]:
+    return documents.check_tables([Document("table.md", "table.md", text)])
+
+
+# A small architecture with build steps, for the checks of the work list. File 01 has two
+# steps, and file 07 has one that its heading divides between two stages.
+BUILT = {
+    "README": (
+        "# Overview\n\n"
+        "## Architecture\n\n"
+        "```\n"
+        "app/          The interface\n"
+        "src-tauri/    The shell\n"
+        "crates/       graph, lesson (what a loop does next),\n"
+        "              ink\n"
+        "pipeline/     The pipeline\n"
+        "data/         Not in git\n"
+        "docs/architecture/   These files\n"
+        "```\n\n"
+        "## Feasibility tests (after the architecture)\n\n"
+        "1. The trackpad.\n"
+        "2. The voices.\n\n"
+        "## Build order\n\n"
+        "0. Scaffold.\n"
+        "1. Graph.\n"
+    ),
+    "01": (
+        "# Graph\n\n"
+        "## 3. Interfaces\n\n"
+        "### 3.1 The pipeline\n\n"
+        "| Command | Does |\n|---|---|\n"
+        "| `fetch` | Fetches. |\n"
+        "| `clips make VOICE` | Makes clips. |\n"
+        "| The `layout` hook | Runs inside `build`. |\n"
+        "| `map_place` (file 08) | Places the fields too. |\n\n"
+        "```json\n{ \"id\": \"k17\" }\n```\n\n"
+        "### 3.2 The crate\n\n"
+        "| Function | Returns |\n|---|---|\n"
+        "| `node(id)` | A node. |\n"
+        "| `words_using(node)` | The words that use a node. |\n\n"
+        "## 4. Design\n\n"
+        "### 4.1 Stages\n\n"
+        "Text.\n\n"
+        "## 8. Build steps and acceptance checks\n\n"
+        "1. **Lock and fetch.** A second `fetch` adds nothing.\n"
+        "2. **Read side**, on a made-up build.\n"
+        "   - `node` returns a node.\n\n"
+        "## 9. Carried forward\n\n"
+        "1. **Not a step.** This list is outside section 8.\n"
+    ),
+    "07": (
+        "# Lessons\n\n"
+        "## 3. Interfaces\n\n"
+        "### 3.1 Commands\n\n"
+        "| Command | Does |\n|---|---|\n"
+        "| `lesson_start(what, rect)` | Starts a lesson. |\n"
+        "| `lesson_typed(text)` | Takes letters. |\n\n"
+        "## 4. Design\n\n"
+        "### 4.2 Keys\n\n"
+        "Text.\n\n"
+        "## 8. Build steps and acceptance checks\n\n"
+        "1. **Keys** (step 3; the typing keys at step 9). Every key works.\n"
+    ),
+}
+
+# The fenced block of file 01's section 3, in place of which one trial puts a table.
+FENCED = "```json\n{ \"id\": \"k17\" }\n```"
+assert BUILT["01"].count(FENCED) == 1
+
+# A row of file 01's table of commands, after which two trials put a row of their own.
+ROW = "| `fetch` | Fetches. |\n"
+assert BUILT["01"].count(ROW) == 1
+
+# The mark of file 07's step, which three trials write in another way.
+MARK = "(step 3; the typing keys at step 9)"
+assert BUILT["07"].count(MARK) == 1
+
+# The list is in four pieces, since two trials move the entry of a whole step or the
+# entry of a part to another place.
+OPENING = (
+    "# The work list\n\n"
+    "What stands before the first heading is not read.\n\n"
+    "## Stage 0\n\n"
+    "### `00.a` The scaffold\n\n"
+    '- reads: README: "Architecture", "Build order"\n'
+    "- writes: `./`\n"
+    "- class: hard\n\n"
+    "### `00.b` The shared names\n\n"
+    '- reads: README: "Architecture"\n'
+    "- writes: `crates/`\n"
+    "- needs: `00.a`\n"
+    "- class: hard\n\n"
+    "## The feasibility tests\n\n"
+    "### `F.1` The trackpad\n\n"
+    '- reads: README: "Feasibility tests"\n'
+    "- writes: `harness/F.1/`\n"
+    "- needs: `00.a`\n"
+    "- class: hard, by hand\n\n"
+    "### `F.2` The voices\n\n"
+    '- reads: README: "Feasibility tests"; 01: 4.1\n'
+    "- writes: `harness/F.2/`\n"
+    "- needs: `01.1`\n"
+    "- class: routine, by hand, long job\n\n"
+    "## Stage 1\n\n"
+)
+FIRST = (
+    "### `01.1` Lock and fetch\n\n"
+    "- reads: 01: 3.1, 4.1\n"
+    "- builds: `fetch`, `clips make`,\n"
+    "  `layout hook`\n"
+    "- writes: `pipeline/`\n"
+    "- waits: `01.2`\n"
+    "- class: routine\n"
+    "- open: The step names no source.\n\n"
+)
+MIDDLE = (
+    "### `01.2` Read side\n\n"
+    "- reads: 01: 3.2\n"
+    "- builds: `node`, `words_using`\n"
+    "- writes: `crates/graph/`, `src-tauri/`\n"
+    "- class: hard\n\n"
+    "## Stage 2\n\n"
+    "## Stage 3\n\n"
+    "### `07.1a` Keys\n\n"
+    "- part: all but the typing keys\n"
+    "- reads: 07: 3.1, 4.2; 01: 3.2\n"
+    "- builds: `lesson_start`\n"
+    "- calls: 01: `node`\n"
+    "- writes: `crates/lesson/`, `app/`, `harness/07.1a/`\n"
+    "- needs: `01.2`, `F.1`\n"
+    "- waits: `07.1b`\n"
+    "- class: routine, by hand\n\n"
+    "## Stage 4\n\n## Stage 5\n\n## Stage 6\n\n## Stage 7\n\n## Stage 8\n\n"
+    "## Stage 9\n\n"
+)
+LAST = (
+    "### `07.1b` Keys\n\n"
+    "- part: the typing keys\n"
+    "- reads: 07: 3.1\n"
+    "- builds: `lesson_typed`\n"
+    "- writes: `crates/lesson/`\n"
+    "- needs: `07.1a`\n"
+    "- class: routine\n"
+)
+LIST = OPENING + FIRST + MIDDLE + LAST
+
+
+def built(**changed: str) -> dict[str, Document]:
+    """The architecture with build steps, with the texts given by key put in place."""
+    texts = {**BUILT, **changed}
+    return {key: Document(key, f"{key}.md", text) for key, text in texts.items()}
+
+
+def listed(
+    old: str = "",
+    new: str = "",
+    found: dict[str, Document] | None = None,
+    same_name: dict[str, frozenset[str]] | None = None,
+) -> list[Failure]:
+    """Checks the work list after one piece of it, which must be there, is exchanged.
+
+    The list of the trials has no name that two files share, unless `same_name` gives one.
+    """
+    if old and LIST.count(old) != 1:
+        raise ValueError(f"the list of the trials does not hold {old!r} once")
+    text = LIST.replace(old, new) if old else LIST
+    found = built() if found is None else found
+    shared = {} if same_name is None else same_name
+    return worklist.check_work_list(found, Document("list.md", "list.md", text), shared)
+
+
+# File 07 with a section 3 that writes `node`, which is file 01's, as code.
+NAMES_NODE = BUILT["07"].replace("Takes letters. |", "Takes letters, as `node` does. |")
+
+
+# An outline with a table of roles, and a file for each role but the lead.
+ROLES = (
+    "# Outline\n\n"
+    "## 3. The roles\n\n"
+    "| Role | Model and effort | What it does |\n|---|---|---|\n"
+    "| Lead | The session's own model | Plans. |\n"
+    "| Reviewer | Fable 5.2, high effort | Reviews. |\n"
+    "| Builder | Sonnet 5.5 at medium effort for a routine unit. Opus 5.5 at xhigh effort"
+    " for a hard one. | Builds. |\n"
+    "| Scout | Haiku 5.5, low effort | Looks up. |\n"
+)
+ROLE_FILES = {
+    "reviewer": ("fable", "high"),
+    "builder-routine": ("sonnet", "medium"),
+    "builder-hard": ("opus", "xhigh"),
+    "scout": ("haiku", "low"),
+}
+REVIEWER = "---\nname: reviewer\ndescription: Does one thing.\nmodel: fable\n"
+
+
+def role_file(name: str, model: str, effort: str, tools: str = "Read, Bash") -> str:
+    """The text of a role file."""
+    return (
+        f"---\nname: {name}\ndescription: Does one thing.\nmodel: {model}\n"
+        f"effort: {effort}\ntools: {tools}\n---\n\nStanding instructions.\n"
+    )
+
+
+def roled(outline_text: str = ROLES, **changed: str | None) -> list[Failure]:
+    """Checks the role files, with the texts given by name put in place or taken away.
+
+    A name is written with `_` where the file has `-`.
+    """
+    texts: dict[str, str | None] = {
+        name: role_file(name, model, effort) for name, (model, effort) in ROLE_FILES.items()
+    }
+    texts.update({name.replace("_", "-"): text for name, text in changed.items()})
+    files = {
+        name: Document(f"{name}.md", f"agents/{name}.md", text)
+        for name, text in texts.items()
+        if text is not None
+    }
+    return roles.check_roles(Document("README.md", "outline.md", outline_text), files)
+
+
+def reviewer(old: str, new: str) -> list[Failure]:
+    """Checks the role files after one piece of the reviewer's file is exchanged."""
+    text = role_file("reviewer", "fable", "high")
+    if text.count(old) != 1:
+        raise ValueError(f"the reviewer's file does not hold {old!r} once")
+    return roled(reviewer=text.replace(old, new))
+
+
+def with_roles(**more: str | None) -> list[Failure]:
+    """Runs the whole check of the role files on a folder made for it.
+
+    The folder has the outline and a file for each role. `more` adds a file by its name,
+    or with None a folder of that name.
+    """
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        (root / roles.OUTLINE).parent.mkdir(parents=True)
+        (root / roles.OUTLINE).write_text(ROLES)
+        agents = root / roles.ROLE_FILES
+        agents.mkdir(parents=True)
+        for name, (model, effort) in ROLE_FILES.items():
+            (agents / f"{name}.md").write_text(role_file(name, model, effort))
+        for name, text in more.items():
+            if text is None:
+                (agents / f"{name}.md").mkdir()
+            else:
+                (agents / f"{name}.md").write_bytes(text.encode("latin-1"))
+        return roles.check(root)
+
+
+def with_nothing(check: Callable[[Path], list[Failure]]) -> list[Failure]:
+    """Runs a whole check on a folder that holds none of the files it reads."""
+    with tempfile.TemporaryDirectory() as folder:
+        return check(Path(folder))
+
+
+@dataclass(frozen=True)
+class Case:
+    """One trial of a check: what is run, and the failures that must come back.
+
+    Each entry of `expect` is a piece of a failure's message. The trial holds when the
+    check returns exactly as many failures as there are entries, one for each.
+    """
+
+    name: str
+    run: Callable[[], list[Failure]]
+    expect: tuple[str, ...] = ()
+
+
+CASES = [
+    # Sections.
+    Case("sections: a clean text", lambda: sections(architecture())),
+    Case(
+        "sections: a section of a named file that is not there",
+        lambda: sections(with_line("09", "File 07 section 3.9 says more.")),
+        ("file 07 has no section 3.9",),
+    ),
+    Case(
+        "sections: one of several named sections is not there",
+        lambda: sections(with_line("09", "See file 07 sections 3.1, 4.1 and 4.4.")),
+        ("file 07 has no section 4.4",),
+    ),
+    Case(
+        "sections: a reference broken across two lines",
+        lambda: sections(with_line("09", "This rests on file 07 section\n5.2, as before.")),
+        ("file 07 has no section 5.2",),
+    ),
+    Case(
+        "sections: a file that is not there",
+        lambda: sections(with_line("09", "See file 05 section 2.1.")),
+        ("file 05 has no section 2.1",),
+    ),
+    Case(
+        "sections: 'its section' after a named file",
+        lambda: sections(with_line("09", "File 07 gives the rule in its section 6.3.")),
+        ("file 07 has no section 6.3",),
+    ),
+    Case(
+        "sections: a section of the same file, in brackets",
+        lambda: sections(with_line("09", "A sentence is marked (4.7).")),
+        ("this file has no section 4.7",),
+    ),
+    Case(
+        "sections: a whole section of a file outside the architecture",
+        lambda: sections(architecture(), outline(OUTLINE + "\nAnd later (section 5).\n")),
+        ("this file has no section 5",),
+    ),
+    Case(
+        "sections: a range of whole sections",
+        lambda: sections(architecture(), outline(OUTLINE + "\nAll of it (sections 1 to 3).\n")),
+        ("this file has no section 3",),
+    ),
+    Case(
+        "sections: a file outside the architecture points into it",
+        lambda: sections(architecture(), outline(OUTLINE + "\nSee file 07 section 8.8.\n")),
+        ("file 07 has no section 8.8",),
+    ),
+    # Commands.
+    Case("commands: a clean text", lambda: commands(architecture())),
+    Case(
+        "commands: a name its owner does not have",
+        lambda: commands(with_line("09", "Then `lesson_begin` is called.")),
+        ("`lesson_begin` is not named in file 07",),
+    ),
+    Case(
+        "commands: an argument left out",
+        lambda: commands(with_line("09", 'It calls `lesson_start("reading")` again.')),
+        ("does not have the arguments that file 07 gives it",),
+    ),
+    Case(
+        "commands: an argument too many, where one may be left out",
+        lambda: commands(with_line("09", "It calls `lesson_more(3, 4)`.")),
+        ("`lesson_more(3, 4)` does not have the arguments",),
+    ),
+    Case(
+        "commands: a comma inside an argument does not divide it",
+        lambda: commands(with_line("09", "It calls `lesson_start({ node, skill }, rect)`.")),
+    ),
+    Case(
+        "commands: dots written by the owner do not stand for one argument",
+        lambda: commands(
+            architecture(
+                **{
+                    "07": CLEAN["07"] + "\nThen `lesson_start(…)` runs.\n",
+                    "09": CLEAN["09"] + "\nIt calls `lesson_start(what)`.\n",
+                }
+            )
+        ),
+        ("`lesson_start(what)` does not have the arguments",),
+    ),
+    Case(
+        "commands: a function that a table defines",
+        lambda: commands(with_line("09", "It calls `words_using(term, 3)`.")),
+        ("does not have the arguments that file 01 gives it",),
+    ),
+    Case(
+        "commands: two files define one name differently",
+        lambda: commands(
+            architecture(
+                **{
+                    "09": CLEAN["09"].replace(
+                        "## 3. Interfaces\n\n",
+                        "## 3. Interfaces\n\n"
+                        "| Function | Returns |\n|---|---|\n"
+                        "| `words_using(node, limit)` | Words. |\n\n",
+                    )
+                }
+            )
+        ),
+        ("`words_using` is defined with different numbers of arguments",),
+    ),
+    Case(
+        "commands: the owner writes its own command in two ways",
+        lambda: commands(with_line("07", "Then `lesson_start(what)` is called.")),
+        ("file 07 writes `lesson_start` with 1 and with 2 arguments",),
+    ),
+    Case(
+        "commands: a name that belongs elsewhere, as the table says",
+        lambda: commands(
+            architecture(
+                **{
+                    "09": CLEAN["09"] + "\nIts value is `lesson_gap`.\n",
+                    "01": CLEAN["01"] + "\nSee `lesson_gap`.\n",
+                }
+            ),
+            {"lesson_gap": "09"},
+        ),
+    ),
+    Case(
+        "commands: a name listed as belonging to a file that does not name it",
+        lambda: commands(with_line("01", "See `lesson_gap`."), {"lesson_gap": "09"}),
+        ("`lesson_gap` is listed as belonging to file 09, which does not name it",),
+    ),
+    Case(
+        "commands: an entry of the table that nothing needs",
+        lambda: commands(architecture(), {"lesson_gap": "09"}),
+        ("`lesson_gap` no longer needs its entry",),
+    ),
+    # Tables.
+    Case(
+        "tables: a clean table",
+        lambda: tables(
+            "| A | B |\n|---|---|\n| 1 | 2 |\n| a \\| b | `c` |\n\n"
+            "Text.\n\n"
+            "| X |\n|---|\n| 1 |\n"
+        ),
+    ),
+    Case(
+        "tables: a row with a cell too few",
+        lambda: tables("| A | B |\n|---|---|\n| 1 |\n"),
+        ("this row has 1 cells",),
+    ),
+    Case(
+        "tables: a bar inside code divides the cell",
+        lambda: tables("| A | B |\n|---|---|\n| `a | b` | 2 |\n"),
+        ("this row has 3 cells",),
+    ),
+    Case(
+        "tables: a row inside a fenced block is not a table's",
+        lambda: tables("```\n| A | B |\n| 1 |\n```\n"),
+    ),
+    # The work list: its form.
+    Case("work list: a clean list", lambda: listed()),
+    Case(
+        "work list: a heading that is not an entry's",
+        lambda: listed("### `00.b` The shared names", "### 00.b The shared names"),
+        ("an entry's heading is the unit's name as code", "`00.b` has no entry"),
+    ),
+    Case(
+        "work list: a stage left out",
+        lambda: listed("## Stage 5\n\n", ""),
+        ("the headings of the list are",),
+    ),
+    Case(
+        "work list: a field that is not one",
+        lambda: listed("- open: The step names no source.", "- note: The step names no source."),
+        ("`note` is not a field of an entry",),
+    ),
+    Case(
+        "work list: a field twice",
+        lambda: listed("- class: routine\n- open:", "- class: routine\n- class: hard\n- open:"),
+        ("`01.1` has the field `class` twice",),
+    ),
+    Case(
+        "work list: fields out of order",
+        lambda: listed(
+            "- writes: `pipeline/`\n- waits: `01.2`\n", "- waits: `01.2`\n- writes: `pipeline/`\n"
+        ),
+        ("the fields of `01.1` are not in the order of the list",),
+    ),
+    Case(
+        "work list: a field that every entry has, left out",
+        lambda: listed("- writes: `pipeline/`\n", ""),
+        ("`01.1` has no field `writes`",),
+    ),
+    Case(
+        "work list: a field with nothing in it",
+        lambda: listed("- calls: 01: `node`", "- calls: "),
+        ("`07.1a`: `calls` holds nothing, and a line with nothing to hold is left out",),
+    ),
+    Case(
+        "work list: a field with nothing after its colon",
+        lambda: listed("- reads: 01: 3.2\n- builds", "- reads:\n- builds"),
+        ("`01.2`: `reads` holds nothing",),
+    ),
+    Case(
+        "work list: a field whose value begins on the next line",
+        lambda: listed(
+            "- reads: 07: 3.1, 4.2; 01: 3.2", "- reads:\n  07: 3.1, 4.2;\n  01: 3.2"
+        ),
+    ),
+    Case(
+        "work list: a feasibility test whose class is empty",
+        lambda: listed("- needs: `00.a`\n- class: hard, by hand", "- needs: `00.a`\n- class: "),
+        ("`F.1`: `class` holds nothing",),
+    ),
+    Case(
+        "work list: a feasibility test with no class",
+        lambda: listed("- needs: `00.a`\n- class: hard, by hand\n", "- needs: `00.a`\n"),
+        ("`F.1` has no field `class`",),
+    ),
+    Case(
+        "work list: a unit checked by hand that writes nothing",
+        lambda: listed("- writes: `crates/lesson/`, `app/`, `harness/07.1a/`", "- writes: "),
+        ("`07.1a`: `writes` holds nothing",),
+    ),
+    Case(
+        "work list: a unit checked by hand with no line for what it writes",
+        lambda: listed("- writes: `crates/lesson/`, `app/`, `harness/07.1a/`\n", ""),
+        ("`07.1a` has no field `writes`",),
+    ),
+    Case(
+        "work list: a unit that builds nothing in a line of its own",
+        lambda: listed("- builds: `lesson_typed`", "- builds: "),
+        (
+            "`07.1b`: `builds` holds nothing",
+            "`lesson_typed`, which file 07 section 3 defines, is built by no unit",
+        ),
+    ),
+    Case(
+        "work list: a unit that needs nothing in a line of its own",
+        lambda: listed("- needs: `07.1a`", "- needs: "),
+        ("`07.1b`: `needs` holds nothing",),
+    ),
+    Case(
+        "work list: a unit that waits for nothing in a line of its own",
+        lambda: listed("- waits: `01.2`", "- waits: "),
+        ("`01.1`: `waits` holds nothing",),
+    ),
+    Case(
+        "work list: an open point with nothing in it",
+        lambda: listed("- open: The step names no source.", "- open: "),
+        ("`01.1`: `open` holds nothing",),
+    ),
+    Case(
+        "work list: a line that is no field",
+        lambda: listed("- class: hard\n\n## Stage 2", "- class: hard\nBuilt last.\n\n## Stage 2"),
+        ("this line of `01.2` is not a field",),
+    ),
+    Case(
+        "work list: a second entry for one unit",
+        lambda: listed(
+            "## Stage 2\n\n",
+            "## Stage 2\n\n### `01.2` Read side\n\n- reads: 01: 3.2\n"
+            "- writes: `crates/graph/`\n- class: hard\n\n",
+        ),
+        ("`01.2` has a second entry",),
+    ),
+    # The work list: units and steps.
+    Case(
+        "work list: a step with no entry",
+        lambda: listed(
+            found=built(
+                **{"01": BUILT["01"].replace("\n\n## 9.", "\n3. **Words.** Text.\n\n## 9.")}
+            )
+        ),
+        ("step 3 of file 01 has no entry",),
+    ),
+    Case(
+        "work list: an entry with no step",
+        lambda: listed(
+            "## Stage 2\n\n",
+            "## Stage 2\n\n### `01.3` Words\n\n- reads: 01: 3.2\n"
+            "- writes: `pipeline/`\n- class: routine\n\n",
+        ),
+        ("file 01 has no step 3",),
+    ),
+    Case(
+        "work list: a title that is not the step's",
+        lambda: listed("### `01.2` Read side", "### `01.2` The read side"),
+        ('`01.2` is titled "The read side"',),
+    ),
+    Case(
+        "work list: a step with an entry and parts as well",
+        lambda: listed(
+            "## Stage 4\n\n",
+            "## Stage 4\n\n### `07.1` Keys\n\n- reads: 07: 3.1\n"
+            "- writes: `app/`\n- class: routine\n\n",
+        ),
+        ("step 1 of file 07 has an entry and parts as well", "is marked for stage 3 and 9"),
+    ),
+    Case(
+        "work list: parts not lettered from a on",
+        lambda: listed("### `07.1b` Keys", "### `07.1c` Keys"),
+        ("lettered a, c", "`07.1a` waits for `07.1b`, which has no entry"),
+    ),
+    Case(
+        "work list: a part at a stage its step is not marked for",
+        lambda: listed("## Stage 9\n\n" + LAST, LAST + "\n## Stage 9\n"),
+        ("is marked for stage 3 and 9, and its entries stand at 3 and 8",),
+    ),
+    Case(
+        "work list: a step marked for two stages in one phrase",
+        lambda: listed(found=built(**{"07": BUILT["07"].replace(MARK, "(steps 3 and 8)")})),
+        ("is marked for stage 3 and 8, and its entries stand at 3 and 9",),
+    ),
+    Case(
+        "work list: a step marked for three stages, with a comma",
+        lambda: listed(found=built(**{"07": BUILT["07"].replace(MARK, "(steps 3, 5 and 8)")})),
+        ("is marked for stage 3 and 5 and 8, and its entries stand at 3 and 9",),
+    ),
+    Case(
+        "work list: a step marked for three stages, with a comma before the and",
+        lambda: listed(found=built(**{"07": BUILT["07"].replace(MARK, "(steps 3, 5, and 8)")})),
+        ("is marked for stage 3 and 5 and 8, and its entries stand at 3 and 9",),
+    ),
+    Case(
+        "work list: a step marked for a run of stages",
+        lambda: listed(found=built(**{"07": BUILT["07"].replace(MARK, "(steps 3 to 5, and 8)")})),
+        ("is marked for stage 3 and 4 and 5 and 8, and its entries stand at 3 and 9",),
+    ),
+    Case(
+        "work list: a step's mark that begins with a capital letter",
+        lambda: listed(
+            found=built(**{"07": BUILT["07"].replace(MARK, "(Step 3; typing at Stage 8)")})
+        ),
+        ("is marked for stage 3 and 8, and its entries stand at 3 and 9",),
+    ),
+    Case(
+        "work list: a step marked by the word stage",
+        lambda: listed(
+            found=built(**{"07": BUILT["07"].replace(MARK, "(stage 3; typing at stage 8)")})
+        ),
+        ("is marked for stage 3 and 8, and its entries stand at 3 and 9",),
+    ),
+    Case(
+        "work list: a bracket inside the bracket of a step's mark",
+        lambda: listed(
+            found=built(
+                **{"07": BUILT["07"].replace(MARK, "(step 3 (all but typing); typing at step 8)")}
+            )
+        ),
+        ("is marked for stage 3 and 8, and its entries stand at 3 and 9",),
+    ),
+    Case(
+        "work list: a step's mark that is wrapped onto the next line",
+        lambda: listed(
+            found=built(
+                **{"07": BUILT["07"].replace(MARK, "(step 3; the typing\n   keys at step 9)")}
+            )
+        ),
+    ),
+    Case(
+        "work list: a step's mark whose bracket is never closed",
+        lambda: listed(
+            found=built(
+                **{
+                    "07": BUILT["07"].replace(
+                        MARK, "(step 3; the typing\n   keys at step 8\n\n   Not step 5)"
+                    )
+                }
+            )
+        ),
+        ("is marked for stage 3 and 8, and its entries stand at 3 and 9",),
+    ),
+    Case(
+        "work list: a part that does not say which part it is",
+        lambda: listed("- part: the typing keys\n", ""),
+        ("`07.1b`: a part of a step says which part it is",),
+    ),
+    Case(
+        "work list: a build step under no stage",
+        lambda: listed("## Stage 1\n\n" + FIRST, FIRST + "## Stage 1\n\n"),
+        ("`01.1` is a build step, and stands under no stage",),
+    ),
+    Case(
+        "work list: a wrapped line of the README that begins with a number is no test",
+        lambda: listed(
+            found=built(
+                README=BUILT["README"].replace(
+                    "2. The voices.\n",
+                    "2. The voices.\n\nWhat the second test fits is used again at build step\n"
+                    "6. No spoken answer is judged before then.\n",
+                )
+            )
+        ),
+    ),
+    Case(
+        "work list: a feasibility test with no entry",
+        lambda: listed(
+            found=built(
+                README=BUILT["README"].replace("2. The voices.\n", "2. The voices.\n3. Pictures.\n")
+            )
+        ),
+        ("`F.3` has no entry",),
+    ),
+    Case(
+        "work list: a name that is no unit's",
+        lambda: listed(
+            '### `F.2` The voices\n\n- reads: README: "Feasibility tests"; 01: 4.1\n'
+            "- writes: `harness/F.2/`",
+            '### `G.2` The voices\n\n- reads: README: "Feasibility tests"; 01: 4.1\n'
+            "- writes: `harness/G.2/`",
+        ),
+        ("`G.2` is not the name of a unit", "`F.2` has no entry"),
+    ),
+    Case(
+        "work list: a feasibility test that is not checked by hand",
+        lambda: listed("- class: hard, by hand\n", "- class: hard\n"),
+        (
+            "`F.1` is a feasibility test, and is checked by hand",
+            "`F.1` has no check by hand, and so no harness to write",
+        ),
+    ),
+    # The work list: what an entry points at.
+    Case(
+        "work list: a section that is not there",
+        lambda: listed("- reads: 07: 3.1, 4.2; 01: 3.2", "- reads: 07: 3.1, 4.2; 01: 3.9"),
+        ("file 01 has no section 3.9",),
+    ),
+    Case(
+        "work list: a heading of the README that is not there",
+        lambda: listed('"Architecture", "Build order"', '"Architecture", "Order"'),
+        ('the README has not one heading that begins "Order"',),
+    ),
+    Case(
+        "work list: a heading of the README that another heading begins like",
+        lambda: listed(found=built(README=BUILT["README"] + "\n## Build order of the tests\n")),
+        ('the README has not one heading that begins "Build order"',),
+    ),
+    Case(
+        "work list: sections written in another form",
+        lambda: listed("- reads: 01: 3.2\n- builds", "- reads: 01 3.2\n- builds"),
+        ('"01 3.2" does not name sections of a file', "`01.2` reads no section of file 01"),
+    ),
+    Case(
+        "work list: a unit that reads nothing of its own file",
+        lambda: listed(
+            "- reads: 07: 3.1\n- builds: `lesson_typed`",
+            "- reads: 01: 3.2\n- builds: `lesson_typed`",
+        ),
+        ("`07.1b` reads no section of file 07",),
+    ),
+    Case(
+        "work list: a command that its file's section 3 does not write",
+        lambda: listed("- builds: `node`, `words_using`", "- builds: `node`, `words_with`"),
+        (
+            "`words_with` is not written in section 3 of file 01",
+            "`words_using`, which file 01 section 3 defines, is built by no unit",
+        ),
+    ),
+    Case(
+        "work list: a command built by two units",
+        lambda: listed(
+            "- builds: `fetch`, `clips make`,", "- builds: `fetch`, `node`, `clips make`,"
+        ),
+        ("`node` of file 01 is built by `01.1` and by `01.2`",),
+    ),
+    Case(
+        "work list: a command built by steps of two files",
+        lambda: listed(
+            "- builds: `lesson_typed`",
+            "- builds: `lesson_typed`, `node`",
+            built(**{"07": NAMES_NODE}),
+        ),
+        ("`node` is built by `01.2` for file 01 and by `07.1b` for file 07",),
+    ),
+    Case(
+        "work list: a name that two files each give to a command, as the table says",
+        lambda: listed(
+            "- builds: `lesson_typed`",
+            "- builds: `lesson_typed`, `node`",
+            built(**{"07": NAMES_NODE}),
+            {"node": frozenset({"01", "07"})},
+        ),
+    ),
+    Case(
+        "work list: a name built for two files where the table gives it to three",
+        lambda: listed(
+            "- builds: `lesson_typed`",
+            "- builds: `lesson_typed`, `node`",
+            built(**{"07": NAMES_NODE}),
+            {"node": frozenset({"01", "07", "08"})},
+        ),
+        (
+            "`node` is built by `01.2` for file 01 and by `07.1b` for file 07",
+            "the entry is for files 01 and 07 and 08, and the list has it built for file 01 "
+            "and file 07",
+        ),
+    ),
+    Case(
+        "work list: an entry of the table of shared names that nothing needs",
+        lambda: listed(same_name={"node": frozenset({"01", "07"})}),
+        (
+            "`node` no longer needs its entry among the names that two files share: the entry "
+            "is for files 01 and 07, and the list has it built for file 01",
+        ),
+    ),
+    Case(
+        "work list: a command twice in what one unit builds",
+        lambda: listed(
+            "- builds: `node`, `words_using`", "- builds: `node`, `node`, `words_using`"
+        ),
+        ("`01.2` has `node` twice under `builds`",),
+    ),
+    Case(
+        "work list: a section twice in what one unit reads",
+        lambda: listed("- reads: 07: 3.1, 4.2; 01: 3.2", "- reads: 07: 3.1, 3.1, 4.2; 01: 3.2"),
+        ("`07.1a` has section 3.1 of file 07 twice under `reads`",),
+    ),
+    Case(
+        "work list: a file twice in what one unit reads",
+        lambda: listed("- reads: 07: 3.1, 4.2; 01: 3.2", "- reads: 07: 3.1; 07: 4.2; 01: 3.2"),
+        ("`07.1a` has file 07 twice under `reads`",),
+    ),
+    Case(
+        "work list: a command twice in what one unit calls",
+        lambda: listed("- calls: 01: `node`", "- calls: 01: `node`, `node`"),
+        ("`07.1a` has `node` of file 01 twice under `calls`",),
+    ),
+    Case(
+        "work list: a folder twice in what one unit writes",
+        lambda: listed(
+            "- writes: `crates/graph/`, `src-tauri/`",
+            "- writes: `crates/graph/`, `crates/graph/`, `src-tauri/`",
+        ),
+        ("`01.2` has `crates/graph/` twice under `writes`",),
+    ),
+    Case(
+        "work list: a unit twice in what one unit needs",
+        lambda: listed("- needs: `01.2`, `F.1`", "- needs: `01.2`, `01.2`, `F.1`"),
+        ("`07.1a` has `01.2` twice under `needs`",),
+    ),
+    Case(
+        "work list: a unit twice in what one unit waits for",
+        lambda: listed("- waits: `07.1b`", "- waits: `07.1b`, `07.1b`"),
+        ("`07.1a` has `07.1b` twice under `waits`",),
+    ),
+    Case(
+        "work list: a file twice in what one unit calls",
+        lambda: listed("- calls: 01: `node`", "- calls: 01: `node`; 01: `words_using`"),
+        ("`07.1a` has file 01 twice under `calls`",),
+    ),
+    Case(
+        "work list: a command that a table defines and no unit builds",
+        lambda: listed("`clips make`,\n  `layout hook`", "`layout hook`"),
+        (
+            "01.md:10: work list: `clips make`, which file 01 section 3 defines, "
+            "is built by no unit",
+        ),
+    ),
+    Case(
+        "work list: a table inside a fenced block defines no command",
+        lambda: listed(
+            found=built(
+                **{
+                    "01": BUILT["01"].replace(
+                        FENCED, "```\n| Command | Does |\n|---|---|\n| `ghost` | Nothing. |\n```"
+                    )
+                }
+            )
+        ),
+    ),
+    Case(
+        "work list: a table of section 3 that is not one of commands defines none",
+        lambda: listed(
+            found=built(
+                **{
+                    "01": BUILT["01"].replace(
+                        "### 3.2 The crate\n\n",
+                        "### 3.2 The crate\n\n"
+                        "| Field | Holds |\n|---|---|\n| `ghost` | A value. |\n\n",
+                    )
+                }
+            )
+        ),
+    ),
+    Case(
+        "work list: what stands after a command's name in its row is no part of the name",
+        lambda: listed(
+            found=built(
+                **{"01": BUILT["01"].replace(ROW, "| `fetch [--all] <source>` | Fetches. |\n")}
+            )
+        ),
+    ),
+    Case(
+        "work list: a command whose name has a colon",
+        lambda: listed(
+            found=built(**{"01": BUILT["01"].replace(ROW, ROW + "| `lesson:step` | Steps. |\n")})
+        ),
+        ("`lesson:step`, which file 01 section 3 defines, is built by no unit",),
+    ),
+    Case(
+        "work list: a command whose name has a flag",
+        lambda: listed(
+            found=built(
+                **{"01": BUILT["01"].replace(ROW, ROW + "| `review clips --speaker` | Is. |\n")}
+            )
+        ),
+        ("`review clips --speaker`, which file 01 section 3 defines, is built by no unit",),
+    ),
+    Case(
+        "work list: a row that names a command and something that cannot be read",
+        lambda: listed(
+            found=built(
+                **{"01": BUILT["01"].replace(ROW, ROW + "| `store` and `Zed.y` | Both. |\n")}
+            )
+        ),
+        (
+            "`store`, which file 01 section 3 defines, is built by no unit",
+            "file 01 section 3 has `Zed.y` in a table of commands",
+        ),
+    ),
+    Case(
+        "work list: a row of a table of commands whose name cannot be read",
+        lambda: listed(
+            found=built(**{"01": BUILT["01"].replace(ROW, ROW + "| `Fetch.all(x)` | Fetches. |\n")})
+        ),
+        ("01.md:10: work list: file 01 section 3 has `Fetch.all(x)` in a table of commands",),
+    ),
+    Case(
+        "work list: a row of a table of commands that names none",
+        lambda: listed(
+            found=built(**{"01": BUILT["01"].replace(ROW, ROW + "| Fetching again | Fetches. |\n")})
+        ),
+        ('file 01 section 3 has "Fetching again" in a table of commands',),
+    ),
+    Case(
+        "work list: a hook is not the command of the same name",
+        lambda: listed("`clips make`,\n  `layout hook`", "`clips make`,\n  `layout`"),
+        ("`layout hook`, which file 01 section 3 defines, is built by no unit",),
+    ),
+    Case(
+        "work list: a unit that is no build step and builds a command",
+        lambda: listed("- writes: `./`", "- builds: `fetch`\n- writes: `./`"),
+        ("`00.a` is no build step, and builds no command",),
+    ),
+    Case(
+        "work list: a called command that its file does not write",
+        lambda: listed("- calls: 01: `node`", "- calls: 01: `nodes`"),
+        ("`nodes` is not written in section 3 of file 01", "no unit of file 01 builds `nodes`"),
+    ),
+    Case(
+        "work list: a called command of the unit's own file",
+        lambda: listed("- calls: 01: `node`", "- calls: 01: `node`; 07: `lesson_typed`"),
+        ("`07.1a` lists commands of its own file among those it calls",),
+    ),
+    Case(
+        "work list: a called command whose unit is neither needed nor waited for",
+        lambda: listed("- needs: `01.2`, `F.1`", "- needs: `F.1`"),
+        ("`07.1a` calls `node`, which `01.2` builds, and neither needs that unit nor waits",),
+    ),
+    Case(
+        "work list: a called command whose unit is needed only through another",
+        lambda: listed(
+            "- builds: `lesson_typed`\n", "- builds: `lesson_typed`\n- calls: 01: `node`\n"
+        ),
+        ("`07.1b` calls `node`, which `01.2` builds, and neither needs that unit nor waits",),
+    ),
+    Case(
+        "work list: a crate that the layout names on its second line",
+        lambda: listed(
+            "- writes: `crates/lesson/`\n- needs: `07.1a`",
+            "- writes: `crates/ink/`\n- needs: `07.1a`",
+        ),
+    ),
+    Case(
+        "work list: a folder that is not in the layout",
+        lambda: listed("`crates/graph/`, `src-tauri/`", "`crates/grap/`, `src-tauri/`"),
+        ("`crates/grap/` is not a folder of the README's layout",),
+    ),
+    Case(
+        "work list: a folder that no unit writes in",
+        lambda: listed("- writes: `crates/lesson/`\n", "- writes: `crates/lesson/`, `data/`\n"),
+        ("`data/` is not a folder of the README's layout",),
+    ),
+    Case(
+        "work list: the whole tree, written by a unit that is not the scaffold",
+        lambda: listed("- writes: `crates/`\n- needs: `00.a`", "- writes: `./`\n- needs: `00.a`"),
+        ("`./` is the whole tree, which only the scaffold writes, and `00.b` is not",),
+    ),
+    Case(
+        "work list: a unit checked by hand with no folder for its harness",
+        lambda: listed("`crates/lesson/`, `app/`, `harness/07.1a/`", "`crates/lesson/`, `app/`"),
+        ("`07.1a` is checked by hand, and `harness/07.1a/` is not among what it writes",),
+    ),
+    Case(
+        "work list: the folder of another unit's harness",
+        lambda: listed("`app/`, `harness/07.1a/`", "`app/`, `harness/07.1/`"),
+        ("`harness/07.1/` is not the folder of the unit's own harness, `harness/07.1a/`",),
+    ),
+    Case(
+        "work list: a harness for a unit with no check by hand",
+        lambda: listed("`crates/graph/`, `src-tauri/`", "`crates/graph/`, `harness/01.2/`"),
+        ("`01.2` has no check by hand, and so no harness to write",),
+    ),
+    Case(
+        "work list: a list that is not written as one",
+        lambda: listed("- needs: `07.1a`", "- needs: 07.1a"),
+        ("`07.1b`: `needs` is a list of units, each as code",),
+    ),
+    # The work list: needs and waits.
+    Case(
+        "work list: a need that has no entry",
+        lambda: listed("- needs: `07.1a`", "- needs: `07.1a`, `07.3`"),
+        ("`07.1b` needs `07.3`, which has no entry",),
+    ),
+    Case(
+        "work list: a need that stands later",
+        lambda: listed("- waits: `01.2`\n", "- needs: `01.2`\n"),
+        ("`01.1` needs `01.2`, which stands later in the list",),
+    ),
+    Case(
+        "work list: the scaffold needs a unit of a stage",
+        lambda: listed(
+            "- writes: `./`\n- class: hard", "- writes: `./`\n- needs: `01.1`\n- class: hard"
+        ),
+        ("`00.a` needs `01.1`, which stands later in the list",),
+    ),
+    Case(
+        "work list: a feasibility test needs a later test",
+        lambda: listed(
+            "- writes: `harness/F.1/`\n- needs: `00.a`",
+            "- writes: `harness/F.1/`\n- needs: `00.a`, `F.2`",
+        ),
+        ("`F.1` needs `F.2`, which stands later in the list",),
+    ),
+    Case(
+        "work list: a unit needs a test that is built on a later unit",
+        lambda: listed(
+            "- needs: `01.1`\n- class: routine, by hand, long job\n\n## Stage 1\n\n"
+            "### `01.1` Lock and fetch\n\n- reads: 01: 3.1, 4.1\n"
+            "- builds: `fetch`, `clips make`,\n  `layout hook`\n- writes: `pipeline/`\n",
+            "- needs: `01.2`\n- class: routine, by hand, long job\n\n## Stage 1\n\n"
+            "### `01.1` Lock and fetch\n\n- reads: 01: 3.1, 4.1\n"
+            "- builds: `fetch`, `clips make`,\n  `layout hook`\n- writes: `pipeline/`\n"
+            "- needs: `F.2`\n",
+        ),
+        (
+            "`01.1` needs `F.2`, which is built on `01.2`, and that stands later in the list",
+            "`01.1` waits for `01.2`, which is joined before it starts",
+        ),
+    ),
+    Case(
+        "work list: a unit needs a test that is built on an earlier unit and a later one",
+        lambda: listed(
+            "- needs: `01.1`\n- class: routine, by hand, long job\n\n## Stage 1\n\n"
+            "### `01.1` Lock and fetch\n\n- reads: 01: 3.1, 4.1\n"
+            "- builds: `fetch`, `clips make`,\n  `layout hook`\n- writes: `pipeline/`\n",
+            "- needs: `F.1`, `01.2`\n- class: routine, by hand, long job\n\n## Stage 1\n\n"
+            "### `01.1` Lock and fetch\n\n- reads: 01: 3.1, 4.1\n"
+            "- builds: `fetch`, `clips make`,\n  `layout hook`\n- writes: `pipeline/`\n"
+            "- needs: `F.2`\n",
+        ),
+        (
+            "`01.1` needs `F.2`, which is built on `01.2`, and that stands later in the list",
+            "`01.1` waits for `01.2`, which is joined before it starts",
+        ),
+    ),
+    Case(
+        "work list: a unit needs a test that needs nothing",
+        lambda: listed(
+            "- writes: `harness/F.1/`\n- needs: `00.a`\n", "- writes: `harness/F.1/`\n"
+        ),
+    ),
+    Case(
+        "work list: a unit of a stage that lists the scaffold",
+        lambda: listed("- needs: `01.2`, `F.1`", "- needs: `00.a`, `01.2`, `F.1`"),
+        ("every unit of stages 1 to 9 is built on `00.a`",),
+    ),
+    Case(
+        "work list: needs that lead back",
+        lambda: listed(
+            "- writes: `pipeline/`\n- waits: `01.2`",
+            "- writes: `pipeline/`\n- needs: `F.2`\n- waits: `01.2`",
+        ),
+        ("the needs of `01.1` lead back to it", "the needs of `F.2` lead back to it"),
+    ),
+    Case(
+        "work list: a wait for a unit that is joined before",
+        lambda: listed("- waits: `07.1b`", "- waits: `01.2`"),
+        ("`07.1a` waits for `01.2`, which is joined before it starts",),
+    ),
+    Case(
+        "work list: a wait for a unit that stands earlier",
+        lambda: listed(
+            "- needs: `07.1a`\n- class: routine",
+            "- needs: `07.1a`\n- waits: `01.1`\n- class: routine",
+        ),
+        ("`07.1b` waits for `01.1`, which stands earlier in the list",),
+    ),
+    Case(
+        "work list: a unit that waits for itself",
+        lambda: listed("- waits: `07.1b`", "- waits: `07.1a`"),
+        ("`07.1a` waits for itself",),
+    ),
+    Case(
+        "work list: a unit that needs itself",
+        lambda: listed("- needs: `07.1a`\n- class: routine", "- needs: `07.1b`\n- class: routine"),
+        ("`07.1b` needs itself", "the needs of `07.1b` lead back to it"),
+    ),
+    Case(
+        "work list: a feasibility test under a stage",
+        lambda: listed(
+            "- class: hard\n\n## The feasibility tests\n\n### `F.1` The trackpad\n\n"
+            '- reads: README: "Feasibility tests"\n- writes: `harness/F.1/`\n- needs: `00.a`\n'
+            "- class: hard, by hand\n\n",
+            "- class: hard\n\n### `F.1` The trackpad\n\n"
+            '- reads: README: "Feasibility tests"\n- writes: `harness/F.1/`\n- needs: `00.a`\n'
+            "- class: hard, by hand\n\n## The feasibility tests\n\n",
+        ),
+        ('`F.1` stands under "The feasibility tests"',),
+    ),
+    Case(
+        "work list: a unit with no step that is called a part",
+        lambda: listed(
+            '- reads: README: "Architecture", "Build order"',
+            '- part: the first half\n- reads: README: "Architecture", "Build order"',
+        ),
+        ("`00.a` is no part of a step",),
+    ),
+    Case(
+        "work list: commands built, not written as a list",
+        lambda: listed("- builds: `lesson_typed`", "- builds: lesson_typed"),
+        (
+            "`07.1b`: what it builds is a list of names, each as code",
+            "`lesson_typed`, which file 07 section 3 defines, is built by no unit",
+        ),
+    ),
+    Case(
+        "work list: commands called, not written by their file",
+        lambda: listed("- calls: 01: `node`", "- calls: `node`"),
+        ('"`node`" does not name commands of a file',),
+    ),
+    Case(
+        "work list: folders not written as a list",
+        lambda: listed("- writes: `./`", "- writes: the whole tree"),
+        ("`00.a`: what it writes is a list of folders, each as code",),
+    ),
+    Case(
+        "work list: a class that is not one",
+        lambda: listed(
+            "- class: routine, by hand, long job", "- class: routine, long job, by hand"
+        ),
+        ("`F.2`: a class is `routine` or `hard`",),
+    ),
+    Case(
+        "work list: an open point that ends inside a bracket",
+        lambda: listed(
+            "- open: The step names no source.",
+            "- open: The step names no source (the report lists what it found.)",
+        ),
+    ),
+    Case(
+        "work list: an open point that ends with a question",
+        lambda: listed(
+            "- open: The step names no source.",
+            "- open: Which source does the step name?",
+        ),
+    ),
+    Case(
+        "work list: an open point that ends with an exclamation",
+        lambda: listed("- open: The step names no source.", "- open: The step names no source!"),
+    ),
+    Case(
+        "work list: an open point that ends inside straight quotation marks",
+        lambda: listed("- open: The step names no source.", "- open: The step says \"no source.\""),
+    ),
+    Case(
+        "work list: an open point that ends inside curled quotation marks",
+        lambda: listed("- open: The step names no source.", "- open: The step says “no source.”"),
+    ),
+    Case(
+        "work list: an open point that is not a sentence",
+        lambda: listed("- open: The step names no source.", "- open: no source"),
+        ("`01.1`: what is open is said in whole sentences",),
+    ),
+    Case(
+        "work list: the list is not there",
+        lambda: with_nothing(worklist.check),
+        ("work list: the file is missing",),
+    ),
+    # The role files.
+    Case("roles: a file for each role but the lead", lambda: roled()),
+    Case(
+        "roles: a later table of the outline is not the table of roles",
+        lambda: roled(ROLES + "\nText.\n\n| Shape | When |\n|---|---|\n| Plain | A unit |\n"),
+    ),
+    Case(
+        "roles: the outline is not there",
+        lambda: with_nothing(roles.check),
+        ("roles: the file is missing",),
+    ),
+    Case(
+        "roles: a role with no file",
+        lambda: roled(builder_hard=None),
+        ('the role "Builder" has no file `builder-hard.md`',),
+    ),
+    Case(
+        "roles: a file that is for no role",
+        lambda: roled(helper=role_file("helper", "haiku", "medium")),
+        ("the outline's table of roles has no role that this file is for",),
+    ),
+    Case(
+        "roles: a model that is not the role's",
+        lambda: roled(reviewer=role_file("reviewer", "opus", "high")),
+        ("agents/reviewer.md:4: roles: its model is `opus`",),
+    ),
+    Case(
+        "roles: an effort that is not the role's",
+        lambda: roled(builder_hard=role_file("builder-hard", "opus", "high")),
+        ("its effort is `high`",),
+    ),
+    Case(
+        "roles: the routine builder with the hard builder's model",
+        lambda: roled(builder_routine=role_file("builder-routine", "opus", "medium")),
+        ("its model is `opus`",),
+    ),
+    Case(
+        "roles: a model that is a word of the role's cell, and not its model",
+        lambda: roled(reviewer=role_file("reviewer", "high", "high")),
+        ("its model is `high`",),
+    ),
+    Case(
+        "roles: a model written in full",
+        lambda: roled(reviewer=role_file("reviewer", "claude-fable-5-2", "high")),
+    ),
+    Case(
+        "roles: a model written in full with another version",
+        lambda: roled(reviewer=role_file("reviewer", "claude-fable-5-1", "high")),
+        ("its model is `claude-fable-5-1`",),
+    ),
+    Case(
+        "roles: a model written in full with more after its version",
+        lambda: roled(reviewer=role_file("reviewer", "claude-fable-5-2-fast", "high")),
+        ("its model is `claude-fable-5-2-fast`",),
+    ),
+    Case(
+        "roles: a model written with a capital",
+        lambda: roled(reviewer=role_file("reviewer", "Fable", "high")),
+        ("its model is `Fable`",),
+    ),
+    Case(
+        "roles: the lowest of the models and of the efforts",
+        lambda: roled(scout=role_file("scout", "haiku", "medium")),
+        ("agents/scout.md:5: roles: its effort is `medium`",),
+    ),
+    Case(
+        "roles: the highest of the efforts",
+        lambda: roled(
+            ROLES.replace("Fable 5.2, high effort", "Fable 5.2, max effort"),
+            reviewer=role_file("reviewer", "fable", "max"),
+        ),
+    ),
+    Case(
+        "roles: a value in quotes",
+        lambda: reviewer("model: fable", 'model: "fable"'),
+        ("agents/reviewer.md:4: roles: a value is written as YAML reads plain text",),
+    ),
+    Case(
+        "roles: a value with a comment after it",
+        lambda: reviewer("effort: high", "effort: high # as the outline has it"),
+        ("agents/reviewer.md:5: roles: a value is written as YAML reads plain text",),
+    ),
+    Case(
+        "roles: a description with a colon and a space in it",
+        lambda: reviewer("Does one thing.", "Reviews: one unit."),
+        ("agents/reviewer.md:3: roles: a value is written as YAML reads plain text",),
+    ),
+    Case(
+        "roles: a description that ends with a colon",
+        lambda: reviewer("Does one thing.", "Does one thing:"),
+        ("a value is written as YAML reads plain text",),
+    ),
+    Case(
+        "roles: a description that opens with a mark of YAML",
+        lambda: reviewer("Does one thing.", "*Does* one thing."),
+        ("a value is written as YAML reads plain text",),
+    ),
+    Case(
+        "roles: a description with a colon, a hash and a dash that YAML reads as text",
+        lambda: reviewer("Does one thing.", "1 thing - see docs/a.md:3, issue#12, a:b."),
+    ),
+    Case(
+        "roles: a field whose name is in quotes",
+        lambda: reviewer("tools:", '"isolation": worktree\ntools:'),
+        ("agents/reviewer.md:6: roles: each line of a role file's opening block is",),
+    ),
+    Case(
+        "roles: a field whose name has a hyphen",
+        lambda: reviewer("tools:", "run-in-background: true\ntools:"),
+        ("each line of a role file's opening block is",),
+    ),
+    Case(
+        "roles: a field written as a key of its own line",
+        lambda: reviewer("tools:", "? isolation\ntools:"),
+        ("each line of a role file's opening block is",),
+    ),
+    Case(
+        "roles: tools written as a list on the lines that follow",
+        lambda: reviewer("tools: Read, Bash", "tools:\n  - Read\n  - Agent"),
+        (
+            "agents/reviewer.md:7: roles: each line of a role file's opening block is",
+            "agents/reviewer.md:8: roles: each line of a role file's opening block is",
+        ),
+    ),
+    Case(
+        "roles: a field that is indented",
+        lambda: reviewer("effort: high", "  effort: high"),
+        ("each line of a role file's opening block is",),
+    ),
+    Case(
+        "roles: an empty line in the opening block",
+        lambda: reviewer("effort: high\n", "effort: high\n\n"),
+        ("each line of a role file's opening block is",),
+    ),
+    Case(
+        "roles: a field with no space after its colon",
+        lambda: reviewer("effort: high", "effort:high"),
+        ("each line of a role file's opening block is",),
+    ),
+    Case(
+        "roles: an opening line of dashes that is indented",
+        lambda: roled(reviewer="  " + role_file("reviewer", "fable", "high")),
+        ("agents/reviewer.md:1: roles: a role file opens with its fields",),
+    ),
+    Case(
+        "roles: a closing line of dashes that is indented",
+        lambda: reviewer("tools: Read, Bash\n---", "tools: Read, Bash\n  ---"),
+        ("a role file opens with its fields",),
+    ),
+    Case(
+        "roles: a closing line of dashes with something after it",
+        lambda: reviewer("tools: Read, Bash\n---", "tools: Read, Bash\n--- #"),
+        ("a role file opens with its fields",),
+    ),
+    Case(
+        "roles: a file that is not text in UTF-8",
+        lambda: with_roles(reviewer=REVIEWER + "effort: high\ntools: Read\n---\n\nCaf\xe9\n"),
+        (".claude/agents/reviewer.md:0: roles: the file is not text in UTF-8",),
+    ),
+    Case(
+        "roles: a folder with the name of a role file",
+        lambda: with_roles(notes=None),
+    ),
+    Case(
+        "roles: every tool that a role file may name",
+        lambda: roled(
+            reviewer=role_file(
+                "reviewer",
+                "fable",
+                "high",
+                "Read, Grep, Glob, Edit, Write, Bash, WebSearch, WebFetch",
+            )
+        ),
+    ),
+    Case(
+        "roles: no line for the tools",
+        lambda: reviewer("tools: Read, Bash\n", ""),
+        ("a role file states its `tools`",),
+    ),
+    Case(
+        "roles: a line for the tools with none on it",
+        lambda: reviewer("tools: Read, Bash", "tools:"),
+        ("agents/reviewer.md:1: roles: a role file states its `tools`",),
+    ),
+    Case(
+        "roles: both of the tools that start an agent",
+        lambda: roled(reviewer=role_file("reviewer", "fable", "high", "Agent, Task")),
+        (
+            "`Agent` starts an agent, and no role starts another agent",
+            "`Task` starts an agent, and no role starts another agent",
+        ),
+    ),
+    Case(
+        "roles: a cell of the table with two models and one effort",
+        lambda: roled(ROLES.replace("Fable 5.2, high", "Fable 5.2 or Opus 5.5, high")),
+        ("outline.md:8: roles: the table must give `reviewer.md` one model and one effort",),
+    ),
+    Case(
+        "roles: a cell of the table with one model and two efforts",
+        lambda: roled(ROLES.replace("5.2, high effort", "5.2, high effort or medium effort")),
+        ("the table must give `reviewer.md` one model and one effort",),
+    ),
+    Case(
+        "roles: a cell of the table with an effort and not the word",
+        lambda: roled(ROLES.replace("Fable 5.2, high effort", "Fable 5.2 (high)")),
+        ("the table must give `reviewer.md` one model and one effort",),
+    ),
+    Case(
+        "roles: a cell of the table that names a model inside another word",
+        lambda: roled(ROLES.replace("Fable 5.2, high effort", "Fable 5.2, high effort, no haikus")),
+    ),
+    Case(
+        "roles: a role that the table has twice",
+        lambda: roled(ROLES + "| Scout | Haiku 5.5, medium effort | Looks up again. |\n"),
+        ('outline.md:11: roles: the table has the role "Scout" a second time',),
+    ),
+    Case(
+        "roles: a third class of builder, which has no file",
+        lambda: roled(
+            ROLES.replace(
+                "for a hard one.", "for a hard one. Haiku 5.5 at low effort for a small one."
+            )
+        ),
+        (
+            'the cell of "Builder" gives a model in a sentence that names neither of its '
+            "classes, routine and hard: Haiku 5.5 at low effort for a small one.",
+        ),
+    ),
+    Case(
+        "roles: a class of builder that the table does not name",
+        lambda: roled(ROLES.replace("for a hard one.", "for the other kind.")),
+        (
+            'and for it the cell of "Builder" says: nothing',
+            'the cell of "Builder" gives a model in a sentence that names neither',
+        ),
+    ),
+    Case(
+        "roles: a field stated twice",
+        lambda: roled(
+            reviewer=role_file("reviewer", "fable", "high").replace(
+                "tools: Read, Bash\n", "tools: Read, Bash\ntools: Read, Agent\n"
+            )
+        ),
+        ("a role file states its `tools` once, and this is a second time",),
+    ),
+    Case(
+        "roles: the two classes of builder divided by a semicolon",
+        lambda: roled(
+            ROLES.replace("for a routine unit. Opus", "for a routine unit; Opus"),
+            builder_routine=role_file("builder-routine", "opus", "xhigh"),
+        ),
+        ("its model is `opus`", "its effort is `xhigh`"),
+    ),
+    Case(
+        "roles: a sentence of the table that names both classes of builder",
+        lambda: roled(ROLES.replace("for a hard one.", "for a hard one, or a routine one twice.")),
+        ("the table must give `builder-routine.md` one model and one effort",),
+    ),
+    Case(
+        "roles: a file that does not open with its fields",
+        lambda: roled(reviewer="Standing instructions.\n"),
+        ("a role file opens with its fields",),
+    ),
+    Case(
+        "roles: a field left out",
+        lambda: roled(
+            reviewer=role_file("reviewer", "fable", "high").replace("effort: high\n", "")
+        ),
+        ("a role file states its `effort`",),
+    ),
+    Case(
+        "roles: a name that is not the file's",
+        lambda: roled(reviewer=role_file("review", "fable", "high")),
+        ("the file is `reviewer.md`, and its name is `review`",),
+    ),
+    Case(
+        "roles: a role that can start an agent",
+        lambda: roled(reviewer=role_file("reviewer", "fable", "high", "Read, Agent")),
+        ("no role starts another agent",),
+    ),
+    Case(
+        "roles: the tool that starts an agent, under its older name",
+        lambda: roled(reviewer=role_file("reviewer", "fable", "high", "Read, Task")),
+        ("no role starts another agent",),
+    ),
+    Case(
+        "roles: tools that are not listed in the form of the role files",
+        lambda: roled(reviewer=role_file("reviewer", "fable", "high", "Read,Agent")),
+        ("its tools are names with a comma and a space between",),
+    ),
+    Case(
+        "roles: a tool with something written after its name",
+        lambda: roled(reviewer=role_file("reviewer", "fable", "high", "Read, Agent(scout)")),
+        ("its tools are names with a comma and a space between",),
+    ),
+    Case(
+        "roles: a tool that the gate does not know",
+        lambda: roled(reviewer=role_file("reviewer", "fable", "high", "Read, Fork")),
+        ("`Fork` is not among the tools that the gate knows to start no agent",),
+    ),
+    Case(
+        "roles: a role file that asks the runner for a working copy",
+        lambda: roled(
+            reviewer=role_file("reviewer", "fable", "high").replace(
+                "tools:", "isolation: worktree\ntools:"
+            )
+        ),
+        ("no role file asks the runner for one",),
+    ),
+    Case(
+        "roles: a field that the outline does not give a role file",
+        lambda: roled(
+            reviewer=role_file("reviewer", "fable", "high").replace(
+                "tools:", "permissionMode: bypassPermissions\ntools:"
+            )
+        ),
+        ("and `permissionMode` is none of them",),
+    ),
+    Case(
+        "roles: a field with a space before its colon",
+        lambda: reviewer("tools:", "isolation : worktree\ntools:"),
+        ("each line of a role file's opening block is",),
+    ),
+    Case(
+        "roles: an outline with no table of roles",
+        lambda: roled("# Outline\n\nNo table.\n"),
+        ('no table whose header begins with "Role" was found',),
+    ),
+]
+
+
+def run() -> list[str]:
+    """Runs every case and returns a line for each that did not hold."""
+    problems: list[str] = []
+    for case in CASES:
+        found = case.run()
+        messages = [str(failure) for failure in found]
+        unmatched = list(messages)
+        missing = []
+        for piece in case.expect:
+            hit = next((message for message in unmatched if piece in message), None)
+            if hit is None:
+                missing.append(piece)
+            else:
+                unmatched.remove(hit)
+        if missing or unmatched:
+            problems.append(
+                f"{case.name}: expected {list(case.expect)}, and the check returned {messages}"
+            )
+    return problems
