@@ -46,7 +46,7 @@ pub fn is_nfc(text: &str) -> bool {
 
 /// Whether the text could stand in an ID: in NFC, and holding no space and no control
 /// character, which are the codepoints of Unicode's categories Zs, Zl, Zp and Cc (section
-/// 2.2). Rust's white space is Zs, Zl, Zp and five codepoints of Cc, so with Cc it is all four.
+/// 2.2). Rust's white space is Zs, Zl, Zp and six codepoints of Cc, so with Cc it is all four.
 fn is_plain(text: &str) -> bool {
     is_nfc(text) && !text.chars().any(|c| c.is_whitespace() || c.is_control())
 }
