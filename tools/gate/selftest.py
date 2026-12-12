@@ -858,16 +858,22 @@ def configured_as(config: object) -> list[Failure]:
         return network.check_config(root)
 
 
-def sources_holding(files: dict[str, str]) -> list[Failure]:
-    """The check of the addresses in the program's own sources, in a repository that holds
-    these files. Git lists them, so a file that is not added counts too."""
+def sources_holding(
+    files: dict[str, str | bytes], check: Callable[[Path], list[Failure]] = network.check_sources
+) -> list[Failure]:
+    """The check of the addresses in the program's own sources, or another check, in a
+    repository that holds these files, each a text or its bytes. Git lists them, so a file
+    that is not added counts too."""
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         subprocess.run(["git", "init", "--quiet"], cwd=root, env=toolchain.git_environment(), check=True)
         for path, text in files.items():
             (root / path).parent.mkdir(parents=True, exist_ok=True)
-            (root / path).write_text(text)
-        return network.check_sources(root)
+            if isinstance(text, bytes):
+                (root / path).write_bytes(text)
+            else:
+                (root / path).write_text(text)
+        return check(root)
 
 
 def configs_beside(paths: list[str]) -> list[Failure]:
@@ -3360,6 +3366,31 @@ CASES = [
     Case(
         "network: a policy for development that is null, beside a policy in use with no host",
         lambda: configured({"csp": "default-src 'self'", "devCsp": None}),
+    ),
+    Case(
+        "network: a source that is not UTF-8, with an address after the stray byte",
+        lambda: sources_holding({"app/src/routes/hosted.ts": b'// \xff\nconst u = "https://example.com/x";\n'}),
+        (
+            "app/src/routes/hosted.ts:1: network: the file is not UTF-8",
+            "app/src/routes/hosted.ts:2: network: `https://example.com/x` is the address",
+        ),
+    ),
+    Case(
+        "network: a source in UTF-8 whose text is not all ASCII",
+        lambda: sources_holding({"app/src/routes/words.ts": 'export const word = "\u4f60\u597d";\n'.encode()}),
+    ),
+    Case(
+        "network: a Python module that is not UTF-8 and imports a module of the network",
+        lambda: sources_holding({"speech/src/speech/odd.py": b"import socket  # \xff\n"}, network.check_modules),
+        ("speech/src/speech/odd.py:1: network: the file is not UTF-8", "it imports `socket`"),
+    ),
+    Case(
+        "network: a config that is not UTF-8",
+        lambda: sources_holding(
+            {network.POLICY: b'{"app": {"security": {"csp": "default-src \'self\'"}}, "x": "\xff"}\n'},
+            network.check_config,
+        ),
+        ("src-tauri/tauri.conf.json:1: network: the file is not UTF-8",),
     ),
     Case(
         "network: files beside the config that Tauri reads as configuration, whatever they hold",

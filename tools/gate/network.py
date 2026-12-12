@@ -27,6 +27,10 @@ only downloads are those the architecture names. A script can hold four things t
   network, `http`, `https`, `ws`, `wss`, `ftp` or `ftps`, followed by `://`; one whose
   host is not written where it begins, but put together as the program runs, fails as
   well. The names of the XML namespaces of `NAMESPACES` pass when they are written whole.
+
+A file of those the check reads that cannot be read, or is not UTF-8, fails by name, since
+the check would otherwise pass over what it holds. It is read all the same, each stray
+byte taken as a mark of its own, so that one byte hides nothing else in the file.
 """
 
 from __future__ import annotations
@@ -590,14 +594,14 @@ def check_config(root: Path) -> list[Failure]:
     """The policies of `tauri.conf.json`: the one in use must be set, and is held to
     `check_policy` and `check_no_host`; the one for development, where there is one, to
     `check_policy`. Each failure is put on the line that names its policy."""
-    config_path = root / POLICY
-    if not config_path.is_file():
+    if not (root / POLICY).is_file():
         return [Failure(CHECK, POLICY, 0, "the file is missing, and with it the content security policy")]
-    text = read(config_path)
+    text, unread = read(root, POLICY)
     try:
         config = json.loads(text)
     except json.JSONDecodeError as error:
-        return [Failure(CHECK, POLICY, error.lineno, "the file cannot be read as JSON")]
+        return [*unread, Failure(CHECK, POLICY, error.lineno, "the file cannot be read as JSON")]
+
     def line_of(key: str) -> int:
         return next((number for number, row in enumerate(text.splitlines(), 1) if f'"{key}"' in row), 0)
 
@@ -605,8 +609,8 @@ def check_config(root: Path) -> list[Failure]:
     if security is None:
         place = wrong.split("`")[1].rpartition(".")[2] if "`" in wrong else ""
         message = f"{wrong}, so Tauri would not read the file, and no content security policy is read"
-        return [Failure(CHECK, POLICY, line_of(place) if place else 1, message)]
-    failures: list[Failure] = []
+        return [*unread, Failure(CHECK, POLICY, line_of(place) if place else 1, message)]
+    failures: list[Failure] = list(unread)
     for key in ("csp", "devCsp"):
         line = line_of(key)
         try:
@@ -664,26 +668,48 @@ def check(root: Path) -> list[Failure]:
 
     failures += check_workspace(root)
 
+    failures += check_modules(root)
+
+    # `POLICY` is among the sources too, and a fault in reading it is told once.
+    return list(dict.fromkeys(failures + check_sources(root)))
+
+
+def check_modules(root: Path) -> list[Failure]:
+    """`check_python` on every Python module of `PYTHON_PACKAGES` that git tracks or would
+    track."""
+    failures: list[Failure] = []
     for path in toolchain.files_of(root, list(PYTHON_PACKAGES)):
         if path.endswith(".py"):
-            failures += check_python(path, read(root / path))
-
-    return failures + check_sources(root)
+            text, unread = read(root, path)
+            failures += unread + check_python(path, text)
+    return failures
 
 
 def check_sources(root: Path) -> list[Failure]:
     """`check_addresses` on every file of `SOURCES` that git tracks or would track."""
     failures: list[Failure] = []
     for path in toolchain.files_of(root, list(SOURCES)):
-        text = read(root / path)
-        if text:
-            failures += check_addresses(path, text)
+        text, unread = read(root, path)
+        failures += unread + check_addresses(path, text)
     return failures
 
 
-def read(path: Path) -> str:
-    """The text of a file, or nothing for one that is not text."""
+def read(root: Path, path: str) -> tuple[str, list[Failure]]:
+    """The text of one of the files that the check reads, and a failure that names it where it
+    cannot be read or is not UTF-8: the check would otherwise pass over what it holds. A file
+    that is not UTF-8 is read all the same, each byte that is not taken as a mark of its own,
+    so that one stray byte hides nothing else in it. A file that git tracks and that is no
+    longer there holds nothing, and is no failure."""
     try:
-        return path.read_text()
-    except (OSError, UnicodeDecodeError):
-        return ""
+        data = (root / path).read_bytes()
+    except FileNotFoundError:
+        return "", []
+    except OSError as error:
+        message = f"the file cannot be read, so the check cannot tell what it holds: {error.strerror or error}"
+        return "", [Failure(CHECK, path, 0, message)]
+    try:
+        return data.decode("utf-8"), []
+    except UnicodeDecodeError as error:
+        line = data.count(b"\n", 0, error.start) + 1
+        message = "the file is not UTF-8: a byte on this line cannot be read as text, and could hide what the check looks for"
+        return data.decode("utf-8", errors="replace"), [Failure(CHECK, path, line, message)]
