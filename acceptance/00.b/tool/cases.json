@@ -1,0 +1,1926 @@
+[
+ {
+  "reader": "id",
+  "text": "char:\u597d",
+  "ok": true,
+  "kind": "char",
+  "key": "\u597d",
+  "written": null,
+  "reading": null,
+  "stmt": 10
+ },
+ {
+  "reader": "id",
+  "text": "comp:\u6c35",
+  "ok": true,
+  "kind": "comp",
+  "key": "\u6c35",
+  "written": null,
+  "reading": null,
+  "stmt": 10
+ },
+ {
+  "reader": "id",
+  "text": "comp:x0042",
+  "ok": true,
+  "kind": "comp",
+  "key": "x0042",
+  "written": null,
+  "reading": null,
+  "stmt": 10
+ },
+ {
+  "reader": "id",
+  "text": "word:\u4f60\u597d:ni3hao3",
+  "ok": true,
+  "kind": "word",
+  "key": "\u4f60\u597d:ni3hao3",
+  "written": "\u4f60\u597d",
+  "reading": "ni3hao3",
+  "stmt": 10
+ },
+ {
+  "reader": "id",
+  "text": "sound:hao3",
+  "ok": true,
+  "kind": "sound",
+  "key": "hao3",
+  "written": null,
+  "reading": null,
+  "stmt": 10
+ },
+ {
+  "reader": "id",
+  "text": "sound:nv3",
+  "ok": true,
+  "kind": "sound",
+  "key": "nv3",
+  "written": null,
+  "reading": null,
+  "stmt": 10
+ },
+ {
+  "reader": "id",
+  "text": "sound:de5",
+  "ok": true,
+  "kind": "sound",
+  "key": "de5",
+  "written": null,
+  "reading": null,
+  "stmt": 10
+ },
+ {
+  "reader": "id",
+  "text": "sound:nar3",
+  "ok": true,
+  "kind": "sound",
+  "key": "nar3",
+  "written": null,
+  "reading": null,
+  "stmt": 10
+ },
+ {
+  "reader": "id",
+  "text": "concept:c000017",
+  "ok": true,
+  "kind": "concept",
+  "key": "c000017",
+  "written": null,
+  "reading": null,
+  "stmt": 10
+ },
+ {
+  "reader": "id",
+  "text": "pattern:g0012",
+  "ok": true,
+  "kind": "pattern",
+  "key": "g0012",
+  "written": null,
+  "reading": null,
+  "stmt": 10
+ },
+ {
+  "reader": "id",
+  "text": "domain:food",
+  "ok": true,
+  "kind": "domain",
+  "key": "food",
+  "written": null,
+  "reading": null,
+  "stmt": 10
+ },
+ {
+  "reader": "id",
+  "text": "domain:physics.plasma",
+  "ok": true,
+  "kind": "domain",
+  "key": "physics.plasma",
+  "written": null,
+  "reading": null,
+  "stmt": 10
+ },
+ {
+  "reader": "id",
+  "text": "word:\u957f:zhang3",
+  "ok": true,
+  "kind": "word",
+  "key": "\u957f:zhang3",
+  "written": "\u957f",
+  "reading": "zhang3",
+  "stmt": 10
+ },
+ {
+  "reader": "id",
+  "text": "word:\u957f:chang2",
+  "ok": true,
+  "kind": "word",
+  "key": "\u957f:chang2",
+  "written": "\u957f",
+  "reading": "chang2",
+  "stmt": 10
+ },
+ {
+  "reader": "id",
+  "text": "word:\u5973\u513f:nv3er5",
+  "ok": true,
+  "kind": "word",
+  "key": "\u5973\u513f:nv3er5",
+  "written": "\u5973\u513f",
+  "reading": "nv3er5",
+  "stmt": 10
+ },
+ {
+  "reader": "id",
+  "text": "char:a",
+  "ok": true,
+  "kind": "char",
+  "key": "a",
+  "written": null,
+  "reading": null,
+  "stmt": 10
+ },
+ {
+  "reader": "id",
+  "text": "sound:zzz1",
+  "ok": true,
+  "kind": "sound",
+  "key": "zzz1",
+  "written": null,
+  "reading": null,
+  "stmt": 10
+ },
+ {
+  "reader": "id",
+  "text": "char:\ud840\udc00",
+  "ok": true,
+  "kind": "char",
+  "key": "\ud840\udc00",
+  "written": null,
+  "reading": null,
+  "stmt": 10
+ },
+ {
+  "reader": "id",
+  "text": "word:\ud840\udc00:ni3",
+  "ok": true,
+  "kind": "word",
+  "key": "\ud840\udc00:ni3",
+  "written": "\ud840\udc00",
+  "reading": "ni3",
+  "stmt": 10
+ },
+ {
+  "reader": "id",
+  "text": "domain:a1.b2c.d",
+  "ok": true,
+  "kind": "domain",
+  "key": "a1.b2c.d",
+  "written": null,
+  "reading": null,
+  "stmt": 10
+ },
+ {
+  "reader": "id",
+  "text": "sound:lv4",
+  "ok": true,
+  "kind": "sound",
+  "key": "lv4",
+  "written": null,
+  "reading": null,
+  "stmt": 10
+ },
+ {
+  "reader": "id",
+  "text": "sound:a1",
+  "ok": true,
+  "kind": "sound",
+  "key": "a1",
+  "written": null,
+  "reading": null,
+  "stmt": 10
+ },
+ {
+  "reader": "id",
+  "text": "sound:zhuang1",
+  "ok": true,
+  "kind": "sound",
+  "key": "zhuang1",
+  "written": null,
+  "reading": null,
+  "stmt": 10
+ },
+ {
+  "reader": "id",
+  "text": "char:\u8c48",
+  "ok": true,
+  "kind": "char",
+  "key": "\u8c48",
+  "written": null,
+  "reading": null,
+  "stmt": 10
+ },
+ {
+  "reader": "id",
+  "text": "char",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "\u597d",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "char\u597d",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "sound",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "phrase:p000123",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "Char:\u597d",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": ":\u597d",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "chars:\u597d",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "CHAR:\u597d",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "passage:t000123",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "piece:\u4f60:1",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "char:",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "comp:",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "word:",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "sound:",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "concept:",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "pattern:",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "domain:",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "char:\u597d\u597d",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "char:\u597da",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "char:ab",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "comp:x42",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "comp:x00420",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "comp:\u6c35\u6c35",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "comp:x004a",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "comp:X0042",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "comp:x004\uff12",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "comp:y0042",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "concept:c17",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "concept:c0000017",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "concept:x000017",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "concept:c00001\uff17",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "concept:000017",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "concept:C000017",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "concept:c00001a",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "pattern:g12",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "pattern:g00012",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "pattern:x0012",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "pattern:g00a2",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "pattern:0012",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "pattern:G0012",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "pattern:g001\uff12",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "domain:Food",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "domain:foOd",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "domain:food.Plasma",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "domain:a..b",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "domain:.a",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "domain:a.",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "domain:1a",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "domain:a.1b",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "domain:a-b",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "domain:a_b",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "domain:caf\u00e9",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "domain:.",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "domain:\u98df",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "word:\u4f60 \u597d:ni3hao3",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "word:\u4f60\u597d:ni3hao3\t",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "word:\u4f60\u597d\t:ni3hao3",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "word:\u4f60\u597d:ni3hao3\n",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "word:\u4f60\u3000\u597d:ni3hao3",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "word:\u4f60\u00a0\u597d:ni3hao3",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "word: \u4f60\u597d:ni3hao3",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "word:\u4f60\u597d: ni3hao3",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "char: ",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "char:\t",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "comp: ",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "comp:\t",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "comp:\u3000",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "char:\n",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "char:\u00a0",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "char:\u3000",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "char:\u0000",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "char:\u007f",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "char:\u0085",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "char:\u2028",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "char:\u2029",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "char:\u597d\n",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "char:\u597d ",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": " char:\u597d",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "char :\u597d",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "comp:x0042\n",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "concept:c000017\n",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "concept:c000017 ",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "pattern:g0012\n",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "sound:hao3\n",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "sound:hao3\u00a0",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "sound:hao 3",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "domain:food\n",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "domain:fo od",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "domain:food\u3000",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "domain:food\t",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "\nchar:\u597d",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "char:\u597d\r",
+  "ok": false,
+  "stmt": 11
+ },
+ {
+  "reader": "id",
+  "text": "char:\uf900",
+  "ok": false,
+  "stmt": 12
+ },
+ {
+  "reader": "id",
+  "text": "comp:\uf900",
+  "ok": false,
+  "stmt": 12
+ },
+ {
+  "reader": "id",
+  "text": "word:\uf900:qi3",
+  "ok": false,
+  "stmt": 12
+ },
+ {
+  "reader": "id",
+  "text": "char:\ud87e\udc00",
+  "ok": false,
+  "stmt": 12
+ },
+ {
+  "reader": "id",
+  "text": "word:\u4f60\uf900:ni3hao3",
+  "ok": false,
+  "stmt": 12
+ },
+ {
+  "reader": "id",
+  "text": "word:e\u0301:ni3",
+  "ok": false,
+  "stmt": 12
+ },
+ {
+  "reader": "id",
+  "text": "char:\u2f00",
+  "ok": true,
+  "kind": "char",
+  "key": "\u2f00",
+  "written": null,
+  "reading": null,
+  "stmt": 13
+ },
+ {
+  "reader": "id",
+  "text": "word:\u2f00:yi1",
+  "ok": true,
+  "kind": "word",
+  "key": "\u2f00:yi1",
+  "written": "\u2f00",
+  "reading": "yi1",
+  "stmt": 13
+ },
+ {
+  "reader": "id",
+  "text": "word:\u4f60\u597d",
+  "ok": false,
+  "stmt": 13
+ },
+ {
+  "reader": "id",
+  "text": "word::ni3",
+  "ok": false,
+  "stmt": 13
+ },
+ {
+  "reader": "id",
+  "text": "word:\u4f60\u597d:",
+  "ok": false,
+  "stmt": 13
+ },
+ {
+  "reader": "id",
+  "text": "word:\u4f60:\u597d:ni3",
+  "ok": false,
+  "stmt": 13
+ },
+ {
+  "reader": "id",
+  "text": "word:\u4f60\u597d:ni3hao3:",
+  "ok": false,
+  "stmt": 13
+ },
+ {
+  "reader": "id",
+  "text": "word::",
+  "ok": false,
+  "stmt": 13
+ },
+ {
+  "reader": "id",
+  "text": "word:\u4f60\u597d:ni3:hao3",
+  "ok": false,
+  "stmt": 13
+ },
+ {
+  "reader": "id",
+  "text": "sound:3",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:ni",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:ni0",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:ni6",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:Ni3",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:nI3",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:n\u00fc3",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:ni\uff13",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:ni33",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:xv1",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:v3",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:nvv3",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:av3",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:ni3 hao3",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:ni3hao",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:ni3Hao3",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:\u0430a3",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:ni3.",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:ni_3",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:ni-3",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:ni\u0663",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:ni3\u0663",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:hv3",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:yv3",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:qv3",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:zhv3",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "word:\u4f60\u597d:ni3hao",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "word:\u4f60\u597d:Ni3hao3",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "word:\u4f60\u597d:ni3 hao3",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "word:\u4f60\u597d:3",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "word:\u4f60\u597d:ni3xv1",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "word:\u4f60\u597d:ni3v3",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "word:\u4f60\u597d:n\u00fc3",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "word:\u4f60\u597d:ni3\uff13",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "word:\u4f60\u597d:ni7",
+  "ok": false,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "word:\u4f60:ni3",
+  "ok": true,
+  "kind": "word",
+  "key": "\u4f60:ni3",
+  "written": "\u4f60",
+  "reading": "ni3",
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "word:\u5973:ni3nv3",
+  "ok": true,
+  "kind": "word",
+  "key": "\u5973:ni3nv3",
+  "written": "\u5973",
+  "reading": "ni3nv3",
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:lve4",
+  "ok": true,
+  "kind": "sound",
+  "key": "lve4",
+  "written": null,
+  "reading": null,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:nve4",
+  "ok": true,
+  "kind": "sound",
+  "key": "nve4",
+  "written": null,
+  "reading": null,
+  "stmt": 14
+ },
+ {
+  "reader": "id",
+  "text": "sound:ni3hao3",
+  "ok": false,
+  "stmt": 16
+ },
+ {
+  "reader": "phrase",
+  "text": "phrase:p000123",
+  "ok": true,
+  "stmt": 17
+ },
+ {
+  "reader": "passage",
+  "text": "passage:t000123",
+  "ok": true,
+  "stmt": 17
+ },
+ {
+  "reader": "piece",
+  "text": "piece:\u4f60:1",
+  "ok": true,
+  "character": "\u4f60",
+  "path": "1",
+  "stmt": 17
+ },
+ {
+  "reader": "piece",
+  "text": "piece:\u4f60:1.0",
+  "ok": true,
+  "character": "\u4f60",
+  "path": "1.0",
+  "stmt": 17
+ },
+ {
+  "reader": "piece",
+  "text": "piece:\u4f60:0",
+  "ok": true,
+  "character": "\u4f60",
+  "path": "0",
+  "stmt": 17
+ },
+ {
+  "reader": "piece",
+  "text": "piece:\ud840\udc00:2.10.3",
+  "ok": true,
+  "character": "\ud840\udc00",
+  "path": "2.10.3",
+  "stmt": 17
+ },
+ {
+  "reader": "phrase",
+  "text": "phrase:p123",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "phrase",
+  "text": "phrase:t000123",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "phrase",
+  "text": "phrase:p0001234",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "phrase",
+  "text": "phrase:p00012a",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "phrase",
+  "text": "phrase:p000123\n",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "phrase",
+  "text": "phrase:",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "phrase",
+  "text": "phrase:p00012\uff13",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "passage",
+  "text": "Phrase:p000123",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "passage",
+  "text": "passage:p000123",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "phrase",
+  "text": "word:p000123",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "phrase",
+  "text": "p000123",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "phrase",
+  "text": "phrase:P000123",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "passage",
+  "text": "passage:t000123 ",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "passage",
+  "text": "passage:t123",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "passage",
+  "text": "passage:t0001234",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "passage",
+  "text": "passage:t00012a",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "passage",
+  "text": "passage:t000123\n",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "passage",
+  "text": "passage:",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "passage",
+  "text": "passage:T000123",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "piece",
+  "text": "piece:\u4f60",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "piece",
+  "text": "piece:\u4f60\u597d:1",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "piece",
+  "text": "piece:\u4f60:1..2",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "piece",
+  "text": "piece:\u4f60:.1",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "piece",
+  "text": "piece:\u4f60:a",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "piece",
+  "text": "piece:\u4f60:1.",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "piece",
+  "text": "piece:\u4f60:",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "piece",
+  "text": "piece::1",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "piece",
+  "text": "piece:\u4f60:\uff11",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "piece",
+  "text": "piece:\u4f60:1.a",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "piece",
+  "text": "piece:\u4f60:1 ",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "piece",
+  "text": "piece:\u4f60:1\n",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "piece",
+  "text": "piece:\u4f60:-1",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "piece",
+  "text": "piece:\u4f60:1.0.",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "piece",
+  "text": "char:\u4f60:1",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "piece",
+  "text": "pieces:\u4f60:1",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "id",
+  "text": "piece:\u4f60:1.0",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "id",
+  "text": "phrase:p123",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "phrase",
+  "text": "passage:t000123",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "passage",
+  "text": "phrase:p000123",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "piece",
+  "text": "phrase:p000123",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "phrase",
+  "text": "piece:\u4f60:1",
+  "ok": false,
+  "stmt": 17
+ },
+ {
+  "reader": "spaced",
+  "text": "ni3 hao3",
+  "ok": true,
+  "syllables": [
+   "ni3",
+   "hao3"
+  ],
+  "unspaced": "ni3hao3",
+  "stmt": 15
+ },
+ {
+  "reader": "spaced",
+  "text": "ni3",
+  "ok": true,
+  "syllables": [
+   "ni3"
+  ],
+  "unspaced": "ni3",
+  "stmt": 15
+ },
+ {
+  "reader": "spaced",
+  "text": "nv3 er5",
+  "ok": true,
+  "syllables": [
+   "nv3",
+   "er5"
+  ],
+  "unspaced": "nv3er5",
+  "stmt": 15
+ },
+ {
+  "reader": "spaced",
+  "text": "zhong1 guo2 ren2",
+  "ok": true,
+  "syllables": [
+   "zhong1",
+   "guo2",
+   "ren2"
+  ],
+  "unspaced": "zhong1guo2ren2",
+  "stmt": 15
+ },
+ {
+  "reader": "spaced",
+  "text": "ni3  hao3",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "spaced",
+  "text": " ni3",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "spaced",
+  "text": "ni3 ",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "spaced",
+  "text": "n i3",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "spaced",
+  "text": "ni3hao3",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "spaced",
+  "text": "",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "spaced",
+  "text": " ",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "spaced",
+  "text": "ni3\thao3",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "spaced",
+  "text": "ni3\u00a0hao3",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "spaced",
+  "text": "ni3\u3000hao3",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "spaced",
+  "text": "ni3 hao",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "spaced",
+  "text": "ni3 Hao3",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "spaced",
+  "text": "ni3 xv1",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "spaced",
+  "text": "ni3\nhao3",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "spaced",
+  "text": "ni3 hao3\n",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "spaced",
+  "text": "ni3  ",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "reading",
+  "text": "ni3hao3",
+  "ok": true,
+  "syllables": [
+   "ni3",
+   "hao3"
+  ],
+  "spaced": "ni3 hao3",
+  "stmt": 15
+ },
+ {
+  "reader": "reading",
+  "text": "nar3",
+  "ok": true,
+  "syllables": [
+   "nar3"
+  ],
+  "spaced": "nar3",
+  "stmt": 15
+ },
+ {
+  "reader": "reading",
+  "text": "nv3er5",
+  "ok": true,
+  "syllables": [
+   "nv3",
+   "er5"
+  ],
+  "spaced": "nv3 er5",
+  "stmt": 15
+ },
+ {
+  "reader": "reading",
+  "text": "zhong1guo2ren2",
+  "ok": true,
+  "syllables": [
+   "zhong1",
+   "guo2",
+   "ren2"
+  ],
+  "spaced": "zhong1 guo2 ren2",
+  "stmt": 15
+ },
+ {
+  "reader": "reading",
+  "text": "de5",
+  "ok": true,
+  "syllables": [
+   "de5"
+  ],
+  "spaced": "de5",
+  "stmt": 15
+ },
+ {
+  "reader": "reading",
+  "text": "",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "reading",
+  "text": "ni3 hao3",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "reading",
+  "text": "ni",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "reading",
+  "text": "3",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "reading",
+  "text": "ni0",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "reading",
+  "text": "Ni3",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "reading",
+  "text": "xv1",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "reading",
+  "text": "v3",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "reading",
+  "text": "nvv3",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "reading",
+  "text": "ni3\n",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "reading",
+  "text": "n\u00fc3",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "reading",
+  "text": "ni\uff13",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "reading",
+  "text": "ni3hao",
+  "ok": false,
+  "stmt": 15
+ },
+ {
+  "reader": "version",
+  "text": "1.0",
+  "ok": true,
+  "major": 1,
+  "minor": 0,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "0.3",
+  "ok": true,
+  "major": 0,
+  "minor": 3,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "2.13",
+  "ok": true,
+  "major": 2,
+  "minor": 13,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "2.9",
+  "ok": true,
+  "major": 2,
+  "minor": 9,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "0.0",
+  "ok": true,
+  "major": 0,
+  "minor": 0,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "10.200",
+  "ok": true,
+  "major": 10,
+  "minor": 200,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "1",
+  "ok": false,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "1.0.0",
+  "ok": false,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "1.x",
+  "ok": false,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": ".5",
+  "ok": false,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "1.",
+  "ok": false,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "+1.0",
+  "ok": false,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "01.0",
+  "ok": false,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "1.00",
+  "ok": false,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "1_0.0",
+  "ok": false,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": " 1.0",
+  "ok": false,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "1.0 ",
+  "ok": false,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "1.\uff10",
+  "ok": false,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "\uff11.0",
+  "ok": false,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "",
+  "ok": false,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": ".",
+  "ok": false,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "1.-1",
+  "ok": false,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "-1.0",
+  "ok": false,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "1.0\n",
+  "ok": false,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "1,0",
+  "ok": false,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "1..0",
+  "ok": false,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "v1.0",
+  "ok": false,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "1.0.",
+  "ok": false,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "00.1",
+  "ok": false,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "1.01",
+  "ok": false,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "1. 0",
+  "ok": false,
+  "stmt": 21
+ },
+ {
+  "reader": "version",
+  "text": "1\u0661.0",
+  "ok": false,
+  "stmt": 21
+ }
+]

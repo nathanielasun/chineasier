@@ -3,6 +3,15 @@
 version = 4
 
 [[package]]
+name = "acceptance-00-b"
+version = "0.1.0"
+dependencies = [
+ "contracts",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "adler2"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -330,6 +339,8 @@ dependencies = [
 name = "chineasier"
 version = "0.1.0"
 dependencies = [
+ "contracts",
+ "serde",
  "specta",
  "specta-typescript",
  "tauri",
@@ -373,6 +384,16 @@ name = "const-oid"
 version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
+
+[[package]]
+name = "contracts"
+version = "0.1.0"
+dependencies = [
+ "icu_normalizer",
+ "serde",
+ "serde_json",
+ "specta",
+]
 
 [[package]]
 name = "cookie"
