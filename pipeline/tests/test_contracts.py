@@ -139,6 +139,20 @@ def test_each_development_path_is_one_name_under_data() -> None:
     assert len(names) == len(paths)
 
 
+def test_an_error_is_what_the_crate_writes() -> None:
+    # What the crate's `serde_json::to_string` writes of a `BoundaryError<()>`.
+    written = '{"code":"speech.busy","message":"try later","detail":null}'
+    assert json.loads(written) == c.boundary_error("speech.busy", "try later")
+    detail = [1, {"k": "v"}]
+    made = c.boundary_error(message="m", detail=detail, code="a.b")
+    assert list(made) == ["code", "message", "detail"]
+    assert made["detail"] is detail
+    assert json.loads(json.dumps(made)) == made
+    for code, message in [(True, "m"), ("a.b", ["m"]), ("a.b", {"m": 1})]:
+        with pytest.raises(TypeError):
+            c.boundary_error(code, message)  # type: ignore[arg-type]
+
+
 def test_an_id_and_its_error_are_what_the_interface_gives() -> None:
     node = c.parse_id("word:你好:ni3hao3")
     with pytest.raises(dataclasses.FrozenInstanceError):
