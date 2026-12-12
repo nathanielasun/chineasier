@@ -3,7 +3,7 @@
 use std::fmt;
 use std::str::FromStr;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::ids::IdError;
 use crate::names::Device;
@@ -16,24 +16,58 @@ pub struct CountMs {
     pub ms: u32,
 }
 
+/// Reads a field that may be null but must be there. Serde's derive reads a missing
+/// `Option` field as null, unless the field is read through a function of its own, as
+/// here: a record of signals then has each of its twelve fields when it is read, as when it
+/// is written. Specta asks for the type of a field read in this way, and each is given it.
+fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    deserializer: D,
+) -> Result<Option<T>, D::Error> {
+    Option::deserialize(deserializer)
+}
+
 /// The twelve passive signals of an attempt (section 5.6), each a field of its own name.
-/// A signal that the answer did not produce is null. Every whole number is 32 bits wide:
-/// the bindings cannot carry a wider one as a number, and 2³² milliseconds are forty-nine
-/// days, which no answer lasts.
+/// A signal that the answer did not produce is null, and is still a field. Every whole
+/// number is 32 bits wide: the bindings cannot carry a wider one as a number, and 2³²
+/// milliseconds are forty-nine days, which no answer lasts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(deny_unknown_fields)]
 pub struct Signals {
+    #[serde(deserialize_with = "present")]
+    #[specta(type = Option<u32>)]
     pub prompt_ms: Option<u32>,
+    #[serde(deserialize_with = "present")]
+    #[specta(type = Option<u32>)]
     pub first_action_ms: Option<u32>,
+    #[serde(deserialize_with = "present")]
+    #[specta(type = Option<u32>)]
     pub active_ms: Option<u32>,
+    #[serde(deserialize_with = "present")]
+    #[specta(type = Option<u32>)]
     pub total_ms: Option<u32>,
+    #[serde(deserialize_with = "present")]
+    #[specta(type = Option<CountMs>)]
     pub pauses: Option<CountMs>,
+    #[serde(deserialize_with = "present")]
+    #[specta(type = Option<u32>)]
     pub changes: Option<u32>,
+    #[serde(deserialize_with = "present")]
+    #[specta(type = Option<u32>)]
     pub undos: Option<u32>,
+    #[serde(deserialize_with = "present")]
+    #[specta(type = Option<u32>)]
     pub restarts: Option<u32>,
+    #[serde(deserialize_with = "present")]
+    #[specta(type = Option<u32>)]
     pub replays: Option<u32>,
+    #[serde(deserialize_with = "present")]
+    #[specta(type = Option<CountMs>)]
     pub interruptions: Option<CountMs>,
+    #[serde(deserialize_with = "present")]
+    #[specta(type = Option<u32>)]
     pub retakes: Option<u32>,
+    #[serde(deserialize_with = "present")]
+    #[specta(type = Option<Device>)]
     pub device: Option<Device>,
 }
 
