@@ -103,6 +103,9 @@ Rules:
   node, `p` and six for a phrase and `t` and six for a passage.
 - A domain's slug is one part or several, joined by single full stops. A part is made of
   lowercase ASCII letters and digits, and begins with a letter.
+- No ID holds a space or a control character (a codepoint of Unicode's categories Zs,
+  Zl, Zp or Cc), and a word's written form holds no colon. An ID can therefore be kept
+  as one field of a line of text, and a word's ID is split at its last colon.
 - Readings inside IDs are internal keys. They are never shown unless the learner has turned
   the pinyin tool on, and then only for a word they already know well by ear, or for a
   grammar word once they know a pattern that uses it well by ear (file 04). Until then a
