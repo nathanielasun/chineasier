@@ -303,14 +303,13 @@ level for drawing.
   holds the signals of 4.2 under their names. `usable` says whether the take can be
   judged, and `reason` is one of the reasons for `unusable` (2.3) where it cannot. After
   "don't know" both are null.
-- `voice_check_begin()` prepares the service (3.2) before recording for the current
-  profile. The microphone and session checks of `voice_begin` apply here too.
-  `voice_check_end()` returns the new calibration row (2.2) on success. If the service
-  cannot answer, the command fails with `voice.service_unavailable`. For unusable audio
-  or a recording with no measurable pitch it fails with `voice.unusable`, with the
-  recording reason in `detail`. In either case the existing scale and pool stay in force.
-  `voice_retake`,
-  `voice_hold`, `voice_abort`, `voice_resume` and `voice_check_begin` return nothing.
+- `voice_check_begin()` starts the service as `speech_prepare` does (3.2), since settings
+  can be opened before any lesson, and fails as `voice_begin` does. `voice_check_end()`
+  returns the new calibration row (2.2). Where the check wrote none (4.6), it fails with
+  `voice.unusable`, with the reason in `detail` (2.3), or with
+  `voice.service_unavailable`.
+- `voice_retake`, `voice_hold`, `voice_abort`, `voice_resume` and `voice_check_begin`
+  return nothing.
 - `voice_feedback` returns `{ verdict, reasons, syllables }`, each syllable as
   `{ asked, verdict, tone, heard_tone, faults, curve, model_curve, bridged, model_bridged
   }`. `asked` is as in 2.3, and a syllable not asked, such as a frame's carrier, has a
@@ -444,12 +443,14 @@ and per-syllable measurements in section 2.3, apart from the fields added by the
   entries produce attempt parts. Their `ord` counts only the parts actually emitted.
 - `scale` is null while the calibration is provisional. The service then builds the scale
   from the recording itself (4.6).
-- `near_misses` gives, under each distinct asked syllable of `syllables` and `alts`, the
-  list of near-misses that may be judged against it (4.9), each as `{ syllable, part }`
-  with `part` set to `opening`, `rest` or `both`. The core builds each list from file 01's
-  `close_sounds`, keeping built sounds of the same tone whose contrasting pair is in
-  `proof.json`, so the service needs neither `content.db` nor `phonology.toml`. It is
-  empty while `sounds` is false.
+- `near_misses` is an object with one key for each distinct asked syllable of `syllables`
+  and `alts`, written as it is there. Under it stands the list of near-misses that may be
+  judged against that syllable (4.9), each as `{ syllable, part }`. `part` says where the
+  near-miss differs: `opening` or `rest`, as the `kind` of the close sound has it, and
+  `both` for the kind `place`. The core builds each list from file 01's `close_sounds`,
+  keeping the built sounds of the same tone whose two openings or two rests are among the
+  `pairs` of `proof.json` (2.4), so the service needs neither `content.db` nor
+  `phonology.toml`. It is empty while `sounds` is false.
 - `ms` is the time the request took. It is not part of the detail.
 - A failed request is answered with `ok` false and `error`, which is `{ code, message,
   detail }` as file 00 has it.
@@ -675,16 +676,14 @@ finds no speech at all, only a door or a cough, is `unusable`, as `silent`.
 - **When that clip is gone**, as it may be for an attempt scored again after the content
   was rebuilt, another clip of the same owner that says the same syllables stands in. For
   a frame that is one on the same carrier, and for `phrase_word` or `sentence` one of the
-  same `phrase`, each of which `expected` names. When an older `expected` lacks `phrase`,
-  take it from the saved `prompt.phrase` (file 07 section 2.1). If neither records it,
-  the reference cannot be substituted and the rule below for no reference applies.
-  Prefer a clip of the same voice and pace where the build has it, then the same pace,
-  otherwise the first. The lost clip's voice and pace are read from the attempt's prompt,
-  which writes them beside `reference` for this (file 07): the clip itself can no longer
-  be asked. The result says so. `reference` names the clip that was used, and
-  `reference_substituted` is true. The boundaries, and with them the verdict, may differ
-  from what the first clip would have given, which is why the result is marked. File 02's
-  tool `learner rescore` reports how many of its rescores were made this way.
+  same `phrase`, each of which `expected` names. Among those, it is one of the same voice
+  and pace where the build has it, otherwise one of the same pace, otherwise the first.
+  The lost clip's voice and pace are read from the attempt's prompt, which writes them
+  beside `reference` for this (file 07): the clip itself can no longer be asked. The
+  result says so. `reference` names the clip that was used, and `reference_substituted` is
+  true. The boundaries, and with them the verdict, may differ from what the first clip
+  would have given, which is why the result is marked. File 02's tool `learner rescore`
+  reports how many of its rescores were made this way.
 - **With no reference**, because the clip has gone from the content and the owner has no
   other, an answer of several syllables is `unsure`, with the reason `no_reference`. A
   single syllable needs none.
@@ -805,11 +804,13 @@ and a scale stretched over whatever range they produce would call it correct.
   app closes before that, the pool goes on from its last `carried` row and the ordinary
   test of `calib_shift` applies.
 - **The voice check** in settings records `voice_check_ms` of the learner talking, in any
-  language, and writes a `voice_check` row once the measurement succeeds (3.1). That row is in force from then on.
-  Its speech has no tones to sort it by, so it stays in its row and the pool starts
-  empty. Later answers fill the pool, and their middle takes over only when the pool is
-  full enough for a first row and that middle lies `calib_shift` or more from the
-  check's. It is never required.
+  language, and writes a `voice_check` row when the service has measured it. That row is
+  in force from then on. Its speech has no tones to sort it by, so it stays in its row and
+  the pool starts empty. Later answers fill the pool, and their middle takes over only
+  when the pool is full enough for a first row and that middle lies `calib_shift` or more
+  from the check's. It is never required. A check whose recording is `unusable` (2.3), or
+  which the service does not answer (4.11), writes no row and keeps no recording, and the
+  row in force and the pool stay as they were.
 
 **While the scale is provisional** it still has a width, which comes from the settings, and
 a middle, which is taken from the recording itself: the recording's own median sits at
@@ -827,7 +828,7 @@ What is left of each band is its shape, and each tone is judged on that alone:
 | First | Never. A level tone may be a first or a plain low third, and only height tells them apart. | Its range is 1.0 plus `doubt_margin` or more. | `unsure`, with the reason `provisional` |
 | Second | It rises by at least 1.0 from its lowest point to its end, ends less than 1.0 below its highest point, falls by less than 1.0 from its start to its lowest point, and is in creak for less than `t3_low_share` of the stretch. | One of the four is missed by `doubt_margin` or more. | `unsure`, with the reason `doubt` |
 | Third | Its tracked part does not have the fourth tone's shape for its place, and it either creaks for `t3_low_share` of the stretch or more, or dips: it falls by at least 1.0 from its start to its lowest point and rises by at least 1.0 from there to its end. | Never. Without height, a low dip cannot be told from a rise in the middle of the voice, nor a low fall from a high one. | `unsure`, with the reason `provisional` |
-| Fourth | Its highest point comes in the first half, and from there to its end it falls by at least 2.0, or by at least 1.0 when another syllable follows. | One of the two is missed by `doubt_margin` or more. Where the stretch ends in creak, a fall that is too small does not count for this: the end is not known, and the syllable is `unsure`. | `unsure`, with the reason `doubt` |
+| Fourth | Its highest point comes in the first half, and from there to its end it falls by at least 2.0, or by at least 1.0 where its place is `before` (3.2). | One of the two is missed by `doubt_margin` or more. Where the stretch ends in creak, a fall that is too small does not count for this: the end is not known, and the syllable is `unsure`. | `unsure`, with the reason `doubt` |
 
 - The second tone's third condition stands in for the two on height that it has lost.
   Without it a full third tone, which dips and then rises, has a second tone's shape.
@@ -965,9 +966,10 @@ and for what share of the stretch. These are the `features` of the result.
 | Neutral | It is as long as the full syllable it is measured against | `too_long` |
 
 **5. The third tone.** At the end of an answer it passes when it is low and did not begin
-high: level, falling a little, or dipping. Before another syllable it passes as the low
-tone file 05 calls for, or as a fuller dip, which is how a careful speaker may say it. A
-rise at the end is neither needed nor a fault.
+high: level, falling a little, or dipping. Before another syllable, with a pause between
+the two or with none, it passes as the low tone file 05 calls for, or as a fuller dip,
+which is how a careful speaker may say it. A rise at the end is neither needed nor a
+fault.
 
 **6. The neutral tone** is not put to a band. Its pitch depends on the tone before it, and
 what marks it is that it is short and light. It is judged on its length against the
@@ -1439,6 +1441,7 @@ with the bands. Hands-on test 3 then tries them on the learner's own voice.
 | The scale is still provisional | Shape is judged and height is not. First tones and plain low third tones are `unsure`, and no third tone is `wrong`. |
 | An answer lands just under the bar | `unsure`. The model plays again and the lesson moves on. |
 | The learner has a cold | The middle follows within a session or two. The pool is carried from one run to the next, so a slow drift adds up. The voice check sets it at once. |
+| A voice check cannot be measured: its recording is unusable, or the service does not answer | No row is written, and the scale and the pool stay as they were (4.6). Settings goes on showing whether the scale is set (file 07 section 4.21). |
 | The learner changes microphone | The pool starts again for the new device. The row in force stays until the new pool is full enough to replace it (4.6). |
 | The learner's first answers are nearly all third tones | No `running` row is written until three tones each hold `calib_tone_min_ms`, and the middle is then taken with the tones weighed alike. Until then the scale is provisional. |
 | The app closes with speech in the pool that no row holds | A run that ended wrote its pool out (`speech_rest`). What is lost is what the run in hand had heard since its last row, and never more than `calib_carry_ms` of voiced speech. |
@@ -1597,6 +1600,10 @@ overview's build order. The rest follow at its step 6.
      asked as one of the others.
    - A low level tone is right for a third tone, at the end and before another syllable.
      So is a low one that creaks. So is a full dip before another syllable.
+   - Before a pause of `quiet_ms` with more of the answer to come, a third tone is judged
+     as it is before another syllable, and a fourth tone as it is at the end: a fall of
+     1.5 from the top is `right` as a fourth tone before another syllable, and
+     `not_falling` before such a pause.
    - A level tone in the middle of the scale, asked as a first tone, is `wrong`, as
      `too_low`, with no tone heard.
    - A rise of 0.8 asked as a second tone is `unsure`; a rise of 0.4 is `wrong`, as
@@ -1663,8 +1670,7 @@ overview's build order. The rest follow at its step 6.
     recording under a new version appends a rescore and changes nothing else. An attempt
     scored again after its reference clip has gone from the content, a `phrase_word` or a
     `sentence` included, is lined up with another clip of the same owner, and its result
-    has `reference_substituted` set. An older prompt with the phrase ID outside `expected`
-    finds the same clip. Without either ID the scorer cannot substitute a phrase.
+    has `reference_substituted` set.
 11. **The service.**
     - `speech_prepare` starts it, and its first line lists its scorers and versions. It
       is not started while `speech.use` is off. A service that writes no line within

@@ -43,7 +43,7 @@ planning pass that produces an architecture file in this folder.
 | Introducing | Sound with picture first, then the character alone, then both. The first question comes a few turns later. A picture character is shown through its real earlier forms, with nothing invented. A new character is watched, traced, written with guidance, and then written only from memory. A guess comes first only where a word's parts are known, and never counts. |
 | The look | Paper, ink, one blue for the program's hand, and the confidence scale, whose colours mean nothing else. A brush-style script for Chinese and Gentium for Latin. The stage is the trackpad. |
 | The map | One sheet of words laid out by meaning, each drawn as its characters: on its confidence colour once met, pale until then. A word's place never changes. Pictures mark the regions and appear on a card. A second sheet holds the sounds, and a third the fields. No pointer, unless a setting gives the map one. The only steering from the map is a destination. |
-| Fields | Computing, mathematics, physics with laser physics and with plasma and fusion, and daily speech. A technical term is a word that a field brought before any built tier of the syllabus listed it. Its English stands where a picture would, and it is offered only once the learner has set a destination in its field. Rude expressions are marked, and are on no route but their own. |
+| Fields | Computing, mathematics, physics with laser physics and with plasma and fusion, and daily speech. A technical term is a word that a field brought before any built tier of the syllabus listed it. Its English stands where a picture would, the opening screen apart, and it is offered only once the learner has set a destination in its field. Rude expressions are marked, and are on no route but their own. |
 | Passages | Once about 150 words are met, short texts made only of met words, but for the one new term that a passage of a field may introduce: read, asked about with one question that needs two sentences, read aloud, and heard through. A passage is given at most twice, each time with a different question. Models outside the program write and review them under written rules. The program checks only that the learner has met a passage's words. |
 
 ## Working defaults
@@ -149,12 +149,13 @@ restating it.
   hierarchy), word vectors (closeness of meaning). Wikidata supplies identifiers and photo
   links only. Wikimedia Commons also supplies drawings of the earlier forms of picture
   characters (file 07).
-- **Tier 1:** the words and the 372 characters of HSK levels 1 and 2, plus the parts that at
-  least two of those characters share, one level down. The word list has 500 rows, which
-  make 498 words: 点 and 花 each stand on two rows with one written form and one reading.
-  Measured: 138 tracked parts, and 108 one-off pieces that are not tracked. A short
-  curated table settles which radical-block codepoints count as the same shape as an
-  ordinary character, since Unicode's own table cannot be taken as it stands.
+- **Tier 1:** the words and the 372 characters of HSK levels 1 and 2, plus the parts that
+  at least two of those characters share, one level down. The word list has 500 rows,
+  which make 498 words: 点 and 花 each stand on two rows with one written form and one
+  reading. Measured: 138 tracked parts, of which 54 are themselves among those characters
+  and 84 are shared pieces, and 108 one-off pieces that are not tracked. A short curated
+  table settles which radical-block codepoints count as the same shape as an ordinary
+  character, since Unicode's own table cannot be taken as it stands.
 - **A build is installed whole**, by a staged swap that never runs under the app, and
   only once it reaches a stated minimum of ready words and patterns, unless it is
   installed as a partial build, as the scaffold's small ones are.
@@ -435,10 +436,12 @@ File 07 must settle:
 ### 8. Knowledge map
 Designed in full in [08-knowledge-map.md](08-knowledge-map.md). In outline:
 
-- **A sheet of meanings.** Every word of the build has a tile from the first day, drawn
-  as its characters. A character or part has no place of its own: it appears inside each
-  word that uses it, on going nearer. A character and its one-character word are one
-  tile. Sounds have a second sheet, laid out as the usual table of syllables.
+- **A sheet of meanings.** Every built word and every pattern has a tile from the first
+  day, a word drawn as its characters. A word that only a field brings has its tile on the
+  fields sheet, and a name has none. A character or part has no place of its own: it
+  appears inside each word that uses it, on going nearer. A character and its
+  one-character word are one tile. Sounds have a second sheet, laid out as the usual table
+  of syllables.
 - **A place never changes.** A region of meaning is a wedge round the middle of the
   sheet. Each word takes the free cell of its region nearest the middle, commonest first,
   so the sheet grows outward and a later build moves nothing. The places are kept in git.
@@ -490,9 +493,11 @@ Designed in full in [09-fields-and-texts.md](09-fields-and-texts.md). In outline
   bear them out: the dictionary, the field's pages of Chinese Wikipedia, and a table of
   converted terms.
 - **A technical term** is a word that a field brought before any built tier of the
-  syllabus listed it. Its English stands wherever an everyday word's picture would: in its
-  introduction, in its questions and on its card. English that no source confirms is shown
-  with a question mark. No other word is given English.
+  syllabus listed it. Its English stands where an everyday word's picture would: in its
+  introduction, in its questions, on its card and on the closing screen. The opening
+  screen has no words, and draws the term as a mark that says its meaning comes later.
+  English that no source confirms is shown with a question mark, except among the choices
+  of a question. No other word is given English.
 - **When a term is offered.** Only once the learner has set a destination in its field.
   The field's terms then come in the field's own order, and a term made of terms comes
   after its parts. Nothing is locked.
@@ -640,29 +645,43 @@ the files (`AGENTS.md`, rule 7).
 | Case | Where | Start with |
 |---|---|---|
 | The closing screen of a review run that asked about many nodes, or that ended before any question | File 07 section 4.17 | The loop's layout with the most recent items, and no closing screen for a run that asked nothing. |
-| How unasked skills and skills waiting for proof take turns inside their one place in three | File 02 section 4.12 | Strict alternation, the one that has waited longest first. |
+| How the unasked skills, those waiting for proof and those a card opened in a reading left owed take turns inside their one place in three | File 02 section 4.12 | Each kind in turn, the one that has waited longest first. |
 | A building-block loop whose first word shares no brought part or sound with any other candidate | File 02 section 4.10, step 3 | Fill it with the next best-ranked candidates that fit, up to five items. |
 | The opening screen with no loop, no review, no spelling lesson and no reading on offer | File 07 section 4.12 | An empty stage with the map and settings keys live, and nothing for "go on" to start. |
 | What a step's `show` holds for each of the step kinds | File 07 section 3.2 | The entries of file 07 section 2.1, each with where it stands on the stage. Each kind's list is fixed as its screen is built. |
-| A word the learner has met gets another first meaning in a new build | File 02 section 4.5, file 07 section 4.7 | Present it again as a refresher is, with the new picture, the next time a loop or a review reaches it. |
+| How a loop presents a word the learner has met whose first meaning a new build changed, which file 02 makes a candidate again | File 02 section 4.10, file 07 section 4.7 | As a word presented again is, with the new picture. |
+| The order of the pipeline's commands around a first build, and what a resolver, a review page or a plan reads where no build exists yet | Section 3 of files 01, 05, 08 and 09 | The order of file 01's stages. A command that needs a stage's output runs the stages up to it, as `texts check` runs `select` (file 09 section 4.13). The order is written into file 01 as the commands are built. |
+| How the model weights that `fetch` archives reach `data/speech/models/`, how a file's hash there is held against a lock that pins a source by one checksum, and who writes a new source's checksum and date into the lock | File 06 section 2.4, file 01 section 2.1 | One lock entry for each model file, which `fetch` writes into the models folder. A new entry's checksum and date are written by hand from what `fetch` reports. |
+| Rows of a curation file that are transcribed from a share-alike source, which file 01 keeps apart under `curation/sharealike/` and no stage yet reads from there | File 01 section 2.3 | The whole file is kept there under its own name, with its licence note, and the stage that reads that file looks in both places. |
+| An item whose clip cannot be played when its introduction is due | File 07 section 4.7 | The item is not introduced: it is named in `left_out` when the loop ends, and the miss is logged. |
 | Sound is lost in the middle of a loop | File 05 section 6, file 07 section 6 | The loop pauses itself under the message, as a lesson left alone does. |
+| A review, the opening checks, a spelling lesson or a try from the map is paused for longer than `recap_after` | File 07 sections 4.11 and 4.13 | As section 4.13 has it for a reading: the answer in hand is dropped and its question is asked afresh, and past `session_gap` the run ends. A run begun on the map ends on the map, and any other on the opening screen. |
+| A loop is left open while the learner goes on using the map for longer than `session_gap`, with no break that long | File 02 section 2.1, file 07 section 4.11 | The loop is closed when the learner next comes to a lesson, as file 07 closes one. The session has gone on meanwhile, so the loop's `loop_ended` row is then not the last row of its session. |
 | The opening checks on a new profile while no sound can be played | File 07 section 4.12 | The checks by sight and in writing only, and no loop after them until sound plays. |
 | Two runs of strokes tie for the longest rising run, so which strokes are marked as out of order is open | File 03 section 4.8 | Keep the run that was written first. |
+| What a joined or a broken stroke counts in the averages of the grade and of a part's score | File 03 section 4.8, steps 8 and 10 | The written stroke's `shape` score for each reference stroke it was matched against. The character fails with `count` either way. |
 | Another trackpad is touched after a pause in the middle of a written answer | File 03 section 4.2 | End the answer as interrupted and ask it afresh. |
 | Whether a tone proof must hold for each tone and not only overall | File 06 section 4.13 | The overall limits, with the report by tone. Tighten if one tone is seen to lag. |
 | The provisional scale puts a recording's median at 2.5, which is the middle only while `scale_below` and `scale_above` are equal | File 06 section 4.6 | Equal widths, as now. If a fit makes them unequal, put the median at the scale's own middle. |
 | A ladder word whose check can never be played on this installation, as with a damaged clip | File 02 section 4.11 | Its family's search waits on that rung, and words are taught without a check first. Let the search pass the rung only if this is seen to happen. |
+| How replay tells that nothing was confirmed between two cold checks of one node and skill, since a `confirm` step writes no row | File 02 section 4.4 | Cold first tries on that node and skill count as one where no other row that names the node stands between them. |
+| A character with two one-character words, as 长 has, asked to be written from a picture | File 02 section 4.11, file 07 section 2.1 | The picture of the word that the offer, the rung or the map's tile is about, and otherwise of the commoner word the learner has met. How the offer names that word is the build's to choose. |
+| The name of the profile made at the first run, and which profile is open after the open one is archived or deleted | File 02 section 4.17 | No name, shown as "Learner" where a list of profiles needs one. After the open one is gone, the profile used last before it, or a new one made as at the first run. |
+| What the map's card and its detail view show for an item their tables have no row for: a part, a character or part chosen inside its word, a term that is not ready, and the left wing of a grammar word, a pattern, a sound or a shape-only piece | File 08 sections 4.9 and 4.10 | A part is shown as a character is. A character or part has a card with the picture of its hint, or file 07's empty mark where it has none. A term that is not ready shows its English with the later mark. The left wing holds the later mark for a grammar word, as its card does, and is empty for a pattern, a sound or a shape-only piece. |
+| A sound is started over on the map while the pinyin tool is on, so that it tracks `spell` as well | File 08 section 4.13, file 02 section 4.16 | The sounds sheet starts a sound over in `oral` alone. The sound stays met, with the lowest colour, and its spelling is still reviewed. |
 | A learner with a trackpad who wants to use the mouse | File 03 section 4.2 | No way to choose it: the mouse stays the fallback for a machine with no trackpad. |
 | A field of the top level added when the reserve of the fields sheet is too narrow for another wedge, or a sub-field whose parent's free arc is too narrow for it | File 09 section 4.9 | Its words stand in the reserve, or in the parent's own wedge, with no region of their own, and the report of `layout place` names the field. |
 | A term that two fields list with different English, or with a different short form, parts or mark of `rude` or `context`, or whose English one field's sources confirm and another's do not | File 09 sections 2.4 and 4.3 | Those of the field named first in `fields.tsv`. That English counts as confirmed where any field that lists the term with the same English confirms it. The report of `resolve terms` lists the term. |
+| Two terms whose English differs only in what stands in brackets, as 全等 "congruence (geometry)" and 同余 "congruence (integers)" do | File 09 sections 4.3 and 4.6 | The rule stands, by the owner's decision: brackets are left out when the English of two terms is compared, so such a pair shares its English and is treated as section 4.6 treats any two terms with one English. Reword one of the two in its field's list when the lists are curated, so that they differ outside the brackets. |
 | A technical word in a run where no list holds it and a tier's list does, and one whose concept's code was retired before a list names it again | File 09 section 4.2 | `resolve terms` stops and names the word, and goes on once a field's list holds it again: a learner who met it with its English must not find the English gone. A retired code is not taken up again: the word is given a new one, and the retired row names that as its replacement. |
 | A person's sentence that `texts plan` wrote out as an answer is not yet filed when the version of `writer.md` is raised | File 09 sections 3.1 and 4.12 | Nothing more than the files have: the answer is refused, as any answer to a sheet of earlier instructions is, though a person's text follows none, and `texts sheet writer` writes the brief a sheet for a model. The next `texts plan` puts the sentence forward again if no text has answered the brief by then. |
-| The build's words change under an accepted text: a tier adds a word that is written as two of its words standing side by side, or a word it holds leaves the build | File 09 sections 4.12 and 4.13 | The files' rule: the text is read again by rule and is refused where it fails, the command prints each text it refuses, and the next plan asks for one in its place. A person's sentence that is refused so is not put forward again. The first case is what any new tier may bring, and the test for the second is one of characters, which is not exact. So the owner is asked whether a text should keep the split it was accepted with, and how many texts the second tier costs is counted for that. |
+| A fault is found in the splitting after texts were accepted with the items it gave them | File 09 section 4.13 | The texts keep their items. Raising the checker's version reads every text again on the items it has, and a tool written then lists the sentences that a fresh split would divide differently, for the texts to be refused or left. |
 | Two wanted introducing passages whose terms belong to different open fields | File 09 section 4.17 | The term with the smaller place in its own field's order, then the field named first in `fields.tsv`. |
 | A learner marks every introducing passage of a term before the term is taught | File 09 sections 4.7 and 4.17 | The term is held back for that learner, as file 09 section 4.5 holds one back, until a build brings another passage. It can still be tried from the map. |
 | A click, or a digit that chooses, is sent before the web view has drawn a change made to its step under the same ID | File 07 sections 3.1 and 3.2 | Nothing more than taking reports in the order sent. The case to try when the screens are built: a slot is divided, and its old place is clicked before the new layout is drawn. If such a choice is seen to land on a changed layout, a step carries a count of its changes, a report names the count it was made on, and one made on an earlier count is ignored. |
 | How a click names a word of a passage, where no trackpad can be read | File 09 section 4.18 | A click on a word opens its card, as a lift on it does. |
-| A sentence read aloud whose first word could not be told, while other words of it could | File 09 section 4.20, file 06 section 2.3 | The whole answer counts for nothing. Let the other words count only if this is seen to waste many answers. |
+| A sentence read aloud whose first word could not be told, while other words of it could | File 09 section 4.20, file 06 section 2.3 | The whole answer counts for nothing. Let the other words count only if this is seen to waste many answers. The case to try first is a turn of a conversation read without its speaker's name, which the sentence's clip says. |
+| "Don't know" where a sentence is to be read aloud | File 09 section 4.20, file 07 section 2.1 | Nothing more than the files have: it is a wrong first try of the sentence's first asked word, which is the attempt's node, and says nothing of its other words. The key does not say which word was not known, so let it count for nothing, as an answer whose first word could not be told does, if it is seen to mark down words the learner knows. |
 
 ## Status
 
@@ -671,18 +690,33 @@ that the owner has reviewed (`AGENTS.md` at the repository root gives the rule).
 then a file is under review, however often it has been revised. Before git, acceptance
 was recorded in this table revision by revision. That record is in this file's history.
 
+**What the merge waits for.** The owner's decision. No read of a text this size comes back
+empty, so the merge that accepts these files does not wait for a review that finds
+nothing. It waits for two things.
+
+1. The scripted checks pass ("How the architecture files will be checked", below).
+2. No decision of the owner's is open.
+
+Whatever a later read finds does not hold the merge back, and has one of two homes. A rare
+case with a workable default becomes one row of "Settled during the build" above. Anything
+else is corrected in the text alongside the code that exposed it.
+
+When the two hold, the owner merges the branches under review into `main`. That merge is
+the owner saying that the architecture is accepted, which `AGENTS.md` makes the condition
+for any code, and the feasibility tests begin after it.
+
 | File | State |
 |---|---|
-| [00-contracts.md](00-contracts.md) | Written. Under review: not yet on `main`. |
-| [01-knowledge-graph.md](01-knowledge-graph.md) | Written. Under review: not yet on `main`. |
-| [02-learner-model.md](02-learner-model.md) | Written. Under review: not yet on `main`. |
-| [03-writing-pad.md](03-writing-pad.md) | Written. Under review: not yet on `main`. |
-| [04-character-input.md](04-character-input.md) | Written. Under review: not yet on `main`. |
-| [05-reference-audio.md](05-reference-audio.md) | Written. Under review: not yet on `main`. |
-| [06-pronunciation-scoring.md](06-pronunciation-scoring.md) | Written. Under review: not yet on `main`. |
-| [07-lesson-engine.md](07-lesson-engine.md) | Written. Under review: not yet on `main`. |
-| [08-knowledge-map.md](08-knowledge-map.md) | Written. Under review: not yet on `main`. |
-| [09-fields-and-texts.md](09-fields-and-texts.md) | Written. Under review: not yet on `main`. |
+| [00-contracts.md](00-contracts.md) | Written. |
+| [01-knowledge-graph.md](01-knowledge-graph.md) | Written. |
+| [02-learner-model.md](02-learner-model.md) | Written. |
+| [03-writing-pad.md](03-writing-pad.md) | Written. |
+| [04-character-input.md](04-character-input.md) | Written. |
+| [05-reference-audio.md](05-reference-audio.md) | Written. |
+| [06-pronunciation-scoring.md](06-pronunciation-scoring.md) | Written. |
+| [07-lesson-engine.md](07-lesson-engine.md) | Written. |
+| [08-knowledge-map.md](08-knowledge-map.md) | Written. |
+| [09-fields-and-texts.md](09-fields-and-texts.md) | Written. |
 
 Records, which change no rule:
 
@@ -704,6 +738,13 @@ Code starts only after the full set is accepted.
 - The 好 / 你好 example can be followed from dataset import through to a scored attempt and a
   changed map without a gap between files.
 - Each technology choice cites what was checked, or is listed as an untested assumption.
+
+**By script.** What a script can check, a script checks: that every section a file points
+to exists, that every command is named in the file that owns it and is called with the
+arguments that file gives it, and that every row of a table has the cells of its header.
+These are the scripted checks that the merge waits for ("Status", above). The scripts are
+not yet in the repository. Until they are, the author of a branch runs them, and the
+branch's description gives the result.
 
 ## How each module will be verified
 
@@ -733,9 +774,9 @@ Code starts only after the full set is accepted.
   the word is then passed over by the search for the edge; setting a destination rings
   its route.
 - **Fields and texts:** a made-up term that fails each test of acceptance is refused by
-  name; a term's English stands in every place where its picture would, and no everyday
-  word shows any; no passage is given that holds a word the learner has not met, but for
-  the one term an introducing passage teaches, and none with a question already used; a
-  right answer on a passage credits only the words of the sentences it rests on, and a
-  wrong one changes no memory; a text damaged by rule is refused by the checks or by a
-  proved reviewer.
+  name; a term's English stands in each place where file 09 section 4.6 puts it, the
+  opening screen shows none, and no everyday word shows any; no passage is given that
+  holds a word the learner has not met, but for the one term an introducing passage
+  teaches, and none with a question already used; a right answer on a passage credits only
+  the words of the sentences it rests on, and a wrong one changes no memory; a text
+  damaged by rule is refused by the checks or by a proved reviewer.

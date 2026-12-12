@@ -14,7 +14,7 @@ Decisions taken for this module:
 |---|---|
 | What the map is of | Meanings. One sheet lays the words out by meaning. Characters and parts have no place of their own: they appear inside each word that uses them. Sounds have a sheet of their own, and so have the fields (file 09). |
 | One-character words | A character and its one-character word are one tile. |
-| What a tile shows | Its characters, always. A met word stands on its confidence colour. An unmet word is pale, on paper. Every word of the build is on the sheet from the first day. |
+| What a tile shows | Its characters, always. A met word stands on its confidence colour. An unmet word is pale, on paper. Every word that has a tile (4.1) has it from the first day. |
 | Pictures | They mark regions from far out and appear on a card beside a tile. A region has no name. A field keeps its English name (file 09). |
 | Looking | Resting on an unmet tile shows its picture, and opening it shows everything. Either is a look. A look is recorded, and a word that was looked at is never used to find the learner's edge. |
 | The hand | No pointer, as in a lesson: one finger chooses, two fingers slide and pinch the sheet. A setting gives the map an ordinary pointer. It applies to the map alone. |
@@ -88,15 +88,19 @@ The `layout` hook of file 01's `build` writes them (3.1).
 
 ### 2.3 In the learner's profile
 
-The map keeps nothing of its own in `user.db`. Two things reach the profile through
-file 02:
+The map keeps nothing of its own in `user.db`. What is done on it reaches the profile
+through file 02:
 
 - a `looked` event for each look (4.9), through `learner_mark_looked`;
+- a destination set or cleared (4.12), an item started over or a restart taken back
+  (4.13), and a picture or strokes marked as seeming wrong (4.10), each through file 02's
+  own command, which records the event;
 - the preference `map.pointer`, `off` (the default) or `on` (4.8).
 
-It also sets file 04's preference `pinyin.mentioned` (4.14). Where the sheet was left, how
-far in, which view was showing and what was selected are held in memory while the program
-runs, and are not kept after it.
+An item tried from the map is a run of file 07's, which records its attempt (4.11). The
+map also sets file 04's preference `pinyin.mentioned` (4.14). Where the sheet was left,
+how far in, which view was showing and what was selected are held in memory while the
+program runs, and are not kept after it.
 
 ### 2.4 Settings
 
@@ -132,10 +136,10 @@ The web view also calls these commands of other files directly: `learner_confide
 `learner_propose`, `learner_frontier`, `learner_destinations`, `learner_set_destination`,
 `learner_clear_destination`, `learner_route`, `learner_restart`, `learner_cancel_restart`,
 `learner_flag`, `learner_preference_get` and `learner_preference_set` (file 02);
-`spell_candidates` (file 04); `pad_stream` and `ink_reference` (file 03);
-`graph_get_strokes` and `graph_get_assets` (file 01), for a character or part drawn from
-its strokes and for a picture; and, to come back from an attempt, the lesson commands of
-file 07.
+`spell_candidates` (file 04); `field_find` (file 09); `pad_stream` and `ink_reference`
+(file 03); `graph_get_strokes` and `graph_get_assets` (file 01), for a character or part
+drawn from its strokes and for a picture; and, to come back from an attempt, the lesson
+commands of file 07.
 
 **Shapes.** A field that does not apply is null, and a list with nothing in it is empty.
 `map_leave` and `map_looked` return nothing.
@@ -176,8 +180,9 @@ file 07.
     and the list is the one syllable given there. The map never shows a spelling for the
     first time, so it records no `spelled` event.
   - `term` is what file 09's `term` returns for a technical term, with `lines` cut down to
-    the describing sentences that may be shown (file 09 section 4.5). It is null for every
-    other node.
+    the describing sentences that may be shown (file 09 section 4.5) and with `unmarked`
+    left out: the map draws no ring of choices, and its card shows `english`. It is null
+    for every other node.
 - `map_spelled` returns a list of `{ sound, syllable }`. With the pinyin tool off it is
   empty. With it on, a sound is listed when a word that file 02's `learner_spelled` lists
   is written with it, which is file 04's second condition for spelling a sound (its
@@ -215,7 +220,8 @@ file 07.
   and `prerequisites`, among which the words are the words a pattern uses. Two calls are
   added to the crate for this module: `layout(sheet)`, the rows of `layout` for one sheet,
   and `regions()`, the rows of `region` and `region_span`. For the fields sheet and a
-  term's card it also calls file 09's `fields`, `term` and `find_english`.
+  term's card it also calls file 09's `fields` and `term`. What is typed on the fields
+  sheet the web view sends to file 09's own command, `field_find` (its section 3.3).
 - File 02, besides the commands the web view calls: `learner_confidence`,
   `learner_mark_looked` and `learner_spelled`.
 - File 03: `pad_enter`, `pad_leave`, and the events of `pad_stream`.
@@ -493,8 +499,9 @@ the usual table of Mandarin syllables, so the sheet matches any printed one.
 - **A sound's cell** shows its pitch shape (file 07 section 4.15) on its oral colour, or
   pale where the sound is unmet. A quarter smaller than `lod_char_px` on the screen is
   drawn as a tile of that size is (4.7).
-- **The sheet has one view.** A sound has an oral value and no other, so the view keys
-  do nothing here.
+- **The sheet has one view.** A sound has an oral value and no other, so the sheet is
+  read, tried and started over in `oral`, whatever view another sheet was left in, and the
+  view keys do nothing here.
 - **A rest on a cell plays the sound**, after `look_ms`, met or not. For an unmet sound
   that is a look (4.9).
 - **A row or a column has no heading.** The sheet is read by ear.
@@ -781,10 +788,9 @@ that is one already, `learner_clear_destination`. Several may be active (file 02
   to the concept's words (file 02 section 4.14), wherever on the sheet they stand. A
   region of the fields sheet, through its `domain`: the route is the field's (file 09
   section 4.7). Not the grammar region, a category or `rest`, which are no nodes. Not a
-  met item with nothing unmet on its route.
-- **Where there is no way to it yet**, `learner_set_destination` returns no route. The
-  map then drops it again with `learner_clear_destination`, and the card shows the later
-  mark: a destination with no route would steer nothing.
+  met item, nor a region, with nothing unmet on its route.
+- **Where there is no way to it yet**, `learner_set_destination` returns no route and sets
+  no destination (file 02 section 4.14), and the card shows the later mark.
 - **The route** is ringed in Azurite: each word and pattern on it, numbered in the
   route's own order. A character or part on the route has no tile, and is ringed inside
   its word once the sheet is near enough. A sound on it is ringed on the sounds sheet.
@@ -797,17 +803,18 @@ that is one already, `learner_clear_destination`. Several may be active (file 02
 ### 4.13 Starting over
 
 In an item's detail view, the start-over key held for `restart_hold_ms` starts the item
-over in the view's kind of skill, or in every skill in `combined`. It calls
-`learner_restart` with the node and the skills of that kind that the node tracks, and
-does nothing where the node tracks none. A one-character word's tile stands for two
-nodes: the writing view names its character, the reading and oral views its word, and
-`combined` both.
+over in the view's kind of skill, or in every skill it tracks in `combined`. It calls
+`learner_restart` with the node and the skills of that kind that the node tracks, and does
+nothing where the node tracks none. A one-character word's tile stands for two nodes: the
+writing view names its character, the reading and oral views its word, and `combined`
+both.
 
 - **What the learner sees.** While the key is held, the item's square moves from its
   colour toward the one it will have, and goes back if the key is let go early. File 02
-  section 4.16 says what that is. An item started over in every skill is unmet, and
-  pale. One started over in one kind is still met, and its value in that view is zero,
-  the lowest colour of the scale.
+  section 4.16 says what that is. An item started over in every skill it tracks is unmet,
+  and pale. One kind can be all it tracks, as writing is for a character. An item with a
+  skill left is still met, and its value in that view is zero, the lowest colour of the
+  scale.
 - **What is not undone** shows in the same view, because nothing else changes: the other
   marks keep their segments, and the item's parts and the words that use it keep their
   colours.
@@ -1012,7 +1019,8 @@ because `build` stops without it.
      lines, and a word of five does not show its characters yet. A pattern that uses two
      words shows them one above the other between its corner marks, and from `lod_char_px`
      until its characters are large enough it shows the marks alone.
-   - 好 inside 你好 has the colour of the tile 好 in every view.
+   - With the word 好 and its character both met, 好 inside 你好 has the colour of the tile 好
+     in every view.
    - The sounds sheet has no heading. With the pinyin tool off no cell shows a spelling.
      With it on, a cell shows one only where a word whose spelling has been shown is
      written with that sound: with 你好 shown, `sound:hao3` and `sound:ni3` have one and
@@ -1056,9 +1064,10 @@ because `build` stops without it.
    - On a node that is not ready the card shows the later mark, no run starts, and the
      map still holds the pad.
 8. **Destinations.** Setting one rings the tiles of its route and numbers them in the
-   order `learner_set_destination` returned. Dropping it removes the rings. A region's
-   key sets its concept. On a character that no ready word needs, the key leaves no
-   destination set. A sound on a route is ringed on the sounds sheet.
+   order `learner_set_destination` returned. Dropping it removes the rings. A region's key
+   sets its concept. On a character that no ready word needs, or on a term that is held
+   back, the key leaves no destination set and no event in the record, and the card shows
+   the later mark. A sound on a route is ringed on the sounds sheet.
 9. **Starting over.** A hold shorter than `restart_hold_ms` records nothing. A full hold
    in the writing view on 好 records one `restart` naming `char:好` and its writing
    skills. The tile then shows the lowest colour of the scale in the writing view and

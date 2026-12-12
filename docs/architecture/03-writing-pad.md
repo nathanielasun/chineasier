@@ -591,7 +591,9 @@ and the verdict says so.
 The research pass read three open-source matchers. All check one stroke at a time in a
 fixed order, and none reports order apart from shape after the fact. This scorer assigns
 the written strokes to the reference strokes as a set, then reads the order off the
-assignment. Lengths below are in **box units**: the reference square has side 1.
+assignment. It reads the strokes that stand when the answer is given: one the learner
+removed stays in the trace (2.1) and is not scored. Lengths below are in **box units**:
+the reference square has side 1.
 
 **Step 0. Prepare the reference** (once per character). Each centre line is resampled to
 `resample_n` points by length along the stroke. Its length, its number of turns and the
@@ -745,9 +747,9 @@ acceptable read. It is the attempt's `score`.
 
 | Part of the grade | Weight | From |
 |---|---|---|
-| Stroke shapes | 0.5 | The average `shape` score over the reference strokes, a missing one counting as 0 and an extra one counting for nothing, as in step 10. |
+| Stroke shapes | 0.5 | The average `shape` score over the reference strokes, counted as step 10 counts a part's: a stroke that is missing, or was refused for its length, is 0, and an extra stroke counts for nothing. |
 | Placement and proportion | 0.3 | How far strokes sit from their places, and how each part's size and position compare with the reference. |
-| Distinctness | 0.2 | How clearly the target fits better than its nearest lookalike. |
+| Distinctness | 0.2 | How clearly the target fits better than its nearest lookalike. Full marks for a character that file 01 gives no lookalike. |
 
 Each of the three runs from 0 to 1.
 
@@ -801,8 +803,8 @@ An extra stroke belongs to no part and lowers none.
   wrong order is another matter: its score is capped whatever the rest of 好 was like.
 - **A part's `correct`** is 1 when none of its strokes is missing, joined, broken,
   refused, reversed or out of order among themselves, and 0 otherwise. A part is not an
-  answer of its own and has no pass mark. File 02 moves its credit by the score and does
-  not read this.
+  answer of its own and has no pass mark. File 02 moves its credit by the score, and reads
+  this only to find the one weak part of an answer (its section 4.13).
 
 These become the attempt parts that move each part's credit in the learner model, in the
 order of 2.2.
@@ -1098,6 +1100,9 @@ module, because file 07 chooses by touch from its first lesson. The rest follow 
    - Two strokes swapped in time: fails with `order` only; every shape score unchanged.
    - One stroke reversed: fails with `direction` only. A reversed dot passes.
    - Two strokes joined in one contact: fails with `count`.
+   - One stroke of a four-stroke character written well and the other three left out:
+     fails with `count`, and the shapes part of its grade is a quarter of that stroke's
+     `shape` score.
    - One stroke split by a short gap in line: merged, and correct.
    - One stroke moved by a tenth of the box: correct, with a lower grade.
    - 土 written for 士: fails with `misread`, `read_as` 土.
