@@ -41,7 +41,7 @@ from documents import Failure
 # to leave the packages of the acceptance tests out but naming the others. A package of
 # the workspace that is neither one of these nor an acceptance package fails the gate,
 # so that none goes unformatted.
-PROGRAM_CRATES = ("chineasier", "graph", "learner", "lesson", "ink", "trackpad")
+PROGRAM_CRATES = ("chineasier", "contracts", "graph", "learner", "lesson", "ink", "trackpad")
 ACCEPTANCE_CRATES = "acceptance-*"
 PYTHON_PACKAGES = ("pipeline", "speech")
 # Where vitest leaves its report, inside `app/`. Git ignores the folder.
