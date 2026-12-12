@@ -1,5 +1,5 @@
 //! The names of files: a capture's (section 7), the media addresses (section 9), and the
-//! installed program's (section 8).
+//! installed program's and development's (section 8).
 
 /// The file of an attempt's stroke trace (section 7.1).
 #[must_use]
@@ -116,4 +116,24 @@ pub mod installed {
     pub const SETTINGS_JSON: &str = "settings.json";
     /// The lock held by the app while it runs, and by either installer while it works.
     pub const RUN_LOCK: &str = "run.lock";
+}
+
+/// The files and folders of development, inside the repository and kept out of git
+/// (section 8), in that section's order. Each is a path relative to the top of the tree,
+/// with `/` between its parts and none at its end.
+pub mod development {
+    /// The downloaded datasets, untouched.
+    pub const SOURCES: &str = "data/sources";
+    /// The pipeline's staging tables, made again by any build (file 01).
+    pub const WORK: &str = "data/work";
+    /// The usual order of teaching, written by `learner order` (files 02 and 09).
+    pub const ORDER_TSV: &str = "data/order.tsv";
+    /// The bank's briefs, sheets, proving draws and word pairs (file 09).
+    pub const TEXTS: &str = "data/texts";
+    /// The reference clips made or collected, kept across builds (file 05).
+    pub const CLIPS: &str = "data/clips";
+    /// One content version: its `content.db` and its `media/`.
+    pub const BUILD: &str = "data/build";
+    /// The speech service's models and proof (file 06).
+    pub const SPEECH: &str = "data/speech";
 }

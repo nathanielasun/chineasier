@@ -127,6 +127,17 @@ PROOF_JSON: str = "proof.json"
 SETTINGS_JSON: str = "settings.json"
 RUN_LOCK: str = "run.lock"
 
+# The files and folders of development, inside the repository and kept out of git (section
+# 8), in that section's order. Each is a path relative to the top of the tree, with `/`
+# between its parts and none at its end.
+DATA_SOURCES: str = "data/sources"
+DATA_WORK: str = "data/work"
+DATA_ORDER_TSV: str = "data/order.tsv"
+DATA_TEXTS: str = "data/texts"
+DATA_CLIPS: str = "data/clips"
+DATA_BUILD: str = "data/build"
+DATA_SPEECH: str = "data/speech"
+
 
 # --- Text (sections 2.2 and 11) -------------------------------------------------------------
 

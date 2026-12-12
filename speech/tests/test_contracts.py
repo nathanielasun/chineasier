@@ -120,6 +120,25 @@ def test_a_scorers_numbers_are_32_bits_wide() -> None:
         assert refused(c.parse_scorer_version, text), text[:20]
 
 
+def test_each_development_path_is_one_name_under_data() -> None:
+    paths = [
+        c.DATA_SOURCES,
+        c.DATA_WORK,
+        c.DATA_ORDER_TSV,
+        c.DATA_TEXTS,
+        c.DATA_CLIPS,
+        c.DATA_BUILD,
+        c.DATA_SPEECH,
+    ]
+    names: set[str] = set()
+    for path in paths:
+        top, slash, name = path.partition("/")
+        assert (top, slash) == ("data", "/"), path
+        assert name != "" and "/" not in name and "\\" not in name, path
+        names.add(name)
+    assert len(names) == len(paths)
+
+
 def test_an_id_and_its_error_are_what_the_interface_gives() -> None:
     node = c.parse_id("word:你好:ni3hao3")
     with pytest.raises(dataclasses.FrozenInstanceError):
