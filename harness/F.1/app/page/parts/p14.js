@@ -12,14 +12,18 @@ F1.register({
       <p>Five slides with two fingers, up or down, and five pinches, opening or closing two fingers. Lift the fingers after each.</p>`);
     await h.proceed('begin');
     await h.invoke('gestures', { on: true });
-    await h.holdPad('begin');
+    if ((await h.holdPad('begin')) === h.PASSED) {
+      await h.invoke('gestures', { on: false });
+      return;
+    }
+    // A pass leaves out what is left of the slides, or of the pinches.
     for (const [kind, label] of [['slide', 'Slide two fingers up or down across the trackpad, then lift them'], ['pinch', 'Pinch: open or close two fingers on the trackpad, then lift them']]) {
       for (let i = 1; i <= 5; i += 1) {
         const tag = `${kind}${i}`;
         await h.setPart(14, tag);
-        if (!h.mode) await h.holdPad('go on');
+        if (!(await h.padFor('go on'))) break;
         h.say(`<h1>${label}</h1><p class="big">${kind} ${i} of 5</p><p class="count">Press Return if nothing seems to happen.</p>`);
-        await h.askTouch(tag);
+        if ((await h.askTouch(tag)) === h.PASSED) break;
         // The gesture is over 1.5 s after its last event.
         let last = performance.now();
         const off = h.listen((m) => { if (['touch', 'scroll', 'magnify'].includes(m.type)) last = performance.now(); });

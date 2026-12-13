@@ -65,8 +65,9 @@ F1.register({
       await h.setPart(12, tag);
       await h.invoke('set_window', { kind: window });
       await h.sleep(1500);
-      await h.holdPad('begin');
-      await h.needDevice();
+      // A pass of the hold or of the device's touch leaves out this size.
+      if ((await h.holdPad('begin')) === h.PASSED) return;
+      if (!(await h.needDevice())) return;
       const { spans, places } = await lay(tag);
       const draw = (target) => { for (const s of spans) s.classList.toggle('target', `w${s.dataset.i}` === target); };
       const light = (place) => { for (const s of spans) s.classList.toggle('lit', `w${s.dataset.i}` === place); };

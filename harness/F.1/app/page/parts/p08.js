@@ -13,7 +13,7 @@ F1.register({
     await h.proceed('begin');
     const clock = await h.clock();
     h.ink.offset = clock.offset;
-    await h.holdPad('begin');
+    if ((await h.holdPad('begin')) === h.PASSED) return;
     h.ink.clear();
     h.ink.record = true;
     h.ink.enable(true);

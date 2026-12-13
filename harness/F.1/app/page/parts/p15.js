@@ -15,7 +15,7 @@ F1.register({
       <p>For ten minutes the page asks, in turn: a place of the ring, a character written, a key, and a short wait. Answer each as it comes.
       Do not press Escape unless you must.</p>`);
     await h.proceed('begin');
-    await h.holdPad('begin');
+    if ((await h.holdPad('begin')) === h.PASSED) return;
     await h.invoke('readings', { every: 1000, total: 0 });
     await h.put('mark', { name: 'begin' });
     const start = performance.now();
@@ -24,8 +24,9 @@ F1.register({
     const prompt = async (answered) => h.put('ask', { tag: 'prompt', stroke: -1, answered: answered ? 1 : 0 });
     const timeLeft = () => Math.max(0, Math.ceil((MINUTES * 60000 - (performance.now() - start)) / 60000));
     let step = 0;
+    // A pass of any wait ends the ten minutes there, and the `end` mark is written then.
     while (performance.now() - start < MINUTES * 60000) {
-      if (!h.mode) await h.holdPad('go on');
+      if (!(await h.padFor('go on'))) break;
       const head = `<p class="count">About ${timeLeft()} minutes left.</p>`;
       const kind = step % 4;
       step += 1;
@@ -33,13 +34,11 @@ F1.register({
         let boxes = {};
         const target = pick();
         h.say(`<h1>Choose the marked place</h1>${head}`);
-        const choice = await Promise.race([
-          h.chooseOnce({ places }, target, (t) => { boxes = h.drawPlaces(places); boxes[t].classList.add('target'); },
-            (p) => { for (const [n, b] of Object.entries(boxes)) b.classList.toggle('lit', n === p); }),
-          h.sleep(LIMIT).then(() => null),
-        ]);
+        const choice = await h.chooseOnce({ places }, target, (t) => { boxes = h.drawPlaces(places); boxes[t].classList.add('target'); },
+          (p) => { for (const [n, b] of Object.entries(boxes)) b.classList.toggle('lit', n === p); }, 'ten_minutes', LIMIT);
         await h.invoke('choose_end');
         h.clearMarks();
+        if (choice === h.PASSED) break;
         await prompt(!!choice);
       } else if (kind === 1) {
         await h.invoke('reader', { on: true });
@@ -50,14 +49,18 @@ F1.register({
         let last = 0;
         const off = h.listen((m) => { if (m.type === 'touch' && m.pen) { last = performance.now(); if (m.phase === 'up') strokes += 1; } });
         const began = performance.now();
-        while (performance.now() - began < LIMIT && !(strokes >= 2 && performance.now() - last > 2000)) await h.sleep(100);
+        const pass = h.passable('ten_minutes');
+        while (!pass.passed && performance.now() - began < LIMIT && !(strokes >= 2 && performance.now() - last > 2000)) await h.sleep(100);
+        pass.stop();
         off();
         h.ink.enable(false);
         await h.invoke('reader', { on: false });
+        if (pass.passed) break;
         await prompt(strokes >= 2);
       } else if (kind === 2) {
         h.say(`<h1>Press the Space bar</h1>${head}`);
-        const key = await h.key(['Space'], LIMIT);
+        const key = await h.key(['Space'], LIMIT, 'ten_minutes');
+        if (key === h.PASSED) break;
         await prompt(!!key);
       } else {
         await h.countdown(5, (left) => `<h1>Wait, as for a spoken answer</h1><p class="big">${left}</p>${head}`);

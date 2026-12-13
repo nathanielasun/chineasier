@@ -21,17 +21,19 @@ F1.register({
     await h.proceed('begin');
     await h.invoke('set_window', { kind: 'normal' });
     await h.invoke('arm', { keys: ['M', 'R', 'F'] });
-    await h.holdPad('begin');
+    // A pass of a hold or of a change leaves out the changes that are left, since each change
+    // starts where the last one left the window; a pass among the touches of a change, the
+    // touches left of it.
     for (const [key, kind, label] of changes) {
-      if (!h.mode) await h.holdPad('go on');
+      if (!(await h.padFor(kind === 'move' ? 'begin' : 'go on'))) break;
       h.say(`<h1>${label}</h1>`);
-      await h.next((m) => m.type === 'window' && m.kind === kind);
+      if ((await h.next((m) => m.type === 'window' && m.kind === kind, 0, `window_${kind}`)) === h.PASSED) break;
       h.say('<h1>Wait a moment</h1>');
       await h.next((m) => m.type === 'settled' && m.kind === kind, 4000);
       await h.setPart(16, kind);
       for (let i = 0; i < 3; i += 1) {
         h.say(`<h1>Touch the trackpad</h1><p class="big">${3 - i} left</p><p class="count">If a touch is not counted, press Return.</p>`);
-        await h.askTouch(kind);
+        if ((await h.askTouch(kind)) === h.PASSED) break;
         await h.sleep(300);
       }
       void key;

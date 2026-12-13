@@ -314,19 +314,19 @@ const F1 = (() => {
 
   // One choice by touch: the layout is sent, the target drawn by `draw(target)`, the page
   // reports it shown after the frame that showed it, and the application decides the choice.
-  // `light(place)` draws the light. Resolves with the choice, with null when write mode ended,
-  // or with h.PASSED where the owner passed the wait.
-  h.chooseOnce = async (layout, target, draw, light, wait = 'choice') => {
+  // `light(place)` draws the light. Resolves with the choice, with null when write mode ended
+  // or after `ms` where it is given, or with h.PASSED where the owner passed the wait.
+  h.chooseOnce = async (layout, target, draw, light, wait = 'choice', ms = 0) => {
     await h.invoke('choose', { layout, target });
     draw(target);
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     await h.invoke('shown');
     const off = h.listen((m) => { if (m.type === 'lit') light(m.place); });
-    const m = await h.next((x) => x.type === 'chosen' || (x.type === 'mode' && !x.on), 0, wait);
+    const m = await h.next((x) => x.type === 'chosen' || (x.type === 'mode' && !x.on), ms, wait);
     off();
     light('');
     if (m === h.PASSED) return h.PASSED;
-    return m.type === 'chosen' ? m : null;
+    return m && m.type === 'chosen' ? m : null;
   };
 
   // A run of choices: `count` of them, with a new target each time from `pick(i)`; re-asks for

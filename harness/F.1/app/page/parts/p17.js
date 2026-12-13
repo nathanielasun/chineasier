@@ -14,22 +14,25 @@ F1.register({
       to this window. Then you move a finger on the trackpad for ten seconds, and take the pad again.</p>`);
     await h.proceed('begin');
     await h.invoke('arm', { keys: ['S'] });
-    await h.holdPad('begin');
+    // Everything after the sleep is read as after a sleep: a pass of the hold, of the sleep or
+    // of the waking leaves out the rest of the part, so that nothing is read as after a sleep
+    // that did not come.
+    if ((await h.holdPad('begin')) === h.PASSED) return;
     h.say('<h1>Press <kbd>S</kbd>: the machine goes to sleep</h1><p>Then wake it and come back to this window.</p>');
-    await h.next((m) => m.type === 'sleep_asked');
+    if ((await h.next((m) => m.type === 'sleep_asked', 0, 'sleep')) === h.PASSED) return;
     await h.invoke('arm', { keys: [] });
-    await h.next((m) => m.type === 'woke');
+    if ((await h.next((m) => m.type === 'woke', 0, 'wake')) === h.PASSED) return;
     h.say(`<h1>Welcome back</h1><p>Press <kbd>Return</kbd>, then move a finger on the trackpad for ten seconds and watch the pointer.</p>`);
-    await h.key(['Return']);
+    await h.key(['Return'], 0, 'wake_return');
     await h.setPart(17, 'wake');
     await h.invoke('readings', { every: 250, total: 10000 });
     await h.countdown(10, (left) => `<h1>Move a finger on the trackpad, and watch the pointer</h1><p class="big">${left}</p>`);
     await h.answer('s017_seen_moving', 'Could you see the pointer, and did it move under your finger?');
     await h.setPart(17, 'retaken');
-    await h.holdPad('take the pad again');
+    if ((await h.holdPad('take the pad again')) === h.PASSED) return;
     for (let i = 0; i < 3; i += 1) {
       h.say(`<h1>Touch the trackpad</h1><p class="big">${3 - i} left</p><p class="count">If a touch is not counted, press Return.</p>`);
-      await h.askTouch('retaken');
+      if ((await h.askTouch('retaken')) === h.PASSED) break;
       await h.sleep(300);
     }
   },

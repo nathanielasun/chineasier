@@ -19,7 +19,11 @@ F1.register({
       Then one slow stroke while you set your palm down and lift it five times.</p>`);
     await h.proceed('begin');
     await h.invoke('reader', { on: true });
-    await h.holdPad('begin');
+    // A pass of the first hold leaves out the part; a pass within a block, the rest of it.
+    if ((await h.holdPad('begin')) === h.PASSED) {
+      await h.invoke('reader', { on: false });
+      return;
+    }
     for (const [tag, how] of blocks) {
       await h.setPart(5, tag);
       await h.strokes(10, (i) => `<h1>Write ${how}</h1><p class="count">Stroke ${i + 1} of 10 (${tag})</p>`);
@@ -28,13 +32,14 @@ F1.register({
     let palms = 0;
     const off = h.listen((m) => { if (m.type === 'palm') palms += 1; });
     h.ink.enable(true);
-    while (palms < 5) {
+    // Where the last block's hold was passed, the pad is asked for again first.
+    while (palms < 5 && (await h.padFor('begin the slow stroke'))) {
       h.say(`<h1>Draw slowly across the pad, and keep drawing</h1>
         <p class="big">Set your palm down and lift it: ${5 - palms} more</p>
-        <p class="count">Press Return when you have done it five times, if it is not counted.</p>`);
-      const m = await h.next((x) => x.type === 'palm' || (x.type === 'key' && x.name === 'Return') || (x.type === 'mode' && !x.on));
-      if (m.type === 'key') break;
-      if (m.type === 'mode') await h.holdPad('go on');
+        <p class="count">Press P when you have done it five times, if it is not counted.</p>`);
+      const m = await h.next((x) => x.type === 'palm' || (x.type === 'mode' && !x.on), 0, 'palms');
+      if (m === h.PASSED) break;
+      if (m.type === 'mode' && !(await h.padFor('go on'))) break;
     }
     off();
     h.ink.enable(false);

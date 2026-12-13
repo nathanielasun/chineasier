@@ -18,7 +18,11 @@ F1.register({
       Each asks for a slow or a fast stroke. Lift the finger after each one. Do not click.</p>`);
     await h.proceed('begin');
     await h.invoke('reader', { on: true });
-    await h.holdPad('begin');
+    // A pass of the first hold leaves out the part; a pass within a set, the rest of that set.
+    if ((await h.holdPad('begin')) === h.PASSED) {
+      await h.invoke('reader', { on: false });
+      return;
+    }
     for (const [tag, how] of sets) {
       await h.setPart(1, tag);
       await h.strokes(30, (i) => `<h1>Draw ${how}</h1>

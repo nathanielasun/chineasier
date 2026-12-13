@@ -16,8 +16,14 @@ F1.register({
     await h.invoke('gestures', { on: true });
     await h.sleep(1500);
     await h.setPart(13, 'mm_small');
-    await h.holdPad('begin');
-    const mm = await h.needDevice();
+    // A pass of the hold or of the device's touch leaves out the part; a pass among the
+    // choices of one size, the choices left of that size.
+    const mm = (await h.holdPad('begin')) === true ? await h.needDevice() : null;
+    if (!mm) {
+      await h.invoke('gestures', { on: false });
+      await h.invoke('set_window', { kind: 'normal' });
+      return;
+    }
     // The stage takes the trackpad's proportions, as large as the window allows.
     const stage = h.$('stage');
     const outer = stage.parentElement.getBoundingClientRect();

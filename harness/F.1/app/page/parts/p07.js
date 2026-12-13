@@ -11,7 +11,10 @@ F1.register({
       <p>Draw a short stroke down that ends in a small, sharp hook to the left, as at the foot of the character 丁, and lift.</p>`);
     await h.proceed('begin');
     await h.invoke('reader', { on: true });
-    await h.holdPad('begin');
+    if ((await h.holdPad('begin')) === h.PASSED) {
+      await h.invoke('reader', { on: false });
+      return;
+    }
     await h.strokes(20, (i) => `<h1>A short stroke ending in a small hook</h1><p class="count">Hook ${i + 1} of 20</p>`);
     await h.invoke('reader', { on: false });
   },

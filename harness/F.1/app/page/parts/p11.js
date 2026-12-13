@@ -16,7 +16,8 @@ F1.register({
       let boxes = {};
       const draw = (target) => { boxes = h.drawPlaces(places); boxes[target].classList.add('target'); };
       const light = (place) => { for (const [name, box] of Object.entries(boxes)) box.classList.toggle('lit', name === place); };
-      await h.holdPad('begin');
+      // A pass of the hold leaves out this ring; a pass among its choices, the choices left.
+      if ((await h.holdPad('begin')) === h.PASSED) return;
       await h.choices(40, { places }, h.pickOther(h.RING), draw, light, (i) => `<h1>${title}: choose the marked place</h1><p class="count">Choice ${i + 1} of 40</p>${look}`);
     };
     h.say(`<h1>Part 11: choosing on the ring</h1>
@@ -37,8 +38,7 @@ F1.register({
     let boxes = {};
     const draw = (target) => { boxes = h.drawPlaces(places); boxes[target].classList.add('target'); };
     const light = (place) => { for (const [name, box] of Object.entries(boxes)) box.classList.toggle('lit', name === place); };
-    await h.holdPad('begin');
-    await h.choices(24, { places }, h.pickOther(places.map((p) => p.name)), draw, light, (i) => `<h1>Rows: choose the marked place</h1><p class="count">Choice ${i + 1} of 24</p>${look}`);
+    if ((await h.holdPad('begin')) === true) await h.choices(24, { places }, h.pickOther(places.map((p) => p.name)), draw, light, (i) => `<h1>Rows: choose the marked place</h1><p class="count">Choice ${i + 1} of 24</p>${look}`);
     await h.invoke('set_window', { kind: 'normal' });
   },
 });

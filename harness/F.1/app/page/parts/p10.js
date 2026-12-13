@@ -16,16 +16,17 @@ F1.register({
       <p>At each corner and edge of the trackpad: ten touches against its rim, found by feel without looking at your hand,
       then five a finger's width inward. Touch and lift each time.</p>`);
     await h.proceed('begin');
-    await h.holdPad('begin');
+    if ((await h.holdPad('begin')) === h.PASSED) return;
+    // A pass leaves out what is left of the touches of one place and one kind.
     for (const place of ['NW', 'N', 'NE', 'E', 'SE', 'S', 'SW', 'W']) {
       for (const [kind, count, how] of [['rim', 10, 'against the rim'], ['inward', 5, "a finger's width inward"]]) {
         const tag = `${place}/${kind}`;
         await h.setPart(10, tag);
         for (let i = 0; i < count; i += 1) {
-          if (!h.mode) await h.holdPad('go on');
+          if (!(await h.padFor('go on'))) break;
           h.say(`<h1>Touch ${where[place]} of the trackpad, ${how}</h1><p class="big">${count - i} left</p>
             <p class="count">Do not look at your hand. If a touch is not counted, press Return and touch again.</p>`);
-          await h.askTouch(tag);
+          if ((await h.askTouch(tag)) === h.PASSED) break;
           await h.sleep(300);
         }
       }

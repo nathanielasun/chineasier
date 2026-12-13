@@ -18,7 +18,15 @@ F1.register({
       <p>While it is gone, touch the trackpad once, near its <b>lower left corner</b>.</p>`);
     let first = null;
     const off = h.listen((m) => { if (m.type === 'touch' && m.phase === 'down' && !first) first = m; });
-    await h.holdPad('start the trial');
+    if ((await h.holdPad('start the trial')) === h.PASSED) {
+      // The first entry of this start is the trial all the same, wherever it comes.
+      off();
+      h.say(`<h1>The trial was passed</h1>
+        <p>The first time you press <kbd>T</kbd> in a part, the pad is held for five seconds only, as in the trial, and the pointer
+        comes back by itself. If it does not, take the way out at the top of the screen.</p>`);
+      await h.proceed('go on');
+      return;
+    }
     h.say('<h1>The trial</h1><p class="big">Touch the trackpad once, near its lower left corner.</p>');
     await h.next((m) => m.type === 'mode' && !m.on);
     off();
