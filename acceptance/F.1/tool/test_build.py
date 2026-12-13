@@ -6,10 +6,12 @@ every route to the network pointed at a port nothing listens on. It starts the a
 function calling the cursor end the process with the status 87 before any call
 (harness/F.1/SESSION.md, last section).
 
-The brief says that the only start a test may make is `--self-check` alone, and statement 20
-says that the start with `--hold-the-pointer` as well is refused. The second start is made in
-its own test, `test_s020_the_self_check_refuses_to_hold_the_pointer`, with the variable set, so
-that if the refusal were missing the process would still end before a call on the cursor.
+The only starts a test may make are `--self-check` alone and `--plan` before the flags. `--plan`
+reads the arguments as a real start would and prints one word (`self-check`, `session` or
+`refused`) and ends, making no window, no lock, no watcher and no call; the refusal of the two flags
+together is tried that way, and no test starts anything with `--hold-the-pointer` unless `--plan`
+stands before it (harness/F.1/SESSION.md, last section). The application is the executable named
+`f1-harness`; the package has two more, `f1-watcher` and `f1-restore`, that no test starts.
 """
 
 from __future__ import annotations
@@ -27,6 +29,7 @@ from pathlib import Path
 from f1 import ROOT
 
 TRAP_STATUS = 87
+APPLICATION = "f1-harness"
 MINUTE = 60
 
 _copy: Path | None = None
@@ -79,18 +82,20 @@ def built() -> Path:
         cwd=_copy, env=environment(False), capture_output=True, text=True, timeout=60 * MINUTE, check=False,
     )
     assert done.returncode == 0, "the build failed with the network unused:\n" + done.stderr[-3000:]
-    found = None
+    found: list[Path] = []
     for line in done.stdout.splitlines():
         try:
             message = json.loads(line)
         except ValueError:
             continue
         if message.get("reason") == "compiler-artifact" and message.get("executable"):
-            if "bin" in message.get("target", {}).get("kind", []):
-                found = Path(message["executable"])
-    assert found is not None and found.is_file(), "the build made no executable"
-    _executable = found
-    return found
+            target = message.get("target", {})
+            if "bin" in target.get("kind", []) and target.get("name") == APPLICATION:
+                found.append(Path(message["executable"]))
+    assert len(found) == 1, f"the build made {len(found)} executables named {APPLICATION}, not one"
+    assert found[0].is_file(), f"{found[0]} is not there"
+    _executable = found[0]
+    return found[0]
 
 
 def start(*arguments: str, trap: bool) -> subprocess.CompletedProcess[str]:
@@ -109,12 +114,22 @@ class Build(unittest.TestCase):
         self.assertNotEqual(done.returncode, TRAP_STATUS, "the self-check reached the function on the cursor")
         self.assertTrue(done.stdout.strip(), "the self-check wrote no report to standard output\n" + said)
 
-    def test_s020_the_self_check_refuses_to_hold_the_pointer(self) -> None:
-        done = start("--self-check", "--hold-the-pointer", trap=True)
+    def test_s020_the_two_flags_together_are_refused(self) -> None:
+        # Only the start that reads its arguments: `--plan` stands before the flags, so that nothing can
+        # become a session on the machine this runs on.
+        done = start("--plan", "--self-check", "--hold-the-pointer", trap=True)
         said = f"status {done.returncode}\nstdout:\n{done.stdout[-2000:]}\nstderr:\n{done.stderr[-2000:]}"
+        self.assertEqual(done.stdout.strip(), "refused", said)
         self.assertNotEqual(done.returncode, 0, "the two flags together were accepted\n" + said)
         self.assertNotEqual(done.returncode, TRAP_STATUS, "the refusal came only at the cursor function\n" + said)
-        self.assertTrue(done.stderr.strip(), "the refusal gave no reason\n" + said)
+
+    def test_s020_each_flag_alone_is_read_for_what_it_is(self) -> None:
+        for flags, word in ((("--self-check",), "self-check"), (("--hold-the-pointer",), "session")):
+            with self.subTest(flags):
+                done = start("--plan", *flags, trap=True)
+                said = f"status {done.returncode}\nstdout:\n{done.stdout[-2000:]}\nstderr:\n{done.stderr[-2000:]}"
+                self.assertEqual(done.stdout.strip(), word, said)
+                self.assertEqual(done.returncode, 0, said)
 
 
 if __name__ == "__main__":

@@ -15,6 +15,7 @@ import math
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -38,6 +39,7 @@ ANSWERS = {
     "s017_seen_moving": 1,
     "s018_ring_seen_moving": 1,
     "s018_stroke_seen_moving": 1,
+    "s018_unplanned1_seen_moving": 1,
 }
 
 STAT1 = [
@@ -93,9 +95,12 @@ class Log:
         row.update(fields)
         self.rows.append(row)
 
-    def devices(self, width: float = W, height: float = H) -> "Log":
-        for path in ("documented", "private"):
-            self.put("device", 0, path=path, width_mm=width, height_mm=height)
+    def devices(
+        self, width: float = W, height: float = H, private: tuple[float, float] = (12800, 6400)
+    ) -> "Log":
+        """The documented device in mm, the private one as the framework gave it (no unit, never read)."""
+        self.put("device", 0, path="documented", width_mm=width, height_mm=height)
+        self.put("device", 0, path="private", width=private[0], height=private[1])
         return self
 
     def new_stroke(self) -> int:
@@ -120,23 +125,28 @@ class Log:
         x0: float = X0,
         y: float = 0.5,
         own: float = 0,
+        t_dts: list[float] | None = None,
         end: str = "up",
         fingers: int = 1,
         resting: int = 0,
         resting_after: int = 0,
         stray: int = 0,
     ) -> int:
-        """A stroke of the documented path: a sample for each position, `steps` mm apart."""
+        """A stroke of the documented path: a sample for each position, `steps` mm apart. The `rx` of the
+        samples are `dt` or `dts` apart and `t` is `own` after `rx`, unless `t_dts` gives the gaps of `t`."""
         sid = self.new_stroke()
         cumulative = [0]
         for step in steps:
             cumulative.append(cumulative[-1] + step)
         times = self.times(len(cumulative), t0, dt, dts)
+        own_times = [rx + own for rx in times]
+        if t_dts is not None:
+            own_times = self.times(len(cumulative), t0 + own, dt, t_dts)
         for i, (mm, rx) in enumerate(zip(cumulative, times)):
             phase = "down" if i == 0 else (end if i == len(cumulative) - 1 else "move")
             extra = {"stray": stray} if stray else {}
             self.put(
-                "touch", rx, rx + own, part=part, tag=tag, phase=phase, stroke=sid,
+                "touch", rx, own_times[i], part=part, tag=tag, phase=phase, stroke=sid,
                 x=x0 + mm / W, y=y, resting=resting if i == 0 else resting_after, fingers=fingers, **extra,
             )
         return sid
@@ -154,8 +164,10 @@ class Log:
         y: float = 0.5,
         role: str | None = None,
         xs: list[float] | None = None,
+        floats: dict[int, float] | None = None,
     ) -> int:
-        """A stroke of the private path: a contact in a scan of its own for each pressure."""
+        """A stroke of the private path: a contact in a scan of its own for each pressure. The record's
+        `raw` holds the pressure at byte 52, twice it at byte 48, and `floats` at their byte offsets."""
         sid = self.new_stroke()
         count = len(pressures)
         steps = steps if steps is not None else [1] * (count - 1)
@@ -166,10 +178,13 @@ class Log:
         for i, (p, rx) in enumerate(zip(pressures, times)):
             self.scans += 1
             extra = {"role": role} if role else {}
+            record = bytearray(96)
+            for offset, value in {**(floats or {}), 48: 2 * p, 52: p}.items():
+                struct.pack_into("<f", record, offset, value)
             self.put(
                 "contact", rx, part=part, tag=tag, scan=self.scans, stroke=sid,
                 x=xs[i] if xs is not None else x0 + cumulative[i] / W, y=y,
-                pressure=p, f48=2 * p, raw="00" * 96, **extra,
+                pressure=p, f48=2 * p, raw=record.hex(), **extra,
             )
         return sid
 
@@ -216,6 +231,7 @@ class ReckonCase(unittest.TestCase):
         (session / "answers.json").write_text(json.dumps({k: v for k, v in merged.items() if v is not None}))
         (session / "build.json").write_text(json.dumps({"commit": commit, "dirty": dirty}))
         before = snapshot(HARNESS)
+        before_session = snapshot(session)
         done = subprocess.run(
             [sys.executable, str(RECKON), str(session), str(results)],
             cwd=holder, capture_output=True, text=True, timeout=120, check=False,
@@ -223,6 +239,10 @@ class ReckonCase(unittest.TestCase):
         after = snapshot(HARNESS)
         out = Outcome(done, results)
         self.assertEqual(before, after, "the reckoning changed something under harness/F.1/\n" + out.said())
+        self.assertEqual(before_session, snapshot(session), "the reckoning wrote in the session folder\n" + out.said())
+        self.assertLessEqual(
+            set(os.listdir(holder)), {"session", "results"}, "the reckoning wrote in the folder it is run in\n" + out.said()
+        )
         self.assertEqual(out.status, 0, "the reckoning did not read the session\n" + out.said())
         return out
 
