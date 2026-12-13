@@ -407,8 +407,12 @@ def statement_4(session: Session) -> Reckoning:
         )
     sheet_back = answer_part(session, r, ANSWERS[4], "sheet_back")
     wake = session.leg("wake")
+    # Where no context could be had, the page has nothing to draw a leg with: the statement
+    # fails without it, and the leg's three numbers are left out.
+    no_context = context is not None and context["no_context"] == 1
     if wake is None:
-        r.lack("wake", "the leg is not in the session, or has no frame from 1000 ms on")
+        if not no_context:
+            r.lack("wake", "the leg is not in the session, or has no frame from 1000 ms on")
     else:
         stats = leg_numbers(wake.counted)
         r.numbers.update({f"wake_{k}": stats[k] for k in ("median_ms", "over_20_share", "longest_ms")})
