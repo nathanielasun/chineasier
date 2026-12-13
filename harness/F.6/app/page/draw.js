@@ -202,17 +202,6 @@ export class Scene {
       this.ty[i] = t.y;
       this.grid[(t.y + reach) * this.side + (t.x + reach)] = i;
     }
-    // The tiles in each rectangle of cells, by sums from the upper left corner, so that a
-    // frame can say in a few steps how many tiles it drew.
-    const across = this.side + 1;
-    this.sums = new Int32Array(across * across);
-    for (let gy = 0; gy < this.side; gy++) {
-      let row = 0;
-      for (let gx = 0; gx < this.side; gx++) {
-        if (this.grid[gy * this.side + gx] >= 0) row += 1;
-        this.sums[(gy + 1) * across + gx + 1] = this.sums[gy * across + gx + 1] + row;
-      }
-    }
     for (let i = 0; i < n; i++) {
       const t = tiles[i];
       this.top[i] = topOf(t.region);
@@ -274,7 +263,10 @@ export class Scene {
     };
   }
 
-  /** The tiles whose cells lie from `xmin` to `xmax` and from `ymin` to `ymax`, both ends in. */
+  /**
+   * The tiles of the far batch whose cells lie from `xmin` to `xmax` and from `ymin` to `ymax`,
+   * both ends in, from the sums that `buildFar` made as it put the tiles into the batch.
+   */
   tilesIn({ xmin, xmax, ymin, ymax }) {
     if (xmin > xmax || ymin > ymax) return 0;
     const r = this.reach;
@@ -353,10 +345,28 @@ export class Scene {
     const lines = [];
     const square = make(squares);
     const line = make(lines);
+    // The cells of the tiles put into the batch, each marked as its squares are put, so that a
+    // frame counts the tiles of the batch on the stage and not the cells of the grid.
+    const side = this.side;
+    const reach = this.reach;
+    const put = new Uint8Array(side * side);
     for (let i = 0; i < this.count; i++) {
+      const before = squares.length;
       this.squares(i, square, true);
+      if (squares.length > before) put[(this.ty[i] + reach) * side + (this.tx[i] + reach)] = 1;
       this.edge(i, 1, 0, line);
       this.edge(i, 0, 1, line);
+    }
+    // The tiles of the batch in each rectangle of cells, by sums from the upper left corner,
+    // so that a frame can say in a few steps how many of them lie on the stage.
+    const across = side + 1;
+    this.sums = new Int32Array(across * across);
+    for (let gy = 0; gy < side; gy++) {
+      let row = 0;
+      for (let gx = 0; gx < side; gx++) {
+        row += put[gy * side + gx];
+        this.sums[(gy + 1) * across + gx + 1] = this.sums[gy * across + gx + 1] + row;
+      }
     }
     const still = { position: false, vertex: false, rotation: false, uvs: false, color: false };
     this.farSquares = new PIXI.ParticleContainer({ texture: white, dynamicProperties: still, particles: squares });
@@ -547,9 +557,10 @@ export class Scene {
 
   /**
    * Draws one frame with the camera `{ x, y, cell }` and returns what it drew: the rectangles,
-   * the tiles with characters, the characters, and the tiles. A tile is drawn where its cell
-   * lies at least in part on the stage. Under `lod_char_px` the whole batch of squares is
-   * sent and the stage shows the tiles in view; from it, only the tiles in view are sent.
+   * the tiles with characters, the characters, and the tiles. Under `lod_char_px` the whole
+   * batch is handed over in every frame: the rectangles are the whole batch, and the tiles are
+   * those of the batch whose cells lie at least in part on the stage. From it, only the tiles
+   * in view are sent, and both count what the near batch was given.
    */
   frame(camera) {
     const near = camera.cell >= LOD_CHAR_PX;
