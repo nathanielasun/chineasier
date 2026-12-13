@@ -4,6 +4,11 @@
 //! so the switch never hides twice and never shows what it did not hide: Escape and the loss
 //! of focus can arrive together, and the second is then a no-op.
 //!
+//! Escape is the one exception to the no-op: it makes the attach every time it is pressed,
+//! whatever the switch holds, since attaching is not counted by the system and an attach that
+//! failed once may work the next time (R15 of the build's repair). The show is still made once
+//! for each hide.
+//!
 //! The system's calls are behind [`System`], so that the logic is tried with them replaced.
 //! This file makes no call of any kind; `tests/logic.rs` takes it in by path.
 
@@ -30,6 +35,8 @@ pub enum Turned {
     Off,
     /// It was off already, and nothing was called.
     AlreadyOff,
+    /// Escape, with the switch off already: the attach alone was made, and it worked.
+    Attached,
     /// A call failed. Turning on, what had been done is undone and the switch stays off;
     /// turning off, the switch is off and the failures are listed.
     Failed(Vec<String>),
@@ -108,6 +115,37 @@ impl Switch {
         }
         self.on = false;
         if failures.is_empty() { Turned::Off } else { Turned::Failed(failures) }
+    }
+
+    /// Whether the switch has anything to undo: on, or a detach or a hide of its own left
+    /// over from a turn that failed.
+    #[must_use]
+    pub fn holds_anything(&self) -> bool {
+        self.on || self.detached || self.hidden
+    }
+
+    /// Escape: shows what this switch hid, once, and attaches whatever the switch holds. With
+    /// something to undo it gives what [`Switch::turn_off`] gives (`Off`, or `Failed`); with
+    /// nothing, `Attached`, or `Failed` when that attach failed. The switch is off afterwards.
+    pub fn escape(&mut self, system: &mut dyn System) -> Turned {
+        let held = self.holds_anything();
+        let mut failures = Vec::new();
+        if self.hidden {
+            if let Err(error) = system.show() {
+                failures.push(format!("show: {error}"));
+            }
+            self.hidden = false;
+        }
+        if let Err(error) = system.attach() {
+            failures.push(format!("attach: {error}"));
+        }
+        self.detached = false;
+        self.on = false;
+        match (failures.is_empty(), held) {
+            (false, _) => Turned::Failed(failures),
+            (true, true) => Turned::Off,
+            (true, false) => Turned::Attached,
+        }
     }
 
     /// While the switch is on, moves the cursor again to `(x, y)`: the first of the three

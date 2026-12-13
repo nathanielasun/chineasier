@@ -3,7 +3,7 @@
 //! passes every one on, so that the page hears what it would hear without it.
 //!
 //! - Escape turns write mode off before anything else is done (the brief: "Escape always
-//!   leaves write mode, and is read natively").
+//!   leaves write mode, and is read natively"), and attaches the cursor at every press.
 //! - `T` turns it on, and no part uses `T` for anything else.
 //! - The keys that work the page are sent to it by name, read by their place on the keyboard,
 //!   so that a part that changes the keyboard's layout does not change them.
@@ -243,9 +243,10 @@ fn handle(event: &NSEvent) {
         return;
     }
     let key_code = event.keyCode();
-    // Escape turns the switch off before anything else is done.
+    // Escape turns the switch off before anything else is done, and attaches the cursor every
+    // time it is pressed, whatever the switch holds (`mode::escape`).
     if key_code == ESCAPE {
-        mode::leave("escape", true);
+        mode::escape();
     }
     let repeat = event.isARepeat();
     mode::touched();

@@ -9,6 +9,7 @@
 //! machine going to sleep; a panic or a signal that can be caught (`guard.rs`); the watcher
 //! lost; the end of the trial; the end of a part. Each end is logged as a `write_mode_ended`
 //! event with its `cause`, and `asked` 1 only for the ends the owner or the part asked for.
+//! Escape also makes the attach when write mode is off already ([`escape`]).
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
@@ -195,7 +196,7 @@ pub fn enter() -> Result<(), String> {
             stream::send(json!({"type": "mode", "on": false, "refused": failures.join("; ")}));
             Err(failures.join("; "))
         }
-        Turned::Off | Turned::AlreadyOff => Err("the switch did not turn on".to_string()),
+        Turned::Off | Turned::AlreadyOff | Turned::Attached => Err("the switch did not turn on".to_string()),
     }
 }
 
@@ -211,12 +212,42 @@ pub fn leave(cause: &str, asked: bool) {
     if turned == Turned::AlreadyOff {
         return;
     }
+    ended(cause, asked, &turned);
+}
+
+/// Escape: the switch before anything else, and the attach made whatever the switch holds
+/// (R15 of the build's repair; `switch.rs`). Where write mode was on, or a failed turn had left
+/// something to undo, this is the end of write mode by Escape, logged as any end is; where
+/// there was nothing, the attach alone is logged, as `escape_attached`. Main thread.
+pub fn escape() {
+    let (held, turned) = {
+        let mut switch = lock();
+        let held = switch.holds_anything();
+        let turned = switch.escape(&mut Calls);
+        mirror(&switch);
+        (held, turned)
+    };
+    view::HIT.store(false, Ordering::SeqCst);
+    if held {
+        ended("escape", true, &turned);
+        return;
+    }
+    let mut line = fields! {"name" => "escape_attached", "worked" => i32::from(turned == Turned::Attached)};
+    if let Turned::Failed(failures) = &turned {
+        line.insert("failures".into(), json!(failures));
+    }
+    log::put("event", line);
+}
+
+/// What follows an end of write mode that turned the switch: the trial's clock, the line of
+/// the log, the page and the watcher told.
+fn ended(cause: &str, asked: bool, turned: &Turned) {
     let trial = TRIAL_RUNNING.swap(false, Ordering::SeqCst);
     if trial {
         TRIAL_PENDING.store(false, Ordering::SeqCst);
     }
     let mut line = fields! {"name" => "write_mode_ended", "asked" => i32::from(asked), "cause" => cause, "trial" => i32::from(trial)};
-    if let Turned::Failed(failures) = &turned {
+    if let Turned::Failed(failures) = turned {
         line.insert("failures".into(), json!(failures));
     }
     log::put("event", line);

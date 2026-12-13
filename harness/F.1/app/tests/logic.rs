@@ -129,8 +129,8 @@ mod the_switch {
         switch.turn_on(&mut fake, 0.0, 0.0);
         assert_eq!(switch.turn_on(&mut fake, 0.0, 0.0), Turned::AlreadyOn);
         assert_eq!(fake.calls.len(), 3);
-        // Escape and the loss of focus together: the second end is a no-op, so the cursor is
-        // shown once for its one hide.
+        // Two ends together, as the loss of focus and the idle minute: the second is a no-op,
+        // so the cursor is shown once for its one hide. (Escape is the exception, below.)
         switch.turn_off(&mut fake);
         assert_eq!(switch.turn_off(&mut fake), Turned::AlreadyOff);
         assert_eq!(fake.count("show"), 1);
@@ -196,6 +196,96 @@ mod the_switch {
         assert_eq!(fake.count("attach"), 1);
         assert_eq!(switch.turn_off(&mut fake), Turned::AlreadyOff);
         assert_eq!(fake.count("show"), 1);
+    }
+
+    #[test]
+    fn escape_with_the_switch_on_shows_once_and_attaches_once() {
+        let (mut switch, mut fake) = (Switch::default(), Fake::default());
+        switch.turn_on(&mut fake, 0.0, 0.0);
+        assert_eq!(switch.escape(&mut fake), Turned::Off);
+        assert!(!switch.is_on());
+        assert_eq!(fake.calls, ["park", "detach", "hide", "show", "attach"]);
+        assert_eq!(switch.state(), (false, false));
+    }
+
+    #[test]
+    fn escape_attaches_every_time_it_is_pressed_whatever_the_switch_holds() {
+        let (mut switch, mut fake) = (Switch::default(), Fake::default());
+        assert_eq!(switch.escape(&mut fake), Turned::Attached, "off from the start");
+        assert_eq!(fake.calls, ["attach"]);
+        switch.turn_on(&mut fake, 0.0, 0.0);
+        assert_eq!(switch.escape(&mut fake), Turned::Off);
+        assert_eq!(switch.escape(&mut fake), Turned::Attached);
+        switch.turn_on(&mut fake, 0.0, 0.0);
+        switch.turn_off(&mut fake);
+        assert_eq!(switch.escape(&mut fake), Turned::Attached, "after another end");
+        assert_eq!(fake.count("attach"), 5);
+        assert_eq!(fake.count("show"), 2);
+        assert_eq!(fake.count("hide"), 2);
+    }
+
+    #[test]
+    fn after_a_turn_off_whose_attach_failed_escape_still_attaches() {
+        // The reader's case: the turn off counts the switch off though its attach failed, and a
+        // second Escape is no longer a call of nothing.
+        let (mut switch, mut fake) = (Switch::default(), Fake::default());
+        switch.turn_on(&mut fake, 0.0, 0.0);
+        fake.fail = vec!["attach"];
+        assert!(matches!(switch.turn_off(&mut fake), Turned::Failed(_)));
+        assert!(!switch.is_on());
+        assert_eq!(switch.turn_off(&mut fake), Turned::AlreadyOff);
+        assert!(matches!(switch.escape(&mut fake), Turned::Failed(_)), "tried again, and failed again");
+        fake.fail.clear();
+        assert_eq!(switch.escape(&mut fake), Turned::Attached);
+        assert_eq!(fake.count("attach"), 3);
+        assert_eq!(fake.count("show"), 1);
+    }
+
+    #[test]
+    fn after_a_show_that_failed_escape_attaches_and_does_not_show_again() {
+        let (mut switch, mut fake) = (Switch::default(), Fake::default());
+        switch.turn_on(&mut fake, 0.0, 0.0);
+        fake.fail = vec!["show"];
+        assert!(matches!(switch.escape(&mut fake), Turned::Failed(_)));
+        assert_eq!(fake.count("attach"), 1, "the attach is made though the show failed");
+        fake.fail.clear();
+        assert_eq!(switch.escape(&mut fake), Turned::Attached);
+        assert_eq!(fake.count("show"), 1);
+        assert_eq!(fake.count("attach"), 2);
+    }
+
+    #[test]
+    fn escape_after_a_failed_hide_whose_attach_failed_attaches_and_never_shows() {
+        let (mut switch, mut fake) = (Switch::default(), Fake { fail: vec!["hide", "attach"], ..Fake::default() });
+        assert!(matches!(switch.turn_on(&mut fake, 0.0, 0.0), Turned::Failed(_)));
+        assert_eq!(switch.state(), (true, false));
+        assert!(switch.holds_anything());
+        fake.fail.clear();
+        assert_eq!(switch.escape(&mut fake), Turned::Off);
+        assert_eq!(fake.count("show"), 0);
+        assert_eq!(switch.state(), (false, false));
+        assert!(!switch.holds_anything());
+    }
+
+    #[test]
+    fn with_escapes_among_the_turns_the_cursor_is_shown_exactly_as_often_as_it_is_hidden() {
+        let (mut switch, mut fake) = (Switch::default(), Fake::default());
+        for round in 0..7 {
+            switch.turn_on(&mut fake, f64::from(round), 0.0);
+            if round % 2 == 0 {
+                switch.escape(&mut fake);
+            } else {
+                switch.turn_off(&mut fake);
+            }
+            switch.escape(&mut fake);
+            switch.turn_off(&mut fake);
+        }
+        assert_eq!(fake.count("hide"), 7);
+        assert_eq!(fake.count("show"), 7);
+        // Every round attaches twice: its end, and the Escape after it; the last turn off of
+        // each round has nothing to undo.
+        assert_eq!(fake.count("attach"), 14);
+        assert!(!switch.is_on());
     }
 
     #[test]
