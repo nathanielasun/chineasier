@@ -1,8 +1,9 @@
 //! `f1-harness --self-check`: what can be shown on this machine without anyone's hand and
 //! without the cursor. It makes the window, hidden and without taking the keyboard, and the
 //! native view in it; lists the devices that the private framework reports, with their sizes,
-//! and whether each function that the binding declares is found; writes all of it to standard
-//! output; and ends by itself within a few seconds, with status 0.
+//! and whether each function that the binding declares is found; hands a mouse-down and a
+//! mouse-up, made in memory and never posted, to the function that reads a click; writes all of
+//! it to standard output; and ends by itself within a few seconds, with status 0.
 //!
 //! It makes no call on the cursor: the process is given no permit (`cursor.rs`), so the one
 //! function on the cursor would refuse, and nothing here calls it. It puts no handler of a key
@@ -35,6 +36,36 @@ fn native_view(window: &tauri::WebviewWindow) -> Vec<String> {
     match crate::view::install(ns_window, mtm) {
         Ok(view) => crate::view::describe(&view),
         Err(error) => vec![format!("native view: not made ({error})")],
+    }
+}
+
+/// A mouse-down and a mouse-up made in memory by AppKit's own constructor, each handed straight
+/// to the function that a session's clicks go through (W1 of the build's fifth round). Neither is
+/// posted or sent anywhere: the events exist only as the arguments of that call. The function's
+/// line of the log goes nowhere, since the self-check opens no log, and its message to the page
+/// neither, since no page has opened the channel.
+fn click_line() -> String {
+    use objc2_app_kit::{NSEvent, NSEventModifierFlags, NSEventType};
+    let made = |kind: NSEventType, pressure: f32| {
+        NSEvent::mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure(
+            kind,
+            objc2_foundation::NSPoint::new(0.0, 0.0),
+            NSEventModifierFlags::empty(),
+            0.0,
+            0,
+            None,
+            0,
+            1,
+            pressure,
+        )
+    };
+    match (made(NSEventType::LeftMouseDown, 1.0), made(NSEventType::LeftMouseUp, 0.0)) {
+        (Some(down), Some(up)) => {
+            let down_stage = crate::capture::click(&down, "down");
+            let up_stage = crate::capture::click(&up, "up");
+            format!("click: down stage {down_stage}, up stage {up_stage}")
+        }
+        _ => "click: AppKit made no mouse event".to_string(),
     }
 }
 
@@ -86,6 +117,7 @@ pub fn run(context: tauri::Context<tauri::Wry>) -> ! {
                 Err(error) => report.push(format!("window: not made ({error})")),
             }
             report.extend(crate::reader::report());
+            report.push(click_line());
             report.push("cursor: no call was made".to_string());
             report.push("self-check: done".to_string());
             let mut out = std::io::stdout().lock();

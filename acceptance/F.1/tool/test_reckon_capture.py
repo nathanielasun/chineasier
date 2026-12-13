@@ -399,24 +399,29 @@ class Statement12(ReckonCase):
         for size in cls.SIZES:
             options = dict(faults.get(size, {}))
             choices(log, 12, size, **options)
-            log.put("layout", 900, part=12, tag=size, char_height_pt=17.5 if size == "min" else 26.0, word_width_mm=9.5,
-                    face="Songti SC")
+            # An earlier layout of the tag (the stage's size was another then) is not the one that stands: the last is.
+            log.put("layout", 800, part=12, tag=size, char_height_pt=15.0, word_width_mm=8.0, face="Songti SC")
+            log.put("layout", 900, part=12, tag=size, char_height_pt=17.5 if size == "min" else 26.0,
+                    word_width_mm=9.5 if size == "min" else 12.25, face="Songti SC")
         return log
 
     def test_s019_s012_holds(self) -> None:
         # crossed is i mod 3: seven 0, seven 1, six 2, median 1.
         names = [f"{s}_{name}" for s in self.SIZES for name in (
             "choices", "right", "first_on_target_share", "words_crossed_median", "time_median_ms", "time_p90_ms",
-            "char_height_pt")] + ["word_width_mm"]
+            "char_height_pt", "word_width_mm")]
         out = self.reckon(self.session())
         self.check(
             out, 12, "holds", names,
             {
                 "min_choices": 20, "min_right": 20, "full_right": 20, "min_first_on_target_share": 0.5,
                 "min_words_crossed_median": 1, "min_time_median_ms": 1450, "min_time_p90_ms": 2210,
-                "min_char_height_pt": 17.5, "full_char_height_pt": 26, "word_width_mm": 9.5,
+                "min_char_height_pt": 17.5, "full_char_height_pt": 26, "min_word_width_mm": 9.5,
+                "full_word_width_mm": 12.25,
             },
         )
+        # The one `word_width_mm` of the form before round five is replaced by the two (W6).
+        self.assertNotIn("word_width_mm", self.result(out, 12)["numbers"])
 
     def test_s019_s012_the_note_quotes_the_face_the_paragraph_was_set_in(self) -> None:
         out = self.reckon(self.session())
@@ -621,6 +626,34 @@ class Statement15(ReckonCase):
         out = self.reckon(self.session(unasked=True))
         self.check(out, 15, "fails", values={"unasked_ends": 1})
 
+    def after_the_end_mark(self, log: Log, rx: int, asked: int = 0, cause: str = "idle") -> Log:
+        """An end of write mode that stands after the `end` mark (at `begin` 1000 the mark is at rx 601000): the owner
+        was slow to answer the question that the page asks with the pad still held."""
+        log.put("event", rx, part=15, name="write_mode_ended", asked=asked, cause=cause)
+        return log
+
+    def test_s019_x5_an_idle_end_after_the_end_mark_is_outside_the_rule(self) -> None:
+        # The ten minutes were whole and the question waited longer than the idle minute: an end with `asked` 0 at rx
+        # 661000, a minute after the mark, then the asked end that follows the answer. Wrong reckoning caught: counting
+        # every end with `asked` 0 as unasked (the rule would fail by 1), or counting the asked end after the mark.
+        log = self.after_the_end_mark(self.session(), 661000)
+        self.after_the_end_mark(log, 670000, asked=1, cause="end")
+        out = self.reckon(log)
+        self.check(
+            out, 15, "holds", self.NAMES + ["ends_after_end_mark"], {"unasked_ends": 0, "ends_after_end_mark": 1},
+        )
+
+    def test_s019_x5_an_unasked_end_before_the_mark_still_fails_and_one_after_it_is_counted_apart(self) -> None:
+        # One end with `asked` 0 at rx 301000 (before the mark) and one at 661000 (after it). Wrong reckoning caught:
+        # taking both as unasked (2), or only the later one.
+        log = self.after_the_end_mark(self.session(unasked=True), 661000)
+        out = self.reckon(log)
+        self.check(out, 15, "fails", values={"unasked_ends": 1, "ends_after_end_mark": 1})
+
+    def test_s019_x5_with_no_end_after_the_mark_the_number_is_there_and_nought(self) -> None:
+        out = self.reckon(self.session())
+        self.check(out, 15, "holds", ["ends_after_end_mark"], {"ends_after_end_mark": 0, "unasked_ends": 0})
+
     def test_s019_s015_fails_when_a_minute_has_no_touch(self) -> None:
         out = self.reckon(self.session(skip=4))
         self.check(out, 15, "fails", values={"minutes_with_touch": 9, "minutes_held": 10})
@@ -704,17 +737,107 @@ class Statement16(ReckonCase):
         out = self.reckon(self.session(unasked=True, missing="resize"))
         self.check(out, 16, "fails", values={"unasked_ends": 1, "resize_arrived": 0})
 
-    def test_s019_s016_fails_when_the_pointer_flashed(self) -> None:
-        out = self.reckon(self.session(), answers={"s016_flash": 1})
-        self.check(out, 16, "fails", values={"pointer_flashed": 1})
+    @classmethod
+    def with_frames(cls, kind, frames, plain=()) -> Log:
+        """The session at its best (every kind read once at the middle (500, 300)), with `frames` for `kind`: pairs
+        of (rx, (x, y)) put as readings with `per_frame` 1 and the same `cx`, `cy`; and `plain` ones the same
+        without it, as (rx, (x, y), per_frame or None)."""
+        log = cls.session()
+        for rx, (x, y) in frames:
+            log.put("pointer", rx, part=16, tag=kind, x=x, y=y, cx=500, cy=300, per_frame=1)
+        for rx, (x, y), flag in plain:
+            extra = {} if flag is None else {"per_frame": flag}
+            log.put("pointer", rx, part=16, tag=kind, x=x, y=y, cx=500, cy=300, **extra)
+        return log
+
+    def test_s019_s016_a_reading_at_a_frame_far_from_the_middle_is_outside_the_rule(self) -> None:
+        # W7: the pointer stands where it was parked before until the move that parks it again. Distances from
+        # (500, 300): 400, 200, 0.5 (a reading at 500.3, 300.4), 300. The first is at rx 10000, the first within 1
+        # at 10250. Wrong reckoning caught: failing the rule (or the parked distance) on a reading at a frame.
+        frames = [
+            (10000, (900, 300)), (10100, (700, 300)), (10250, (500.3, 300.4)), (10300, (800, 300)),
+        ]
+        out = self.reckon(self.with_frames("resize", frames))
+        self.check(
+            out, 16, "holds",
+            [f"{k}_{n}" for k in self.KINDS for n in ("frame_distance_max_pt", "reparked_ms")],
+            {
+                "resize_parked_distance_pt": 0, "resize_frame_distance_max_pt": 400, "resize_reparked_ms": 250,
+                "move_parked_distance_pt": 0,
+            },
+        )
+
+    def test_s019_s016_a_kind_with_no_reading_at_a_frame_has_no_distance_and_no_reparking(self) -> None:
+        out = self.reckon(self.with_frames("resize", [(10000, (900, 300))]))
+        self.check(
+            out, 16, "holds", values={
+                "move_frame_distance_max_pt": 0, "move_reparked_ms": -1,
+                "full_out_frame_distance_max_pt": 0, "full_out_reparked_ms": -1,
+            },
+        )
+
+    def test_s019_s016_reparked_is_0_where_the_first_reading_at_a_frame_is_already_within_1(self) -> None:
+        # The later readings are far, and the number is still 0: it is the first that counts.
+        frames = [(10000, (500.3, 300.4)), (10100, (700, 300)), (10200, (500, 300))]
+        out = self.reckon(self.with_frames("full_in", frames))
+        self.check(
+            out, 16, "holds",
+            values={"full_in_reparked_ms": 0, "full_in_frame_distance_max_pt": 200, "full_in_parked_distance_pt": 0},
+        )
+
+    def test_s019_s016_reparked_is_minus_1_where_no_reading_at_a_frame_is_within_1(self) -> None:
+        frames = [(10000, (600, 300)), (10100, (700, 300)), (10200, (500, 303))]
+        out = self.reckon(self.with_frames("move", frames))
+        self.check(out, 16, "holds", values={"move_reparked_ms": -1, "move_frame_distance_max_pt": 200})
+
+    def test_s019_s016_reparked_counts_from_the_first_reading_at_a_frame_of_the_tag(self) -> None:
+        # Other kinds' readings at frames are not the tag's: the first of `full_out` is at 20000, of `move` at 10000.
+        log = self.with_frames("move", [(10000, (700, 300)), (10040, (500, 300))])
+        for rx, xy in ((20000, (650, 300)), (20500, (500, 300))):
+            log.put("pointer", rx, part=16, tag="full_out", x=xy[0], y=xy[1], cx=500, cy=300, per_frame=1)
+        out = self.reckon(log)
+        self.check(
+            out, 16, "holds",
+            values={
+                "move_reparked_ms": 40, "move_frame_distance_max_pt": 200,
+                "full_out_reparked_ms": 500, "full_out_frame_distance_max_pt": 150,
+            },
+        )
+
+    def test_s019_s016_a_reading_that_is_not_at_a_frame_far_from_the_middle_still_fails(self) -> None:
+        # `per_frame` 0 and an absent `per_frame` are both readings of the parked distance.
+        for flag in (0, None):
+            with self.subTest(per_frame=flag):
+                log = self.with_frames("resize", [(10000, (700, 300))], plain=[(11000, (500, 340), flag)])
+                out = self.reckon(log)
+                self.check(
+                    out, 16, "fails",
+                    values={"resize_parked_distance_pt": 40, "resize_frame_distance_max_pt": 200},
+                )
+
+    def test_s019_s016_fails_when_the_pointer_flashed_after_any_change(self) -> None:
+        # W7: the page asks after each of the four changes, and `pointer_flashed` is 1 when any answer is 1.
+        for kind in self.KINDS:
+            with self.subTest(kind):
+                out = self.reckon(self.session(), answers={f"s016_flash_{kind}": 1})
+                self.check(
+                    out, 16, "fails",
+                    [f"flash_{k}" for k in self.KINDS],
+                    {"pointer_flashed": 1, **{f"flash_{k}": 1 if k == kind else 0 for k in self.KINDS}},
+                )
 
 
 class Statement17(ReckonCase):
-    NAMES = ["ended_at_sleep", "pointer_moved_after_wake", "seen_moving", "touches_arrived"]
+    NAMES = ["ended_at_sleep", "pointer_moved_after_wake", "seen_moving", "touches_arrived", "asleep_s"]
 
     @staticmethod
-    def session(ended=True, move=(30, 40), touches=True) -> Log:
+    def session(ended=True, move=(30, 40), touches=True, slept_ms=60_000, wall=True) -> Log:
+        """Asleep `slept_ms` by the wall clock (`rx` stops in sleep, so only `wall_ms` tells); with `wall` False
+        the two lines have no `wall_ms`."""
         log = Log().devices()
+        walls = (lambda ms: {"wall_ms": 1_700_000_000_000 + ms}) if wall else (lambda ms: {})
+        log.put("event", 900, part=17, tag="sleep", name="will_sleep", **walls(0))
+        log.put("event", 4000, part=17, tag="sleep", name="did_wake", **walls(slept_ms))
         if ended:
             log.put("event", 1000, part=17, name="write_mode_ended", asked=0, cause="sleep")
         for k, (dx, dy) in enumerate(((0, 0), move, move)):
@@ -727,7 +850,10 @@ class Statement17(ReckonCase):
         out = self.reckon(self.session())
         self.check(
             out, 17, "holds", self.NAMES,
-            {"ended_at_sleep": 1, "pointer_moved_after_wake": 50, "seen_moving": 1, "touches_arrived": 1},
+            {
+                "ended_at_sleep": 1, "pointer_moved_after_wake": 50, "seen_moving": 1, "touches_arrived": 1,
+                "asleep_s": 60,
+            },
         )
 
     def test_s019_s017_fails_when_write_mode_did_not_end(self) -> None:

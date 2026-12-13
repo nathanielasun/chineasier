@@ -18,6 +18,9 @@ pub struct Durations {
     // The application's.
     /// The trial of the first entry into write mode, which ends by itself.
     pub trial_ms: f64,
+    /// The trial judges no touch that begins within this long of its second screen (W9 of the
+    /// build's fifth round): a touch made before that screen could be read.
+    pub trial_grace_ms: f64,
     /// Write mode ends after this long with no touch and no key.
     pub idle_ms: f64,
     /// How long a key of part 9 waits for the page's report of it before it is logged.
@@ -26,6 +29,10 @@ pub struct Durations {
     pub pair_every_ms: f64,
     /// After a change of the window, the wait before the pointer is read at the view's middle.
     pub settle_ms: f64,
+    /// A touch that begins less than this long after a target is shown is no choice (W6 of the
+    /// build's fifth round; `places.rs`). A rehearsal's player needs no pause, and its hundreds of
+    /// choices would otherwise each wait the owner's 300 ms.
+    pub early_touch_ms: f64,
     // The watcher's.
     /// Each of the watcher's two readings of the pointer after the application has ended.
     pub watch_ms: f64,
@@ -50,12 +57,25 @@ pub struct Durations {
     pub stage_settle_ms: f64,
     /// A gesture of part 14 is over this long after its last event.
     pub gesture_over_ms: f64,
+    /// How long part 5's slow stroke is read after its fifth palm was counted, before the reader
+    /// stops and the pad is given back (X3 of the build's fifth round): the reckoning reads the
+    /// finger's samples in the 100 ms after each arrival. The same in both columns, since it is a
+    /// read and no pause for a person.
+    pub slow_after_ms: f64,
+    /// The longest part 3 waits, after its tenth release, for the pen's lift before the part ends
+    /// and the pad is given back (Y4 of the fifth round's last pass): a finger is still on the pad
+    /// at a click's release. The same in both columns, since it is a read and no pause for a person.
+    pub click_lift_ms: f64,
     /// The pause after the alert of part 9, before its question.
     pub alert_pause_ms: f64,
     /// The pause after Escape in part 9, before its question.
     pub escape_pause_ms: f64,
-    /// The longest part 16 waits for the reading at the view's middle after a change.
+    /// The longest part 16 waits for the reading at the view's middle after a change, and the
+    /// page for the window to be as it asked.
     pub settled_wait_ms: f64,
+    /// How long the pointer is read at every frame after a change of part 16 (W7 of the build's
+    /// fifth round).
+    pub frame_readings_ms: f64,
     /// How often the pointer is read in parts 6 and 15.
     pub readings_every_ms: f64,
     /// How often, and how long, the pointer is read after waking in part 17.
@@ -85,10 +105,12 @@ pub struct Durations {
 /// What each wait has always been, for the owner's session.
 pub const OWNER: Durations = Durations {
     trial_ms: 5_000.0,
+    trial_grace_ms: 1_000.0,
     idle_ms: 60_000.0,
     pair_ms: 400.0,
     pair_every_ms: 100.0,
     settle_ms: 1_500.0,
+    early_touch_ms: crate::places::EARLY_MS,
     watch_ms: 10_000.0,
     watch_every_ms: 250.0,
     countdown_step_ms: 1_000.0,
@@ -100,9 +122,12 @@ pub const OWNER: Durations = Durations {
     window_settle_ms: 1_500.0,
     stage_settle_ms: 300.0,
     gesture_over_ms: 1_500.0,
+    slow_after_ms: 500.0,
+    click_lift_ms: 500.0,
     alert_pause_ms: 800.0,
     escape_pause_ms: 500.0,
     settled_wait_ms: 4_000.0,
+    frame_readings_ms: 2_000.0,
     readings_every_ms: 1_000.0,
     wake_readings_every_ms: 250.0,
     wake_readings_ms: 10_000.0,
@@ -121,10 +146,12 @@ pub const OWNER: Durations = Durations {
 /// pointer to read, and it must have let go of the lock before the next start takes it.
 pub const REHEARSAL: Durations = Durations {
     trial_ms: 400.0,
+    trial_grace_ms: 100.0,
     idle_ms: 4_000.0,
     pair_ms: 60.0,
     pair_every_ms: 20.0,
     settle_ms: 100.0,
+    early_touch_ms: 40.0,
     watch_ms: 0.0,
     watch_every_ms: 10.0,
     countdown_step_ms: 60.0,
@@ -136,9 +163,12 @@ pub const REHEARSAL: Durations = Durations {
     window_settle_ms: 60.0,
     stage_settle_ms: 30.0,
     gesture_over_ms: 120.0,
+    slow_after_ms: 500.0,
+    click_lift_ms: 500.0,
     alert_pause_ms: 50.0,
     escape_pause_ms: 50.0,
     settled_wait_ms: 1_500.0,
+    frame_readings_ms: 300.0,
     readings_every_ms: 100.0,
     wake_readings_every_ms: 50.0,
     wake_readings_ms: 600.0,

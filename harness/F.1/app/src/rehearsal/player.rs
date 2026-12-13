@@ -64,7 +64,8 @@ pub fn answer(name: &str) -> Option<i32> {
         | "trial_pointer_seen_moving"
         | "s009_trial_alert_heard"
         | "s017_seen_moving" => Some(1),
-        "s006_seen" | "s008_lag" | "s009_alert_sounded" | "s015_seen" | "s016_flash" => Some(0),
+        "s006_seen" | "s008_lag" | "s009_alert_sounded" | "s015_seen" => Some(0),
+        _ if name.starts_with("s016_flash_") => Some(0),
         _ if name.starts_with("s018_") && name.ends_with("_seen_moving") => Some(1),
         _ => None,
     }
@@ -410,15 +411,30 @@ impl Player {
             (1, "light") => self.stroke(index.is_multiple_of(2), 0.12),
             (1, "firm") => self.stroke(index.is_multiple_of(2), 0.75),
             (1, _) => self.stroke(index.is_multiple_of(2), 0.32),
-            (5, "down1" | "down2") => {
-                // The palm rests on the pad's lower right while the stroke is drawn.
-                let palm = self.down(0.85, 0.12, true, 0.55);
-                self.stroke(index.is_multiple_of(2), 0.32);
-                self.up(palm);
-            }
+            (5, "down1" | "down2") => self.stroke_with_palm(index.is_multiple_of(2)),
             (7, _) => self.hook(),
             _ => self.stroke(true, 0.32),
         }
+    }
+
+    /// A stroke of part 5's blocks with the palm down, as the page asks for it (W5 of the build's
+    /// fifth round): the finger goes down and starts to draw, the heel of the hand then rests on
+    /// the pad's lower part while the finger draws on, and both lift after.
+    fn stroke_with_palm(&mut self, slow: bool) {
+        let from = (0.15 + 0.4 * self.random(), 0.35 + 0.4 * self.random());
+        let angle = self.random() * std::f64::consts::TAU;
+        let length = if slow { 0.25 } else { 0.35 };
+        let to = ((from.0 + length * angle.cos()).clamp(0.05, 0.7), (from.1 + length * angle.sin()).clamp(0.3, 0.95));
+        let samples: u32 = if slow { 24 } else { 8 };
+        let before = 2;
+        let k = f64::from(before) / f64::from(samples);
+        let at = (from.0 + (to.0 - from.0) * k, from.1 + (to.1 - from.1) * k);
+        let id = self.down(from.0, from.1, false, 0.32 * 0.8);
+        self.carry(id, from, at, before, 0.32);
+        let palm = self.down(0.85, 0.1, true, 0.55);
+        self.carry(id, at, to, samples - before, 0.32);
+        self.up(palm);
+        self.up(id);
     }
 
     /// A short stroke down that ends in a small, sharp hook to the left.
@@ -463,19 +479,41 @@ impl Player {
     }
 
     /// Part 5's slow stroke: drawn on while the palm is set down and lifted; the stroke lifts
-    /// after the last palm.
+    /// after the last palm. The finger draws on for longer than the application waits between two
+    /// palms' arrivals before the palm comes down, so that each arrival is counted (`reader.rs`),
+    /// and at a speed in time and not by the step, so that it has travelled more than the 4 mm in
+    /// 200 ms that an arrival asks of it (X2 of the build's fifth round, and Y1 of its last pass)
+    /// however slowly the steps come. After the last palm it draws on for longer than the 100 ms
+    /// after an arrival that the reckoning reads, as the page reads on after the fifth count (X3),
+    /// so that the log shows it.
     fn palm(&mut self, left: i64) {
+        /// How fast the finger draws before a palm, in widths of the pad a second: 32 mm/s on the
+        /// made-up pad, 6.4 mm in 200 ms, so that a step that comes late at the window's edge still
+        /// leaves it over the bar of 4 mm. Five palms take it from 0.2 of the pad's width to about 0.8.
+        const DRAW_PER_S: f64 = 0.2;
         let pen = match self.fingers.iter().find(|f| !f.resting) {
             Some(f) => f.id,
             None => self.draw((0.15, 0.5), (0.2, 0.52), 6, 0.32, false),
         };
-        let at = self.fingers.iter().find(|f| f.id == pen).map_or((0.2, 0.5), |f| (f.x, f.y));
+        let mut at = self.fingers.iter().find(|f| f.id == pen).map_or((0.2, 0.5), |f| (f.x, f.y));
+        let began = now_ms();
+        let mut last = began;
+        while now_ms() - began < 340.0 {
+            pause(SAMPLE_MS);
+            let now = now_ms();
+            let next = ((at.0 + DRAW_PER_S * (now - last) / 1000.0).min(0.9), at.1);
+            last = now;
+            self.move_to(pen, next.0, next.1, 0.32);
+            at = next;
+        }
         let palm = self.down(0.85, 0.12, true, 0.55);
-        let next = ((at.0 + 0.05).min(0.9), at.1);
+        let next = ((at.0 + 0.03).min(0.9), at.1);
         self.carry(pen, at, next, 6, 0.32);
         self.up(palm);
-        self.carry(pen, next, ((next.0 + 0.03).min(0.95), next.1), 4, 0.32);
+        let on = ((next.0 + 0.02).min(0.95), next.1);
+        self.carry(pen, next, on, 4, 0.32);
         if left <= 1 {
+            self.carry(pen, on, ((on.0 + 0.02).min(0.95), on.1), 20, 0.32);
             self.up(pen);
         }
     }
@@ -562,10 +600,14 @@ impl Player {
     }
 
     /// The choice in hand: a touch set down a little off the target, slid onto its middle, and
-    /// lifted there.
+    /// lifted there; set down once the target has been shown for longer than a touch that is
+    /// early (W6 of the build's fifth round), as an owner who looks first.
     fn choose(&mut self) {
-        let target = on_main(|| core::with(|core| core.choosing.as_ref().map(|c| (c.layout.clone(), c.target.clone())))).flatten();
-        let Some((layout, target)) = target else {
+        let target = on_main(|| {
+            core::with(|core| core.choosing.as_ref().map(|c| (c.layout.clone(), c.target.clone(), c.shown_at())))
+        })
+        .flatten();
+        let Some((layout, target, shown)) = target else {
             log::put("diag", fields! {"name" => "not_played", "wait" => "choice", "why" => "no choice in hand"});
             return;
         };
@@ -582,6 +624,12 @@ impl Player {
             log::put("diag", fields! {"name" => "not_played", "wait" => "choice", "why" => "the target is not in the layout"});
             return;
         };
+        if let Some(shown) = shown {
+            let wait = shown + crate::durations::now().early_touch_ms + 10.0 - now_ms();
+            if wait > 0.0 {
+                pause(wait.ceil() as u64);
+            }
+        }
         let from = (x + 0.3 * width, y - 0.3 * height);
         self.draw(from, (x, y), 4, 0.3, true);
     }

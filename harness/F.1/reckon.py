@@ -19,6 +19,7 @@ alone.
 
 from __future__ import annotations
 
+import bisect
 import json
 import math
 import struct
@@ -48,6 +49,9 @@ DIRTY_NOTE = "The session was made on a tree with changes under harness/F.1/, so
 UNREAD = ("rawscan", "note", "done")
 # The wait that carries on as Return does: its pass changes nothing.
 PROCEED = "proceed"
+# The states of a private contact that touch the pad (R2 of the build's fifth round): 3 makes touch,
+# 4 touching, 5 breaks touch. The others are the pad's near-sensing, hovering included.
+TOUCHING = (3, 4, 5)
 
 
 class Unreadable(Exception):
@@ -194,8 +198,51 @@ class Session:
                 and (number, num(line.get("rx"))) < last_start.get(line["part"], (-1, -math.inf))
             )
         ]
-        # Of those, no `rawscan`, `note` or `done` line is in a number or makes a part present.
-        self.lines: list[dict] = [line for line in read if line.get("kind") not in UNREAD]
+        # Write mode (R1 of the build's fifth round; SESSION.md, "Write mode"): a `contact` line is read
+        # only if it was received between a `write_mode_began` and the next `write_mode_ended`, or the end
+        # of its start where none follows. The windows are found over every line in the reckoning's order,
+        # whatever part the events carry and whether or not their part is read from a later `start` mark;
+        # a start begins with the pad not held, so a start killed in write mode leaves nothing open in the
+        # next. The page starts the reader before the pad is held, so a touch made in between is on the
+        # private path alone.
+        in_write_mode: set[int] = set()
+        held = False
+        current = None
+        for number, line in ordered:
+            if number != current:
+                current, held = number, False
+            if line.get("kind") == "event" and line.get("name") == "write_mode_began":
+                held = True
+            elif line.get("kind") == "event" and line.get("name") == "write_mode_ended":
+                held = False
+            elif line.get("kind") == "contact" and held:
+                in_write_mode.add(id(line))
+        # Of the lines read, no `rawscan`, `note` or `done` line is in a number or makes a part present,
+        # and no `contact` line received outside write mode. Of the contact lines in write mode, only the
+        # touching ones (R2; SESSION.md, "Touching samples"): the others make no scan and no part present.
+        # A private stroke is a run of touching samples of one `stroke` that no line of that `stroke`
+        # which is not touching interrupts, in the reckoning's order: `run_of` gives each touching
+        # contact its run, which is the stroke that every figure takes it to be in.
+        self.lines: list[dict] = []
+        self.run_of: dict[int, tuple[object, int]] = {}
+        runs: dict[object, int] = {}
+        broken: set[object] = set()
+        for line in read:
+            kind = line.get("kind")
+            if kind in UNREAD:
+                continue
+            if kind == "contact":
+                if id(line) not in in_write_mode:
+                    continue
+                stroke = line.get("stroke")
+                if not touching(line):
+                    broken.add(stroke)
+                    continue
+                if stroke not in runs or stroke in broken:
+                    runs[stroke] = runs.get(stroke, -1) + 1
+                    broken.discard(stroke)
+                self.run_of[id(line)] = (stroke, runs[stroke])
+            self.lines.append(line)
         # A statement is given only over a part that was finished, with no wait passed (S1 of the
         # build's second repair): the parts with a `done` line among the lines read, and for each
         # part the waits passed by the `note` lines read, in the reckoning's order, `proceed` left
@@ -246,22 +293,23 @@ class Session:
             and (tag is None or line.get("tag") == tag)
         ]
 
-    def need_part(self, *parts: int) -> None:
+    def need_part(self, *parts: int, forgive: dict[int, tuple[str, ...]] | None = None) -> None:
         """Every part named is in the session; then each, in the order named, which is the
-        statement's own, was finished with no wait passed. Both come before the numbers."""
+        statement's own, was finished with no wait passed. Both come before the numbers. `forgive`
+        names, for a part, waits whose pass costs the statement nothing."""
         for part in parts:
             if part not in self.parts:
                 raise Missing(f"no part {part} in the session")
         for part in parts:
-            self.need_finished(part)
+            self.need_finished(part, (forgive or {}).get(part, ()))
 
-    def need_finished(self, part: int) -> None:
+    def need_finished(self, part: int, forgive: tuple[str, ...] = ()) -> None:
         """A part that is read was finished (a `done` line among its lines read) and had no wait
-        passed (no `note` but `proceed` among them); else the statement gives no verdict. Where
-        both fail, the part was not finished, and the line says that alone."""
+        passed (no `note` but `proceed` among them, nor one of `forgive`); else the statement gives
+        no verdict. Where both fail, the part was not finished, and the line says that alone."""
         if part not in self.finished:
             raise Missing(f"part {part} was not finished")
-        waits = list(dict.fromkeys(self.passed.get(part, [])))  # each named once, in the reckoning's order
+        waits = [w for w in dict.fromkeys(self.passed.get(part, [])) if w not in forgive]  # each once, in order
         if waits:
             raise Missing(f"part {part} had {'a wait' if len(waits) == 1 else 'waits'} passed: {', '.join(waits)}")
 
@@ -275,6 +323,19 @@ class Session:
 
     def events(self, name: str, part: int | None = None) -> list[dict]:
         return [line for line in self.of("event", part) if line.get("name") == name]
+
+    def stroke_of(self, line: dict) -> object:
+        """A sample's stroke: for a contact, its run of touching samples (R2); else its `stroke`."""
+        return self.run_of.get(id(line), line.get("stroke"))
+
+
+def touching(line: dict) -> bool:
+    """A contact in a touching state; one with no `state`, made before the fifth round, when its
+    pressure is above 0 (R2)."""
+    state = line.get("state")
+    if state is None:
+        return num(line.get("pressure")) > 0
+    return num(state, -1) in TOUCHING
 
 
 class Sample:
@@ -295,7 +356,7 @@ def strokes(session: Session, lines: list[dict]) -> "OrderedDict[object, list[Sa
     """The lines grouped by their stroke, in the reckoning's order, each sample with its speed."""
     grouped: OrderedDict[object, list[Sample]] = OrderedDict()
     for line in lines:
-        grouped.setdefault(line.get("stroke"), []).append(Sample(line, session.mm(line)))
+        grouped.setdefault(session.stroke_of(line), []).append(Sample(line, session.mm(line)))
     for samples in grouped.values():
         for before, sample in zip(samples, samples[1:]):
             gap = sample.t - before.t
@@ -312,6 +373,16 @@ def neighbour_pairs(samples: list[Sample]) -> list[tuple[Sample, Sample]]:
 
 def length_mm(samples: list[Sample]) -> float:
     return sum(distance(a.at, b.at) for a, b in zip(samples, samples[1:]))
+
+
+def extent_mm(samples: list[Sample]) -> float:
+    """The diagonal of the smallest box, with sides along the pad's axes, that holds the samples'
+    positions, in mm: how far a stroke went, whatever its path (Y3; SESSION.md, statement 5)."""
+    if not samples:
+        return 0.0
+    xs = [x.at[0] for x in samples]
+    ys = [x.at[1] for x in samples]
+    return math.hypot(max(xs) - min(xs), max(ys) - min(ys))
 
 
 # --------------------------------------------------------------------------------------------
@@ -388,6 +459,16 @@ def ordered_stat1(figures: dict[str, float], prefix: str = "") -> dict[str, floa
 # The statements. Each gives (verdict, numbers, notes) or raises Missing.
 
 
+def sightings_of(s: Session, part: int) -> tuple[float, list[str]]:
+    """The owner's sightings of the pointer in a part, by the sight key, which costs nothing (W7 of the
+    build's fifth round): their count, and a sentence for each, in the reckoning's order, of what the
+    page was asking."""
+    events = s.events("pointer_sighted", part)
+    return float(len(events)), [
+        f"The pointer was sighted while the page was asking: {e.get('asking', '')}." for e in events
+    ]
+
+
 def device_note(s: Session) -> str:
     """How the reader of the private framework chose its device, from its `device` line: by
     surface, and not by the match with the documented path's size that file 03 has (R13 of the
@@ -449,6 +530,44 @@ def s002(s: Session):
         numbers[f"force_full_{name}"] = percentile(
             [num(x.line.get("pressure")) for samples in contacts[name].values() for x in samples if x.moves], 90
         )
+    # The pressure of writing with no force asked for, over every touching private sample of part 15,
+    # moving or not, where part 15 is in the session (R6 of the build's fifth round).
+    if 15 in s.parts:
+        writing = [num(c.get("pressure")) for c in s.of("contact", 15)]
+        for p in (50, 90, 95, 99):
+            numbers[f"writing_p{p}"] = percentile(writing, p)
+    # The private pressure at each rise of the documented path's stage to 1 and to 2 (R6): at the
+    # scan of part 1 whose rx is nearest the rise's own time `t`, the earlier where two are as near (X9:
+    # the pressure line's `rx` comes late, and its `t` matches the reader's receipt to a third of a ms).
+    scans: OrderedDict[object, list[dict]] = OrderedDict()
+    for c in s.of("contact", 1):
+        scans.setdefault(c.get("scan"), []).append(c)
+    scan_list = sorted(
+        ((max(num(c.get("rx")) for c in members), max(num(c.get("pressure")) for c in members)) for members in scans.values()),
+        key=lambda pair: pair[0],
+    )
+    scan_times = [at for at, _ in scan_list]
+
+    def nearest_scan(at: float) -> float:
+        """The greatest pressure of the scan whose rx is nearest `at`, the earlier of two as near."""
+        i = bisect.bisect_left(scan_times, at)
+        near = [j for j in (i - 1, i) if 0 <= j < len(scan_list)]
+        return min((scan_list[j] for j in near), key=lambda pair: (abs(pair[0] - at), pair[0]))[1]
+
+    rises: dict[int, list[float]] = {1: [], 2: []}
+    last_stage: dict[object, float] = {}
+    for line in s.of("pressure", 1):
+        # A line of stroke -1 is for no touch: no rise, and no predecessor of any line (X9).
+        if no_touch(line):
+            continue
+        stage = num(line.get("stage"))
+        before = last_stage.get(line.get("stroke"))
+        for level in (1, 2):
+            if stage >= level and (before is None or before < level) and scan_list:
+                rises[level].append(nearest_scan(num(line.get("t"))))
+        last_stage[line.get("stroke")] = stage
+    numbers["stage1_at_median"] = median(rises[1])
+    numbers["stage2_at_median"] = median(rises[2])
     first, numbers1, _ = s001(s)
     holds = first == "holds" and numbers["force_full_firm"] > 0
     return ("holds" if holds else "fails"), numbers, [
@@ -457,10 +576,21 @@ def s002(s: Session):
     ]
 
 
+def no_touch(line: dict) -> bool:
+    """A `pressure` line said for no touch: its `stroke` is -1 (R3 of the build's fifth round)."""
+    return num(line.get("stroke"), -1) == -1
+
+
 def s003(s: Session):
-    s.need_part(1, 3)
+    # A pass of the wait `clicks` costs nothing where part 3 holds ten strokes that each clicked
+    # (R3; SESSION.md, statement 3): the clicks this statement reads are all there, and only the
+    # page's count of them failed (W1).
+    clicked_in_3 = {p.get("stroke") for p in s.of("pressure", 3) if num(p.get("stage")) >= 1 and not no_touch(p)}
+    forgiven = ("clicks",) if len(clicked_in_3) >= 10 else ()
+    s.need_part(1, 3, forgive={3: forgiven})
     presses = s.of("pressure", 1)
-    clicked = {p.get("stroke") for p in presses if num(p.get("stage")) >= 1}
+    # A line of no touch never makes -1 a stroke with a click (R3).
+    clicked = {p.get("stroke") for p in presses if num(p.get("stage")) >= 1 and not no_touch(p)}
     below = [p for p in presses if num(p.get("stage")) < 1 and p.get("stroke") not in clicked]
     by_stroke: dict[object, list[dict]] = {}
     for p in below:
@@ -480,6 +610,8 @@ def s003(s: Session):
     numbers: dict[str, float] = {}
     sets = {}
     any_pressed = False
+    # What each share is over, in the note's words (R3).
+    over: list[str] = []
     for name in SETS:
         grouped = strokes(s, s.of("touch", 1, name))
         kept = OrderedDict((k, v) for k, v in grouped.items() if k not in clicked)
@@ -492,6 +624,11 @@ def s003(s: Session):
                 hits += 1
         any_pressed = any_pressed or hits > 0
         numbers[f"pressed_share_{name}"] = share(hits, len(moving))
+        if moving:
+            moved = sum(1 for samples in kept.values() if any(x.moves for x in samples))
+            over.append(f"pressed_share_{name} is over {len(moving)} moving samples in {moved} strokes.")
+        else:
+            over.append(f"pressed_share_{name} is over no moving sample, so it says nothing.")
     click_events: dict[object, list[dict]] = {}
     for p in s.of("pressure", 3):
         click_events.setdefault(p.get("stroke"), []).append(p)
@@ -499,8 +636,19 @@ def s003(s: Session):
     click_hits = sum(1 for x in click_samples if (pressed_value(x, click_events) or 0) > 0)
     numbers["pressed_share_click"] = share(click_hits, len(click_samples))
     numbers["pressure_events_no_click"] = float(len(below))
+    # Outside the rule (X8): every pressure line of parts 1 and 3 below a click and said for a touch,
+    # strokes with a click included, and those of them that carry a value.
+    stage0 = [p for p in presses + s.of("pressure", 3) if num(p.get("stage")) == 0 and not no_touch(p)]
+    numbers["stage0_events"] = float(len(stage0))
+    numbers["stage0_events_with_value"] = float(sum(1 for p in stage0 if num(p.get("value")) > 0))
     holds = all(numbers[f"pressed_share_{name}"] < 0.01 for name in SETS)
-    notes = []
+    notes = list(over)
+    if "clicks" in s.passed.get(3, []) and forgiven:
+        notes.append(
+            f"Statement 3 gives a verdict though the wait clicks was passed in part 3: part 3 holds {len(clicked_in_3)} "
+            "strokes that each have a pressure line of stage 1 or more, so the clicks it reads are all there and only "
+            "the page's count of them failed."
+        )
     if any_pressed:
         documented = stat1(sets, lambda x: max(pressed_value(x, by_stroke) or 0.0, 0.0) if (pressed_value(x, by_stroke) or 0) > 0 else 0.0)
         numbers.update(ordered_stat1(documented, "doc_"))
@@ -526,7 +674,7 @@ def s004(s: Session):
     scan_list = [(max(num(c.get("rx")) for c in members), members) for members in scans.values()]
     scan_list.sort(key=lambda pair: pair[0])
     found = 0
-    distances, ages, clocks = [], [], []
+    distances, ages, clocks, receipts = [], [], [], []
     found_by_stroke: dict[object, dict[object, int]] = {}
     for point in points:
         rx = num(point.get("rx"))
@@ -548,8 +696,10 @@ def s004(s: Session):
         clocks.append(num(point.get("t")) - num(nearest.get("t")))
         if gap <= FORCE_MATCH_MAX_MM and age <= FORCE_STALE_MS:
             found += 1
+            # On the application's clock: the point's time less the receipt of the contact it found (R4).
+            receipts.append(num(point.get("t")) - num(nearest.get("rx")))
             counts = found_by_stroke.setdefault(point.get("stroke"), {})
-            counts[nearest.get("stroke")] = counts.get(nearest.get("stroke"), 0) + 1
+            counts[s.stroke_of(nearest)] = counts.get(s.stroke_of(nearest), 0) + 1
     documented = strokes(s, points)
     private = strokes(s, contacts)
     pairs = {}
@@ -571,22 +721,90 @@ def s004(s: Session):
         "strokes_only_private": float(sum(1 for p in private if p not in paired_private)),
         "cancels_one_finger": float(sum(1 for p in points if p.get("phase") == "cancel" and num(p.get("fingers")) == 1)),
         "length_share_median": median(shares),
+        "receipt_diff_median_ms": median(receipts),
     }
     holds = numbers["matched_share"] >= 0.95 and numbers["strokes_only_private"] == 0
     return ("holds" if holds else "fails"), numbers, [
-        "The distance, the age and the clock difference are over every documented point that has a newest scan, whatever its distance and age."
+        "The distance, the age and the clock difference are over every documented point that has a newest scan, whatever its distance and age.",
+        "clock_diff_median_ms is the middle of a ramp, not a constant: the two paths' own clocks drift apart (the private one "
+        "counts 8 ms a scan while 8.18 pass). receipt_diff_median_ms is the difference on the time of receipt, over the "
+        "points that found a contact: the point's t less the rx of the contact it found.",
     ]
 
 
+BLOCKS5 = ("down1", "up1", "down2", "up2")
+
+
+def newest_contact(scan_list: list[tuple[float, list[dict]]], line: dict, s: Session) -> dict | None:
+    """The contact a documented line finds, as statement 4 finds it: the nearest contact of the newest
+    scan not after the line's `rx`, within 8 mm and 25 ms; None where there is none."""
+    rx = num(line.get("rx"))
+    i = bisect.bisect_right([at for at, _ in scan_list], rx)
+    if i == 0:
+        return None
+    scan_rx, members = scan_list[i - 1]
+    at = s.mm(line)
+    nearest = min(members, key=lambda c: distance(at, s.mm(c)))
+    if distance(at, s.mm(nearest)) <= FORCE_MATCH_MAX_MM and rx - scan_rx <= FORCE_STALE_MS:
+        return nearest
+    return None
+
+
+def arriving_contact(scan_list: list[tuple[float, list[dict]]], contacts: list[dict], event: dict) -> dict | None:
+    """The contact that came into touch at a `palm_arrives` event (X2; SESSION.md, statement 5): of the event's
+    `stroke` where it has one, the contact line of that stroke nearest the event's `rx`; else, in the scan whose
+    `rx` is nearest the event's (the earlier of two as near), the contact of the event's `arriving` identifier.
+    None where there is none."""
+    at = num(event.get("rx"))
+    nearest = lambda lines: min(lines, key=lambda c: (abs(num(c.get("rx")) - at), num(c.get("rx")))) if lines else None  # noqa: E731
+    if event.get("stroke") is not None:
+        return nearest([c for c in contacts if c.get("stroke") == event.get("stroke")])
+    if not scan_list:
+        return None
+    _, members = min(scan_list, key=lambda pair: (abs(pair[0] - at), pair[0]))
+    return next((c for c in members if c.get("identifier") == event.get("arriving")), None)
+
+
 def s005(s: Session):
-    s.need_part(5)
-    finger = [c for c in s.of("contact", 5) if c.get("role", "pen") == "pen"]
+    # A pass of the wait `palms` costs this statement nothing (Y2; SESSION.md, statement 5): its rule
+    # reads the four blocks alone, and the slow stroke's numbers stand beside it. Any other wait of
+    # part 5 costs the verdict as before.
+    s.need_part(5, forgive={5: ("palms",)})
+    # The finger and the palm are told apart by where their strokes go, and `role` is not read (W5 and R7
+    # of the build's fifth round; SESSION.md, statement 5). In each scan of a block with two touching
+    # contacts or more, the contact whose private stroke has the greater extent over the block is the
+    # finger, the earlier-begun of two as great; a stroke that is a palm in any scan is a palm. The extent,
+    # and not the path, since a resting heel's jitter makes a long path over a small extent (Y3).
+    contacts = s.of("contact", 5)
+    palms: set[object] = set()
+    for tag in (*BLOCKS5, "slow"):
+        block = [c for c in contacts if c.get("tag") == tag]
+        grouped = strokes(s, block)
+        extent = {key: extent_mm(samples) for key, samples in grouped.items()}
+        began = {key: samples[0].rx for key, samples in grouped.items()}
+        by_scan: OrderedDict[object, list[dict]] = OrderedDict()
+        for c in block:
+            by_scan.setdefault(c.get("scan"), []).append(c)
+        for members in by_scan.values():
+            keys = list(dict.fromkeys(s.stroke_of(c) for c in members))
+            if len(keys) < 2:
+                continue
+            finger = min(keys, key=lambda key: (-extent[key], began[key]))
+            palms.update(key for key in keys if key != finger)
+    palm_scans = {c.get("scan") for c in contacts if s.stroke_of(c) in palms}
+    finger = [c for c in contacts if s.stroke_of(c) not in palms]
     medians = {}
-    moving_of = {}
-    for tag in ("down1", "up1", "down2", "up2"):
+    moving_of: dict[str, list[float]] = {}
+    shares: dict[str, float] = {}
+    for tag in BLOCKS5:
         grouped = strokes(s, [c for c in finger if c.get("tag") == tag])
-        moving_of[tag] = [num(x.line.get("pressure")) for samples in grouped.values() for x in samples if x.moves]
+        moving = [x for samples in grouped.values() for x in samples if x.moves]
+        moving_of[tag] = [num(x.line.get("pressure")) for x in moving]
         medians[tag] = median(moving_of[tag])
+        shares[tag] = share(sum(1 for x in moving if x.line.get("scan") in palm_scans), len(moving))
+    # A block with the palm down in which no palm touched the sensor tries nothing of the statement.
+    if shares["down1"] < 0.5 or shares["down2"] < 0.5:
+        raise Missing("part 5 had no palm on the pad")
     median_down = median(moving_of["down1"] + moving_of["down2"])
     median_up = median(moving_of["up1"] + moving_of["up2"])
     block_down = abs(medians["down1"] - medians["down2"])
@@ -594,14 +812,42 @@ def s005(s: Session):
     kind_diff = abs(median_down - median_up)
     kind_share = ratio(kind_diff, median_up)
     block_share = ratio(max(block_down, block_up), median_up)
+    scans: OrderedDict[object, list[dict]] = OrderedDict()
+    for c in contacts:
+        scans.setdefault(c.get("scan"), []).append(c)
+    scan_list = sorted(((max(num(c.get("rx")) for c in members), members) for members in scans.values()), key=lambda pair: pair[0])
+    # The palm's arrivals while the finger draws (X2 of the build's fifth round): the event's arriving
+    # contact is of a palm stroke, and a finger stroke of the slow block has a touching sample in the 100 ms
+    # before it. The finger's own landing beside a resting heel is no arrival, even after an earlier finger
+    # stroke. An arrival with fewer than three finger samples in the 100 ms from it was cut short (the reading
+    # stopped, or the finger lifted): it is counted, and left out of the two medians.
     slow = [c for c in finger if c.get("tag") == "slow"]
+    arrivals = 0
+    cut_short = 0
     changes = []
     for arrival in s.events("palm_arrives", 5):
         at = num(arrival.get("rx"))
+        arriving = arriving_contact(scan_list, contacts, arrival)
+        if arriving is None or s.stroke_of(arriving) not in palms:
+            continue
+        if not any(at - 100 <= num(c.get("rx")) < at for c in slow):
+            continue
+        arrivals += 1
         before = [num(c.get("pressure")) for c in slow if at - 100 <= num(c.get("rx")) < at]
         after = [num(c.get("pressure")) for c in slow if at <= num(c.get("rx")) < at + 100]
+        if len(after) < 3:
+            cut_short += 1
+            continue
         changes.append(ratio(median(after) - median(before), median(before)))
+    # A palm that came down first and was taken for the pen: a documented touch of the pen whose found
+    # contact is of a palm stroke.
     touches = s.of("touch", 5)
+    palm_first = 0
+    for t in touches:
+        if t.get("phase") == "down" and num(t.get("pen")) == 1:
+            found = newest_contact(scan_list, t, s)
+            if found is not None and s.stroke_of(found) in palms:
+                palm_first += 1
     numbers = {
         "median_down": median_down,
         "median_up": median_up,
@@ -618,9 +864,29 @@ def s005(s: Session):
         "arrival_change_signed_median": median(changes),
         "resting_arrived": float(sum(1 for t in touches if t.get("phase") == "down" and num(t.get("resting")) == 1)),
         "stray_noted": float(sum(1 for t in touches if num(t.get("stray")) == 1)),
+        "palm_touching_share_down1": shares["down1"],
+        "palm_touching_share_down2": shares["down2"],
+        "palm_first_as_pen": float(palm_first),
+        "palm_arrivals_while_drawing": float(arrivals),
+        "palm_arrivals_cut_short": float(cut_short),
     }
     holds = kind_share < 0.15 or kind_share <= block_share
-    return ("holds" if holds else "fails"), numbers, []
+    notes = [
+        "The finger and the palm are told apart by where their strokes go: in each scan with two touching contacts, the "
+        "one whose stroke has the greater extent over the block (the diagonal of the box around its touching samples, in "
+        "mm) is the finger. The numbers are the finger's.",
+        "An arrival is counted where its arriving contact is of a palm stroke and the finger touched in the 100 ms "
+        "before it; one with fewer than three finger samples in the 100 ms from it is in palm_arrivals_cut_short "
+        "and in neither median of the change.",
+    ]
+    if "palms" in s.passed.get(5, []):
+        # The application's own count: every `palm_arrives` line of part 5 that is read (Y2).
+        written = len(s.events("palm_arrives", 5))
+        notes.append(
+            f"Statement 5 gives a verdict though the wait palms was passed in part 5 with {written} arrivals counted: "
+            "its rule reads the four blocks alone, and the slow stroke's numbers stand beside it."
+        )
+    return ("holds" if holds else "fails"), numbers, notes
 
 
 def s006(s: Session):
@@ -642,6 +908,7 @@ def s006(s: Session):
     numbers["pointer_moved_held"] = moved_from_first(held)
     numbers["pointer_moved_free"] = moved_from_first(free)
     numbers["seen_pointer"] = seen
+    numbers["sightings"], sighted = sightings_of(s, 6)
     holds = (
         numbers["began_before"] > 0
         and numbers["began_after"] > 0
@@ -650,7 +917,7 @@ def s006(s: Session):
         and numbers["pointer_moved_free"] > STILL_PT
         and seen == 0
     )
-    return ("holds" if holds else "fails"), numbers, []
+    return ("holds" if holds else "fails"), numbers, sighted
 
 
 def s007(s: Session):
@@ -662,7 +929,12 @@ def s007(s: Session):
         lines = [line for line in s.lines if line.get("kind") == kind and line.get("part") in (1, 7)]
         intervals = []
         for samples in strokes(s, lines).values():
-            intervals.extend(b.t - a.t for a, b in neighbour_pairs(samples))
+            # The private path's `t` is a nominal count (8 ms a scan while 8.18 pass), so its interval is
+            # taken on `rx` (R5); the pairs, and every speed, stay those that `t` gives.
+            if path == "private":
+                intervals.extend(b.rx - a.rx for a, b in neighbour_pairs(samples))
+            else:
+                intervals.extend(b.t - a.t for a, b in neighbour_pairs(samples))
         middle = median(intervals)
         numbers[f"interval_median_ms_{path}"] = middle
         numbers[f"rate_hz_{path}"] = ratio(1000.0, middle)
@@ -818,6 +1090,34 @@ def choice_figures(choices: list[dict], prefix: str) -> dict[str, float]:
     }
 
 
+POSITIONS = ("target_x_mm", "target_y_mm", "first_x_mm", "first_y_mm", "lift_x_mm", "lift_y_mm")
+
+
+def slide_figures(s: Session, part: int, tag: str, choices: list[dict]) -> dict[str, float]:
+    """The five numbers of the slide for one tag of parts 11 to 13 (W6 of the build's fifth round;
+    SESSION.md), none of them in a rule: the share that slid over all the choices; over the choices made,
+    the time the finger was down, and the distances in mm on the pad from the target's centre to the
+    first touch and to the lift; and the touches begun too early to be a choice. The two distances are
+    given only where a made choice has the positions (X8): a median of nothing would read as a perfect
+    landing, so a session made before the positions were written has neither name."""
+    made = [c for c in choices if c.get("chosen", "") != ""]
+    placed = [c for c in made if all(name in c for name in POSITIONS)]
+    target = lambda c: (num(c.get("target_x_mm")), num(c.get("target_y_mm")))  # noqa: E731
+    figures = {
+        f"{tag}_slid_share": share(sum(1 for c in choices if num(c.get("slid")) == 1), len(choices)),
+        f"{tag}_held_median_ms": median([num(c.get("t_lift_ms")) - num(c.get("t_first_ms")) for c in made]),
+    }
+    if placed:
+        figures[f"{tag}_landing_error_median_mm"] = median(
+            [distance((num(c.get("first_x_mm")), num(c.get("first_y_mm"))), target(c)) for c in placed]
+        )
+        figures[f"{tag}_lift_error_median_mm"] = median(
+            [distance((num(c.get("lift_x_mm")), num(c.get("lift_y_mm"))), target(c)) for c in placed]
+        )
+    figures[f"{tag}_early_touches"] = float(sum(1 for e in s.events("early_touch", part) if e.get("tag") == tag))
+    return figures
+
+
 def layout_value(s: Session, part: int, name: str, tag: str | None = None) -> float:
     found = [line for line in s.of("layout", part, tag) if name in line]
     if not found and tag is not None:
@@ -838,6 +1138,7 @@ def s011(s: Session):
         numbers[f"{tag}_first_touch_median_ms"] = median(figures["_made_first"])
         numbers[f"{tag}_lift_median_ms"] = median(figures["_made_lift"])
         numbers[f"{tag}_lift_p90_ms"] = percentile(figures["_made_lift"], 90)
+        numbers.update(slide_figures(s, 11, tag, s.of("choice", 11, tag)))
         holds = holds and share(int(numbers[f"{tag}_right"]), int(numbers[f"{tag}_choices"])) >= 0.95
         holds = holds and numbers[f"{tag}_lift_median_ms"] < 1500
     numbers["rows_place_height_pt"] = layout_value(s, 11, "row_height_pt", "rows")
@@ -858,9 +1159,11 @@ def s012(s: Session):
         numbers[f"{tag}_time_median_ms"] = median(figures["_made_lift"])
         numbers[f"{tag}_time_p90_ms"] = percentile(figures["_made_lift"], 90)
         numbers[f"{tag}_char_height_pt"] = layout_value(s, 12, "char_height_pt", tag)
+        # A word's width for each size, in place of the one of the form before (W6).
+        numbers[f"{tag}_word_width_mm"] = layout_value(s, 12, "word_width_mm", tag)
+        numbers.update(slide_figures(s, 12, tag, choices))
         holds = holds and share(int(numbers[f"{tag}_right"]), int(numbers[f"{tag}_choices"])) >= 0.9
         holds = holds and numbers[f"{tag}_time_median_ms"] < 3000
-    numbers["word_width_mm"] = layout_value(s, 12, "word_width_mm")
     faces = [str(line.get("face")) for line in s.of("layout", 12) if "face" in line]
     notes = [f"The paragraph was set in the face {faces[-1]}, as the page named it." if faces else "No face was named by the page."]
     return ("holds" if holds else "fails"), numbers, notes
@@ -881,6 +1184,7 @@ def s013(s: Session):
         numbers[f"{tag}_tile_side_mm"] = layout_value(s, 13, "tile_side_mm", tag)
         numbers[f"{tag}_stage_width_pt"] = layout_value(s, 13, "stage_width_pt", tag)
         numbers[f"{tag}_stage_height_pt"] = layout_value(s, 13, "stage_height_pt", tag)
+        numbers.update(slide_figures(s, 13, tag, choices))
         if tag in ("mm_small", "px_small"):
             holds = holds and share(int(numbers[f"{tag}_right"]), int(numbers[f"{tag}_choices"])) >= 0.9
             holds = holds and numbers[f"{tag}_time_median_ms"] < 3000
@@ -920,7 +1224,20 @@ def s015(s: Session):
             if rx >= begin and (end is None or rx <= end):
                 minutes.add(int((rx - begin) // 60000))
     prompts = s.of("ask", 15, "prompt")
-    unasked = [e for e in s.events("write_mode_ended", 15) if num(e.get("asked"), 1) == 0]
+    # The ends not asked for, before the last `end` mark in the order of the reckoning, and after it (X5):
+    # the page asks its question after the mark with the pad still held, and the idle minute, a guard that
+    # stays, may end write mode while it waits. That end is no fault of the ten minutes and is outside the
+    # rule. Where the part has no `end` mark, every end is before it.
+    lines15 = [line for line in s.lines if line.get("part") == 15]
+    end_at = max(
+        (i for i, line in enumerate(lines15) if line.get("kind") == "mark" and line.get("name") == "end"), default=None
+    )
+    unasked_at = [
+        (i, line) for i, line in enumerate(lines15)
+        if line.get("kind") == "event" and line.get("name") == "write_mode_ended" and num(line.get("asked"), 1) == 0
+    ]
+    unasked = [line for i, line in unasked_at if end_at is None or i < end_at]
+    after_end = [line for i, line in unasked_at if end_at is not None and i > end_at]
     numbers = {
         "minutes_held": held_minutes,
         "pointer_moved_max": moved_from_first(pointers),
@@ -928,8 +1245,10 @@ def s015(s: Session):
         "prompts_asked": float(len(prompts)),
         "prompts_answered": float(sum(1 for p in prompts if num(p.get("answered")) == 1)),
         "unasked_ends": float(len(unasked)),
+        "ends_after_end_mark": float(len(after_end)),
         "pointer_seen": seen,
     }
+    numbers["sightings"], sighted = sightings_of(s, 15)
     holds = (
         held_minutes >= 10
         and numbers["pointer_moved_max"] <= STILL_PT
@@ -938,38 +1257,94 @@ def s015(s: Session):
         and seen == 0
     )
     notes = [f"Write mode ended without being asked, cause {e.get('cause')}." for e in unasked]
-    return ("holds" if holds else "fails"), numbers, notes
+    notes += [
+        f"After the end mark, while the question waited, write mode ended without being asked, cause {e.get('cause')}; "
+        "this is outside the rule."
+        for e in after_end
+    ]
+    return ("holds" if holds else "fails"), numbers, notes + sighted
+
+
+KINDS16 = ("move", "resize", "full_in", "full_out")
+KEY_HEARD_MS = 300.0  # a page's press of the same code within this long after the native key hears it
 
 
 def s016(s: Session):
     s.need_part(16)
-    flashed = s.answer("s016_flash")
+    # Four answers, one after each change, asked while the pad was still held (W7 of the build's fifth
+    # round); the answer of the form before, `s016_flash`, is not read.
+    flashes = {kind: s.answer(f"s016_flash_{kind}") for kind in KINDS16}
     numbers: dict[str, float] = {}
     holds = True
-    for kind in ("move", "resize", "full_in", "full_out"):
-        asked = len(s.of("ask", 16, kind))
+    for kind in KINDS16:
+        asks = s.of("ask", 16, kind)
         readings = [p for p in s.of("pointer", 16, kind) if "cx" in p and "cy" in p]
-        if not asked and not readings:
+        if not asks and not readings:
             continue
-        arrived = sum(1 for t in s.of("touch", 16, kind) if t.get("phase") == "down")
-        parked = max(
-            (distance((num(p.get("x")), num(p.get("y"))), (num(p.get("cx")), num(p.get("cy")))) for p in readings),
-            default=0.0,
+        # An arrival is an ask given a touch's number; a touch that answers no ask is apart.
+        arrived = sum(1 for a in asks if num(a.get("stroke"), -1) != -1)
+        asked_strokes = {a.get("stroke") for a in asks}
+        unasked = sum(
+            1 for t in s.of("touch", 16, kind) if t.get("phase") == "down" and t.get("stroke") not in asked_strokes
         )
-        numbers[f"{kind}_asked"] = float(asked)
+        middle = lambda p: distance((num(p.get("x")), num(p.get("y"))), (num(p.get("cx")), num(p.get("cy"))))  # noqa: E731
+        # The readings at the page's frames are outside the rule: between a change and the move that parks
+        # the pointer again, it stands where it was parked before, hidden and detached.
+        parked = [p for p in readings if num(p.get("per_frame")) != 1]
+        frames = [p for p in readings if num(p.get("per_frame")) == 1]
+        within = next((p for p in frames if middle(p) <= STILL_PT), None)
+        numbers[f"{kind}_asked"] = float(len(asks))
         numbers[f"{kind}_arrived"] = float(arrived)
-        numbers[f"{kind}_parked_distance_pt"] = parked
-        holds = holds and arrived >= asked and arrived >= 1 and parked <= STILL_PT
-    unasked = [e for e in s.events("write_mode_ended", 16) if num(e.get("asked"), 1) == 0]
-    numbers["unasked_ends"] = float(len(unasked))
-    numbers["pointer_flashed"] = flashed
-    holds = holds and flashed == 0
-    notes = [f"Write mode ended without being asked, cause {e.get('cause')}." for e in unasked]
-    return ("holds" if holds else "fails"), numbers, notes
+        numbers[f"{kind}_unasked_touches"] = float(unasked)
+        numbers[f"{kind}_parked_distance_pt"] = max((middle(p) for p in parked), default=0.0)
+        numbers[f"{kind}_frame_distance_max_pt"] = max((middle(p) for p in frames), default=0.0)
+        numbers[f"{kind}_reparked_ms"] = num(within.get("rx")) - num(frames[0].get("rx")) if within is not None else -1.0
+        holds = holds and arrived >= len(asks) and arrived >= 1 and numbers[f"{kind}_parked_distance_pt"] <= STILL_PT
+    unasked_ends = [e for e in s.events("write_mode_ended", 16) if num(e.get("asked"), 1) == 0]
+    numbers["unasked_ends"] = float(len(unasked_ends))
+    for kind in KINDS16:
+        numbers[f"flash_{kind}"] = flashes[kind]
+    numbers["pointer_flashed"] = 1.0 if any(value == 1 for value in flashes.values()) else 0.0
+    numbers["sightings"], sighted = sightings_of(s, 16)
+    numbers["keys_unheard_after_full_out"] = float(keys_unheard_after_full_out(s))
+    holds = holds and numbers["pointer_flashed"] == 0
+    notes = [f"Write mode ended without being asked, cause {e.get('cause')}." for e in unasked_ends]
+    return ("holds" if holds else "fails"), numbers, notes + sighted
+
+
+def keys_unheard_after_full_out(s: Session) -> int:
+    """The native key-downs of part 16 after the first exit from full screen that no press of the same
+    code on the page follows within 300 ms (W7): the keys the web view did not hear."""
+    exits = [e for e in s.events("window_changed", 16) if e.get("change") == "full_out"]
+    if not exits:
+        return 0
+    out = num(exits[0].get("rx"))
+    heard = [k for k in s.of("pagekey", 16) if num(k.get("down")) == 1]
+    unheard = 0
+    for key in s.of("nativekey", 16):
+        rx = num(key.get("rx"))
+        if num(key.get("repeat")) != 0 or rx <= out:
+            continue
+        if not any(k.get("code") == key.get("code") and rx <= num(k.get("rx")) <= rx + KEY_HEARD_MS for k in heard):
+            unheard += 1
+    return unheard
 
 
 def s017(s: Session):
     s.need_part(17)
+    # The wall time asleep (W8 of the build's fifth round): `rx` stops in sleep, so only the wall clock
+    # tells. From the last `will_sleep` of the part to the first `did_wake` after it.
+    lines17 = [line for line in s.lines if line.get("part") == 17]
+    sleeps = [i for i, line in enumerate(lines17) if line.get("kind") == "event" and line.get("name") == "will_sleep"]
+    wake = None
+    if sleeps:
+        wake = next(
+            (line for line in lines17[sleeps[-1] + 1:] if line.get("kind") == "event" and line.get("name") == "did_wake"),
+            None,
+        )
+    if wake is None or "wall_ms" not in lines17[sleeps[-1]] or "wall_ms" not in wake:
+        raise Missing("part 17 has no measure of the sleep")
+    asleep_s = (num(wake.get("wall_ms")) - num(lines17[sleeps[-1]].get("wall_ms"))) / 1000.0
     seen = s.answer("s017_seen_moving")
     ended = any(e.get("cause") == "sleep" for e in s.events("write_mode_ended", 17))
     readings = [(num(p.get("x")), num(p.get("y"))) for p in s.of("pointer", 17, "wake")]
@@ -979,8 +1354,9 @@ def s017(s: Session):
         "pointer_moved_after_wake": moved_from_first(readings),
         "seen_moving": seen,
         "touches_arrived": 1.0 if arrived else 0.0,
+        "asleep_s": asleep_s,
     }
-    holds = ended and numbers["pointer_moved_after_wake"] > STILL_PT and seen == 1 and arrived
+    holds = ended and numbers["pointer_moved_after_wake"] > STILL_PT and seen == 1 and arrived and asleep_s >= 30
     return ("holds" if holds else "fails"), numbers, []
 
 

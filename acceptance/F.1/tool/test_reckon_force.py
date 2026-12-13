@@ -235,7 +235,7 @@ class Statement2(ReckonCase):
 
 def doc_log(light_events=(), normal_events=(), firm_events=(), clicks=True) -> Log:
     """The documented path: one stroke of five samples in each set, 10 ms apart from rx 1000 (so four
-    moving samples at rx 1010 to 1040), its own clock 100 ms ahead of rx, and two clicks. An event is
+    moving samples at rx 1010 to 1040), its own clock 100 ms ahead of rx, and two clicks (`clicks` may be a number). An event is
     (rx, value, stroke) or (rx, value, stroke, stage), where stroke None means the set's own stroke."""
     log = Log().devices()
     ids = {}
@@ -248,7 +248,7 @@ def doc_log(light_events=(), normal_events=(), firm_events=(), clicks=True) -> L
                 value=value, stage=stage[0] if stage else 0,
             )
     if clicks:
-        for t0 in (5000, 6000):
+        for t0 in range(5000, 5000 + 1000 * (2 if clicks is True else clicks), 1000):
             sid = log.touch_stroke(3, "click", [0], t0=t0, own=100)
             log.put("pressure", t0 - 5, t0 + 95, part=3, tag="click", stroke=sid, value=8, stage=1)
     return log
@@ -366,6 +366,37 @@ class Statement3(ReckonCase):
                 events = {f"{tag}_events": [({"normal": 2015, "firm": 3015}[tag], 3, None)]}
                 out = self.reckon(doc_log(**events))
                 self.check(out, 3, "fails", values={f"pressed_share_{tag}": 0.75})
+
+    def stage0_log(self) -> Log:
+        """Pressure lines of stage 0 in strokes of both parts. Part 1: the light stroke (1) has two, of value 4 and 0, both
+        long before its moving samples (so no point of it is pressed); the firm stroke (3) has a click (stage 1) and a
+        stage 0 line of value 7; the normal stroke (2) has a line of stage 0 and value 3 whose stroke is -1. Part 3: the
+        click strokes (4 and 5) have a stage 0 line each, of value 2 and 0, and one of stroke -1 and value 9."""
+        log = doc_log(
+            light_events=[(900, 4, None, 0), (910, 0, None, 0)],
+            normal_events=[(1900, 3, -1, 0)],
+            firm_events=[(2990, 5, None, 1), (2995, 7, None, 0)],
+        )
+        log.put("pressure", 5500, part=3, tag="click", stroke=4, value=2, stage=0)
+        log.put("pressure", 6500, part=3, tag="click", stroke=5, value=0, stage=0)
+        log.put("pressure", 6600, part=3, tag="click", stroke=-1, value=9, stage=0)
+        return log
+
+    def test_s019_x8_the_events_below_a_click_and_those_that_carry_a_value_are_counted_apart(self) -> None:
+        # Stage 0, stroke not -1, over parts 1 and 3: light 2 (one with a value), firm 1 (7, in a stroke that has a click),
+        # part 3 two (one with a value): 5 events, 3 with a value. `pressure_events_no_click` is its own number: the
+        # two of the light stroke and the one of stroke -1 (3), not the firm stroke's. Wrong reckoning caught: leaving the
+        # firm stroke's event out because the stroke has a click (4 and 2), counting the lines of stroke -1 (7 and 5),
+        # reading part 1 alone (3 and 2), or counting stage 1 or more.
+        out = self.reckon(self.stage0_log())
+        self.check(
+            out, 3, "holds", ["stage0_events", "stage0_events_with_value"],
+            {"stage0_events": 5, "stage0_events_with_value": 3, "pressure_events_no_click": 3},
+        )
+
+    def test_s019_x8_with_no_event_of_stage_0_both_numbers_are_there_and_nought(self) -> None:
+        out = self.reckon(doc_log())
+        self.check(out, 3, "holds", ["stage0_events", "stage0_events_with_value"], {"stage0_events": 0, "stage0_events_with_value": 0})
 
 
 def paths_log(offsets=(3, 3, 3, 3, 3), extra_private=False, end="up", fingers=1) -> Log:
@@ -490,30 +521,45 @@ class Statement4(ReckonCase):
         self.check(out, 4, "holds", values={"length_share_median": 0.5, "matched_share": 1.0})
 
 
-def block_log(down1, up1, down2, up2, counts=(2, 2, 2, 2), levels=(20, 20, 20, 20), still=False) -> Log:
-    """Blocks of `counts` strokes, three moving samples of constant pressure each, a palm's own stroke
-    (role other, pressure 99) in two of them; then the slow stroke, a contact every 10 ms from rx 5000 to
-    5400 not moving, of pressure `levels[k]` in the 100 ms from rx 5000 + 100 k, with the palm arriving
-    (role other, pressure 50) at rx 5100, 5200 and 5300; and touches, two arriving as resting. With `still`,
-    the first block has two more strokes of pressure 0 at 10 mm/s and at exactly 20 mm/s."""
+def block_log(
+    down1, up1, down2, up2, counts=(2, 2, 2, 2), levels=(20, 20, 20, 20), still=False, swap_roles=False, palmed=None
+) -> Log:
+    """Blocks of `counts` strokes of the finger (identifier 1): three moving samples of constant pressure, 6 mm
+    in all, 200 mm/s. In the two blocks with the palm down, a palm (identifier 2, pressure 99) stands in the same
+    scans as each finger stroke and moves 3 mm, 100 mm/s, so that it too has moving samples that a reckoning
+    which took it for the finger would count. Then the slow stroke: the finger a contact every 10 ms from rx 5000
+    to 5400, 1 mm in all, of pressure `levels[k]` in the 100 ms from rx 5000 + 100 k, with the palm arriving
+    (identifier 2, pressure 50, not moving) in the scans of rx 5100, 5200 and 5300, five scans each, and an event
+    for each; and touches, two arriving as resting. With `still`, the first block has two more finger strokes of
+    pressure 0 at 10 mm/s and at exactly 20 mm/s. With `swap_roles` the finger is written `role` other and the
+    palm `role` pen: `role` is not read. `palmed` gives, for the blocks down1 and down2, how many of their strokes (the
+    first ones) have the palm beside them (all of them by default)."""
     log = Log().devices()
     t0 = 1000
     for (tag, p), count in zip((("down1", down1), ("up1", up1), ("down2", down2), ("up2", up2)), counts):
-        for _ in range(count):
-            log.contact_stroke(5, tag, [p] * 4, t0=t0)
+        for k in range(count):
+            log.contact_stroke(5, tag, [p] * 4, steps=[2, 2, 2], t0=t0, identifier=1, role="other" if swap_roles else None)
+            if tag in ("down1", "down2") and (palmed is None or k < palmed[0 if tag == "down1" else 1]):
+                log.contact_stroke(
+                    5, tag, [99] * 4, steps=[1, 1, 1], t0=t0, y=0.25, identifier=2, scans=list(log.last_scans),
+                    role="pen" if swap_roles else None,
+                )
             t0 += 500
         if tag == "down1" and still:
-            log.contact_stroke(5, tag, [0] * 4, t0=t0, dt=100)
-            log.contact_stroke(5, tag, [0] * 8, t0=t0 + 500, dt=50)
+            log.contact_stroke(5, tag, [0] * 4, t0=t0, dt=100, identifier=1)
+            log.contact_stroke(5, tag, [0] * 8, t0=t0 + 500, dt=50, identifier=1)
             t0 += 1000
-        if tag in ("down1", "up1"):
-            log.contact_stroke(5, tag, [99] * 4, t0=t0, role="other")
-            t0 += 500
-    log.contact_stroke(5, "slow", [levels[min((rx - 5000) // 100, 3)] for rx in range(5000, 5401, 10)],
-                       steps=[0] * 40, t0=5000)
+    log.contact_stroke(
+        5, "slow", [levels[min((rx - 5000) // 100, 3)] for rx in range(5000, 5401, 10)],
+        steps=[1] + [0] * 39, t0=5000, identifier=1,
+    )
+    finger_scans = list(log.last_scans)
     for arrival in (5100, 5200, 5300):
-        log.put("event", arrival, part=5, tag="slow", name="palm_arrives")
-        log.contact_stroke(5, "slow", [50] * 5, steps=[0] * 4, t0=arrival, role="other")
+        log.put("event", arrival, part=5, tag="slow", name="palm_arrives", arriving=2, touching=1)
+        first = (arrival - 5000) // 10
+        log.contact_stroke(
+            5, "slow", [50] * 5, steps=[0] * 4, t0=arrival, y=0.25, identifier=2, scans=finger_scans[first:first + 5]
+        )
     # Two touches that arrived as resting, one noted as stray, and one that did not.
     log.touch_stroke(5, "slow", [], t0=5000, resting=1)
     log.touch_stroke(5, "slow", [], t0=5100, resting=1, stray=1)
@@ -526,6 +572,7 @@ class Statement5(ReckonCase):
         "median_down", "median_up", "median_down1", "median_up1", "median_down2", "median_up2",
         "block_diff_down", "block_diff_up", "kind_diff", "kind_diff_share", "block_diff_share",
         "arrival_change_median", "arrival_change_signed_median", "resting_arrived", "stray_noted",
+        "palm_touching_share_down1", "palm_touching_share_down2", "palm_first_as_pen", "palm_arrivals_while_drawing",
     ]
 
     def test_s019_s005_holds_when_the_kinds_differ_by_less_than_15_in_100(self) -> None:
@@ -623,9 +670,9 @@ class Statement5(ReckonCase):
         )
 
 
-def hook_log(doc_dts=None, doc_steps=None, private_dt=8, extras=False, rx_jitter=False) -> Log:
+def hook_log(doc_dts=None, doc_steps=None, private_dt=8, extras=False, rx_jitter=False, private_t_dt=None) -> Log:
     """Two hooks on each path, seven samples each, a step of 1 mm (or doc_steps). The documented
-    clock is 100 ms ahead of rx. With `extras`, three plain strokes of part 7 on each path that add no interval:
+    clock is 100 ms ahead of rx. With `private_t_dt` the private samples are that far apart on `t` and `private_dt` on `rx`. With `extras`, three plain strokes of part 7 on each path that add no interval:
     one at 5 mm/s, one at exactly 20 mm/s, and one with a sample that stands still between moving ones. With
     `rx_jitter`, the documented samples of a hook come 5 and 15 ms apart by rx and 10 ms apart by t."""
     log = Log().devices()
@@ -636,7 +683,7 @@ def hook_log(doc_dts=None, doc_steps=None, private_dt=8, extras=False, rx_jitter
             log.touch_stroke(7, "hook", steps, t0=1000 + 1000 * k, dts=[5, 15, 5, 15, 5, 15], t_dts=dts, own=100)
         else:
             log.touch_stroke(7, "hook", steps, t0=1000 + 1000 * k, dts=dts, own=100)
-        log.contact_stroke(7, "hook", [10] * 7, t0=1000 + 1000 * k, dt=private_dt)
+        log.contact_stroke(7, "hook", [10] * 7, t0=1000 + 1000 * k, dt=private_dt, t_dt=private_t_dt)
     if extras:
         for k, (dt, private_gap, plain_steps) in enumerate(
             ((200, 200, [1] * 6), (50, 50, [1] * 6), (10, 8, [1, 1, 0, 1, 1]))

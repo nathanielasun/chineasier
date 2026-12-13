@@ -1,6 +1,8 @@
 // Part 12 (statement 12): one word chosen by touch in a made-up paragraph of 150 characters,
 // in words of one and two characters, above a foot left empty for a line and a row of four
-// places, at the least window and at full screen. What the characters say does not matter.
+// places, at the least window and at full screen. What the characters say does not matter. The
+// stage has the trackpad's proportions, and every choice asks for the slide (W6 of the build's
+// fifth round).
 'use strict';
 
 F1.register({
@@ -60,29 +62,35 @@ F1.register({
       const mm = await h.deviceMm();
       const widths = places.map((p) => (p.x1 - p.x0) * (mm ? mm[0] : 0));
       const charHeight = spans[0].getBoundingClientRect().height;
-      await h.put('layout', { char_height_pt: size, span_height_pt: charHeight, word_width_mm: widths.reduce((a, b) => a + b, 0) / widths.length, face: face || 'none found', stage_width_pt: r.width, stage_height_pt: r.height });
-      return { spans, places: places.concat(foot) };
+      // The block's `layout` lines are written by the run of choices, with the stage's size.
+      const fields = { char_height_pt: size, span_height_pt: charHeight, word_width_mm: widths.reduce((a, b) => a + b, 0) / widths.length, face: face || 'none found' };
+      return { spans, places: places.concat(foot), fields };
     };
     const at = async (tag, window, title) => {
       await h.setPart(12, tag);
-      await h.invoke('set_window', { kind: window });
-      await h.sleep(h.D.window_settle_ms);
+      await h.setWindow(window);
       // A pass of the hold or of the device's touch leaves out this size.
       if ((await h.holdPad('begin')) === h.PASSED) return;
-      if (!(await h.needDevice())) return;
-      const { spans, places } = await lay(tag);
+      const mm = await h.needDevice();
+      if (!mm) return;
+      const prompt = (i) => `<h1>${title}: choose the marked word</h1><p>${h.SLIDE}</p><p class="count">Choice ${i + 1} of 30. Look at the screen, never at your hand.</p>`;
+      // The stage in the room that the text of the choices leaves it (X7 of the build's fifth round).
+      await h.padStage(mm, prompt(0));
+      const { spans, places, fields } = await lay(tag);
       const draw = (target) => { for (const s of spans) s.classList.toggle('target', `w${s.dataset.i}` === target); };
       const light = (place) => { for (const s of spans) s.classList.toggle('lit', `w${s.dataset.i}` === place); };
       const names = spans.map((s) => `w${s.dataset.i}`);
-      await h.choices(30, { places }, h.pickOther(names), draw, light,
-        (i) => `<h1>${title}: choose the marked word</h1><p class="count">Choice ${i + 1} of 30. Look at the screen, never at your hand; touch, slide to the word, lift.</p>`);
+      await h.choices(30, { places }, h.pickOther(names), draw, light, prompt, fields);
     };
     h.say(`<h1>Part 12: a word in a paragraph</h1>
-      <p>A word of a paragraph is marked. Touch the trackpad where it lies, slide until it lights, and lift: thirty times in a small window,
-      thirty at full screen.${face ? '' : ' <span class="warn">No Chinese face was found; the system’s fallback is used.</span>'}</p>`);
+      <p>A word of a paragraph is marked, and the screen has the trackpad's shape: thirty times in a small window,
+      thirty at full screen.${face ? '' : ' <span class="warn">No Chinese face was found; the system’s fallback is used.</span>'}</p>
+      <p>${h.SLIDE}</p><p>${h.SLIDE_WHY}</p>`);
     await h.proceed('begin');
     await at('min', 'least', 'Small window');
     await at('full', 'full', 'Full screen');
-    await h.invoke('set_window', { kind: 'normal' });
+    h.freeStage();
+    h.clearMarks();
+    await h.setWindow('normal');
   },
 });

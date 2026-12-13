@@ -21,6 +21,9 @@ use crate::view::PadView;
 /// The pen's last position on the documented path, for the private reader to tell which of
 /// its contacts is the pen: (x, y, down).
 pub static PEN_AT: Mutex<(f64, f64, bool)> = Mutex::new((0.0, 0.0, false));
+/// The documented device's size in mm, once a touch has said it, for the private reader, which
+/// runs on a thread of its own and measures a palm's arrival in mm (X2 of the build's fifth round).
+pub static DEVICE_MM: Mutex<Option<(f64, f64)>> = Mutex::new(None);
 /// When the pen's touch went down, on the application's clock.
 static PEN_DOWN_RX: Mutex<f64> = Mutex::new(0.0);
 
@@ -79,21 +82,17 @@ pub fn touches(view: &PadView, event: &NSEvent, phase: Phase) {
 }
 
 /// What the documented path does with one touch once it is taken apart: the rule of the pen,
-/// the choice in hand, the touch asked for, the palm of part 5, the lines of the log, the page
-/// told, and part 18's kill. Main thread.
+/// the choice in hand, the touch asked for, the lines of the log, the page told, and part 18's
+/// kill. Main thread. (The palm of part 5 is counted from the private path, `reader.rs`.)
 pub fn take_touch(view: &NSView, touch: &Touch) {
     let Touch { t, rx, phase, stroke, resting, .. } = *touch;
     let (width_pt, height_pt) = touch.device_pt;
-    let (part, tag) = log::part();
-    // The palm's arrival is noted only in the slow stroke of part 5, where the reckoning looks
-    // for the finger's pressure around it (R10 of the build's repair).
-    let palm_watched = part == 5 && tag == "slow";
     {
         let at = objc2_foundation::NSPoint::new(touch.x, touch.y);
 
         let mut device = None;
         let mut first = false;
-        let (verdict, fingers, cancels, choices, asked_answer, palm) = core::with(|core| {
+        let (verdict, fingers, cancels, choices, asked_answer, early, device_mm) = core::with(|core| {
             if core.device_mm.is_none() {
                 let mm = (width_pt / POINTS_PER_MM, height_pt / POINTS_PER_MM);
                 core.device_mm = Some(mm);
@@ -115,49 +114,39 @@ pub fn take_touch(view: &NSView, touch: &Touch) {
             }
             let mut choices = Vec::new();
             let mut cancels = None;
+            let mut early = None;
             if let Some(pen) = verdict.cancels {
                 core.cancelled_by_rule.insert(pen);
                 cancels = Some(pen);
                 if let Some(choosing) = core.choosing.as_mut() {
-                    let shown = choosing.shown_at();
-                    choices.extend(choosing.event(PenEvent::Cancel { stroke: pen, t }).map(|c| (c, shown)));
+                    let (shown, centre) = (choosing.shown_at(), choosing.layout.centre(&choosing.target));
+                    choices.extend(choosing.event(PenEvent::Cancel { stroke: pen, t }).map(|c| (c, shown, centre)));
                 }
             }
             if verdict.pen
                 && let Some(choosing) = core.choosing.as_mut()
             {
-                let shown = choosing.shown_at();
+                let (shown, centre) = (choosing.shown_at(), choosing.layout.centre(&choosing.target));
                 let pen_event = match phase {
                     Phase::Began => PenEvent::Down { stroke, x: at.x, y: at.y, t, rx },
                     Phase::Moved => PenEvent::Move { stroke, x: at.x, y: at.y },
                     Phase::Ended => PenEvent::Up { stroke, x: at.x, y: at.y, t },
                     Phase::Cancelled => PenEvent::Cancel { stroke, t },
                 };
-                choices.extend(choosing.event(pen_event).map(|c| (c, shown)));
+                choices.extend(choosing.event(pen_event).map(|c| (c, shown, centre)));
+                early = choosing.take_early();
             }
             let asked_answer = if phase == Phase::Began { core.asked.take() } else { None };
-            let mut palm = false;
-            // A touch that is not the pen is counted down only where the palm is watched, and
-            // let go wherever it ends, so that none is left counted after the slow stroke.
-            if !verdict.pen {
-                match phase {
-                    Phase::Began if palm_watched => {
-                        palm = core.others_down.is_empty() && core.pen.current().is_some();
-                        core.others_down.insert(stroke);
-                    }
-                    Phase::Ended | Phase::Cancelled => {
-                        core.others_down.remove(&stroke);
-                    }
-                    Phase::Began | Phase::Moved => {}
-                }
-            }
-            (verdict, fingers, cancels, choices, asked_answer, palm)
+            (verdict, fingers, cancels, choices, asked_answer, early, core.device_mm)
         });
 
         mode::touched();
         // The lines that this touch occasions before its own carry its times, so that the log
         // stays in the order of rx (SESSION.md, "The session folder").
         if let Some((width_mm, height_mm)) = device {
+            if let Ok(mut known) = DEVICE_MM.lock() {
+                *known = Some((width_mm, height_mm));
+            }
             log::put(
                 "device",
                 fields! {
@@ -226,12 +215,13 @@ pub fn take_touch(view: &NSView, touch: &Touch) {
             log::put("ask", fields! {"tag" => asked.tag.clone(), "stroke" => stroke});
             stream::send(json!({"type": "asked", "tag": asked.tag, "stroke": stroke, "resting": resting}));
         }
-        if palm {
-            log::put("event", fields! {"name" => "palm_arrives", "stroke" => stroke});
-            stream::send(json!({"type": "palm"}));
+        // A touch begun under 300 ms after the target was shown is no choice; the page goes on
+        // waiting for the target (W6 of the build's fifth round).
+        if let Some(early) = early {
+            too_soon(t, rx, early);
         }
-        for (choice, shown) in choices {
-            chosen(&choice, shown, rx);
+        for (choice, shown, centre) in choices {
+            chosen(&choice, shown, rx, centre, device_mm);
         }
         let lit = core::with(|core| core.choosing.as_ref().map(|c| c.lit().unwrap_or("").to_string()));
         if let Some(lit) = lit {
@@ -244,8 +234,19 @@ pub fn take_touch(view: &NSView, touch: &Touch) {
     }
 }
 
-/// Logs a choice made and tells the page.
-fn chosen(choice: &Choice, shown: Option<f64>, rx: f64) {
+/// A touch too soon to be a choice, of either kind: a finger already down when the target was
+/// reported, or one set down under 300 ms after (`places.rs`). Writes `early_touch`, and tells the
+/// page, which shows under the stage, while that finger stays down, that it was too soon (X6 of
+/// the build's fifth round). Main thread.
+pub fn too_soon(t: f64, rx: f64, stroke: u64) {
+    log::put("event", fields! {"t" => t, "rx" => rx, "name" => "early_touch", "stroke" => stroke});
+    stream::send(json!({"type": "early", "stroke": stroke}));
+}
+
+/// Logs a choice made and tells the page. Where the device's size is known, the line has the
+/// target's centre and the points of the first touch and the lift in mm on the pad from its lower
+/// left (W6 of the build's fifth round); a cancelled choice has no lift.
+fn chosen(choice: &Choice, shown: Option<f64>, rx: f64, centre: Option<(f64, f64)>, device_mm: Option<(f64, f64)>) {
     let mut line = fields! {
         "target" => choice.target.clone(),
         "chosen" => choice.chosen.clone(),
@@ -263,6 +264,15 @@ fn chosen(choice: &Choice, shown: Option<f64>, rx: f64) {
         // The same time on the application's clock alone, in case the event times prove to
         // run on another base.
         line.insert("lift_rx_minus_shown_ms".into(), Value::from(rx - shown));
+    }
+    if let Some((width_mm, height_mm)) = device_mm {
+        let points = [("target", centre), ("first", Some(choice.first_at)), ("lift", choice.lift_at)];
+        for (name, at) in points {
+            if let Some((x, y)) = at {
+                line.insert(format!("{name}_x_mm"), Value::from(x * width_mm));
+                line.insert(format!("{name}_y_mm"), Value::from(y * height_mm));
+            }
+        }
     }
     log::put("choice", line);
     stream::send(json!({"type": "chosen", "target": choice.target, "chosen": choice.chosen, "cancelled": choice.cancelled}));
@@ -363,19 +373,27 @@ pub fn take_magnify(t: f64, rx: f64, magnification: f64, phase: &str) {
     stream::send(json!({"type": "magnify"}));
 }
 
-/// A click of the pad on the view, which only reaches it in write mode.
-pub fn click(event: &NSEvent, edge: &str) {
+/// A click of the pad on the view, which only reaches it in write mode. Gives the stage it
+/// logged.
+///
+/// A mouse event's `stage` is never read: AppKit's header gives it as valid for pressure
+/// events alone, and AppKit raises on a mouse-down or a mouse-up that is asked for it (W1 of the
+/// build's fifth round). The same header says that a pressure gesture reaches stage 1 with the
+/// mouse-down and goes back to 0 with the mouse-up, so the edge gives the stage.
+pub fn click(event: &NSEvent, edge: &str) -> isize {
     let rx = now_ms();
     let t = event.timestamp() * 1000.0;
-    take_click(t, rx, edge, event.stage());
+    let stage = isize::from(edge == "down");
+    take_click(t, rx, edge, stage);
+    stage
 }
 
-/// What the documented path does with a click's edge once it is taken apart. Main thread.
+/// What the documented path does with a click's edge once it is taken apart. Main thread. The
+/// page is told of both edges, each with its own: part 3 counts a click at its release (X4 of
+/// the build's fifth round).
 pub fn take_click(t: f64, rx: f64, edge: &str, stage: isize) {
     let stroke = core::with(|core| core.pen.current()).map_or(-1, |s| s as i64);
     mode::touched();
     log::put("click", fields! {"t" => t, "rx" => rx, "edge" => edge, "stroke" => stroke, "stage" => stage});
-    if edge == "down" {
-        stream::send(json!({"type": "click"}));
-    }
+    stream::send(json!({"type": "click", "edge": edge}));
 }

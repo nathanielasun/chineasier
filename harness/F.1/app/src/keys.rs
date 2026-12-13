@@ -12,6 +12,9 @@
 //!   so that a part that changes the keyboard's layout does not change them.
 //! - The keys that move the window and put the machine to sleep act only while a part has
 //!   armed them.
+//! - `V`, the sight key (W7 of the build's fifth round): while the pad is held in parts 6, 15
+//!   and 16, it writes an `event` `pointer_sighted` with what the page was asking, and costs
+//!   nothing. No part uses `V` for anything else.
 //! - In part 9, each key and each tap of Shift is paired with what the page reports hearing
 //!   (`heard`), and logged as a `keyhit` or a `tap` line.
 
@@ -52,6 +55,9 @@ pub fn code_of(key_code: u16) -> &'static str {
 const ESCAPE: u16 = 53;
 const KEY_T: u16 = 17;
 const KEY_P: u16 = 35;
+const KEY_V: u16 = 9;
+/// The parts in which the sight key is read while the pad is held.
+const SIGHT_PARTS: [i64; 3] = [6, 15, 16];
 
 /// The keys that work the page, by virtual key code, and the names the page is given.
 fn page_key(key_code: u16) -> Option<&'static str> {
@@ -111,6 +117,27 @@ struct Part9 {
 
 static PART9: Mutex<Option<Part9>> = Mutex::new(None);
 static ARMED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+/// What the page is asking now, in its words, for a sighting's line.
+static ASKING: Mutex<String> = Mutex::new(String::new());
+
+/// The page says what it is asking now (`asking`, a command of the page).
+pub fn set_asking(text: &str) {
+    if let Ok(mut asking) = ASKING.lock() {
+        *asking = text.to_string();
+    }
+}
+
+/// The sight key: while the pad is held in parts 6, 15 and 16, the owner says that the pointer
+/// was seen. A line with what the page was asking, and the page told; it changes nothing else.
+fn sighted() {
+    let (part, _) = log::part();
+    if !SIGHT_PARTS.contains(&part) || !mode::ON.load(std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    let asking = ASKING.lock().map(|asking| asking.clone()).unwrap_or_default();
+    log::put("event", fields! {"name" => "pointer_sighted", "asking" => asking});
+    stream::send(json!({"type": "sighted"}));
+}
 
 fn is_modifier(code: &str) -> bool {
     ["Shift", "Control", "Alt", "Meta", "CapsLock", "Fn"].iter().any(|m| code.starts_with(m))
@@ -266,7 +293,13 @@ pub fn take_key_down(key_code: u16, repeat: bool, shift: bool, t: f64, rx: f64) 
         mode::escape();
     }
     mode::touched();
-    log::put("nativekey", fields! {"t" => t, "code" => code_of(key_code), "repeat" => i32::from(repeat), "shift" => i32::from(shift)});
+    // The window's first responder when the key came (W7 of the build's fifth round): the web
+    // view, where the page hears keys, or another, which gives the page none.
+    let responder = crate::core::view().map_or_else(|| "none".to_string(), |pad| crate::view::first_responder(&pad));
+    log::put(
+        "nativekey",
+        fields! {"t" => t, "code" => code_of(key_code), "repeat" => i32::from(repeat), "shift" => i32::from(shift), "first_responder" => responder},
+    );
     if repeat {
         return;
     }
@@ -284,6 +317,10 @@ pub fn take_key_down(key_code: u16, repeat: bool, shift: bool, t: f64, rx: f64) 
         if let Err(why) = mode::enter() {
             stream::send(json!({"type": "refused", "why": why}));
         }
+        return;
+    }
+    if key_code == KEY_V {
+        sighted();
         return;
     }
     if let Some(name) = armable(key_code) {

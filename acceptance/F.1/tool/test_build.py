@@ -131,6 +131,20 @@ def plan_is_known() -> str | None:
     return _plan_known[0] or None
 
 
+_self_check: list[subprocess.CompletedProcess[str]] = []
+
+
+def self_checked() -> subprocess.CompletedProcess[str]:
+    """One `--self-check` start (the trap variable set), made once for the tests that read its report."""
+    if not _self_check:
+        _self_check.append(start("--self-check", trap=True))
+    return _self_check[0]
+
+
+def said(done: subprocess.CompletedProcess[str]) -> str:
+    return f"status {done.returncode}\nstdout:\n{done.stdout[-2000:]}\nstderr:\n{done.stderr[-2000:]}"
+
+
 class Build(unittest.TestCase):
     def test_s020_the_harness_builds_and_its_self_check_ends_by_itself_without_the_cursor(self) -> None:
         built()  # fails here if the build needs the network or its lock file is missing
@@ -204,6 +218,137 @@ class Build(unittest.TestCase):
             self.assertFalse(
                 lock == held_by or held_by in lock.parents, f"the lock is under {held_by}, a working copy\n" + said
             )
+
+
+class Round5(unittest.TestCase):
+    """W1 and W2 of the brief's last section: a mouse event through `capture::click`, and the flag `--parts`."""
+
+    def test_s020_w1_the_self_check_passes_a_mouse_event_through_the_function_that_reads_a_click(self) -> None:
+        # AppKit refuses `stage` on a mouse-down or a mouse-up and raises; the rehearsal plays clicks into the function
+        # under `click`, so it never ran that path. The self-check makes a mouse-down and a mouse-up in memory, hands
+        # each to `click`, and says what it read (SESSION.md, "The self-check passes a mouse event through
+        # `capture::click`"). Fails while `click` reads `stage` on a mouse event: the process raises before the line.
+        done = self_checked()
+        self.assertEqual(done.returncode, 0, said(done))
+        self.assertRegex(done.stdout, r"(?m)^click: down stage 1, up stage 0$", said(done))
+
+    def test_s020_w1_the_self_check_makes_no_event_that_could_be_posted(self) -> None:
+        # Passes now. The event is made in memory and never posted: no `postEvent`, no `sendEvent`, no `CGEventPost`, no
+        # `CGEvent` in any source of the application but the one that reads the pointer's place (`cursor.rs`, which
+        # makes a `CGEvent` for its location and posts nothing), nor in the application's own tests. Read in the working
+        # copy, so that this needs no build.
+        source = ROOT / "harness" / "F.1" / "app"
+        forbidden = re.compile(r"postEvent|post_event|sendEvent|send_event|CGEvent")
+        files = [*source.joinpath("src").rglob("*.rs"), *source.joinpath("tests").rglob("*.rs")]
+        self.assertTrue(files, "no Rust source found in the working copy")
+        for file in files:
+            if file.name == "cursor.rs":
+                continue
+            for number, line in enumerate(file.read_text().splitlines(), 1):
+                code = line.split("//", 1)[0]
+                self.assertIsNone(forbidden.search(code), f"{file.name}:{number} posts or makes an event: {line.strip()}")
+
+    def test_s020_w2_a_rehearsal_with_parts_is_read_for_what_it_is(self) -> None:
+        # `--plan` takes `--parts` as any other flag: it reads the list and prints the word of the start. Where a build
+        # does not know `--parts` it refuses the flag, which is what this fails on.
+        for flags in (
+            ("--rehearse", "--parts", "3,5,11"),
+            ("--rehearse", "--parts", "5,3,12", "--session", "rehearsal-parts-test"),
+            ("--rehearse", "--parts", "17"),
+        ):
+            with self.subTest(flags):
+                done = start("--plan", *flags, trap=True)
+                self.assertEqual(done.stdout.strip(), "rehearsal", said(done))
+                self.assertEqual(done.returncode, 0, said(done))
+
+    def test_s020_w2_parts_with_18_in_the_list_is_refused_with_status_2(self) -> None:
+        # Part 18's kills belong to a whole session. Only where the list without 18 is known (the first start here) does
+        # the refusal mean something: the same flags with another list are read for what they are.
+        known = start("--plan", "--rehearse", "--parts", "3,5", trap=True)
+        self.assertEqual(known.stdout.strip(), "rehearsal", "`--parts` is not known: " + said(known))
+        for parts in ("18", "3,18", "18,3", "5,18,12"):
+            with self.subTest(parts):
+                done = start("--plan", "--rehearse", "--parts", parts, trap=True)
+                self.assertEqual(done.stdout.strip(), "refused", said(done))
+                self.assertEqual(done.returncode, 2, said(done))
+
+    def test_s020_w2_parts_goes_with_the_flag_of_a_session_and_18_is_refused_there_too(self) -> None:
+        # Only with `--plan` before the flags, and only after `--plan --self-check` has printed `self-check`.
+        wrong = plan_is_known()
+        if wrong:
+            self.fail("no start with `--hold-the-pointer` was made, since " + wrong)
+        known = start("--plan", "--rehearse", "--parts", "3,5", trap=True)
+        self.assertEqual(known.stdout.strip(), "rehearsal", "`--parts` is not known: " + said(known))
+        done = start("--plan", "--hold-the-pointer", "--parts", "3,5,11", trap=True)
+        self.assertEqual(done.stdout.strip(), "session", said(done))
+        self.assertEqual(done.returncode, 0, said(done))
+        done = start("--plan", "--hold-the-pointer", "--parts", "3,18", trap=True)
+        self.assertEqual(done.stdout.strip(), "refused", said(done))
+        self.assertEqual(done.returncode, 2, said(done))
+
+    def session_folder(self, name: str, build: dict) -> None:
+        """A session's folder in the test's copy of the tree (under a temporary folder that is removed at the end), with
+        the `build.json` that an earlier start of that session left."""
+        folder = tree() / "data" / "harness" / "F.1" / name
+        folder.mkdir(parents=True)
+        self.addCleanup(shutil.rmtree, folder, True)
+        (folder / "build.json").write_text(json.dumps({"commit": "f1" * 20, "dirty": False, **build}))
+
+    def test_s020_x10_a_session_keeps_its_parts_and_plan_says_refused_for_another_list(self) -> None:
+        # Only `--plan` before the flags makes a start here. The folder and its `build.json` are made by the test, in the
+        # copy of the tree that the application was built in, which is where the application looks (`data/harness/F.1/NAME/`).
+        # Where `--parts` or `--session` is not known the first start fails, and nothing more is tried.
+        known = start("--plan", "--rehearse", "--parts", "3,5", "--session", "x10-no-such-folder", trap=True)
+        self.assertEqual(known.stdout.strip(), "rehearsal", "`--parts` is not known: " + said(known))
+        pid = os.getpid()
+        self.session_folder(f"x10-parts-{pid}", {"rehearsal": True, "parts": [3, 5]})
+        self.session_folder(f"x10-whole-{pid}", {"rehearsal": True})
+        refused = (
+            ("--parts", "3,5,11"), ("--parts", "3"), ("--parts", "5,11"), (),  # other lists, and none, for a list of 3,5
+        )
+        for flags in refused:
+            with self.subTest(folder="parts", flags=flags):
+                done = start("--plan", "--rehearse", "--session", f"x10-parts-{pid}", *flags, trap=True)
+                self.assertEqual(done.stdout.strip(), "refused", said(done))
+                self.assertEqual(done.returncode, 2, said(done))
+        for flags in (("--parts", "3,5"), ("--parts", "3")):
+            with self.subTest(folder="whole", flags=flags):
+                done = start("--plan", "--rehearse", "--session", f"x10-whole-{pid}", *flags, trap=True)
+                self.assertEqual(done.stdout.strip(), "refused", said(done))
+                self.assertEqual(done.returncode, 2, said(done))
+
+    def test_s020_x10_the_same_list_or_no_folder_is_not_refused(self) -> None:
+        # Passes now: a start with the list the file holds (given as the file has it), a whole session taken up again
+        # whole, and a session with no folder are not refused for this. Where `--parts` is not known the first start
+        # fails.
+        known = start("--plan", "--rehearse", "--parts", "3,5", "--session", "x10-no-such-folder", trap=True)
+        self.assertEqual(known.stdout.strip(), "rehearsal", "`--parts` is not known: " + said(known))
+        pid = os.getpid()
+        self.session_folder(f"x10-same-{pid}", {"rehearsal": True, "parts": [3, 5]})
+        self.session_folder(f"x10-all-{pid}", {"rehearsal": True})
+        for name, flags in (
+            (f"x10-same-{pid}", ("--parts", "3,5")), (f"x10-all-{pid}", ()), (f"x10-new-{pid}", ("--parts", "11,12")),
+        ):
+            with self.subTest(name=name, flags=flags):
+                done = start("--plan", "--rehearse", "--session", name, *flags, trap=True)
+                self.assertEqual(done.stdout.strip(), "rehearsal", said(done))
+                self.assertEqual(done.returncode, 0, said(done))
+
+    def test_s020_x10_a_session_of_the_owners_kind_keeps_its_parts_too(self) -> None:
+        # The same for `--hold-the-pointer`, with `--plan` before it and only after `--plan --self-check` printed
+        # `self-check`: no start here carries the flag in any other way.
+        wrong = plan_is_known()
+        if wrong:
+            self.fail("no start with `--hold-the-pointer` was made, since " + wrong)
+        pid = os.getpid()
+        self.session_folder(f"x10-owner-{pid}", {"parts": [3, 5]})
+        same = start("--plan", "--hold-the-pointer", "--session", f"x10-owner-{pid}", "--parts", "3,5", trap=True)
+        self.assertEqual(same.stdout.strip(), "session", said(same))
+        for flags in (("--parts", "3,5,11"), ()):
+            with self.subTest(flags=flags):
+                done = start("--plan", "--hold-the-pointer", "--session", f"x10-owner-{pid}", *flags, trap=True)
+                self.assertEqual(done.stdout.strip(), "refused", said(done))
+                self.assertEqual(done.returncode, 2, said(done))
 
 
 if __name__ == "__main__":

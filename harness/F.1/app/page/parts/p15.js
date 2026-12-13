@@ -1,6 +1,8 @@
 // Part 15 (statement 15): ten minutes without leaving write mode, the page asking in turn for a
 // choice on the ring, a character written (with the reader running), a key, and a wait of the
-// length a spoken answer takes. The pointer is read once a second.
+// length a spoken answer takes. The pointer is read once a second. The question is asked while
+// the pad is still held, in words that say so (W7 of the build's fifth round), and the sight key
+// is read throughout.
 'use strict';
 
 F1.register({
@@ -17,6 +19,7 @@ F1.register({
       Do not press Escape unless you must.</p>`);
     await h.proceed('begin');
     if ((await h.holdPad('begin')) === h.PASSED) return;
+    h.sightKey(true);
     await h.invoke('readings', { every: h.D.readings_every_ms, total: 0 });
     await h.put('mark', { name: 'begin' });
     const start = performance.now();
@@ -71,7 +74,8 @@ F1.register({
     }
     await h.put('mark', { name: 'end' });
     await h.invoke('readings_stop');
+    await h.answer('s015_seen', h.SEEN_QUESTION);
     await h.releasePad();
-    await h.answer('s015_seen', 'Did you see the pointer at any moment during the ten minutes?');
+    h.sightKey(false);
   },
 });

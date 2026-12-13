@@ -45,6 +45,28 @@ pub fn session(name: &str) -> PathBuf {
     data().join(name)
 }
 
+/// What the `build.json` of a session's folder says of the session's parts, for `start::keep_parts`
+/// (X10 of the build's fifth round): `None` where the folder holds no `build.json` that can be read as
+/// JSON, which the session's start then writes as it would in a new folder (a session's start reads the
+/// file's kind in the same way); `Some(None)` where the file has no `parts`, a whole session's; and
+/// `Some(list)` where it has, the list as it was given. A `parts` that is no list of whole numbers is
+/// kept as an empty list, which no start gives, so that no start is let in by a list it cannot match.
+/// Reads one file and nothing else.
+#[must_use]
+pub fn held_parts(name: &str) -> Option<Option<Vec<i64>>> {
+    use serde_json::Value;
+    let text = std::fs::read_to_string(session(name).join("build.json")).ok()?;
+    let build: Value = serde_json::from_str(&text).ok()?;
+    Some(match build.get("parts") {
+        None | Some(Value::Null) => None,
+        Some(list) => Some(
+            list.as_array()
+                .and_then(|list| list.iter().map(Value::as_i64).collect::<Option<Vec<i64>>>())
+                .unwrap_or_default(),
+        ),
+    })
+}
+
 /// The home folder of the user the process runs as, from the system's record of users and not
 /// from the environment, so that every start by this user finds the same lock; `HOME` only
 /// where the record gives none.

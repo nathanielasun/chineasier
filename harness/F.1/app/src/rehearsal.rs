@@ -182,8 +182,8 @@ fn watch_the_parts() {
     });
 }
 
-/// Runs a rehearsal. Never returns.
-pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
+/// Runs a rehearsal, of every part or of the parts named (`--parts`). Never returns.
+pub fn run(name: &str, parts: Option<Vec<i64>>, context: tauri::Context<tauri::Wry>) -> ! {
     if !run::rehearsal() {
         eprintln!("f1-harness: a rehearsal was started in a process that is not one; nothing is started");
         std::process::exit(2);
@@ -200,5 +200,5 @@ pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
         std::process::exit(1);
     }
     watch_the_parts();
-    crate::session::run(name, context)
+    crate::session::run(name, parts, context)
 }

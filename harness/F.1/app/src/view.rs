@@ -114,14 +114,14 @@ define_class!(
         #[unsafe(method(mouseDown:))]
         fn mouse_down(&self, event: &NSEvent) {
             if native() {
-                crate::capture::click(event, "down");
+                let _ = crate::capture::click(event, "down");
             }
         }
 
         #[unsafe(method(mouseUp:))]
         fn mouse_up(&self, event: &NSEvent) {
             if native() {
-                crate::capture::click(event, "up");
+                let _ = crate::capture::click(event, "up");
             }
         }
 

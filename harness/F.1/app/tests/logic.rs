@@ -19,11 +19,11 @@ mod reading_the_arguments {
         assert_eq!(read(&words("--self-check")).start, Start::SelfCheck);
         assert_eq!(
             read(&words("--hold-the-pointer")).start,
-            Start::Session { name: DEFAULT_SESSION.to_string() }
+            Start::Session { name: DEFAULT_SESSION.to_string(), parts: None }
         );
         assert_eq!(
             read(&words("--hold-the-pointer --session s-2")).start,
-            Start::Session { name: "s-2".to_string() }
+            Start::Session { name: "s-2".to_string(), parts: None }
         );
     }
 
@@ -31,12 +31,12 @@ mod reading_the_arguments {
     fn a_rehearsal_is_read_for_what_it_is_and_never_takes_the_owners_name_by_itself() {
         assert_eq!(
             read(&words("--rehearse")).start,
-            Start::Rehearsal { name: DEFAULT_REHEARSAL.to_string() }
+            Start::Rehearsal { name: DEFAULT_REHEARSAL.to_string(), parts: None }
         );
         assert_ne!(DEFAULT_REHEARSAL, DEFAULT_SESSION);
         assert_eq!(
             read(&words("--rehearse --session r-2")).start,
-            Start::Rehearsal { name: "r-2".to_string() }
+            Start::Rehearsal { name: "r-2".to_string(), parts: None }
         );
         let plan = read(&words("--plan --rehearse"));
         assert!(plan.plan_only);
@@ -84,6 +84,45 @@ mod reading_the_arguments {
     }
 
     #[test]
+    fn parts_are_read_as_given_with_a_session_or_a_rehearsal() {
+        assert_eq!(
+            read(&words("--hold-the-pointer --session session-2 --parts 3,5,11,12,13,15,16,17")).start,
+            Start::Session { name: "session-2".to_string(), parts: Some(vec![3, 5, 11, 12, 13, 15, 16, 17]) }
+        );
+        assert_eq!(
+            read(&words("--parts 5,3,12 --rehearse")).start,
+            Start::Rehearsal { name: DEFAULT_REHEARSAL.to_string(), parts: Some(vec![5, 3, 12]) }
+        );
+        let plan = read(&words("--plan --hold-the-pointer --parts 3,5"));
+        assert!(plan.plan_only);
+        assert_eq!(plan.start.word(), "session");
+    }
+
+    #[test]
+    fn parts_with_18_or_anything_but_a_list_of_parts_is_refused() {
+        for line in [
+            "--rehearse --parts 18",
+            "--rehearse --parts 3,18",
+            "--rehearse --parts 18,3",
+            "--hold-the-pointer --parts 5,18,12",
+            "--rehearse --parts",
+            "--rehearse --parts 3,,5",
+            "--rehearse --parts 3,5,",
+            "--rehearse --parts 3;5",
+            "--rehearse --parts -3",
+            "--rehearse --parts 0",
+            "--rehearse --parts 2",
+            "--rehearse --parts 19",
+            "--rehearse --parts 3,3",
+            "--rehearse --parts 3 --parts 5",
+            "--self-check --parts 3",
+            "--plan --rehearse --parts 18",
+        ] {
+            assert_eq!(read(&words(line)).start.word(), "refused", "{line}");
+        }
+    }
+
+    #[test]
     fn anything_else_is_refused() {
         for line in [
             "",
@@ -97,6 +136,32 @@ mod reading_the_arguments {
         ] {
             assert_eq!(read(&words(line)).start.word(), "refused", "{line:?}");
         }
+    }
+
+    #[test]
+    fn a_session_keeps_the_parts_its_folder_holds_and_a_folder_without_a_build_refuses_nothing() {
+        use super::start::keep_parts;
+        let kept = |line: &str, held: Option<Option<Vec<i64>>>| keep_parts(read(&words(line)).start, held).word();
+        // No build.json: nothing is refused for its parts.
+        assert_eq!(kept("--hold-the-pointer --parts 3,5", None), "session");
+        assert_eq!(kept("--rehearse", None), "rehearsal");
+        // The same list, as given, or a whole session again.
+        assert_eq!(kept("--hold-the-pointer --parts 3,5", Some(Some(vec![3, 5]))), "session");
+        assert_eq!(kept("--rehearse", Some(None)), "rehearsal");
+        // Another list, the same parts in another order, a list where the file has none, none where it has one,
+        // and a list the file could not give.
+        for (line, held) in [
+            ("--hold-the-pointer --parts 3,5,11", Some(Some(vec![3, 5]))),
+            ("--rehearse --parts 5,3", Some(Some(vec![3, 5]))),
+            ("--rehearse --parts 3,5", Some(None)),
+            ("--hold-the-pointer", Some(Some(vec![3, 5]))),
+            ("--hold-the-pointer --parts 3,5", Some(Some(vec![]))),
+        ] {
+            assert_eq!(kept(line, held.clone()), "refused", "{line} with {held:?}");
+        }
+        // A self-check, or a start already refused, is as it was read.
+        assert_eq!(kept("--self-check", Some(Some(vec![3]))), "self-check");
+        assert_eq!(kept("--rehearse --parts 18", None), "refused");
     }
 }
 
@@ -414,28 +479,30 @@ mod choosing_by_touch {
     fn a_slide_onto_the_target_is_right_and_counts_what_the_light_crossed() {
         let mut c = Choosing::new(ring(), "NE".into());
         c.shown(0.0);
-        c.event(PenEvent::Down { stroke: 1, x: 0.1, y: 0.9, t: 10.0, rx: 10.0 });
+        c.event(PenEvent::Down { stroke: 1, x: 0.1, y: 0.9, t: 310.0, rx: 310.0 });
         c.event(PenEvent::Move { stroke: 1, x: 0.5, y: 0.9 });
         c.event(PenEvent::Move { stroke: 1, x: 0.9, y: 0.9 });
-        let choice = c.event(PenEvent::Up { stroke: 1, x: 0.9, y: 0.9, t: 50.0 }).unwrap();
+        let choice = c.event(PenEvent::Up { stroke: 1, x: 0.9, y: 0.95, t: 350.0 }).unwrap();
         assert_eq!(choice.chosen, "NE");
         assert!(!choice.first_on_target && choice.slid);
         assert_eq!(choice.crossed, 2);
+        assert_eq!((choice.first_at, choice.lift_at), ((0.1, 0.9), Some((0.9, 0.95))));
     }
 
     #[test]
     fn a_lift_on_nothing_withdraws_and_a_cancel_chooses_nothing() {
         let mut c = Choosing::new(ring(), "N".into());
         c.shown(0.0);
-        c.event(PenEvent::Down { stroke: 1, x: 0.5, y: 0.9, t: 10.0, rx: 10.0 });
-        let withdrawn = c.event(PenEvent::Up { stroke: 1, x: 0.5, y: 0.5, t: 20.0 }).unwrap();
+        c.event(PenEvent::Down { stroke: 1, x: 0.5, y: 0.9, t: 310.0, rx: 310.0 });
+        let withdrawn = c.event(PenEvent::Up { stroke: 1, x: 0.5, y: 0.5, t: 320.0 }).unwrap();
         assert_eq!(withdrawn.chosen, "");
         assert!(!withdrawn.cancelled);
-        c.shown(100.0);
-        c.event(PenEvent::Down { stroke: 2, x: 0.5, y: 0.9, t: 110.0, rx: 110.0 });
-        let cancelled = c.event(PenEvent::Cancel { stroke: 2, t: 120.0 }).unwrap();
+        c.shown(1000.0);
+        c.event(PenEvent::Down { stroke: 2, x: 0.5, y: 0.9, t: 1310.0, rx: 1310.0 });
+        let cancelled = c.event(PenEvent::Cancel { stroke: 2, t: 1320.0 }).unwrap();
         assert_eq!(cancelled.chosen, "");
         assert!(cancelled.cancelled);
+        assert_eq!(cancelled.lift_at, None);
     }
 
     #[test]
@@ -444,13 +511,62 @@ mod choosing_by_touch {
         assert_eq!(c.event(PenEvent::Down { stroke: 1, x: 0.5, y: 0.9, t: 0.0, rx: 0.0 }), None);
         c.shown(50.0);
         assert_eq!(c.event(PenEvent::Down { stroke: 2, x: 0.5, y: 0.9, t: 40.0, rx: 40.0 }), None);
+        assert_eq!(c.take_early(), Some(2), "a touch begun before the report is an early touch");
+        assert_eq!(c.take_early(), None, "and is given once");
         assert_eq!(c.event(PenEvent::Up { stroke: 2, x: 0.5, y: 0.9, t: 60.0 }), None);
-        // The next touch after the report is a choice.
-        c.event(PenEvent::Down { stroke: 3, x: 0.5, y: 0.9, t: 70.0, rx: 70.0 });
-        assert!(c.event(PenEvent::Up { stroke: 3, x: 0.5, y: 0.9, t: 80.0 }).is_some());
+        // A touch begun less than 300 ms after the report is early too, and the target stays shown.
+        assert_eq!(c.event(PenEvent::Down { stroke: 3, x: 0.5, y: 0.9, t: 349.0, rx: 349.0 }), None);
+        assert_eq!(c.take_early(), Some(3));
+        assert_eq!(c.event(PenEvent::Up { stroke: 3, x: 0.5, y: 0.9, t: 360.0 }), None);
+        assert_eq!(c.shown_at(), Some(50.0));
+        // The next touch, 300 ms or more after the report, is a choice.
+        c.event(PenEvent::Down { stroke: 4, x: 0.5, y: 0.9, t: 350.0, rx: 350.0 });
+        assert_eq!(c.take_early(), None);
+        assert!(c.event(PenEvent::Up { stroke: 4, x: 0.5, y: 0.9, t: 380.0 }).is_some());
         // And none until the page reports the next target shown.
-        c.event(PenEvent::Down { stroke: 4, x: 0.5, y: 0.9, t: 90.0, rx: 90.0 });
-        assert_eq!(c.event(PenEvent::Up { stroke: 4, x: 0.5, y: 0.9, t: 95.0 }), None);
+        c.event(PenEvent::Down { stroke: 5, x: 0.5, y: 0.9, t: 900.0, rx: 900.0 });
+        assert_eq!(c.event(PenEvent::Up { stroke: 5, x: 0.5, y: 0.9, t: 950.0 }), None);
+    }
+
+    #[test]
+    fn a_finger_already_down_at_the_report_is_an_early_touch_that_lights_nothing_and_chooses_nothing() {
+        // X6 of the build's fifth round.
+        let mut c = Choosing::new(ring(), "N".into());
+        assert_eq!(c.event(PenEvent::Down { stroke: 1, x: 0.5, y: 0.9, t: 0.0, rx: 0.0 }), None);
+        c.shown_while(50.0, Some(1));
+        assert_eq!(c.take_early(), Some(1), "the finger down at the report is an early touch");
+        assert_eq!(c.take_early(), None, "and is given once");
+        assert_eq!(c.event(PenEvent::Move { stroke: 1, x: 0.5, y: 0.95 }), None);
+        assert_eq!(c.lit(), None, "it gets no light");
+        assert_eq!(c.event(PenEvent::Up { stroke: 1, x: 0.5, y: 0.9, t: 600.0 }), None, "and makes no choice");
+        // With no finger down at the report there is none, and the next touch in time is a choice.
+        let mut c = Choosing::new(ring(), "N".into());
+        c.shown_while(0.0, None);
+        assert_eq!(c.take_early(), None);
+        c.event(PenEvent::Down { stroke: 2, x: 0.5, y: 0.9, t: 400.0, rx: 400.0 });
+        assert!(c.event(PenEvent::Up { stroke: 2, x: 0.5, y: 0.9, t: 420.0 }).is_some());
+    }
+
+    #[test]
+    fn the_lift_of_an_early_touch_leaves_the_touch_held_as_it_is() {
+        let mut c = Choosing::new(ring(), "N".into());
+        c.shown(0.0);
+        c.event(PenEvent::Down { stroke: 1, x: 0.5, y: 0.9, t: 100.0, rx: 100.0 });
+        c.event(PenEvent::Down { stroke: 2, x: 0.5, y: 0.9, t: 400.0, rx: 400.0 });
+        assert_eq!(c.event(PenEvent::Up { stroke: 1, x: 0.5, y: 0.9, t: 410.0 }), None);
+        assert_eq!(c.event(PenEvent::Up { stroke: 2, x: 0.5, y: 0.9, t: 420.0 }).map(|choice| choice.chosen), Some("N".into()));
+    }
+
+    #[test]
+    fn a_place_reaching_the_edge_holds_it_and_a_centre_is_given_in_pad_units() {
+        let ring = ring();
+        assert_eq!(ring.at(0.5, 1.0), Some("N".into()));
+        assert_eq!(ring.at(1.0, 0.0), Some("SE".into()));
+        assert_eq!(ring.at(0.5, 0.5), None);
+        assert_eq!(ring.centre("SW"), Some((1.0 / 6.0, 1.0 / 6.0)));
+        let tiles = Layout::Tiles { cols: 4, rows: 4, side_x: 0.25, side_y: 0.25 };
+        assert_eq!(tiles.at(1.0, 0.0), Some("3,3".into()));
+        assert_eq!(tiles.centre("1,0"), Some((0.375, 0.875)));
     }
 
     #[test]
@@ -461,8 +577,8 @@ mod choosing_by_touch {
         assert_eq!(Layout::tiles_apart("0,0", "3,4"), Some(5.0));
         let mut c = Choosing::new(tiles, "2,1".into());
         c.shown(0.0);
-        c.event(PenEvent::Down { stroke: 1, x: 0.05, y: 0.75, t: 1.0, rx: 1.0 });
-        let choice = c.event(PenEvent::Up { stroke: 1, x: 0.25, y: 0.75, t: 2.0 }).unwrap();
+        c.event(PenEvent::Down { stroke: 1, x: 0.05, y: 0.75, t: 301.0, rx: 301.0 });
+        let choice = c.event(PenEvent::Up { stroke: 1, x: 0.25, y: 0.75, t: 302.0 }).unwrap();
         assert_eq!(choice.chosen, "2,1");
         assert_eq!(choice.off_tiles, Some(2.0));
         assert!(choice.slid);

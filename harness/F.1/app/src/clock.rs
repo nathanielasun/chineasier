@@ -16,6 +16,17 @@ pub fn now_ms() -> f64 {
     time.tv_sec as f64 * 1000.0 + time.tv_nsec as f64 / 1_000_000.0
 }
 
+/// The wall clock, in milliseconds since the epoch: it goes on while the machine sleeps, where
+/// `now_ms` stops, so that two of its readings tell how long a sleep lasted (W8 of the build's
+/// fifth round). Written beside `rx` on the first line of each start and on the notices of sleep
+/// and waking; nothing is ordered by it.
+#[must_use]
+pub fn wall_ms() -> f64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0.0, |since| since.as_secs_f64() * 1000.0)
+}
+
 /// The first number of strokes and scans for this start of the process: ten for each
 /// millisecond since the machine started, so that no other start of the application, before
 /// or after it in the same session, gives the same numbers.

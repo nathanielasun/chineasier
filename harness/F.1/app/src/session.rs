@@ -9,7 +9,7 @@
 //! rehearsal does there instead.
 
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
@@ -21,7 +21,7 @@ use serde_json::{Map, Value, json};
 use tauri::ipc::Channel;
 use tauri::{LogicalPosition, LogicalSize, Manager as _, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
-use crate::clock::now_ms;
+use crate::clock::{now_ms, wall_ms};
 use crate::cursor::{self, Permit};
 use crate::places::{Choosing, Layout, Place};
 use crate::{core, fields, keys, log, mode, paths, run, stream, view};
@@ -32,10 +32,15 @@ const NORMAL: (f64, f64) = (1100.0, 720.0);
 const LEAST: (f64, f64) = (960.0, 600.0);
 
 static SESSION: OnceLock<PathBuf> = OnceLock::new();
+/// The parts given by `--parts`, as given; none in a whole session (W2 of the build's fifth round).
+static PARTS: OnceLock<Option<Vec<i64>>> = OnceLock::new();
 static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
 static READINGS: AtomicU64 = AtomicU64::new(0);
 /// In a rehearsal, whether the window would be at full screen: the screen itself never changes.
 static REHEARSED_FULL: AtomicBool = AtomicBool::new(false);
+/// The size, and its kind's name, that `set_window` asked for while the window was at full screen:
+/// it is set once the window has left full screen (W7 of the build's fifth round).
+static PENDING_SIZE: Mutex<Option<((f64, f64), String)>> = Mutex::new(None);
 
 fn session_dir() -> PathBuf {
     SESSION.get().cloned().unwrap_or_else(|| paths::session(paths_default()))
@@ -51,13 +56,53 @@ fn window() -> Option<tauri::WebviewWindow> {
 
 /// Sends the window to full screen or back. A rehearsal asks for no full screen (`run.rs`): the
 /// page's request and the key `F` change a made-up state alone, so that part 16 goes in and out
-/// as the owner's does, and nothing changes on the screen.
+/// as the owner's does, and nothing changes on the screen; it writes the line that the system's
+/// notice writes in a session, and what follows an exit follows at once.
 fn full_screen(window: &tauri::WebviewWindow, on: bool) -> tauri::Result<()> {
     if run::rehearsal() {
-        REHEARSED_FULL.store(on, Ordering::SeqCst);
+        if REHEARSED_FULL.swap(on, Ordering::SeqCst) != on {
+            log::put("event", fields! {"name" => "window_full_screen", "on" => i32::from(on), "played" => 1});
+            if on {
+                stream::send(json!({"type": "window_set", "kind": "full"}));
+            } else {
+                left_full_screen();
+            }
+        }
         return Ok(());
     }
     window.set_fullscreen(on)
+}
+
+/// What follows every exit of the window from full screen, once the window library has done its
+/// own (W7 of the build's fifth round). The size that `set_window` asked for meanwhile is set
+/// now: set while the exit ran, it was undone when the system put back the frame from before the
+/// entry, and parts 12 to 15 of the first sitting ran in the least window. And the web view is
+/// given the keyboard again: tao's exit (`restore_state_from_fullscreen`, through
+/// `set_style_mask`) makes its own view the first responder, a view that wry's web view had
+/// replaced, so that the page heard no key after any exit. The call is wry's `focus`, through
+/// Tauri's `Webview::set_focus`: `makeFirstResponder` with the web view. A rehearsal takes no
+/// keyboard (`run.rs`) and writes that it did not. Main thread.
+fn left_full_screen() {
+    let Some(window) = window() else {
+        return;
+    };
+    let pending = PENDING_SIZE.lock().ok().and_then(|mut pending| pending.take());
+    if let Some(((width, height), kind)) = pending {
+        let result = window.set_size(LogicalSize::new(width, height));
+        log::put("diag", fields! {"name" => "window_size_set", "window" => kind.clone(), "after" => "full_screen_left", "ok" => i32::from(result.is_ok())});
+        stream::send(json!({"type": "window_set", "kind": kind}));
+    }
+    if run::rehearsal() {
+        log::put("diag", fields! {"name" => "keyboard_not_given", "why" => "a rehearsal"});
+        return;
+    }
+    let webview: &tauri::Webview = window.as_ref();
+    let given = webview.set_focus();
+    let responder = core::view().map_or_else(|| "none".to_string(), |pad| view::first_responder(&pad));
+    log::put(
+        "diag",
+        fields! {"name" => "keyboard_given", "ok" => i32::from(given.is_ok()), "first_responder" => responder},
+    );
 }
 
 /// Whether the window is at full screen; in a rehearsal, whether it would be.
@@ -115,6 +160,9 @@ fn hello(channel: Channel<Value>) -> Value {
         // Every wait of the page is the table's (`durations.rs`).
         "durations": crate::durations::now(),
         "rehearsal": run::rehearsal(),
+        // The parts this start sits, after the trial: the page runs these alone, in the session's
+        // order, and ends; null in a whole session.
+        "parts": PARTS.get().cloned().flatten(),
     })
 }
 
@@ -139,7 +187,8 @@ fn set_part(part: i64, tag: String) {
 
 #[tauri::command]
 fn put(kind: String, fields: Map<String, Value>) -> Result<(), String> {
-    const FROM_PAGE: [&str; 7] = ["layout", "mark", "ask", "clock", "diag", "done", "note"];
+    // `light` (W6) and `question` (W7) of the build's fifth round: what the page painted and asked.
+    const FROM_PAGE: [&str; 9] = ["layout", "mark", "ask", "clock", "diag", "done", "note", "light", "question"];
     if !FROM_PAGE.contains(&kind.as_str()) {
         return Err(format!("the page may not write a line of the kind {kind}"));
     }
@@ -220,18 +269,25 @@ fn choose(layout: LayoutIn, target: String) -> Result<(), String> {
         (None, Some(t)) => Layout::Tiles { cols: t.cols, rows: t.rows, side_x: t.side_x, side_y: t.side_y },
         _ => return Err("a layout has places or tiles, not both".into()),
     };
-    core::with(|core| core.choosing = Some(Choosing::new(layout, target)));
+    let early_ms = crate::durations::now().early_touch_ms;
+    core::with(|core| core.choosing = Some(Choosing::new(layout, target).with_early_ms(early_ms)));
     Ok(())
 }
 
 #[tauri::command]
 fn shown() {
     let rx = now_ms();
-    core::with(|core| {
-        if let Some(choosing) = core.choosing.as_mut() {
-            choosing.shown(rx);
-        }
+    let early = core::with(|core| {
+        let pen = core.pen.current();
+        core.choosing.as_mut().and_then(|choosing| {
+            choosing.shown_while(rx, pen);
+            choosing.take_early()
+        })
     });
+    // A finger already down at the report is too soon (X6 of the build's fifth round).
+    if let Some(stroke) = early {
+        crate::capture::too_soon(rx, rx, stroke);
+    }
 }
 
 #[tauri::command]
@@ -308,17 +364,64 @@ fn alert() {
     log::put("diag", fields! {"name" => "alert_sounded_by_the_page"});
 }
 
+/// The window set to a kind: `least` and `normal` a size, `full` full screen. Where the window is
+/// at full screen, a size is asked to leave it and is set once it has (`left_full_screen`, W7 of
+/// the build's fifth round). The page is sent `window_set` when the window is as asked.
 #[tauri::command]
 fn set_window(kind: String) -> Result<(), String> {
     let window = window().ok_or("no window")?;
-    let result = match kind.as_str() {
-        "least" => full_screen(&window, false).and_then(|()| window.set_size(LogicalSize::new(LEAST.0, LEAST.1))),
-        "normal" => full_screen(&window, false).and_then(|()| window.set_size(LogicalSize::new(NORMAL.0, NORMAL.1))),
-        "full" => full_screen(&window, true),
+    let size = match kind.as_str() {
+        "least" => Some(LEAST),
+        "normal" => Some(NORMAL),
+        "full" => None,
         _ => return Err(format!("no window of the kind {kind}")),
     };
-    log::put("diag", fields! {"name" => "window", "window" => kind});
+    log::put("diag", fields! {"name" => "window", "window" => kind.clone()});
+    let result = match size {
+        // Entered: the system's notice tells the page, or at once where it is at full screen already.
+        None if is_full(&window) => {
+            stream::send(json!({"type": "window_set", "kind": kind}));
+            Ok(())
+        }
+        None => full_screen(&window, true),
+        Some(size) if is_full(&window) => {
+            if let Ok(mut pending) = PENDING_SIZE.lock() {
+                *pending = Some((size, kind.clone()));
+            }
+            full_screen(&window, false)
+        }
+        Some(size) => window.set_size(LogicalSize::new(size.0, size.1)).map(|()| {
+            stream::send(json!({"type": "window_set", "kind": kind}));
+        }),
+    };
     result.map_err(|e| e.to_string())
+}
+
+/// What the page is asking now, in its words, for the line of a sighting (W7 of the build's fifth
+/// round; `keys.rs`).
+#[tauri::command]
+fn asking(text: String) {
+    keys::set_asking(&text);
+}
+
+/// One reading of the pointer at a frame of the page, for two seconds after each change of part
+/// 16 (W7 of the build's fifth round): with the middle of the native view and `per_frame` 1, under
+/// the change's tag.
+#[tauri::command]
+fn frame_reading(tag: String) {
+    mode::on_main(move || {
+        let centre = MainThreadMarker::new().zip(core::view()).and_then(|(mtm, pad)| view::centre(&pad, mtm));
+        let (Some((cx, cy)), Some((x, y))) = (centre, mode::pointer()) else {
+            return;
+        };
+        log::put(
+            "pointer",
+            fields! {
+                "tag" => tag, "x" => x, "y" => y, "cx" => cx, "cy" => cy,
+                "held" => i32::from(mode::ON.load(Ordering::SeqCst)), "per_frame" => 1,
+            },
+        );
+    });
 }
 
 #[tauri::command]
@@ -436,21 +539,24 @@ pub fn armed_key(name: &str) {
 
 // ---------------------------------------------------------------------------------------
 
-/// What the session does when the machine is about to sleep: write mode ends first.
+/// What the session does when the machine is about to sleep: write mode ends first. The line has
+/// the wall clock, which goes on in sleep where `rx` stops (W8 of the build's fifth round).
 pub fn will_sleep() {
     mode::leave("sleep", false);
-    log::put("event", fields! {"name" => "will_sleep"});
+    log::put("event", fields! {"name" => "will_sleep", "wall_ms" => wall_ms()});
     log::flush();
 }
 
-/// What the session does when the machine has woken.
+/// What the session does when the machine has woken, with the wall clock (W8).
 pub fn did_wake() {
-    log::put("event", fields! {"name" => "did_wake"});
+    log::put("event", fields! {"name" => "did_wake", "wall_ms" => wall_ms()});
     stream::send(json!({"type": "woke"}));
 }
 
-/// What the session does when its window gains or loses the focus: losing it ends write mode.
+/// What the session does when its window gains or loses the focus (the keyboard): a line, whether
+/// or not the pad is held (W7 of the build's fifth round), and losing it ends write mode.
 pub fn focus(on: bool) {
+    log::put("event", fields! {"name" => "window_key", "on" => i32::from(on)});
     if !on {
         mode::leave("focus", false);
     }
@@ -476,6 +582,65 @@ fn observe_sleep() -> Vec<Retained<objc2::runtime::ProtocolObject<dyn objc2::run
                 None,
                 None,
                 &woke,
+            ),
+        ]
+    }
+}
+
+/// The system's notices of the window entering and leaving full screen, and of the application
+/// coming in front and going behind: each writes a line whether or not the pad is held (W7 of the
+/// build's fifth round), and an exit is followed by `left_full_screen`. That is done after the
+/// notice has gone to every observer, tao's delegate among them, by a turn of the event loop: a
+/// task sent from another thread runs only once the event in hand is over. Not in a rehearsal,
+/// whose window never changes on the screen and whose application is never in front.
+fn observe_window(window: &NSWindow) -> Vec<Retained<objc2::runtime::ProtocolObject<dyn objc2::runtime::NSObjectProtocol>>> {
+    use std::ptr::NonNull;
+
+    use objc2_foundation::{NSNotification, NSNotificationCenter};
+    let centre = NSNotificationCenter::defaultCenter();
+    let entered = block2::RcBlock::new(|_: NonNull<NSNotification>| {
+        log::put("event", fields! {"name" => "window_full_screen", "on" => 1});
+        stream::send(json!({"type": "window_set", "kind": "full"}));
+    });
+    let left = block2::RcBlock::new(|_: NonNull<NSNotification>| {
+        log::put("event", fields! {"name" => "window_full_screen", "on" => 0});
+        std::thread::spawn(|| mode::on_main(left_full_screen));
+    });
+    let active = block2::RcBlock::new(|_: NonNull<NSNotification>| {
+        log::put("event", fields! {"name" => "app_active", "on" => 1});
+    });
+    let behind = block2::RcBlock::new(|_: NonNull<NSNotification>| {
+        log::put("event", fields! {"name" => "app_active", "on" => 0});
+    });
+    let object: &objc2::runtime::AnyObject = window;
+    // SAFETY: the names are AppKit's own notification names, the object the window they are
+    // posted for; the blocks take the notification and return nothing, as the method asks. The
+    // observers are kept for the process's life.
+    unsafe {
+        vec![
+            centre.addObserverForName_object_queue_usingBlock(
+                Some(objc2_app_kit::NSWindowDidEnterFullScreenNotification),
+                Some(object),
+                None,
+                &entered,
+            ),
+            centre.addObserverForName_object_queue_usingBlock(
+                Some(objc2_app_kit::NSWindowDidExitFullScreenNotification),
+                Some(object),
+                None,
+                &left,
+            ),
+            centre.addObserverForName_object_queue_usingBlock(
+                Some(objc2_app_kit::NSApplicationDidBecomeActiveNotification),
+                None,
+                None,
+                &active,
+            ),
+            centre.addObserverForName_object_queue_usingBlock(
+                Some(objc2_app_kit::NSApplicationDidResignActiveNotification),
+                None,
+                None,
+                &behind,
             ),
         ]
     }
@@ -517,15 +682,19 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         fields! {"name" => "key_monitor", "installed" => i32::from(monitor.is_some()), "rehearsal" => i32::from(rehearsal)},
     );
     // Nor is the system's sleep observed: a rehearsal's notices of sleep and waking are played.
-    let observers = if rehearsal { Vec::new() } else { observe_sleep() };
+    // Nor the window's full screen and the application's coming in front (`observe_window`).
+    let mut observers = if rehearsal { Vec::new() } else { observe_sleep() };
+    if !rehearsal {
+        observers.extend(observe_window(ns_window));
+    }
     // Kept for the life of the process.
     std::mem::forget(monitor);
     std::mem::forget(observers);
     Ok(())
 }
 
-/// Runs a session. Never returns.
-pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
+/// Runs a session, of every part or of the parts named (`--parts`). Never returns.
+pub fn run(name: &str, parts: Option<Vec<i64>>, context: tauri::Context<tauri::Wry>) -> ! {
     let rehearsal = run::rehearsal();
     // A rehearsal holds no permit: its switch stands before a made-up cursor, and the function
     // on the cursor ends a rehearsal before any call whatever the permit (`cursor.rs`).
@@ -569,11 +738,15 @@ pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
         );
         std::process::exit(2);
     }
-    let build = if rehearsal {
-        json!({"commit": paths::COMMIT, "dirty": paths::DIRTY, "rehearsal": true})
-    } else {
-        json!({"commit": paths::COMMIT, "dirty": paths::DIRTY})
-    };
+    let mut build = json!({"commit": paths::COMMIT, "dirty": paths::DIRTY});
+    if rehearsal {
+        build["rehearsal"] = Value::from(true);
+    }
+    // A session of chosen parts names them, as given; a whole session lacks the field.
+    if let Some(parts) = &parts {
+        build["parts"] = json!(parts);
+    }
+    let _ = PARTS.set(parts);
     if let Err(error) = std::fs::write(dir.join("build.json"), format!("{build}\n")) {
         eprintln!("f1-harness: build.json could not be written ({error})");
         std::process::exit(1);
@@ -591,7 +764,10 @@ pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
     // and would otherwise race the log's thread to it.
     log::put(
         "diag",
-        fields! {"name" => "start", "pid" => std::process::id(), "commit" => paths::COMMIT, "dirty" => paths::DIRTY, "rehearsal" => i32::from(rehearsal)},
+        fields! {
+            "name" => "start", "pid" => std::process::id(), "commit" => paths::COMMIT, "dirty" => paths::DIRTY,
+            "rehearsal" => i32::from(rehearsal), "wall_ms" => wall_ms(),
+        },
     );
     log::flush();
     // An ordinary start attaches the cursor, which does nothing where it was never detached,
@@ -616,7 +792,7 @@ pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
             hello, way_out_shown, leave_write_mode, set_part, put, answer, now, gestures, ask_touch,
             ask_close, choose, shown, choose_end, ink, capture_keys, heard, arm, readings,
             readings_stop, alert, set_window, reader, kill, kill_disarm, trial_not_back, trial_passed, device,
-            asks
+            asks, asking, frame_reading
         ])
         .on_window_event(|_window, event| match event {
             // A rehearsal's window never takes the keyboard and so never gains or loses focus by

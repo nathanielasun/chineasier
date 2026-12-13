@@ -37,8 +37,6 @@ pub struct Core {
     pub asked: Option<Asked>,
     /// The documented device's size in mm, once a touch has said it.
     pub device_mm: Option<(f64, f64)>,
-    /// Part 5: touches down that are not the pen, to note the palm's arrival once.
-    pub others_down: BTreeSet<u64>,
     /// Whether a touch has arrived since write mode was entered.
     pub touched_since_entry: bool,
 }
