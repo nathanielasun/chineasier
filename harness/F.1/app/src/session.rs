@@ -1,0 +1,489 @@
+//! `f1-harness --hold-the-pointer`: the owner's session. It takes the lock, writes the build
+//! into the session's folder, opens the log, attaches the cursor as an ordinary start of the
+//! program does, starts the watcher, and shows the window with the native view above the page.
+//! The page leads the owner through the parts and asks the application, through the commands
+//! below, for what only it can do; write mode itself is turned on by the key `T` alone.
+
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
+
+use objc2::rc::Retained;
+use objc2_app_kit::{NSWindow, NSWorkspace};
+use objc2_foundation::MainThreadMarker;
+use serde::Deserialize;
+use serde_json::{Map, Value, json};
+use tauri::ipc::Channel;
+use tauri::{LogicalPosition, LogicalSize, Manager as _, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+
+use crate::clock::now_ms;
+use crate::cursor::{self, Op, Permit};
+use crate::places::{Choosing, Layout, Place};
+use crate::{core, fields, keys, log, mode, paths, stream, view};
+
+const WINDOW: &str = "f1";
+/// The window's size at the start, and the least window of file 07 (`window_min`).
+const NORMAL: (f64, f64) = (1100.0, 720.0);
+const LEAST: (f64, f64) = (960.0, 600.0);
+
+static SESSION: OnceLock<PathBuf> = OnceLock::new();
+static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
+static READINGS: AtomicU64 = AtomicU64::new(0);
+
+fn session_dir() -> PathBuf {
+    SESSION.get().cloned().unwrap_or_else(|| paths::session(paths_default()))
+}
+
+fn paths_default() -> &'static str {
+    crate::start::DEFAULT_SESSION
+}
+
+fn window() -> Option<tauri::WebviewWindow> {
+    APP.get().and_then(|app| app.get_webview_window(WINDOW))
+}
+
+/// The parts, and the runs of a part, that a former start of this session finished, from its
+/// `done` lines: `"18"` for a part, `"18/ring"` for one of its runs.
+fn parts_done(log_path: &Path) -> Vec<String> {
+    let Ok(text) = std::fs::read_to_string(log_path) else {
+        return Vec::new();
+    };
+    let mut done: Vec<String> = text
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .filter(|line| line.get("kind").and_then(Value::as_str) == Some("done"))
+        .filter_map(|line| {
+            let part = line.get("part").and_then(Value::as_i64)?;
+            Some(match line.get("run").and_then(Value::as_str) {
+                Some(run) => format!("{part}/{run}"),
+                None => part.to_string(),
+            })
+        })
+        .collect();
+    done.sort_unstable();
+    done.dedup();
+    done
+}
+
+// ---------------------------------------------------------------------------------------
+// The commands the page may call. None of them turns write mode on.
+
+#[tauri::command]
+fn hello(channel: Channel<Value>) -> Value {
+    stream::open(channel);
+    let dir = session_dir();
+    json!({
+        "session": dir.file_name().map(|n| n.to_string_lossy().into_owned()),
+        "commit": paths::COMMIT,
+        "dirty": paths::DIRTY,
+        "done": parts_done(&dir.join("log.jsonl")),
+        "watcher": mode::WATCHER_OK.load(Ordering::SeqCst),
+        "device_mm": core::with(|core| core.device_mm),
+        "trial_ms": mode::TRIAL_MS,
+        "idle_ms": mode::IDLE_MS,
+    })
+}
+
+#[tauri::command]
+fn way_out_shown() {
+    mode::WAY_OUT_SHOWN.store(true, Ordering::SeqCst);
+}
+
+#[tauri::command]
+fn leave_write_mode(cause: String) {
+    mode::leave(&cause, true);
+}
+
+#[tauri::command]
+fn set_part(part: i64, tag: String) {
+    log::set_part(part, &tag);
+}
+
+#[tauri::command]
+fn put(kind: String, fields: Map<String, Value>) -> Result<(), String> {
+    const FROM_PAGE: [&str; 7] = ["layout", "mark", "ask", "clock", "diag", "done", "note"];
+    if !FROM_PAGE.contains(&kind.as_str()) {
+        return Err(format!("the page may not write a line of the kind {kind}"));
+    }
+    log::put(&kind, fields);
+    Ok(())
+}
+
+#[tauri::command]
+fn answer(name: String, value: i64) -> Result<(), String> {
+    let path = session_dir().join("answers.json");
+    let mut answers: Map<String, Value> = std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default();
+    answers.insert(name.clone(), Value::from(value));
+    let text = serde_json::to_string_pretty(&Value::Object(answers)).map_err(|e| e.to_string())?;
+    std::fs::write(&path, text + "\n").map_err(|e| e.to_string())?;
+    log::put("note", fields! {"name" => "answer", "answer" => name, "value" => value});
+    Ok(())
+}
+
+#[tauri::command]
+fn now() -> f64 {
+    now_ms()
+}
+
+#[tauri::command]
+fn gestures(on: bool) {
+    core::with(|core| core.gestures = on);
+}
+
+#[tauri::command]
+fn ask_touch(tag: String) {
+    core::with(|core| core.asked = Some(core::Asked { tag }));
+}
+
+/// Closes a touch asked for that no touch answered; false where one already had.
+#[tauri::command]
+fn ask_close(tag: String) -> bool {
+    let open = core::with(|core| core.asked.take_if(|asked| asked.tag == tag));
+    if open.is_some() {
+        log::put("ask", fields! {"tag" => tag, "stroke" => -1});
+    }
+    open.is_some()
+}
+
+#[derive(Deserialize)]
+struct PlaceIn {
+    name: String,
+    x0: f64,
+    y0: f64,
+    x1: f64,
+    y1: f64,
+}
+
+#[derive(Deserialize)]
+struct TilesIn {
+    cols: u32,
+    rows: u32,
+    side_x: f64,
+    side_y: f64,
+}
+
+#[derive(Deserialize)]
+struct LayoutIn {
+    places: Option<Vec<PlaceIn>>,
+    tiles: Option<TilesIn>,
+}
+
+#[tauri::command]
+fn choose(layout: LayoutIn, target: String) -> Result<(), String> {
+    let layout = match (layout.places, layout.tiles) {
+        (Some(places), None) => Layout::Places(
+            places.into_iter().map(|p| Place { name: p.name, x0: p.x0, y0: p.y0, x1: p.x1, y1: p.y1 }).collect(),
+        ),
+        (None, Some(t)) => Layout::Tiles { cols: t.cols, rows: t.rows, side_x: t.side_x, side_y: t.side_y },
+        _ => return Err("a layout has places or tiles, not both".into()),
+    };
+    core::with(|core| core.choosing = Some(Choosing::new(layout, target)));
+    Ok(())
+}
+
+#[tauri::command]
+fn shown() {
+    let rx = now_ms();
+    core::with(|core| {
+        if let Some(choosing) = core.choosing.as_mut() {
+            choosing.shown(rx);
+        }
+    });
+}
+
+#[tauri::command]
+fn choose_end() {
+    core::with(|core| core.choosing = None);
+}
+
+#[derive(Deserialize)]
+struct InkIn {
+    stroke: u64,
+    t: f64,
+    rx: f64,
+    frame: f64,
+}
+
+#[tauri::command]
+fn ink(points: Vec<InkIn>) {
+    for point in points {
+        log::put("ink", fields! {"t" => point.t, "rx" => point.rx, "frame" => point.frame, "stroke" => point.stroke});
+    }
+}
+
+#[tauri::command]
+fn capture_keys(on: bool, layout: String) {
+    keys::capture(on, &layout);
+}
+
+#[tauri::command]
+fn heard(code: String, down: bool, t: f64) {
+    keys::heard(&code, down, t);
+}
+
+#[tauri::command]
+fn arm(keys: Vec<String>) {
+    keys::arm(&keys);
+}
+
+#[tauri::command]
+fn readings(every: u64, total: u64) {
+    let generation = READINGS.fetch_add(1, Ordering::SeqCst) + 1;
+    let _ = std::thread::Builder::new().name("f1-readings".into()).spawn(move || {
+        let start = now_ms();
+        while READINGS.load(Ordering::SeqCst) == generation {
+            if let Some((x, y)) = mode::pointer() {
+                log::put("pointer", fields! {"x" => x, "y" => y, "held" => i32::from(mode::ON.load(Ordering::SeqCst))});
+            }
+            if total > 0 && now_ms() - start >= total as f64 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(every.max(50)));
+        }
+    });
+}
+
+#[tauri::command]
+fn readings_stop() {
+    READINGS.fetch_add(1, Ordering::SeqCst);
+}
+
+#[tauri::command]
+fn alert() {
+    objc2_app_kit::NSBeep();
+    log::put("note", fields! {"name" => "alert_sounded_by_the_page"});
+}
+
+#[tauri::command]
+fn set_window(kind: String) -> Result<(), String> {
+    let window = window().ok_or("no window")?;
+    let result = match kind.as_str() {
+        "least" => window.set_fullscreen(false).and_then(|()| window.set_size(LogicalSize::new(LEAST.0, LEAST.1))),
+        "normal" => window.set_fullscreen(false).and_then(|()| window.set_size(LogicalSize::new(NORMAL.0, NORMAL.1))),
+        "full" => window.set_fullscreen(true),
+        _ => return Err(format!("no window of the kind {kind}")),
+    };
+    log::put("note", fields! {"name" => "window", "window" => kind});
+    result.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn reader(on: bool) {
+    crate::reader::switch(on);
+}
+
+#[tauri::command]
+fn kill(tag: String) {
+    crate::watcher::kill_planned(&tag);
+}
+
+// ---------------------------------------------------------------------------------------
+// The keys that act on the window and the machine, while a part has armed them.
+
+fn reading_at_centre(tag: String) {
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(1_500));
+        mode::on_main(move || {
+            let centre = MainThreadMarker::new().zip(core::view()).and_then(|(mtm, pad)| view::centre(&pad, mtm));
+            let (Some((cx, cy)), Some((x, y))) = (centre, mode::pointer()) else {
+                return;
+            };
+            log::put(
+                "pointer",
+                fields! {"tag" => tag.clone(), "x" => x, "y" => y, "cx" => cx, "cy" => cy, "held" => i32::from(mode::ON.load(Ordering::SeqCst))},
+            );
+            stream::send(json!({"type": "settled", "kind": tag}));
+        });
+    });
+}
+
+/// One armed key: `M` moves the window, `R` changes its size, `F` sends it to full screen and
+/// back, `S` puts the machine to sleep. Main thread.
+pub fn armed_key(name: &str) {
+    let Some(window) = window() else {
+        return;
+    };
+    let (part, _) = log::part();
+    let kind = match name {
+        "M" => {
+            let scale = window.scale_factor().unwrap_or(1.0);
+            let at = window.outer_position().map(|p| p.to_logical::<f64>(scale)).unwrap_or(LogicalPosition::new(100.0, 100.0));
+            let step = if (at.x as i64 / 10) % 2 == 0 { 130.0 } else { -130.0 };
+            let _ = window.set_position(LogicalPosition::new(at.x + step, at.y + step * 0.6));
+            "move"
+        }
+        "R" => {
+            let scale = window.scale_factor().unwrap_or(1.0);
+            let size = window.inner_size().map(|s| s.to_logical::<f64>(scale)).unwrap_or(LogicalSize::new(NORMAL.0, NORMAL.1));
+            let next = if size.width > 1050.0 { (1000.0, 640.0) } else { NORMAL };
+            let _ = window.set_size(LogicalSize::new(next.0, next.1));
+            "resize"
+        }
+        "F" => {
+            let full = window.is_fullscreen().unwrap_or(false);
+            let _ = window.set_fullscreen(!full);
+            if full { "full_out" } else { "full_in" }
+        }
+        "S" => {
+            log::put("event", fields! {"name" => "sleep_asked"});
+            log::flush();
+            let started = std::process::Command::new("/usr/bin/pmset").arg("sleepnow").spawn();
+            if let Err(error) = started {
+                log::put("event", fields! {"name" => "sleep_failed", "error" => error.to_string()});
+            }
+            stream::send(json!({"type": "sleep_asked"}));
+            return;
+        }
+        _ => return,
+    };
+    log::set_part(part, kind);
+    log::put("event", fields! {"name" => "window_changed", "change" => kind});
+    stream::send(json!({"type": "window", "kind": kind}));
+    reading_at_centre(kind.to_string());
+}
+
+// ---------------------------------------------------------------------------------------
+
+fn observe_sleep() -> Vec<Retained<objc2::runtime::ProtocolObject<dyn objc2::runtime::NSObjectProtocol>>> {
+    let centre = NSWorkspace::sharedWorkspace().notificationCenter();
+    let will = block2::RcBlock::new(|_: std::ptr::NonNull<objc2_foundation::NSNotification>| {
+        mode::leave("sleep", false);
+        log::put("event", fields! {"name" => "will_sleep"});
+        log::flush();
+    });
+    let woke = block2::RcBlock::new(|_: std::ptr::NonNull<objc2_foundation::NSNotification>| {
+        log::put("event", fields! {"name" => "did_wake"});
+        stream::send(json!({"type": "woke"}));
+    });
+    // SAFETY: the names are AppKit's own notification names; the blocks take the notification
+    // and return nothing, as the method asks. The observers are kept for the process's life.
+    unsafe {
+        vec![
+            centre.addObserverForName_object_queue_usingBlock(
+                Some(objc2_app_kit::NSWorkspaceWillSleepNotification),
+                None,
+                None,
+                &will,
+            ),
+            centre.addObserverForName_object_queue_usingBlock(
+                Some(objc2_app_kit::NSWorkspaceDidWakeNotification),
+                None,
+                None,
+                &woke,
+            ),
+        ]
+    }
+}
+
+fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let _ = APP.set(app.handle().clone());
+    mode::set_app(app.handle().clone());
+    let window = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
+        .title("f1-harness")
+        .inner_size(NORMAL.0, NORMAL.1)
+        .min_inner_size(LEAST.0, LEAST.1)
+        .center()
+        .build()?;
+    let mtm = MainThreadMarker::new().ok_or("setup is not on the main thread")?;
+    let pointer = window.ns_window()?;
+    // SAFETY: tao gives the NSWindow of the window it made, alive while the window is.
+    let ns_window: &NSWindow = unsafe { &*pointer.cast::<NSWindow>() };
+    let pad = view::install(ns_window, mtm)?;
+    let described = view::describe(&pad);
+    core::with(|core| core.view = Some(pad));
+    log::put("diag", fields! {"name" => "native_view", "lines" => described});
+    let monitor = keys::install();
+    log::put("diag", fields! {"name" => "key_monitor", "installed" => i32::from(monitor.is_some())});
+    let observers = observe_sleep();
+    // Kept for the life of the process.
+    std::mem::forget(monitor);
+    std::mem::forget(observers);
+    Ok(())
+}
+
+/// Runs a session. Never returns.
+pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
+    cursor::grant(Permit::Session);
+    let lock = match paths::take_lock() {
+        Ok(Some(lock)) => lock,
+        Ok(None) => {
+            eprintln!("f1-harness: another session of the harness is running; nothing is started");
+            std::process::exit(paths::LOCK_HELD_STATUS);
+        }
+        Err(error) => {
+            eprintln!("f1-harness: the lock {} could not be taken ({error}); nothing is started", paths::lock_file().display());
+            std::process::exit(paths::LOCK_HELD_STATUS);
+        }
+    };
+    let dir = paths::session(name);
+    if let Err(error) = std::fs::create_dir_all(&dir) {
+        eprintln!("f1-harness: the session's folder {} could not be made ({error})", dir.display());
+        std::process::exit(1);
+    }
+    let _ = SESSION.set(dir.clone());
+    let build = json!({"commit": paths::COMMIT, "dirty": paths::DIRTY});
+    if let Err(error) = std::fs::write(dir.join("build.json"), format!("{build}\n")) {
+        eprintln!("f1-harness: build.json could not be written ({error})");
+        std::process::exit(1);
+    }
+    let log_path = dir.join("log.jsonl");
+    crate::watcher::ask_questions(&dir, &log_path);
+    if let Err(error) = log::open(&log_path) {
+        eprintln!("f1-harness: the log {} could not be opened ({error})", log_path.display());
+        std::process::exit(1);
+    }
+    log::set_part(0, "");
+    log::put("note", fields! {"name" => "start", "pid" => std::process::id(), "commit" => paths::COMMIT, "dirty" => paths::DIRTY});
+    // An ordinary start attaches the cursor, which does nothing where it was never detached,
+    // and does not show it (the brief, "At an ordinary start").
+    let attached = cursor::cursor(Op::Attach);
+    log::put("event", fields! {"name" => "attached_at_start", "result" => format!("{attached:?}")});
+    crate::guard::install();
+    crate::watcher::start(&dir, &log_path, &lock);
+    // The lock is held until the process ends; the watcher holds it too while it watches.
+    std::mem::forget(lock);
+    mode::start_ticker();
+    let _ = std::thread::Builder::new().name("f1-keys".into()).spawn(|| {
+        loop {
+            std::thread::sleep(Duration::from_millis(100));
+            keys::flush();
+        }
+    });
+
+    let built = tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![
+            hello, way_out_shown, leave_write_mode, set_part, put, answer, now, gestures, ask_touch,
+            ask_close, choose, shown, choose_end, ink, capture_keys, heard, arm, readings,
+            readings_stop, alert, set_window, reader, kill
+        ])
+        .on_window_event(|_window, event| match event {
+            WindowEvent::Focused(false) => mode::leave("focus", false),
+            WindowEvent::Moved(_) => mode::repark("moved"),
+            WindowEvent::Resized(_) => mode::repark("resized"),
+            WindowEvent::CloseRequested { .. } => mode::leave("closed", true),
+            _ => {}
+        })
+        .setup(setup)
+        .build(context);
+    match built {
+        Ok(app) => app.run(|_, event| {
+            if let RunEvent::Exit = event {
+                mode::leave("exit", true);
+                crate::reader::switch(false);
+                log::put("note", fields! {"name" => "exit"});
+                crate::watcher::bye();
+                log::flush();
+            }
+        }),
+        Err(error) => {
+            eprintln!("f1-harness: the application could not be built ({error})");
+            crate::watcher::bye();
+            std::process::exit(1);
+        }
+    }
+    std::process::exit(0);
+}

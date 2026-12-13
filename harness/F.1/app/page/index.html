@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>f1-harness</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="way-out" class="way-out">
+  <strong>The way out:</strong> press <kbd>Escape</kbd>. Or wait 60 seconds without touching.
+  Or press <kbd>Command</kbd>-<kbd>Tab</kbd> to the terminal.
+  <span id="mode" class="mode off">pad free</span>
+</header>
+<main id="main">
+  <section id="text" class="text"></section>
+  <section id="stage" class="stage">
+    <canvas id="ink"></canvas>
+    <div id="marks" class="marks"></div>
+  </section>
+</main>
+<footer id="foot" class="foot"></footer>
+<script src="app.js"></script>
+<script src="parts/trial.js"></script>
+<script src="start.js"></script>
+</body>
+</html>

@@ -1,0 +1,297 @@
+//! The documented path (file 03 section 4.1): every touch, pressure, scroll, pinch and click
+//! that AppKit gives the native view, logged in the form of harness/F.1/SESSION.md and sent
+//! to the page. The rule of the pen (`pen.rs`) says which touch is the pen; the choice in
+//! hand (`places.rs`) is decided here from the pen's touches.
+
+use std::sync::Mutex;
+
+use objc2::msg_send;
+use objc2_app_kit::{NSEvent, NSEventPhase, NSTouchPhase, NSView};
+use serde_json::{Value, json};
+
+use crate::clock::now_ms;
+use crate::core;
+use crate::fields;
+use crate::log;
+use crate::mode;
+use crate::pen::Phase;
+use crate::places::{Choice, PenEvent};
+use crate::stream;
+use crate::view::PadView;
+
+/// The pen's last position on the documented path, for the private reader to tell which of
+/// its contacts is the pen: (x, y, down).
+pub static PEN_AT: Mutex<(f64, f64, bool)> = Mutex::new((0.0, 0.0, false));
+
+const POINTS_PER_MM: f64 = 72.0 / 25.4;
+
+fn phase_name(phase: Phase) -> &'static str {
+    match phase {
+        Phase::Began => "down",
+        Phase::Moved => "move",
+        Phase::Ended => "up",
+        Phase::Cancelled => "cancel",
+    }
+}
+
+fn appkit_phase(phase: Phase) -> NSTouchPhase {
+    match phase {
+        Phase::Began => NSTouchPhase::Began,
+        Phase::Moved => NSTouchPhase::Moved,
+        Phase::Ended => NSTouchPhase::Ended,
+        Phase::Cancelled => NSTouchPhase::Cancelled,
+    }
+}
+
+/// One of the four messages of touches that the view receives.
+pub fn touches(view: &PadView, event: &NSEvent, phase: Phase) {
+    let rx = now_ms();
+    let t = event.timestamp() * 1000.0;
+    let view: &NSView = view;
+    let set = event.touchesMatchingPhase_inView(appkit_phase(phase), Some(view));
+    let (part, _) = log::part();
+    for touch in set.to_vec() {
+        let identity = touch.identity();
+        let at = touch.normalizedPosition();
+        let resting = touch.isResting();
+        let size = touch.deviceSize();
+
+        let mut device = None;
+        let mut first = false;
+        let (stroke, verdict, fingers, cancels, choices, asked_answer, palm) = core::with(|core| {
+            if core.device_mm.is_none() {
+                let mm = (size.width / POINTS_PER_MM, size.height / POINTS_PER_MM);
+                core.device_mm = Some(mm);
+                device = Some(mm);
+            }
+            let found = core.touches.iter().position(|(known, _)| {
+                // SAFETY: `isEqual:` takes any object and gives a BOOL.
+                unsafe { msg_send![&**known, isEqual: &*identity] }
+            });
+            let stroke = match (found, phase) {
+                (Some(index), _) => core.touches[index].1,
+                (None, _) => {
+                    let stroke = core.next_stroke;
+                    core.next_stroke += 1;
+                    core.touches.push((identity.clone(), stroke));
+                    stroke
+                }
+            };
+            let gestures = core.gestures;
+            let before = core.pen.down();
+            let verdict = core.pen.touch(stroke, phase, resting, gestures);
+            let fingers = match phase {
+                Phase::Began | Phase::Moved => core.pen.down(),
+                Phase::Ended | Phase::Cancelled => before,
+            };
+            if matches!(phase, Phase::Ended | Phase::Cancelled) {
+                core.touches.retain(|(_, known)| *known != stroke);
+            }
+            if !core.touched_since_entry {
+                core.touched_since_entry = true;
+                first = true;
+            }
+            let mut choices = Vec::new();
+            let mut cancels = None;
+            if let Some(pen) = verdict.cancels {
+                core.cancelled_by_rule.insert(pen);
+                cancels = Some(pen);
+                if let Some(choosing) = core.choosing.as_mut() {
+                    let shown = choosing.shown_at();
+                    choices.extend(choosing.event(PenEvent::Cancel { stroke: pen, t }).map(|c| (c, shown)));
+                }
+            }
+            if verdict.pen
+                && let Some(choosing) = core.choosing.as_mut()
+            {
+                let shown = choosing.shown_at();
+                let pen_event = match phase {
+                    Phase::Began => PenEvent::Down { stroke, x: at.x, y: at.y, t, rx },
+                    Phase::Moved => PenEvent::Move { stroke, x: at.x, y: at.y },
+                    Phase::Ended => PenEvent::Up { stroke, x: at.x, y: at.y, t },
+                    Phase::Cancelled => PenEvent::Cancel { stroke, t },
+                };
+                choices.extend(choosing.event(pen_event).map(|c| (c, shown)));
+            }
+            let asked_answer = if phase == Phase::Began { core.asked.take() } else { None };
+            let mut palm = false;
+            if part == 5 && !verdict.pen {
+                match phase {
+                    Phase::Began => {
+                        palm = core.others_down.is_empty() && core.pen.current().is_some();
+                        core.others_down.insert(stroke);
+                    }
+                    Phase::Ended | Phase::Cancelled => {
+                        core.others_down.remove(&stroke);
+                    }
+                    Phase::Moved => {}
+                }
+            }
+            (stroke, verdict, fingers, cancels, choices, asked_answer, palm)
+        });
+
+        mode::touched();
+        if let Some((width_mm, height_mm)) = device {
+            log::put(
+                "device",
+                fields! {
+                    "path" => "documented",
+                    "width_mm" => width_mm,
+                    "height_mm" => height_mm,
+                    "width_pt" => size.width,
+                    "height_pt" => size.height,
+                },
+            );
+        }
+        if first {
+            log::put(
+                "diag",
+                fields! {
+                    "name" => "first_touch_of_entry",
+                    "first_responder" => crate::view::first_responder(view),
+                    "event_time_ms" => t,
+                    "rx_minus_t_ms" => rx - t,
+                },
+            );
+        }
+        if let Some(pen) = cancels {
+            log::put(
+                "touch",
+                fields! {
+                    "t" => t, "rx" => rx, "phase" => "cancel", "stroke" => pen,
+                    "x" => at.x, "y" => at.y, "resting" => 0, "fingers" => fingers,
+                    "by" => "rule_of_the_pen",
+                },
+            );
+            stream::send(json!({"type": "touch", "phase": "cancel", "stroke": pen, "pen": true, "x": at.x, "y": at.y, "t": t, "rx": rx}));
+        }
+        if verdict.pen {
+            if let Ok(mut pen_at) = PEN_AT.lock() {
+                *pen_at = (at.x, at.y, matches!(phase, Phase::Began | Phase::Moved));
+            }
+        }
+        let mut line = fields! {
+            "t" => t, "rx" => rx, "phase" => phase_name(phase), "stroke" => stroke,
+            "x" => at.x, "y" => at.y, "resting" => i32::from(resting), "fingers" => fingers,
+            "pen" => i32::from(verdict.pen),
+        };
+        if verdict.stray {
+            line.insert("stray".into(), Value::from(1));
+        }
+        log::put("touch", line);
+        stream::send(json!({
+            "type": "touch", "phase": phase_name(phase), "stroke": stroke, "pen": verdict.pen,
+            "stray": verdict.stray, "resting": resting, "x": at.x, "y": at.y, "t": t, "rx": rx,
+        }));
+        if let Some(asked) = asked_answer {
+            log::put("ask", fields! {"tag" => asked.tag.clone(), "stroke" => stroke});
+            stream::send(json!({"type": "asked", "tag": asked.tag, "stroke": stroke, "resting": resting}));
+        }
+        if palm {
+            log::put("event", fields! {"name" => "palm_arrives", "stroke" => stroke});
+            stream::send(json!({"type": "palm"}));
+        }
+        for (choice, shown) in choices {
+            chosen(&choice, shown, rx);
+        }
+        let lit = core::with(|core| core.choosing.as_ref().map(|c| c.lit().unwrap_or("").to_string()));
+        if let Some(lit) = lit {
+            stream::send(json!({"type": "lit", "place": lit}));
+        }
+    }
+}
+
+/// Logs a choice made and tells the page.
+fn chosen(choice: &Choice, shown: Option<f64>, rx: f64) {
+    let mut line = fields! {
+        "target" => choice.target.clone(),
+        "chosen" => choice.chosen.clone(),
+        "first_on_target" => i32::from(choice.first_on_target),
+        "t_first_ms" => choice.t_first_ms,
+        "t_lift_ms" => choice.t_lift_ms,
+        "crossed" => choice.crossed,
+        "slid" => i32::from(choice.slid),
+        "cancelled" => i32::from(choice.cancelled),
+    };
+    if let Some(off) = choice.off_tiles {
+        line.insert("off_tiles".into(), Value::from(off));
+    }
+    if let Some(shown) = shown {
+        // The same time on the application's clock alone, in case the event times prove to
+        // run on another base.
+        line.insert("lift_rx_minus_shown_ms".into(), Value::from(rx - shown));
+    }
+    log::put("choice", line);
+    stream::send(json!({"type": "chosen", "target": choice.target, "chosen": choice.chosen, "cancelled": choice.cancelled}));
+}
+
+/// The pad's pressure, which comes on events of its own.
+pub fn pressure(event: &NSEvent) {
+    let rx = now_ms();
+    let t = event.timestamp() * 1000.0;
+    let stroke = core::with(|core| core.pen.current()).map_or(-1, |s| s as i64);
+    mode::touched();
+    log::put(
+        "pressure",
+        fields! {"t" => t, "rx" => rx, "stroke" => stroke, "value" => event.pressure(), "stage" => event.stage()},
+    );
+}
+
+fn phase_word(phase: NSEventPhase) -> &'static str {
+    if phase.contains(NSEventPhase::Began) {
+        "began"
+    } else if phase.contains(NSEventPhase::Changed) {
+        "changed"
+    } else if phase.contains(NSEventPhase::Ended) {
+        "ended"
+    } else if phase.contains(NSEventPhase::Cancelled) {
+        "cancelled"
+    } else if phase.contains(NSEventPhase::Stationary) {
+        "stationary"
+    } else if phase.contains(NSEventPhase::MayBegin) {
+        "may_begin"
+    } else {
+        "none"
+    }
+}
+
+/// A slide of two fingers.
+pub fn scroll(event: &NSEvent) {
+    let rx = now_ms();
+    let t = event.timestamp() * 1000.0;
+    let down = core::with(|core| core.pen.down());
+    let momentum = event.momentumPhase();
+    let after_lift = down == 0 || momentum != NSEventPhase::None;
+    mode::touched();
+    log::put(
+        "scroll",
+        fields! {
+            "t" => t, "rx" => rx, "after_lift" => i32::from(after_lift),
+            "dx" => event.scrollingDeltaX(), "dy" => event.scrollingDeltaY(),
+            "phase" => phase_word(event.phase()), "momentum" => phase_word(momentum),
+            "fingers" => down,
+        },
+    );
+    stream::send(json!({"type": "scroll"}));
+}
+
+/// A pinch.
+pub fn magnify(event: &NSEvent) {
+    let rx = now_ms();
+    let t = event.timestamp() * 1000.0;
+    mode::touched();
+    log::put("magnify", fields! {"t" => t, "rx" => rx, "magnification" => event.magnification(), "phase" => phase_word(event.phase())});
+    stream::send(json!({"type": "magnify"}));
+}
+
+/// A click of the pad on the view, which only reaches it in write mode.
+pub fn click(event: &NSEvent, edge: &str) {
+    let rx = now_ms();
+    let t = event.timestamp() * 1000.0;
+    let stroke = core::with(|core| core.pen.current()).map_or(-1, |s| s as i64);
+    mode::touched();
+    log::put("click", fields! {"t" => t, "rx" => rx, "edge" => edge, "stroke" => stroke, "stage" => event.stage()});
+    if edge == "down" {
+        stream::send(json!({"type": "click"}));
+    }
+}

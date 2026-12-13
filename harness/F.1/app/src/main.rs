@@ -19,15 +19,14 @@ fn main() {
         println!("{}", plan.start.word());
         std::process::exit(if matches!(plan.start, Start::Refused { .. }) { REFUSED_STATUS } else { 0 });
     }
+    if let Start::Refused { reason } = &plan.start {
+        eprintln!("f1-harness: refused: {reason}");
+        std::process::exit(REFUSED_STATUS);
+    }
+    let context = tauri::generate_context!();
     match plan.start {
-        Start::Refused { reason } => {
-            eprintln!("f1-harness: refused: {reason}");
-            std::process::exit(REFUSED_STATUS);
-        }
-        Start::SelfCheck => harness::selfcheck::run(tauri::generate_context!()),
-        Start::Session { name } => {
-            eprintln!("f1-harness: the session {name} is not built yet");
-            std::process::exit(REFUSED_STATUS);
-        }
+        Start::SelfCheck => harness::selfcheck::run(context),
+        Start::Session { name } => harness::session::run(&name, context),
+        Start::Refused { .. } => std::process::exit(REFUSED_STATUS),
     }
 }

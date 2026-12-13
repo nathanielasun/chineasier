@@ -20,6 +20,24 @@ use crate::paths;
 const DEADLINE: Duration = Duration::from_secs(20);
 const DEADLINE_STATUS: i32 = 3;
 
+/// Makes the native view in the hidden window and says what it is. The view is not hit
+/// outside write mode, and the self-check has no write mode.
+fn native_view(window: &tauri::WebviewWindow) -> Vec<String> {
+    let Some(mtm) = objc2_foundation::MainThreadMarker::new() else {
+        return vec!["native view: not made (not on the main thread)".to_string()];
+    };
+    let pointer = match window.ns_window() {
+        Ok(pointer) => pointer,
+        Err(error) => return vec![format!("native view: not made (no NSWindow: {error})")],
+    };
+    // SAFETY: tao gives the NSWindow of the window it made, alive while the window is.
+    let ns_window: &objc2_app_kit::NSWindow = unsafe { &*pointer.cast() };
+    match crate::view::install(ns_window, mtm) {
+        Ok(view) => crate::view::describe(&view),
+        Err(error) => vec![format!("native view: not made ({error})")],
+    }
+}
+
 /// Runs the self-check. Never returns.
 pub fn run(context: tauri::Context<tauri::Wry>) -> ! {
     match paths::lock_is_held() {
@@ -59,7 +77,10 @@ pub fn run(context: tauri::Context<tauri::Wry>) -> ! {
                 .focusable(false)
                 .build()
             {
-                Ok(_window) => report.push("window: made, hidden and not focused".to_string()),
+                Ok(window) => {
+                    report.push("window: made, hidden and not focused".to_string());
+                    report.extend(native_view(&window));
+                }
                 Err(error) => report.push(format!("window: not made ({error})")),
             }
             report.push("cursor: no call was made".to_string());
