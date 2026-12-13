@@ -6,7 +6,8 @@
 //! of the application is a trial of five seconds that ends by itself. Its length, and the wait
 //! for nothing, are the table's (`durations.rs`). Where the owner says
 //! that the trial's pointer did not come back, no entry is made for the rest of that start
-//! ([`trial_not_back`]).
+//! ([`trial_not_back`]); nor where the owner passed the trial's wait for the pad, so that the
+//! trial was not made ([`trial_passed`]).
 //!
 //! Out: Escape, read natively; 60 seconds with no touch and no key; the loss of focus; the
 //! machine going to sleep; a panic or a signal that can be caught (`guard.rs`); the watcher
@@ -44,6 +45,8 @@ pub static WATCHER_OK: AtomicBool = AtomicBool::new(false);
 static TRIAL_PENDING: AtomicBool = AtomicBool::new(true);
 /// Set once the owner has said that the trial's pointer did not come back.
 static NOT_BACK: AtomicBool = AtomicBool::new(false);
+/// Set once the owner has passed the trial's wait for the pad: the trial was not made.
+static TRIAL_PASSED: AtomicBool = AtomicBool::new(false);
 static TRIAL_RUNNING: AtomicBool = AtomicBool::new(false);
 static TRIAL_ENDS: AtomicU64 = AtomicU64::new(0);
 static LAST_ACTIVITY: AtomicU64 = AtomicU64::new(0);
@@ -184,6 +187,9 @@ pub fn enter() -> Result<(), String> {
     if NOT_BACK.load(Ordering::SeqCst) {
         return refuse("the pointer did not come back after the trial: close the harness");
     }
+    if TRIAL_PASSED.load(Ordering::SeqCst) {
+        return refuse("the trial was passed and not made, so no part begins in this start: close the harness");
+    }
     let Some(mtm) = MainThreadMarker::new() else {
         return refuse("not on the main thread");
     };
@@ -245,6 +251,15 @@ pub fn trial_not_back() {
     NOT_BACK.store(true, Ordering::SeqCst);
     log::put("event", fields! {"name" => "trial_not_back"});
     crate::watcher::owed();
+}
+
+/// The owner passed the trial's wait for the pad (S3 of the build's second repair): the trial was
+/// not made, and nobody would ask whether the pointer came back after a first entry made later,
+/// so write mode is refused for the rest of this start, as after a pointer that did not come
+/// back. The pad was never held and the pointer never taken, so the watcher is owed nothing.
+pub fn trial_passed() {
+    TRIAL_PASSED.store(true, Ordering::SeqCst);
+    log::put("event", fields! {"name" => "trial_passed"});
 }
 
 /// Turns write mode off, the switch before anything else. Any thread; a no-op when it is off.

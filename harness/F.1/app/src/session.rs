@@ -351,6 +351,12 @@ fn trial_not_back() {
     mode::trial_not_back();
 }
 
+/// The owner passed the trial's wait for the pad: the trial was not made.
+#[tauri::command]
+fn trial_passed() {
+    mode::trial_passed();
+}
+
 /// The page leaves a run of part 18 whose kill still waits.
 #[tauri::command]
 fn kill_disarm(cause: String) {
@@ -604,7 +610,8 @@ pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
         .invoke_handler(tauri::generate_handler![
             hello, way_out_shown, leave_write_mode, set_part, put, answer, now, gestures, ask_touch,
             ask_close, choose, shown, choose_end, ink, capture_keys, heard, arm, readings,
-            readings_stop, alert, set_window, reader, kill, kill_disarm, trial_not_back, device, asks
+            readings_stop, alert, set_window, reader, kill, kill_disarm, trial_not_back, trial_passed, device,
+            asks
         ])
         .on_window_event(|_window, event| match event {
             // A rehearsal's window never takes the keyboard and so never gains or loses focus by

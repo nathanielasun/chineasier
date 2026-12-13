@@ -7,6 +7,11 @@
 // question is passed, the application refuses write mode for the rest of this start and owes
 // the watcher's help after its end, and the page begins no part: it shows the way out,
 // beginning with the keys that close the harness. The run resolves with false then.
+//
+// Where the owner passes the wait for the pad, the trial is not made, and no part begins in
+// this start either (S3 of the build's second repair): write mode is refused for the rest of
+// it, the page says how to close the harness, and the watcher is owed nothing, since the pad
+// was never held. The run resolves with false then as well.
 'use strict';
 
 F1.register({
@@ -26,13 +31,20 @@ F1.register({
     let first = null;
     const off = h.listen((m) => { if (m.type === 'touch' && m.phase === 'down' && !first) first = m; });
     if ((await h.holdPad('start the trial')) === h.PASSED) {
-      // The first entry of this start is the trial all the same, wherever it comes.
+      // A trial that was passed begins no part (S3 of the build's second repair): the two
+      // questions would never be asked in this start, so the application refuses write mode for
+      // the rest of it, as after a pointer that did not come back, and owes the watcher nothing,
+      // since the pad was never held. The pass's `note` line is written as for any pass.
       off();
-      h.say(`<h1>The trial was passed</h1>
-        <p>The first time you press <kbd>T</kbd> in a part, the pad is held for five seconds only, as in the trial, and the pointer
-        comes back by itself. If it does not, take the way out at the top of the screen.</p>`);
-      await h.proceed('go on');
-      return true;
+      await h.invoke('trial_passed');
+      h.say(`<h1>The trial was not made: no part begins</h1>
+        <p>You passed the trial, so the pad was never held and the pointer was never taken.
+        The parts rely on the trial, so none begins in this start, and the harness will not hold the pad before it is closed,
+        whatever key you press.</p>
+        <p>Close the harness: press <kbd>Command</kbd>-<kbd>Q</kbd>. If the window stays, press <kbd>Command</kbd>-<kbd>Tab</kbd>
+        to the terminal that started the harness and press <kbd>Control</kbd>-<kbd>C</kbd> there.
+        Then start it again with the same command: the next start begins with the trial again.</p>`);
+      return false;
     }
     h.say('<h1>The trial</h1><p class="big">Touch the trackpad once, near its lower left corner.</p>');
     const over = h.next((m) => m.type === 'mode' && !m.on);

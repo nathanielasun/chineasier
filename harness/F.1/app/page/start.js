@@ -26,7 +26,8 @@ window.addEventListener('load', async () => {
     h.say('<h1>The watcher is not running</h1><p class="warn">Write mode is refused without it. Close this window and start the harness again, as the sheet says.</p>');
   }
   const trial = h.parts.find((p) => p.part === 0);
-  // After a trial whose pointer did not come back, no part begins (R7 of the build's repair).
+  // After a trial whose pointer did not come back, no part begins (R7 of the build's repair),
+  // nor after a trial that was passed and not made (S3 of the build's second repair).
   if (trial && (await trial.run(h)) === false) return;
   for (;;) {
     const next = ORDER.map((n) => h.parts.find((p) => p.part === n)).find((p) => p && p.part !== 0 && !h.isDone(p.part));
