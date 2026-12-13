@@ -2,10 +2,12 @@
 //!
 //!     f1-harness --self-check                       what can be checked without a hand
 //!     f1-harness --hold-the-pointer [--session NAME]   the owner's session
+//!     f1-harness --rehearse [--session NAME]        the session played without a hand
 //!     f1-harness --plan <flags>                     prints what that start would be, and ends
 //!
 //! `--plan` reads the flags through the same function as a real start and prints one word,
-//! `self-check`, `session` or `refused`, making no window, no lock, no watcher and no call.
+//! `self-check`, `session`, `rehearsal` or `refused`, making no window, no lock, no watcher and
+//! no call.
 
 use harness::start::{self, Start};
 
@@ -27,6 +29,10 @@ fn main() {
     match plan.start {
         Start::SelfCheck => harness::selfcheck::run(context),
         Start::Session { name } => harness::session::run(&name, context),
+        Start::Rehearsal { .. } => {
+            eprintln!("f1-harness: refused: the rehearsal is not built yet");
+            std::process::exit(REFUSED_STATUS);
+        }
         Start::Refused { .. } => std::process::exit(REFUSED_STATUS),
     }
 }

@@ -8,7 +8,7 @@
 mod start;
 
 mod reading_the_arguments {
-    use super::start::{DEFAULT_SESSION, Start, read};
+    use super::start::{DEFAULT_REHEARSAL, DEFAULT_SESSION, Start, read};
 
     fn words(line: &str) -> Vec<String> {
         line.split_whitespace().map(str::to_string).collect()
@@ -25,6 +25,38 @@ mod reading_the_arguments {
             read(&words("--hold-the-pointer --session s-2")).start,
             Start::Session { name: "s-2".to_string() }
         );
+    }
+
+    #[test]
+    fn a_rehearsal_is_read_for_what_it_is_and_never_takes_the_owners_name_by_itself() {
+        assert_eq!(
+            read(&words("--rehearse")).start,
+            Start::Rehearsal { name: DEFAULT_REHEARSAL.to_string() }
+        );
+        assert_ne!(DEFAULT_REHEARSAL, DEFAULT_SESSION);
+        assert_eq!(
+            read(&words("--rehearse --session r-2")).start,
+            Start::Rehearsal { name: "r-2".to_string() }
+        );
+        let plan = read(&words("--plan --rehearse"));
+        assert!(plan.plan_only);
+        assert_eq!(plan.start.word(), "rehearsal");
+    }
+
+    #[test]
+    fn a_rehearsal_is_refused_with_either_other_flag_in_any_order() {
+        for line in [
+            "--rehearse --self-check",
+            "--self-check --rehearse",
+            "--rehearse --hold-the-pointer",
+            "--hold-the-pointer --rehearse",
+            "--rehearse --self-check --hold-the-pointer",
+            "--plan --rehearse --hold-the-pointer",
+            "--plan --rehearse --self-check",
+            "--rehearse --rehearse",
+        ] {
+            assert_eq!(read(&words(line)).start.word(), "refused", "{line}");
+        }
     }
 
     #[test]
