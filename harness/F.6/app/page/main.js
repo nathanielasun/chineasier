@@ -376,20 +376,21 @@ async function atlasPart() {
   raw(`face ${face}`);
   const ratio = window.devicePixelRatio;
   await painted();
-  const { numbers, held } = measure(maxTexture, ratio, face);
-  line("atlas", numbers);
-  await flush();
+  const { numbers, held, drawMs } = measure(maxTexture, ratio, face);
   tell(`atlas side_both=${numbers.side_both} max_texture=${maxTexture} canvas_made=${numbers.canvas_made} glyph_ok=${numbers.glyph_ok}`);
-  const started = performance.now();
   atlas = new Atlas(PIXI, scene.renderer, face, ratio, maxTexture, held);
   scene.setAtlas(atlas);
+  // The atlas that the drawing uses, drawn and sent to the GPU: the one canvas and its sending
+  // where one texture held the atlas, and otherwise every page of it.
+  numbers.draw_ms = (held ? drawMs : 0) + atlas.drawMs;
+  line("atlas", numbers);
   // A line that the form does not list: the atlas the drawing uses.
   line("atlas-drawn", {
     pages: atlas.pages,
     side: atlas.laid.side,
     small: atlas.small,
     large: atlas.large,
-    ms: performance.now() - started,
+    ms: atlas.drawMs,
     ink: scene.inkCount(),
   });
   await flush();

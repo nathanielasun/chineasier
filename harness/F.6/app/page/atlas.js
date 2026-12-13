@@ -202,7 +202,11 @@ void main() { colour = texture(atlas, uv); }`;
  * Statement 3: the atlas of both sizes drawn once into one canvas, put into one WebGL 2
  * texture, and a glyph of its last row drawn and read back. Returns the numbers of the
  * `atlas` line, and the canvas where one texture held the atlas, so that the drawing may
- * use it as it stands.
+ * use it as it stands, with the time its drawing took in `drawMs`.
+ *
+ * `draw_ms` is left for the caller: it is the time of the atlas that the drawing uses, drawn
+ * and sent to the GPU (harness/F.6/SESSION.md), which is this drawing and its sending by
+ * `Atlas` where one texture holds the atlas, and the pages of `Atlas` alone where it does not.
  */
 export function measure(maxTexture, ratio, face) {
   const small = Math.round(SMALL_PT * ratio);
@@ -232,8 +236,10 @@ export function measure(maxTexture, ratio, face) {
   if (context) {
     numbers.canvas_made = 1;
     drawGlyphs(context, laid, 0, small, large, face);
+    // A 2D canvas may put off its drawing until it is read: one pixel read makes it draw now.
+    context.getImageData(0, 0, 1, 1);
   }
-  numbers.draw_ms = performance.now() - started;
+  const drawMs = performance.now() - started;
 
   const target = document.createElement("canvas");
   target.width = small;
@@ -277,9 +283,9 @@ export function measure(maxTexture, ratio, face) {
     const paged = layout(maxTexture, small, large);
     numbers.pages = paged ? paged.heights.length : 0;
     release(canvas);
-    return { numbers, held: null };
+    return { numbers, held: null, drawMs };
   }
-  return { numbers, held: { canvas, laid, small, large } };
+  return { numbers, held: { canvas, laid, small, large }, drawMs };
 }
 
 /**
@@ -310,8 +316,13 @@ export class Atlas {
     return this.sources.length;
   }
 
+  /**
+   * Draws the pages that are not `given` and sends every page to the GPU. `drawMs` is the
+   * time from the start to the end of the upload, which `finish` waits for.
+   */
   build(given) {
     const { PIXI, laid } = this;
+    const started = performance.now();
     for (let page = 0; page < laid.heights.length; page++) {
       let canvas = page === 0 ? given : null;
       if (!canvas) {
@@ -331,6 +342,8 @@ export class Atlas {
       this.renderer.texture.initSource(source);
       release(canvas);
     }
+    this.renderer.gl?.finish();
+    this.drawMs = performance.now() - started;
     for (const [name, glyph, at] of [
       ["small", this.small, laid.small],
       ["large", this.large, laid.large],
