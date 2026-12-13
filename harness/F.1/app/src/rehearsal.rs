@@ -5,17 +5,23 @@
 //! order, the switch, the rule of the pen, choosing, the marks, the `done` records, the log.
 //!
 //! What only a rehearsal has lives here, in one value that [`run`] makes and that nothing else
-//! makes: the made-up cursor that stands behind the switch. [`run`] is reached from `main` alone,
+//! makes: the made-up cursor that stands behind the switch, and the player (`player.rs`, a
+//! private module), which plays what the page waits for. [`run`] is reached from `main` alone,
 //! for the start that the reader of the arguments read as a rehearsal, after
 //! `run::set(Run::Rehearsal)`. Every accessor below gives nothing where that value was never
 //! made, so that a start with `--hold-the-pointer` can reach none of it.
 
+use std::sync::mpsc::{self, Sender};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
+
+use serde_json::Value;
 
 use crate::clock::now_ms;
 use crate::switch::System;
 use crate::{durations, fields, log, mode, run};
+
+mod player;
 
 /// The status of a rehearsal whose part did not come to its end within its time in the table
 /// (SESSION.md, "The statuses"): not 0, and none of the others a start gives (2 refused, 75 the
@@ -93,6 +99,8 @@ impl MadeUp {
 /// What only a rehearsal has.
 struct Rehearsal {
     cursor: Mutex<MadeUp>,
+    /// The waits of the page, to the player.
+    asks: Sender<player::Ask>,
 }
 
 static REHEARSAL: OnceLock<Rehearsal> = OnceLock::new();
@@ -105,6 +113,22 @@ fn get() -> Option<&'static Rehearsal> {
 #[must_use]
 pub fn cursor() -> Option<MutexGuard<'static, MadeUp>> {
     get().map(|r| r.cursor.lock().unwrap_or_else(std::sync::PoisonError::into_inner))
+}
+
+/// The page waits for what a hand, the keyboard or the system would give: in a rehearsal the
+/// player is told, and in any other start nothing is done.
+pub fn asked(wait: String, detail: Value) {
+    if let Some(rehearsal) = get() {
+        let (part, tag) = log::part();
+        let _ = rehearsal.asks.send(player::Ask { wait, detail, part, tag });
+    }
+}
+
+/// In a rehearsal, the player's answers to the watcher's questions that wait for the terminal,
+/// each question given as (name, text); nothing in any other start.
+#[must_use]
+pub fn terminal_answers(questions: &[(String, String)]) -> Option<Vec<(String, i32)>> {
+    get().map(|_| player::terminal_answers(questions))
 }
 
 /// What the made-up cursor was asked, written at the end of a start that ends by itself: it
@@ -164,10 +188,16 @@ pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
         eprintln!("f1-harness: a rehearsal was started in a process that is not one; nothing is started");
         std::process::exit(2);
     }
-    let made = Rehearsal { cursor: Mutex::new(MadeUp::default()) };
+    let (asks, waits) = mpsc::channel();
+    let made = Rehearsal { cursor: Mutex::new(MadeUp::default()), asks };
     if REHEARSAL.set(made).is_err() {
         eprintln!("f1-harness: the rehearsal was made twice; it ends here");
         std::process::exit(2);
+    }
+    let played = player::Player::new(waits);
+    if let Err(error) = std::thread::Builder::new().name("f1-rehearsal-player".into()).spawn(move || played.run()) {
+        eprintln!("f1-harness: the rehearsal's player could not be started ({error})");
+        std::process::exit(1);
     }
     watch_the_parts();
     crate::session::run(name, context)

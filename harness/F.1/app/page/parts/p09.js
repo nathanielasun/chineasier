@@ -27,9 +27,9 @@ F1.register({
       if ((await h.holdPad(`begin ${title}`)) === h.PASSED) return;
       // Asks for what `test` accepts, as capture `what` pairs it; re-asks for the pad where write
       // mode ends. Resolves with false where the owner passed the wait.
-      const asked = async (what, test, wait) => {
+      const asked = async (what, test, wait, detail) => {
         for (;;) {
-          const m = await h.next((x) => test(x) || (x.type === 'mode' && !x.on), 0, wait);
+          const m = await h.next((x) => test(x) || (x.type === 'mode' && !x.on), 0, wait, detail);
           if (m === h.PASSED) return false;
           if (m.type !== 'mode') return true;
           await h.invoke('capture_keys', { what: 'none', layout });
@@ -41,14 +41,14 @@ F1.register({
       taps: for (const [code, label] of [['ShiftLeft', 'the left Shift'], ['ShiftRight', 'the right Shift']]) {
         for (let done = 0; done < 10; done += 1) {
           h.say(`<h1>${title}: tap ${label}</h1><p class="big">Press and release it: ${10 - done} left</p>`);
-          if (!(await asked('taps', (x) => x.type === 'tap' && x.key === code, 'taps'))) break taps;
+          if (!(await asked('taps', (x) => x.type === 'tap' && x.key === code, 'taps', { key: code }))) break taps;
         }
       }
       await h.invoke('capture_keys', { what: 'keys', layout });
       keys: for (const [name, label] of keys) {
         for (let done = 0; done < 5; done += 1) {
           h.say(`<h1>${title}: press ${label}</h1><p class="big">${name}: ${5 - done} left</p>`);
-          if (!(await asked('keys', (x) => x.type === 'keyhit', 'keys'))) break keys;
+          if (!(await asked('keys', (x) => x.type === 'keyhit', 'keys', { key: name }))) break keys;
         }
       }
       await h.invoke('capture_keys', { what: 'none', layout });

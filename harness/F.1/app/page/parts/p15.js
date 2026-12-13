@@ -51,6 +51,7 @@ F1.register({
         const off = h.listen((m) => { if (m.type === 'touch' && m.pen) { last = performance.now(); if (m.phase === 'up') strokes += 1; } });
         const began = performance.now();
         const pass = h.passable('ten_minutes');
+        h.asks('ten_minutes', { write: true });
         while (!pass.passed && performance.now() - began < LIMIT && !(strokes >= 2 && performance.now() - last > h.D.character_done_ms)) await h.sleep(h.D.poll_ms);
         pass.stop();
         off();

@@ -331,6 +331,20 @@ fn kill(tag: String) {
     crate::watcher::kill_planned(&tag);
 }
 
+/// The page waits for what a hand, the keyboard or the system would give. A rehearsal's player is
+/// told (`rehearsal.rs`); in any other start nothing is done, and the owner's page sends none.
+#[tauri::command]
+fn asks(wait: String, detail: Value) {
+    crate::rehearsal::asked(wait, detail);
+}
+
+/// What Command-Q does: the application ends through its own end (`RunEvent::Exit` in `run`).
+pub fn close() {
+    if let Some(app) = APP.get() {
+        app.exit(0);
+    }
+}
+
 /// The owner answered that the trial's pointer did not come back.
 #[tauri::command]
 fn trial_not_back() {
@@ -588,7 +602,7 @@ pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
         .invoke_handler(tauri::generate_handler![
             hello, way_out_shown, leave_write_mode, set_part, put, answer, now, gestures, ask_touch,
             ask_close, choose, shown, choose_end, ink, capture_keys, heard, arm, readings,
-            readings_stop, alert, set_window, reader, kill, kill_disarm, trial_not_back, device
+            readings_stop, alert, set_window, reader, kill, kill_disarm, trial_not_back, device, asks
         ])
         .on_window_event(|_window, event| match event {
             // A rehearsal's window never takes the keyboard and so never gains or loses focus by

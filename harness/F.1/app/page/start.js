@@ -33,6 +33,7 @@ window.addEventListener('load', async () => {
     if (!next) {
       await h.setPart(0, '');
       h.say(`<h1>The session is complete</h1><p>Every part is done. Close the window (<kbd>Command</kbd>-<kbd>Q</kbd>) and run the reckoning, as the sheet says.</p>${list(h, null)}`);
+      await h.asks('quit');
       return;
     }
     await h.setPart(0, '');

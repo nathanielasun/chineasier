@@ -57,9 +57,16 @@ const F1 = (() => {
     watch.resolve(h.PASSED);
   });
 
+  // In a rehearsal, the page tells the application's player what it waits for that a hand, the
+  // keyboard or the system would give: the wait's name, as for the key P, and what the player
+  // needs to give it rightly (`detail`). The player plays it into the paths the owner's hand
+  // takes. In the owner's session nothing is sent.
+  h.asks = (wait, detail = {}) => (h.info && h.info.rehearsal ? h.invoke('asks', { wait, detail }) : Promise.resolve());
+
   // Resolves with the first message that `test` accepts; with null after `ms` where it is
-  // given; and, where `wait` names the wait, with h.PASSED when the owner passes it.
-  h.next = (test, ms, wait) => new Promise((resolve) => {
+  // given; and, where `wait` names the wait, with h.PASSED when the owner passes it. A rehearsal's
+  // player is told of a named wait, with `detail`, once the page listens.
+  h.next = (test, ms, wait, detail) => new Promise((resolve) => {
     let timer = null;
     let over = false;
     const watch = wait ? h.passable(wait) : null;
@@ -74,10 +81,11 @@ const F1 = (() => {
     const off = h.listen((m) => { if (test(m)) finish(m); });
     if (watch) watch.promise.then(finish);
     if (ms) timer = setTimeout(() => finish(null), ms);
+    if (wait) h.asks(wait, detail);
   });
   // Resolves with the name of the first of `names` pressed; null after `ms`; h.PASSED where
   // `wait` names a wait that the owner passed.
-  h.key = (names, ms, wait) => h.next((m) => m.type === 'key' && names.includes(m.name), ms, wait)
+  h.key = (names, ms, wait) => h.next((m) => m.type === 'key' && names.includes(m.name), ms, wait, { keys: names })
     .then((m) => (m === h.PASSED ? m : m && m.name));
 
   // Every key the page hears goes to the application, which pairs it with the key it read
@@ -233,7 +241,7 @@ const F1 = (() => {
   // the owner passed the wait, which closes the ask with no line, since no touch was missed.
   h.askTouch = async (tag, wait = 'touch') => {
     await h.invoke('ask_touch', { tag });
-    const m = await h.next((x) => (x.type === 'asked' && x.tag === tag) || (x.type === 'key' && x.name === 'Return'), 0, wait);
+    const m = await h.next((x) => (x.type === 'asked' && x.tag === tag) || (x.type === 'key' && x.name === 'Return'), 0, wait, { tag });
     if (m === h.PASSED) {
       await h.invoke('ask_close', { tag, passed: true });
       return h.PASSED;
@@ -274,7 +282,7 @@ const F1 = (() => {
         h.say(prompt(i));
         for (;;) {
           if (!(await h.padFor('go on'))) return h.PASSED;
-          const m = await h.next((x) => (x.type === 'touch' && x.pen && (x.phase === 'up' || x.phase === 'cancel')) || (x.type === 'mode' && !x.on), 0, 'strokes');
+          const m = await h.next((x) => (x.type === 'touch' && x.pen && (x.phase === 'up' || x.phase === 'cancel')) || (x.type === 'mode' && !x.on), 0, 'strokes', { index: i });
           if (m === h.PASSED) return h.PASSED;
           if (m.type === 'touch') break;
         }
@@ -286,8 +294,9 @@ const F1 = (() => {
   };
 
   // Counts down `seconds`, showing `text(left)` each second (a step of the table); resolves early
-  // if `stop()` is true.
-  h.countdown = async (seconds, text, stop = () => false) => {
+  // if `stop()` is true. `doing` names what the owner does meanwhile, for a rehearsal's player.
+  h.countdown = async (seconds, text, stop = () => false, doing = '') => {
+    if (doing) h.asks('countdown', { doing, ms: seconds * h.D.countdown_step_ms });
     for (let left = seconds; left > 0; left -= 1) {
       h.say(text(left));
       await h.sleep(h.D.countdown_step_ms);
@@ -327,7 +336,7 @@ const F1 = (() => {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     await h.invoke('shown');
     const off = h.listen((m) => { if (m.type === 'lit') light(m.place); });
-    const m = await h.next((x) => x.type === 'chosen' || (x.type === 'mode' && !x.on), ms, wait);
+    const m = await h.next((x) => x.type === 'chosen' || (x.type === 'mode' && !x.on), ms, wait, { choose: true });
     off();
     light('');
     if (m === h.PASSED) return h.PASSED;

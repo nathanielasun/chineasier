@@ -19,7 +19,7 @@ F1.register({
     if ((await h.holdPad('begin')) === h.PASSED) return;
     await h.invoke('readings', { every: h.D.readings_every_ms, total: 0 });
     h.ink.enable(true);
-    await h.countdown(30, (left) => `<h1>Draw anything</h1><p class="big">${left} seconds</p>`);
+    await h.countdown(30, (left) => `<h1>Draw anything</h1><p class="big">${left} seconds</p>`, undefined, 'draw');
     h.ink.enable(false);
     h.say(`<h1>Now press <kbd>Command</kbd>-<kbd>Tab</kbd> to another application</h1>
       <p>Move the pointer there with your finger for a few seconds, then come back here with <kbd>Command</kbd>-<kbd>Tab</kbd>.</p>`);
@@ -28,7 +28,7 @@ F1.register({
     await h.setPart(6, 'after');
     if ((await h.holdPad('draw again')) === true) {
       h.ink.enable(true);
-      await h.countdown(30, (left) => `<h1>Draw anything</h1><p class="big">${left} seconds</p>`);
+      await h.countdown(30, (left) => `<h1>Draw anything</h1><p class="big">${left} seconds</p>`, undefined, 'draw');
       h.ink.enable(false);
     }
     await h.invoke('readings_stop');

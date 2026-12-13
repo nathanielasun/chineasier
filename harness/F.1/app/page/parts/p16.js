@@ -27,7 +27,7 @@ F1.register({
     for (const [key, kind, label] of changes) {
       if (!(await h.padFor(kind === 'move' ? 'begin' : 'go on'))) break;
       h.say(`<h1>${label}</h1>`);
-      if ((await h.next((m) => m.type === 'window' && m.kind === kind, 0, `window_${kind}`)) === h.PASSED) break;
+      if ((await h.next((m) => m.type === 'window' && m.kind === kind, 0, `window_${kind}`, { key })) === h.PASSED) break;
       h.say('<h1>Wait a moment</h1>');
       await h.next((m) => m.type === 'settled' && m.kind === kind, h.D.settled_wait_ms);
       await h.setPart(16, kind);
@@ -36,7 +36,6 @@ F1.register({
         if ((await h.askTouch(kind)) === h.PASSED) break;
         await h.sleep(h.D.between_touches_ms);
       }
-      void key;
     }
     await h.invoke('arm', { keys: [] });
     await h.releasePad();

@@ -230,6 +230,13 @@ pub fn ask_questions(session: &Path, log_path: &Path) {
     if questions.is_empty() {
         return;
     }
+    // A rehearsal's player answers in place of the owner (`rehearsal.rs`).
+    if let Some(given) = crate::rehearsal::terminal_answers(&questions) {
+        for (name, value) in given {
+            keep_answer(&answers_path, &mut answers, &name, value);
+        }
+        return;
+    }
     if !std::io::stdin().is_terminal() {
         eprintln!("f1-harness: {} question(s) of the watcher wait for a terminal, and stay unanswered", questions.len());
         return;

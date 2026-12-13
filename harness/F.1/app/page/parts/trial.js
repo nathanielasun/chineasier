@@ -35,7 +35,9 @@ F1.register({
       return true;
     }
     h.say('<h1>The trial</h1><p class="big">Touch the trackpad once, near its lower left corner.</p>');
-    await h.next((m) => m.type === 'mode' && !m.on);
+    const over = h.next((m) => m.type === 'mode' && !m.on);
+    await h.asks('trial_touch');
+    await over;
     off();
     if (first) {
       const corner = first.x < 0.5 && first.y < 0.5;

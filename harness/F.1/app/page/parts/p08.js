@@ -18,7 +18,7 @@ F1.register({
     h.ink.record = true;
     h.ink.enable(true);
     const flusher = setInterval(() => { h.ink.flush(); }, h.D.ink_flush_every_ms);
-    await h.countdown(30, (left) => `<h1>Write freely, and watch the ink</h1><p class="big">${left} seconds</p>`);
+    await h.countdown(30, (left) => `<h1>Write freely, and watch the ink</h1><p class="big">${left} seconds</p>`, undefined, 'write');
     clearInterval(flusher);
     h.ink.enable(false);
     h.ink.record = false;

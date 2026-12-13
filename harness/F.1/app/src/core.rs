@@ -54,12 +54,19 @@ impl Core {
         match found {
             Some(index) => self.touches[index].1,
             None => {
-                let stroke = self.next_stroke;
-                self.next_stroke += 1;
+                let stroke = self.new_stroke();
                 self.touches.push((identity.clone(), stroke));
                 stroke
             }
         }
+    }
+
+    /// A new stroke's number. A touch that AppKit did not give, a rehearsal's, has no identity
+    /// to keep, and its player keeps its stroke itself.
+    pub fn new_stroke(&mut self) -> u64 {
+        let stroke = self.next_stroke;
+        self.next_stroke += 1;
+        stroke
     }
 }
 
