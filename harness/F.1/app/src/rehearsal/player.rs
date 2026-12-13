@@ -64,7 +64,8 @@ pub fn answer(name: &str) -> Option<i32> {
         | "trial_pointer_seen_moving"
         | "s009_trial_alert_heard"
         | "s017_seen_moving" => Some(1),
-        "s006_seen" | "s008_lag" | "s009_alert_sounded" | "s015_seen" | "s016_flash" => Some(0),
+        "s006_seen" | "s008_lag" | "s009_alert_sounded" | "s015_seen" => Some(0),
+        _ if name.starts_with("s016_flash_") => Some(0),
         _ if name.starts_with("s018_") && name.ends_with("_seen_moving") => Some(1),
         _ => None,
     }

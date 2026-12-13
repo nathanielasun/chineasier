@@ -58,8 +58,12 @@ pub struct Durations {
     pub alert_pause_ms: f64,
     /// The pause after Escape in part 9, before its question.
     pub escape_pause_ms: f64,
-    /// The longest part 16 waits for the reading at the view's middle after a change.
+    /// The longest part 16 waits for the reading at the view's middle after a change, and the
+    /// page for the window to be as it asked.
     pub settled_wait_ms: f64,
+    /// How long the pointer is read at every frame after a change of part 16 (W7 of the build's
+    /// fifth round).
+    pub frame_readings_ms: f64,
     /// How often the pointer is read in parts 6 and 15.
     pub readings_every_ms: f64,
     /// How often, and how long, the pointer is read after waking in part 17.
@@ -108,6 +112,7 @@ pub const OWNER: Durations = Durations {
     alert_pause_ms: 800.0,
     escape_pause_ms: 500.0,
     settled_wait_ms: 4_000.0,
+    frame_readings_ms: 2_000.0,
     readings_every_ms: 1_000.0,
     wake_readings_every_ms: 250.0,
     wake_readings_ms: 10_000.0,
@@ -145,6 +150,7 @@ pub const REHEARSAL: Durations = Durations {
     alert_pause_ms: 50.0,
     escape_pause_ms: 50.0,
     settled_wait_ms: 1_500.0,
+    frame_readings_ms: 300.0,
     readings_every_ms: 100.0,
     wake_readings_every_ms: 50.0,
     wake_readings_ms: 600.0,

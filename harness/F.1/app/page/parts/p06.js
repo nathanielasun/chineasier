@@ -17,6 +17,7 @@ F1.register({
     // that the readings with the pad free begin at the parked middle and not where the pointer
     // lay before T (R4 of the build's repair).
     if ((await h.holdPad('begin')) === h.PASSED) return;
+    h.sightKey(true);
     await h.invoke('readings', { every: h.D.readings_every_ms, total: 0 });
     h.ink.enable(true);
     await h.countdown(30, (left) => `<h1>Draw anything</h1><p class="big">${left} seconds</p>`, undefined, 'draw');
@@ -33,6 +34,7 @@ F1.register({
     }
     await h.invoke('readings_stop');
     await h.releasePad();
+    h.sightKey(false);
     await h.answer('s006_seen', 'Did you see the pointer at any moment while the pad was held?');
   },
 });

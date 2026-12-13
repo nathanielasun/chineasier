@@ -391,6 +391,33 @@ fn set_window(kind: String) -> Result<(), String> {
     result.map_err(|e| e.to_string())
 }
 
+/// What the page is asking now, in its words, for the line of a sighting (W7 of the build's fifth
+/// round; `keys.rs`).
+#[tauri::command]
+fn asking(text: String) {
+    keys::set_asking(&text);
+}
+
+/// One reading of the pointer at a frame of the page, for two seconds after each change of part
+/// 16 (W7 of the build's fifth round): with the middle of the native view and `per_frame` 1, under
+/// the change's tag.
+#[tauri::command]
+fn frame_reading(tag: String) {
+    mode::on_main(move || {
+        let centre = MainThreadMarker::new().zip(core::view()).and_then(|(mtm, pad)| view::centre(&pad, mtm));
+        let (Some((cx, cy)), Some((x, y))) = (centre, mode::pointer()) else {
+            return;
+        };
+        log::put(
+            "pointer",
+            fields! {
+                "tag" => tag, "x" => x, "y" => y, "cx" => cx, "cy" => cy,
+                "held" => i32::from(mode::ON.load(Ordering::SeqCst)), "per_frame" => 1,
+            },
+        );
+    });
+}
+
 #[tauri::command]
 fn reader(on: bool) {
     crate::reader::switch(on);
@@ -755,7 +782,7 @@ pub fn run(name: &str, parts: Option<Vec<i64>>, context: tauri::Context<tauri::W
             hello, way_out_shown, leave_write_mode, set_part, put, answer, now, gestures, ask_touch,
             ask_close, choose, shown, choose_end, ink, capture_keys, heard, arm, readings,
             readings_stop, alert, set_window, reader, kill, kill_disarm, trial_not_back, trial_passed, device,
-            asks
+            asks, asking, frame_reading
         ])
         .on_window_event(|_window, event| match event {
             // A rehearsal's window never takes the keyboard and so never gains or loses focus by

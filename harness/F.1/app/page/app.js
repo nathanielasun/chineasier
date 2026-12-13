@@ -116,7 +116,19 @@ const F1 = (() => {
   }
 
   // Text, foot and mode -------------------------------------------------------------------
-  h.say = (html) => { $('text').innerHTML = html; };
+  // What the page asks, in its words: the heading of the screen, and its large line where it has
+  // one. The application keeps it for the line of a sighting (W7 of the build's fifth round).
+  let asked = '';
+  h.say = (html) => {
+    $('text').innerHTML = html;
+    const head = $('text').querySelector('h1');
+    const big = $('text').querySelector('.big');
+    const words = [head, big].filter(Boolean).map((e) => e.textContent.replace(/\s+/g, ' ').trim()).join(': ').slice(0, 200);
+    if (words !== asked) {
+      asked = words;
+      h.invoke('asking', { text: words }).catch(() => {});
+    }
+  };
   h.foot = (html) => { $('foot').innerHTML = html; };
   function showMode(message) {
     h.mode = !!message.on;
@@ -133,10 +145,30 @@ const F1 = (() => {
   h.done = (part) => h.put('done', { part });
   h.register = (part) => { h.parts.push(part); };
 
-  // An owner's answer, Y for yes and N for no, kept in answers.json as 1 or 0. Resolves with
-  // the value, or with null where the owner passed the question, which then has no answer.
+  // The sight key, V (W7 of the build's fifth round): while the pad is held in parts 6, 15 and
+  // 16, the owner presses it whenever the pointer is seen; it costs nothing. The foot names it
+  // while a part shows it, and counts what the application noted.
+  let sightings = 0;
+  h.sightKey = (on) => {
+    sightings = 0;
+    $('sight').hidden = !on;
+    $('sight-count').textContent = '';
+  };
+  h.listen((m) => {
+    if (m.type !== 'sighted') return;
+    sightings += 1;
+    $('sight-count').textContent = ` Noted: ${sightings}.`;
+  });
+
+  // The question of parts 15 and 16, asked while the pad is still held (W7).
+  h.SEEN_QUESTION = 'While the pad was held, before this question appeared, did you see the pointer?';
+
+  // An owner's answer, Y for yes and N for no, kept in answers.json as 1 or 0, and a `question`
+  // line written when it is asked. Resolves with the value, or with null where the owner passed
+  // the question, which then has no answer.
   h.answer = async (name, question) => {
     h.say(`<h1>A question</h1><p class="big">${question}</p>`);
+    await h.put('question', { name, text: question });
     h.foot('Press <kbd>Y</kbd> for yes or <kbd>N</kbd> for no.');
     const key = await h.key(['Y', 'N'], 0, `answer:${name}`);
     h.foot('');
@@ -387,6 +419,21 @@ const F1 = (() => {
     if (m === h.PASSED) return h.PASSED;
     return m && m.type === 'chosen' ? m : null;
   };
+
+  // For a while after a change of the window in part 16, the pointer read at every frame of the
+  // page, under the change's tag (W7 of the build's fifth round).
+  h.readEachFrame = (tag, ms) => new Promise((resolve) => {
+    const began = performance.now();
+    const step = () => {
+      if (performance.now() - began >= ms) {
+        resolve();
+        return;
+      }
+      h.invoke('frame_reading', { tag }).catch(() => {});
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
 
   // The window set to a kind (`least`, `normal`, `full`), and the page given time to settle. A
   // size asked for at full screen is set by the application once the window has left it (W7 of
