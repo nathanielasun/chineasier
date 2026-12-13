@@ -375,6 +375,16 @@ def length_mm(samples: list[Sample]) -> float:
     return sum(distance(a.at, b.at) for a, b in zip(samples, samples[1:]))
 
 
+def extent_mm(samples: list[Sample]) -> float:
+    """The diagonal of the smallest box, with sides along the pad's axes, that holds the samples'
+    positions, in mm: how far a stroke went, whatever its path (Y3; SESSION.md, statement 5)."""
+    if not samples:
+        return 0.0
+    xs = [x.at[0] for x in samples]
+    ys = [x.at[1] for x in samples]
+    return math.hypot(max(xs) - min(xs), max(ys) - min(ys))
+
+
 # --------------------------------------------------------------------------------------------
 # Statement 1's figures, for any reading of a sample's pressure.
 
@@ -757,16 +767,17 @@ def arriving_contact(scan_list: list[tuple[float, list[dict]]], contacts: list[d
 
 def s005(s: Session):
     s.need_part(5)
-    # The finger and the palm are told apart by their paths, and `role` is not read (W5 and R7 of the
-    # build's fifth round; SESSION.md, statement 5). In each scan of a block with two touching contacts
-    # or more, the contact whose private stroke has the longer path over the block is the finger, the
-    # earlier-begun of two as long; a stroke that is a palm in any scan is a palm.
+    # The finger and the palm are told apart by where their strokes go, and `role` is not read (W5 and R7
+    # of the build's fifth round; SESSION.md, statement 5). In each scan of a block with two touching
+    # contacts or more, the contact whose private stroke has the greater extent over the block is the
+    # finger, the earlier-begun of two as great; a stroke that is a palm in any scan is a palm. The extent,
+    # and not the path, since a resting heel's jitter makes a long path over a small extent (Y3).
     contacts = s.of("contact", 5)
     palms: set[object] = set()
     for tag in (*BLOCKS5, "slow"):
         block = [c for c in contacts if c.get("tag") == tag]
         grouped = strokes(s, block)
-        path = {key: length_mm(samples) for key, samples in grouped.items()}
+        extent = {key: extent_mm(samples) for key, samples in grouped.items()}
         began = {key: samples[0].rx for key, samples in grouped.items()}
         by_scan: OrderedDict[object, list[dict]] = OrderedDict()
         for c in block:
@@ -775,7 +786,7 @@ def s005(s: Session):
             keys = list(dict.fromkeys(s.stroke_of(c) for c in members))
             if len(keys) < 2:
                 continue
-            finger = min(keys, key=lambda key: (-path[key], began[key]))
+            finger = min(keys, key=lambda key: (-extent[key], began[key]))
             palms.update(key for key in keys if key != finger)
     palm_scans = {c.get("scan") for c in contacts if s.stroke_of(c) in palms}
     finger = [c for c in contacts if s.stroke_of(c) not in palms]
@@ -858,8 +869,9 @@ def s005(s: Session):
     }
     holds = kind_share < 0.15 or kind_share <= block_share
     return ("holds" if holds else "fails"), numbers, [
-        "The finger and the palm are told apart by their paths: in each scan with two touching contacts, the one whose "
-        "stroke has the longer path over the block is the finger. The numbers are the finger's.",
+        "The finger and the palm are told apart by where their strokes go: in each scan with two touching contacts, the "
+        "one whose stroke has the greater extent over the block (the diagonal of the box around its touching samples, in "
+        "mm) is the finger. The numbers are the finger's.",
         "An arrival is counted where its arriving contact is of a palm stroke and the finger touched in the 100 ms "
         "before it; one with fewer than three finger samples in the 100 ms from it is in palm_arrivals_cut_short "
         "and in neither median of the change.",
