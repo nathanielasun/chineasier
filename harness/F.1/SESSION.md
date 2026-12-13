@@ -314,24 +314,47 @@ one. `cancels_one_finger` counts `touch` lines of part 1 with `phase` `cancel` a
 `fingers` 1. The rule holds when `matched_share` is at least 0.95 and
 `strokes_only_private` is 0.
 
-**5** (part 5, `tag` `down1`, `up1`, `down2`, `up2`, `slow`; the finger is the `contact`
-lines whose `role` is `pen`): `median_down`, `median_up`, `median_down1`, `median_up1`,
-`median_down2`, `median_up2`, `block_diff_down`, `block_diff_up`, `kind_diff`, `kind_diff_share`,
-`block_diff_share`, `arrival_change_median`, `arrival_change_signed_median`,
-`resting_arrived`, `stray_noted`. A kind's median is over the
-moving samples of both its blocks together; `block_diff_down` is the absolute difference of
+**5** (part 5, `tag` `down1`, `up1`, `down2`, `up2`, `slow`). **The finger and the palm are told apart by their
+paths, and `role` is not read** (W5: in the first sitting the palm came down first and was taken as the pen).
+A *block* is the lines of one `tag` of part 5 that are read, and the *path* of a private stroke (R2) over a block is the
+sum of the distances in mm between its consecutive samples in that block. In each scan of a block with two or more
+touching contacts, the contact whose stroke has the longest path over the block is the finger and each other is a
+palm; where two paths are equal the stroke whose first sample has the smaller `rx` is the finger. A stroke is a palm
+when it is a palm in any scan, and every other stroke is a finger (a stroke that is alone in all its scans is a finger).
+Everything below that says "the finger's" is read over the finger strokes, and "a palm touching" is a scan in which a palm
+stroke has a touching contact.
+
+Names: `median_down`, `median_up`, `median_down1`, `median_up1`, `median_down2`, `median_up2`, `block_diff_down`,
+`block_diff_up`, `kind_diff`, `kind_diff_share`, `block_diff_share`, `arrival_change_median`,
+`arrival_change_signed_median`, `resting_arrived`, `stray_noted`, and, new, `palm_touching_share_down1`,
+`palm_touching_share_down2`, `palm_first_as_pen` and `palm_arrivals_while_drawing`. A kind's median is over the
+finger's moving samples of both its blocks together; `block_diff_down` is the absolute difference of
 `median_down1` and `median_down2`, `kind_diff` that of `median_down` and `median_up`.
 `kind_diff_share` is `kind_diff` over `median_up`; `block_diff_share` is the larger, of the
 two kinds, of `block_diff_down` and `block_diff_up`, each over `median_up` (0 where it is 0).
 The rule holds when `kind_diff_share` is under 0.15 or is no more than `block_diff_share`.
-The change at an arrival, for each `event` named `palm_arrives` of part 5 (the application writes it only in the slow stroke, `tag` `slow`), is the median of
-the finger's `contact` pressures (tag `slow`, any speed) in the 100 ms from the arrival (from
-it, not after it) less that in the 100 ms before it (from 100 ms before, up to but not
-including the arrival), by `rx`, as a share of the latter (0 where that is 0).
-`arrival_change_median` is the median over the arrivals of the change taken without its
-sign; `arrival_change_signed_median` the median of the changes with their sign.
-`resting_arrived` counts `touch` lines of part 5 with `phase` `down` and `resting` 1,
-`stray_noted` those with `stray` 1.
+
+- `palm_touching_share_down1` (and `_down2`) is the share of the finger's moving samples of the block `down1`
+  (`down2`) that stand in a scan where a palm is touching (0 of no moving sample).
+- **No palm on the pad.** Where either of those two shares is under 0.5, the statement is `none` and its line is
+  `s005 none: part 5 had no palm on the pad`: no file, and nothing of it is judged. This comes after the check that part 5 was
+  finished with no wait passed, and before the numbers.
+- `palm_first_as_pen` is the number of `touch` lines of part 5 with `phase` `down` and `pen` 1 whose found contact (as
+  statement 4 finds it: the nearest contact of the newest scan not after the line's `rx`, within 8 mm and 25 ms) is of a palm
+  stroke: a palm that came down first and was taken for the pen.
+- `palm_arrivals_while_drawing` is the number of `event` lines `palm_arrives` of part 5 that stand while the finger draws:
+  among the finger strokes of the `slow` block one has a touching sample with `rx` before the event's and one with `rx` at or
+  after it. (The application writes `palm_arrives` in the slow stroke alone, for a second contact that comes into a touching
+  state while another is touching, whichever of the two began first, and not again within 300 ms: so an event may be the finger's own
+  landing, which this number leaves out.)
+- The change at an arrival is taken for each of the arrivals counted by `palm_arrivals_while_drawing` and for them alone: it is the
+  median of the finger's `contact` pressures (finger strokes of the block `slow`, any speed) in the 100 ms from the arrival (from
+  it, not after it) less that in the 100 ms before it (from 100 ms before, up to but not
+  including the arrival), by `rx`, as a share of the latter (0 where that is 0).
+  `arrival_change_median` is the median over those arrivals of the change taken without its
+  sign; `arrival_change_signed_median` the median of the changes with their sign.
+- `resting_arrived` counts `touch` lines of part 5 with `phase` `down` and `resting` 1,
+  `stray_noted` those with `stray` 1.
 
 **6** (part 6, `tag` `before` or `after`, `touch` lines; `pointer` lines with `held`; the
 answer `s006_seen`): `began_before`, `moved_before`, `ended_before`, `cancelled_before`, `began_after`,
