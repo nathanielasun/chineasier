@@ -11,9 +11,16 @@
 //! made, so that a start with `--hold-the-pointer` can reach none of it.
 
 use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::time::Duration;
 
+use crate::clock::now_ms;
 use crate::switch::System;
-use crate::{fields, log, run};
+use crate::{durations, fields, log, mode, run};
+
+/// The status of a rehearsal whose part did not come to its end within its time in the table
+/// (SESSION.md, "The statuses"): not 0, and none of the others a start gives (2 refused, 75 the
+/// lock held, 87 the function on the cursor reached, a signal's for a planned kill).
+pub const PART_LATE_STATUS: i32 = 4;
 
 /// The private device that a rehearsal's reader reads in place of the framework's: made up, in
 /// the framework's own unknown unit (SESSION.md, `device`). No framework is opened in a
@@ -114,6 +121,43 @@ pub fn at_exit() {
     }
 }
 
+/// Ends the rehearsal where a part has not come to its end within its time in the table: the
+/// part is the one the page last set, and the screens between parts count as part 0. The end is
+/// a session's own: write mode left, the reader stopped, the watcher told, the log flushed.
+fn watch_the_parts() {
+    let _ = std::thread::Builder::new().name("f1-rehearsal-parts".into()).spawn(|| {
+        let mut current = log::part().0;
+        let mut since = now_ms();
+        loop {
+            std::thread::sleep(Duration::from_millis(100));
+            let (part, tag) = log::part();
+            if part != current {
+                current = part;
+                since = now_ms();
+                continue;
+            }
+            let Some(limit) = durations::part_limit_ms(part) else {
+                continue;
+            };
+            let spent = now_ms() - since;
+            if spent <= limit {
+                continue;
+            }
+            eprintln!(
+                "f1-harness: the rehearsal ends: part {part} (at `{tag}`) did not come to its end within {:.0} seconds, its time in the table",
+                limit / 1000.0
+            );
+            log::put("event", fields! {"name" => "rehearsal_part_late", "spent_ms" => spent, "limit_ms" => limit});
+            mode::leave("rehearsal_part_late", false);
+            crate::reader::switch(false);
+            at_exit();
+            crate::watcher::bye();
+            log::flush();
+            std::process::exit(PART_LATE_STATUS);
+        }
+    });
+}
+
 /// Runs a rehearsal. Never returns.
 pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
     if !run::rehearsal() {
@@ -125,5 +169,6 @@ pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
         eprintln!("f1-harness: the rehearsal was made twice; it ends here");
         std::process::exit(2);
     }
+    watch_the_parts();
     crate::session::run(name, context)
 }
