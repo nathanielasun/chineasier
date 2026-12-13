@@ -1,0 +1,44 @@
+// Part 16 (statement 16): the window moved, resized, and sent to full screen and back by keys
+// of the harness while the pad is held; the owner touches after each change, and the parked
+// pointer is read against the middle of the native view.
+'use strict';
+
+F1.register({
+  part: 16,
+  name: 'The window moved by keys',
+  minutes: 3,
+  async run(h) {
+    const changes = [
+      ['M', 'move', 'Press M: the window moves'],
+      ['R', 'resize', 'Press R: the window changes its size'],
+      ['F', 'full_in', 'Press F: the window goes to full screen'],
+      ['F', 'full_out', 'Press F again: the window leaves full screen'],
+    ];
+    await h.setPart(16, 'move');
+    h.say(`<h1>Part 16: the window moved by keys</h1>
+      <p>With the pad held, keys of the harness move the window, change its size, and send it to full screen and back.
+      After each change, touch the trackpad three times. Watch whether the pointer flashes.</p>`);
+    await h.proceed('begin');
+    await h.invoke('set_window', { kind: 'normal' });
+    await h.invoke('arm', { keys: ['M', 'R', 'F'] });
+    await h.holdPad('begin');
+    for (const [key, kind, label] of changes) {
+      if (!h.mode) await h.holdPad('go on');
+      h.say(`<h1>${label}</h1>`);
+      await h.next((m) => m.type === 'window' && m.kind === kind);
+      h.say('<h1>Wait a moment</h1>');
+      await h.next((m) => m.type === 'settled' && m.kind === kind, 4000);
+      await h.setPart(16, kind);
+      for (let i = 0; i < 3; i += 1) {
+        h.say(`<h1>Touch the trackpad</h1><p class="big">${3 - i} left</p><p class="count">If a touch is not counted, press Return.</p>`);
+        await h.askTouch(kind);
+        await h.sleep(300);
+      }
+      void key;
+    }
+    await h.invoke('arm', { keys: [] });
+    await h.releasePad();
+    await h.invoke('set_window', { kind: 'normal' });
+    await h.answer('s016_flash', 'Did the pointer flash, or show for a moment, at any time in this part?');
+  },
+});
