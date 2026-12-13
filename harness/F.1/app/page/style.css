@@ -37,7 +37,8 @@ main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .place.target.lit { background: #9fd18b; }
 .word { position: absolute; }
 .para { position: absolute; left: 3%; right: 3%; top: 4%; line-height: 1.6; }
-.para span { padding: 0 0.12em; border-radius: 4px; }
+/* A word is kept on one line, so that it has one rectangle (R1 of the build's repair). */
+.para span { display: inline-block; white-space: nowrap; padding: 0 0.12em; border-radius: 4px; }
 .para span.target { background: #f3d36b; }
 .para span.lit { outline: 3px solid #2f6fdf; }
 .tile { position: absolute; border: 1px solid #ece6da; }
