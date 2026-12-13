@@ -471,8 +471,14 @@ fn start() {
     };
     drop(held);
     ENDED.store(false, Ordering::SeqCst);
-    if let Ok(mut scans) = SCANS.lock() {
-        *scans = None;
+    // A new start of the reader checks its first scans again and knows no live contact; the
+    // numbers of strokes and scans run on across the starts of the reader within this start of
+    // the application (R12 of the build's repair; SESSION.md, `contact`).
+    if let Ok(mut scans) = SCANS.lock()
+        && let Some(scans) = scans.as_mut()
+    {
+        scans.checked = 0;
+        scans.strokes.clear();
     }
     RUNNING.store(true, Ordering::SeqCst);
     // SAFETY: the device is the framework's; the callback has the declared form and lives for
