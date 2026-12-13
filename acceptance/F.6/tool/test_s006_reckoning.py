@@ -828,6 +828,58 @@ class Statement4(Reckoned):
         self.form(out, "s004", "fails")
         self.assertIn("section 7", out.results["s004"].get("note", ""))
 
+    def alone(self, line: str = "alone part=sleep", **changes: int) -> Outcome:
+        parts = good()
+        parts["context"] = [fields("context", {**CONTEXT, **changes})]
+        parts["alone"] = [line]
+        return self.reckon(parts)
+
+    def test_s006_s004_a_sleep_with_the_squares_alone_says_so_in_the_note(self) -> None:
+        # Wrong if: the line `alone part=sleep` is left out as an unlisted keyword, or is said only in a number.
+        out = self.alone()
+        s4 = self.form(out, "s004", "holds")
+        note = out.results["s004"].get("note", "")
+        self.assertIn("squares alone", note)
+        self.assertIn("no atlas held", note)
+        self.assertEqual(1, s4["sheet_back"])
+
+    def test_s006_s004_a_sleep_without_the_line_has_no_such_words_in_the_note(self) -> None:
+        # Wrong if: the sentence is written for every session.
+        for changes in ({}, {"no_context": 1}, {"renewed": 1, "restored": 0, "renewed_ok": 1}):
+            with self.subTest(changes=changes):
+                out = self.context(**changes)
+                self.assertNotIn("squares alone", out.results["s004"].get("note", ""))
+                self.assertNotIn("no atlas held", out.results["s004"].get("note", ""))
+
+    def test_s006_s004_the_line_for_another_part_is_left_out(self) -> None:
+        # Wrong if: any `alone` line, whatever its part, gives the sentence.
+        out = self.alone("alone part=pinch")
+        self.form(out, "s004", "holds")
+        self.assertNotIn("squares alone", out.results["s004"].get("note", ""))
+
+    def test_s006_s004_the_line_adds_to_the_notes_and_changes_no_verdict(self) -> None:
+        # Wrong if: the sentence replaces the section named for a failure, or a verdict follows the line.
+        out = self.alone(no_context=1)
+        self.form(out, "s004", "fails")
+        note = out.results["s004"]["note"]
+        self.assertIn("section 6", note)
+        self.assertIn("squares alone", note)
+        out = self.alone(renewed=1, restored=0, renewed_ok=1)
+        self.form(out, "s004", "fails")
+        note = out.results["s004"]["note"]
+        self.assertIn("section 7", note)
+        self.assertIn("squares alone", note)
+
+    def test_s006_s004_the_line_is_read_where_the_leg_after_waking_is_missing(self) -> None:
+        # Wrong if: the sentence is added only where the leg `wake` is read.
+        parts = good()
+        parts["context"] = [fields("context", {**CONTEXT, "no_context": 1})]
+        parts["alone"] = ["alone part=sleep"]
+        del parts["wake"]
+        out = self.reckon(parts)
+        self.form_without(out, "s004", "fails", S4_NAMES - S4_WAKE)
+        self.assertIn("squares alone", out.results["s004"].get("note", ""))
+
     def test_s006_s004_the_leg_after_waking_is_in_no_rule(self) -> None:
         parts = good()
         parts["wake"] = leg("wake", [100] * 50)

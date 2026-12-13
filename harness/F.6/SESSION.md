@@ -40,6 +40,13 @@ left out as well.
   rectangles too, so `rects` cannot say how many tiles were drawn. A `frame` line of an older
   log has no `tiles`: it is read for the other fields as before, and only the numbers of
   `tiles` (statement 1) cannot be given from it, as the reckoning's own paragraph says.
+  Where the cell's side is under `lod_char_px` (the far batch, which has no characters),
+  `rects` counts the whole batch, which is handed to the renderer in every frame, and
+  `tiles` the tiles of that batch that lie at least partly on the stage: the sums are made
+  from the tiles that were put into the batch, as they were put, and not from the camera and
+  the grid alone. From `lod_char_px` on, both count what the near batch was given. So one
+  number, `tiles`, shows both that the whole sheet went to the renderer and that the leg
+  kept it on the stage.
 - `answer name=<name> value=<0 or 1>`. The owner's answer. The names are `stutter-far`
   (statement 1), `stutter-near` (statement 2) and `sheet-back` (statement 4).
 - `atlas max_texture=<px> side_small=<px> side_large=<px> side_both=<px>
@@ -61,6 +68,11 @@ left out as well.
   had to make a new context; `renewed_ok` whether drawing again from scratch worked;
   `pixel_ok` whether the square of the known tile read back after waking has its colour;
   `no_context` is 1 where no context could be had.
+- `alone part=sleep`. Once at most, anywhere after the first line. The machine slept with
+  the squares alone and no atlas held: the sleep part was made without the atlas that
+  statement 3 draws. Only the field `part=sleep` has a meaning; with any other value the
+  line is left out as a line of an unlisted kind is. A session without it is of a sleep with
+  the atlas held, as before.
 - `reply kind=<json or binary> ms=<ms> bytes=<n> rust_ms=<ms>`. One asking for the sheet.
   `ms` is the time from the asking to the reply held as an object by the page.
 
@@ -185,7 +197,11 @@ usual, whatever `no_context` is. Numbers:
 `lock_screen`, `no_context`, `sheet_back` (the answer), and from the leg, `wake_median_ms`,
 `wake_over_20_share`, `wake_longest_ms`. It holds when `sheet_back` is 1, `pixel_ok` is 1,
 `context_renewed` is 0 and `no_context` is 0. Where `no_context` is 1 the note names
-section 6 of file 08 and where `context_renewed` is 1 it names section 7.
+section 6 of file 08 and where `context_renewed` is 1 it names section 7. Where the session has
+the line `alone part=sleep`, the note says besides that the machine slept with the squares
+alone and no atlas held, in the words `squares alone` and `no atlas held`, whatever the
+verdict; a session without the line has no such words in its note. The line adds to the note
+and changes no number and no verdict.
 
 ### Statement 5
 
