@@ -585,10 +585,15 @@ pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
         std::process::exit(1);
     }
     log::set_part(0, "");
+    // The first line of this start (SESSION.md, "The starts"): the reckoning begins a start at
+    // it. It is the first line handed to the log's thread, and it is on the disk before the
+    // watcher is started below, since the watcher appends its own lines straight to the file
+    // and would otherwise race the log's thread to it.
     log::put(
         "diag",
         fields! {"name" => "start", "pid" => std::process::id(), "commit" => paths::COMMIT, "dirty" => paths::DIRTY, "rehearsal" => i32::from(rehearsal)},
     );
+    log::flush();
     // An ordinary start attaches the cursor, which does nothing where it was never detached,
     // and does not show it (the brief, "At an ordinary start").
     let attached = mode::attach_at_start();
