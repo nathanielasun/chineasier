@@ -48,6 +48,9 @@ DIRTY_NOTE = "The session was made on a tree with changes under harness/F.1/, so
 UNREAD = ("rawscan", "note", "done")
 # The wait that carries on as Return does: its pass changes nothing.
 PROCEED = "proceed"
+# The states of a private contact that touch the pad (R2 of the build's fifth round): 3 makes touch,
+# 4 touching, 5 breaks touch. The others are the pad's near-sensing, hovering included.
+TOUCHING = (3, 4, 5)
 
 
 class Unreadable(Exception):
@@ -214,11 +217,31 @@ class Session:
             elif line.get("kind") == "contact" and held:
                 in_write_mode.add(id(line))
         # Of the lines read, no `rawscan`, `note` or `done` line is in a number or makes a part present,
-        # and no `contact` line received outside write mode.
-        self.lines: list[dict] = [
-            line for line in read
-            if line.get("kind") not in UNREAD and (line.get("kind") != "contact" or id(line) in in_write_mode)
-        ]
+        # and no `contact` line received outside write mode. Of the contact lines in write mode, only the
+        # touching ones (R2; SESSION.md, "Touching samples"): the others make no scan and no part present.
+        # A private stroke is a run of touching samples of one `stroke` that no line of that `stroke`
+        # which is not touching interrupts, in the reckoning's order: `run_of` gives each touching
+        # contact its run, which is the stroke that every figure takes it to be in.
+        self.lines: list[dict] = []
+        self.run_of: dict[int, tuple[object, int]] = {}
+        runs: dict[object, int] = {}
+        broken: set[object] = set()
+        for line in read:
+            kind = line.get("kind")
+            if kind in UNREAD:
+                continue
+            if kind == "contact":
+                if id(line) not in in_write_mode:
+                    continue
+                stroke = line.get("stroke")
+                if not touching(line):
+                    broken.add(stroke)
+                    continue
+                if stroke not in runs or stroke in broken:
+                    runs[stroke] = runs.get(stroke, -1) + 1
+                    broken.discard(stroke)
+                self.run_of[id(line)] = (stroke, runs[stroke])
+            self.lines.append(line)
         # A statement is given only over a part that was finished, with no wait passed (S1 of the
         # build's second repair): the parts with a `done` line among the lines read, and for each
         # part the waits passed by the `note` lines read, in the reckoning's order, `proceed` left
@@ -299,6 +322,19 @@ class Session:
     def events(self, name: str, part: int | None = None) -> list[dict]:
         return [line for line in self.of("event", part) if line.get("name") == name]
 
+    def stroke_of(self, line: dict) -> object:
+        """A sample's stroke: for a contact, its run of touching samples (R2); else its `stroke`."""
+        return self.run_of.get(id(line), line.get("stroke"))
+
+
+def touching(line: dict) -> bool:
+    """A contact in a touching state; one with no `state`, made before the fifth round, when its
+    pressure is above 0 (R2)."""
+    state = line.get("state")
+    if state is None:
+        return num(line.get("pressure")) > 0
+    return num(state, -1) in TOUCHING
+
 
 class Sample:
     """A sample of either path, with its speed and whether it moves."""
@@ -318,7 +354,7 @@ def strokes(session: Session, lines: list[dict]) -> "OrderedDict[object, list[Sa
     """The lines grouped by their stroke, in the reckoning's order, each sample with its speed."""
     grouped: OrderedDict[object, list[Sample]] = OrderedDict()
     for line in lines:
-        grouped.setdefault(line.get("stroke"), []).append(Sample(line, session.mm(line)))
+        grouped.setdefault(session.stroke_of(line), []).append(Sample(line, session.mm(line)))
     for samples in grouped.values():
         for before, sample in zip(samples, samples[1:]):
             gap = sample.t - before.t
@@ -572,7 +608,7 @@ def s004(s: Session):
         if gap <= FORCE_MATCH_MAX_MM and age <= FORCE_STALE_MS:
             found += 1
             counts = found_by_stroke.setdefault(point.get("stroke"), {})
-            counts[nearest.get("stroke")] = counts.get(nearest.get("stroke"), 0) + 1
+            counts[s.stroke_of(nearest)] = counts.get(s.stroke_of(nearest), 0) + 1
     documented = strokes(s, points)
     private = strokes(s, contacts)
     pairs = {}
