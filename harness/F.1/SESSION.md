@@ -272,6 +272,11 @@ move; there the events of every stage count. `pressure_events_no_click` counts t
 that have no click. The rule holds when
 each set's share is under 0.01.
 
+Two numbers outside the rule (X8) tell whether the pad's pressure events carry a value below a click at all: `stage0_events` counts
+every `pressure` line of parts 1 and 3 whose `stage` is 0 and whose `stroke` is not -1, and `stage0_events_with_value` those of them
+whose `value` is above 0. Unlike `pressure_events_no_click` they are over every stroke of the two parts, the strokes that have a
+click included, and they leave out a line of `stroke` -1.
+
 A `pressure` line whose `stroke` is -1 is for no touch, and **never makes -1 a stroke with a click**: a line of
 stage 1 or more with `stroke` -1 takes nothing out, and a line of stage 0 with `stroke` -1 is counted by
 `pressure_events_no_click` like any other line of stage 0 (it is no event for any point). The note says, for each
@@ -457,7 +462,10 @@ choices that were made, of `t_lift_ms` less `t_first_ms`: the time the finger wa
 over the choices that were made and have the positions, of the distance in mm between (`first_x_mm`, `first_y_mm`) and
 (`target_x_mm`, `target_y_mm`); `T_lift_error_median_mm` the same between (`lift_x_mm`, `lift_y_mm`) and the target.
 `T_early_touches` is the number of `event` lines `early_touch` of the part with the tag (both kinds of too soon, X6). None of the five is in a rule, and
-the medians of nothing are 0. The `layout` lines of these parts (written when the first target of a block is shown and again
+the medians of nothing are 0, **but for the two errors** (X8): `T_landing_error_median_mm` and `T_lift_error_median_mm` are given only
+where at least one made choice of the tag has its positions, and the two names are absent where none has (a session made before
+this round has neither name; a tag whose only choices with positions were withdrawn or cancelled has neither). A median of nothing
+would read as a perfect landing. The `layout` lines of these parts (written when the first target of a block is shown and again
 whenever the stage's size changes, the rings of part 11 included) are read as before: for a tag the last that has the name.
 
 **14** (part 14; an `ask` of `tag` `slide1` to `slide5` or `pinch1` to `pinch5` for each
