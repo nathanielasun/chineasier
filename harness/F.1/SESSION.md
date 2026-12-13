@@ -25,6 +25,8 @@ no other), as one of:
     s006 none: no answer s006_seen
     s010 none: part 10 was not finished
     s006 none: part 6 had a wait passed: touch
+    s005 none: part 5 had no palm on the pad
+    s017 none: part 17 has no measure of the sleep
 
 `none` means that no result file was written for the statement, and the words after the
 colon say why: the session lacks the statement's part, or an answer it needs, or a part that
@@ -362,9 +364,13 @@ answer `s006_seen`): `began_before`, `moved_before`, `ended_before`, `cancelled_
 `move`, `up`, `cancel`: a touch that ended in `cancel` is not one that ended),
 `position_share_in_range` (over all `touch` lines of the part, both `x` and `y` from 0 to
 1), `device_width_mm`, `device_height_mm` (the documented device), `pointer_moved_held`,
-`pointer_moved_free`, `seen_pointer`. A pointer's moving is the greatest distance of a
+`pointer_moved_free`, `seen_pointer`, and `sightings` (W7). A pointer's moving is the greatest distance of a
 reading from the first of its group, the group being the readings with `held` 1 or those
 with `held` 0 of the part. "Has not moved" is a distance of at most 1, "has moved" above 1.
+`sightings` is the count of `event` lines `pointer_sighted` of part 6 (and likewise in statements 15 and 16): a key of the
+harness, `V`, that the owner presses at any moment while the pad is held in those parts, when the pointer is seen. It costs
+nothing: it is in no rule. The note says, for each sighting in the order of the reckoning, what the page was asking: the sentence
+`The pointer was sighted while the page was asking: <asking>.` with the event's `asking`.
 
 **7** (part 7, and the strokes of part 1 where the session has them; both paths; hooks are the strokes of part 7 with `tag` `hook`):
 `interval_median_ms_documented`, `rate_hz_documented`, `interval_p95_ms_documented`,
@@ -414,7 +420,8 @@ there is none. A rim touch is bad when it was missing or began resting, and
 line for `rows`; answers none): for each tag `T`: `T_choices`, `T_right` (`chosen` equals
 `target`), `T_withdrawn` (`chosen` empty), `T_first_on_target_share`,
 `T_first_touch_median_ms` (of `t_first_ms`), `T_lift_median_ms`, `T_lift_p90_ms` (of
-`t_lift_ms`); and `rows_place_height_pt` (the `row_height_pt` of the `layout`). A choice
+`t_lift_ms`), and the five numbers of the slide (W6, below, for each tag of parts 11, 12 and 13); and
+`rows_place_height_pt` (the `row_height_pt` of the `layout`). A choice
 withdrawn or cancelled (`chosen` empty) counts among the choices and is not right; the times
 (`T_first_touch_median_ms`, `T_lift_median_ms`, `T_lift_p90_ms`, and the times of 12 and 13)
 are over the choices that were made, right or wrong, so not over those. The rule
@@ -423,15 +430,27 @@ under 1500.
 
 **12** (part 12, `tag` `min`, `full`): for each tag `S`: `S_choices`, `S_right`,
 `S_first_on_target_share`, `S_words_crossed_median` (of `crossed`), `S_time_median_ms`,
-`S_time_p90_ms` (of `t_lift_ms`), `S_char_height_pt` (the `layout`'s); and
-`word_width_mm`. The `note` quotes the `face` of the `layout` of part 12, as the name the page gave. The rule holds when for each tag the right share is at least 0.9 and the
+`S_time_p90_ms` (of `t_lift_ms`), `S_char_height_pt` and `S_word_width_mm` (the `layout`'s of that tag: so
+`min_word_width_mm` and `full_word_width_mm`, which **replace** the one `word_width_mm`, no longer given), and the five numbers of the
+slide. The `note` quotes the `face` of the `layout` of part 12, as the name the page gave. The rule holds when for each tag the right share is at least 0.9 and the
 median time is under 3000.
 
 **13** (part 13, `tag` `mm_small`, `px_small`, `mm_double`, `px_double`): for each tag `T`:
 `T_choices`, `T_right`, `T_slid_share`, `T_off_tiles_median`, `T_time_median_ms` (of
-`t_lift_ms`), `T_tile_side_mm`, `T_stage_width_pt`, `T_stage_height_pt` (the `layout`'s).
+`t_lift_ms`), `T_tile_side_mm`, `T_stage_width_pt`, `T_stage_height_pt` (the `layout`'s), and the other four numbers of the slide
+(`T_slid_share` is already here).
 The rule holds when for `mm_small` and `px_small` alone the right share is at least 0.9
 and the median time is under 3000.
+
+**The numbers of the slide (W6), for each tag `T` of parts 11, 12 and 13.** The second sitting asks the owner to touch, keep the
+finger down, slide until the light is on the mark, and lift, so that what is measured is a slide and not a blind first touch.
+`T_slid_share` is the share, over all the tag's choices, of those whose `slid` is 1. `T_held_median_ms` is the median, over the
+choices that were made, of `t_lift_ms` less `t_first_ms`: the time the finger was down. `T_landing_error_median_mm` is the median,
+over the choices that were made and have the positions, of the distance in mm between (`first_x_mm`, `first_y_mm`) and
+(`target_x_mm`, `target_y_mm`); `T_lift_error_median_mm` the same between (`lift_x_mm`, `lift_y_mm`) and the target.
+`T_early_touches` is the number of `event` lines `early_touch` of the part with the tag. None of the five is in a rule, and
+the medians of nothing are 0. The `layout` lines of these parts (written when the first target of a block is shown and again
+whenever the stage's size changes, the rings of part 11 included) are read as before: for a tag the last that has the name.
 
 **14** (part 14; an `ask` of `tag` `slide1` to `slide5` or `pinch1` to `pinch5` for each
 asked; `scroll` and `magnify` lines of the same `tag`; the `touch` lines of the part):
@@ -440,28 +459,45 @@ asked; `scroll` and `magnify` lines of the same `tag`; the `touch` lines of the 
 `phase` `cancel`). The rule holds when each slide has a `scroll` and each pinch a `magnify`.
 
 **15** (part 15, read from its last `start` mark, with `mark` lines `begin` and `end`; `pointer` readings; `touch` lines;
-`ask` lines of `tag` `prompt`; `event` lines `write_mode_ended`; answer `s015_seen`):
+`ask` lines of `tag` `prompt`; `event` lines `write_mode_ended` and `pointer_sighted`; answer `s015_seen`, given by a key
+to the question `While the pad was held, before this question appeared, did you see the pointer?`, which the page asks while the pad is
+still held, and a `question` line records):
 `minutes_held` (`rx` of `end` minus `begin`, over 60000), `pointer_moved_max`,
 `minutes_with_touch` (how many of the minutes after `begin`, counted from 0 at the `rx` of
 the `begin` mark and not from the session's start, hold a `touch` line), `prompts_asked`, `prompts_answered`, `unasked_ends` (the `write_mode_ended`
-lines with `asked` 0), `pointer_seen`. The rule holds when `minutes_held` is at least 10,
+lines with `asked` 0), `pointer_seen`, `sightings` (statement 6 has it). The rule holds when `minutes_held` is at least 10,
 `pointer_moved_max` at most 1, `unasked_ends` 0, every minute from 0 to 9 holds a touch, and
 `pointer_seen` is 0.
 
 **16** (part 16, kinds `move`, `resize`, `full_in`, `full_out` as `tag`; an `ask` and its
 `touch` lines for each touch asked; a `pointer` reading with `cx`, `cy` for each kind;
-answer `s016_flash`): for each kind `K`: `K_asked`, `K_arrived` (the `touch` lines of its
-tag whose `phase` is `down`), `K_parked_distance_pt` (the greatest distance of a reading of the tag from
+four answers `s016_flash_move`, `s016_flash_resize`, `s016_flash_full_in` and `s016_flash_full_out`, each given by a key, 1
+or 0, to the question `While the pad was held, before this question appeared, did you see the pointer?` that the page asks
+while the pad is still held, after that change and before the next; a `question` line records each; `nativekey` and
+`pagekey` lines; the `event` `window_changed`): for each kind `K`: `K_asked`, `K_arrived` (the number of `ask` lines of the tag whose
+`stroke` is not -1: a touch asked for and given a number, whether or not a `touch` line says more of it),
+`K_unasked_touches` (the `touch` lines of the tag with `phase` `down` whose `stroke` no `ask` of the tag has: a touch that answers no ask,
+a number only, outside the rule), `K_parked_distance_pt` (the greatest distance of a reading of the tag from
 `cx`, `cy`); and `unasked_ends` (the `write_mode_ended` lines of part 16 with `asked` 0; a number only, outside the rule: if the pad was lost by such an end, the touches asked for after the change do not arrive and the rule fails by that),
-`pointer_flashed`. The rule holds when for every kind asked every touch asked arrived
+`flash_move`, `flash_resize`, `flash_full_in`, `flash_full_out` (the four answers), `pointer_flashed` (1 when any of the four is 1, else 0),
+`sightings` (statement 6 has it), and `keys_unheard_after_full_out`: the number of `nativekey` lines of part 16 with `repeat` 0 whose `rx`
+is after that of the first `event` `window_changed` with `change` `full_out`, and which no `pagekey` line of the part with
+the same `code`, `down` 1 and an `rx` from the key's own to 300 ms after it (300 included) follows: the keys that the web
+view did not hear after the exit from full screen (the program needs the same repair, and this number says whether it works;
+it is outside the rule). A missing answer gives no result: `none: no answer s016_flash_move`, naming the first missing in
+the order above. The rule holds when for every kind asked every touch asked arrived
 (`K_arrived` at least `K_asked`, and at least 1), every parked distance is at most
-1, and `pointer_flashed` is 0.
+1, and `pointer_flashed` is 0 (the four answers are all 0).
 
 **17** (part 17: an `event` `write_mode_ended` with `cause` `sleep`; `pointer` readings of
-the ten seconds after waking; `touch` lines of `tag` `retaken`; answer `s017_seen_moving`):
-`ended_at_sleep`, `pointer_moved_after_wake`, `seen_moving`, `touches_arrived`, the first
-and last being 0 or 1. The rule holds when `ended_at_sleep` is 1, `pointer_moved_after_wake`
-above 1, `seen_moving` 1 and `touches_arrived` 1.
+the ten seconds after waking; `touch` lines of `tag` `retaken`; the events `will_sleep` and `did_wake` with `wall_ms`; answer `s017_seen_moving`):
+`ended_at_sleep`, `pointer_moved_after_wake`, `seen_moving`, `touches_arrived`, `asleep_s`, the first
+and last but one being 0 or 1. `asleep_s` is the wall time asleep in seconds (W8): `wall_ms` of the first `did_wake` that follows the last
+`will_sleep` (in the order of the reckoning), less that of the `will_sleep`, over 1000. Where part 17 has no such pair, or a line of the pair
+has no `wall_ms`, the statement is `none` and its line is `s017 none: part 17 has no measure of the sleep`. This comes after the
+check that the part was finished with no wait passed and before the numbers. The rule holds when `ended_at_sleep` is 1, `pointer_moved_after_wake`
+above 1, `seen_moving` 1, `touches_arrived` 1 and `asleep_s` at least 30 (the machine slept: in the first sitting
+it did not, and `rx` stops in sleep, so only the wall clock tells).
 
 **18** (part 18, runs as `tag`: `ring` and `stroke`, the planned kills, and `unplanned1`,
 `unplanned2`, ..., one for each crash that nobody planned; `pointer` readings of the ten seconds
