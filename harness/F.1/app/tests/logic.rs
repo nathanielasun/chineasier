@@ -453,28 +453,30 @@ mod choosing_by_touch {
     fn a_slide_onto_the_target_is_right_and_counts_what_the_light_crossed() {
         let mut c = Choosing::new(ring(), "NE".into());
         c.shown(0.0);
-        c.event(PenEvent::Down { stroke: 1, x: 0.1, y: 0.9, t: 10.0, rx: 10.0 });
+        c.event(PenEvent::Down { stroke: 1, x: 0.1, y: 0.9, t: 310.0, rx: 310.0 });
         c.event(PenEvent::Move { stroke: 1, x: 0.5, y: 0.9 });
         c.event(PenEvent::Move { stroke: 1, x: 0.9, y: 0.9 });
-        let choice = c.event(PenEvent::Up { stroke: 1, x: 0.9, y: 0.9, t: 50.0 }).unwrap();
+        let choice = c.event(PenEvent::Up { stroke: 1, x: 0.9, y: 0.95, t: 350.0 }).unwrap();
         assert_eq!(choice.chosen, "NE");
         assert!(!choice.first_on_target && choice.slid);
         assert_eq!(choice.crossed, 2);
+        assert_eq!((choice.first_at, choice.lift_at), ((0.1, 0.9), Some((0.9, 0.95))));
     }
 
     #[test]
     fn a_lift_on_nothing_withdraws_and_a_cancel_chooses_nothing() {
         let mut c = Choosing::new(ring(), "N".into());
         c.shown(0.0);
-        c.event(PenEvent::Down { stroke: 1, x: 0.5, y: 0.9, t: 10.0, rx: 10.0 });
-        let withdrawn = c.event(PenEvent::Up { stroke: 1, x: 0.5, y: 0.5, t: 20.0 }).unwrap();
+        c.event(PenEvent::Down { stroke: 1, x: 0.5, y: 0.9, t: 310.0, rx: 310.0 });
+        let withdrawn = c.event(PenEvent::Up { stroke: 1, x: 0.5, y: 0.5, t: 320.0 }).unwrap();
         assert_eq!(withdrawn.chosen, "");
         assert!(!withdrawn.cancelled);
-        c.shown(100.0);
-        c.event(PenEvent::Down { stroke: 2, x: 0.5, y: 0.9, t: 110.0, rx: 110.0 });
-        let cancelled = c.event(PenEvent::Cancel { stroke: 2, t: 120.0 }).unwrap();
+        c.shown(1000.0);
+        c.event(PenEvent::Down { stroke: 2, x: 0.5, y: 0.9, t: 1310.0, rx: 1310.0 });
+        let cancelled = c.event(PenEvent::Cancel { stroke: 2, t: 1320.0 }).unwrap();
         assert_eq!(cancelled.chosen, "");
         assert!(cancelled.cancelled);
+        assert_eq!(cancelled.lift_at, None);
     }
 
     #[test]
@@ -483,13 +485,43 @@ mod choosing_by_touch {
         assert_eq!(c.event(PenEvent::Down { stroke: 1, x: 0.5, y: 0.9, t: 0.0, rx: 0.0 }), None);
         c.shown(50.0);
         assert_eq!(c.event(PenEvent::Down { stroke: 2, x: 0.5, y: 0.9, t: 40.0, rx: 40.0 }), None);
+        assert_eq!(c.take_early(), Some(2), "a touch begun before the report is an early touch");
+        assert_eq!(c.take_early(), None, "and is given once");
         assert_eq!(c.event(PenEvent::Up { stroke: 2, x: 0.5, y: 0.9, t: 60.0 }), None);
-        // The next touch after the report is a choice.
-        c.event(PenEvent::Down { stroke: 3, x: 0.5, y: 0.9, t: 70.0, rx: 70.0 });
-        assert!(c.event(PenEvent::Up { stroke: 3, x: 0.5, y: 0.9, t: 80.0 }).is_some());
+        // A touch begun less than 300 ms after the report is early too, and the target stays shown.
+        assert_eq!(c.event(PenEvent::Down { stroke: 3, x: 0.5, y: 0.9, t: 349.0, rx: 349.0 }), None);
+        assert_eq!(c.take_early(), Some(3));
+        assert_eq!(c.event(PenEvent::Up { stroke: 3, x: 0.5, y: 0.9, t: 360.0 }), None);
+        assert_eq!(c.shown_at(), Some(50.0));
+        // The next touch, 300 ms or more after the report, is a choice.
+        c.event(PenEvent::Down { stroke: 4, x: 0.5, y: 0.9, t: 350.0, rx: 350.0 });
+        assert_eq!(c.take_early(), None);
+        assert!(c.event(PenEvent::Up { stroke: 4, x: 0.5, y: 0.9, t: 380.0 }).is_some());
         // And none until the page reports the next target shown.
-        c.event(PenEvent::Down { stroke: 4, x: 0.5, y: 0.9, t: 90.0, rx: 90.0 });
-        assert_eq!(c.event(PenEvent::Up { stroke: 4, x: 0.5, y: 0.9, t: 95.0 }), None);
+        c.event(PenEvent::Down { stroke: 5, x: 0.5, y: 0.9, t: 900.0, rx: 900.0 });
+        assert_eq!(c.event(PenEvent::Up { stroke: 5, x: 0.5, y: 0.9, t: 950.0 }), None);
+    }
+
+    #[test]
+    fn the_lift_of_an_early_touch_leaves_the_touch_held_as_it_is() {
+        let mut c = Choosing::new(ring(), "N".into());
+        c.shown(0.0);
+        c.event(PenEvent::Down { stroke: 1, x: 0.5, y: 0.9, t: 100.0, rx: 100.0 });
+        c.event(PenEvent::Down { stroke: 2, x: 0.5, y: 0.9, t: 400.0, rx: 400.0 });
+        assert_eq!(c.event(PenEvent::Up { stroke: 1, x: 0.5, y: 0.9, t: 410.0 }), None);
+        assert_eq!(c.event(PenEvent::Up { stroke: 2, x: 0.5, y: 0.9, t: 420.0 }).map(|choice| choice.chosen), Some("N".into()));
+    }
+
+    #[test]
+    fn a_place_reaching_the_edge_holds_it_and_a_centre_is_given_in_pad_units() {
+        let ring = ring();
+        assert_eq!(ring.at(0.5, 1.0), Some("N".into()));
+        assert_eq!(ring.at(1.0, 0.0), Some("SE".into()));
+        assert_eq!(ring.at(0.5, 0.5), None);
+        assert_eq!(ring.centre("SW"), Some((1.0 / 6.0, 1.0 / 6.0)));
+        let tiles = Layout::Tiles { cols: 4, rows: 4, side_x: 0.25, side_y: 0.25 };
+        assert_eq!(tiles.at(1.0, 0.0), Some("3,3".into()));
+        assert_eq!(tiles.centre("1,0"), Some((0.375, 0.875)));
     }
 
     #[test]
@@ -500,8 +532,8 @@ mod choosing_by_touch {
         assert_eq!(Layout::tiles_apart("0,0", "3,4"), Some(5.0));
         let mut c = Choosing::new(tiles, "2,1".into());
         c.shown(0.0);
-        c.event(PenEvent::Down { stroke: 1, x: 0.05, y: 0.75, t: 1.0, rx: 1.0 });
-        let choice = c.event(PenEvent::Up { stroke: 1, x: 0.25, y: 0.75, t: 2.0 }).unwrap();
+        c.event(PenEvent::Down { stroke: 1, x: 0.05, y: 0.75, t: 301.0, rx: 301.0 });
+        let choice = c.event(PenEvent::Up { stroke: 1, x: 0.25, y: 0.75, t: 302.0 }).unwrap();
         assert_eq!(choice.chosen, "2,1");
         assert_eq!(choice.off_tiles, Some(2.0));
         assert!(choice.slid);
