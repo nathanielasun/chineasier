@@ -379,12 +379,12 @@ pub fn click(event: &NSEvent, edge: &str) -> isize {
     stage
 }
 
-/// What the documented path does with a click's edge once it is taken apart. Main thread.
+/// What the documented path does with a click's edge once it is taken apart. Main thread. The
+/// page is told of both edges, each with its own: part 3 counts a click at its release (X4 of
+/// the build's fifth round).
 pub fn take_click(t: f64, rx: f64, edge: &str, stage: isize) {
     let stroke = core::with(|core| core.pen.current()).map_or(-1, |s| s as i64);
     mode::touched();
     log::put("click", fields! {"t" => t, "rx" => rx, "edge" => edge, "stroke" => stroke, "stage" => stage});
-    if edge == "down" {
-        stream::send(json!({"type": "click"}));
-    }
+    stream::send(json!({"type": "click", "edge": edge}));
 }

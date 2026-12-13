@@ -222,9 +222,10 @@ Four things, plainly:
 
 What is new in each part:
 
-- **Part 3, ten clicks.** The page counts each click as it comes (`3 of 10 clicks counted`).
-  In the first sitting it counted none, for a fault of the harness that is mended. Click
-  until ten are counted; the screen no longer sends you to P.
+- **Part 3, ten clicks.** The page counts each click when you let go of it (`3 of 10 clicks
+  counted`), and the part ends at the tenth release. In the first sitting it counted none, for
+  a fault of the harness that is mended. Click until ten are counted; the screen no longer
+  sends you to P.
 - **Part 5, a resting palm.** The finger goes down first and starts to draw; then the heel of
   your hand rests on the trackpad's surface, on its lower part, and stays there while the
   finger draws. In the first sitting the palm came down first, or never touched the
