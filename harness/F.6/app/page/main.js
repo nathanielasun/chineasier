@@ -100,13 +100,19 @@ function key(keys) {
   });
 }
 
-/** Waits until the window's size has stood still for 0.7 s, after a change to full screen. */
+/**
+ * After a change to or from full screen: waits for the window's size to change, for at most
+ * 3 s, and then until it has stood still for 0.7 s.
+ */
 async function settle() {
-  let last = `${window.innerWidth}x${window.innerHeight}`;
+  const size = () => `${window.innerWidth}x${window.innerHeight}`;
+  const before = size();
+  for (let i = 0; i < 30 && size() === before; i++) await wait(100);
+  let last = size();
   let still = 0;
   for (let i = 0; i < 80 && still < 7; i++) {
     await wait(100);
-    const now = `${window.innerWidth}x${window.innerHeight}`;
+    const now = size();
     still = now === last ? still + 1 : 0;
     last = now;
   }
