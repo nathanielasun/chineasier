@@ -95,10 +95,14 @@ function tell(text) {
   return invoke("note", { text }).catch(() => {});
 }
 
-function show(title, html, place = "middle") {
+/**
+ * Shows the panel with `title` and `html`: in the middle of the stage, or `low` on it so that
+ * the sheet stays in view. A panel whose text is to be copied is `selectable`.
+ */
+function show(title, html, place = "middle", selectable = false) {
   element("title").textContent = title;
   element("text").innerHTML = html;
-  element("panel").className = place === "low" ? "shown low" : "shown";
+  element("panel").className = ["shown", place === "low" ? "low" : "", selectable ? "selectable" : ""].join(" ").trim();
 }
 
 function hide() {
@@ -123,6 +127,8 @@ const painted = async () => {
 function key(keys) {
   return new Promise((resolve) => {
     const on = (event) => {
+      // A key held with Command, Control or Option, as Command-C to copy, answers no panel.
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
       const k = event.key.length === 1 ? event.key.toLowerCase() : event.key;
       if (!keys.includes(k) || event.repeat) return;
       event.preventDefault();
@@ -816,7 +822,11 @@ async function owner() {
      two lines in a terminal at the top of the repository:</p>
      <p><code>mkdir -p ${results}</code></p>
      <p><code>python3 harness/F.6/reckon.py --session ${plan.session} --results ${results}</code></p>
+     <p>The text of this box can be selected and copied with <kbd>Command</kbd> and <kbd>C</kbd>,
+     and the terminal that started the harness shows the session's folder too.</p>
      <p>Press <kbd>Return</kbd> to close the harness.</p>`,
+    "middle",
+    true,
   );
   await key(["Enter"]);
   await invoke("set_full", { on: false }).catch(() => {});

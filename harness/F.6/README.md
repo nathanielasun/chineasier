@@ -99,7 +99,9 @@ that is not in front is not drawn, and its numbers would say nothing.
   menu with Sleep, and go on in the same way. If the laptop does not sleep at all, press N to
   leave this part out.
 - **The end.** The window shows where the session's log is and the two commands that work
-  out the results. Write them down or copy them, then press Return to close the harness.
+  out the results. Their text can be selected and copied with Command and C, and the
+  terminal that started the harness shows the session's folder too, at the start and again
+  at the end. Then press Return to close the harness.
 
 If something goes wrong, the window says what, and the log keeps what was measured until
 then. Close the window with Command and Q and start again: each start makes a new session.

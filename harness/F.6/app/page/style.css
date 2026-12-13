@@ -38,6 +38,14 @@ body {
   display: block;
 }
 
+/* The last panel, whose folder and commands are to be copied. */
+#panel.selectable,
+#panel.selectable * {
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+
 /* Low on the stage, so that the sheet stays in view behind it. */
 #panel.shown.low {
   top: auto;
