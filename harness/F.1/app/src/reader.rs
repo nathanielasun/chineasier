@@ -386,6 +386,16 @@ extern "C" fn on_scan(_device: Device, contacts: *const u8, count: i32, timestam
     } else {
         unsafe { std::slice::from_raw_parts(contacts, count * RECORD) }
     };
+    take_scan(given, contacts.is_null(), bytes, timestamp, frame, rx);
+    0
+}
+
+/// What the reader does with one scan once the callback has taken it apart: the count it was
+/// given, whether the contacts came as a null pointer, the bytes of its records (as many as the
+/// count, at most 64, and none where the pointer was null), its time in seconds and its frame,
+/// and when it was received. Any thread.
+pub fn take_scan(given: i32, null: bool, bytes: &[u8], timestamp: f64, frame: i32, rx: f64) {
+    let count = usize::try_from(given).unwrap_or(0).min(64);
     let pen_at = crate::capture::PEN_AT.lock().map(|p| *p).unwrap_or((0.0, 0.0, false));
     let mut held = SCANS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let scans = held.get_or_insert_with(|| Scans {
@@ -398,10 +408,10 @@ extern "C" fn on_scan(_device: Device, contacts: *const u8, count: i32, timestam
     if scans.raw_only {
         drop(held);
         rawscan(given, timestamp, frame, bytes, rx);
-        return 0;
+        return;
     }
     let checked = scans.checked.entry(count).or_insert(0);
-    let wrong = if contacts.is_null() && count > 0 {
+    let wrong = if null && count > 0 {
         Some("the contacts were given as a null pointer".to_string())
     } else if count > 0 && *checked < CHECKED_SCANS {
         *checked += 1;
@@ -415,7 +425,7 @@ extern "C" fn on_scan(_device: Device, contacts: *const u8, count: i32, timestam
         scans.raw_only = true;
         drop(held);
         checks_failed(&wrong, given, timestamp, frame, bytes);
-        return 0;
+        return;
     }
     let scan = scans.next_scan;
     scans.next_scan += 1;
@@ -455,7 +465,6 @@ extern "C" fn on_scan(_device: Device, contacts: *const u8, count: i32, timestam
     for line in lines {
         log::put("contact", line);
     }
-    0
 }
 
 /// Starts or stops the reader, as a part asks.
