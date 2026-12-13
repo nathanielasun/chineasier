@@ -8,17 +8,19 @@
 //!                         opening no window
 //! ```
 
+mod session;
 mod sheet;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Mutex;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
-use tauri::State;
 use tauri::ipc::{InvokeResponseBody, Response};
+use tauri::{AppHandle, LogicalSize, Manager, State, WebviewWindow};
 
+use session::Session;
 use sheet::Sheet;
 
 const USAGE: &str = "usage: f6-harness [--scripted | --sheet FILE]";
@@ -51,7 +53,8 @@ fn main() -> ExitCode {
             }
         },
         Ok(Mode::Window { scripted }) => match run(scripted) {
-            Ok(()) => ExitCode::SUCCESS,
+            Ok(0) => ExitCode::SUCCESS,
+            Ok(code) => ExitCode::from(u8::try_from(code).unwrap_or(1)),
             Err(error) => {
                 eprintln!("f6-harness: {error}");
                 ExitCode::FAILURE
@@ -64,6 +67,14 @@ fn main() -> ExitCode {
     }
 }
 
+/// The drawing area that the verdicts rest on, in points.
+const AREA_WIDTH: f64 = 1_400.0;
+const AREA_HEIGHT: f64 = 900.0;
+/// A scripted run ends by the clock after this, whether or not frames came.
+const SCRIPTED_LIMIT: Duration = Duration::from_secs(240);
+/// The status of a scripted run that the clock ended.
+const ENDED_BY_THE_CLOCK: i32 = 3;
+
 /// What the application holds while it runs.
 struct Harness {
     /// Started with `--scripted`: it never sleeps the machine and never goes to full screen.
@@ -72,6 +83,67 @@ struct Harness {
     sheet: Sheet,
     /// What Rust measured of the last asking for the sheet.
     last_reply: Mutex<ReplyMeasure>,
+    /// The session's log.
+    session: Mutex<Session>,
+}
+
+/// What the page is told as it starts: where the session is and where the legs are shown.
+#[derive(Serialize, Clone)]
+struct Plan {
+    scripted: bool,
+    /// The session's folder, from the top of the repository.
+    session: String,
+    /// Where the legs of the rule are shown: `window`, where the screen shows the window's
+    /// 1,400 by 900 points under its menu bar, and otherwise `full`, at full screen.
+    screen: &'static str,
+    /// Whether the legs are made again at full screen, outside the rule: where the screen
+    /// shows both, and never in a scripted run.
+    again: bool,
+    /// The screen's area under its menu bar, and what the window's frame adds to its
+    /// drawing area, in points.
+    work_width: f64,
+    work_height: f64,
+    frame_width: f64,
+    frame_height: f64,
+}
+
+impl Plan {
+    /// Measures the screen the window stands on, and sizes a scripted run's window so that it
+    /// stays inside it.
+    fn measure(window: &WebviewWindow, scripted: bool, session: String) -> tauri::Result<Self> {
+        let monitor = match window.current_monitor()? {
+            Some(monitor) => Some(monitor),
+            None => window.primary_monitor()?,
+        };
+        let monitor = monitor.ok_or_else(|| {
+            tauri::Error::Anyhow(std::io::Error::other("the window stands on no screen").into())
+        })?;
+        let scale = monitor.scale_factor();
+        let work = monitor.work_area().size;
+        let work_width = f64::from(work.width) / scale;
+        let work_height = f64::from(work.height) / scale;
+        let outer = window.outer_size()?;
+        let inner = window.inner_size()?;
+        let frame_width = f64::from(outer.width.saturating_sub(inner.width)) / scale;
+        let frame_height = f64::from(outer.height.saturating_sub(inner.height)) / scale;
+        let fits =
+            work_width >= AREA_WIDTH + frame_width && work_height >= AREA_HEIGHT + frame_height;
+        let (screen, again) = match (scripted, fits) {
+            (true, _) => ("window", false),
+            (false, true) => ("window", true),
+            (false, false) => ("full", false),
+        };
+        Ok(Self {
+            scripted,
+            session,
+            screen,
+            again,
+            work_width,
+            work_height,
+            frame_width,
+            frame_height,
+        })
+    }
 }
 
 /// The time in Rust from the command entered to its reply handed to Tauri, in ms, and the
@@ -80,6 +152,10 @@ struct Harness {
 struct ReplyMeasure {
     rust_ms: f64,
     bytes: usize,
+}
+
+fn poisoned<T>(_: T) -> String {
+    "a lock was poisoned".to_owned()
 }
 
 /// The sheet's reply, in the shape of file 08 section 3.2's `map_sheet("meanings")`: as JSON
@@ -110,37 +186,156 @@ async fn map_sheet(
         rust_ms: entered.elapsed().as_secs_f64() * 1_000.0,
         bytes,
     };
-    *state.last_reply.lock().map_err(|_| "a lock was poisoned")? = measure;
+    *state.last_reply.lock().map_err(poisoned)? = measure;
     Ok(Response::new(body))
 }
 
 /// What Rust measured of the last asking for the sheet.
 #[tauri::command]
 fn reply_measure(state: State<'_, Harness>) -> Result<ReplyMeasure, String> {
-    Ok(*state.last_reply.lock().map_err(|_| "a lock was poisoned")?)
+    Ok(*state.last_reply.lock().map_err(poisoned)?)
 }
 
-/// Opens the window and returns when the application ends.
-fn run(scripted: bool) -> tauri::Result<()> {
+/// Where the session is and where the legs are shown.
+#[tauri::command]
+fn harness_plan(plan: State<'_, Plan>) -> Plan {
+    plan.inner().clone()
+}
+
+/// Appends the lines the page kept to the session's log.
+#[tauri::command]
+fn log_lines(state: State<'_, Harness>, lines: Vec<String>) -> Result<(), String> {
+    state
+        .session
+        .lock()
+        .map_err(poisoned)?
+        .append(&lines)
+        .map_err(|error| format!("the log could not be written: {error}"))
+}
+
+/// Prints a line on the terminal the harness was started from: what the page is doing, for
+/// whoever watches a scripted run.
+#[tauri::command]
+fn note(text: String) {
+    println!("f6-harness: {text}");
+}
+
+/// Puts the window to full screen, or back. Refused in a scripted run.
+#[tauri::command]
+fn set_full(window: WebviewWindow, state: State<'_, Harness>, on: bool) -> Result<(), String> {
+    if state.scripted {
+        return Err("a scripted run never goes to full screen".to_owned());
+    }
+    window.set_fullscreen(on).map_err(|error| error.to_string())
+}
+
+/// Puts the machine to sleep, by `pmset sleepnow`. Refused in a scripted run: only the key of
+/// the owner's session calls it.
+#[tauri::command]
+async fn sleep_machine(state: State<'_, Harness>) -> Result<(), String> {
+    if state.scripted {
+        return Err("a scripted run never puts the machine to sleep".to_owned());
+    }
+    let output = tauri::async_runtime::spawn_blocking(|| {
+        std::process::Command::new("/usr/bin/pmset")
+            .arg("sleepnow")
+            .output()
+    })
+    .await
+    .map_err(|error| error.to_string())?
+    .map_err(|error| format!("pmset could not be started: {error}"))?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "pmset ended with {}: {}",
+            output.status,
+            String::from_utf8_lossy(&output.stderr).trim()
+        ))
+    }
+}
+
+/// Ends the application with `code`, saying where the session is.
+#[tauri::command]
+fn finish(app: AppHandle, state: State<'_, Harness>, code: i32) -> Result<(), String> {
+    let name = state.session.lock().map_err(poisoned)?.name.clone();
+    println!("f6-harness: the session is in {name}");
+    app.exit(code);
+    Ok(())
+}
+
+/// Opens the window and returns the application's status when it ends.
+fn run(scripted: bool) -> tauri::Result<i32> {
+    let session = Session::start(scripted)?;
+    let name = session.name.clone();
+    println!("f6-harness: the session is {name}");
     let harness = Harness {
         scripted,
         sheet: Sheet::made_up(),
         last_reply: Mutex::new(ReplyMeasure::default()),
+        session: Mutex::new(session),
     };
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .manage(harness)
-        .invoke_handler(tauri::generate_handler![map_sheet, reply_measure])
-        .setup(|app| {
-            tauri::WebviewWindowBuilder::new(
+        .invoke_handler(tauri::generate_handler![
+            map_sheet,
+            reply_measure,
+            harness_plan,
+            log_lines,
+            note,
+            set_full,
+            sleep_machine,
+            finish
+        ])
+        .setup(move |app| {
+            let window = tauri::WebviewWindowBuilder::new(
                 app,
                 "main",
                 tauri::WebviewUrl::App("index.html".into()),
             )
             .title("F.6: the map at full size")
-            .inner_size(1400.0, 900.0)
-            .center()
+            .inner_size(AREA_WIDTH, AREA_HEIGHT)
+            .visible(false)
             .build()?;
+            let plan = Plan::measure(&window, scripted, name)?;
+            if scripted {
+                window.set_size(LogicalSize::new(
+                    AREA_WIDTH.min(plan.work_width - plan.frame_width),
+                    AREA_HEIGHT.min(plan.work_height - plan.frame_height),
+                ))?;
+            }
+            window.center()?;
+            window.show()?;
+            let screen = format!(
+                "screen work_width={} work_height={} frame_width={} frame_height={} legs={} again={}",
+                plan.work_width,
+                plan.work_height,
+                plan.frame_width,
+                plan.frame_height,
+                plan.screen,
+                u8::from(plan.again)
+            );
+            println!("f6-harness: {screen}");
+            // A line that the form does not list, which the reckoning leaves out.
+            app.state::<Harness>()
+                .session
+                .lock()
+                .map_err(|_| std::io::Error::other("a lock was poisoned"))?
+                .append(&[screen])?;
+            app.manage(plan);
+            if scripted {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(SCRIPTED_LIMIT);
+                    println!(
+                        "f6-harness: the scripted run ended by the clock after {} s",
+                        SCRIPTED_LIMIT.as_secs()
+                    );
+                    handle.exit(ENDED_BY_THE_CLOCK);
+                });
+            }
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())?;
+    Ok(app.run_return(|_, _| {}))
 }
