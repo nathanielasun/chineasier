@@ -160,6 +160,30 @@ pub fn pointer() -> Option<(f64, f64)> {
     }
 }
 
+/// Empties the table of live touches, and the rule of the pen with it, at every entry into
+/// write mode and every end of it (W10 of the build's fifth round): a touch whose end AppKit
+/// never sent (three of a four-finger swipe in the first sitting) was held as the pen for 208
+/// seconds, through two ends of write mode. A touch still down is then a new stroke, which is not
+/// the pen, at its next event. The core lives on the main thread: from another thread the work
+/// is sent there. Writes a `diag` line where touches were forgotten.
+fn forget_touches(why: &'static str) {
+    on_main(move || {
+        let forgotten = core::with(|core| {
+            let live = core.touches.len().max(core.pen.down());
+            core.touches.clear();
+            core.pen = crate::pen::Pen::default();
+            core.others_down.clear();
+            live
+        });
+        if let Ok(mut pen_at) = crate::capture::PEN_AT.lock() {
+            pen_at.2 = false;
+        }
+        if forgotten > 0 {
+            log::put("diag", fields! {"name" => "touches_forgotten", "count" => forgotten, "at" => why});
+        }
+    });
+}
+
 /// Turns write mode on. Main thread.
 ///
 /// # Errors
@@ -210,6 +234,7 @@ pub fn enter() -> Result<(), String> {
     match turned {
         Turned::On => {
             view::HIT.store(true, Ordering::SeqCst);
+            forget_touches("entry");
             core::with(|core| core.touched_since_entry = false);
             touched();
             if trial {
@@ -313,6 +338,7 @@ fn ended(cause: &str, asked: bool, turned: &Turned) {
         line.insert("failures".into(), json!(failures));
     }
     log::put("event", line);
+    forget_touches("end");
     stream::send(json!({"type": "mode", "on": false, "cause": cause, "asked": asked, "trial": trial}));
     crate::watcher::beat_now();
 }
