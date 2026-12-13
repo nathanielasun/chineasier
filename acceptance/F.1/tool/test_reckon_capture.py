@@ -626,6 +626,34 @@ class Statement15(ReckonCase):
         out = self.reckon(self.session(unasked=True))
         self.check(out, 15, "fails", values={"unasked_ends": 1})
 
+    def after_the_end_mark(self, log: Log, rx: int, asked: int = 0, cause: str = "idle") -> Log:
+        """An end of write mode that stands after the `end` mark (at `begin` 1000 the mark is at rx 601000): the owner
+        was slow to answer the question that the page asks with the pad still held."""
+        log.put("event", rx, part=15, name="write_mode_ended", asked=asked, cause=cause)
+        return log
+
+    def test_s019_x5_an_idle_end_after_the_end_mark_is_outside_the_rule(self) -> None:
+        # The ten minutes were whole and the question waited longer than the idle minute: an end with `asked` 0 at rx
+        # 661000, a minute after the mark, then the asked end that follows the answer. Wrong reckoning caught: counting
+        # every end with `asked` 0 as unasked (the rule would fail by 1), or counting the asked end after the mark.
+        log = self.after_the_end_mark(self.session(), 661000)
+        self.after_the_end_mark(log, 670000, asked=1, cause="end")
+        out = self.reckon(log)
+        self.check(
+            out, 15, "holds", self.NAMES + ["ends_after_end_mark"], {"unasked_ends": 0, "ends_after_end_mark": 1},
+        )
+
+    def test_s019_x5_an_unasked_end_before_the_mark_still_fails_and_one_after_it_is_counted_apart(self) -> None:
+        # One end with `asked` 0 at rx 301000 (before the mark) and one at 661000 (after it). Wrong reckoning caught:
+        # taking both as unasked (2), or only the later one.
+        log = self.after_the_end_mark(self.session(unasked=True), 661000)
+        out = self.reckon(log)
+        self.check(out, 15, "fails", values={"unasked_ends": 1, "ends_after_end_mark": 1})
+
+    def test_s019_x5_with_no_end_after_the_mark_the_number_is_there_and_nought(self) -> None:
+        out = self.reckon(self.session())
+        self.check(out, 15, "holds", ["ends_after_end_mark"], {"ends_after_end_mark": 0, "unasked_ends": 0})
+
     def test_s019_s015_fails_when_a_minute_has_no_touch(self) -> None:
         out = self.reckon(self.session(skip=4))
         self.check(out, 15, "fails", values={"minutes_with_touch": 9, "minutes_held": 10})
