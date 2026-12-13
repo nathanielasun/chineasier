@@ -39,6 +39,14 @@ window.addEventListener('load', async () => {
     h.ink.clear();
     h.say(`<h1>Next: part ${next.part}, ${next.name}</h1><p>About ${next.minutes} minutes. You can stop after any part: close the window, and the next start goes on from here.</p>${list(h, next)}`);
     await h.proceed(`begin part ${next.part}`);
+    // A part begun from its beginning writes the mark `start`, and the reckoning reads the part
+    // from its last one; part 18 taken up again after a kill writes none, and is read whole
+    // (R5 of the build's repair).
+    const resumed = next.part === 18 && (h.isDone('18/ring') || h.isDone('18/stroke'));
+    if (!resumed) {
+      await h.setPart(next.part, '');
+      await h.put('mark', { name: 'start' });
+    }
     await next.run(h);
     await h.releasePad();
     await h.invoke('readings_stop');

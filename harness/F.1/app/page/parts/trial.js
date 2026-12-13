@@ -11,6 +11,7 @@ F1.register({
   every_start: true,
   async run(h) {
     await h.setPart(0, 'trial');
+    await h.put('mark', { name: 'start' });
     h.clearMarks();
     h.say(`<h1>The trial</h1>
       <p>When you press <kbd>T</kbd>, the pointer jumps to the middle of the window, stops and vanishes.
