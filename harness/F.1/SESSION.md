@@ -116,7 +116,7 @@ and `y` run from 0 to 1 from the lower left corner of the pad on both paths.
 | `keyhit` | a key pressed in part 9: `key` (the physical code that was pressed, `Escape` for the last), `layout`, `code` (the physical code the page reported, an empty string if none) |
 | `choice` | `target`, `chosen` (an empty string for a choice withdrawn or cancelled), `cancelled` (0 or 1), `first_on_target` (0 or 1), `t_first_ms`, `t_lift_ms`, and where they apply `crossed` (words the light crossed), `slid` (0 or 1), `off_tiles` (distance in tiles from where the finger landed to the target); and, in parts 11 to 13, six positions **in mm on the pad from its lower left corner** (so no device size is needed to read them): `target_x_mm`, `target_y_mm` (the centre of the target's place), `first_x_mm`, `first_y_mm` (the point of the first touch) and `lift_x_mm`, `lift_y_mm` (the point of the lift; a choice cancelled has none) |
 | `layout` | numbers that the page knows: any of `row_height_pt`, `char_height_pt`, `word_width_mm`, `tile_side_mm`, `stage_width_pt`, `stage_height_pt`, and for part 12 `face` (a name, the face the page set the paragraph in) |
-| `event` | `name`, and the fields of the name: `palm_arrives` (`arriving` and `touching`: the `identifier`s of the contact that came into a touching state and of the contact that was touching when it did; optionally `stroke`); `early_touch` (`stroke`, in parts 11 to 13: a touch that began less than 300 ms after the target was shown, which is no choice; its `tag` is the block's); `pointer_sighted` (`asking`: a string naming what the page was asking when the owner pressed the sight key, `V`; the key costs nothing and is read while the pad is held in parts 6, 15 and 16); `will_sleep` and `did_wake` (`wall_ms`: the wall clock in milliseconds since the epoch, which goes on in sleep where `rx` stops); `window_key`, `window_full_screen` and `app_active` (each with `on`, 1 or 0: the window gained or lost the keyboard, entered or left full screen, the application came in front or went behind; written whether or not the pad is held; the reckoning reads none of them); `write_mode_ended` (`asked` 0 or 1, `cause`); `watcher_helped` (`worked` 0 or 1); `crash_unplanned`; `reader_ended` (`cause`: `no_device` or `checks_failed`, for the reader of the private framework switching itself off; with `checks_failed` also `check`, a sentence saying which check failed, and `count`, `cb_time`, `cb_frame` and `raw` of the scan that failed it, as a `rawscan` line has them); `planned_kill` (`tag`: the run of part 18, written by the application for a planned kill of part 18 before it sends itself the signal; the reckoning reads nothing of it) |
+| `event` | `name`, and the fields of the name: `palm_arrives` (`arriving` and `touching`: the `identifier`s of the contact that came into a touching state and of the contact that was touching when it did; optionally `stroke`, the `stroke` of the arriving contact's lines. The application writes it in the slow stroke of part 5 alone, and only when the contact that was already touching has travelled at least 2 mm in the 200 ms before the other came into touch, so that the finger's own landing beside a resting heel, which has not travelled, is no arrival (X2); and not again within 300 ms); `early_touch` (`stroke`, in parts 11 to 13: a touch that began less than 300 ms after the target was shown, which is no choice; its `tag` is the block's); `pointer_sighted` (`asking`: a string naming what the page was asking when the owner pressed the sight key, `V`; the key costs nothing and is read while the pad is held in parts 6, 15 and 16); `will_sleep` and `did_wake` (`wall_ms`: the wall clock in milliseconds since the epoch, which goes on in sleep where `rx` stops); `window_key`, `window_full_screen` and `app_active` (each with `on`, 1 or 0: the window gained or lost the keyboard, entered or left full screen, the application came in front or went behind; written whether or not the pad is held; the reckoning reads none of them); `write_mode_ended` (`asked` 0 or 1, `cause`); `watcher_helped` (`worked` 0 or 1); `crash_unplanned`; `reader_ended` (`cause`: `no_device` or `checks_failed`, for the reader of the private framework switching itself off; with `checks_failed` also `check`, a sentence saying which check failed, and `count`, `cb_time`, `cb_frame` and `raw` of the scan that failed it, as a `rawscan` line has them); `planned_kill` (`tag`: the run of part 18, written by the application for a planned kill of part 18 before it sends itself the signal; the reckoning reads nothing of it) |
 | `mark` | `name`: `start` (a part begun from its beginning, not one taken up again where it stood), or `begin`, `end` of a part that is timed |
 | `rawscan` | one scan of the private framework, written after the reader has switched itself off on a failed check and goes on in a raw-only way for the rest of that start of the reader, with no field read: `count` (the callback's count of contacts), `cb_time`, `cb_frame` (the callback's time and frame as given) and `raw` (the bytes as given, hexadecimal, `count` times 192 digits) |
 | `nativekey` | a key as the application's own key events give it, written for every key-down, whatever the page hears: `code` (the physical code, such as `KeyT`), `repeat` (0 for the first press, 1 for an auto-repeat), `shift` (0 or 1), `first_responder` (the type name of the window's first responder when the key came: one that holds `WryWebView` is the web view, which is where the page hears keys, and one that holds `TaoWindow` is the window itself, which gives the page none) and `t`, the event's own time |
@@ -329,7 +329,7 @@ stroke has a touching contact.
 Names: `median_down`, `median_up`, `median_down1`, `median_up1`, `median_down2`, `median_up2`, `block_diff_down`,
 `block_diff_up`, `kind_diff`, `kind_diff_share`, `block_diff_share`, `arrival_change_median`,
 `arrival_change_signed_median`, `resting_arrived`, `stray_noted`, and, new, `palm_touching_share_down1`,
-`palm_touching_share_down2`, `palm_first_as_pen` and `palm_arrivals_while_drawing`. A kind's median is over the
+`palm_touching_share_down2`, `palm_first_as_pen`, `palm_arrivals_while_drawing` and `palm_arrivals_cut_short`. A kind's median is over the
 finger's moving samples of both its blocks together; `block_diff_down` is the absolute difference of
 `median_down1` and `median_down2`, `kind_diff` that of `median_down` and `median_up`.
 `kind_diff_share` is `kind_diff` over `median_up`; `block_diff_share` is the larger, of the
@@ -344,17 +344,25 @@ The rule holds when `kind_diff_share` is under 0.15 or is no more than `block_di
 - `palm_first_as_pen` is the number of `touch` lines of part 5 with `phase` `down` and `pen` 1 whose found contact (as
   statement 4 finds it: the nearest contact of the newest scan not after the line's `rx`, within 8 mm and 25 ms) is of a palm
   stroke: a palm that came down first and was taken for the pen.
-- `palm_arrivals_while_drawing` is the number of `event` lines `palm_arrives` of part 5 that stand while the finger draws:
-  among the finger strokes of the `slow` block one has a touching sample with `rx` before the event's and one with `rx` at or
-  after it. (The application writes `palm_arrives` in the slow stroke alone, for a second contact that comes into a touching
-  state while another is touching, whichever of the two began first, and not again within 300 ms: so an event may be the finger's own
-  landing, which this number leaves out.)
-- The change at an arrival is taken for each of the arrivals counted by `palm_arrivals_while_drawing` and for them alone: it is the
+- `palm_arrivals_while_drawing` is the number of `event` lines `palm_arrives` of part 5 that are a palm's arrival while the finger
+  draws (X2): the event's *arriving contact belongs to a palm stroke*, and a finger stroke of the `slow` block has a touching sample
+  whose `rx` is in the 100 ms before the event's (from 100 ms before, up to but not including the event's `rx`). The arriving
+  contact's stroke is the event's `stroke` where it has one, and otherwise the `stroke` of the contact with the event's `arriving`
+  identifier in the scan whose `rx` is nearest the event's. An event for the finger's own landing, whose arriving contact is of a
+  finger stroke, is no arrival, **even where an earlier finger stroke has a sample in the 100 ms before it** (the finger had lifted and
+  landed again beside a resting heel). The finger's sample is all that is asked of the finger before the event: how many it has
+  after the event is asked below.
+- `palm_arrivals_cut_short` is the number of those arrivals that have fewer than three finger samples in the 100 ms after them (the
+  finger's touching samples of the `slow` block whose `rx` is from the event's, included, up to but not including 100 ms after it):
+  the page's reading was cut off, or the finger lifted. Such an arrival is still counted in `palm_arrivals_while_drawing`, and is left
+  out of the two medians below. Three samples are enough; two are fewer.
+- The change at an arrival is taken for each of the arrivals counted by `palm_arrivals_while_drawing`, less those that are cut short,
+  and for them alone: it is the
   median of the finger's `contact` pressures (finger strokes of the block `slow`, any speed) in the 100 ms from the arrival (from
   it, not after it) less that in the 100 ms before it (from 100 ms before, up to but not
   including the arrival), by `rx`, as a share of the latter (0 where that is 0).
   `arrival_change_median` is the median over those arrivals of the change taken without its
-  sign; `arrival_change_signed_median` the median of the changes with their sign.
+  sign; `arrival_change_signed_median` the median of the changes with their sign (0 where there is none).
 - `resting_arrived` counts `touch` lines of part 5 with `phase` `down` and `resting` 1,
   `stray_noted` those with `stray` 1.
 
