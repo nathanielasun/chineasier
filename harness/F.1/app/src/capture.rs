@@ -363,11 +363,19 @@ pub fn take_magnify(t: f64, rx: f64, magnification: f64, phase: &str) {
     stream::send(json!({"type": "magnify"}));
 }
 
-/// A click of the pad on the view, which only reaches it in write mode.
-pub fn click(event: &NSEvent, edge: &str) {
+/// A click of the pad on the view, which only reaches it in write mode. Gives the stage it
+/// logged.
+///
+/// A mouse event's `stage` is never read: AppKit's header gives it as valid for pressure
+/// events alone, and AppKit raises on a mouse-down or a mouse-up that is asked for it (W1 of the
+/// build's fifth round). The same header says that a pressure gesture reaches stage 1 with the
+/// mouse-down and goes back to 0 with the mouse-up, so the edge gives the stage.
+pub fn click(event: &NSEvent, edge: &str) -> isize {
     let rx = now_ms();
     let t = event.timestamp() * 1000.0;
-    take_click(t, rx, edge, event.stage());
+    let stage = isize::from(edge == "down");
+    take_click(t, rx, edge, stage);
+    stage
 }
 
 /// What the documented path does with a click's edge once it is taken apart. Main thread.
