@@ -109,17 +109,20 @@ struct Plan {
     /// Whether the legs are made again at full screen, outside the rule: where the screen
     /// shows both, and never in a scripted run.
     again: bool,
-    /// The screen's area under its menu bar, and what the window's frame adds to its
-    /// drawing area, in points.
+    /// The screen's area under its menu bar, what the window's frame adds to its drawing
+    /// area, and the drawing area that the window was given when shown, in points.
     work_width: f64,
     work_height: f64,
     frame_width: f64,
     frame_height: f64,
+    shown_width: f64,
+    shown_height: f64,
 }
 
 impl Plan {
-    /// Measures the screen the window stands on, and sizes a scripted run's window so that it
-    /// stays inside it.
+    /// Measures the screen the window stands on, and the window as shown there, asked for a
+    /// drawing area of 1,400 by 900 points: macOS makes a window smaller where the screen
+    /// cannot show it whole.
     fn measure(window: &WebviewWindow, scripted: bool, session: String) -> tauri::Result<Self> {
         let monitor = match window.current_monitor()? {
             Some(monitor) => Some(monitor),
@@ -136,8 +139,12 @@ impl Plan {
         let inner = window.inner_size()?;
         let frame_width = f64::from(outer.width.saturating_sub(inner.width)) / scale;
         let frame_height = f64::from(outer.height.saturating_sub(inner.height)) / scale;
-        let fits =
-            work_width >= AREA_WIDTH + frame_width && work_height >= AREA_HEIGHT + frame_height;
+        let shown_width = f64::from(inner.width) / scale;
+        let shown_height = f64::from(inner.height) / scale;
+        let fits = work_width >= AREA_WIDTH + frame_width
+            && work_height >= AREA_HEIGHT + frame_height
+            && shown_width >= AREA_WIDTH
+            && shown_height >= AREA_HEIGHT;
         let (screen, again) = match (scripted, fits) {
             (true, _) => ("window", false),
             (false, true) => ("window", true),
@@ -152,6 +159,8 @@ impl Plan {
             work_height,
             frame_width,
             frame_height,
+            shown_width,
+            shown_height,
         })
     }
 }
@@ -305,23 +314,25 @@ fn run(scripted: bool) -> tauri::Result<i32> {
             )
             .title("F.6: the map at full size")
             .inner_size(AREA_WIDTH, AREA_HEIGHT)
-            .visible(false)
+            .center()
             .build()?;
+            // Measured once shown, since a window not yet shown has no frame of its own.
             let plan = Plan::measure(&window, scripted, name)?;
             if scripted {
                 window.set_size(LogicalSize::new(
                     AREA_WIDTH.min(plan.work_width - plan.frame_width),
                     AREA_HEIGHT.min(plan.work_height - plan.frame_height),
                 ))?;
+                window.center()?;
             }
-            window.center()?;
-            window.show()?;
             let screen = format!(
-                "screen work_width={} work_height={} frame_width={} frame_height={} legs={} again={}",
+                "screen work_width={} work_height={} frame_width={} frame_height={} shown_width={} shown_height={} legs={} again={}",
                 plan.work_width,
                 plan.work_height,
                 plan.frame_width,
                 plan.frame_height,
+                plan.shown_width,
+                plan.shown_height,
                 plan.screen,
                 u8::from(plan.again)
             );
