@@ -24,6 +24,14 @@ use objc2_foundation::{MainThreadMarker, NSPoint, NSRect};
 /// Whether the view is hit: true in write mode only.
 pub static HIT: AtomicBool = AtomicBool::new(false);
 
+/// Whether the view takes a native event. A rehearsal takes none (`run.rs`): the view is never
+/// hit in it, and should AppKit deliver an event all the same, no touch, pressure, scroll, pinch
+/// or click of the owner's hand on the real trackpad enters a rehearsal's log. A rehearsal's
+/// touches are played into the same functions of `capture.rs` that these handlers call.
+fn native() -> bool {
+    !crate::run::rehearsal()
+}
+
 define_class!(
     // SAFETY: NSView has no requirement of its subclasses that this class breaks; it does not
     // implement Drop.
@@ -40,7 +48,8 @@ define_class!(
                 && point.y >= frame.origin.y
                 && point.x < frame.origin.x + frame.size.width
                 && point.y < frame.origin.y + frame.size.height;
-            if HIT.load(Ordering::SeqCst) && inside {
+            // In a rehearsal the made-up switch turns HIT on, and the view is still never hit.
+            if HIT.load(Ordering::SeqCst) && inside && native() {
                 let this: *const Self = self;
                 this.cast::<NSView>().cast_mut()
             } else {
@@ -55,47 +64,65 @@ define_class!(
 
         #[unsafe(method(touchesBeganWithEvent:))]
         fn touches_began(&self, event: &NSEvent) {
-            crate::capture::touches(self, event, crate::pen::Phase::Began);
+            if native() {
+                crate::capture::touches(self, event, crate::pen::Phase::Began);
+            }
         }
 
         #[unsafe(method(touchesMovedWithEvent:))]
         fn touches_moved(&self, event: &NSEvent) {
-            crate::capture::touches(self, event, crate::pen::Phase::Moved);
+            if native() {
+                crate::capture::touches(self, event, crate::pen::Phase::Moved);
+            }
         }
 
         #[unsafe(method(touchesEndedWithEvent:))]
         fn touches_ended(&self, event: &NSEvent) {
-            crate::capture::touches(self, event, crate::pen::Phase::Ended);
+            if native() {
+                crate::capture::touches(self, event, crate::pen::Phase::Ended);
+            }
         }
 
         #[unsafe(method(touchesCancelledWithEvent:))]
         fn touches_cancelled(&self, event: &NSEvent) {
-            crate::capture::touches(self, event, crate::pen::Phase::Cancelled);
+            if native() {
+                crate::capture::touches(self, event, crate::pen::Phase::Cancelled);
+            }
         }
 
         #[unsafe(method(pressureChangeWithEvent:))]
         fn pressure_change(&self, event: &NSEvent) {
-            crate::capture::pressure(event);
+            if native() {
+                crate::capture::pressure(event);
+            }
         }
 
         #[unsafe(method(scrollWheel:))]
         fn scroll_wheel(&self, event: &NSEvent) {
-            crate::capture::scroll(event);
+            if native() {
+                crate::capture::scroll(event);
+            }
         }
 
         #[unsafe(method(magnifyWithEvent:))]
         fn magnify(&self, event: &NSEvent) {
-            crate::capture::magnify(event);
+            if native() {
+                crate::capture::magnify(event);
+            }
         }
 
         #[unsafe(method(mouseDown:))]
         fn mouse_down(&self, event: &NSEvent) {
-            crate::capture::click(event, "down");
+            if native() {
+                crate::capture::click(event, "down");
+            }
         }
 
         #[unsafe(method(mouseUp:))]
         fn mouse_up(&self, event: &NSEvent) {
-            crate::capture::click(event, "up");
+            if native() {
+                crate::capture::click(event, "up");
+            }
         }
 
         #[unsafe(method(mouseDragged:))]

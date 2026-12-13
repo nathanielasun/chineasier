@@ -11,7 +11,9 @@
 //! - `f1-restore`, for giving the cursor back.
 //!
 //! Before anything else, `F1_CURSOR_TRAP=1` ends the process with the status 87, so that a
-//! test can show that a start never reached this function (harness/F.1/SESSION.md).
+//! test can show that a start never reached this function (harness/F.1/SESSION.md). A
+//! rehearsal (`run.rs`) ends there too, whether or not the variable is set, in the application
+//! and in the watcher alike.
 
 use std::sync::OnceLock;
 
@@ -104,8 +106,15 @@ fn covers(permit: Permit, op: &Op) -> bool {
 /// [`Refusal::NoPermit`] or [`Refusal::NotCovered`] where the process may not make the call,
 /// and then no call is made; [`Refusal::NoReading`] where the pointer could not be read.
 pub fn cursor(op: Op) -> Result<Answer, Refusal> {
-    if std::env::var_os(TRAP).is_some_and(|value| value == "1") {
-        eprintln!("f1: the function on the cursor was reached with {TRAP}=1, and the process ends before any call");
+    // A rehearsal never reaches this line by design: behind the switch stands the made-up
+    // cursor of `rehearsal.rs` (`mode.rs`, `with_system` and `pointer`), and the watcher of a
+    // rehearsal reads, attaches and shows nothing (`f1-watcher.rs`). Where a path of a
+    // rehearsal does reach it, the process ends here before any call, and its status, 87, shows
+    // that path (harness/F.1/SESSION.md, last section).
+    let trapped = std::env::var_os(TRAP).is_some_and(|value| value == "1");
+    if trapped || crate::run::rehearsal() {
+        let why = if crate::run::rehearsal() { "in a rehearsal" } else { "with F1_CURSOR_TRAP=1" };
+        eprintln!("f1: the function on the cursor was reached {why} ({op:?}), and the process ends before any call");
         std::process::exit(TRAP_STATUS);
     }
     let Some(permit) = permit() else {

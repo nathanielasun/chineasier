@@ -14,6 +14,8 @@ pub mod paths;
 pub mod pen;
 pub mod places;
 pub mod reader;
+pub mod rehearsal;
+pub mod run;
 pub mod selfcheck;
 pub mod session;
 pub mod start;

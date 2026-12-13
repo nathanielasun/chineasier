@@ -9,6 +9,7 @@
 //! `self-check`, `session`, `rehearsal` or `refused`, making no window, no lock, no watcher and
 //! no call.
 
+use harness::run::{self, Run};
 use harness::start::{self, Start};
 
 /// The status of a start that is refused.
@@ -25,14 +26,14 @@ fn main() {
         eprintln!("f1-harness: refused: {reason}");
         std::process::exit(REFUSED_STATUS);
     }
+    // What the process is, set once before anything else and never changed (`run.rs`): every
+    // guarded place reads it.
+    run::set(if matches!(plan.start, Start::Rehearsal { .. }) { Run::Rehearsal } else { Run::Real });
     let context = tauri::generate_context!();
     match plan.start {
         Start::SelfCheck => harness::selfcheck::run(context),
         Start::Session { name } => harness::session::run(&name, context),
-        Start::Rehearsal { .. } => {
-            eprintln!("f1-harness: refused: the rehearsal is not built yet");
-            std::process::exit(REFUSED_STATUS);
-        }
+        Start::Rehearsal { name } => harness::rehearsal::run(&name, context),
         Start::Refused { .. } => std::process::exit(REFUSED_STATUS),
     }
 }

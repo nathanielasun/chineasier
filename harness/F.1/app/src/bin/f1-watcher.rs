@@ -1,6 +1,6 @@
 //! `f1-watcher`: stands by through a session, started by `f1-harness` and never by hand.
 //!
-//!     f1-watcher --session <folder> --log <log.jsonl> --app <pid>
+//!     f1-watcher --session <folder> --log <log.jsonl> --app <pid> [--rehearse]
 //!
 //! It listens to the application's beat on its standard input (`watcher.rs` of the library
 //! says the lines). When the application's process ends while the switch was on, planned or
@@ -26,6 +26,7 @@ use std::path::{Path, PathBuf};
 use harness::clock::now_ms;
 use harness::cursor::{self, Answer, Op, Permit};
 use harness::log::append_now;
+use harness::run::{self, Run};
 use serde_json::{Value, json};
 
 const BEAT_LOST_MS: f64 = 5_000.0;
@@ -204,6 +205,10 @@ fn take_line(buffer: &mut Vec<u8>) -> Option<String> {
 
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
+    // What the process is, set once before anything else (`run.rs`): a rehearsal's watcher is
+    // given `--rehearse` by the application that starts it, and its function on the cursor then
+    // ends it before any call.
+    run::set(if arguments.iter().any(|a| a == "--rehearse") { Run::Rehearsal } else { Run::Real });
     let value = |flag: &str| arguments.iter().position(|a| a == flag).and_then(|i| arguments.get(i + 1)).cloned();
     let (Some(_session), Some(log), Some(app)) = (value("--session"), value("--log"), value("--app")) else {
         eprintln!("f1-watcher is started by f1-harness, and not by hand");

@@ -473,6 +473,28 @@ fn start() {
     if RUNNING.load(Ordering::SeqCst) {
         return;
     }
+    // A rehearsal never opens the framework, registers no callback and starts no device, so
+    // that no contact of the owner's hand on the real trackpad enters it (`run.rs`). Its device
+    // is made up, and its scans are played into the same function the callback calls.
+    if crate::run::rehearsal() {
+        let mut held = DEVICE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if held.is_none() {
+            let (width, height) = crate::rehearsal::PRIVATE_DEVICE;
+            log::put(
+                "device",
+                fields! {
+                    "path" => "private", "width" => width, "height" => height, "built_in" => 1,
+                    "devices_listed" => 0, "chosen_by" => "made up by the rehearsal, which opens no framework",
+                },
+            );
+            *held = Some(Held(std::ptr::null_mut()));
+        }
+        drop(held);
+        begin_scans();
+        log::put("event", fields! {"name" => "reader_started", "status" => 0, "played" => 1});
+        stream::send(json!({"type": "reader", "running": true}));
+        return;
+    }
     let fw = match framework() {
         Ok(fw) => fw,
         Err(error) => {
@@ -511,6 +533,19 @@ fn start() {
         return;
     };
     drop(held);
+    begin_scans();
+    // SAFETY: the device is the framework's; the callback has the declared form and lives for
+    // the process's life.
+    let status = unsafe {
+        (fw.register)(device, on_scan);
+        (fw.start)(device, 0)
+    };
+    log::put("event", fields! {"name" => "reader_started", "status" => status});
+    stream::send(json!({"type": "reader", "running": true}));
+}
+
+/// What every start of the reader does before its first scan, played or not.
+fn begin_scans() {
     ENDED.store(false, Ordering::SeqCst);
     // A new start of the reader checks its first scans again, reads its fields again where
     // the last start went raw-only, and knows no live contact; the numbers of strokes and scans
@@ -524,18 +559,16 @@ fn start() {
         scans.strokes.clear();
     }
     RUNNING.store(true, Ordering::SeqCst);
-    // SAFETY: the device is the framework's; the callback has the declared form and lives for
-    // the process's life.
-    let status = unsafe {
-        (fw.register)(device, on_scan);
-        (fw.start)(device, 0)
-    };
-    log::put("event", fields! {"name" => "reader_started", "status" => status});
-    stream::send(json!({"type": "reader", "running": true}));
 }
 
 fn stop() {
     if !RUNNING.swap(false, Ordering::SeqCst) {
+        return;
+    }
+    // A rehearsal opened no framework and has nothing of it to stop (`start`).
+    if crate::run::rehearsal() {
+        log::put("event", fields! {"name" => "reader_stopped", "status" => 0, "played" => 1});
+        stream::send(json!({"type": "reader", "running": false}));
         return;
     }
     let Ok(fw) = framework() else {

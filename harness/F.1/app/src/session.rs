@@ -3,10 +3,14 @@
 //! program does, starts the watcher, and shows the window with the native view above the page.
 //! The page leads the owner through the parts and asks the application, through the commands
 //! below, for what only it can do; write mode itself is turned on by the key `T` alone.
+//!
+//! A rehearsal (`rehearsal.rs`) runs this same session, and each place where a session would
+//! call on the system reads what the process is (`run.rs`) and says, beside its guard, what a
+//! rehearsal does there instead.
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 use objc2::rc::Retained;
@@ -20,7 +24,7 @@ use tauri::{LogicalPosition, LogicalSize, Manager as _, RunEvent, WebviewUrl, We
 use crate::clock::now_ms;
 use crate::cursor::{self, Op, Permit};
 use crate::places::{Choosing, Layout, Place};
-use crate::{core, fields, keys, log, mode, paths, stream, view};
+use crate::{core, fields, keys, log, mode, paths, run, stream, view};
 
 const WINDOW: &str = "f1";
 /// The window's size at the start, and the least window of file 07 (`window_min`).
@@ -30,6 +34,8 @@ const LEAST: (f64, f64) = (960.0, 600.0);
 static SESSION: OnceLock<PathBuf> = OnceLock::new();
 static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
 static READINGS: AtomicU64 = AtomicU64::new(0);
+/// In a rehearsal, whether the window would be at full screen: the screen itself never changes.
+static REHEARSED_FULL: AtomicBool = AtomicBool::new(false);
 
 fn session_dir() -> PathBuf {
     SESSION.get().cloned().unwrap_or_else(|| paths::session(paths_default()))
@@ -41,6 +47,25 @@ fn paths_default() -> &'static str {
 
 fn window() -> Option<tauri::WebviewWindow> {
     APP.get().and_then(|app| app.get_webview_window(WINDOW))
+}
+
+/// Sends the window to full screen or back. A rehearsal asks for no full screen (`run.rs`): the
+/// page's request and the key `F` change a made-up state alone, so that part 16 goes in and out
+/// as the owner's does, and nothing changes on the screen.
+fn full_screen(window: &tauri::WebviewWindow, on: bool) -> tauri::Result<()> {
+    if run::rehearsal() {
+        REHEARSED_FULL.store(on, Ordering::SeqCst);
+        return Ok(());
+    }
+    window.set_fullscreen(on)
+}
+
+/// Whether the window is at full screen; in a rehearsal, whether it would be.
+fn is_full(window: &tauri::WebviewWindow) -> bool {
+    if run::rehearsal() {
+        return REHEARSED_FULL.load(Ordering::SeqCst);
+    }
+    window.is_fullscreen().unwrap_or(false)
 }
 
 /// The parts, and the runs of a part, that a former start of this session finished: `"18"` for
@@ -271,6 +296,11 @@ fn readings_stop() {
 
 #[tauri::command]
 fn alert() {
+    // A rehearsal sounds nothing on the machine the owner works on; the line says so.
+    if run::rehearsal() {
+        log::put("diag", fields! {"name" => "alert_not_sounded", "why" => "a rehearsal"});
+        return;
+    }
     objc2_app_kit::NSBeep();
     log::put("diag", fields! {"name" => "alert_sounded_by_the_page"});
 }
@@ -279,9 +309,9 @@ fn alert() {
 fn set_window(kind: String) -> Result<(), String> {
     let window = window().ok_or("no window")?;
     let result = match kind.as_str() {
-        "least" => window.set_fullscreen(false).and_then(|()| window.set_size(LogicalSize::new(LEAST.0, LEAST.1))),
-        "normal" => window.set_fullscreen(false).and_then(|()| window.set_size(LogicalSize::new(NORMAL.0, NORMAL.1))),
-        "full" => window.set_fullscreen(true),
+        "least" => full_screen(&window, false).and_then(|()| window.set_size(LogicalSize::new(LEAST.0, LEAST.1))),
+        "normal" => full_screen(&window, false).and_then(|()| window.set_size(LogicalSize::new(NORMAL.0, NORMAL.1))),
+        "full" => full_screen(&window, true),
         _ => return Err(format!("no window of the kind {kind}")),
     };
     log::put("diag", fields! {"name" => "window", "window" => kind});
@@ -353,16 +383,22 @@ pub fn armed_key(name: &str) {
             "resize"
         }
         "F" => {
-            let full = window.is_fullscreen().unwrap_or(false);
-            let _ = window.set_fullscreen(!full);
+            let full = is_full(&window);
+            let _ = full_screen(&window, !full);
             if full { "full_out" } else { "full_in" }
         }
         "S" => {
             log::put("event", fields! {"name" => "sleep_asked"});
             log::flush();
-            let started = std::process::Command::new("/usr/bin/pmset").arg("sleepnow").spawn();
-            if let Err(error) = started {
-                log::put("event", fields! {"name" => "sleep_failed", "error" => error.to_string()});
+            // A rehearsal changes no power (`run.rs`): `pmset` is not run, and the notices of
+            // sleep and waking that the machine would give are played (`rehearsal.rs`).
+            if run::rehearsal() {
+                log::put("diag", fields! {"name" => "pmset_not_run", "why" => "a rehearsal"});
+            } else {
+                let started = std::process::Command::new("/usr/bin/pmset").arg("sleepnow").spawn();
+                if let Err(error) = started {
+                    log::put("event", fields! {"name" => "sleep_failed", "error" => error.to_string()});
+                }
             }
             stream::send(json!({"type": "sleep_asked"}));
             return;
@@ -411,12 +447,21 @@ fn observe_sleep() -> Vec<Retained<objc2::runtime::ProtocolObject<dyn objc2::run
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let _ = APP.set(app.handle().clone());
     mode::set_app(app.handle().clone());
-    let window = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
+    let rehearsal = run::rehearsal();
+    // A rehearsal's application is never the active one, as in the self-check: no icon in the
+    // Dock, not activated at its launch (`activate_ignoring_other_apps`, in `run` below).
+    if rehearsal {
+        app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    }
+    let builder = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
         .title("f1-harness")
         .inner_size(NORMAL.0, NORMAL.1)
         .min_inner_size(LEAST.0, LEAST.1)
-        .center()
-        .build()?;
+        .center();
+    // A rehearsal's window never takes the keyboard: it is not focused when made and can never
+    // become the key window. It is shown, ordered to the front without being made key, since
+    // WebKit runs no frame of a page whose window is not shown, and the page waits for frames.
+    let window = if rehearsal { builder.focused(false).focusable(false) } else { builder }.build()?;
     let mtm = MainThreadMarker::new().ok_or("setup is not on the main thread")?;
     let pointer = window.ns_window()?;
     // SAFETY: tao gives the NSWindow of the window it made, alive while the window is.
@@ -425,9 +470,15 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let described = view::describe(&pad);
     core::with(|core| core.view = Some(pad));
     log::put("diag", fields! {"name" => "native_view", "lines" => described});
-    let monitor = keys::install();
-    log::put("diag", fields! {"name" => "key_monitor", "installed" => i32::from(monitor.is_some())});
-    let observers = observe_sleep();
+    // No native key monitor is installed in a rehearsal (`run.rs`): no key of the owner's is
+    // read, and the player plays its keys into the function the monitor calls (`keys.rs`).
+    let monitor = if rehearsal { None } else { keys::install() };
+    log::put(
+        "diag",
+        fields! {"name" => "key_monitor", "installed" => i32::from(monitor.is_some()), "rehearsal" => i32::from(rehearsal)},
+    );
+    // Nor is the system's sleep observed: a rehearsal's notices of sleep and waking are played.
+    let observers = if rehearsal { Vec::new() } else { observe_sleep() };
     // Kept for the life of the process.
     std::mem::forget(monitor);
     std::mem::forget(observers);
@@ -436,7 +487,12 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
 /// Runs a session. Never returns.
 pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
-    cursor::grant(Permit::Session);
+    let rehearsal = run::rehearsal();
+    // A rehearsal holds no permit: its switch stands before a made-up cursor, and the function
+    // on the cursor ends a rehearsal before any call whatever the permit (`cursor.rs`).
+    if !rehearsal {
+        cursor::grant(Permit::Session);
+    }
     let lock = match paths::take_lock() {
         Ok(Some(lock)) => lock,
         Ok(None) => {
@@ -457,7 +513,28 @@ pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
         std::process::exit(1);
     }
     let _ = SESSION.set(dir.clone());
-    let build = json!({"commit": paths::COMMIT, "dirty": paths::DIRTY});
+    // A folder holds one kind of session: a rehearsal is never started in the owner's folder, nor
+    // the owner's session in a rehearsal's, so that no made-up line joins a real session and
+    // `build.json` never turns one kind into the other.
+    let held_kind = std::fs::read_to_string(dir.join("build.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .map(|build| build.get("rehearsal").and_then(Value::as_bool) == Some(true));
+    if let Some(held_rehearsal) = held_kind
+        && held_rehearsal != rehearsal
+    {
+        eprintln!(
+            "f1-harness: refused: the folder {} holds {}; give another name with --session",
+            dir.display(),
+            if held_rehearsal { "a rehearsal" } else { "the owner's session" }
+        );
+        std::process::exit(2);
+    }
+    let build = if rehearsal {
+        json!({"commit": paths::COMMIT, "dirty": paths::DIRTY, "rehearsal": true})
+    } else {
+        json!({"commit": paths::COMMIT, "dirty": paths::DIRTY})
+    };
     if let Err(error) = std::fs::write(dir.join("build.json"), format!("{build}\n")) {
         eprintln!("f1-harness: build.json could not be written ({error})");
         std::process::exit(1);
@@ -469,7 +546,10 @@ pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
         std::process::exit(1);
     }
     log::set_part(0, "");
-    log::put("diag", fields! {"name" => "start", "pid" => std::process::id(), "commit" => paths::COMMIT, "dirty" => paths::DIRTY});
+    log::put(
+        "diag",
+        fields! {"name" => "start", "pid" => std::process::id(), "commit" => paths::COMMIT, "dirty" => paths::DIRTY, "rehearsal" => i32::from(rehearsal)},
+    );
     // An ordinary start attaches the cursor, which does nothing where it was never detached,
     // and does not show it (the brief, "At an ordinary start").
     let attached = cursor::cursor(Op::Attach);
@@ -487,12 +567,19 @@ pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
     });
 
     let built = tauri::Builder::default()
+        .activate_ignoring_other_apps(!rehearsal)
         .invoke_handler(tauri::generate_handler![
             hello, way_out_shown, leave_write_mode, set_part, put, answer, now, gestures, ask_touch,
             ask_close, choose, shown, choose_end, ink, capture_keys, heard, arm, readings,
             readings_stop, alert, set_window, reader, kill, kill_disarm, trial_not_back, device
         ])
         .on_window_event(|_window, event| match event {
+            // A rehearsal's window never takes the keyboard and so never gains or loses focus by
+            // the system's doing; should a notice come all the same, it is not taken, since a
+            // rehearsal's notices of focus are played (`rehearsal.rs`).
+            WindowEvent::Focused(_) if run::rehearsal() => {
+                log::put("diag", fields! {"name" => "native_focus_not_taken", "why" => "a rehearsal"});
+            }
             WindowEvent::Focused(false) => {
                 mode::leave("focus", false);
                 stream::send(json!({"type": "focus", "on": false}));

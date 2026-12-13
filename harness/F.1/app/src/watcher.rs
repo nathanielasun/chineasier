@@ -151,7 +151,12 @@ pub fn start(session: &Path, log_path: &Path, lock: &File) {
         .arg("--log")
         .arg(log_path)
         .arg("--app")
-        .arg(std::process::id().to_string())
+        .arg(std::process::id().to_string());
+    // A rehearsal's watcher is a rehearsal too (`run.rs`): it calls nothing on the cursor.
+    if crate::run::rehearsal() {
+        command.arg("--rehearse");
+    }
+    command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit());
