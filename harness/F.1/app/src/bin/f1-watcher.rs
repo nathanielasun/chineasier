@@ -70,7 +70,13 @@ fn map(value: Value) -> serde_json::Map<String, Value> {
     }
 }
 
+/// The pointer, read through the one function on the cursor. A rehearsal's watcher reads
+/// nothing: the made-up pointer lived in the application, which has ended, and the function on
+/// the cursor would end the watcher with 87. Its readings take no time in the table besides.
 fn pointer() -> Option<(f64, f64)> {
+    if run::rehearsal() {
+        return None;
+    }
     match cursor::cursor(Op::Read) {
         Ok(Answer::At { x, y }) => Some((x, y)),
         _ => None,
@@ -142,7 +148,11 @@ fn watch(state: &Watch) {
         ),
     };
     let question_name = if part == 18 { format!("s018_{run}_seen_moving") } else { "trial_pointer_seen_moving".to_string() };
-    say(&format!("{intro} Move a finger on the trackpad now: the pointer is watched for ten seconds."));
+    if run::rehearsal() {
+        say(&format!("(a rehearsal) {intro} No pointer is read."));
+    } else {
+        say(&format!("{intro} Move a finger on the trackpad now: the pointer is watched for ten seconds."));
+    }
     let first = read_for_ten_seconds();
     for &(rx, x, y) in &first {
         let mut fields = map(json!({"x": x, "y": y}));
@@ -153,6 +163,17 @@ fn watch(state: &Watch) {
     let first_moved = moved(&first);
     if first_moved > MOVED_PT {
         say(&format!("the pointer moved ({first_moved:.0} points), with no help."));
+    } else if run::rehearsal() {
+        // A rehearsal makes no call: where the watcher would attach and show, it writes that it
+        // would have, under a name of its own, so that no line says it helped.
+        let mut event = map(json!({
+            "name": "watcher_would_have_helped", "attach": "would have attached", "show": "would have shown",
+        }));
+        let rx = now_ms();
+        event.insert("t".into(), json!(rx));
+        event.insert("rx".into(), json!(rx));
+        line_at(log, "event", part, &run, event);
+        say("(a rehearsal) here the watcher would have attached and shown the cursor itself; it makes no call.");
     } else {
         // The attach and the show first, and the words after them.
         let help_rx = now_ms();

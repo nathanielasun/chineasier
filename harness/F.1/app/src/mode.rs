@@ -13,6 +13,10 @@
 //! lost; the end of the trial; the end of a part. Each end is logged as a `write_mode_ended`
 //! event with its `cause`, and `asked` 1 only for the ends the owner or the part asked for.
 //! Escape also makes the attach when write mode is off already ([`escape`]).
+//!
+//! Behind the switch stands the one function on the cursor, or in a rehearsal the made-up
+//! cursor of `rehearsal.rs`, chosen in one place ([`with_system`]); the pointer is read from the
+//! same ([`pointer`]).
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
@@ -76,6 +80,27 @@ impl System for Calls {
     }
 }
 
+/// Runs `work` with what stands behind the switch: the made-up cursor where this start is a
+/// rehearsal, which only keeps what it is asked; else the system's calls. A rehearsal whose
+/// made-up cursor was not made falls to the system's calls, and the function on the cursor ends
+/// it there with 87 before any call (`cursor.rs`).
+fn with_system<R>(work: impl FnOnce(&mut dyn System) -> R) -> R {
+    match crate::rehearsal::cursor() {
+        Some(mut made_up) => work(&mut *made_up),
+        None => work(&mut Calls),
+    }
+}
+
+/// The attach of an ordinary start, which does nothing where the cursor was never detached,
+/// made through the same seam as the switch's calls; gives the words of its result for the log.
+#[must_use]
+pub fn attach_at_start() -> String {
+    match crate::rehearsal::cursor() {
+        Some(mut made_up) => format!("{:?}", made_up.attach()),
+        None => format!("{:?}", cursor::cursor(Op::Attach)),
+    }
+}
+
 fn store_f64(cell: &AtomicU64, value: f64) {
     cell.store(value.to_bits(), Ordering::SeqCst);
 }
@@ -115,9 +140,13 @@ pub fn touched() {
     store_f64(&LAST_ACTIVITY, now_ms());
 }
 
-/// Where the pointer is, in points, if the process may read it.
+/// Where the pointer is, in points, if the process may read it; in a rehearsal, where the
+/// made-up pointer is.
 #[must_use]
 pub fn pointer() -> Option<(f64, f64)> {
+    if let Some(made_up) = crate::rehearsal::cursor() {
+        return Some(made_up.at());
+    }
     match cursor::cursor(Op::Read) {
         Ok(Answer::At { x, y }) => Some((x, y)),
         _ => None,
@@ -138,7 +167,8 @@ pub fn enter() -> Result<(), String> {
         stream::send(json!({"type": "mode", "on": false, "refused": why}));
         Err(why.to_string())
     };
-    if cursor::permit() != Some(Permit::Session) {
+    // A rehearsal holds no permit: its switch stands before the made-up cursor alone.
+    if cursor::permit() != Some(Permit::Session) && crate::rehearsal::cursor().is_none() {
         return refuse("the application was not started with --hold-the-pointer");
     }
     if !WAY_OUT_SHOWN.load(Ordering::SeqCst) {
@@ -163,7 +193,7 @@ pub fn enter() -> Result<(), String> {
     let trial = TRIAL_PENDING.load(Ordering::SeqCst);
     let turned = {
         let mut switch = lock();
-        let turned = switch.turn_on(&mut Calls, cx, cy);
+        let turned = with_system(|system| switch.turn_on(system, cx, cy));
         mirror(&switch);
         turned
     };
@@ -217,7 +247,7 @@ pub fn trial_not_back() {
 pub fn leave(cause: &str, asked: bool) {
     let turned = {
         let mut switch = lock();
-        let turned = switch.turn_off(&mut Calls);
+        let turned = with_system(|system| switch.turn_off(system));
         mirror(&switch);
         turned
     };
@@ -236,7 +266,7 @@ pub fn escape() {
     let (held, turned) = {
         let mut switch = lock();
         let held = switch.holds_anything();
-        let turned = switch.escape(&mut Calls);
+        let turned = with_system(|system| switch.escape(system));
         mirror(&switch);
         (held, turned)
     };
@@ -280,7 +310,7 @@ pub fn repark(why: &str) {
     let Some((cx, cy)) = view::centre(&pad, mtm) else {
         return;
     };
-    let result = lock().repark(&mut Calls, cx, cy);
+    let result = with_system(|system| lock().repark(system, cx, cy));
     let mut line = fields! {"name" => "reparked", "why" => why, "cx" => cx, "cy" => cy};
     if let Some(Err(error)) = result {
         line.insert("error".into(), Value::from(error));
@@ -294,20 +324,20 @@ pub fn restore_now() {
     view::HIT.store(false, Ordering::SeqCst);
     match SWITCH.try_lock() {
         Ok(mut switch) => {
-            let _ = switch.turn_off(&mut Calls);
+            let _ = with_system(|system| switch.turn_off(system));
             mirror(&switch);
         }
         Err(std::sync::TryLockError::Poisoned(poisoned)) => {
             let mut switch = poisoned.into_inner();
-            let _ = switch.turn_off(&mut Calls);
+            let _ = with_system(|system| switch.turn_off(system));
             mirror(&switch);
         }
         Err(std::sync::TryLockError::WouldBlock) => {
             if HIDDEN.swap(false, Ordering::SeqCst) {
-                let _ = call(Op::Show);
+                let _ = with_system(|system| system.show());
             }
             if DETACHED.swap(false, Ordering::SeqCst) {
-                let _ = call(Op::Attach);
+                let _ = with_system(|system| system.attach());
             }
             ON.store(false, Ordering::SeqCst);
         }

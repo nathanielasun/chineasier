@@ -4,20 +4,125 @@
 //! handshake and beat, the window and the page, the trial and every part in the session's
 //! order, the switch, the rule of the pen, choosing, the marks, the `done` records, the log.
 //!
-//! This module is reached from `main` only, for the start that the reader of the arguments
-//! read as a rehearsal, after `run::set(Run::Rehearsal)`.
+//! What only a rehearsal has lives here, in one value that [`run`] makes and that nothing else
+//! makes: the made-up cursor that stands behind the switch. [`run`] is reached from `main` alone,
+//! for the start that the reader of the arguments read as a rehearsal, after
+//! `run::set(Run::Rehearsal)`. Every accessor below gives nothing where that value was never
+//! made, so that a start with `--hold-the-pointer` can reach none of it.
 
-use crate::run;
+use std::sync::{Mutex, MutexGuard, OnceLock};
+
+use crate::switch::System;
+use crate::{fields, log, run};
 
 /// The private device that a rehearsal's reader reads in place of the framework's: made up, in
 /// the framework's own unknown unit (SESSION.md, `device`). No framework is opened in a
 /// rehearsal, so that no contact of the owner's hand on the real trackpad enters it.
 pub const PRIVATE_DEVICE: (i32, i32) = (16_000, 10_000);
 
+/// The cursor that stands behind the switch in a rehearsal. It only keeps what the switch asked
+/// of it, and a made-up pointer, which a played finger moves while the cursor is attached, as
+/// the system's pointer moves under a finger, and which stays where it was parked while the
+/// cursor is detached. The pointer's readings of a rehearsal are read from it.
+#[derive(Debug, Default)]
+pub struct MadeUp {
+    /// Where the pointer is, in the points of the screen from its top left, as the function on
+    /// the cursor reads it.
+    at: (f64, f64),
+    detached: bool,
+    /// Hides not yet shown again: the system counts them in the same way.
+    hidden: i64,
+    parks: u64,
+    detaches: u64,
+    attaches: u64,
+    hides: u64,
+    shows: u64,
+}
+
+impl System for MadeUp {
+    fn park(&mut self, x: f64, y: f64) -> Result<(), String> {
+        self.at = (x, y);
+        self.parks += 1;
+        Ok(())
+    }
+    fn detach(&mut self) -> Result<(), String> {
+        self.detached = true;
+        self.detaches += 1;
+        Ok(())
+    }
+    fn attach(&mut self) -> Result<(), String> {
+        self.detached = false;
+        self.attaches += 1;
+        Ok(())
+    }
+    fn hide(&mut self) -> Result<(), String> {
+        self.hidden += 1;
+        self.hides += 1;
+        Ok(())
+    }
+    fn show(&mut self) -> Result<(), String> {
+        self.hidden -= 1;
+        self.shows += 1;
+        Ok(())
+    }
+}
+
+impl MadeUp {
+    /// A finger moved on the pad by (dx, dy) points of the screen: the pointer follows it
+    /// where the cursor is attached.
+    pub fn finger(&mut self, dx: f64, dy: f64) {
+        if !self.detached {
+            self.at = (self.at.0 + dx, self.at.1 + dy);
+        }
+    }
+
+    /// Where the made-up pointer is.
+    #[must_use]
+    pub fn at(&self) -> (f64, f64) {
+        self.at
+    }
+}
+
+/// What only a rehearsal has.
+struct Rehearsal {
+    cursor: Mutex<MadeUp>,
+}
+
+static REHEARSAL: OnceLock<Rehearsal> = OnceLock::new();
+
+fn get() -> Option<&'static Rehearsal> {
+    REHEARSAL.get()
+}
+
+/// The made-up cursor, in a rehearsal; nothing in any other start.
+#[must_use]
+pub fn cursor() -> Option<MutexGuard<'static, MadeUp>> {
+    get().map(|r| r.cursor.lock().unwrap_or_else(std::sync::PoisonError::into_inner))
+}
+
+/// What the made-up cursor was asked, written at the end of a start that ends by itself: it
+/// shows whether every hide was shown again and every detach attached.
+pub fn at_exit() {
+    if let Some(made_up) = cursor() {
+        let line = fields! {
+            "name" => "made_up_cursor", "parks" => made_up.parks, "detaches" => made_up.detaches,
+            "attaches" => made_up.attaches, "hides" => made_up.hides, "shows" => made_up.shows,
+            "hidden_at_end" => made_up.hidden, "detached_at_end" => i32::from(made_up.detached),
+        };
+        drop(made_up);
+        log::put("diag", line);
+    }
+}
+
 /// Runs a rehearsal. Never returns.
 pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
     if !run::rehearsal() {
         eprintln!("f1-harness: a rehearsal was started in a process that is not one; nothing is started");
+        std::process::exit(2);
+    }
+    let made = Rehearsal { cursor: Mutex::new(MadeUp::default()) };
+    if REHEARSAL.set(made).is_err() {
+        eprintln!("f1-harness: the rehearsal was made twice; it ends here");
         std::process::exit(2);
     }
     crate::session::run(name, context)

@@ -22,7 +22,7 @@ use tauri::ipc::Channel;
 use tauri::{LogicalPosition, LogicalSize, Manager as _, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 use crate::clock::now_ms;
-use crate::cursor::{self, Op, Permit};
+use crate::cursor::{self, Permit};
 use crate::places::{Choosing, Layout, Place};
 use crate::{core, fields, keys, log, mode, paths, run, stream, view};
 
@@ -555,8 +555,8 @@ pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
     );
     // An ordinary start attaches the cursor, which does nothing where it was never detached,
     // and does not show it (the brief, "At an ordinary start").
-    let attached = cursor::cursor(Op::Attach);
-    log::put("event", fields! {"name" => "attached_at_start", "result" => format!("{attached:?}")});
+    let attached = mode::attach_at_start();
+    log::put("event", fields! {"name" => "attached_at_start", "result" => attached});
     crate::guard::install();
     crate::watcher::start(&dir, &log_path, &lock);
     // The lock is held until the process ends; the watcher holds it too while it watches.
@@ -600,6 +600,7 @@ pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
             if let RunEvent::Exit = event {
                 mode::leave("exit", true);
                 crate::reader::switch(false);
+                crate::rehearsal::at_exit();
                 log::put("diag", fields! {"name" => "exit"});
                 crate::watcher::bye();
                 log::flush();
