@@ -218,7 +218,7 @@ pub fn take_touch(view: &NSView, touch: &Touch) {
         // A touch begun under 300 ms after the target was shown is no choice; the page goes on
         // waiting for the target (W6 of the build's fifth round).
         if let Some(early) = early {
-            log::put("event", fields! {"t" => t, "rx" => rx, "name" => "early_touch", "stroke" => early});
+            too_soon(t, rx, early);
         }
         for (choice, shown, centre) in choices {
             chosen(&choice, shown, rx, centre, device_mm);
@@ -232,6 +232,15 @@ pub fn take_touch(view: &NSView, touch: &Touch) {
             crate::watcher::stroke_moved(since);
         }
     }
+}
+
+/// A touch too soon to be a choice, of either kind: a finger already down when the target was
+/// reported, or one set down under 300 ms after (`places.rs`). Writes `early_touch`, and tells the
+/// page, which shows under the stage, while that finger stays down, that it was too soon (X6 of
+/// the build's fifth round). Main thread.
+pub fn too_soon(t: f64, rx: f64, stroke: u64) {
+    log::put("event", fields! {"t" => t, "rx" => rx, "name" => "early_touch", "stroke" => stroke});
+    stream::send(json!({"type": "early", "stroke": stroke}));
 }
 
 /// Logs a choice made and tells the page. Where the device's size is known, the line has the

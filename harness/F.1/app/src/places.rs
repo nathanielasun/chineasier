@@ -177,6 +177,15 @@ impl Choosing {
         self.held = None;
     }
 
+    /// The same, where `pen` is the pen's touch if one is down at the report. A finger already
+    /// down when the target is reported is too soon, as one set down under `early_ms` after it (X6
+    /// of the build's fifth round): it makes no choice and gets no light, since its touch began
+    /// before the report and none is held, and it is taken as an early touch (`take_early`).
+    pub fn shown_while(&mut self, rx: f64, pen: Option<u64>) {
+        self.shown(rx);
+        self.early = pen;
+    }
+
     /// The stroke of a touch that began too early to be a choice, once, after the event that
     /// began it; the application writes an `early_touch` event for it.
     pub fn take_early(&mut self) -> Option<u64> {

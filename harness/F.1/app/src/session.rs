@@ -277,11 +277,17 @@ fn choose(layout: LayoutIn, target: String) -> Result<(), String> {
 #[tauri::command]
 fn shown() {
     let rx = now_ms();
-    core::with(|core| {
-        if let Some(choosing) = core.choosing.as_mut() {
-            choosing.shown(rx);
-        }
+    let early = core::with(|core| {
+        let pen = core.pen.current();
+        core.choosing.as_mut().and_then(|choosing| {
+            choosing.shown_while(rx, pen);
+            choosing.take_early()
+        })
     });
+    // A finger already down at the report is too soon (X6 of the build's fifth round).
+    if let Some(stroke) = early {
+        crate::capture::too_soon(rx, rx, stroke);
+    }
 }
 
 #[tauri::command]

@@ -235,8 +235,9 @@ What is new in each part:
   choice: touch the pad and keep the finger down; a light shows where the finger is; slide
   until the light is on the mark; then lift. The first touch need not be on the mark. In
   the first sitting every choice was a quick tap. After the lift, the place chosen stays lit
-  beside the mark for a moment. A touch made in the first third of a second after a mark
-  appears is not taken as a choice: touch again.
+  beside the mark for a moment. A finger already down when a mark appears, or set down in the
+  first third of a second after, makes no choice and gets no light; while it stays down, the
+  line under the screen's pad says "Too soon. Lift and touch again." Lift, and touch again.
 - **Part 15, ten minutes held.** The question about the pointer now comes while the pad is
   still held, before the pointer is given back: "While the pad was held, before this question
   appeared, did you see the pointer?" Answer with Y or N. Throughout the part, press V

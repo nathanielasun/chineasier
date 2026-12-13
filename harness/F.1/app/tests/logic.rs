@@ -529,6 +529,25 @@ mod choosing_by_touch {
     }
 
     #[test]
+    fn a_finger_already_down_at_the_report_is_an_early_touch_that_lights_nothing_and_chooses_nothing() {
+        // X6 of the build's fifth round.
+        let mut c = Choosing::new(ring(), "N".into());
+        assert_eq!(c.event(PenEvent::Down { stroke: 1, x: 0.5, y: 0.9, t: 0.0, rx: 0.0 }), None);
+        c.shown_while(50.0, Some(1));
+        assert_eq!(c.take_early(), Some(1), "the finger down at the report is an early touch");
+        assert_eq!(c.take_early(), None, "and is given once");
+        assert_eq!(c.event(PenEvent::Move { stroke: 1, x: 0.5, y: 0.95 }), None);
+        assert_eq!(c.lit(), None, "it gets no light");
+        assert_eq!(c.event(PenEvent::Up { stroke: 1, x: 0.5, y: 0.9, t: 600.0 }), None, "and makes no choice");
+        // With no finger down at the report there is none, and the next touch in time is a choice.
+        let mut c = Choosing::new(ring(), "N".into());
+        c.shown_while(0.0, None);
+        assert_eq!(c.take_early(), None);
+        c.event(PenEvent::Down { stroke: 2, x: 0.5, y: 0.9, t: 400.0, rx: 400.0 });
+        assert!(c.event(PenEvent::Up { stroke: 2, x: 0.5, y: 0.9, t: 420.0 }).is_some());
+    }
+
+    #[test]
     fn the_lift_of_an_early_touch_leaves_the_touch_held_as_it_is() {
         let mut c = Choosing::new(ring(), "N".into());
         c.shown(0.0);

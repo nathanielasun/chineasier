@@ -405,16 +405,33 @@ const F1 = (() => {
   // until the caller puts it out (W6): no word of right or wrong is shown. Resolves with the
   // choice, with null when write mode ended or after `ms` where it is given, or with h.PASSED
   // where the owner passed the wait.
+  //
+  // A finger already down when the target is reported, or set down under 300 ms after, makes no
+  // choice and gets no light; the application says so (`early`), and the line under the stage
+  // says it was too soon while that finger stays down (X6 of the build's fifth round). The
+  // listener is there before the report, since the report itself may find a finger down.
   h.chooseOnce = async (layout, target, draw, light, wait = 'choice', ms = 0) => {
     await h.lightClock();
     await h.invoke('choose', { layout, target });
     draw(target);
     painted.place = '';
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    let soon = null;
+    const offSoon = h.listen((m) => {
+      if (m.type === 'early') {
+        soon = m.stroke;
+        $('soon').classList.add('on');
+      } else if (m.type === 'touch' && m.stroke === soon && (m.phase === 'up' || m.phase === 'cancel')) {
+        soon = null;
+        $('soon').classList.remove('on');
+      }
+    });
     await h.invoke('shown');
     const off = h.listen((m) => { if (m.type === 'lit') h.paintLight(light, m.place); });
     const m = await h.next((x) => x.type === 'chosen' || (x.type === 'mode' && !x.on), ms, wait, { choose: true });
     off();
+    offSoon();
+    $('soon').classList.remove('on');
     h.paintLight(light, m && m !== h.PASSED && m.type === 'chosen' ? (m.chosen || '') : '');
     if (m === h.PASSED) return h.PASSED;
     return m && m.type === 'chosen' ? m : null;
@@ -447,18 +464,21 @@ const F1 = (() => {
   };
 
   // The stage given the trackpad's proportions, as large as the window allows (parts 11 to 13,
-  // W6), and given back.
+  // W6), and given back. The line under the stage that says a touch was too soon has its place
+  // kept meanwhile, unseen, so that the stage keeps its size when it shows (X6).
   h.padStage = async (mm) => {
     const stage = $('stage');
+    $('soon').hidden = false;
     Object.assign(stage.style, { flex: '', width: '', height: '', alignSelf: '' });
     const outer = stage.parentElement.getBoundingClientRect();
     const ratio = mm[0] / mm[1];
-    const width = Math.min(outer.width - 36, (outer.height - 110) * ratio);
+    const width = Math.min(outer.width - 36, (outer.height - 110 - $('soon').offsetHeight - 8) * ratio);
     Object.assign(stage.style, { flex: 'none', width: `${width}px`, height: `${width / ratio}px`, alignSelf: 'center' });
     sizeCanvas();
     await h.sleep(h.D.stage_settle_ms);
   };
   h.freeStage = () => {
+    $('soon').hidden = true;
     Object.assign($('stage').style, { flex: '', width: '', height: '', alignSelf: '' });
     sizeCanvas();
   };
