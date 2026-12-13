@@ -140,7 +140,10 @@ questions apart: whether the pointer vanished, and whether it came back. If it d
 back, the page begins no part, the harness no longer holds the pad, and the page shows the
 keys that close the harness. Once it has closed, the watcher watches the pointer for ten
 seconds and gives it back itself if it does not move, as after any end; the next start asks
-you one question about it in the terminal.
+you one question about it in the terminal. If you pass the trial's wait with P, the trial is
+not made, and no part begins in that start either: the pad was never held and the pointer
+never taken, and the harness will not hold the pad until it is closed. Close it with
+Command-Q and start it again with the same command; the next start begins with the trial.
 
 ## Stopping and going on
 
