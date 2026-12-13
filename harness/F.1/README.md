@@ -188,9 +188,15 @@ lead reads the results and decides what goes into the repository.
 
 ## If something is not as described
 
-- **The start says that another session is running.** The watcher may still be watching
-  after the harness ended; wait half a minute and start again. The self-check prints the
-  lock's state on its line `lock:`.
+- **The start says that another session is running.** One lock serves every copy of the
+  repository on this machine, and only a running process holds it. Each of these does: a
+  harness left open, started from this copy of the repository or from any other; a
+  rehearsal; a test of the harness that is running anywhere on this machine, such as the
+  build's checks, which make whole rehearsals; and the watcher, for some seconds after the
+  harness ends, and for about half a minute where it watches the pointer. Close a harness
+  left open, or wait until the rehearsal or the test has ended, or, for the watcher, wait
+  half a minute; then start again. The self-check prints the lock's state on its line
+  `lock:`.
 - **The page says that write mode was refused.** It says why. If it says the watcher is not
   running, close the window and start the harness again.
 - **A touch or a key is not counted.** Where the page says so, press Return to go on: the
