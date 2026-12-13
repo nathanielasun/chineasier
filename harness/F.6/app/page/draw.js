@@ -601,10 +601,44 @@ export class Scene {
   inkCount() {
     const tile = this.inkTile();
     this.frame({ x: tile.x, y: tile.y, cell: LOD_CHARS_PX });
-    const pixels = this.readSquare(this.width / 2, this.height / 2, LOD_CHARS_PX * 0.8);
-    let ink = 0;
-    for (let i = 0; i < pixels.length; i += 4) if (pixels[i] + pixels[i + 1] + pixels[i + 2] < 60) ink += 1;
-    return ink;
+    return inkIn(this.readSquare(this.width / 2, this.height / 2, LOD_CHARS_PX * 0.8));
+  }
+
+  /**
+   * Draws a frame of two known glyphs alone on paper, each from the atlas in use at the size
+   * it was drawn at: the last glyph of the smaller size, which the atlas lays out last, in its
+   * last row and on its last page, and the first of the larger, which it lays out first. Counts
+   * the pixels of ink read back from each: `{ small, large }`, none where the page that holds
+   * the glyph came out blank.
+   */
+  inkCounts() {
+    const atlas = this.atlas;
+    if (!atlas || !this.gl || this.gl.isContextLost()) return { small: 0, large: 0 };
+    const { PIXI } = this;
+    const probe = new PIXI.Container();
+    const place = (texture, glyph, x) => {
+      const sprite = new PIXI.Sprite(texture);
+      sprite.anchor.set(0.5);
+      sprite.width = glyph / atlas.ratio;
+      sprite.height = glyph / atlas.ratio;
+      sprite.tint = INK;
+      sprite.position.set(x, this.height / 2);
+      probe.addChild(sprite);
+      return glyph / atlas.ratio;
+    };
+    const smallAt = this.width / 2 - 120;
+    const largeAt = this.width / 2 + 60;
+    const smallSide = place(atlas.textures.small[atlas.textures.small.length - 1], atlas.small, smallAt);
+    const largeSide = place(atlas.textures.large[0], atlas.large, largeAt);
+    this.farRoot.visible = false;
+    this.nearRoot.visible = false;
+    this.app.stage.addChild(probe);
+    this.renderer.render(this.app.stage);
+    const small = inkIn(this.readSquare(smallAt, this.height / 2, smallSide));
+    const large = inkIn(this.readSquare(largeAt, this.height / 2, largeSide));
+    this.app.stage.removeChild(probe);
+    probe.destroy({ children: true });
+    return { small, large };
   }
 
   destroy() {
@@ -614,6 +648,13 @@ export class Scene {
       // a scene whose context is gone may not let go cleanly
     }
   }
+}
+
+/** The pixels of ink among RGBA bytes: near black, as a glyph is drawn on paper. */
+function inkIn(pixels) {
+  let ink = 0;
+  for (let i = 0; i < pixels.length; i += 4) if (pixels[i] + pixels[i + 1] + pixels[i + 2] < 60) ink += 1;
+  return ink;
 }
 
 /** Whether a pixel has a colour, within three of each channel. */

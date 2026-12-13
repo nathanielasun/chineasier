@@ -391,8 +391,12 @@ async function atlasPart() {
     small: atlas.small,
     large: atlas.large,
     ms: atlas.drawMs,
-    ink: scene.inkCount(),
+    ink_tile: scene.inkCount(),
   });
+  // The ink of a known glyph of each size, from the atlas in use: a page that came out blank
+  // gives none.
+  const ink = scene.inkCounts();
+  line("ink", { small: ink.small, large: ink.large });
   await flush();
 }
 
@@ -446,6 +450,12 @@ function knownSquare() {
   return sameColour(scene.readPixel(scene.width / 2, scene.height / 2), known.colour) ? 1 : 0;
 }
 
+/** The ink of the known glyphs, as fields of a line that the form does not list. */
+function inkFields() {
+  const ink = scene.inkCounts();
+  return { ink_small: ink.small, ink_large: ink.large };
+}
+
 function waitForContext(kind, ms) {
   return new Promise((resolve) => {
     const started = performance.now();
@@ -479,7 +489,7 @@ async function trials() {
     lost,
     restored,
     pixel_ok: knownSquare(),
-    ink: scene.inkCount(),
+    ...inkFields(),
     ms: performance.now() - started,
   });
   await flush();
@@ -495,7 +505,7 @@ async function trials() {
   line("trial-renew", {
     lost: lostAgain,
     renewed_ok: had ? knownSquare() : 0,
-    ink: had ? scene.inkCount() : 0,
+    ...(had ? inkFields() : { ink_small: 0, ink_large: 0 }),
     ms: performance.now() - started,
   });
   await flush();
@@ -582,7 +592,7 @@ async function sleepPart(title, screen) {
     before_ok: before,
     wait_ms: performance.now() - woke,
     refused: refused ? 1 : 0,
-    ink: noContext ? 0 : scene.inkCount(),
+    ...(noContext ? { ink_small: 0, ink_large: 0 } : inkFields()),
   });
   await flush();
   if (!noContext) await leg("wake", WAKE_S, farPath, { screen });
