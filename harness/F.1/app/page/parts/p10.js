@@ -27,7 +27,7 @@ F1.register({
           h.say(`<h1>Touch ${where[place]} of the trackpad, ${how}</h1><p class="big">${count - i} left</p>
             <p class="count">Do not look at your hand. If a touch is not counted, press Return and touch again.</p>`);
           if ((await h.askTouch(tag)) === h.PASSED) break;
-          await h.sleep(300);
+          await h.sleep(h.D.between_touches_ms);
         }
       }
     }

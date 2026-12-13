@@ -29,12 +29,12 @@ F1.register({
       h.say(`<h1>${label}</h1>`);
       if ((await h.next((m) => m.type === 'window' && m.kind === kind, 0, `window_${kind}`)) === h.PASSED) break;
       h.say('<h1>Wait a moment</h1>');
-      await h.next((m) => m.type === 'settled' && m.kind === kind, 4000);
+      await h.next((m) => m.type === 'settled' && m.kind === kind, h.D.settled_wait_ms);
       await h.setPart(16, kind);
       for (let i = 0; i < 3; i += 1) {
         h.say(`<h1>Touch the trackpad</h1><p class="big">${3 - i} left</p><p class="count">If a touch is not counted, press Return.</p>`);
         if ((await h.askTouch(kind)) === h.PASSED) break;
-        await h.sleep(300);
+        await h.sleep(h.D.between_touches_ms);
       }
       void key;
     }

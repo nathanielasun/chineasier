@@ -110,8 +110,11 @@ fn hello(channel: Channel<Value>) -> Value {
         "done": parts_done(&dir.join("log.jsonl")),
         "watcher": mode::WATCHER_OK.load(Ordering::SeqCst),
         "device_mm": core::with(|core| core.device_mm),
-        "trial_ms": mode::TRIAL_MS,
-        "idle_ms": mode::IDLE_MS,
+        "trial_ms": crate::durations::now().trial_ms,
+        "idle_ms": crate::durations::now().idle_ms,
+        // Every wait of the page is the table's (`durations.rs`).
+        "durations": crate::durations::now(),
+        "rehearsal": run::rehearsal(),
     })
 }
 
@@ -345,7 +348,7 @@ fn kill_disarm(cause: String) {
 
 fn reading_at_centre(tag: String) {
     std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(1_500));
+        std::thread::sleep(Duration::from_secs_f64(crate::durations::now().settle_ms / 1000.0));
         mode::on_main(move || {
             let centre = MainThreadMarker::new().zip(core::view()).and_then(|(mtm, pad)| view::centre(&pad, mtm));
             let (Some((cx, cy)), Some((x, y))) = (centre, mode::pointer()) else {
@@ -561,7 +564,7 @@ pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
     mode::start_ticker();
     let _ = std::thread::Builder::new().name("f1-keys".into()).spawn(|| {
         loop {
-            std::thread::sleep(Duration::from_millis(100));
+            std::thread::sleep(Duration::from_secs_f64(crate::durations::now().pair_every_ms / 1000.0));
             keys::flush();
         }
     });

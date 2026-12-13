@@ -16,7 +16,7 @@ F1.register({
     h.say('<h1>Part 9: Shift and keys</h1><p>First the machine sounds its alert once, so that we know you can hear it.</p>');
     await h.proceed('hear the alert');
     await h.invoke('alert');
-    await h.sleep(800);
+    await h.sleep(h.D.alert_pause_ms);
     await h.answer('s009_trial_alert_heard', 'Did you hear the alert sound just now?');
 
     // A round under one keyboard. A pass of its first hold leaves out the round; a pass
@@ -68,7 +68,7 @@ F1.register({
     h.say('<h1>Last: press <kbd>Escape</kbd></h1><p>It frees the pad.</p>');
     await h.next((m) => m.type === 'keyhit' && m.key === 'Escape', 0, 'escape');
     await h.invoke('capture_keys', { what: 'none', layout: 'pinyin' });
-    await h.sleep(500);
+    await h.sleep(h.D.escape_pause_ms);
     await h.answer('s009_alert_sounded', 'After the first alert, did the machine sound its alert at any moment of this part?');
     h.say('<h1>Switch the keyboard back</h1><p>Switch back to your usual keyboard, then press <kbd>Return</kbd>.</p>');
     await h.key(['Return'], 0, 'keyboard_back');

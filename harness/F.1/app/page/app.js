@@ -8,6 +8,9 @@ const F1 = (() => {
   const tauri = window.__TAURI__.core;
   const listeners = new Set();
   const h = { info: null, mode: false, part: 0, tag: '', parts: [], device: null };
+  // Every wait of the page, in ms, from the one table that the application shares with it
+  // (durations.rs), given by `hello`: the owner's times, or a rehearsal's short ones.
+  h.D = null;
 
   const $ = (id) => document.getElementById(id);
   h.$ = $;
@@ -139,7 +142,7 @@ const F1 = (() => {
       }
       if (m.type === 'refused') {
         h.foot(`<span class="warn">Write mode was refused: ${m.why}</span>`);
-        await h.sleep(2500);
+        await h.sleep(h.D.refused_pause_ms);
       }
     }
     h.foot('');
@@ -239,7 +242,7 @@ const F1 = (() => {
     const closed = await h.invoke('ask_close', { tag, passed: false });
     if (closed) return -1;
     // A touch answered at the same moment: its message is on its way.
-    const late = await h.next((x) => x.type === 'asked' && x.tag === tag, 1000);
+    const late = await h.next((x) => x.type === 'asked' && x.tag === tag, h.D.late_touch_ms);
     return late ? late.stroke : -1;
   };
 
@@ -248,6 +251,7 @@ const F1 = (() => {
     const channel = new window.__TAURI__.core.Channel();
     channel.onmessage = dispatch;
     h.info = await h.invoke('hello', { channel });
+    h.D = h.info.durations;
     sizeCanvas();
     // The way out is in the header of every screen; the application is told it is shown.
     await h.invoke('way_out_shown');
@@ -281,11 +285,12 @@ const F1 = (() => {
     }
   };
 
-  // Counts down `seconds`, showing `text(left)` each second; resolves early if `stop()` is true.
+  // Counts down `seconds`, showing `text(left)` each second (a step of the table); resolves early
+  // if `stop()` is true.
   h.countdown = async (seconds, text, stop = () => false) => {
     for (let left = seconds; left > 0; left -= 1) {
       h.say(text(left));
-      await h.sleep(1000);
+      await h.sleep(h.D.countdown_step_ms);
       if (stop()) return;
     }
   };
@@ -343,7 +348,7 @@ const F1 = (() => {
       if (!choice) continue;
       if (choice.chosen === choice.target) right += 1;
       i += 1;
-      await h.sleep(250);
+      await h.sleep(h.D.between_choices_ms);
     }
     await h.invoke('choose_end');
     return right;

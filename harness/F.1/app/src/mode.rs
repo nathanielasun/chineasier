@@ -3,7 +3,8 @@
 //!
 //! In: the key `T` alone (`keys.rs`), and only when the process holds the session's permit,
 //! the page has shown the way out, and the watcher is running. The first entry of each start
-//! of the application is a trial of five seconds that ends by itself. Where the owner says
+//! of the application is a trial of five seconds that ends by itself. Its length, and the wait
+//! for nothing, are the table's (`durations.rs`). Where the owner says
 //! that the trial's pointer did not come back, no entry is made for the rest of that start
 //! ([`trial_not_back`]).
 //!
@@ -42,10 +43,6 @@ static NOT_BACK: AtomicBool = AtomicBool::new(false);
 static TRIAL_RUNNING: AtomicBool = AtomicBool::new(false);
 static TRIAL_ENDS: AtomicU64 = AtomicU64::new(0);
 static LAST_ACTIVITY: AtomicU64 = AtomicU64::new(0);
-
-/// How long the trial lasts, and how long write mode waits with no touch and no key.
-pub const TRIAL_MS: f64 = 5_000.0;
-pub const IDLE_MS: f64 = 60_000.0;
 
 static SWITCH: Mutex<Switch> = Mutex::new(Switch::const_default());
 static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
@@ -177,7 +174,7 @@ pub fn enter() -> Result<(), String> {
             touched();
             if trial {
                 TRIAL_RUNNING.store(true, Ordering::SeqCst);
-                store_f64(&TRIAL_ENDS, now_ms() + TRIAL_MS);
+                store_f64(&TRIAL_ENDS, now_ms() + crate::durations::now().trial_ms);
             }
             let after = pointer();
             let mut line = fields! {
@@ -328,7 +325,7 @@ pub fn start_ticker() {
             let now = now_ms();
             if TRIAL_RUNNING.load(Ordering::SeqCst) && now >= load_f64(&TRIAL_ENDS) {
                 on_main(|| leave("trial", true));
-            } else if now - load_f64(&LAST_ACTIVITY) > IDLE_MS {
+            } else if now - load_f64(&LAST_ACTIVITY) > crate::durations::now().idle_ms {
                 on_main(|| leave("idle", false));
             }
         }

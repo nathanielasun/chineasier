@@ -46,7 +46,7 @@ F1.register({
       await h.put('diag', { name: 'trial_touch', arrived: 0 });
       h.say('<h1>The trial is over</h1><p class="warn">No touch arrived while the pad was held. The parts will show it in their numbers.</p>');
     }
-    await h.sleep(2500);
+    await h.sleep(h.D.trial_after_ms);
     await h.answer('trial_pointer_vanished', 'Did the pointer vanish while the pad was held?');
     const back = await h.answer('trial_pointer_came_back', 'Did the pointer come back when the trial ended?');
     if (back === 1) return true;

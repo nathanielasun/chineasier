@@ -11,7 +11,7 @@ F1.register({
     const ring = async (tag, window, title) => {
       await h.setPart(11, tag);
       await h.invoke('set_window', { kind: window });
-      await h.sleep(1500);
+      await h.sleep(h.D.window_settle_ms);
       const places = h.ringPlaces();
       let boxes = {};
       const draw = (target) => { boxes = h.drawPlaces(places); boxes[target].classList.add('target'); };

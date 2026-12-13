@@ -14,7 +14,7 @@ F1.register({
     await h.proceed('begin');
     await h.invoke('set_window', { kind: 'full' });
     await h.invoke('gestures', { on: true });
-    await h.sleep(1500);
+    await h.sleep(h.D.window_settle_ms);
     await h.setPart(13, 'mm_small');
     // A pass of the hold or of the device's touch leaves out the part; a pass among the
     // choices of one size, the choices left of that size.
@@ -30,7 +30,7 @@ F1.register({
     const ratio = mm[0] / mm[1];
     const width = Math.min(outer.width - 36, (outer.height - 110) * ratio);
     Object.assign(stage.style, { flex: 'none', width: `${width}px`, height: `${width / ratio}px`, alignSelf: 'center' });
-    await h.sleep(300);
+    await h.sleep(h.D.stage_settle_ms);
     const r = h.stage();
     const sizes = [
       ['mm_small', 2.6 / mm[0]], ['px_small', 28 / r.width], ['mm_double', 5.2 / mm[0]], ['px_double', 56 / r.width],

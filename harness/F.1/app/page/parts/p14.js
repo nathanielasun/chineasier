@@ -24,10 +24,10 @@ F1.register({
         if (!(await h.padFor('go on'))) break;
         h.say(`<h1>${label}</h1><p class="big">${kind} ${i} of 5</p><p class="count">Press Return if nothing seems to happen.</p>`);
         if ((await h.askTouch(tag)) === h.PASSED) break;
-        // The gesture is over 1.5 s after its last event.
+        // The gesture is over 1.5 s after its last event (the table's).
         let last = performance.now();
         const off = h.listen((m) => { if (['touch', 'scroll', 'magnify'].includes(m.type)) last = performance.now(); });
-        while (performance.now() - last < 1500) await h.sleep(100);
+        while (performance.now() - last < h.D.gesture_over_ms) await h.sleep(h.D.poll_ms);
         off();
       }
     }

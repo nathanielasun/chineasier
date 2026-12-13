@@ -27,7 +27,7 @@ F1.register({
         await h.countdown(5, (left) => `<h1>Do not touch the trackpad</h1><p class="big">The harness is killed in ${left}</p>${after}`, () => !h.mode);
         if (!h.mode) return this.run(h);
         await h.invoke('kill', { tag: 'ring' });
-        await h.sleep(60000);
+        await h.sleep(h.D.kill_wait_ms);
         return undefined;
       }
       h.clearMarks();
@@ -47,7 +47,7 @@ F1.register({
         h.ink.enable(true);
         h.say(`<h1>Now draw a long slow stroke, and keep drawing</h1>${after}`);
         await h.invoke('kill', { tag: 'stroke' });
-        const waited = await h.next(() => false, 120000, 'kill_stroke');
+        const waited = await h.next(() => false, h.D.kill_stroke_ms, 'kill_stroke');
         h.ink.enable(false);
         await h.invoke('kill_disarm', { cause: waited === h.PASSED ? 'passed' : 'no_stroke' });
         await h.invoke('reader', { on: false });
@@ -55,7 +55,7 @@ F1.register({
         if (waited === h.PASSED) return undefined;
         // No stroke made the kill in two minutes: the kill is disarmed and the run begun again.
         h.say('<h1>No stroke arrived</h1><p>The harness was not killed, since no stroke of the pen arrived in two minutes. The run begins again.</p>');
-        await h.sleep(3000);
+        await h.sleep(h.D.no_stroke_pause_ms);
       }
     }
     return undefined;

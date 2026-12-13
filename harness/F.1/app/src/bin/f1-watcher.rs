@@ -30,8 +30,6 @@ use harness::run::{self, Run};
 use serde_json::{Value, json};
 
 const BEAT_LOST_MS: f64 = 5_000.0;
-const READ_MS: f64 = 10_000.0;
-const READ_EVERY_MS: u64 = 250;
 const MOVED_PT: f64 = 1.0;
 
 struct Watch {
@@ -79,15 +77,17 @@ fn pointer() -> Option<(f64, f64)> {
     }
 }
 
-/// Reads the pointer for ten seconds; gives the readings, each with its rx.
+/// Reads the pointer for ten seconds, as long as the table has it (`durations.rs`); gives the
+/// readings, each with its rx.
 fn read_for_ten_seconds() -> Vec<(f64, f64, f64)> {
+    let table = harness::durations::now();
     let start = now_ms();
     let mut readings = Vec::new();
-    while now_ms() - start < READ_MS {
+    while now_ms() - start < table.watch_ms {
         if let Some((x, y)) = pointer() {
             readings.push((now_ms(), x, y));
         }
-        std::thread::sleep(std::time::Duration::from_millis(READ_EVERY_MS));
+        std::thread::sleep(std::time::Duration::from_secs_f64(table.watch_every_ms / 1000.0));
     }
     readings
 }

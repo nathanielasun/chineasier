@@ -116,9 +116,6 @@ fn is_modifier(code: &str) -> bool {
     ["Shift", "Control", "Alt", "Meta", "CapsLock", "Fn"].iter().any(|m| code.starts_with(m))
 }
 
-/// How long a key waits for the page to report it before it is logged as unheard.
-const PAIR_MS: f64 = 400.0;
-
 fn part9<T>(work: impl FnOnce(&mut Part9) -> T) -> T {
     let mut held = PART9.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     work(held.get_or_insert_with(Part9::default))
@@ -160,7 +157,8 @@ pub fn flush() {
         let mut index = 0;
         while index < p.pending.len() {
             let pending = &p.pending[index];
-            let end = pending.tap.map_or(pending.rx, |(_, up)| up) + PAIR_MS;
+            // How long a key waits for the page to report it before it is logged as unheard.
+            let end = pending.tap.map_or(pending.rx, |(_, up)| up) + crate::durations::now().pair_ms;
             if now < end {
                 index += 1;
                 continue;

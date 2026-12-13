@@ -64,7 +64,7 @@ F1.register({
     const at = async (tag, window, title) => {
       await h.setPart(12, tag);
       await h.invoke('set_window', { kind: window });
-      await h.sleep(1500);
+      await h.sleep(h.D.window_settle_ms);
       // A pass of the hold or of the device's touch leaves out this size.
       if ((await h.holdPad('begin')) === h.PASSED) return;
       if (!(await h.needDevice())) return;
