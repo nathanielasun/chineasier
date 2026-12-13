@@ -59,12 +59,35 @@ static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
 /// place, and the function on the cursor would end a rehearsal before any call besides.
 struct Calls;
 
+/// One call of the one function on the cursor, and its `cursor` line, written here, by the code
+/// that makes the call (W7 of the build's fifth round): the call's name, `ok` or the words of the
+/// refusal, and for a park its point. Any thread: the log takes lines from any.
 fn call(op: Op) -> Result<(), String> {
-    match cursor::cursor(op) {
+    let result = match cursor::cursor(op) {
         Ok(Answer::Done { error: 0 } | Answer::At { .. }) => Ok(()),
         Ok(Answer::Done { error }) => Err(format!("the system gave the error {error}")),
         Err(refusal) => Err(format!("refused: {refusal:?}")),
+    };
+    cursor_line(op, &result);
+    result
+}
+
+/// The `cursor` line of a call made (SESSION.md, `cursor`).
+fn cursor_line(op: Op, result: &Result<(), String>) {
+    let name = match op {
+        Op::Park { .. } => "park",
+        Op::Detach => "detach",
+        Op::Attach => "attach",
+        Op::Hide => "hide",
+        Op::Show => "show",
+        Op::Read => "read",
+    };
+    let mut line = fields! {"call" => name, "result" => result.as_ref().map_or_else(Clone::clone, |()| "ok".to_string())};
+    if let Op::Park { x, y } = op {
+        line.insert("x".into(), Value::from(x));
+        line.insert("y".into(), Value::from(y));
     }
+    log::put("cursor", line);
 }
 
 impl System for Calls {
@@ -98,12 +121,22 @@ fn with_system<R>(work: impl FnOnce(&mut dyn System) -> R) -> R {
 
 /// The attach of an ordinary start, which does nothing where the cursor was never detached,
 /// made through the same seam as the switch's calls; gives the words of its result for the log.
+/// The call made writes its `cursor` line here.
 #[must_use]
 pub fn attach_at_start() -> String {
     // A rehearsal's start attaches its made-up cursor and never reaches the call.
     match crate::rehearsal::cursor() {
         Some(mut made_up) => format!("{:?}", made_up.attach()),
-        None => format!("{:?}", cursor::cursor(Op::Attach)),
+        None => {
+            let answer = cursor::cursor(Op::Attach);
+            let result = match &answer {
+                Ok(Answer::Done { error: 0 } | Answer::At { .. }) => Ok(()),
+                Ok(Answer::Done { error }) => Err(format!("the system gave the error {error}")),
+                Err(refusal) => Err(format!("refused: {refusal:?}")),
+            };
+            cursor_line(Op::Attach, &result);
+            format!("{answer:?}")
+        }
     }
 }
 
