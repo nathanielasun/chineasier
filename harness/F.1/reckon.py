@@ -449,6 +449,16 @@ def ordered_stat1(figures: dict[str, float], prefix: str = "") -> dict[str, floa
 # The statements. Each gives (verdict, numbers, notes) or raises Missing.
 
 
+def sightings_of(s: Session, part: int) -> tuple[float, list[str]]:
+    """The owner's sightings of the pointer in a part, by the sight key, which costs nothing (W7 of the
+    build's fifth round): their count, and a sentence for each, in the reckoning's order, of what the
+    page was asking."""
+    events = s.events("pointer_sighted", part)
+    return float(len(events)), [
+        f"The pointer was sighted while the page was asking: {e.get('asking', '')}." for e in events
+    ]
+
+
 def device_note(s: Session) -> str:
     """How the reader of the private framework chose its device, from its `device` line: by
     surface, and not by the match with the documented path's size that file 03 has (R13 of the
@@ -836,6 +846,7 @@ def s006(s: Session):
     numbers["pointer_moved_held"] = moved_from_first(held)
     numbers["pointer_moved_free"] = moved_from_first(free)
     numbers["seen_pointer"] = seen
+    numbers["sightings"], sighted = sightings_of(s, 6)
     holds = (
         numbers["began_before"] > 0
         and numbers["began_after"] > 0
@@ -844,7 +855,7 @@ def s006(s: Session):
         and numbers["pointer_moved_free"] > STILL_PT
         and seen == 0
     )
-    return ("holds" if holds else "fails"), numbers, []
+    return ("holds" if holds else "fails"), numbers, sighted
 
 
 def s007(s: Session):
@@ -1129,6 +1140,7 @@ def s015(s: Session):
         "unasked_ends": float(len(unasked)),
         "pointer_seen": seen,
     }
+    numbers["sightings"], sighted = sightings_of(s, 15)
     holds = (
         held_minutes >= 10
         and numbers["pointer_moved_max"] <= STILL_PT
@@ -1137,34 +1149,72 @@ def s015(s: Session):
         and seen == 0
     )
     notes = [f"Write mode ended without being asked, cause {e.get('cause')}." for e in unasked]
-    return ("holds" if holds else "fails"), numbers, notes
+    return ("holds" if holds else "fails"), numbers, notes + sighted
+
+
+KINDS16 = ("move", "resize", "full_in", "full_out")
+KEY_HEARD_MS = 300.0  # a page's press of the same code within this long after the native key hears it
 
 
 def s016(s: Session):
     s.need_part(16)
-    flashed = s.answer("s016_flash")
+    # Four answers, one after each change, asked while the pad was still held (W7 of the build's fifth
+    # round); the answer of the form before, `s016_flash`, is not read.
+    flashes = {kind: s.answer(f"s016_flash_{kind}") for kind in KINDS16}
     numbers: dict[str, float] = {}
     holds = True
-    for kind in ("move", "resize", "full_in", "full_out"):
-        asked = len(s.of("ask", 16, kind))
+    for kind in KINDS16:
+        asks = s.of("ask", 16, kind)
         readings = [p for p in s.of("pointer", 16, kind) if "cx" in p and "cy" in p]
-        if not asked and not readings:
+        if not asks and not readings:
             continue
-        arrived = sum(1 for t in s.of("touch", 16, kind) if t.get("phase") == "down")
-        parked = max(
-            (distance((num(p.get("x")), num(p.get("y"))), (num(p.get("cx")), num(p.get("cy")))) for p in readings),
-            default=0.0,
+        # An arrival is an ask given a touch's number; a touch that answers no ask is apart.
+        arrived = sum(1 for a in asks if num(a.get("stroke"), -1) != -1)
+        asked_strokes = {a.get("stroke") for a in asks}
+        unasked = sum(
+            1 for t in s.of("touch", 16, kind) if t.get("phase") == "down" and t.get("stroke") not in asked_strokes
         )
-        numbers[f"{kind}_asked"] = float(asked)
+        middle = lambda p: distance((num(p.get("x")), num(p.get("y"))), (num(p.get("cx")), num(p.get("cy"))))  # noqa: E731
+        # The readings at the page's frames are outside the rule: between a change and the move that parks
+        # the pointer again, it stands where it was parked before, hidden and detached.
+        parked = [p for p in readings if num(p.get("per_frame")) != 1]
+        frames = [p for p in readings if num(p.get("per_frame")) == 1]
+        within = next((p for p in frames if middle(p) <= STILL_PT), None)
+        numbers[f"{kind}_asked"] = float(len(asks))
         numbers[f"{kind}_arrived"] = float(arrived)
-        numbers[f"{kind}_parked_distance_pt"] = parked
-        holds = holds and arrived >= asked and arrived >= 1 and parked <= STILL_PT
-    unasked = [e for e in s.events("write_mode_ended", 16) if num(e.get("asked"), 1) == 0]
-    numbers["unasked_ends"] = float(len(unasked))
-    numbers["pointer_flashed"] = flashed
-    holds = holds and flashed == 0
-    notes = [f"Write mode ended without being asked, cause {e.get('cause')}." for e in unasked]
-    return ("holds" if holds else "fails"), numbers, notes
+        numbers[f"{kind}_unasked_touches"] = float(unasked)
+        numbers[f"{kind}_parked_distance_pt"] = max((middle(p) for p in parked), default=0.0)
+        numbers[f"{kind}_frame_distance_max_pt"] = max((middle(p) for p in frames), default=0.0)
+        numbers[f"{kind}_reparked_ms"] = num(within.get("rx")) - num(frames[0].get("rx")) if within is not None else -1.0
+        holds = holds and arrived >= len(asks) and arrived >= 1 and numbers[f"{kind}_parked_distance_pt"] <= STILL_PT
+    unasked_ends = [e for e in s.events("write_mode_ended", 16) if num(e.get("asked"), 1) == 0]
+    numbers["unasked_ends"] = float(len(unasked_ends))
+    for kind in KINDS16:
+        numbers[f"flash_{kind}"] = flashes[kind]
+    numbers["pointer_flashed"] = 1.0 if any(value == 1 for value in flashes.values()) else 0.0
+    numbers["sightings"], sighted = sightings_of(s, 16)
+    numbers["keys_unheard_after_full_out"] = float(keys_unheard_after_full_out(s))
+    holds = holds and numbers["pointer_flashed"] == 0
+    notes = [f"Write mode ended without being asked, cause {e.get('cause')}." for e in unasked_ends]
+    return ("holds" if holds else "fails"), numbers, notes + sighted
+
+
+def keys_unheard_after_full_out(s: Session) -> int:
+    """The native key-downs of part 16 after the first exit from full screen that no press of the same
+    code on the page follows within 300 ms (W7): the keys the web view did not hear."""
+    exits = [e for e in s.events("window_changed", 16) if e.get("change") == "full_out"]
+    if not exits:
+        return 0
+    out = num(exits[0].get("rx"))
+    heard = [k for k in s.of("pagekey", 16) if num(k.get("down")) == 1]
+    unheard = 0
+    for key in s.of("nativekey", 16):
+        rx = num(key.get("rx"))
+        if num(key.get("repeat")) != 0 or rx <= out:
+            continue
+        if not any(k.get("code") == key.get("code") and rx <= num(k.get("rx")) <= rx + KEY_HEARD_MS for k in heard):
+            unheard += 1
+    return unheard
 
 
 def s017(s: Session):
