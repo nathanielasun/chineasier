@@ -52,7 +52,9 @@ const PALM_AGAIN_MS: f64 = 300.0;
 /// A palm's arrival is counted only where the contact already touching has travelled at least
 /// `PALM_TRAVEL_MM` in the `PALM_TRAVEL_MS` before the other came into touch (X2 of the build's
 /// fifth round): the finger's own landing beside a resting heel, which has not travelled, is none.
-const PALM_TRAVEL_MM: f64 = 2.0;
+/// The bar is 4 mm (Y1 of the fifth round's last pass): at 2 mm a resting heel's own jitter
+/// passed it a third of the time.
+const PALM_TRAVEL_MM: f64 = 4.0;
 const PALM_TRAVEL_MS: f64 = 200.0;
 
 type Device = *mut c_void;
