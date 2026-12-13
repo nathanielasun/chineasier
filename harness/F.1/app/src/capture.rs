@@ -155,10 +155,13 @@ pub fn take_touch(view: &NSView, touch: &Touch) {
         });
 
         mode::touched();
+        // The lines that this touch occasions before its own carry its times, so that the log
+        // stays in the order of rx (SESSION.md, "The session folder").
         if let Some((width_mm, height_mm)) = device {
             log::put(
                 "device",
                 fields! {
+                    "t" => t, "rx" => rx,
                     "path" => "documented",
                     "width_mm" => width_mm,
                     "height_mm" => height_mm,
@@ -171,6 +174,7 @@ pub fn take_touch(view: &NSView, touch: &Touch) {
             log::put(
                 "diag",
                 fields! {
+                    "t" => t, "rx" => rx,
                     "name" => "first_touch_of_entry",
                     "first_responder" => crate::view::first_responder(view),
                     "event_time_ms" => t,
