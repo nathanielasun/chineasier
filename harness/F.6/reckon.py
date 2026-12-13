@@ -62,6 +62,8 @@ ATLAS_FIELDS = (
     "draw_ms",
     "ratio",
 )
+#: The ink read back from a glyph of each size of the atlas in use.
+INK_FIELDS = ("small", "large")
 CONTEXT_FIELDS = ("lost", "restored", "renewed", "renewed_ok", "pixel_ok", "lock_screen", "no_context")
 REPLY_FIELDS = ("ms", "bytes", "rust_ms")
 #: The legs each statement needs, and their answers.
@@ -131,6 +133,7 @@ class Session:
         self.legs: list[Leg] = []
         self.answers: dict[str, int | float] = {}
         self.atlas: dict[str, int | float] | None = None
+        self.ink: dict[str, int | float] | None = None
         self.context: dict[str, int | float] | None = None
         self.replies: dict[str, list[dict[str, int | float]]] = {"json": [], "binary": []}
         leg: Leg | None = None
@@ -168,6 +171,8 @@ class Session:
                     self.answers[found["name"]] = value
             elif keyword == "atlas":
                 self.atlas = numbers_of(found, ATLAS_FIELDS) or self.atlas
+            elif keyword == "ink":
+                self.ink = numbers_of(found, INK_FIELDS) or self.ink
             elif keyword == "context":
                 self.context = numbers_of(found, CONTEXT_FIELDS) or self.context
             elif keyword == "reply":
@@ -344,11 +349,19 @@ def statement_2(session: Session) -> Reckoning:
     near = legs.get("pinch-near")
     if near is not None:
         r.numbers["least_cell_px"] = least_cell(near.counted)
+    if session.ink is None:
+        r.lack("ink", "the ink line is not in the session")
+    else:
+        r.numbers["ink_small"] = session.ink["small"]
+        r.numbers["ink_large"] = session.ink["large"]
     face_note(session, r)
     if not r.missing:
+        # `ink_large` is in no rule: a page of the atlas that came out blank is caught by the
+        # glyph of the smaller size, which is what the tiles of `full-28` are drawn from.
         r.holds = (
             all(meets_rule(legs[name].counted) for name in ("full-28", "pinch-near", "pinch-through"))
             and r.numbers["chars_tiles_max"] >= r.numbers["chars_needed"]
+            and r.numbers["ink_small"] > 0
             and stutter == 0
         )
     return r
