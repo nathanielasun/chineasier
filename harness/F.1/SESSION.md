@@ -73,7 +73,7 @@ and `y` run from 0 to 1 from the lower left corner of the pad on both paths.
 | `tap` | a tap of Shift asked for: `reported` (1 if the page heard a press and a release), `held_ms` |
 | `keyhit` | a key pressed in part 9: `key` (the physical code that was pressed, `Escape` for the last), `layout`, `code` (the physical code the page reported, an empty string if none) |
 | `choice` | `target`, `chosen` (an empty string for a choice withdrawn or cancelled), `first_on_target` (0 or 1), `t_first_ms`, `t_lift_ms`, and where they apply `crossed` (words the light crossed), `slid` (0 or 1), `off_tiles` (distance in tiles from where the finger landed to the target) |
-| `layout` | numbers that the page knows: any of `row_height_pt`, `char_height_pt`, `word_width_mm`, `tile_side_mm`, `stage_width_pt`, `stage_height_pt` |
+| `layout` | numbers that the page knows: any of `row_height_pt`, `char_height_pt`, `word_width_mm`, `tile_side_mm`, `stage_width_pt`, `stage_height_pt`, and for part 12 `face` (a name, the face the page set the paragraph in) |
 | `event` | `name`, and the fields of the name: `palm_arrives`; `write_mode_ended` (`asked` 0 or 1, `cause`); `watcher_helped` (`worked` 0 or 1); `crash_unplanned`; `reader_ended` (`cause`: `no_device` or `checks_failed`, for the reader of the private framework switching itself off) |
 | `mark` | `name`: `begin` or `end` of a part that is timed |
 
@@ -210,7 +210,7 @@ answer `s006_seen`): `began_before`, `moved_before`, `ended_before`, `cancelled_
 reading from the first of its group, the group being the readings with `held` 1 or those
 with `held` 0 of the part. "Has not moved" is a distance of at most 1, "has moved" above 1.
 
-**7** (parts 7 and 1, both paths; hooks are the strokes of part 7 with `tag` `hook`):
+**7** (part 7, and the strokes of part 1 where the session has them; both paths; hooks are the strokes of part 7 with `tag` `hook`):
 `interval_median_ms_documented`, `rate_hz_documented`, `interval_p95_ms_documented`,
 `hook_points_median_documented`, `hook_speed_median_documented`, and the same five with
 `_private`. The interval is on `t`, between neighbouring moving samples of one stroke, over every such pair of the
@@ -265,7 +265,7 @@ under 1500.
 **12** (part 12, `tag` `min`, `full`): for each tag `S`: `S_choices`, `S_right`,
 `S_first_on_target_share`, `S_words_crossed_median` (of `crossed`), `S_time_median_ms`,
 `S_time_p90_ms` (of `t_lift_ms`), `S_char_height_pt` (the `layout`'s); and
-`word_width_mm`. The rule holds when for each tag the right share is at least 0.9 and the
+`word_width_mm`. The `note` quotes the `face` of the `layout` of part 12, as the name the page gave. The rule holds when for each tag the right share is at least 0.9 and the
 median time is under 3000.
 
 **13** (part 13, `tag` `mm_small`, `px_small`, `mm_double`, `px_double`): for each tag `T`:
@@ -293,7 +293,7 @@ lines with `asked` 0), `pointer_seen`. The rule holds when `minutes_held` is at 
 `touch` lines for each touch asked; a `pointer` reading with `cx`, `cy` for each kind;
 answer `s016_flash`): for each kind `K`: `K_asked`, `K_arrived` (the `touch` lines of its
 tag whose `phase` is `down`), `K_parked_distance_pt` (the greatest distance of a reading of the tag from
-`cx`, `cy`); and `unasked_ends` (the `write_mode_ended` lines of part 16 with `asked` 0; not in the rule),
+`cx`, `cy`); and `unasked_ends` (the `write_mode_ended` lines of part 16 with `asked` 0; a number only, outside the rule: if the pad was lost by such an end, the touches asked for after the change do not arrive and the rule fails by that),
 `pointer_flashed`. The rule holds when for every kind asked every touch asked arrived
 (`K_arrived` at least `K_asked`, and at least 1), every parked distance is at most
 1, and `pointer_flashed` is 0.
@@ -332,5 +332,7 @@ cursor end the process with the status 87 before any call.
 function, prints one word and ends, making no window, no lock, no watcher and no call:
 `self-check` for the flag `--self-check`, `session` for `--hold-the-pointer`, and `refused`
 for the two together, with a status that is not 0 (the other two end in 0).
-`--hold-the-pointer` is refused with `--self-check`; no test starts either without `--plan`
-before it.
+`--hold-the-pointer` is refused with `--self-check`. No test starts anything with
+`--hold-the-pointer` unless `--plan` stands before it, and none unless a first start, `--plan
+--self-check`, made once, printed `self-check` and ended in 0; `--self-check` alone is the one
+start a test makes without `--plan`.

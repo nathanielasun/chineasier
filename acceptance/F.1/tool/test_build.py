@@ -105,6 +105,23 @@ def start(*arguments: str, trap: bool) -> subprocess.CompletedProcess[str]:
     )
 
 
+_plan_known: list[str] | None = None
+
+
+def plan_is_known() -> str | None:
+    """The one start `--plan --self-check`, made once. It is the first start of any test that carries
+    `--hold-the-pointer`: None if it printed `self-check` and ended with status 0, else what is wrong. A build
+    that does not know `--plan` is then never given `--hold-the-pointer`."""
+    global _plan_known
+    if _plan_known is None:
+        done = start("--plan", "--self-check", trap=True)
+        if done.stdout.strip() == "self-check" and done.returncode == 0:
+            _plan_known = [""]
+        else:
+            _plan_known = [f"`--plan --self-check` printed {done.stdout.strip()[:200]!r} and ended with {done.returncode}"]
+    return _plan_known[0] or None
+
+
 class Build(unittest.TestCase):
     def test_s020_the_harness_builds_and_its_self_check_ends_by_itself_without_the_cursor(self) -> None:
         built()  # fails here if the build needs the network or its lock file is missing
@@ -117,6 +134,9 @@ class Build(unittest.TestCase):
     def test_s020_the_two_flags_together_are_refused(self) -> None:
         # Only the start that reads its arguments: `--plan` stands before the flags, so that nothing can
         # become a session on the machine this runs on.
+        wrong = plan_is_known()
+        if wrong:
+            self.fail("no start with `--hold-the-pointer` was made, since " + wrong)
         done = start("--plan", "--self-check", "--hold-the-pointer", trap=True)
         said = f"status {done.returncode}\nstdout:\n{done.stdout[-2000:]}\nstderr:\n{done.stderr[-2000:]}"
         self.assertEqual(done.stdout.strip(), "refused", said)
@@ -126,6 +146,10 @@ class Build(unittest.TestCase):
     def test_s020_each_flag_alone_is_read_for_what_it_is(self) -> None:
         for flags, word in ((("--self-check",), "self-check"), (("--hold-the-pointer",), "session")):
             with self.subTest(flags):
+                if "--hold-the-pointer" in flags:
+                    wrong = plan_is_known()
+                    if wrong:
+                        self.fail("no start with `--hold-the-pointer` was made, since " + wrong)
                 done = start("--plan", *flags, trap=True)
                 said = f"status {done.returncode}\nstdout:\n{done.stdout[-2000:]}\nstderr:\n{done.stderr[-2000:]}"
                 self.assertEqual(done.stdout.strip(), word, said)

@@ -352,6 +352,14 @@ class Statement3(ReckonCase):
         out = self.reckon(doc_log(firm_events=[(3015, 8, None, 1)]))
         self.check(out, 3, "holds", values={"pressed_share_firm": 0, "pressure_events_no_click": 0})
 
+    def test_s019_s003_a_click_in_a_stroke_takes_out_the_strokes_earlier_events_and_its_samples(self) -> None:
+        # Wrong reckoning caught: dropping only the click's own event but keeping the stroke in the share and
+        # counting its stage 0 events. The firm stroke has an event of stage 0 (rx 3012, value 0.4) and then the
+        # click (rx 3015, stage 1): the stroke is out, so the share is 0 and no event is counted. A reckoning
+        # that keeps the stroke gives 0.5 and 1.
+        out = self.reckon(doc_log(firm_events=[(3012, 0.4, None, 0), (3015, 8, None, 1)]))
+        self.check(out, 3, "holds", values={"pressed_share_firm": 0, "pressure_events_no_click": 0})
+
     def test_s019_s003_a_set_alone_is_enough_to_fail(self) -> None:
         for tag in ("normal", "firm"):
             with self.subTest(tag):
@@ -496,7 +504,7 @@ def block_log(down1, up1, down2, up2, counts=(2, 2, 2, 2), levels=(20, 20, 20, 2
             t0 += 500
         if tag == "down1" and still:
             log.contact_stroke(5, tag, [0] * 4, t0=t0, dt=100)
-            log.contact_stroke(5, tag, [0] * 4, t0=t0 + 500, dt=50)
+            log.contact_stroke(5, tag, [0] * 8, t0=t0 + 500, dt=50)
             t0 += 1000
         if tag in ("down1", "up1"):
             log.contact_stroke(5, tag, [99] * 4, t0=t0, role="other")
@@ -585,9 +593,24 @@ class Statement5(ReckonCase):
         )
 
     def test_s019_s005_a_sample_at_20_mm_s_or_less_does_not_move(self) -> None:
-        # Strokes of pressure 0 at 10 mm/s and at exactly 20 mm/s in the first block change nothing.
+        # Wrong reckoning caught: 20 mm/s or more taken as moving (seven samples of 0 against six of 22 would
+        # turn median_down1 to 0). Strokes of pressure 0 at 10 mm/s and at exactly 20 mm/s change nothing.
         out = self.reckon(block_log(22, 20, 22, 20, still=True))
         self.check(out, 5, "holds", values={"median_down": 22, "median_down1": 22, "kind_diff_share": 0.1})
+
+    def test_s019_s005_the_larger_of_the_two_kinds_is_taken_whichever_kind_it_is_and_not_the_smaller(self) -> None:
+        # Wrong reckoning caught: taking the smaller of the two kinds' block differences, or the down one only.
+        # Down blocks 30 and 32 (median 31, differ by 2), up blocks 20 and 30 (median 25, differ by 10): the kinds
+        # differ by 6, 0.24 of 25. Block shares 2 / 25 = 0.08 and 10 / 25 = 0.4: the larger, 0.4, is taken, so
+        # the rule holds (the smaller or the down one alone, 0.08, would fail it).
+        out = self.reckon(block_log(30, 20, 32, 30))
+        self.check(
+            out, 5, "holds",
+            values={
+                "median_down": 31, "median_up": 25, "kind_diff": 6, "kind_diff_share": 0.24,
+                "block_diff_down": 2, "block_diff_up": 10, "block_diff_share": 0.4,
+            },
+        )
 
     def test_s019_s005_the_change_at_the_palms_arrival_is_a_share_of_the_pressure_before(self) -> None:
         # The finger's pressure is 20 until the first arrival, 24 until the second, 12 until the third, then 15:
@@ -655,7 +678,7 @@ class Statement7(ReckonCase):
 
     def test_s019_s007_fails_when_the_rate_is_not_steady(self) -> None:
         # The second hook's last two gaps are 30 ms (33 mm/s, still moving): the intervals are
-        # eight of 10 and two of 30 whether or not the first gap of a stroke counts, 95th percentile 30.
+        # eight of 10 and two of 30, 95th percentile 30.
         out = self.reckon(hook_log(doc_dts=[[10] * 6, [10, 10, 10, 10, 30, 30]]))
         self.check(out, 7, "fails", values={"interval_median_ms_documented": 10, "interval_p95_ms_documented": 30})
 
@@ -669,6 +692,16 @@ class Statement7(ReckonCase):
         # A slow private path (30 ms) does not change the verdict.
         out = self.reckon(hook_log(private_dt=30))
         self.check(out, 7, "holds", values={"interval_median_ms_private": 30})
+
+    def test_s019_s007_the_first_gap_of_a_stroke_is_not_a_pair_of_moving_samples(self) -> None:
+        # Wrong reckoning caught: counting every interval that ends at a moving sample, so a stroke's first gap.
+        # Each hook begins with 2 mm in 40 ms (50 mm/s) and goes on at 10 ms: the first gap has no moving sample
+        # before it, so the intervals are ten of 10 (with it counted the 95th percentile would be 40 and fail).
+        out = self.reckon(hook_log(doc_dts=[[40, 10, 10, 10, 10, 10]] * 2, doc_steps=[2, 1, 1, 1, 1, 1]))
+        self.check(
+            out, 7, "holds",
+            values={"interval_median_ms_documented": 10, "interval_p95_ms_documented": 10},
+        )
 
     def test_s019_s007_holds_with_gaps_of_exactly_17_ms(self) -> None:
         out = self.reckon(hook_log(doc_dts=[[17] * 6, [17] * 6]))

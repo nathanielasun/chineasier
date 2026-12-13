@@ -7,6 +7,7 @@ Each session is made up in `f1.py` and worked out by hand in the comments.
 from __future__ import annotations
 
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -170,8 +171,11 @@ class Statement8(ReckonCase):
         # 15 + 0.8 * 90 = 87). A line of the private path that came 500 ms faster does not count.
         touch = {"kind": "touch", "t": 5101, "rx": 5000, "part": 6, "tag": "before", "phase": "down", "stroke": 9,
                  "x": 0.5, "y": 0.5, "resting": 0, "fingers": 1}
+        record = bytearray(96)
+        struct.pack_into("<f", record, 48, 2.0)
+        struct.pack_into("<f", record, 52, 1.0)
         contact = {"kind": "contact", "t": 5500, "rx": 5000, "part": 1, "tag": "light", "scan": 1, "stroke": 8,
-                   "x": 0.5, "y": 0.5, "pressure": 1.0, "f48": 2.0, "raw": "00" * 96}
+                   "x": 0.5, "y": 0.5, "pressure": 1.0, "f48": 2.0, "raw": record.hex()}
         out = self.reckon(self.session(extra=[touch, contact]))
         self.check(out, 8, "holds", values={"latency_own_median_ms": 15, "latency_own_p95_ms": 87})
 
@@ -396,7 +400,8 @@ class Statement12(ReckonCase):
         for size in cls.SIZES:
             options = dict(faults.get(size, {}))
             choices(log, 12, size, **options)
-            log.put("layout", 900, part=12, tag=size, char_height_pt=17.5 if size == "min" else 26.0, word_width_mm=9.5)
+            log.put("layout", 900, part=12, tag=size, char_height_pt=17.5 if size == "min" else 26.0, word_width_mm=9.5,
+                    face="Songti SC")
         return log
 
     def test_s019_s012_holds(self) -> None:
@@ -413,6 +418,11 @@ class Statement12(ReckonCase):
                 "min_char_height_pt": 17.5, "full_char_height_pt": 26, "word_width_mm": 9.5,
             },
         )
+
+    def test_s019_s012_the_note_quotes_the_face_the_paragraph_was_set_in(self) -> None:
+        out = self.reckon(self.session())
+        note = self.result(out, 12).get("note", "")
+        self.assertIn("Songti SC", note, f"the note of s012 lacks the face: {note!r}")
 
     def test_s019_s012_holds_at_exactly_90_in_100_right(self) -> None:
         out = self.reckon(self.session(min={"wrong": 2}, full={"wrong": 2}))
@@ -683,6 +693,16 @@ class Statement16(ReckonCase):
         out = self.reckon(self.session(unasked=True))
         data = self.result(out, 16)
         self.assertEqual(data["numbers"].get("unasked_ends"), 1)
+
+    def test_s019_s016_an_end_not_asked_for_is_a_number_outside_the_rule(self) -> None:
+        # Wrong reckoning caught: failing the rule on unasked_ends alone. Every touch arrives, so it holds.
+        out = self.reckon(self.session(unasked=True))
+        self.check(out, 16, "holds", values={"unasked_ends": 1})
+
+    def test_s019_s016_an_end_not_asked_for_fails_by_the_touches_that_do_not_arrive(self) -> None:
+        # The pad was lost at the end, so the touches asked for after the next change do not arrive.
+        out = self.reckon(self.session(unasked=True, missing="resize"))
+        self.check(out, 16, "fails", values={"unasked_ends": 1, "resize_arrived": 0})
 
     def test_s019_s016_fails_when_the_pointer_flashed(self) -> None:
         out = self.reckon(self.session(), answers={"s016_flash": 1})
