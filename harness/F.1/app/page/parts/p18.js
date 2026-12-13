@@ -2,6 +2,10 @@
 // once with the ring shown and no touch, once while a stroke is drawn with the reader running.
 // The watcher reads the pointer for ten seconds after each kill, and asks its question in the
 // terminal at the next start. The page counts down and says what to do before the kill.
+//
+// A run counts as done from the `planned_kill` event that its kill writes, which the
+// application reads at the next start; the page marks no run done itself. A kill that still
+// waits for its stroke is disarmed when the run is left (R11 of the build's repair).
 'use strict';
 
 F1.register({
@@ -20,24 +24,31 @@ F1.register({
       await h.holdPad('begin');
       await h.countdown(5, (left) => `<h1>Do not touch the trackpad</h1><p class="big">The harness is killed in ${left}</p>${after}`, () => !h.mode);
       if (!h.mode) return this.run(h);
-      await h.done(18, 'ring');
       await h.invoke('kill', { tag: 'ring' });
       await h.sleep(60000);
       return undefined;
     }
     if (!h.isDone('18/stroke')) {
-      await h.setPart(18, 'stroke');
-      h.say(`<h1>Part 18: the cursor after a kill, second run</h1>
-        <p>You draw one long slow stroke; the harness kills itself while your finger is down and moving.</p>${after}`);
-      await h.proceed('begin');
-      await h.invoke('reader', { on: true });
-      await h.holdPad('begin');
-      await h.countdown(3, (left) => `<h1>Get ready to draw a long slow stroke</h1><p class="big">${left}</p>`);
-      await h.done(18, 'stroke');
-      h.ink.enable(true);
-      h.say(`<h1>Now draw a long slow stroke, and keep drawing</h1>${after}`);
-      await h.invoke('kill', { tag: 'stroke' });
-      await h.sleep(120000);
+      for (;;) {
+        await h.setPart(18, 'stroke');
+        h.say(`<h1>Part 18: the cursor after a kill, second run</h1>
+          <p>You draw one long slow stroke; the harness kills itself while your finger is down and moving.</p>${after}`);
+        await h.proceed('begin');
+        await h.invoke('reader', { on: true });
+        await h.holdPad('begin');
+        await h.countdown(3, (left) => `<h1>Get ready to draw a long slow stroke</h1><p class="big">${left}</p>`);
+        h.ink.enable(true);
+        h.say(`<h1>Now draw a long slow stroke, and keep drawing</h1>${after}`);
+        await h.invoke('kill', { tag: 'stroke' });
+        await h.sleep(120000);
+        // No stroke made the kill in two minutes: the kill is disarmed and the run begun again.
+        h.ink.enable(false);
+        await h.invoke('kill_disarm', { cause: 'no_stroke' });
+        await h.invoke('reader', { on: false });
+        await h.releasePad();
+        h.say('<h1>No stroke arrived</h1><p>The harness was not killed, since no stroke of the pen arrived in two minutes. The run begins again.</p>');
+        await h.sleep(3000);
+      }
     }
     return undefined;
   },

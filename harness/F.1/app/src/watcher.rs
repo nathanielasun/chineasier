@@ -72,15 +72,26 @@ pub fn bye() {
 }
 
 /// A planned kill of part 18: the ring run at once; the stroke run at the next move of the pen
-/// while the reader runs (`stroke_moved`).
+/// while the reader runs (`stroke_moved`). A run counts as done from the `planned_kill` event
+/// that the kill writes (`session.rs`, `parts_done`), never before it.
 pub fn kill_planned(tag: &str) {
     if tag == "stroke" {
         if let Ok(mut pending) = PENDING_KILL.lock() {
             *pending = Some(tag.to_string());
         }
-        log::put("event", fields! {"name" => "kill_armed", "run" => tag});
+        log::put("event", fields! {"name" => "kill_armed", "tag" => tag});
     } else {
         kill_now(tag);
+    }
+}
+
+/// Disarms a kill that still waits for its stroke: when part 18 ends, when the page leaves the
+/// run, and when the owner passes the wait (R11 of the build's repair). A kill left armed would
+/// end the application at the first stroke of a later part, with the pad held.
+pub fn disarm(cause: &str) {
+    let pending = PENDING_KILL.lock().ok().and_then(|mut pending| pending.take());
+    if let Some(tag) = pending {
+        log::put("event", fields! {"name" => "kill_disarmed", "tag" => tag, "cause" => cause});
     }
 }
 
@@ -100,7 +111,7 @@ fn kill_now(tag: &str) {
     log::put(
         "event",
         fields! {
-            "name" => "planned_kill", "run" => tag,
+            "name" => "planned_kill", "tag" => tag,
             "switch_on" => i32::from(mode::ON.load(Ordering::SeqCst)),
             "reader_running" => i32::from(crate::reader::running()),
         },

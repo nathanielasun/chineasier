@@ -56,7 +56,8 @@ const F1 = (() => {
   h.setPart = (part, tag = '') => { h.part = part; h.tag = tag; return h.invoke('set_part', { part, tag }); };
   h.setTag = (tag) => h.setPart(h.part, tag);
   h.put = (kind, fields = {}) => h.invoke('put', { kind, fields });
-  h.done = (part, run) => h.put('done', run ? { part, run } : { part });
+  // A part finished. A run of part 18 is done by its kill alone, which the application reads.
+  h.done = (part) => h.put('done', { part });
   h.register = (part) => { h.parts.push(part); };
 
   // An owner's answer, Y for yes and N for no, kept in answers.json as 1 or 0.

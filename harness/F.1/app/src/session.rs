@@ -43,22 +43,27 @@ fn window() -> Option<tauri::WebviewWindow> {
     APP.get().and_then(|app| app.get_webview_window(WINDOW))
 }
 
-/// The parts, and the runs of a part, that a former start of this session finished, from its
-/// `done` lines: `"18"` for a part, `"18/ring"` for one of its runs.
+/// The parts, and the runs of a part, that a former start of this session finished: `"18"` for
+/// a part, from its `done` line; `"18/ring"` for a run of part 18, from the `planned_kill`
+/// event that its kill wrote, so that a run counts as done only once its kill was made (R11 of
+/// the build's repair).
 fn parts_done(log_path: &Path) -> Vec<String> {
     let Ok(text) = std::fs::read_to_string(log_path) else {
         return Vec::new();
     };
+    let kind = |line: &Value, name: &str| line.get("kind").and_then(Value::as_str) == Some(name);
     let mut done: Vec<String> = text
         .lines()
         .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-        .filter(|line| line.get("kind").and_then(Value::as_str) == Some("done"))
         .filter_map(|line| {
             let part = line.get("part").and_then(Value::as_i64)?;
-            Some(match line.get("run").and_then(Value::as_str) {
-                Some(run) => format!("{part}/{run}"),
-                None => part.to_string(),
-            })
+            if kind(&line, "done") {
+                // A run is never done by a line of the page's.
+                return line.get("run").is_none().then(|| part.to_string());
+            }
+            let killed = kind(&line, "event") && line.get("name").and_then(Value::as_str) == Some("planned_kill");
+            let run = line.get("tag").and_then(Value::as_str)?;
+            (killed && part == 18).then(|| format!("{part}/{run}"))
         })
         .collect();
     done.sort_unstable();
@@ -97,6 +102,10 @@ fn leave_write_mode(cause: String) {
 
 #[tauri::command]
 fn set_part(part: i64, tag: String) {
+    // A kill of part 18 that still waits is disarmed as soon as the page is in another part.
+    if part != 18 {
+        crate::watcher::disarm("part_ended");
+    }
     log::set_part(part, &tag);
 }
 
@@ -287,6 +296,12 @@ fn kill(tag: String) {
     crate::watcher::kill_planned(&tag);
 }
 
+/// The page leaves a run of part 18 whose kill still waits.
+#[tauri::command]
+fn kill_disarm(cause: String) {
+    crate::watcher::disarm(&cause);
+}
+
 // ---------------------------------------------------------------------------------------
 // The keys that act on the window and the machine, while a part has armed them.
 
@@ -467,7 +482,7 @@ pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
         .invoke_handler(tauri::generate_handler![
             hello, way_out_shown, leave_write_mode, set_part, put, answer, now, gestures, ask_touch,
             ask_close, choose, shown, choose_end, ink, capture_keys, heard, arm, readings,
-            readings_stop, alert, set_window, reader, kill, device
+            readings_stop, alert, set_window, reader, kill, kill_disarm, device
         ])
         .on_window_event(|_window, event| match event {
             WindowEvent::Focused(false) => {
