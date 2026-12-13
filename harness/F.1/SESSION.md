@@ -175,10 +175,10 @@ read as the conventions below read it.
   `stroke` of its lines can hold samples of the pad's near-sensing that nobody touched. A `contact` line counts, in any
   statement, only in a touching state: its `state` is 3, 4 or 5. A line with no `state` (a session made before this
   round) is touching when its `pressure` is above 0. The other lines are left out before anything is reckoned from them:
-  a scan with no touching contact is no scan, and they make no part present. A **private stroke** is a run of consecutive
-  touching samples of one `stroke` (consecutive among the touching lines of that `stroke`, in the order of the
-  reckoning), so a `stroke` that hovers between two touches is two strokes. A `stroke` with no touching sample is no
-  stroke. Statements 1, 2, 4, 5, 7 and the part-15 figure of statement 2 read the private path through these two rules.
+  a scan with no touching contact is no scan, and they make no part present. A **private stroke** is a maximal run of
+  touching samples of one `stroke` that no line of that `stroke` which is not touching comes in the middle of (among the
+  lines of that `stroke` received in write mode, in the order of the reckoning), so a `stroke` whose states run 4, 4, 2, 2, 4
+  is two strokes, of two samples and of one. A `stroke` with no touching sample is no stroke. Statements 1, 2, 4, 5, 7 and the part-15 figure of statement 2 read the private path through these two rules.
 - A sample of the documented path is a `touch` line, of the private one a `contact` line.
   Its stroke is its path and its `stroke` field (for the private path, the run above). Its position in millimetres, on both paths,
   is `x` times the `width_mm` and `y` times the `height_mm` of the documented path's `device`
