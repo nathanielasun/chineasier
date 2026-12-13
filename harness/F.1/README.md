@@ -126,8 +126,12 @@ A window opens. The keys it uses:
 - **P** passes the wait on the screen, when the page waits for something that does not
   come: a stroke that is not taken, a key or a window that does not answer, a question you
   would rather not answer. The foot of the screen shows it whenever a wait can be passed.
-  What is left of that step is left out, and the part goes on with its next step; the record
-  notes the pass, and the results show what is missing. No part uses P for anything else.
+  What is left of that step is left out, and the part goes on with its next step. The record
+  notes the pass, and the things checked from that part then give no verdict: the reckoning
+  prints `none` for them, naming the part and the wait you passed, and the lead reads from
+  the record what the part did give. Only where the foot of the screen asks you to press
+  Return does P cost nothing: there it goes on as Return does. No part uses P for anything
+  else.
 
 Every start begins with a **trial of five seconds**: press T, touch the trackpad once near
 its lower left corner, and the pointer comes back by itself. It shows that freezing and
@@ -180,7 +184,8 @@ repository:
     python3 harness/F.1/reckon.py data/harness/F.1/session-1 data/harness/F.1/session-1-results
 
 It prints one line for each of the eighteen things checked, `holds`, `fails`, or `none` with
-the reason (a part not done, or an answer missing). The results are the files
+the reason: a part not done, a part left in its middle, a part with a wait passed by P, or
+an answer missing. A `none` writes no file. The results are the files
 `data/harness/F.1/session-1-results/s001.json` to `s018.json`; the record of the session
 itself is in `data/harness/F.1/session-1/`. Git ignores both folders: the record holds the
 traces of your hand and stays on this machine. Tell the lead that the session is done; the
@@ -201,4 +206,5 @@ lead reads the results and decides what goes into the repository.
   running, close the window and start the harness again.
 - **A touch or a key is not counted.** Where the page says so, press Return to go on: the
   record keeps the touch as asked for and not arrived, which is what the test measures.
-  Anywhere else, or to leave out the rest of a step, press P.
+  Anywhere else, or to leave out the rest of a step, press P, though the things checked from
+  that part then give no verdict.
