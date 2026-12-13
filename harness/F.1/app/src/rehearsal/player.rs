@@ -481,14 +481,16 @@ impl Player {
     /// Part 5's slow stroke: drawn on while the palm is set down and lifted; the stroke lifts
     /// after the last palm. The finger draws on for longer than the application waits between two
     /// palms' arrivals before the palm comes down, so that each arrival is counted (`reader.rs`),
-    /// and at a speed in time and not by the step, so that it has travelled more than the 2 mm in
-    /// 200 ms that an arrival asks of it (X2 of the build's fifth round) however slowly the steps
-    /// come. After the last palm it draws on for longer than the 100 ms after an arrival that the
-    /// reckoning reads, as the page reads on after the fifth count (X3), so that the log shows it.
+    /// and at a speed in time and not by the step, so that it has travelled more than the 4 mm in
+    /// 200 ms that an arrival asks of it (X2 of the build's fifth round, and Y1 of its last pass)
+    /// however slowly the steps come. After the last palm it draws on for longer than the 100 ms
+    /// after an arrival that the reckoning reads, as the page reads on after the fifth count (X3),
+    /// so that the log shows it.
     fn palm(&mut self, left: i64) {
-        /// How fast the finger draws before a palm, in widths of the pad a second: 24 mm/s on the
-        /// made-up pad, 4.8 mm in 200 ms.
-        const DRAW_PER_S: f64 = 0.15;
+        /// How fast the finger draws before a palm, in widths of the pad a second: 32 mm/s on the
+        /// made-up pad, 6.4 mm in 200 ms, so that a step that comes late at the window's edge still
+        /// leaves it over the bar of 4 mm. Five palms take it from 0.2 of the pad's width to about 0.8.
+        const DRAW_PER_S: f64 = 0.2;
         let pen = match self.fingers.iter().find(|f| !f.resting) {
             Some(f) => f.id,
             None => self.draw((0.15, 0.5), (0.2, 0.52), 6, 0.32, false),
