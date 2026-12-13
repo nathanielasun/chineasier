@@ -81,7 +81,55 @@ class Slide(ReckonCase):
         numbers = self.result(out, 11)["numbers"]
         self.assertEqual(numbers["ring_full_early_touches"], 1)
         self.assertEqual(numbers["rows_early_touches"], 0)
-        self.assertEqual(numbers["ring_full_landing_error_median_mm"], 0, "the median of nothing is 0")
+        # X8: the choices of `ring_full` carry no positions, so the two errors are absent and not a perfect 0.
+        self.assertNotIn("ring_full_landing_error_median_mm", numbers)
+        self.assertNotIn("ring_full_lift_error_median_mm", numbers)
+        self.assertEqual(numbers["ring_full_held_median_ms"], 1150, "the other medians of nothing are still given")
+
+    def test_s019_x8_the_two_errors_are_absent_where_only_a_withdrawn_choice_has_positions(self) -> None:
+        # The made choices of `ring_min` have no positions (a session made before round five); a choice withdrawn and a
+        # choice cancelled do, and they are no made choice. Wrong reckoning caught: giving the two names whenever any
+        # choice of the tag has positions, or giving them as 0 for a median of nothing.
+        log = Log()
+        capture.choices(log, 11, "ring_min")
+        log.put(
+            "choice", 1900, part=11, tag="ring_min", target="N", chosen="", cancelled=0, first_on_target=0,
+            t_first_ms=300, t_lift_ms=1500, crossed=1, slid=1, off_tiles=0, target_x_mm=60.0, target_y_mm=40.0,
+            first_x_mm=63.0, first_y_mm=44.0, lift_x_mm=160.0, lift_y_mm=40.0,
+        )
+        capture.choices(log, 11, "ring_full")
+        capture.choices(log, 11, "rows")
+        log.put("layout", 900, part=11, tag="rows", row_height_pt=74.5)
+        out = self.reckon(log)
+        numbers = self.result(out, 11)["numbers"]
+        for name in ("ring_min_landing_error_median_mm", "ring_min_lift_error_median_mm"):
+            self.assertNotIn(name, numbers)
+        self.assertIn("ring_min_held_median_ms", numbers)
+        self.assertIn("ring_min_slid_share", numbers)
+
+    def test_s019_x8_a_made_choice_without_positions_is_no_zero_among_those_that_have_them(self) -> None:
+        # Passes now. Three made choices, the target at (60, 40) mm: two with positions, landing 5 and 10 mm away and
+        # lifting 1 and 3 mm away, and one with none. The medians are over the two: 7.5 and 2 (a missing position read as
+        # a distance of 0 would give 5 and 1).
+        log = Log()
+        for i, (first, lift) in enumerate((((3, 4), (0, 1)), ((6, 8), (0, 3)), (None, None))):
+            extra = {}
+            if first:
+                extra = {
+                    "target_x_mm": 60.0, "target_y_mm": 40.0, "first_x_mm": 60.0 + first[0], "first_y_mm": 40.0 + first[1],
+                    "lift_x_mm": 60.0 + lift[0], "lift_y_mm": 40.0 + lift[1],
+                }
+            log.put(
+                "choice", 1000 + 100 * i, part=11, tag="ring_min", target="N", chosen="N", cancelled=0,
+                first_on_target=0, t_first_ms=300, t_lift_ms=800, crossed=0, slid=0, off_tiles=0, **extra,
+            )
+        capture.choices(log, 11, "ring_full")
+        capture.choices(log, 11, "rows")
+        log.put("layout", 900, part=11, tag="rows", row_height_pt=74.5)
+        out = self.reckon(log)
+        self.check(
+            out, 11, "holds", values={"ring_min_landing_error_median_mm": 7.5, "ring_min_lift_error_median_mm": 2}
+        )
 
     def test_s019_w6_statement_12_gives_the_slide_of_each_size(self) -> None:
         log = Log()

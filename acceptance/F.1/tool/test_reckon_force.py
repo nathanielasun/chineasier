@@ -367,6 +367,37 @@ class Statement3(ReckonCase):
                 out = self.reckon(doc_log(**events))
                 self.check(out, 3, "fails", values={f"pressed_share_{tag}": 0.75})
 
+    def stage0_log(self) -> Log:
+        """Pressure lines of stage 0 in strokes of both parts. Part 1: the light stroke (1) has two, of value 4 and 0, both
+        long before its moving samples (so no point of it is pressed); the firm stroke (3) has a click (stage 1) and a
+        stage 0 line of value 7; the normal stroke (2) has a line of stage 0 and value 3 whose stroke is -1. Part 3: the
+        click strokes (4 and 5) have a stage 0 line each, of value 2 and 0, and one of stroke -1 and value 9."""
+        log = doc_log(
+            light_events=[(900, 4, None, 0), (910, 0, None, 0)],
+            normal_events=[(1900, 3, -1, 0)],
+            firm_events=[(2990, 5, None, 1), (2995, 7, None, 0)],
+        )
+        log.put("pressure", 5500, part=3, tag="click", stroke=4, value=2, stage=0)
+        log.put("pressure", 6500, part=3, tag="click", stroke=5, value=0, stage=0)
+        log.put("pressure", 6600, part=3, tag="click", stroke=-1, value=9, stage=0)
+        return log
+
+    def test_s019_x8_the_events_below_a_click_and_those_that_carry_a_value_are_counted_apart(self) -> None:
+        # Stage 0, stroke not -1, over parts 1 and 3: light 2 (one with a value), firm 1 (7, in a stroke that has a click),
+        # part 3 two (one with a value): 5 events, 3 with a value. `pressure_events_no_click` is its own number: the
+        # two of the light stroke and the one of stroke -1 (3), not the firm stroke's. Wrong reckoning caught: leaving the
+        # firm stroke's event out because the stroke has a click (4 and 2), counting the lines of stroke -1 (7 and 5),
+        # reading part 1 alone (3 and 2), or counting stage 1 or more.
+        out = self.reckon(self.stage0_log())
+        self.check(
+            out, 3, "holds", ["stage0_events", "stage0_events_with_value"],
+            {"stage0_events": 5, "stage0_events_with_value": 3, "pressure_events_no_click": 3},
+        )
+
+    def test_s019_x8_with_no_event_of_stage_0_both_numbers_are_there_and_nought(self) -> None:
+        out = self.reckon(doc_log())
+        self.check(out, 3, "holds", ["stage0_events", "stage0_events_with_value"], {"stage0_events": 0, "stage0_events_with_value": 0})
+
 
 def paths_log(offsets=(3, 3, 3, 3, 3), extra_private=False, end="up", fingers=1) -> Log:
     """One documented stroke of five points, from rx 1000 (position 32 mm and a mm a step),
