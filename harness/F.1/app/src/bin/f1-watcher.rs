@@ -203,7 +203,7 @@ fn main() {
         libc::signal(libc::SIGPIPE, libc::SIG_IGN);
     }
     let mut state = Watch { log: PathBuf::from(log), app, on: false, part: 0, tag: String::new(), planned: None, last_beat: now_ms() };
-    line(&state.log, "note", 0, "", map(json!({"name": "watcher_listening", "pid": std::process::id(), "app": app})));
+    line(&state.log, "diag", 0, "", map(json!({"name": "watcher_listening", "pid": std::process::id(), "app": app})));
     // An output that cannot be written leaves the application without its `ready`, and write
     // mode is refused; the watcher goes on listening all the same.
     {

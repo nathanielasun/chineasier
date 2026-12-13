@@ -120,7 +120,7 @@ fn answer(name: String, value: i64) -> Result<(), String> {
     answers.insert(name.clone(), Value::from(value));
     let text = serde_json::to_string_pretty(&Value::Object(answers)).map_err(|e| e.to_string())?;
     std::fs::write(&path, text + "\n").map_err(|e| e.to_string())?;
-    log::put("note", fields! {"name" => "answer", "answer" => name, "value" => value});
+    log::put("diag", fields! {"name" => "answer", "answer" => name, "value" => value});
     Ok(())
 }
 
@@ -261,7 +261,7 @@ fn readings_stop() {
 #[tauri::command]
 fn alert() {
     objc2_app_kit::NSBeep();
-    log::put("note", fields! {"name" => "alert_sounded_by_the_page"});
+    log::put("diag", fields! {"name" => "alert_sounded_by_the_page"});
 }
 
 #[tauri::command]
@@ -273,7 +273,7 @@ fn set_window(kind: String) -> Result<(), String> {
         "full" => window.set_fullscreen(true),
         _ => return Err(format!("no window of the kind {kind}")),
     };
-    log::put("note", fields! {"name" => "window", "window" => kind});
+    log::put("diag", fields! {"name" => "window", "window" => kind});
     result.map_err(|e| e.to_string())
 }
 
@@ -446,7 +446,7 @@ pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
         std::process::exit(1);
     }
     log::set_part(0, "");
-    log::put("note", fields! {"name" => "start", "pid" => std::process::id(), "commit" => paths::COMMIT, "dirty" => paths::DIRTY});
+    log::put("diag", fields! {"name" => "start", "pid" => std::process::id(), "commit" => paths::COMMIT, "dirty" => paths::DIRTY});
     // An ordinary start attaches the cursor, which does nothing where it was never detached,
     // and does not show it (the brief, "At an ordinary start").
     let attached = cursor::cursor(Op::Attach);
@@ -487,7 +487,7 @@ pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
             if let RunEvent::Exit = event {
                 mode::leave("exit", true);
                 crate::reader::switch(false);
-                log::put("note", fields! {"name" => "exit"});
+                log::put("diag", fields! {"name" => "exit"});
                 crate::watcher::bye();
                 log::flush();
             }
