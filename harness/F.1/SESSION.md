@@ -562,6 +562,14 @@ with `--rehearse` (`--plan --rehearse --parts 3,5` prints `rehearsal`, ending wi
 numbers, in the order given), and a whole session lacks the field. A rehearsal with `--parts` plays only those parts and
 gives no result, as any rehearsal.
 
+**A session keeps its parts (X10).** A session's folder is `data/harness/F.1/NAME/` of the tree the harness was built in (`NAME` from
+`--session`). Where that folder holds a `build.json`, a start of that session (`--hold-the-pointer` or `--rehearse`) is refused with the
+status 2 if the `parts` that it is given differ from the `parts` that the file holds, a list missing on either side included: a start
+with `--parts` where the file has none (a whole session), and a start without it where the file has a list. `--plan` says the same: it
+prints `refused` and ends with 2. A start whose `--parts` list is the file's own, as given, is not refused for this (`--plan` prints
+`session` or `rehearsal` and ends with 0), and neither is a start in a folder that has no `build.json`. The point is that a session
+taken up again with another list, or with none, could run parts not yet done, part 18 and its kills among them.
+
 **The self-check passes a mouse event through `capture::click` (W1).** In a session, AppKit refuses `stage` on a mouse-down
 or a mouse-up and raises, so `click` must never read it there. To try the function with an event object that is real, `--self-check`
 makes, in memory and with AppKit's own constructor, one `NSEvent` of the type mouse-down (with pressure 1.0) and one of the type
