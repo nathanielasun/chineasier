@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::ipc::{InvokeResponseBody, Response};
-use tauri::{AppHandle, LogicalSize, Manager, State, WebviewWindow};
+use tauri::{AppHandle, LogicalSize, State, WebviewWindow};
 
 use session::Session;
 use sheet::Sheet;
@@ -95,6 +95,8 @@ struct Harness {
     last_reply: Mutex<ReplyMeasure>,
     /// The session's log.
     session: Mutex<Session>,
+    /// Where the legs are shown, measured when the page first asks.
+    plan: Mutex<Option<Plan>>,
 }
 
 /// What the page is told as it starts: where the session is and where the legs are shown.
@@ -215,10 +217,36 @@ fn reply_measure(state: State<'_, Harness>) -> Result<ReplyMeasure, String> {
     Ok(*state.last_reply.lock().map_err(poisoned)?)
 }
 
-/// Where the session is and where the legs are shown.
+/// Where the session is and where the legs are shown. Measured when the page first asks,
+/// since macOS gives a window the size it can show only once the window is on the screen,
+/// after the application's set-up; the measure is written to the log in a line that the form
+/// does not list, which the reckoning leaves out.
 #[tauri::command]
-fn harness_plan(plan: State<'_, Plan>) -> Plan {
-    plan.inner().clone()
+fn harness_plan(window: WebviewWindow, state: State<'_, Harness>) -> Result<Plan, String> {
+    let mut kept = state.plan.lock().map_err(poisoned)?;
+    if let Some(plan) = kept.as_ref() {
+        return Ok(plan.clone());
+    }
+    let mut session = state.session.lock().map_err(poisoned)?;
+    let plan = Plan::measure(&window, state.scripted, session.name.clone())
+        .map_err(|error| error.to_string())?;
+    let screen = format!(
+        "screen work_width={} work_height={} frame_width={} frame_height={} shown_width={} shown_height={} legs={} again={}",
+        plan.work_width,
+        plan.work_height,
+        plan.frame_width,
+        plan.frame_height,
+        plan.shown_width,
+        plan.shown_height,
+        plan.screen,
+        u8::from(plan.again)
+    );
+    println!("f6-harness: {screen}");
+    session
+        .append(&[screen])
+        .map_err(|error| format!("the log could not be written: {error}"))?;
+    *kept = Some(plan.clone());
+    Ok(plan)
 }
 
 /// Appends the lines the page kept to the session's log.
@@ -293,6 +321,7 @@ fn run(scripted: bool) -> tauri::Result<i32> {
         sheet: Sheet::made_up(),
         last_reply: Mutex::new(ReplyMeasure::default()),
         session: Mutex::new(session),
+        plan: Mutex::new(None),
     };
     let app = tauri::Builder::default()
         .manage(harness)
@@ -316,34 +345,15 @@ fn run(scripted: bool) -> tauri::Result<i32> {
             .inner_size(AREA_WIDTH, AREA_HEIGHT)
             .center()
             .build()?;
-            // Measured once shown, since a window not yet shown has no frame of its own.
-            let plan = Plan::measure(&window, scripted, name)?;
             if scripted {
+                // A scripted run's window is kept inside the screen's area under the menu bar.
+                let first = Plan::measure(&window, scripted, String::new())?;
                 window.set_size(LogicalSize::new(
-                    AREA_WIDTH.min(plan.work_width - plan.frame_width),
-                    AREA_HEIGHT.min(plan.work_height - plan.frame_height),
+                    AREA_WIDTH.min(first.work_width - first.frame_width),
+                    AREA_HEIGHT.min(first.work_height - first.frame_height),
                 ))?;
                 window.center()?;
             }
-            let screen = format!(
-                "screen work_width={} work_height={} frame_width={} frame_height={} shown_width={} shown_height={} legs={} again={}",
-                plan.work_width,
-                plan.work_height,
-                plan.frame_width,
-                plan.frame_height,
-                plan.shown_width,
-                plan.shown_height,
-                plan.screen,
-                u8::from(plan.again)
-            );
-            println!("f6-harness: {screen}");
-            // A line that the form does not list, which the reckoning leaves out.
-            app.state::<Harness>()
-                .session
-                .lock()
-                .map_err(|_| std::io::Error::other("a lock was poisoned"))?
-                .append(&[screen])?;
-            app.manage(plan);
             if scripted {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
