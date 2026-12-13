@@ -473,7 +473,11 @@ still held, and a `question` line records):
 `minutes_held` (`rx` of `end` minus `begin`, over 60000), `pointer_moved_max`,
 `minutes_with_touch` (how many of the minutes after `begin`, counted from 0 at the `rx` of
 the `begin` mark and not from the session's start, hold a `touch` line), `prompts_asked`, `prompts_answered`, `unasked_ends` (the `write_mode_ended`
-lines with `asked` 0), `pointer_seen`, `sightings` (statement 6 has it). The rule holds when `minutes_held` is at least 10,
+lines with `asked` 0 that stand **before the `end` mark**, in the order of the reckoning), `ends_after_end_mark` (the `write_mode_ended`
+lines with `asked` 0 that stand after it, a number only, outside the rule), `pointer_seen`, `sightings` (statement 6 has it). The page
+asks the question after the `end` mark, with the pad still held, and the idle rule (60 seconds with no touch and no key, a guard that stays)
+goes on running while it waits: an owner who is slow to answer may be ended by it, and that end is not a fault of the ten minutes (X5).
+The rule holds when `minutes_held` is at least 10,
 `pointer_moved_max` at most 1, `unasked_ends` 0, every minute from 0 to 9 holds a touch, and
 `pointer_seen` is 0.
 
