@@ -23,8 +23,10 @@ const LARGE_FROM_PX = 56;
 const THIN = 1 / LOD_CHAR_PX;
 const THICK = 3 / LOD_CHAR_PX;
 const UNMET_INK = 0.35;
+/** A character's own state is drawn by the tiles' rule from this number on, past every tile's. */
+const CHARACTER_STATES = 1 << 20;
 /** The sides of a cell, in px, at which what is drawn from `lod_char_px` on changes. */
-const STEPS = [14, 28, 35, 52.5, 56, 70, 112, 140, 210, 280];
+const STEPS = [14, 28, 35, 52.5, 56, 70, 112, 120, 140, 210, 280];
 
 // File 07 section 4.20.
 export const PAPER = 0xf3f4f2;
@@ -416,7 +418,7 @@ export class Scene {
         if (this.pattern[i]) {
           this.corners(i, square, alpha);
           if (atlas && this.patternChars(i, cell, glyph, alpha)) chars += 1;
-        } else if (atlas && this.wordChars(i, cell, glyph, alpha)) {
+        } else if (atlas && this.wordChars(i, cell, glyph, alpha, square)) {
           chars += 1;
         }
       }
@@ -430,18 +432,32 @@ export class Scene {
     this.nearCounts = { rects: squares.length, chars, glyphs };
   }
 
-  /** A word's characters (file 08 section 4.6): one line for one or two, else two lines, the first holding the larger half. */
-  wordChars(i, cell, glyph, alpha) {
+  /**
+   * A word's characters (file 08 section 4.6): one line for one or two, else two lines, the
+   * first holding the larger half. From `lod_chars_px` a word of several characters shows
+   * each character as a square of its own, in that character's colour (section 4.7): here
+   * the colour of its value where the same rule as the tiles' gives it one, and paper where not.
+   */
+  wordChars(i, cell, glyph, alpha, square) {
     const cs = this.chars[i];
     const n = cs.length;
     const first = n <= 2 ? n : Math.ceil(n / 2);
     const h = 1 / first;
     if (h * cell < CHAR_MIN_PX) return false;
+    const split = n > 1 && cell >= LOD_CHARS_PX;
     const lines = n <= 2 ? [[0, n]] : [[0, first], [first, n]];
     const top = this.ty[i] - (lines.length * h) / 2;
     lines.forEach(([from, to], row) => {
       const left = this.tx[i] - ((to - from) * h) / 2;
-      for (let k = from; k < to; k++) glyph(cs[k], left + (k - from) * h, top + row * h, h, alpha);
+      for (let k = from; k < to; k++) {
+        const x = left + (k - from) * h;
+        const y = top + row * h;
+        if (split) {
+          const own = stateOf(CHARACTER_STATES + cs[k]);
+          if (own.state === STATE.VALUE) square(x + THIN, y + THIN, h - 2 * THIN, h - 2 * THIN, scaleColour(own.value));
+        }
+        glyph(cs[k], x, y, h, alpha);
+      }
     });
     return true;
   }
