@@ -3,7 +3,8 @@
     python3 tools/gate
 
 It prints one line for each thing that does not hold, as `path:line: check: message`, and
-exits with status 1. When everything holds it prints nothing and exits with status 0.
+exits with status 1. When everything holds it prints nothing on standard output and exits
+with status 0.
 Status 2 means that no verdict is given: one of the checks no longer finds the fault that
 `selftest.py` puts before it, the dependencies have not been installed, a file could not
 be read, a tool that the tests need is not installed, the command was not understood, the
@@ -15,6 +16,11 @@ printed to standard output.
 What is owed fails nothing and is printed only when `--owed` asks for it, after the
 failures, as lines whose check is `owed`: the tests of the units that are owed, then the
 checks that section 6 of the outline gives the gate and that are not built yet (`owed.py`).
+
+At a terminal the gate says what it is doing: where standard error is a terminal, a line
+there names each part of the work as it begins, and one more at the end gives the time it
+took and the verdict in words (`progress.py`). Where it is no terminal, nothing of this is
+written, and standard output is the same either way.
 
 `docs/orchestration/README.md` section 6 says what the gate decides and which parts it
 gains as the program is built. Today it has the checks of the documents, of the work
@@ -48,6 +54,7 @@ import kept_out
 import licences
 import network
 import owed
+import progress
 import roles
 import selftest
 import toolchain
@@ -57,16 +64,20 @@ import worklist
 
 def main(arguments: list[str] | None = None) -> int:
     """The command. An exception that the gate does not expect, in a check or in a trial,
-    gives no verdict: one line on standard error says what was raised and where."""
+    gives no verdict: one line on standard error says what was raised and where. At a
+    terminal, the line of the end follows whatever the status."""
+    told = progress.Progress(sys.stderr)
     try:
-        return gate(arguments)
+        status = gate(arguments, told)
     except Exception as error:
         line = errors.describe(error, Path(__file__).resolve().parent)
         print("gate: no verdict is given: an error inside the gate, " + line, file=sys.stderr)
-        return 2
+        status = 2
+    told.end(status)
+    return status
 
 
-def gate(arguments: list[str] | None) -> int:
+def gate(arguments: list[str] | None, told: progress.Progress) -> int:
     parser = argparse.ArgumentParser(
         prog="python3 tools/gate",
         description="Runs every check a script can make, and prints what does not hold.",
@@ -118,9 +129,11 @@ def gate(arguments: list[str] | None) -> int:
             print(command)
         return 0
 
+    told.begin()
     root = Path(__file__).resolve().parents[2]
     if options.slow:
         # The slow part's results name the commit they were made on, which must be the tree.
+        told.part("whether every change is committed, since the slow tests' results name the commit")
         try:
             changed = units.uncommitted(root)
         except units.NoVerdict as error:
@@ -128,24 +141,36 @@ def gate(arguments: list[str] | None) -> int:
         if changed is not None:
             print("gate: no verdict is given: " + changed, file=sys.stderr)
             return 2
+    told.part("whether the dependencies are installed")
     reason = toolchain.ready(root)
     if reason is not None:
         print("gate: no verdict is given: " + reason, file=sys.stderr)
         return 2
 
+    told.part("its own trials: a fault put before each check, which the check must find")
     problems = selftest.run()
     if problems:
         for problem in problems:
             print("gate: a check failed its own trial: " + problem, file=sys.stderr)
         return 2
 
+    languages = ", ".join(dict.fromkeys(command.check for command in toolchain.commands()))
     try:
-        failures = documents.check(root) + worklist.check(root) + roles.check(root)
+        told.part("the documents")
+        failures = documents.check(root)
+        told.part("the work list")
+        failures += worklist.check(root)
+        told.part("the role files")
+        failures += roles.check(root)
+        told.part("the tools of each language, run at once: " + languages)
         failures += toolchain.check(root)
+        told.part("the licences of the dependencies")
         failures += licences.check(root)
+        told.part("what is kept out of git")
         failures += kept_out.check(root)
+        told.part("the network")
         failures += network.check(root)
-        report = units.check(root, in_flight, frozenset(options.empty), options.slow)
+        report = units.check(root, in_flight, frozenset(options.empty), options.slow, told.part)
     except (OSError, UnicodeError) as error:
         print("gate: a file could not be read, and no verdict is given: %s" % error, file=sys.stderr)
         return 2
@@ -153,6 +178,7 @@ def gate(arguments: list[str] | None) -> int:
         print("gate: no verdict is given: %s" % error, file=sys.stderr)
         return 2
     failures += report.failures
+    told.found(len(failures))
 
     printed = failures + (report.owed + owed.check(root) if options.owed else [])
     if options.json:

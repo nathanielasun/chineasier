@@ -79,7 +79,7 @@
 39. **The gate's git commands act on the folder they are given, whatever git's own variables say.**
    - test
 40. **A file that no tool reads fails the gate.**
-   - test
+   - test, slow
 41. **A source that is not UTF-8 fails the gate.**
    - test
 42. **A slow test's result that was made on another tree is owed.**
@@ -89,4 +89,8 @@
 44. **Each Python package requires its build backend as a range within one minor series of uv.**
    - test
 45. **A file of the interface reaches `app/src/lib/` as `#lib/` and the file's name with its extension.**
+   - test
+46. **The settings of mypy, of pytest and of ruff have one home in each package.**
+   - test
+47. **At a terminal the gate says what it is doing.**
    - test
