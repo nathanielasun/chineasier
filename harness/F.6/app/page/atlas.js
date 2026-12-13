@@ -251,12 +251,18 @@ export function measure(maxTexture, ratio, face) {
       // what came before is not the upload's
     }
     try {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+      if (numbers.canvas_made === 1) {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+      } else {
+        // No canvas holds the atlas, so nothing of it can be sent: the texture alone is asked
+        // for, at the atlas's side and with no pixels, to see whether WebGL would hold it.
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, side, side, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      }
       numbers.upload_error = gl.getError() === gl.NO_ERROR ? 0 : 1;
     } catch {
       numbers.upload_error = 1;
     }
-    if (numbers.upload_error === 0) {
+    if (numbers.upload_error === 0 && numbers.canvas_made === 1) {
       // The last glyph laid out is the last of the smaller size, in the last row.
       const last = COUNT - 1;
       numbers.glyph_ok = readGlyph(gl, small, [laid.small[last * 3 + 1], laid.small[last * 3 + 2]], side);
