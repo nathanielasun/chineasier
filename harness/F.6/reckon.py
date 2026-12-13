@@ -135,6 +135,8 @@ class Session:
         self.atlas: dict[str, int | float] | None = None
         self.ink: dict[str, int | float] | None = None
         self.context: dict[str, int | float] | None = None
+        #: Whether the machine slept with the squares alone and no atlas held: `alone part=sleep`.
+        self.alone = False
         self.replies: dict[str, list[dict[str, int | float]]] = {"json": [], "binary": []}
         leg: Leg | None = None
         for raw in text.splitlines():
@@ -175,6 +177,10 @@ class Session:
                 self.ink = numbers_of(found, INK_FIELDS) or self.ink
             elif keyword == "context":
                 self.context = numbers_of(found, CONTEXT_FIELDS) or self.context
+            elif keyword == "alone":
+                # Only `part=sleep` has a meaning; with any other value the line is left out.
+                if found.get("part") == "sleep":
+                    self.alone = True
             elif keyword == "reply":
                 reply = numbers_of(found, REPLY_FIELDS)
                 if found.get("kind") in self.replies and reply is not None:
@@ -424,6 +430,13 @@ def statement_4(session: Session) -> Reckoning:
             r.notes.append(
                 f"A new context had to be made, and drawing again from scratch {ok}: the fallback of file 08 section 7."
             )
+    if session.alone:
+        # The sleep part made alone, from the introduction's key S: it adds to the note and
+        # changes no number and no verdict.
+        r.notes.append(
+            "The machine slept with the squares alone and no atlas held: the sleep part was made alone,"
+            " without the atlas of statement 3."
+        )
     if not r.missing:
         r.holds = (
             sheet_back == 1 and context["pixel_ok"] == 1 and context["renewed"] == 0 and context["no_context"] == 0
