@@ -9,7 +9,7 @@
 //! rehearsal does there instead.
 
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
@@ -38,6 +38,9 @@ static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
 static READINGS: AtomicU64 = AtomicU64::new(0);
 /// In a rehearsal, whether the window would be at full screen: the screen itself never changes.
 static REHEARSED_FULL: AtomicBool = AtomicBool::new(false);
+/// The size, and its kind's name, that `set_window` asked for while the window was at full screen:
+/// it is set once the window has left full screen (W7 of the build's fifth round).
+static PENDING_SIZE: Mutex<Option<((f64, f64), String)>> = Mutex::new(None);
 
 fn session_dir() -> PathBuf {
     SESSION.get().cloned().unwrap_or_else(|| paths::session(paths_default()))
@@ -53,13 +56,53 @@ fn window() -> Option<tauri::WebviewWindow> {
 
 /// Sends the window to full screen or back. A rehearsal asks for no full screen (`run.rs`): the
 /// page's request and the key `F` change a made-up state alone, so that part 16 goes in and out
-/// as the owner's does, and nothing changes on the screen.
+/// as the owner's does, and nothing changes on the screen; it writes the line that the system's
+/// notice writes in a session, and what follows an exit follows at once.
 fn full_screen(window: &tauri::WebviewWindow, on: bool) -> tauri::Result<()> {
     if run::rehearsal() {
-        REHEARSED_FULL.store(on, Ordering::SeqCst);
+        if REHEARSED_FULL.swap(on, Ordering::SeqCst) != on {
+            log::put("event", fields! {"name" => "window_full_screen", "on" => i32::from(on), "played" => 1});
+            if on {
+                stream::send(json!({"type": "window_set", "kind": "full"}));
+            } else {
+                left_full_screen();
+            }
+        }
         return Ok(());
     }
     window.set_fullscreen(on)
+}
+
+/// What follows every exit of the window from full screen, once the window library has done its
+/// own (W7 of the build's fifth round). The size that `set_window` asked for meanwhile is set
+/// now: set while the exit ran, it was undone when the system put back the frame from before the
+/// entry, and parts 12 to 15 of the first sitting ran in the least window. And the web view is
+/// given the keyboard again: tao's exit (`restore_state_from_fullscreen`, through
+/// `set_style_mask`) makes its own view the first responder, a view that wry's web view had
+/// replaced, so that the page heard no key after any exit. The call is wry's `focus`, through
+/// Tauri's `Webview::set_focus`: `makeFirstResponder` with the web view. A rehearsal takes no
+/// keyboard (`run.rs`) and writes that it did not. Main thread.
+fn left_full_screen() {
+    let Some(window) = window() else {
+        return;
+    };
+    let pending = PENDING_SIZE.lock().ok().and_then(|mut pending| pending.take());
+    if let Some(((width, height), kind)) = pending {
+        let result = window.set_size(LogicalSize::new(width, height));
+        log::put("diag", fields! {"name" => "window_size_set", "window" => kind.clone(), "after" => "full_screen_left", "ok" => i32::from(result.is_ok())});
+        stream::send(json!({"type": "window_set", "kind": kind}));
+    }
+    if run::rehearsal() {
+        log::put("diag", fields! {"name" => "keyboard_not_given", "why" => "a rehearsal"});
+        return;
+    }
+    let webview: &tauri::Webview = window.as_ref();
+    let given = webview.set_focus();
+    let responder = core::view().map_or_else(|| "none".to_string(), |pad| view::first_responder(&pad));
+    log::put(
+        "diag",
+        fields! {"name" => "keyboard_given", "ok" => i32::from(given.is_ok()), "first_responder" => responder},
+    );
 }
 
 /// Whether the window is at full screen; in a rehearsal, whether it would be.
@@ -315,16 +358,36 @@ fn alert() {
     log::put("diag", fields! {"name" => "alert_sounded_by_the_page"});
 }
 
+/// The window set to a kind: `least` and `normal` a size, `full` full screen. Where the window is
+/// at full screen, a size is asked to leave it and is set once it has (`left_full_screen`, W7 of
+/// the build's fifth round). The page is sent `window_set` when the window is as asked.
 #[tauri::command]
 fn set_window(kind: String) -> Result<(), String> {
     let window = window().ok_or("no window")?;
-    let result = match kind.as_str() {
-        "least" => full_screen(&window, false).and_then(|()| window.set_size(LogicalSize::new(LEAST.0, LEAST.1))),
-        "normal" => full_screen(&window, false).and_then(|()| window.set_size(LogicalSize::new(NORMAL.0, NORMAL.1))),
-        "full" => full_screen(&window, true),
+    let size = match kind.as_str() {
+        "least" => Some(LEAST),
+        "normal" => Some(NORMAL),
+        "full" => None,
         _ => return Err(format!("no window of the kind {kind}")),
     };
-    log::put("diag", fields! {"name" => "window", "window" => kind});
+    log::put("diag", fields! {"name" => "window", "window" => kind.clone()});
+    let result = match size {
+        // Entered: the system's notice tells the page, or at once where it is at full screen already.
+        None if is_full(&window) => {
+            stream::send(json!({"type": "window_set", "kind": kind}));
+            Ok(())
+        }
+        None => full_screen(&window, true),
+        Some(size) if is_full(&window) => {
+            if let Ok(mut pending) = PENDING_SIZE.lock() {
+                *pending = Some((size, kind.clone()));
+            }
+            full_screen(&window, false)
+        }
+        Some(size) => window.set_size(LogicalSize::new(size.0, size.1)).map(|()| {
+            stream::send(json!({"type": "window_set", "kind": kind}));
+        }),
+    };
     result.map_err(|e| e.to_string())
 }
 
@@ -456,8 +519,10 @@ pub fn did_wake() {
     stream::send(json!({"type": "woke"}));
 }
 
-/// What the session does when its window gains or loses the focus: losing it ends write mode.
+/// What the session does when its window gains or loses the focus (the keyboard): a line, whether
+/// or not the pad is held (W7 of the build's fifth round), and losing it ends write mode.
 pub fn focus(on: bool) {
+    log::put("event", fields! {"name" => "window_key", "on" => i32::from(on)});
     if !on {
         mode::leave("focus", false);
     }
@@ -483,6 +548,65 @@ fn observe_sleep() -> Vec<Retained<objc2::runtime::ProtocolObject<dyn objc2::run
                 None,
                 None,
                 &woke,
+            ),
+        ]
+    }
+}
+
+/// The system's notices of the window entering and leaving full screen, and of the application
+/// coming in front and going behind: each writes a line whether or not the pad is held (W7 of the
+/// build's fifth round), and an exit is followed by `left_full_screen`. That is done after the
+/// notice has gone to every observer, tao's delegate among them, by a turn of the event loop: a
+/// task sent from another thread runs only once the event in hand is over. Not in a rehearsal,
+/// whose window never changes on the screen and whose application is never in front.
+fn observe_window(window: &NSWindow) -> Vec<Retained<objc2::runtime::ProtocolObject<dyn objc2::runtime::NSObjectProtocol>>> {
+    use std::ptr::NonNull;
+
+    use objc2_foundation::{NSNotification, NSNotificationCenter};
+    let centre = NSNotificationCenter::defaultCenter();
+    let entered = block2::RcBlock::new(|_: NonNull<NSNotification>| {
+        log::put("event", fields! {"name" => "window_full_screen", "on" => 1});
+        stream::send(json!({"type": "window_set", "kind": "full"}));
+    });
+    let left = block2::RcBlock::new(|_: NonNull<NSNotification>| {
+        log::put("event", fields! {"name" => "window_full_screen", "on" => 0});
+        std::thread::spawn(|| mode::on_main(left_full_screen));
+    });
+    let active = block2::RcBlock::new(|_: NonNull<NSNotification>| {
+        log::put("event", fields! {"name" => "app_active", "on" => 1});
+    });
+    let behind = block2::RcBlock::new(|_: NonNull<NSNotification>| {
+        log::put("event", fields! {"name" => "app_active", "on" => 0});
+    });
+    let object: &objc2::runtime::AnyObject = window;
+    // SAFETY: the names are AppKit's own notification names, the object the window they are
+    // posted for; the blocks take the notification and return nothing, as the method asks. The
+    // observers are kept for the process's life.
+    unsafe {
+        vec![
+            centre.addObserverForName_object_queue_usingBlock(
+                Some(objc2_app_kit::NSWindowDidEnterFullScreenNotification),
+                Some(object),
+                None,
+                &entered,
+            ),
+            centre.addObserverForName_object_queue_usingBlock(
+                Some(objc2_app_kit::NSWindowDidExitFullScreenNotification),
+                Some(object),
+                None,
+                &left,
+            ),
+            centre.addObserverForName_object_queue_usingBlock(
+                Some(objc2_app_kit::NSApplicationDidBecomeActiveNotification),
+                None,
+                None,
+                &active,
+            ),
+            centre.addObserverForName_object_queue_usingBlock(
+                Some(objc2_app_kit::NSApplicationDidResignActiveNotification),
+                None,
+                None,
+                &behind,
             ),
         ]
     }
@@ -524,7 +648,11 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         fields! {"name" => "key_monitor", "installed" => i32::from(monitor.is_some()), "rehearsal" => i32::from(rehearsal)},
     );
     // Nor is the system's sleep observed: a rehearsal's notices of sleep and waking are played.
-    let observers = if rehearsal { Vec::new() } else { observe_sleep() };
+    // Nor the window's full screen and the application's coming in front (`observe_window`).
+    let mut observers = if rehearsal { Vec::new() } else { observe_sleep() };
+    if !rehearsal {
+        observers.extend(observe_window(ns_window));
+    }
     // Kept for the life of the process.
     std::mem::forget(monitor);
     std::mem::forget(observers);

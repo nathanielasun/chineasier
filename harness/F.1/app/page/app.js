@@ -388,9 +388,14 @@ const F1 = (() => {
     return m && m.type === 'chosen' ? m : null;
   };
 
-  // The window set to a kind (`least`, `normal`, `full`), and the page given time to settle.
+  // The window set to a kind (`least`, `normal`, `full`), and the page given time to settle. A
+  // size asked for at full screen is set by the application once the window has left it (W7 of
+  // the build's fifth round), and it says when the window is as asked; the page waits for that,
+  // for a time of the table at most.
   h.setWindow = async (kind) => {
+    const set = h.next((m) => m.type === 'window_set' && m.kind === kind, h.D.settled_wait_ms);
     await h.invoke('set_window', { kind });
+    await set;
     await h.sleep(h.D.window_settle_ms);
   };
 

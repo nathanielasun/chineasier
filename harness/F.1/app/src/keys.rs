@@ -266,7 +266,13 @@ pub fn take_key_down(key_code: u16, repeat: bool, shift: bool, t: f64, rx: f64) 
         mode::escape();
     }
     mode::touched();
-    log::put("nativekey", fields! {"t" => t, "code" => code_of(key_code), "repeat" => i32::from(repeat), "shift" => i32::from(shift)});
+    // The window's first responder when the key came (W7 of the build's fifth round): the web
+    // view, where the page hears keys, or another, which gives the page none.
+    let responder = crate::core::view().map_or_else(|| "none".to_string(), |pad| crate::view::first_responder(&pad));
+    log::put(
+        "nativekey",
+        fields! {"t" => t, "code" => code_of(key_code), "repeat" => i32::from(repeat), "shift" => i32::from(shift), "first_responder" => responder},
+    );
     if repeat {
         return;
     }
