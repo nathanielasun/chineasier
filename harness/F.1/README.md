@@ -234,7 +234,9 @@ What is new in each part:
   your hand rests on the trackpad's surface, on its lower part, and stays there while the
   finger draws. In the first sitting the palm came down first, or never touched the
   surface. In the slow stroke the finger keeps drawing while you set the heel of your hand
-  down on the surface and lift it, five times; the page counts each time.
+  down on the surface and lift it, five times; the page counts each time. The count rises only
+  while the finger is moving. Cross the pad in about three to four seconds, and begin a new
+  stroke when you reach the edge.
 - **Parts 11, 12 and 13, choosing by touch.** The screen has the trackpad's shape. For every
   choice: touch the pad and keep the finger down; a light shows where the finger is; slide
   until the light is on the mark; then lift. The first touch need not be on the mark. In

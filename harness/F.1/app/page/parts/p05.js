@@ -45,6 +45,7 @@ F1.register({
     while (palms < 5 && (await h.padFor('begin the slow stroke'))) {
       h.say(`<h1>Draw slowly across the pad, and keep drawing</h1>
         <p>While the finger draws, set the heel of your hand down on the trackpad's surface, on its lower part, and lift it again.</p>
+        <p>The count rises only while the finger is moving. Cross the pad in about three to four seconds, and begin a new stroke when you reach the edge.</p>
         <p class="big">Set it down and lift it: ${5 - palms} more</p>
         <p class="count">${palms} of 5 counted.</p>`);
       const m = await h.next((x) => x.type === 'palm' || (x.type === 'mode' && !x.on), 0, 'palms', { left: 5 - palms });
