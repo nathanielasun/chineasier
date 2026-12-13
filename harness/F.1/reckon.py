@@ -194,8 +194,31 @@ class Session:
                 and (number, num(line.get("rx"))) < last_start.get(line["part"], (-1, -math.inf))
             )
         ]
-        # Of those, no `rawscan`, `note` or `done` line is in a number or makes a part present.
-        self.lines: list[dict] = [line for line in read if line.get("kind") not in UNREAD]
+        # Write mode (R1 of the build's fifth round; SESSION.md, "Write mode"): a `contact` line is read
+        # only if it was received between a `write_mode_began` and the next `write_mode_ended`, or the end
+        # of its start where none follows. The windows are found over every line in the reckoning's order,
+        # whatever part the events carry and whether or not their part is read from a later `start` mark;
+        # a start begins with the pad not held, so a start killed in write mode leaves nothing open in the
+        # next. The page starts the reader before the pad is held, so a touch made in between is on the
+        # private path alone.
+        in_write_mode: set[int] = set()
+        held = False
+        current = None
+        for number, line in ordered:
+            if number != current:
+                current, held = number, False
+            if line.get("kind") == "event" and line.get("name") == "write_mode_began":
+                held = True
+            elif line.get("kind") == "event" and line.get("name") == "write_mode_ended":
+                held = False
+            elif line.get("kind") == "contact" and held:
+                in_write_mode.add(id(line))
+        # Of the lines read, no `rawscan`, `note` or `done` line is in a number or makes a part present,
+        # and no `contact` line received outside write mode.
+        self.lines: list[dict] = [
+            line for line in read
+            if line.get("kind") not in UNREAD and (line.get("kind") != "contact" or id(line) in in_write_mode)
+        ]
         # A statement is given only over a part that was finished, with no wait passed (S1 of the
         # build's second repair): the parts with a `done` line among the lines read, and for each
         # part the waits passed by the `note` lines read, in the reckoning's order, `proceed` left
