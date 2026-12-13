@@ -118,7 +118,8 @@ in your session's folder, and your session in a rehearsal's.
 A window opens. The keys it uses:
 
 - **T** holds the pad: the pointer jumps to the middle of the window, freezes and vanishes.
-  Nothing else holds it.
+  Nothing else holds it. Press T once and let go: the pad is then held. Holding T down does
+  nothing more.
 - **Escape** lets the pad go, always, and gives the pointer back at every press, even when
   the pad is not held.
 - **Return** goes on; **Y** and **N** answer the page's questions; **1** and **2** choose
@@ -136,7 +137,7 @@ A window opens. The keys it uses:
   the screen says: the next start begins the part again (see "Stopping and going on"
   below).
 
-Every start begins with a **trial of five seconds**: press T, touch the trackpad once near
+Every start begins with a **trial of five seconds**: press T once and let go, touch the trackpad once near
 its lower left corner, and the pointer comes back by itself. It shows that freezing and
 giving back the pointer work before any part relies on them. The page then asks two
 questions apart: whether the pointer vanished, and whether it came back. If it did not come

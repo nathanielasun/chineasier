@@ -155,10 +155,11 @@ const F1 = (() => {
 
   // Asks for the pad to be held, until it is: the owner presses T. Resolves with true once it
   // is held, or with h.PASSED where the owner passed the wait; the step that needed the pad is
-  // then left out.
+  // then left out. The words say to press T once and let go (W4 of the build's fifth round): in
+  // the first sitting T was held down through a whole part.
   h.holdPad = async (what = '') => {
     while (!h.mode) {
-      h.foot(`Press <kbd>T</kbd> to hold the pad${what ? ' and ' + what : ''}. The pointer vanishes; <kbd>Escape</kbd> gives it back.`);
+      h.foot(`${what ? `To ${what}, hold the pad. ` : ''}Press <kbd>T</kbd> once and let go: the pad is then held. The pointer vanishes; <kbd>Escape</kbd> gives it back.`);
       const m = await h.next((x) => (x.type === 'mode' && x.on) || x.type === 'refused', 0, 'hold');
       if (m === h.PASSED) {
         h.foot('');

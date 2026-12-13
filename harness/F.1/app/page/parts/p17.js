@@ -29,7 +29,7 @@ F1.register({
     await h.countdown(10, (left) => `<h1>Move a finger on the trackpad, and watch the pointer</h1><p class="big">${left}</p>`, undefined, 'move_finger');
     await h.answer('s017_seen_moving', 'Could you see the pointer, and did it move under your finger?');
     await h.setPart(17, 'retaken');
-    if ((await h.holdPad('take the pad again')) === h.PASSED) return;
+    if ((await h.holdPad('go on')) === h.PASSED) return;
     for (let i = 0; i < 3; i += 1) {
       h.say(`<h1>Touch the trackpad</h1><p class="big">${3 - i} left</p><p class="count">If a touch is not counted, press Return.</p>`);
       if ((await h.askTouch('retaken')) === h.PASSED) break;

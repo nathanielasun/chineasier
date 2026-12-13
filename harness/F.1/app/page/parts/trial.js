@@ -25,7 +25,7 @@ F1.register({
     await h.put('mark', { name: 'start' });
     h.clearMarks();
     h.say(`<h1>The trial</h1>
-      <p>When you press <kbd>T</kbd>, the pointer jumps to the middle of the window, stops and vanishes.
+      <p>When you press <kbd>T</kbd> once and let go, the pointer jumps to the middle of the window, stops and vanishes.
       After five seconds it comes back by itself.</p>
       <p>While it is gone, touch the trackpad once, near its <b>lower left corner</b>.</p>`);
     let first = null;
