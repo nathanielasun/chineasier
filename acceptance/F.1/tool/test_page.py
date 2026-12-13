@@ -73,5 +73,21 @@ class Sentences(unittest.TestCase):
         self.assertIn("Too soon. Lift and touch again.", page_text())
 
 
+PACE = (
+    "The count rises only while the finger is moving. Cross the pad in about three to four seconds, "
+    "and begin a new stroke when you reach the edge."
+)
+
+
+class SlowStrokePace(unittest.TestCase):
+    def test_s019_y1_part_5_tells_the_owner_that_the_count_rises_only_while_the_finger_moves(self) -> None:
+        # The count of the slow stroke rises only if the finger has moved 4 mm in the 200 ms before the heel touches, and
+        # nothing told the owner to keep it moving. The sentence stands in part 5's own screen, whole.
+        self.assertIn(PACE, part_text("p05.js"))
+
+    def test_s019_y1_the_sheet_says_the_same(self) -> None:
+        self.assertIn(PACE, plain(SHEET.read_text()))
+
+
 if __name__ == "__main__":
     unittest.main()
