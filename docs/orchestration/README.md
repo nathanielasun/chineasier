@@ -270,12 +270,15 @@ what takes minutes or hours: the long replays and every long job, such as the pr
 speech scorer and the map at full size. The lead starts it outside any agent's turn:
 before a stage's pull request is opened, and earlier where a unit that waits needs its
 result. It writes its results to files, as a check by hand does, and until a result is
-there the quick part reports the check as owed. A run that fails for want of memory or
-time is the machine's failure, and is not counted as a round of repair.
+there the quick part reports the check as owed. A result counts only for the tree it was
+made on, as `acceptance/README.md` has it under "Owed", so the lead commits the results
+after everything else of the stage. A run that fails for want of memory or time is the
+machine's failure, and is not counted as a round of repair.
 
 The gate is begun before the first unit, with the checks of the documents, of the work
 list and of the role files. It gains each language's tools with the scaffold, and each
-unit's tests with the unit.
+unit's tests with the unit. A check that this section names and that the gate does not
+do yet is reported as owed, by its name, until it is built.
 
 ## 7. When a unit is stuck, and when the text is at fault
 
@@ -326,6 +329,14 @@ makes the lock files again from the manifests. The code of file 00's names is sh
 Unit `00.b` writes it, and once that unit is joined only the lead changes it: a builder
 that finds a name missing or wrong returns the question, as for a text at fault (section
 7).
+
+**The generated bindings.** `app/src/lib/bindings.ts` is generated from the Rust code and
+follows it, so it belongs to no unit either. A unit that gives the interface a command, an
+event or a type lists it in `interface()`, in `src-tauri/src/lib.rs`, and writes the file
+again with `cargo run --package chineasier --bin bindings`, in a commit that holds nothing
+else. It does so whether or not its entry's `writes` name `app/`. The function
+`shared_names()` in the same file is part of the code of file 00's names, and stays the
+lead's.
 
 ## 9. Standing rules for every agent
 

@@ -97,7 +97,15 @@ Rules:
 - An ID, once published in any content version, is never reused for a different thing and
   never renumbered. A removed node's ID is retired.
 - Registry codes are issued by registry files kept in git, so rebuilding content on another
-  machine uses the same IDs.
+  machine uses the same IDs. A code is its kind's letter and a fixed count of digits,
+  filled with zeros from the left: `x` and four digits for a part, `c` and six for a
+  concept, `g` and four for a pattern, and, for the two IDs of section 2.1 that name no
+  node, `p` and six for a phrase and `t` and six for a passage.
+- A domain's slug is one part or several, joined by single full stops. A part is made of
+  lowercase ASCII letters and digits, and begins with a letter.
+- No ID holds a space or a control character (a codepoint of Unicode's categories Zs,
+  Zl, Zp or Cc), and a word's written form holds no colon. An ID can therefore be kept
+  as one field of a line of text, and a word's ID is split at its last colon.
 - Readings inside IDs are internal keys. They are never shown unless the learner has turned
   the pinyin tool on, and then only for a word they already know well by ear, or for a
   grammar word once they know a pattern that uses it well by ear (file 04). Until then a

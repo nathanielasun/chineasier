@@ -1,0 +1,26 @@
+{
+  "productName": "chineasier",
+  "identifier": "org.chineasier.desktop",
+  "build": {
+    "devUrl": "http://localhost:1420",
+    "frontendDist": "../app/build",
+    "beforeDevCommand": "pnpm dev",
+    "beforeBuildCommand": "pnpm build"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "chineasier"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc:"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app"],
+    "icon": ["icons/icon.png"]
+  }
+}

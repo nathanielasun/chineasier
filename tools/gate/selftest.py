@@ -8,13 +8,26 @@ if one of its checks has stopped finding its fault.
 
 from __future__ import annotations
 
+import io
+import json
+import subprocess
+import sys
 import tempfile
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
 import documents
+import errors
+import kept_out
+import licences
+import network
+import owed
+import progress
 import roles
+import toolchain
+import units
 import worklist
 from documents import Document, Failure
 
@@ -333,10 +346,770 @@ def with_roles(**more: str | None) -> list[Failure]:
         return roles.check(root)
 
 
+def described(source: str) -> list[Failure]:
+    """What the gate says of the exception that `source` raises, run as if it were the first
+    line of `kept_out.py`: a failure whose message is the line, or none where nothing is
+    raised."""
+    folder = Path(kept_out.__file__).resolve().parent
+    try:
+        exec(compile(source, str(folder / "kept_out.py"), "exec"), {"json": json})
+    except Exception as error:
+        return [Failure("trial", "", 0, errors.describe(error, folder))]
+    return []
+
+
+def started_on(version: tuple[int, int, int] | None) -> list[Failure]:
+    """What the opening of `__main__.py` does on a Python that says it is of `version`, or on
+    this one: a failure for what it printed, with its status, where it printed something or
+    ended with a status other than 0. The file is run in a process of its own, under a name
+    that is not `__main__`, so that the command itself does not start, with the gate's
+    folder first on the path, as `python3 tools/gate` puts it."""
+    path = Path(__file__).resolve().parent / "__main__.py"
+    script = f"import runpy, sys\nsys.path.insert(0, {str(path.parent)!r})\n"
+    if version is not None:
+        script += f"sys.version_info = {(*version, 'final', 0)!r}\n"
+    script += f"runpy.run_path({str(path)!r}, run_name='opened')\n"
+    with tempfile.TemporaryDirectory() as folder:
+        done = subprocess.run([sys.executable, "-c", script], cwd=folder, capture_output=True, text=True, check=False)
+    said = (done.stdout + done.stderr).strip()
+    if done.returncode == 0 and not said:
+        return []
+    return [Failure("trial", "", done.returncode, said or "it printed nothing")]
+
+
+def uncommitted_after(changes: dict[str, str]) -> list[Failure]:
+    """Why the slow part would give no verdict on a repository of one commit, after these
+    files are written over it, as a failure, or none where it would give one."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        words = ["git", "-c", "user.name=gate", "-c", "user.email=gate@localhost", "-c", "commit.gpgsign=false"]
+        environment = toolchain.git_environment()
+        (root / "README.md").write_text("A tree.\n")
+        (root / units.RESULTS / "02.14").mkdir(parents=True)
+        (root / units.RESULTS / "02.14" / "s002.json").write_text("{}\n")
+        subprocess.run(["git", "init", "--quiet"], cwd=root, env=environment, check=True)
+        subprocess.run([*words, "add", "--all"], cwd=root, env=environment, check=True)
+        subprocess.run([*words, "commit", "--quiet", "-m", "one"], cwd=root, env=environment, check=True)
+        for name, text in changes.items():
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text(text)
+        reason = units.uncommitted(root)
+    return [Failure("trial", "", 0, reason)] if reason is not None else []
+
+
+# An outline whose section 6 names the two checks that the gate does not do yet, and
+# whose section 7 names the seams again, where they are not looked for.
+OWED_OUTLINE = (
+    "# Outline\n\n## 6. The gate\n\n"
+    "- **The tests**: each unit's own.\n"
+    "- **The seams**: every command that a joined unit builds exists.\n"
+    "- **The standing rules**: no English for an everyday word passes the boundary.\n\n"
+    "## 7. Afterwards\n\n- **The seams** again.\n"
+)
+
+
+def owed_by_the_gate(outline: str | None) -> list[Failure]:
+    """What the gate owes of section 6, in a tree whose outline is this, or has none."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        if outline is not None:
+            (root / owed.OUTLINE).parent.mkdir(parents=True)
+            (root / owed.OUTLINE).write_text(outline)
+        return owed.check(root)
+
+
 def with_nothing(check: Callable[[Path], list[Failure]]) -> list[Failure]:
     """Runs a whole check on a folder that holds none of the files it reads."""
     with tempfile.TemporaryDirectory() as folder:
         return check(Path(folder))
+
+
+# ---------------------------------------------------------------------------------------
+# The acceptance tests
+# ---------------------------------------------------------------------------------------
+
+# One unit's folder with no fault in it: a list of one statement, and its test.
+STATEMENTS = (
+    "# `02.14` Replay\n\n"
+    "1. **A record replayed twice** gives the same state both times.\n"
+    "   - test\n"
+)
+
+
+def tool_test(*methods: tuple[str, bool]) -> str:
+    """A file of tests for a `tool/` folder: each method by its name, passing or not."""
+    text = "import unittest\n\n\nclass Tried(unittest.TestCase):\n"
+    for name, passes in methods:
+        text += f"    def {name}(self):\n        self.assertTrue({passes})\n\n"
+    return text
+
+
+def result(verdict: str = "holds", statement: int = 2, **changed: object) -> str:
+    """The result of a check by hand or of a slow test, made on the commit that `{head}`
+    stands for where `tried` writes it."""
+    fields: dict[str, object] = {
+        "unit": "02.14",
+        "statement": statement,
+        "verdict": verdict,
+        "commit": "{head}",
+        "numbers": {},
+    }
+    fields.update(changed)
+    return json.dumps(fields)
+
+
+def tried(
+    files: dict[str, str] | None = None,
+    *,
+    later: dict[str, str] | None = None,
+    later_committed: bool = False,
+    results: dict[str, str] | None = None,
+    joined: str | None = "as it is",
+    named: bool = False,
+    empty: bool = False,
+    slow: bool = False,
+    step: str | None = None,
+    title: str = "Replay",
+    leaves: str | None = None,
+    lacks: str | None = None,
+    given: dict[str, str] | None = None,
+    links: dict[str, str] | None = None,
+    run: units.Runner = units.run_tests,
+    told: bool = False,
+) -> list[Failure]:
+    """Runs the checks of the acceptance tests on a small repository made for the trial.
+
+    `files` are written under `acceptance/`, over those of the faultless unit, and
+    committed. `later` are written under the repository's top after that, and committed
+    too if `later_committed` says so. `joined` is the text of `acceptance/joined.tsv`:
+    by default a line for each unit, with its folder's tree as first committed. `named`
+    gives the gate the first commit as that of the tests of `02.14`. `leaves` is a file
+    that the run has to leave behind, and `lacks` one that it must not. `given` names
+    further commits to the gate, as `--tests` does, where `later` stands for the commit
+    made last. `links` are made under `acceptance/` before the first commit, each to the
+    path it is given. `results` are written under `tools/gate/results/` after every commit,
+    and are not committed, as the slow part leaves them. In a text of `later` or of
+    `results`, `{head}` stands for the commit that is the head as it is written. `run`
+    stands in for what runs a folder's tests. What is owed comes back after the failures,
+    and after both, where `told` asks for them, the lines that the run gave its teller.
+    """
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+
+        def git(*words: str) -> str:
+            given = ["git", "-c", "user.name=gate", "-c", "user.email=gate@localhost"]
+            given += ["-c", "commit.gpgsign=false", *words]
+            environment = toolchain.git_environment()
+            done = subprocess.run(given, cwd=root, env=environment, check=True, capture_output=True, text=True)
+            return done.stdout.strip()
+
+        def write(name: str, text: str) -> None:
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text.replace("{head}", git("rev-parse", "HEAD")) if "{head}" in text else text)
+
+        git("init", "--quiet")
+        first = {
+            "02.14/statements.md": STATEMENTS,
+            "02.14/tool/test_replay.py": tool_test(("test_s001_same_state", True)),
+        }
+        first.update(files or {})
+        for name, text in first.items():
+            write(f"acceptance/{name}", text)
+        for name, target in (links or {}).items():
+            (root / "acceptance" / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / "acceptance" / name).symlink_to(target)
+        git("add", "--all")
+        git("commit", "--quiet", "--message", "tests")
+        commit = git("rev-parse", "HEAD")
+        if joined == "as it is":
+            names = sorted({name.split("/")[0] for name in first})
+            joined = "".join(f"{name}\t{git('rev-parse', f'HEAD:acceptance/{name}')}\n" for name in names)
+        if joined is not None:
+            write("acceptance/joined.tsv", joined)
+        for name, text in (later or {}).items():
+            write(name, text)
+        if later_committed:
+            git("add", "--all")
+            git("commit", "--quiet", "--message", "later")
+        for name, text in (results or {}).items():
+            write(f"{units.RESULTS}/{name}", text)
+        commits = {"02.14": commit} if named else {}
+        for unit, which in (given or {}).items():
+            commits[unit] = git("rev-parse", "HEAD") if which == "later" else which
+        lines: list[str] = []
+        report = units.check_units(
+            root,
+            {"02.14": title, "03.9": "Scoring"},
+            {"02.14": step},
+            commits,
+            frozenset({"02.14"}) if empty else frozenset(),
+            slow,
+            run,
+            lines.append,
+        )
+        found = report.failures + report.owed
+        if told:
+            found += [Failure("trial", "", 0, f"told {line!r}") for line in lines]
+        if leaves is not None and not (root / leaves).is_file():
+            found.append(Failure("trial", leaves, 0, "the run did not leave the file behind"))
+        if lacks is not None and (root / lacks).exists():
+            found.append(Failure("trial", lacks, 0, "the run left a file that it should not have"))
+        return found
+
+
+def listed_as(text: str, **more: object) -> list[Failure]:
+    """The faultless unit with another list of statements."""
+    return tried({"02.14/statements.md": text}, **more)  # type: ignore[arg-type]
+
+
+def read_by(reader: Callable[[str], units.Outcome], text: str) -> list[Failure]:
+    """What a reader of a runner's report makes of a text: a failure for each test that did
+    not pass, and one for the error."""
+    outcomes, error = reader(text)
+    found = [Failure("trial", name, 0, "did not pass") for name, good in outcomes.items() if not good]
+    return found + ([Failure("trial", "report", 0, error)] if error is not None else [])
+
+
+def cargo_read(printed: str, status: int) -> list[Failure]:
+    """What `read_cargo` makes of what `cargo test` printed: a failure for each test it read,
+    named by the test and saying whether it passed, and one for the error."""
+    found, error = units.read_cargo(printed, status, "error")
+    read = [Failure("trial", name, 0, "passed" if good else "failed") for name, good in sorted(found.items())]
+    return read + ([Failure("trial", "report", 0, error)] if error is not None else [])
+
+
+def ended_with(status: int, passes: bool) -> units.Runner:
+    """Stands in for a runner that read the faultless unit's one test, which passed or not,
+    and ended with `status`, as `run_tests` reads them."""
+
+    def run(root: Path, unit: str, runner: str, left_out: list[int]) -> units.Outcome:
+        error = units.failing_status(f"acceptance/{unit}/{runner}", status, "test result: FAILED.")
+        return {"test_s001_same_state": passes}, error
+
+    return run
+
+
+def status_read(status: int) -> list[Failure]:
+    """The error that `failing_status` gives a runner of the faultless unit that ended with
+    `status`, as a failure."""
+    error = units.failing_status("acceptance/02.14/rust", status, "test result: FAILED.")
+    return [Failure("trial", "", 0, error)] if error is not None else []
+
+
+def none_run(root: Path, unit: str, runner: str, left_out: list[int]) -> units.Outcome:
+    """Stands in for a runner that ran nothing and said nothing of it."""
+    return {}, None
+
+
+def only_tool(root: Path, unit: str, runner: str, left_out: list[int]) -> units.Outcome:
+    """Runs the `tool/` folder for real, and cannot run any other."""
+    if runner == "tool":
+        return units.run_tests(root, unit, runner, left_out)
+    return {}, "it is not installed"
+
+
+def stepped(text: str) -> str | None:
+    """The step 14 that `units.py` finds for unit `02.14` in a file 02 with this section 8."""
+    file = Document("02", "02.md", "# Learner\n\n## 7. Assumptions\n\n14. **Not this.** A record replayed twice.\n\n" + text)
+    return units.steps_of(["02.14", "F.1"], {"02": file}).get("02.14")
+
+
+BY_HAND_TWO = "   - by hand: the owner has to listen. Result: `harness/02.14/s002.json`\n"
+CHANGED = tool_test(("test_s001_same_state", True)) + "# Changed.\n"
+
+TWO = (
+    "# `02.14` Replay\n\n"
+    "1. **A record replayed twice** gives the same state both times.\n"
+    "   - test\n"
+    "2. **Every scorer is run again** on the captures it scored.\n"
+)
+OTHER_UNIT = {
+    "03.9/statements.md": "# `03.9` Scoring\n\n1. **A stroke is scored** once.\n   - test\n",
+    "03.9/tool/test_scoring.py": tool_test(("test_s001_scored", True)),
+}
+TWO_TESTS = tool_test(("test_s001_same_state", True), ("test_s002_scorers", True))
+# The faultless unit with a second statement, whose test is slow.
+SLOW_TWO = {"02.14/statements.md": TWO + "   - test, slow\n", "02.14/tool/test_replay.py": TWO_TESTS}
+
+
+# ---------------------------------------------------------------------------------------
+# What the gate says at a terminal
+# ---------------------------------------------------------------------------------------
+
+
+class Screen(io.StringIO):
+    """A stream that says whether it is a terminal, as the gate's standard error does."""
+
+    def __init__(self, terminal: bool) -> None:
+        super().__init__()
+        self.terminal = terminal
+
+    def isatty(self) -> bool:
+        return self.terminal
+
+
+def watched(
+    terminal: bool,
+    status: int,
+    failures: int | None = None,
+    seconds: float = 65.4,
+    parts: tuple[str, ...] = (),
+    begun: bool = True,
+) -> list[Failure]:
+    """What a run of the gate writes on a standard error that is a terminal, or is not, as it
+    tells these parts and ends with `status` after `seconds`, having found `failures`: a
+    failure for each line, which gives the line whole, its end included."""
+    times = iter((100.0, 100.0 + seconds))
+    screen = Screen(terminal)
+    told = progress.Progress(screen, clock=lambda: next(times))
+    if begun:
+        told.begin()
+    for part in parts:
+        told.part(part)
+    if failures is not None:
+        told.found(failures)
+    told.end(status)
+    return [Failure("trial", "", 0, f"wrote {line!r}") for line in screen.getvalue().splitlines(keepends=True)]
+
+
+# ---------------------------------------------------------------------------------------
+# The tools of each language, the licences, what is kept out of git, and the network
+# ---------------------------------------------------------------------------------------
+
+
+def ran(tool: str, out: str = "", err: str = "", status: int = 1, report: str | None = None) -> list[Failure]:
+    """What the gate reads from the first command of the toolchain that runs `tool`, had it
+    printed `out` and `err` and ended with `status`. `{root}` in a text stands for the top
+    of the tree, which a tool that prints whole paths names. `report` is what vitest left."""
+    command = next(command for command in toolchain.commands() if toolchain.tool_of(command) == tool)
+    with tempfile.TemporaryDirectory() as scratch:
+        root = Path(scratch).resolve()
+        if report is not None:
+            path = root / command.folder / toolchain.VITEST_REPORT
+            path.parent.mkdir(parents=True)
+            path.write_text(report.replace("{root}", str(root)))
+        said = toolchain.Ran(command, status, out.replace("{root}", str(root)), err.replace("{root}", str(root)))
+        return toolchain.read(root, said)
+
+
+def clippy_said(path: str, line: int, message: str, code: str) -> str:
+    """One message of clippy, as `--message-format=json` prints it."""
+    span = {"file_name": path, "line_start": line, "is_primary": True}
+    told = {"level": "error", "message": message, "code": {"code": code}, "spans": [span]}
+    return json.dumps({"reason": "compiler-message", "message": told})
+
+
+# The dependency file that the compiler leaves beside what clippy built for a library, as
+# it is on this tree. `{deps}` stands for the folder of both, and the second argument for
+# the Rust files that the library was made from.
+DEPENDENCY_FILE = (
+    "{deps}/lesson-0dacce9a722adf2e.d: {sources} Cargo.toml\n\n"
+    "{deps}/liblesson-0dacce9a722adf2e.rmeta: {sources} Cargo.toml\n\n"
+    "{each}Cargo.toml:\n\n# env-dep:CLIPPY_ARGS=\n# env-dep:CLIPPY_CONF_DIR\n"
+)
+
+
+def dependency_file(deps: Path, *sources: str) -> str:
+    each = "".join(f"{source}:\n" for source in sources)
+    return DEPENDENCY_FILE.format(deps=deps, sources=" ".join(sources), each=each)
+
+
+def dependencies_read(files: dict[str, str], built: str) -> list[Failure]:
+    """What `dependencies_of` reads for `built`, in a folder of what the compiler made that
+    holds these files: a failure for each Rust file, or one that says it found none."""
+    with tempfile.TemporaryDirectory() as folder:
+        deps = Path(folder).resolve()
+        for name, text in files.items():
+            (deps / name).write_text(text.replace("{deps}", str(deps)))
+        found = toolchain.dependencies_of(deps / built)
+    if found is None:
+        return [Failure("trial", "", 0, "no dependency file")]
+    return [Failure("trial", path, 0, "read") for path in sorted(found)]
+
+
+def built_by_clippy(sources: dict[str, str], compiled: list[str] | None) -> list[Failure]:
+    """`check_built` on a small repository that holds the package `lesson` with these files,
+    and what clippy printed for it: the library, made from `compiled` as its dependency file
+    says, or with no dependency file where `compiled` is nothing. Clippy also built `serde`,
+    which is no package of the workspace and whose dependency file names every file."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder).resolve()
+        subprocess.run(["git", "init", "--quiet"], cwd=root, env=toolchain.git_environment(), check=True)
+        (root / ".gitignore").write_text("target/\n")
+        for path, text in {"crates/lesson/Cargo.toml": '[package]\nname = "lesson"\n', **sources}.items():
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_text(text)
+        deps = root / "target" / "debug" / "deps"
+        deps.mkdir(parents=True)
+        lesson = deps / "liblesson-0dacce9a722adf2e.rmeta"
+        serde = deps / "libserde-1d2c3b4a59687706.rmeta"
+        lesson.write_text("")
+        serde.write_text("")
+        if compiled is not None:
+            (deps / "lesson-0dacce9a722adf2e.d").write_text(dependency_file(deps, *compiled))
+        (deps / "serde-1d2c3b4a59687706.d").write_text(f"{deps}/serde-1d2c3b4a59687706.d: {' '.join(sources)}\n")
+        identifier = f"path+file://{root}/crates/lesson#0.1.0"
+        manifest = str(root / "crates" / "lesson" / "Cargo.toml")
+        source = str(root / "crates" / "lesson" / "src" / "lib.rs")
+        target = {"kind": ["lib"], "crate_types": ["lib"], "name": "lesson", "src_path": source}
+        printed = [
+            {
+                "reason": "compiler-artifact",
+                "package_id": f"{CRATES_IO}serde@1.0.230",
+                "filenames": [str(serde)],
+                "fresh": True,
+            },
+            {
+                "reason": "compiler-artifact",
+                "package_id": identifier,
+                "manifest_path": manifest,
+                "target": target,
+                "features": [],
+                "filenames": [str(lesson)],
+                "executable": None,
+                "fresh": False,
+            },
+            {"reason": "build-finished", "success": True},
+        ]
+        packages: list[dict[str, object]] = [{"name": "lesson", "id": identifier, "manifest_path": manifest}]
+        return toolchain.check_built(root, packages, "\n".join(json.dumps(line) for line in printed) + "\n")
+
+
+# A package's settings of mypy and pytest, and the interface's of TypeScript, as on this tree.
+PYPROJECT = (
+    '[project]\nname = "pipeline"\n\n[tool.mypy]\nstrict = true\nfiles = ["src", "tests"]\n\n'
+    '[tool.pytest.ini_options]\ntestpaths = ["tests"]\n'
+)
+TSCONFIG = '{"extends": "$app/tsconfig", "include": ["src", "*"], "exclude": ["src/service-worker"]}\n'
+# The files of a package and of `app/` that each tool reads.
+READ_PYTHON = ["pipeline/pyproject.toml", "pipeline/src/pipeline/cli.py", "pipeline/tests/test_cli.py"]
+READ_WEB = ["app/vite.config.ts", "app/eslint.config.js", "app/src/routes/+page.svelte", "app/src/routes/page.test.ts"]
+
+
+def pytest_reported(*tests: tuple[str, str]) -> str:
+    """A report of pytest in JUnit's XML, as it leaves one, that names these tests, each by
+    its `classname` and its `name`."""
+    cases = "".join(f'<testcase classname="{classname}" name="{name}" time="0.001" />' for classname, name in tests)
+    return (
+        '<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest">'
+        f"{cases}</testsuite></testsuites>"
+    )
+
+
+# What pytest reports of the file of tests of `READ_PYTHON`.
+REPORTED = pytest_reported(("tests.test_cli", "test_help"))
+
+
+def vitest_ran(*paths: str) -> list[Failure]:
+    """What the gate makes of the files of `READ_WEB` and these, where vitest's report says it
+    ran `app/src/routes/page.test.ts`, which a whole path names, as vitest prints it."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder).resolve()
+        report = json.dumps({"testResults": [{"name": str(root / "app/src/routes/page.test.ts"), "assertionResults": []}]})
+        return toolchain.unread_by_vitest(root, report, [*READ_WEB, *paths])
+
+
+def ready_in_nothing() -> list[Failure]:
+    """The reason that `ready` gives in a folder where nothing is installed, as a failure."""
+    with tempfile.TemporaryDirectory() as folder:
+        reason = toolchain.ready(Path(folder))
+    return [Failure("toolchain", "", 0, reason)] if reason is not None else []
+
+
+TRIAL_LICENCES = frozenset({"MIT", "ISC", "Apache-2.0 WITH LLVM-exception"})
+
+
+def judged(*expressions: str) -> list[Failure]:
+    """A failure for each expression of licences that the list of the trial refuses."""
+    return [
+        Failure("trial", "", 0, f"refused `{expression}`")
+        for expression in expressions
+        if not licences.allows(expression, TRIAL_LICENCES)
+    ]
+
+
+def excepting(*excepted: licences.Excepted) -> list[Failure]:
+    """Three dependencies, one of whose licence is allowed, held to the trial's list."""
+    found = [
+        licences.Package("cargo", "fine", "1.0.0", "MIT"),
+        licences.Package("cargo", "copyleft", "2.0.0", "GPL-3.0-only"),
+        licences.Package("app", "silent", "0.1.0", None),
+    ]
+    return licences.check_packages(found, TRIAL_LICENCES, list(excepted))
+
+
+def licence_list(text: str) -> list[Failure]:
+    """What the gate makes of `licences.toml` with this text."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        (root / licences.LIST).parent.mkdir(parents=True)
+        (root / licences.LIST).write_text(text)
+        return licences.read_list(root)[2]
+
+
+def installed_python(*metadata: str) -> list[Failure]:
+    """What the check makes of a Python environment with these distributions in it."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        for number, text in enumerate(metadata):
+            info = root / f"pipeline/.venv/lib/python3.15/site-packages/one{number}-1.0.dist-info"
+            info.mkdir(parents=True)
+            (info / "METADATA").write_text(text)
+        return licences.check_packages(licences.python_packages(root, "pipeline"), TRIAL_LICENCES, [])
+
+
+def cargo_printed(faults: bool) -> list[Failure]:
+    """What the check makes of a short sample of what `cargo metadata --format-version 1`
+    prints: two members of the workspace, one of which states no licence, and two
+    dependencies as they are. With `faults`, one dependency more whose licence is not
+    allowed and one that states none."""
+    registry = "registry+https://github.com/rust-lang/crates.io-index"
+
+    def package(name: str, version: str, licence: str | None, member: bool = False) -> dict[str, object]:
+        identifier = f"path+file:///top/{name}#{name}@{version}" if member else f"{registry}#{name}@{version}"
+        return {
+            "name": name,
+            "version": version,
+            "id": identifier,
+            "license": licence,
+            "license_file": None if licence or member else "LICENSE",
+            "source": None if member else registry,
+            "manifest_path": f"/top/{name}/Cargo.toml",
+        }
+
+    packages = [
+        package("chineasier", "0.1.0", "MIT", member=True),
+        package("acceptance-F-6", "0.0.0", None, member=True),
+        package("itoa", "1.0.19", "MIT OR Apache-2.0"),
+        package("r-efi", "5.3.0", "MIT OR Apache-2.0 OR LGPL-2.1-or-later"),
+    ]
+    if faults:
+        packages += [package("copyleft", "2.0.0", "GPL-3.0-only"), package("unstated", "0.1.0", None)]
+    printed = json.dumps(
+        {
+            "packages": packages,
+            "workspace_members": [item["id"] for item in packages[:2]],
+            "resolve": {"nodes": [], "root": None},
+            "target_directory": "/top/target",
+            "version": 1,
+            "workspace_root": "/top",
+        }
+    )
+    return licences.check_packages(licences.read_cargo_metadata(printed), TRIAL_LICENCES, [])
+
+
+def pnpm_printed(faults: bool) -> list[Failure]:
+    """What the check makes of a short sample of what `pnpm licenses list --json` prints: the
+    packages under each licence, one of them in two versions. With `faults`, a package in
+    two versions whose licence is not allowed, and one that pnpm puts under `Unknown`."""
+
+    def package(name: str, licence: str, *versions: str) -> dict[str, object]:
+        paths = [f"/top/app/node_modules/.pnpm/{name}@{version}/node_modules/{name}" for version in versions]
+        return {"name": name, "versions": list(versions), "paths": paths, "license": licence, "description": name}
+
+    listing: dict[str, list[dict[str, object]]] = {
+        "MIT": [package("cookie", "MIT", "2.0.2"), package("globals", "MIT", "16.5.0", "17.15.0")],
+        "MIT OR Apache-2.0": [package("either", "MIT OR Apache-2.0", "1.0.0")],
+    }
+    if faults:
+        listing["GPL-3.0-only"] = [package("copyleft", "GPL-3.0-only", "1.0.0", "1.1.0")]
+        listing["Unknown"] = [package("mystery", "Unknown", "0.0.1")]
+    return licences.check_packages(licences.read_pnpm_licences(json.dumps(listing)), TRIAL_LICENCES, [])
+
+
+def tracking(root: Path, *paths: str) -> None:
+    """A repository at `root`, where these files are added by force."""
+    root.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "init", "--quiet"], cwd=root, env=toolchain.git_environment(), check=True)
+    for path in paths:
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_text("1\n")
+    if paths:
+        subprocess.run(["git", "add", "--force", "--", *paths], cwd=root, env=toolchain.git_environment(), check=True)
+
+
+def tracked_by_git(*paths: str) -> list[Failure]:
+    """The check of what is kept out, in a repository where these files are added by force."""
+    with tempfile.TemporaryDirectory() as folder:
+        tracking(Path(folder), *paths)
+        return kept_out.check(Path(folder))
+
+
+# Run in a process of its own: the check of what is kept out on the repository that the first
+# argument names, with the gate's files found in the folder of the second, printed as JSON.
+KEPT_OUT_ELSEWHERE = (
+    "import json, sys\n"
+    "from dataclasses import asdict\n"
+    "from pathlib import Path\n"
+    "sys.path.insert(0, sys.argv[2])\n"
+    "import kept_out\n"
+    "print(json.dumps([asdict(failure) for failure in kept_out.check(Path(sys.argv[1]))]))\n"
+)
+
+
+def kept_out_elsewhere(faulty: bool) -> list[Failure]:
+    """The check of what is kept out, run on one repository while git's variables of place
+    point at another, as they do in a hook of a linked working copy. With `faulty`, the
+    repository checked tracks a file under `data/` and the other does not; without, the
+    other way round. The variables are set for a process of its own, since the trials run
+    at once and share this one's environment."""
+    with tempfile.TemporaryDirectory() as folder:
+        checked, other = Path(folder) / "checked", Path(folder) / "other"
+        tracking(checked, "data/x.csv" if faulty else "notes/x.csv")
+        tracking(other, "notes/x.csv" if faulty else "data/x.csv")
+        environment = toolchain.git_environment()
+        environment.update(
+            {
+                "GIT_DIR": str(other / ".git"),
+                "GIT_WORK_TREE": str(other),
+                "GIT_INDEX_FILE": str(other / ".git" / "index"),
+                "GIT_OBJECT_DIRECTORY": str(other / ".git" / "objects"),
+            }
+        )
+        words = [sys.executable, "-c", KEPT_OUT_ELSEWHERE, str(checked), str(Path(__file__).resolve().parent)]
+        done = subprocess.run(words, cwd=folder, env=environment, capture_output=True, text=True, check=False)
+        if done.returncode != 0:
+            return [Failure("trial", "", 0, (done.stderr.strip() or "it printed nothing").splitlines()[-1])]
+        return [Failure(**item) for item in json.loads(done.stdout)]
+
+
+def configured(security: object) -> list[Failure]:
+    """What the gate makes of the policies of a `tauri.conf.json` whose `app.security` is
+    this."""
+    return configured_as({"app": {"security": security}})
+
+
+def configured_as(config: object) -> list[Failure]:
+    """What the gate makes of the policies of a `tauri.conf.json` that holds this."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        path = root / network.POLICY
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps(config, indent=2))
+        return network.check_config(root)
+
+
+def sources_holding(
+    files: dict[str, str | bytes], check: Callable[[Path], list[Failure]] = network.check_sources
+) -> list[Failure]:
+    """The check of the addresses in the program's own sources, or another check, in a
+    repository that holds these files, each a text or its bytes. Git lists them, so a file
+    that is not added counts too."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        subprocess.run(["git", "init", "--quiet"], cwd=root, env=toolchain.git_environment(), check=True)
+        for path, text in files.items():
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            if isinstance(text, bytes):
+                (root / path).write_bytes(text)
+            else:
+                (root / path).write_text(text)
+        return check(root)
+
+
+def configs_beside(paths: list[str]) -> list[Failure]:
+    """The check that the configuration has one file, in a repository that holds these
+    files, each with an empty object in it. Git lists them, so a file that is not added
+    counts too."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        subprocess.run(["git", "init", "--quiet"], cwd=root, env=toolchain.git_environment(), check=True)
+        for path in paths:
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_text("{}\n")
+        return network.check_one_config(root)
+
+
+CRATES_IO ="registry+https://github.com/rust-lang/crates.io-index#"
+
+
+def cargo_metadata(edge: bool, hyper_listed: bool = True) -> dict[str, object]:
+    """A short sample of what `cargo metadata --format-version 1 --filter-platform …`
+    prints, with the fields that the gate reads. `reqwest` and `hyper` are among the
+    packages, and `tauri` requires `reqwest` only with `edge`, as Cargo leaves the edge out
+    for a platform that does not need it. Without `hyper_listed`, `hyper` is missing from
+    `packages`, and only its ID names it."""
+    app = "path+file:///top/src-tauri#chineasier@0.1.0"
+    lesson = "path+file:///top/crates/lesson#0.1.0"
+    tauri, serde, reqwest, hyper = (
+        CRATES_IO + name for name in ("tauri@2.13.0", "serde@1.0.230", "reqwest@0.13.5", "hyper@1.13.1")
+    )
+
+    def package(identifier: str, name: str, version: str, source: str | None) -> dict[str, object]:
+        return {"name": name, "version": version, "id": identifier, "license": "MIT", "source": source}
+
+    def node(identifier: str, *requires: str) -> dict[str, object]:
+        kinds = [{"kind": None, "target": None}]
+        deps = [{"name": item.split("#")[1].split("@")[0], "pkg": item, "dep_kinds": kinds} for item in requires]
+        return {"id": identifier, "dependencies": list(requires), "deps": deps, "features": ["default"]}
+
+    registry = CRATES_IO.rstrip("#")
+    packages = [
+        package(app, "chineasier", "0.1.0", None),
+        package(lesson, "lesson", "0.1.0", None),
+        package(tauri, "tauri", "2.13.0", registry),
+        package(serde, "serde", "1.0.230", registry),
+        package(reqwest, "reqwest", "0.13.5", registry),
+    ]
+    if hyper_listed:
+        packages.append(package(hyper, "hyper", "1.13.1", registry))
+    nodes = [
+        node(app, tauri, serde),
+        node(lesson),
+        node(tauri, serde, *([reqwest] if edge else [])),
+        node(serde),
+        node(reqwest, hyper),
+        node(hyper),
+    ]
+    return {
+        "packages": packages,
+        "workspace_members": [app, lesson],
+        "resolve": {"nodes": nodes, "root": None},
+        "target_directory": "/top/target",
+        "version": 1,
+        "workspace_root": "/top",
+    }
+
+
+# What Cargo's own resolution for the target would hold for the workspace of
+# `cargo_metadata`: its members and the crates that the program builds. The second holds
+# `reqwest` and `hyper` too, as it would if Tauri required `reqwest` on that target.
+RESOLVED = frozenset({"chineasier", "lesson", "tauri", "serde"})
+RESOLVED_WITH_REQWEST = RESOLVED | {"reqwest", "hyper"}
+
+# A short sample of what `network.TREE` prints, as it is on this tree: a member of the
+# workspace with its folder in brackets, a procedural macro, a package given a second time
+# with `(*)`, and a blank line before the next member.
+TREE_PRINTED = (
+    "chineasier v0.1.0 (/top/src-tauri)\n"
+    "serde v1.0.230\n"
+    "serde_core v1.0.230\n"
+    "serde_derive v1.0.230 (proc-macro)\n"
+    "proc-macro2 v1.0.107\n"
+    "specta v2.0.0-rc.29\n"
+    "tauri v2.13.0\n"
+    "serde v1.0.230 (*)\n"
+    "\n"
+    "lesson v0.1.0 (/top/crates/lesson)\n"
+)
+
+
+def tree_read(printed: str) -> list[Failure]:
+    """A failure for each name that the gate reads in what `cargo tree` printed, or one that
+    gives the reason it cannot read it."""
+    try:
+        names = network.read_tree(printed)
+    except ValueError as error:
+        return [Failure("trial", "", 0, f"cannot be read: {error}")]
+    return [Failure("trial", "", 0, f"read `{name}`") for name in sorted(names)]
+
+
+def chained() -> list[Failure]:
+    """The path by which the workspace requires a crate, as a failure."""
+    names = {"a": "app", "t": "tauri", "r": "reqwest", "s": "serde"}
+    requires = {"a": ["s", "t"], "t": ["r", "s"], "r": [], "s": []}
+    return [Failure("trial", "", 0, " → ".join(network.chain(names, requires, ["a"], "reqwest")))]
 
 
 @dataclass(frozen=True)
@@ -1563,14 +2336,1753 @@ CASES = [
         lambda: roled("# Outline\n\nNo table.\n"),
         ('no table whose header begins with "Role" was found',),
     ),
+    # The acceptance tests.
+    Case("tests: a unit's folder with no fault", lambda: tried()),
+    Case(
+        "tests: a statement's number is left out",
+        lambda: listed_as(STATEMENTS.replace("1. **", "2. **")),
+        ("numbered from 1 with none left out",),
+    ),
+    Case(
+        "tests: a statement with no line that says how it is tried",
+        lambda: listed_as(STATEMENTS.replace("   - test\n", "")),
+        ("exactly one line that says how it is tried",),
+    ),
+    Case(
+        "tests: a mark that the list does not know",
+        lambda: listed_as(STATEMENTS.replace("- test", "- test, quick")),
+        ("a statement is tried by `test`, with its marks in their order",),
+    ),
+    Case(
+        "tests: marks out of their order",
+        lambda: listed_as(STATEMENTS.replace("- test", "- test, slow, waits for `03.9`")),
+        ("a statement is tried by `test`, with its marks in their order",),
+    ),
+    Case(
+        "tests: a check by hand with no file for its result",
+        lambda: listed_as(STATEMENTS.replace("- test", "- by hand: the owner has to listen.")),
+        ("a statement is tried by `test`, with its marks in their order",),
+    ),
+    Case(
+        "tests: a check by hand whose result is outside the unit's harness",
+        lambda: listed_as(
+            STATEMENTS.replace("- test", "- by hand: the owner listens. Result: `harness/F.1/s001.json`")
+        ),
+        ("a file under `harness/02.14/`",),
+    ),
+    Case(
+        "tests: a heading that names another unit",
+        lambda: listed_as(STATEMENTS.replace("`02.14`", "`02.15`")),
+        ("the heading names `02.15`",),
+    ),
+    Case(
+        "tests: a title that is not the entry's",
+        lambda: tried(title="Replaying"),
+        ("the heading's title is not that of the unit's entry",),
+    ),
+    Case(
+        "tests: a statement with no test",
+        lambda: listed_as(TWO + "   - test\n"),
+        ("statement 2 has no test",),
+    ),
+    Case(
+        "tests: a test with the number of no statement",
+        lambda: tried({"02.14/tool/test_replay.py": TWO_TESTS}),
+        ("`test_s002_scorers` has the number of no statement",),
+    ),
+    Case(
+        "tests: a test that is not named by a number",
+        lambda: tried(
+            {"02.14/tool/test_replay.py": tool_test(("test_s001_same_state", True), ("test_more", True))}
+        ),
+        ("`test_more` is not named by the number of a statement",),
+    ),
+    Case(
+        "tests: a test with a number of two digits",
+        lambda: tried({"02.14/tool/test_replay.py": tool_test(("test_s01_same_state", True))}),
+        ("`test_s01_same_state` is not named by the number", "statement 1 has no test"),
+    ),
+    Case(
+        "tests: a test that fails",
+        lambda: tried({"02.14/tool/test_replay.py": tool_test(("test_s001_same_state", False))}),
+        ("statement 1: `test_s001_same_state` fails",),
+    ),
+    Case(
+        "tests: a file of tests that cannot be loaded",
+        lambda: tried({"02.14/tool/test_replay.py": "import nothing_of_the_kind\n" + tool_test(("test_s001_same_state", True))}),
+        ("the tests under `tool/` could not be run",),
+    ),
+    Case(
+        "tests: a file that has no place in a unit's folder",
+        lambda: tried({"02.14/notes.txt": "A note.\n"}),
+        ("a unit's folder holds `statements.md` and a folder for each way",),
+    ),
+    Case(
+        "tests: a test changed after the unit was joined, and not committed",
+        lambda: tried(later={"acceptance/02.14/tool/test_replay.py": tool_test(("test_s001_same_state", True)) + "# Changed.\n"}),
+        ("the folder is not what `acceptance/joined.tsv` holds",),
+    ),
+    Case(
+        "tests: a test changed after the unit was joined, and committed",
+        lambda: tried(
+            later={"acceptance/02.14/tool/test_replay.py": tool_test(("test_s001_same_state", True)) + "# Changed.\n"},
+            later_committed=True,
+        ),
+        ("the folder is not what `acceptance/joined.tsv` holds",),
+    ),
+    Case(
+        "tests: a file added to a joined unit's folder",
+        lambda: tried(later={"acceptance/02.14/tool/test_more.py": tool_test(("test_s001_again", True))}),
+        ("the folder is not what `acceptance/joined.tsv` holds",),
+    ),
+    Case(
+        "tests: a unit that is neither joined nor named to the gate",
+        lambda: tried(joined=None),
+        ("the unit is not joined, and the gate was not given its tests' commit",),
+    ),
+    Case("tests: a unit in flight whose folder is as its commit has it", lambda: tried(joined=None, named=True)),
+    Case(
+        "tests: a unit in flight whose tests were changed after their commit",
+        lambda: tried(
+            joined=None,
+            named=True,
+            later={"acceptance/02.14/tool/test_replay.py": tool_test(("test_s001_same_state", True)) + "# Changed.\n"},
+            later_committed=True,
+        ),
+        ("the folder is not what the test writer's commit",),
+    ),
+    Case(
+        "tests: a line of the record of joined units that is not one",
+        lambda: tried(joined="02.14 a tree\n"),
+        ("a line is a unit's name, a tab, and the git tree", "the unit is not joined"),
+    ),
+    Case(
+        "tests: a joined unit with no folder",
+        lambda: tried(later={"acceptance/joined.tsv": "07.1\t" + "0" * 40 + "\n"}),
+        ("`07.1` is joined, and has no folder", "the unit is not joined"),
+    ),
+    Case(
+        "tests: a test that waits for a unit not yet joined is owed, and is not run",
+        lambda: tried(
+            {
+                "02.14/statements.md": TWO + "   - test, waits for `03.9`\n",
+                "02.14/tool/test_replay.py": tool_test(("test_s001_same_state", True), ("test_s002_scorers", False)),
+            }
+        ),
+        ("owed: statement 2: its test waits for `03.9`, which is not joined",),
+    ),
+    Case(
+        "tests: a test that waited is run once the unit it waited for is joined",
+        lambda: tried(
+            {
+                "02.14/statements.md": TWO + "   - test, waits for `03.9`\n",
+                "02.14/tool/test_replay.py": tool_test(("test_s001_same_state", True), ("test_s002_scorers", False)),
+                **OTHER_UNIT,
+            }
+        ),
+        ("statement 2: `test_s002_scorers` fails",),
+    ),
+    Case(
+        "tests: a statement that waits for something that is no unit",
+        lambda: tried(
+            {
+                "02.14/statements.md": TWO + "   - test, waits for `03.99`\n",
+                "02.14/tool/test_replay.py": TWO_TESTS,
+            }
+        ),
+        ("waits for `03.99`, which is no unit of the work list", "owed: statement 2"),
+    ),
+    Case(
+        "tests: a check by hand with no result yet is owed",
+        lambda: listed_as(TWO + "   - by hand: the owner has to listen. Result: `harness/02.14/s002.json`\n"),
+        ("owed: statement 2: it is checked by hand, and its result",),
+    ),
+    Case(
+        "tests: a check by hand whose result holds",
+        lambda: listed_as(
+            TWO + "   - by hand: the owner has to listen. Result: `harness/02.14/s002.json`\n",
+            later={"harness/02.14/s002.json": result()},
+        ),
+    ),
+    Case(
+        "tests: a check by hand whose result fails",
+        lambda: listed_as(
+            TWO + "   - by hand: the owner has to listen. Result: `harness/02.14/s002.json`\n",
+            later={"harness/02.14/s002.json": result("fails")},
+        ),
+        ("statement 2 of `02.14` fails, by its result",),
+    ),
+    Case(
+        "tests: a result that is another statement's",
+        lambda: listed_as(
+            TWO + "   - by hand: the owner has to listen. Result: `harness/02.14/s002.json`\n",
+            later={"harness/02.14/s002.json": result(statement=1)},
+        ),
+        ("the result is not that of statement 2 of `02.14`",),
+    ),
+    Case(
+        "tests: a result with a verdict that is neither",
+        lambda: listed_as(
+            TWO + "   - by hand: the owner has to listen. Result: `harness/02.14/s002.json`\n",
+            later={"harness/02.14/s002.json": result("passes")},
+        ),
+        ("a result's `verdict` is `holds` or `fails`",),
+    ),
+    Case(
+        "tests: a result that names no commit",
+        lambda: listed_as(
+            TWO + "   - by hand: the owner has to listen. Result: `harness/02.14/s002.json`\n",
+            later={"harness/02.14/s002.json": result(commit="today")},
+        ),
+        ("a result names the commit it was made on",),
+    ),
+    Case(
+        "tests: a slow test is not run by the quick part, and is owed until it has a result",
+        lambda: tried(
+            {
+                "02.14/statements.md": TWO + "   - test, slow\n",
+                "02.14/tool/test_replay.py": tool_test(("test_s001_same_state", True), ("test_s002_scorers", False)),
+            }
+        ),
+        ("owed: statement 2: its test is slow, and its result",),
+    ),
+    Case(
+        "tests: the slow part runs a slow test and leaves its result, which fails",
+        lambda: tried(
+            {
+                "02.14/statements.md": TWO + "   - test, slow\n",
+                "02.14/tool/test_replay.py": tool_test(("test_s001_same_state", True), ("test_s002_scorers", False)),
+            },
+            slow=True,
+            leaves="tools/gate/results/02.14/s002.json",
+        ),
+        ("statement 2 of `02.14` fails, by its result",),
+    ),
+    Case(
+        "tests: the slow part runs a slow test and leaves its result, which holds",
+        lambda: tried(
+            {"02.14/statements.md": TWO + "   - test, slow\n", "02.14/tool/test_replay.py": TWO_TESTS},
+            slow=True,
+            leaves="tools/gate/results/02.14/s002.json",
+        ),
+    ),
+    Case(
+        "tests: a slow test's stored result, made on the tree that stands, holds",
+        lambda: tried(SLOW_TWO, later_committed=True, results={"02.14/s002.json": result()}),
+    ),
+    Case(
+        "tests: a slow test's stored result, made on the tree that stands, fails",
+        lambda: tried(SLOW_TWO, later_committed=True, results={"02.14/s002.json": result("fails")}),
+        ("statement 2 of `02.14` fails, by its result",),
+    ),
+    Case(
+        "tests: a slow test's stored result, made on a commit that the tree has moved on from, is owed",
+        lambda: tried(
+            SLOW_TWO,
+            later={f"{units.RESULTS}/02.14/s002.json": result("fails"), "notes.txt": "A note.\n"},
+            later_committed=True,
+        ),
+        ("owed: statement 2: its test is slow, and its result, `tools/gate/results/02.14/s002.json`, says nothing of this tree: it was made on",),
+    ),
+    Case(
+        "tests: a slow test's stored result, made on the last commit of a tree with a change not committed, is owed",
+        lambda: tried(SLOW_TWO, results={"02.14/s002.json": result()}),
+        ("owed: statement 2: its test is slow, and its result, `tools/gate/results/02.14/s002.json`, says nothing of this tree: it was made on",),
+    ),
+    Case(
+        "tests: a slow test's stored result, made on a commit that the repository does not know, is owed",
+        lambda: tried(SLOW_TWO, later_committed=True, results={"02.14/s002.json": result(commit="1" * 40)}),
+        ("owed: statement 2: its test is slow, and its result, `tools/gate/results/02.14/s002.json`, says nothing of this tree: it names 111111111111, which the repository does not know",),
+    ),
+    Case(
+        "tests: the slow part on a tree with a change that is not committed",
+        lambda: uncommitted_after({"README.md": "A tree, changed.\n", "notes.txt": "A note.\n"}),
+        ("the tree holds a change that is not committed, as in `README.md`",),
+    ),
+    Case(
+        "tests: the slow part on a tree with a file that git does not track",
+        lambda: uncommitted_after({"notes.txt": "A note.\n"}),
+        ("the tree holds a change that is not committed, as in `notes.txt`",),
+    ),
+    Case(
+        "tests: the slow part on a tree whose results alone have changed",
+        lambda: uncommitted_after({f"{units.RESULTS}/02.14/s002.json": "[]\n", f"{units.RESULTS}/02.14/s003.json": "[]\n"}),
+    ),
+    Case(
+        "tests: before the unit has code, a test that passes and is not marked so",
+        lambda: tried(joined=None, named=True, empty=True),
+        ("`test_s001_same_state` passes before the unit has code",),
+    ),
+    Case(
+        "tests: before the unit has code, a test that fails as it should",
+        lambda: tried(
+            {"02.14/tool/test_replay.py": tool_test(("test_s001_same_state", False))},
+            joined=None,
+            named=True,
+            empty=True,
+        ),
+    ),
+    Case(
+        "tests: before the unit has code, a test marked as passing that fails",
+        lambda: tried(
+            {
+                "02.14/statements.md": STATEMENTS.replace("- test", "- test, passes on empty code: nothing is written"),
+                "02.14/tool/test_replay.py": tool_test(("test_s001_same_state", False)),
+            },
+            joined=None,
+            named=True,
+            empty=True,
+        ),
+        ("`test_s001_same_state` is marked as passing on empty code, and fails there",),
+    ),
+    Case(
+        "tests: a test marked as passing on empty code passes with the code too",
+        lambda: listed_as(STATEMENTS.replace("- test", "- test, passes on empty code: nothing is written")),
+    ),
+    Case(
+        "tests: opening words that are not in the build step",
+        lambda: tried(step="14. **Replay.** A record replayed again gives the same state."),
+        ("statement 1: its opening words are not in the unit's build step",),
+    ),
+    Case(
+        "tests: opening words in the build step, across a line's end",
+        lambda: tried(step=documents.flatten("14. **Replay.** A record\nreplayed twice gives the same state.")[0]),
+    ),
+    Case(
+        "tests: opening words out of the build step's order",
+        lambda: tried(
+            {
+                "02.14/statements.md": TWO.replace("A record replayed twice", "Every scorer runs").replace(
+                    "Every scorer is run again", "A record replayed twice"
+                ).replace("Every scorer runs", "Every scorer is run again")
+                + "   - test\n",
+                "02.14/tool/test_replay.py": TWO_TESTS,
+            },
+            step="14. **Replay.** A record replayed twice gives one state. Every scorer is run again.",
+        ),
+        ("statement 2: its opening words stand in the build step before",),
+    ),
+    # The acceptance tests: what a review of the checks proved, and what it found untried.
+    Case(
+        "tests: a slow statement one of whose folders could not be run leaves a result that fails",
+        lambda: tried(
+            {
+                "02.14/statements.md": TWO + "   - test, slow\n",
+                "02.14/tool/test_replay.py": TWO_TESTS,
+                "02.14/pipeline/test_more.py": "def test_s002_more():\n    assert True\n",
+            },
+            slow=True,
+            run=only_tool,
+            leaves="tools/gate/results/02.14/s002.json",
+            lacks="tools/gate/results/02.14/s001.json",
+        ),
+        ("the tests under `pipeline/` could not be run: it is not installed", "statement 2 of `02.14` fails, by its result"),
+    ),
+    Case(
+        "tests: a mark out of its order after the reason for passing on empty code",
+        lambda: listed_as(STATEMENTS.replace("- test", "- test, passes on empty code: nothing, slow, waits for `03.9`")),
+        ("the reason for passing on empty code holds `, slow` or `, waits for`",),
+    ),
+    Case(
+        "tests: text after a statement, with an empty line before it",
+        lambda: listed_as(STATEMENTS + "\nA note on the list.\n"),
+        ("after the line that says how a statement is tried comes the next statement",),
+    ),
+    Case(
+        "tests: a line that says how, going on over two lines",
+        lambda: listed_as(
+            TWO + "   - by hand: the owner has to listen, and nothing else can.\n     Result: `harness/02.14/s002.json`\n",
+            later={"harness/02.14/s002.json": result()},
+        ),
+    ),
+    Case(
+        "tests: a line that goes on after an empty line",
+        lambda: listed_as(TWO + "   - by hand: the owner has to listen.\n\n     Result: `harness/02.14/s002.json`\n"),
+        ("a statement is tried by `test`, with its marks in their order", "after the line that says how"),
+    ),
+    Case(
+        "tests: a joined unit under repair, named to the gate with the commit of its changed tests",
+        lambda: tried(later={"acceptance/02.14/tool/test_replay.py": CHANGED}, later_committed=True, given={"02.14": "later"}),
+    ),
+    Case(
+        "tests: before the unit has code a slow test is not tried, and that is owed",
+        lambda: tried(
+            {"02.14/statements.md": TWO + "   - test, slow\n", "02.14/tool/test_replay.py": tool_test(("test_s001_same_state", False), ("test_s002_scorers", True))},
+            joined=None,
+            named=True,
+            empty=True,
+        ),
+        ("owed: statement 2: its test is slow, and was not tried before the unit has code",),
+    ),
+    Case(
+        "tests: before the unit has code the slow part tries a slow test too",
+        lambda: tried(
+            {"02.14/statements.md": TWO + "   - test, slow\n", "02.14/tool/test_replay.py": tool_test(("test_s001_same_state", False), ("test_s002_scorers", True))},
+            joined=None,
+            named=True,
+            empty=True,
+            slow=True,
+            lacks="tools/gate/results/02.14/s002.json",
+        ),
+        ("`test_s002_scorers` passes before the unit has code",),
+    ),
+    Case(
+        "tests: a result whose numbers are not numbers",
+        lambda: listed_as(TWO + BY_HAND_TWO, later={"harness/02.14/s002.json": result(numbers={"rate": "fast"})}),
+        ("a result has its `numbers`, as an object of names and numbers",),
+    ),
+    Case(
+        "tests: a result whose numbers are no object",
+        lambda: listed_as(TWO + BY_HAND_TWO, later={"harness/02.14/s002.json": result(numbers=[1])}),
+        ("a result has its `numbers`, as an object of names and numbers",),
+    ),
+    Case(
+        "tests: a result whose statement is not a whole number",
+        lambda: listed_as(TWO + BY_HAND_TWO, later={"harness/02.14/s002.json": result(statement=2.0)}),
+        ("the result is not that of statement 2 of `02.14`",),
+    ),
+    Case(
+        "tests: a result of another unit",
+        lambda: listed_as(TWO + BY_HAND_TWO, later={"harness/02.14/s002.json": result(unit="03.9")}),
+        ("the result is not that of statement 2 of `02.14`",),
+    ),
+    Case(
+        "tests: a result whose note is no sentence",
+        lambda: listed_as(TWO + BY_HAND_TWO, later={"harness/02.14/s002.json": result(note=5)}),
+        ("a result's `note` is a sentence",),
+    ),
+    Case(
+        "tests: a result whose commit is no text",
+        lambda: listed_as(TWO + BY_HAND_TWO, later={"harness/02.14/s002.json": result(commit=7)}),
+        ("a result names the commit it was made on",),
+    ),
+    Case(
+        "tests: a result that is not JSON",
+        lambda: listed_as(TWO + BY_HAND_TWO, later={"harness/02.14/s002.json": "holds\n"}),
+        ("a result is a JSON file",),
+    ),
+    Case(
+        "tests: a result that is JSON and no object",
+        lambda: listed_as(TWO + BY_HAND_TWO, later={"harness/02.14/s002.json": "[]\n"}),
+        ("a result is a JSON object",),
+    ),
+    Case(
+        "tests: a result's path that climbs out of the unit's harness",
+        lambda: listed_as(TWO + "   - by hand: the owner listens. Result: `harness/02.14/../s002.json`\n"),
+        ("a file under `harness/02.14/`",),
+    ),
+    Case(
+        "tests: a report of pytest that was cut off",
+        lambda: read_by(units.read_junit, "<testsuite><testcase name='test_s001_a'>"),
+        ("the report that pytest left could not be read",),
+    ),
+    Case(
+        "tests: a report of pytest with a test that failed, one skipped and one passed",
+        lambda: read_by(
+            units.read_junit,
+            "<testsuite><testcase name='test_s001_a'><failure/></testcase>"
+            "<testcase name='test_s002_b'><skipped/></testcase><testcase name='test_s003_c'/></testsuite>",
+        ),
+        ("test_s001_a", "test_s002_b"),
+    ),
+    Case(
+        "tests: a report of vitest that was cut off",
+        lambda: read_by(units.read_vitest, '{"testResults": [{"assertionResults": [{"title": "s001 a"'),
+        ("the report that vitest left could not be read",),
+    ),
+    Case(
+        "tests: a report of vitest with a test that failed and one that passed",
+        lambda: read_by(
+            units.read_vitest,
+            '{"testResults": [{"assertionResults": [{"title": "s001 a", "status": "failed"}, {"title": "s002 b", "status": "passed"}]}]}',
+        ),
+        ("s001 a",),
+    ),
+    Case(
+        "tests: two tests of one name in a Rust package, of which one fails",
+        lambda: read_by(
+            lambda text: units.read_cargo(text, 101, "error"),
+            "test first::s001_same ... FAILED\ntest second::s001_same ... ok\ntest s002_other ... ok\n",
+        ),
+        ("s001_same",),
+    ),
+    Case(
+        "tests: tests of a Rust package marked `should_panic`, which panic, and one that does not",
+        lambda: cargo_read(
+            "test s001_plain ... ok\ntest checks::s002_panics - should panic ... ok\n"
+            "test s003_quiet - should panic ... FAILED\n",
+            101,
+        ),
+        ("s001_plain:0: trial: passed", "s002_panics:0: trial: passed", "s003_quiet:0: trial: failed"),
+    ),
+    Case(
+        "tests: a runner that ended with a failing status names its folder and the status",
+        lambda: status_read(101),
+        ("the runner of `acceptance/02.14/rust/` ended with status 101: test result: FAILED.",),
+    ),
+    Case("tests: a runner that ended with status 0 has no error", lambda: status_read(0)),
+    Case(
+        "tests: a runner that failed though every test of a statement passed",
+        lambda: tried(run=ended_with(101, passes=True)),
+        ("the tests under `tool/` failed, and no test of a statement there says why: the runner of "
+         "`acceptance/02.14/tool/` ended with status 101",),
+    ),
+    Case(
+        "tests: a runner that failed with a test of a statement that failed",
+        lambda: tried(run=ended_with(101, passes=False)),
+        ("statement 1: `test_s001_same_state` fails",),
+    ),
+    Case("tests: a runner that passed, with status 0", lambda: tried(run=ended_with(0, passes=True))),
+    Case(
+        "tests: a Rust package whose tests did not compile",
+        lambda: read_by(lambda text: units.read_cargo(text, 101, "error: could not compile"), ""),
+        ("error: could not compile",),
+    ),
+    Case(
+        "tests: a test that is a coroutine, whose body would never run",
+        lambda: tried(
+            {"02.14/tool/test_replay.py": tool_test(("test_s001_same_state", True)).replace("    def ", "    async def ")}
+        ),
+        ("statement 1: `test_s001_same_state` fails",),
+    ),
+    Case(
+        "tests: a test that is a generator, whose body would never run",
+        lambda: tried(
+            {"02.14/tool/test_replay.py": tool_test(("test_s001_same_state", True)) + "        yield\n"}
+        ),
+        ("statement 1: `test_s001_same_state` fails",),
+    ),
+    Case(
+        "tests: a link in a unit's folder",
+        lambda: tried(links={"02.14/tool/test_linked.py": "../../../elsewhere.py"}),
+        ("a unit's folder holds no link",),
+    ),
+    Case(
+        "tests: a test that leaves a line unfinished on the standard output",
+        lambda: tried(
+            {
+                "02.14/tool/test_replay.py": "import os\n"
+                + tool_test(("test_s001_same_state", True)).replace("self.assertTrue(True)", 'self.assertTrue(os.write(1, b"unfinished"))')
+            }
+        ),
+    ),
+    Case(
+        "tests: a statement's number too long to be one",
+        lambda: listed_as(STATEMENTS.replace("1. **", "1" * 5000 + ". **")),
+        (
+            "a statement's line is its number, a full stop, and its opening words in bold",
+            "nothing stands between the heading and the first statement",
+            "the list has no statement",
+        ),
+    ),
+    Case(
+        "tests: two files that give a test one name, one of which skips it",
+        lambda: tried(
+            {
+                "02.14/tool/test_again.py": "import unittest\n\n\nclass Again(unittest.TestCase):\n"
+                "    @unittest.skip('later')\n    def test_s001_same_state(self):\n        pass\n"
+            }
+        ),
+        ("statement 1: `test_s001_same_state` fails",),
+    ),
+    Case(
+        "tests: a statement with two tests, one of which fails",
+        lambda: tried({"02.14/tool/test_replay.py": tool_test(("test_s001_same_state", True), ("test_s001_again", False))}),
+        ("statement 1: `test_s001_again` fails",),
+    ),
+    Case(
+        "tests: a test that was found and that the runner did not run",
+        lambda: tried(run=none_run),
+        ("statement 1: `test_s001_same_state` was not run",),
+    ),
+    Case(
+        "tests: a file of a test that waits cannot be loaded, and its folder fails",
+        lambda: tried(
+            {
+                "02.14/statements.md": TWO + "   - test, waits for `03.9`\n",
+                "02.14/tool/test_later.py": "import what_03_9_builds\n" + tool_test(("test_s002_scorers", True)),
+            }
+        ),
+        ("owed: statement 2: its test waits for `03.9`", "the tests under `tool/` failed, and no test of a statement there says why: ModuleNotFoundError"),
+    ),
+    Case(
+        "tests: the step that a unit's opening words are looked for in",
+        lambda: tried(step=stepped("## 8. Build steps\n\n14. **Replay.** A record\n   replayed twice gives one state.\n15. **Next.** More.\n")),
+    ),
+    Case(
+        "tests: opening words that stand in the next step, and not in the unit's own",
+        lambda: tried(step=stepped("## 8. Build steps\n\n14. **Replay.** A record is kept.\n15. **Next.** A record replayed twice.\n")),
+        ("statement 1: its opening words are not in the unit's build step",),
+    ),
+    Case(
+        "tests: opening words that stand after section 8 has ended",
+        lambda: tried(step=stepped("## 8. Build steps\n\n14. **Replay.** A record is kept.\n\n## 9. More\n\nA record replayed twice.\n")),
+        ("statement 1: its opening words are not in the unit's build step",),
+    ),
+    Case(
+        "tests: opening words written with two spaces where the step has one",
+        lambda: tried(
+            {"02.14/statements.md": STATEMENTS.replace("A record replayed", "A record  replayed")},
+            step="14. **Replay.** A record replayed twice gives one state.",
+        ),
+    ),
+    Case(
+        "tests: a list with no heading",
+        lambda: listed_as(STATEMENTS.split("\n\n", 1)[1]),
+        ("the list opens with a heading",),
+    ),
+    Case("tests: a list with nothing in it", lambda: listed_as("\n"), ("the list is empty",)),
+    Case(
+        "tests: a list with a heading and no statement",
+        lambda: listed_as("# `02.14` Replay\n"),
+        ("the list has no statement",),
+    ),
+    Case(
+        "tests: a statement whose opening words are not in bold",
+        lambda: listed_as(STATEMENTS + "2. Every scorer is run again.\n   - test\n"),
+        ("a statement's line is its number, a full stop, and its opening words in bold", "exactly one line that says how"),
+    ),
+    Case(
+        "tests: text between the heading and the first statement",
+        lambda: listed_as(STATEMENTS.replace("\n\n1. ", "\n\nThese are the statements.\n\n1. ")),
+        ("nothing stands between the heading and the first statement",),
+    ),
+    Case(
+        "tests: a statement with two lines that say how it is tried",
+        lambda: listed_as(STATEMENTS + "   - test, slow\n"),
+        ("exactly one line that says how it is tried",),
+    ),
+    Case(
+        "tests: a statement that waits for its own unit",
+        lambda: listed_as(STATEMENTS.replace("- test", "- test, waits for `02.14`")),
+        ("a unit does not wait for itself",),
+    ),
+    Case(
+        "tests: a folder in a unit's folder that is no way of running tests",
+        lambda: tried({"02.14/notes/test_note.py": tool_test(("test_s001_note", True))}),
+        ("a unit's folder holds `statements.md` and a folder for each way",),
+    ),
+    Case(
+        "tests: a file named as a folder of tests is",
+        lambda: tried({"02.14/web": "No folder.\n"}),
+        ("a unit's folder holds `statements.md` and a folder for each way",),
+    ),
+    Case(
+        "tests: what a build leaves in a Rust package's folder holds no tests",
+        lambda: tried({"02.14/rust/target/debug/built.rs": "#[test]\nfn left_behind() {}\n"}),
+    ),
+    Case(
+        "tests: a test with the number of a statement that is checked by hand",
+        lambda: tried(
+            {"02.14/statements.md": TWO + BY_HAND_TWO, "02.14/tool/test_replay.py": TWO_TESTS},
+            later={"harness/02.14/s002.json": result()},
+        ),
+        ("`test_s002_scorers` has the number of no statement that a test tries",),
+    ),
+    Case(
+        "tests: a line of the record whose tree is not one",
+        lambda: tried(joined="02.14\tabc\n"),
+        ("a line is a unit's name, a tab, and the git tree", "the unit is not joined"),
+    ),
+    Case(
+        "tests: a line of the record with no unit",
+        lambda: tried(later={"acceptance/joined.tsv.more": ""}, joined="\t" + "0" * 40 + "\n"),
+        ("a line is a unit's name, a tab, and the git tree", "the unit is not joined"),
+    ),
+    Case(
+        "tests: a line of the record with a third cell",
+        lambda: tried(joined="02.14\t" + "0" * 40 + "\tjoined\n"),
+        ("a line is a unit's name, a tab, and the git tree", "the unit is not joined"),
+    ),
+    Case(
+        "tests: a unit with two lines in the record",
+        lambda: tried(joined="02.14\t" + "0" * 40 + "\n02.14\t" + "1" * 40 + "\n"),
+        ("`02.14` has a line already", "the folder is not what `acceptance/joined.tsv` holds"),
+    ),
+    Case(
+        "tests: a commit given to the gate that is none",
+        lambda: tried(joined=None, given={"02.14": "f" * 40}),
+        ("is no commit of this repository",),
+    ),
+    Case(
+        "tests: the gate is given a unit that has no folder",
+        lambda: tried(given={"07.1": "later"}),
+        ("the gate was given `07.1`, which has no folder",),
+    ),
+    Case(
+        "tests: a unit's folder with no list of statements",
+        lambda: tried({"03.9/tool/test_scoring.py": tool_test(("test_s001_scored", True))}),
+        ("the unit's list of statements is missing",),
+    ),
+    Case(
+        "tests: a folder under `acceptance/` that is no unit's",
+        lambda: tried(
+            {
+                "99.9/statements.md": "# `99.9` Nothing\n\n1. **Nothing** is tried.\n   - test\n",
+                "99.9/tool/test_nothing.py": tool_test(("test_s001_nothing", True)),
+            }
+        ),
+        ("`99.9` is no unit of the work list",),
+    ),
+    # The tools of each language: what each one prints, read into failures.
+    Case(
+        "rust: a file that the formatter would change",
+        lambda: ran("fmt", out="Diff in {root}/crates/lesson/src/lib.rs:3:\n-pub   fn x() {}\n+pub fn x() {}\n"),
+        ("crates/lesson/src/lib.rs:3: rust: rustfmt would change this file",),
+    ),
+    Case(
+        "rust: a warning of clippy, given twice for two targets, is one failure",
+        lambda: ran(
+            "clippy",
+            out=clippy_said("crates/lesson/src/lib.rs", 2, "writing `&Vec` instead of `&[_]`", "clippy::ptr_arg")
+            + "\n"
+            + clippy_said("crates/lesson/src/lib.rs", 2, "writing `&Vec` instead of `&[_]`", "clippy::ptr_arg")
+            + '\n{"reason":"build-finished","success":false}\n',
+        ),
+        ("crates/lesson/src/lib.rs:2: rust: writing `&Vec` instead of `&[_]` (clippy::ptr_arg)",),
+    ),
+    Case(
+        "rust: a failing test, at the line where it panicked",
+        lambda: ran(
+            "test",
+            out="test fault::fails ... FAILED\n\n---- fault::fails stdout ----\n\n"
+            "thread 'fault::fails' (4242) panicked at crates/lesson/src/lib.rs:5:9:\n"
+            "assertion `left == right` failed\n  left: 2\n right: 3\n",
+            status=101,
+        ),
+        ("crates/lesson/src/lib.rs:5: rust: the test `fault::fails` fails",),
+    ),
+    Case(
+        "pipeline: files that git tracks and that neither mypy nor pytest reads",
+        lambda: toolchain.unread_python(
+            "pipeline",
+            PYPROJECT,
+            [*READ_PYTHON, "pipeline/extra/typed.py", "pipeline/src/pipeline/test_inside.py", "pipeline/extra/check_test.py"],
+            REPORTED,
+        ),
+        (
+            "pipeline/extra/typed.py:0: pipeline: mypy does not read this file",
+            "pipeline/src/pipeline/test_inside.py:0: pipeline: it is named as a file of tests, and pytest does not collect it",
+            "pipeline/extra/check_test.py:0: pipeline: mypy does not read this file",
+            "pipeline/extra/check_test.py:0: pipeline: it is named as a file of tests, and pytest does not collect it",
+        ),
+    ),
+    Case(
+        "pipeline: every file that git tracks read by mypy and pytest",
+        lambda: toolchain.unread_python("pipeline", PYPROJECT, READ_PYTHON, REPORTED),
+    ),
+    Case(
+        "pipeline: settings that name no folders for mypy and pytest",
+        lambda: toolchain.unread_python("pipeline", '[project]\nname = "pipeline"\n', READ_PYTHON, REPORTED),
+        ("`files` of `[tool.mypy]` names no folder", "`testpaths` of `[tool.pytest.ini_options]` names no folder"),
+    ),
+    Case(
+        "pipeline: `exclude` in the settings of mypy, which takes files away from it",
+        lambda: toolchain.unread_python(
+            "pipeline", PYPROJECT.replace("[tool.mypy]\n", '[tool.mypy]\nexclude = ["hidden"]\n'), READ_PYTHON, REPORTED
+        ),
+        ("pipeline/pyproject.toml:0: pipeline: `exclude` of `[tool.mypy]` takes files away from mypy",),
+    ),
+    Case(
+        "pipeline: files of tests under `testpaths` of which pytest's report names no test",
+        lambda: toolchain.unread_python(
+            "pipeline",
+            PYPROJECT,
+            [
+                *READ_PYTHON,
+                "pipeline/tests/build/test_never.py",
+                "pipeline/tests/test_empty.py",
+                "pipeline/tests/sub/test_class.py",
+                "pipeline/tests/sub/test_broken.py",
+            ],
+            pytest_reported(
+                ("tests.test_cli", "test_help"),
+                ("tests.sub.test_class.Short", "test_given[1.5]"),
+                ("", "tests.sub.test_broken"),
+            ),
+        ),
+        (
+            "pipeline/tests/build/test_never.py:0: pipeline: it is named as a file of tests, and the report that pytest "
+            "left names no test of it",
+            "pipeline/tests/test_empty.py:0: pipeline: it is named as a file of tests, and the report that pytest left "
+            "names no test of it",
+        ),
+    ),
+    Case(
+        "pipeline: the tests of a module in a folder are not taken for those of the module of its name",
+        lambda: toolchain.unread_python(
+            "pipeline",
+            PYPROJECT,
+            ["pipeline/tests/test_cli.py", "pipeline/tests/test_cli/test_more.py"],
+            pytest_reported(("tests.test_cli.test_more", "test_help")),
+        ),
+        ("pipeline/tests/test_cli.py:0: pipeline: it is named as a file of tests, and the report that pytest left",),
+    ),
+    Case(
+        "pipeline: no report of pytest to read",
+        lambda: toolchain.unread_python("pipeline", PYPROJECT, READ_PYTHON, None),
+        ("pipeline/.pytest_cache/gate.xml:0: pipeline: pytest left no report that the gate can read",),
+    ),
+    Case(
+        "pipeline: no report of pytest, and no file of tests to look for",
+        lambda: toolchain.unread_python("pipeline", PYPROJECT, ["pipeline/src/pipeline/cli.py"], None),
+    ),
+    Case(
+        "python: files that mypy, pytest or ruff can read in place of a package's `pyproject.toml`",
+        lambda: toolchain.settings_elsewhere(
+            [
+                *READ_PYTHON,
+                "speech/pyproject.toml",
+                "pipeline/mypy.ini",
+                "speech/setup.cfg",
+                "pipeline/tests/ruff.toml",
+                "speech/Tox.INI",
+                "pytest.toml",
+                "tools/pyproject.toml",
+                "acceptance/02.14/pipeline/.pytest.ini",
+            ]
+        ),
+        (
+            "pipeline/mypy.ini:0: pipeline: mypy can read a file of this name in place of the settings in "
+            "`pipeline/pyproject.toml`: the settings of mypy, of pytest and of ruff have one home in each package",
+            "speech/setup.cfg:0: speech: mypy and pytest can read a file of this name in place of the settings in "
+            "`speech/pyproject.toml`",
+            "pipeline/tests/ruff.toml:0: pipeline: ruff can read a file of this name",
+            "speech/Tox.INI:0: speech: pytest can read a file of this name in place of the settings in "
+            "`speech/pyproject.toml`, as `tox.ini`, on a disk that does not tell capitals from small letters",
+            "pytest.toml:0: python: pytest can read a file of this name in place of the settings in "
+            "`pipeline/pyproject.toml` or `speech/pyproject.toml`",
+            "tools/pyproject.toml:0: python: mypy, pytest and ruff can read a file of this name",
+            "acceptance/02.14/pipeline/.pytest.ini:0: python: pytest can read a file of this name",
+        ),
+    ),
+    Case(
+        "python: the settings in each package's `pyproject.toml` alone, beside files of other names",
+        lambda: toolchain.settings_elsewhere(
+            [
+                *READ_PYTHON,
+                "speech/pyproject.toml",
+                "pipeline/setup.py",
+                "pipeline/tests/conftest.py",
+                "pipeline/mypy.ini.orig",
+                "docs/ruff.toml.md",
+                "speech/pytest/notes.txt",
+            ]
+        ),
+    ),
+    Case(
+        "python: a file of settings that git would track counts, and one that it ignores does not",
+        lambda: sources_holding(
+            {
+                "pipeline/pyproject.toml": "[tool.mypy]\n",
+                "speech/.ruff.toml": "line-length = 200\n",
+                "speech/.venv/lib/setup.cfg": "[mypy]\n",
+                ".gitignore": "/speech/.venv/\n",
+            },
+            toolchain.check_settings,
+        ),
+        ("speech/.ruff.toml:0: speech: ruff can read a file of this name",),
+    ),
+    Case(
+        "web: files that git tracks and that svelte-check does not read",
+        lambda: toolchain.unread_by_svelte_check(
+            TSCONFIG, [*READ_WEB, "app/extra/typed.ts", "app/extra/view.svelte", "app/src/service-worker/index.ts", "app/notes.md"]
+        ),
+        (
+            "app/extra/typed.ts:0: web: svelte-check does not read this file",
+            "app/extra/view.svelte:0: web: svelte-check does not read this file",
+            "app/src/service-worker/index.ts:0: web: svelte-check does not read this file, and no tool type-checks it: "
+            "`include` of app/tsconfig.json names `src`, `*`, and `exclude` names `src/service-worker`",
+        ),
+    ),
+    Case("web: every file that git tracks read by svelte-check", lambda: toolchain.unread_by_svelte_check(TSCONFIG, READ_WEB)),
+    Case(
+        "web: files of tests that vitest did not run",
+        lambda: vitest_ran("app/extra/never.test.ts", "app/direct.test.ts"),
+        (
+            "app/extra/never.test.ts:0: web: it is named as a file of tests, and vitest did not run it",
+            "app/direct.test.ts:0: web: it is named as a file of tests, and vitest did not run it",
+        ),
+    ),
+    Case("web: every file of tests run by vitest", lambda: vitest_ran()),
+    Case(
+        "web: no report of vitest to read",
+        lambda: toolchain.unread_by_vitest(Path("."), None, READ_WEB),
+        ("vitest left no report that the gate can read",),
+    ),
+    Case(
+        "rust: a test marked `should_panic` that does not panic",
+        lambda: ran(
+            "test",
+            out="test fault::panics - should panic ... FAILED\n\n---- fault::panics stdout ----\n"
+            "note: test did not panic as expected at crates/lesson/src/lib.rs:7:8\n",
+            status=101,
+        ),
+        ("Cargo.toml:0: rust: the test `fault::panics` fails",),
+    ),
+    Case(
+        "rust: a test that does not compile",
+        lambda: ran(
+            "test",
+            err="error[E0425]: cannot find value `y` in this scope\n  --> crates/lesson/src/lib.rs:4:5\n",
+            status=101,
+        ),
+        ("crates/lesson/src/lib.rs:4: rust: cannot find value `y` in this scope",),
+    ),
+    Case(
+        "rust: bindings that differ from what the Rust code generates",
+        lambda: ran("bindings", err="bindings: {root}/app/src/lib/bindings.ts differs from what the Rust code generates\n"),
+        ("app/src/lib/bindings.ts:0: rust: ",),
+    ),
+    Case(
+        "web: a file that prettier would change",
+        lambda: ran(
+            "prettier",
+            err="[warn] src/lib/ugly.ts\n[warn] Code style issues found in the above file. Run Prettier with --write to fix.\n",
+        ),
+        ("app/src/lib/ugly.ts:0: web: prettier would change this file",),
+    ),
+    Case(
+        "web: an error of eslint",
+        lambda: ran(
+            "eslint",
+            out=json.dumps(
+                [
+                    {"filePath": "{root}/app/src/lib/fine.ts", "messages": []},
+                    {
+                        "filePath": "{root}/app/src/lib/lint.ts",
+                        "messages": [{"line": 1, "ruleId": "no-debugger", "message": "Unexpected 'debugger' statement."}],
+                    },
+                ]
+            ),
+        ),
+        ("app/src/lib/lint.ts:1: web: Unexpected 'debugger' statement. (no-debugger)",),
+    ),
+    Case(
+        "web: a type error that svelte-check finds",
+        lambda: ran(
+            "svelte-check",
+            out='1797043218735 START "{root}/app"\n'
+            '1797043218736 ERROR "src/lib/typed.ts" 1:14 "Type \\"string\\" is not assignable to type \\"number\\"."\n'
+            "1797043218737 COMPLETED 222 FILES 1 ERRORS 0 WARNINGS 1 FILES_WITH_PROBLEMS\n",
+        ),
+        ('app/src/lib/typed.ts:1: web: Type "string" is not assignable to type "number".',),
+    ),
+    Case(
+        "web: a failing test of vitest, at the line of its stack",
+        lambda: ran(
+            "vitest",
+            report=json.dumps(
+                {
+                    "testResults": [
+                        {
+                            "name": "{root}/app/src/lib/broken.test.ts",
+                            "status": "failed",
+                            "assertionResults": [
+                                {
+                                    "title": "fails",
+                                    "status": "failed",
+                                    "failureMessages": [
+                                        "AssertionError: expected 2 to be 3\n    at {root}/app/src/lib/broken.test.ts:4:17"
+                                    ],
+                                },
+                                {"title": "passes", "status": "passed", "failureMessages": []},
+                            ],
+                        }
+                    ]
+                }
+            ),
+        ),
+        ("app/src/lib/broken.test.ts:4: web: the test `fails` fails: AssertionError: expected 2 to be 3",),
+    ),
+    Case(
+        "web: a file of vitest's tests that cannot be run",
+        lambda: ran(
+            "vitest",
+            report=json.dumps(
+                {
+                    "testResults": [
+                        {
+                            "name": "{root}/app/src/lib/broken.test.ts",
+                            "status": "failed",
+                            "message": "Transform failed",
+                            "assertionResults": [],
+                        }
+                    ]
+                }
+            ),
+        ),
+        ("app/src/lib/broken.test.ts:0: web: Transform failed",),
+    ),
+    Case(
+        "pipeline: a file that ruff would format",
+        lambda: ran("ruff format", out="unformatted: File would be reformatted\n --> src/pipeline/ugly.py:1:1\n"),
+        ("pipeline/src/pipeline/ugly.py:1: pipeline: ruff would format this file",),
+    ),
+    Case(
+        "pipeline: an error of ruff's linter",
+        lambda: ran("ruff check", out="src/pipeline/lint.py:1:8: F401 [*] `os` imported but unused\nFound 1 error.\n"),
+        ("pipeline/src/pipeline/lint.py:1: pipeline: F401 [*] `os` imported but unused",),
+    ),
+    Case(
+        "pipeline: a type error that mypy finds",
+        lambda: ran(
+            "mypy",
+            out='src/pipeline/typed.py:1: error: Incompatible types in assignment (expression has type "str", '
+            'variable has type "int")  [assignment]\nFound 1 error in 1 file (checked 4 source files)\n',
+        ),
+        ("pipeline/src/pipeline/typed.py:1: pipeline: Incompatible types in assignment",),
+    ),
+    Case(
+        "pipeline: a failing test of pytest",
+        lambda: ran(
+            "pytest",
+            out="{root}/pipeline/tests/test_fault.py:2: assert (1 + 1) == 3\n"
+            "FAILED tests/test_fault.py::test_fault - assert (1 + 1) == 3\n1 failed in 0.01s\n",
+        ),
+        ("pipeline/tests/test_fault.py:2: pipeline: assert (1 + 1) == 3",),
+    ),
+    Case(
+        "the tools: a command that passed fails nothing, whatever it printed",
+        lambda: ran("mypy", out="src/pipeline/typed.py:1: error: not this time\n", status=0),
+    ),
+    Case(
+        "the tools: a command that failed and named no file fails on its manifest",
+        lambda: ran("mypy", err="mypy: can't read file 'src': No such file or directory\n", status=2),
+        ("pipeline/pyproject.toml:0: pipeline: `uv run --offline --no-sync mypy` failed: status 2",),
+    ),
+    Case(
+        "rust: a package of the workspace that is neither the program's nor an acceptance package",
+        lambda: toolchain.check_named(["chineasier", "graph", "acceptance-F-6", "stray"]),
+        ("the package `stray`",),
+    ),
+    Case(
+        "rust: a Rust file that no target compiles",
+        lambda: toolchain.check_compiled(
+            ["crates/lesson/src/lib.rs", "crates/lesson/src/a b.rs", "crates/lesson/src/ugly.rs"],
+            {
+                path.removeprefix("/top/")
+                for path in toolchain.sources_in(
+                    "/top/x.rmeta: /top/crates/lesson/src/lib.rs /top/crates/lesson/src/a\\ b.rs\n\n"
+                    "/top/crates/lesson/src/lib.rs:\n"
+                )
+            },
+        ),
+        ("crates/lesson/src/ugly.rs:0: rust: no target of the workspace compiles this file",),
+    ),
+    Case(
+        "rust: every Rust file compiled",
+        lambda: toolchain.check_compiled(
+            ["crates/lesson/src/lib.rs", "crates/lesson/src/a b.rs"],
+            {"crates/lesson/src/lib.rs", "crates/lesson/src/a b.rs"},
+        ),
+    ),
+    Case(
+        "rust: the dependency file of a library that clippy built",
+        lambda: dependencies_read(
+            {
+                "liblesson-0dacce9a722adf2e.rmeta": "",
+                "lesson-0dacce9a722adf2e.d": dependency_file(
+                    Path("{deps}"), "crates/lesson/src/lib.rs", "crates/lesson/src/a\\ b.rs"
+                ),
+            },
+            "liblesson-0dacce9a722adf2e.rmeta",
+        ),
+        ("crates/lesson/src/a b.rs:0: trial: read", "crates/lesson/src/lib.rs:0: trial: read"),
+    ),
+    Case(
+        "rust: the dependency file of a build script",
+        lambda: dependencies_read(
+            {
+                "build-script-build": "",
+                "build_script_build-2e7a1b63a4c5b92d.d": (
+                    "{deps}/build_script_build-2e7a1b63a4c5b92d.d: src-tauri/build.rs\n\nsrc-tauri/build.rs:\n"
+                ),
+            },
+            "build-script-build",
+        ),
+        ("src-tauri/build.rs:0: trial: read",),
+    ),
+    Case(
+        "rust: something that clippy built with no dependency file beside it",
+        lambda: dependencies_read({"libgraph-5e6f7a8b9c0d1e2f.rmeta": ""}, "libgraph-5e6f7a8b9c0d1e2f.rmeta"),
+        ("no dependency file",),
+    ),
+    Case(
+        "rust: a Rust file that the artifacts of clippy show no target compiles",
+        lambda: built_by_clippy(
+            {
+                "crates/lesson/src/lib.rs": "pub mod util;\n",
+                "crates/lesson/src/util.rs": "",
+                "crates/lesson/src/ugly.rs": "",
+            },
+            ["crates/lesson/src/lib.rs", "crates/lesson/src/util.rs"],
+        ),
+        ("crates/lesson/src/ugly.rs:0: rust: no target of the workspace compiles this file",),
+    ),
+    Case(
+        "rust: every Rust file compiled, as the artifacts of clippy show",
+        lambda: built_by_clippy(
+            {"crates/lesson/src/lib.rs": "pub mod util;\n", "crates/lesson/src/util.rs": ""},
+            ["crates/lesson/src/lib.rs", "crates/lesson/src/util.rs"],
+        ),
+    ),
+    Case(
+        "rust: no dependency file beside what clippy built for the workspace",
+        lambda: built_by_clippy({"crates/lesson/src/lib.rs": ""}, None),
+        ("Cargo.toml:0: rust: no dependency file was found beside what clippy built",),
+    ),
+    Case("the tools: nothing installed", ready_in_nothing, ("`python3 tools/setup` installs them",)),
+    # The licences.
+    Case(
+        "licences: expressions allowed",
+        lambda: judged(
+            "MIT",
+            "MIT OR GPL-3.0-only",
+            "GPL-3.0-only OR MIT",
+            "MIT AND ISC",
+            "Apache-2.0 WITH LLVM-exception",
+            "(MIT OR GPL-3.0-only) AND ISC",
+            "GPL-3.0-only OR MIT AND ISC",
+            "MIT/GPL-3.0-only",
+            "((MIT))",
+        ),
+    ),
+    Case(
+        "licences: expressions refused",
+        lambda: judged(
+            "MIT-0",
+            "GPL-3.0-only",
+            "MIT AND GPL-3.0-only",
+            "MIT WITH LLVM-exception",
+            "GPL-3.0-only AND (MIT OR ISC)",
+            "MIT OR GPL-3.0-only AND LGPL-2.1-only AND ISC AND LGPL-3.0-only AND",
+            "(MIT",
+            "",
+        ),
+        (
+            "refused `MIT-0`",
+            "refused `GPL-3.0-only`",
+            "refused `MIT AND GPL-3.0-only`",
+            "refused `MIT WITH LLVM-exception`",
+            "refused `GPL-3.0-only AND (MIT OR ISC)`",
+            "refused `MIT OR GPL-3.0-only AND LGPL-2.1-only AND ISC AND LGPL-3.0-only AND`",
+            "refused `(MIT`",
+            "refused ``",
+        ),
+    ),
+    Case(
+        "licences: a licence not allowed, and one not stated",
+        excepting,
+        (
+            "copyleft 2.0.0, required in cargo, carries GPL-3.0-only",
+            "silent 0.1.0, required in app, states no licence",
+        ),
+    ),
+    Case(
+        "licences: exceptions that name the packages let them pass",
+        lambda: excepting(
+            licences.Excepted("cargo", "copyleft", "GPL-3.0-only", "read by a person"),
+            licences.Excepted("app", "silent", "MIT", "the licence is in its readme"),
+        ),
+    ),
+    Case(
+        "licences: an exception of another place, and one that gives no reason",
+        lambda: excepting(
+            licences.Excepted("app", "copyleft", "GPL-3.0-only", "read by a person"),
+            licences.Excepted("app", "silent", "MIT", " "),
+        ),
+        (
+            "copyleft 2.0.0, required in cargo",
+            "silent 0.1.0, required in app",
+            "the exception for copyleft in app is needed by no dependency",
+            "the exception for silent in app gives no reason",
+        ),
+    ),
+    Case(
+        "licences: an exception that records another licence than the package states",
+        lambda: excepting(
+            licences.Excepted("cargo", "copyleft", "AGPL-3.0-only", "read by a person"),
+            licences.Excepted("app", "silent", "MIT", "the licence is in its readme"),
+        ),
+        (
+            "copyleft 2.0.0, required in cargo, carries GPL-3.0-only, which tools/gate/licences.toml does not allow; "
+            "the exception for it records AGPL-3.0-only",
+        ),
+    ),
+    Case(
+        "licences: an exception that records the licence as the package writes it, but for case and spaces",
+        lambda: excepting(
+            licences.Excepted("cargo", "copyleft", "gpl-3.0-only ", "read by a person"),
+            licences.Excepted("app", "silent", "MIT", "the licence is in its readme"),
+        ),
+    ),
+    Case(
+        "licences: an exception for a package whose licence is allowed",
+        lambda: excepting(licences.Excepted("cargo", "fine", "MIT", "not needed")),
+        (
+            "copyleft 2.0.0, required in cargo",
+            "silent 0.1.0, required in app",
+            "the exception for fine in cargo is needed by no dependency",
+        ),
+    ),
+    Case(
+        "licences: an exception for a package that states no licence, in a version that states one",
+        lambda: licences.check_packages(
+            [licences.Package("app", "silent", "0.1.0", None), licences.Package("app", "silent", "0.2.0", "GPL-3.0-only")],
+            TRIAL_LICENCES,
+            [licences.Excepted("app", "silent", "CC-BY-4.0", "the licence is in its readme")],
+        ),
+        (
+            "silent 0.2.0, required in app, carries GPL-3.0-only, which tools/gate/licences.toml does not allow; "
+            "the exception for it records CC-BY-4.0",
+        ),
+    ),
+    Case(
+        "licences: the list with an exception that lacks its reason",
+        lambda: licence_list(
+            'allowed = ["MIT"]\n\n[[exception]]\nwhere = "cargo"\nname = "copyleft"\nlicence = "GPL-3.0-only"\n'
+        ),
+        ("an exception gives its place",),
+    ),
+    Case(
+        "licences: a list with no fault",
+        lambda: licence_list(
+            'allowed = ["MIT"]\n\n[[exception]]\nwhere = "cargo"\nname = "copyleft"\n'
+            'licence = "GPL-3.0-only"\nreason = "read by a person"\n'
+        ),
+    ),
+    Case(
+        "licences: Python's metadata, read by expression, by field and by one classifier",
+        lambda: installed_python(
+            "Name: one\nVersion: 1.0\nLicense-Expression: MIT\n",
+            "Name: two\nVersion: 2.0\nLicense: ISC\n",
+            "Name: three\nVersion: 3.0\nClassifier: License :: OSI Approved :: MIT License\n",
+            "Name: four\nVersion: 4.0\nLicense: The MIT License, of which a copy follows\n"
+            "Classifier: License :: OSI Approved :: MIT License\n",
+            "Name: five\nVersion: 5.0\nClassifier: License :: OSI Approved :: MIT License\n"
+            "Classifier: License :: OSI Approved :: Apache Software License\n",
+            "Name: six\nVersion: 6.0\nLicense-Expression: GPL-3.0-only\n",
+        ),
+        ("five 5.0, required in pipeline, states no licence", "six 6.0, required in pipeline, carries GPL-3.0-only"),
+    ),
+    Case(
+        "licences: what `cargo metadata` prints",
+        lambda: cargo_printed(faults=True),
+        ("copyleft 2.0.0, required in cargo, carries GPL-3.0-only", "unstated 0.1.0, required in cargo, states no licence"),
+    ),
+    Case("licences: what `cargo metadata` prints, with no fault", lambda: cargo_printed(faults=False)),
+    Case(
+        "licences: what pnpm lists",
+        lambda: pnpm_printed(faults=True),
+        (
+            "copyleft 1.0.0, required in app, carries GPL-3.0-only",
+            "copyleft 1.1.0, required in app, carries GPL-3.0-only",
+            "mystery 0.0.1, required in app, states no licence",
+        ),
+    ),
+    Case("licences: what pnpm lists, with no fault", lambda: pnpm_printed(faults=False)),
+    Case(
+        "licences: nothing to read",
+        lambda: with_nothing(licences.check),
+        (
+            "the list cannot be read",
+            "the dependencies of cargo could not be read",
+            "the dependencies of app could not be read",
+            "no dependency of pipeline was found",
+            "no dependency of speech was found",
+        ),
+    ),
+    # What is kept out of git.
+    Case(
+        "kept out: files under `data/` that git tracks",
+        lambda: kept_out.check_tracked(["README.md", "data/words.csv", "database/x.py", "app/src/data.ts", "data/a/b"]),
+        ("data/words.csv:0: kept out:", "data/a/b:0: kept out:"),
+    ),
+    Case("kept out: a file under `data/` added by force", lambda: tracked_by_git("data/x.csv"), ("data/x.csv",)),
+    Case("kept out: nothing under `data/`", lambda: tracked_by_git("datasets/x.csv")),
+    Case(
+        "kept out: git's variables of place point at another repository, which tracks nothing under `data/`",
+        lambda: kept_out_elsewhere(faulty=True),
+        ("data/x.csv",),
+    ),
+    Case(
+        "kept out: git's variables of place point at another repository, which tracks a file under `data/`",
+        lambda: kept_out_elsewhere(faulty=False),
+    ),
+    # The network.
+    Case(
+        "network: a policy that names hosts",
+        lambda: network.check_policy(
+            "policy",
+            "default-src 'self' cdn.example.org; connect-src ipc: http://ipc.localhost https://api.example.com "
+            "http://localhost.example.com; img-src https:; script-src *",
+        ),
+        ("`cdn.example.org`", "`https://api.example.com`", "`http://localhost.example.com`", "`https:`", "`*`"),
+    ),
+    Case(
+        "network: a policy with no host but this machine's",
+        lambda: network.check_policy(
+            "policy",
+            "default-src 'self'; connect-src ipc: http://ipc.localhost http://localhost:1420 ws://localhost:1420; "
+            "img-src 'self' data: blob: asset: http://asset.localhost; style-src 'self' 'unsafe-inline'",
+        ),
+    ),
+    Case(
+        "network: policies that restrict nothing",
+        lambda: network.check_policy("policy", " ; ") + network.check_policy("policy", "img-src 'self'; connect-src ipc:"),
+        ("the content security policy is empty", "has no `default-src`"),
+    ),
+    Case(
+        "network: the policy in use names no host, not even this machine's",
+        lambda: network.check_no_host(
+            "policy",
+            "default-src 'self'; connect-src ipc: http://localhost:1420 http://ipc.localhost https://example.com *",
+        ),
+        ("`http://localhost:1420`, a host: the policy in use names none", "`http://ipc.localhost`, a host"),
+    ),
+    Case(
+        "network: the policy in use with no host",
+        lambda: network.check_no_host("policy", "default-src 'self'; connect-src 'self' ipc:; img-src data: asset:"),
+    ),
+    Case("network: a config with no policy", lambda: configured({}), ("no content security policy is set",)),
+    Case(
+        "network: a config whose policy names this machine",
+        lambda: configured({"csp": "default-src 'self'; connect-src http://localhost:1420"}),
+        ("csp: `connect-src` names `http://localhost:1420`, a host: the policy in use names none",),
+    ),
+    Case(
+        "network: a policy written as an object, and one for development, that name other hosts",
+        lambda: configured(
+            {
+                "csp": {"default-src": "'self'", "connect-src": ["'self'", "https://example.com"]},
+                "devCsp": "default-src 'self'; connect-src https://example.org",
+            }
+        ),
+        ("csp: `connect-src` names `https://example.com`", "devCsp: `connect-src` names `https://example.org`"),
+    ),
+    Case(
+        "network: a policy written as an object with no host, and one for development that names this machine",
+        lambda: configured(
+            {
+                "csp": {"default-src": ["'self'"], "connect-src": "'self' ipc:"},
+                "devCsp": "default-src 'self'; connect-src http://localhost:1420 ws://localhost:1420",
+            }
+        ),
+    ),
+    Case(
+        "network: a config whose `app` is null",
+        lambda: configured_as({"app": None}),
+        ("tauri.conf.json:2: network: `app` is null, where an object is read, so Tauri would not read the file",),
+    ),
+    Case(
+        "network: a config whose `app.security` is null",
+        lambda: configured(None),
+        ("tauri.conf.json:3: network: `app.security` is null, where an object is read",),
+    ),
+    Case(
+        "network: a config that holds no object",
+        lambda: configured_as(["app"]),
+        ("tauri.conf.json:1: network: the file holds a list, where an object is read",),
+    ),
+    Case(
+        "network: a policy written as an object, one of whose directives gives null",
+        lambda: configured({"csp": {"default-src": None}}),
+        ("csp: the policy is not of a shape that Tauri reads, and restricts nothing: its directive `default-src` gives null",),
+    ),
+    Case(
+        "network: a policy for development that is a number, beside a policy in use with no host",
+        lambda: configured({"csp": "default-src 'self'", "devCsp": 5}),
+        ("devCsp: the policy is not of a shape that Tauri reads, and restricts nothing: it is a number",),
+    ),
+    Case(
+        "network: a policy for development that is null, beside a policy in use with no host",
+        lambda: configured({"csp": "default-src 'self'", "devCsp": None}),
+    ),
+    Case(
+        "network: a source that is not UTF-8, with an address after the stray byte",
+        lambda: sources_holding({"app/src/routes/hosted.ts": b'// \xff\nconst u = "https://example.com/x";\n'}),
+        (
+            "app/src/routes/hosted.ts:1: network: the file is not UTF-8",
+            "app/src/routes/hosted.ts:2: network: `https://example.com/x` is the address",
+        ),
+    ),
+    Case(
+        "network: a source in UTF-8 whose text is not all ASCII",
+        lambda: sources_holding({"app/src/routes/words.ts": 'export const word = "\u4f60\u597d";\n'.encode()}),
+    ),
+    Case(
+        "network: a picture, a font and a sound that are not UTF-8 are not read, and an SVG is",
+        lambda: sources_holding(
+            {
+                "app/src/lib/assets/mark.png": b"\x89PNG\r\n\x1a\n\xff https://example.com/x",
+                "app/src/lib/assets/Mark.JPEG": b"\xff\xd8\xff",
+                "app/src/lib/assets/kai.woff2": b"wOF2\xff",
+                "app/src/lib/assets/tone.Opus": b"OggS\xff",
+                "app/src/lib/assets/mark.SVG": b"<svg>\xff</svg>\n",
+            }
+        ),
+        ("app/src/lib/assets/mark.SVG:1: network: the file is not UTF-8",),
+    ),
+    Case(
+        "network: a Python module that is not UTF-8 and imports a module of the network",
+        lambda: sources_holding({"speech/src/speech/odd.py": b"import socket  # \xff\n"}, network.check_modules),
+        ("speech/src/speech/odd.py:1: network: the file is not UTF-8", "it imports `socket`"),
+    ),
+    Case(
+        "network: a config that is not UTF-8",
+        lambda: sources_holding(
+            {network.POLICY: b'{"app": {"security": {"csp": "default-src \'self\'"}}, "x": "\xff"}\n'},
+            network.check_config,
+        ),
+        ("src-tauri/tauri.conf.json:1: network: the file is not UTF-8",),
+    ),
+    Case(
+        "network: files beside the config that Tauri reads as configuration, whatever they hold",
+        lambda: configs_beside(
+            [
+                network.POLICY,
+                "src-tauri/tauri.macos.conf.json",
+                "src-tauri/Tauri.toml",
+                "src-tauri/tauri.conf.json5",
+                "src-tauri/tauri.ios.conf.json5",
+                "src-tauri/Tauri.windows.toml",
+                "src-tauri/tauri.linux.conf.json",
+            ]
+        )
+        + configs_beside([network.POLICY, "src-tauri/Tauri.MacOS.Conf.JSON"])
+        + configs_beside(["src-tauri/Tauri.conf.json"]),
+        (
+            "src-tauri/tauri.macos.conf.json:0: network: Tauri lays this file over `src-tauri/tauri.conf.json` when it "
+            "builds for macOS: the configuration has one file",
+            "src-tauri/Tauri.toml:0: network: Tauri reads this file as its configuration where",
+            "src-tauri/tauri.conf.json5:0: network: Tauri reads this file as its configuration where",
+            "src-tauri/tauri.ios.conf.json5:0: network: Tauri lays this file over `src-tauri/tauri.conf.json` when "
+            "it builds for iOS",
+            "src-tauri/Tauri.windows.toml:0: network: Tauri lays this file over `src-tauri/tauri.conf.json` when it "
+            "builds for Windows",
+            "src-tauri/tauri.linux.conf.json:0: network: Tauri lays this file over `src-tauri/tauri.conf.json` when "
+            "it builds for Linux",
+            "src-tauri/Tauri.MacOS.Conf.JSON:0: network: Tauri lays this file over `src-tauri/tauri.conf.json` when "
+            "it builds for macOS, as `tauri.macos.conf.json`, on a disk that does not tell capitals",
+            "src-tauri/Tauri.conf.json:0: network: its name differs from `tauri.conf.json`'s in capitals alone",
+        ),
+    ),
+    Case(
+        "network: the config alone, beside files that Tauri does not read as configuration",
+        lambda: configs_beside(
+            [
+                network.POLICY,
+                "src-tauri/notes.json",
+                "src-tauri/tauri.conf.json.orig",
+                "src-tauri/tauri.macos.json",
+                "src-tauri/capabilities/default.json",
+                "src-tauri/gen/tauri.macos.conf.json",
+                "app/tauri.macos.conf.json",
+                "Tauri.toml",
+            ]
+        ),
+    ),
+    Case(
+        "network: crates that speak to the network",
+        lambda: network.check_crates(
+            ["serde", "reqwest", "hyper", "h2", "uuid"],
+            {"hyper": "a reason", "h2": "", "ureq": "no longer required"},
+        ),
+        ("`reqwest` speaks to the network", "`h2` speaks to the network", "the exception for `ureq`"),
+    ),
+    Case("network: no crate that speaks to the network", lambda: network.check_crates(["serde", "tokio", "uuid"], {})),
+    Case("network: the path by which a crate is required", chained, ("app → tauri → reqwest",)),
+    Case(
+        "network: the crates that a member of the workspace reaches and the target builds, one named by its ID alone",
+        lambda: network.check_metadata(cargo_metadata(edge=True, hyper_listed=False), RESOLVED_WITH_REQWEST, {}),
+        ("; required by chineasier → tauri → reqwest → hyper", "`reqwest` speaks to the network"),
+    ),
+    Case(
+        "network: crates that Cargo lists and that no member of the workspace reaches",
+        lambda: network.check_metadata(cargo_metadata(edge=False), RESOLVED, {}),
+    ),
+    Case(
+        "network: crates of the list that the metadata reaches and the target's own resolution lacks",
+        lambda: network.check_metadata(cargo_metadata(edge=True), RESOLVED, {}),
+    ),
+    Case(
+        "network: an exception for a crate that the target's own resolution lacks",
+        lambda: network.check_metadata(cargo_metadata(edge=True), RESOLVED, {"reqwest": "a reason"}),
+        ("the exception for `reqwest` is needed by no dependency",),
+    ),
+    Case(
+        "network: crates that the target's own resolution holds and that no member reaches in the metadata",
+        lambda: network.check_metadata(cargo_metadata(edge=False), RESOLVED | {"reqwest", "zlib-rs"}, {}),
+        (
+            "`reqwest` is among what Cargo resolves for aarch64-apple-darwin, but no member of the workspace reaches it",
+            "`zlib-rs` is among what Cargo resolves for aarch64-apple-darwin, but no member",
+        ),
+    ),
+    Case(
+        "network: the packages in what `cargo tree` prints",
+        lambda: tree_read(TREE_PRINTED),
+        (
+            "read `chineasier`",
+            "read `lesson`",
+            "read `proc-macro2`",
+            "read `serde`",
+            "read `serde_core`",
+            "read `serde_derive`",
+            "read `specta`",
+            "read `tauri`",
+        ),
+    ),
+    Case(
+        "network: what `cargo tree` prints that names no package",
+        lambda: tree_read("chineasier v0.1.0 (/top/src-tauri)\n├── tauri v2.13.0\n")
+        + tree_read("[build-dependencies]\n")
+        + tree_read("\n\n"),
+        (
+            "cannot be read: line 2 of what `cargo tree` printed names no package: '├── tauri v2.13.0'",
+            "cannot be read: line 1 of what `cargo tree` printed names no package: '[build-dependencies]'",
+            "cannot be read: `cargo tree` printed no package",
+        ),
+    ),
+    Case(
+        "network: imports of the network in Python",
+        lambda: network.check_python(
+            "speech/src/speech/x.py",
+            "import os\nimport requests\nfrom urllib import request\n\n\ndef f():\n    import http.client\n\n\n"
+            "import importlib\nimportlib.import_module('httpx.sync')\n",
+        ),
+        ("x.py:2: network: it imports `requests`", "x.py:3:", "x.py:7:", "x.py:11:"),
+    ),
+    Case(
+        "network: sockets, the servers of the standard library, and the hub of models",
+        lambda: network.check_python(
+            "pipeline/src/pipeline/x.py",
+            "import socket\nfrom ssl import SSLContext\nimport socketserver\nfrom http import server\n"
+            "from http.server import HTTPServer\nimport huggingface_hub.file_download\n",
+        ),
+        ("x.py:1: network: it imports `socket`", "x.py:2:", "x.py:3:", "x.py:4:", "x.py:5:", "x.py:6:"),
+    ),
+    Case(
+        "network: modules beside those of the network",
+        lambda: network.check_python(
+            "speech/src/speech/x.py", "import http\nfrom http import HTTPStatus\nimport socketlike\nimport sslib\n"
+        ),
+    ),
+    Case(
+        "network: Python that names the network but does not import it",
+        lambda: network.check_python(
+            "pipeline/src/pipeline/x.py", "# import requests\nimport urllib.parse\nx = 'import httpx'\nimport httpxyz\n"
+        ),
+    ),
+    Case(
+        "network: a file that is not Python, which its package's tools fail",
+        lambda: network.check_python("pipeline/src/pipeline/x.py", 'pub const URL: &str = "https://example.com";\n'),
+    ),
+    Case(
+        "network: only the pipeline's `fetch` may import it",
+        lambda: network.check_python("pipeline/src/pipeline/fetch.py", "import urllib.request\n")
+        + network.check_python("pipeline/src/pipeline/sub/fetch.py", "import urllib.request\n"),
+        ("pipeline/src/pipeline/sub/fetch.py:1:",),
+    ),
+    Case(
+        "network: addresses of hosts in a source",
+        lambda: network.check_addresses(
+            "app/src/lib/x.ts",
+            "const a = 'https://example.com/api';\n// wss://stream.example.org\n"
+            "const b = 'http://192.168.1.5:8080';\nconst c = `https://${host}/x`;\nconst d = 'http://' + host;\n",
+        ),
+        ("x.ts:1:", "x.ts:2:", "x.ts:3:", "x.ts:4:", "x.ts:5: network: `http://` begins an address"),
+    ),
+    Case(
+        "network: addresses of this machine, and none",
+        lambda: network.check_addresses(
+            "src-tauri/src/main.rs",
+            '"http://localhost:1420" (ws://localhost) http://ipc.localhost tauri://drag "no address"\n',
+        ),
+    ),
+    Case(
+        "network: addresses of this machine by its number",
+        lambda: network.check_addresses("app/src/lib/x.ts", "'http://127.0.0.1:1420' 'ws://[::1]:1420/'\n"),
+        ("`http://127.0.0.1:1420` is the address", "`ws://[::1]:1420/` is the address"),
+    ),
+    Case(
+        "network: the names of XML namespaces, written whole",
+        lambda: network.check_addresses(
+            "app/src/lib/x.svelte",
+            '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"></svg>\n'
+            '<math xmlns="http://www.w3.org/1998/Math/MathML"></math>\n'
+            "// http://www.w3.org/1999/xhtml, http://www.w3.org/XML/1998/namespace and http://www.w3.org/2000/xmlns/.\n",
+        ),
+    ),
+    Case(
+        "network: what only begins as the name of a namespace",
+        lambda: network.check_addresses(
+            "app/src/lib/x.ts",
+            "'http://www.w3.org/2000/svgx' 'http://www.w3.org/' 'http://www.w3.org/2000/svg/x' 'https://www.w3.org/2000/svg'\n",
+        ),
+        ("`http://www.w3.org/2000/svgx`", "`http://www.w3.org/`", "`http://www.w3.org/2000/svg/x`", "`https://www.w3"),
+    ),
+    Case(
+        "network: addresses in the program's config, in a capability, and in a comment of its code",
+        lambda: sources_holding(
+            {
+                "src-tauri/tauri.conf.json": '{\n  "build": { "devUrl": "http://example.com:1420" }\n}\n',
+                "src-tauri/capabilities/default.json": '{ "remote": { "urls": ["https://example.org/*"] } }\n',
+                "crates/graph/src/lib.rs": "// See https://example.net/docs.\n",
+                "app/outside.ts": "const u = 'https://example.com';\n",
+            }
+        ),
+        (
+            "src-tauri/tauri.conf.json:2: network: `http://example.com:1420`",
+            "src-tauri/capabilities/default.json:1: network: `https://example.org/*`",
+            "crates/graph/src/lib.rs:1: network: `https://example.net/docs`",
+        ),
+    ),
+    Case(
+        "network: the program's config with no address but this machine's",
+        lambda: sources_holding(
+            {
+                "src-tauri/tauri.conf.json": '{\n  "build": { "devUrl": "http://localhost:1420" }\n}\n',
+                "src-tauri/capabilities/default.json": '{ "windows": ["main"], "permissions": ["core:default"] }\n',
+            }
+        ),
+    ),
+    # What the outline asks of the gate, and the gate does not do yet.
+    Case(
+        "owed: the two checks of section 6 that are not built, on the lines that name them",
+        lambda: owed_by_the_gate(OWED_OUTLINE),
+        (
+            "docs/orchestration/README.md:6: owed: section 6 gives the gate a check of the seams",
+            "docs/orchestration/README.md:7: owed: section 6 gives the gate a check that no English for an everyday word",
+        ),
+    ),
+    Case(
+        "owed: the two checks, where there is no outline to find their lines in",
+        lambda: owed_by_the_gate(None),
+        (
+            "docs/orchestration/README.md:0: owed: section 6 gives the gate a check of the seams",
+            "docs/orchestration/README.md:0: owed: section 6 gives the gate a check that no English",
+        ),
+    ),
+    # An error inside the gate.
+    Case(
+        "errors: an exception raised in one of the gate's files",
+        lambda: described("raise RuntimeError('a fault\\nof two lines')"),
+        ("RuntimeError: a fault of two lines, raised at tools/gate/kept_out.py, line 1",),
+    ),
+    Case(
+        "errors: an exception raised in a module of Python's, called from one of the gate's files",
+        lambda: described("json.loads('{')"),
+        (", called from tools/gate/kept_out.py, line 1",),
+    ),
+    Case("errors: nothing raised", lambda: described("pass")),
+    Case(
+        "errors: a Python older than the gate needs",
+        lambda: started_on((3, 9, 6)),
+        (":2: trial: gate: no verdict is given: the gate needs Python 3.11 or later, which reads TOML with `tomllib`, and this is Python 3.9.6",),
+    ),
+    Case("errors: a Python that the gate can run on", lambda: started_on(None)),
+    Case(
+        "network: nothing to read",
+        lambda: with_nothing(network.check),
+        (
+            "the file is missing",
+            "the workspace's dependencies could not be read",
+            "what Cargo resolves for aarch64-apple-darwin could not be read",
+        ),
+    ),
+    # The acceptance tests: what one more read of the repairs showed.
+    Case(
+        "tests: a result with a number too long to be read",
+        lambda: listed_as(
+            TWO + BY_HAND_TWO,
+            later={"harness/02.14/s002.json": result().replace("{}", '{"rate": ' + "9" * 5000 + "}")},
+        ),
+        ("a result is a JSON file",),
+    ),
+    Case(
+        "tests: a unit's folder that is itself a link",
+        lambda: tried(links={"03.9": "02.14"}),
+        ("nothing under `acceptance/` is a link",),
+    ),
+    Case(
+        "tests: two tests of one name in one file, of which only the second would be run",
+        lambda: tried({"02.14/tool/test_replay.py": tool_test(("test_s001_same_state", False), ("test_s001_same_state", True))}),
+        ("`test_s001_same_state` names two tests of this file",),
+    ),
+    Case(
+        "tests: a reason for passing on empty code that reads as a mark",
+        lambda: listed_as(STATEMENTS.replace("- test", "- test, passes on empty code: nothing runs at all, slow or not")),
+        ("the reason for passing on empty code holds `, slow` or `, waits for`",),
+    ),
+    # What the gate says at a terminal.
+    Case(
+        "terminal: each part as it begins, then the time it took and the verdict in words",
+        lambda: watched(True, 1, failures=3, parts=("the documents", "the network")),
+        (
+            "wrote 'gate: the documents\\n'",
+            "wrote 'gate: the network\\n'",
+            "wrote 'gate: failed in 1 minute 5 seconds: 3 things do not hold\\n'",
+        ),
+    ),
+    Case(
+        "terminal: nothing is written where standard error is no terminal",
+        lambda: watched(False, 1, failures=3, parts=("the documents", "the network")),
+    ),
+    Case(
+        "terminal: a run that passes, in seconds to a tenth",
+        lambda: watched(True, 0, failures=0, seconds=4.24),
+        ("wrote 'gate: passed in 4.2 seconds: everything holds\\n'",),
+    ),
+    Case(
+        "terminal: a run that fails on one thing, in minutes and seconds",
+        lambda: watched(True, 1, failures=1, seconds=856.4),
+        ("wrote 'gate: failed in 14 minutes 16 seconds: 1 thing does not hold\\n'",),
+    ),
+    Case(
+        "terminal: a run that gives no verdict, a few hundredths short of a minute",
+        lambda: watched(True, 2, seconds=59.97),
+        ("wrote 'gate: no verdict is given, after 1 minute 0 seconds, for the reason above\\n'",),
+    ),
+    Case(
+        "terminal: a command that does no work, as `--checks`, ends with nothing more",
+        lambda: watched(True, 0, begun=False),
+    ),
+    Case(
+        "terminal: each folder of tests is told with its unit's name as it is run",
+        lambda: tried(OTHER_UNIT, told=True),
+        ("told 'the acceptance tests of 02.14 under tool/'", "told 'the acceptance tests of 03.9 under tool/'"),
+    ),
+    Case(
+        "terminal: a folder whose slow tests are run says so",
+        lambda: tried(SLOW_TWO, slow=True, told=True, leaves="tools/gate/results/02.14/s002.json"),
+        ("told 'the acceptance tests of 02.14 under tool/, the slow ones among them'",),
+    ),
+    Case(
+        "terminal: a folder whose slow tests are left out does not name them",
+        lambda: tried(SLOW_TWO, later_committed=True, results={"02.14/s002.json": result()}, told=True),
+        ("told 'the acceptance tests of 02.14 under tool/'",),
+    ),
+    Case(
+        "tests: a test that prints what is no text",
+        lambda: tried(
+            {
+                "02.14/tool/test_replay.py": "import os\n"
+                + tool_test(("test_s001_same_state", True)).replace("self.assertTrue(True)", 'self.assertTrue(os.write(1, b"\\xff\\xfe"))')
+            }
+        ),
+    ),
 ]
 
 
 def run() -> list[str]:
     """Runs every case and returns a line for each that did not hold."""
     problems: list[str] = []
-    for case in CASES:
-        found = case.run()
+    # Many trials start a process or two, so they are run several at a time. Each works in
+    # a folder of its own, and what is reported keeps the order of the cases.
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        returned = list(pool.map(lambda case: case.run(), CASES))
+    for case, found in zip(CASES, returned, strict=True):
         messages = [str(failure) for failure in found]
         unmatched = list(messages)
         missing = []

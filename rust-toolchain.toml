@@ -1,0 +1,7 @@
+# The Rust toolchain of the whole workspace, pinned to one release so that every working
+# copy formats, lints and builds alike. `python3 tools/setup` installs it once; the gate
+# never does.
+[toolchain]
+channel = "1.96.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

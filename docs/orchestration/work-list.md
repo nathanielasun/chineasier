@@ -29,7 +29,7 @@ has shown how much one builder holds.
 ### `00.b` The shared names of file 00, as code
 
 - reads: 00: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
-- writes: `crates/`, `pipeline/`, `speech/`, `app/`
+- writes: `crates/`, `pipeline/`, `speech/`, `app/`, `src-tauri/`
 - needs: `00.a`
 - class: hard
 
