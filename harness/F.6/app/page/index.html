@@ -4,8 +4,21 @@
     <meta charset="utf-8" />
     <title>F.6: the map at full size</title>
     <link rel="stylesheet" href="style.css" />
+    <!--
+      PixiJS 8, as its own browser bundle, and its `unsafe-eval` package, which installs
+      the drawing's code without making code from text, as the program's content security
+      policy asks. The sheet's set-up command copies both here from node_modules.
+    -->
+    <script src="pixi.js"></script>
+    <script src="pixi-unsafe-eval.js"></script>
+    <script type="module" src="main.js"></script>
   </head>
   <body>
-    <p id="panel">The harness of F.6.</p>
+    <canvas id="stage"></canvas>
+    <div id="panel" class="shown">
+      <h1 id="title">F.6: the map at full size</h1>
+      <div id="text"><p>The page is starting.</p></div>
+    </div>
+    <p id="note"></p>
   </body>
 </html>
