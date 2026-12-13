@@ -32,10 +32,11 @@ const F1 = (() => {
   h.key = (names, ms) => h.next((m) => m.type === 'key' && names.includes(m.name), ms).then((m) => m && m.name);
 
   // Every key the page hears goes to the application, which pairs it with the key it read
-  // itself (part 9); every default action is stopped, as the program will.
+  // itself (part 9); every default action is stopped, as the program will, except with
+  // Command held, so that the menu's Command-Q still closes the window.
   for (const kind of ['keydown', 'keyup']) {
     window.addEventListener(kind, (event) => {
-      event.preventDefault();
+      if (!event.metaKey) event.preventDefault();
       if (event.repeat) return;
       h.invoke('heard', { code: event.code || '', down: kind === 'keydown', t: event.timeStamp });
     }, true);
