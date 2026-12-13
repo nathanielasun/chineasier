@@ -243,11 +243,12 @@ fn handle(event: &NSEvent) {
         return;
     }
     let key_code = event.keyCode();
-    let repeat = event.isARepeat();
-    mode::touched();
+    // Escape turns the switch off before anything else is done.
     if key_code == ESCAPE {
         mode::leave("escape", true);
     }
+    let repeat = event.isARepeat();
+    mode::touched();
     let shift = event.modifierFlags().0 & (1 << 17) != 0;
     log::put("nativekey", fields! {"t" => event.timestamp() * 1000.0, "code" => code_of(key_code), "repeat" => i32::from(repeat), "shift" => i32::from(shift)});
     if repeat {
