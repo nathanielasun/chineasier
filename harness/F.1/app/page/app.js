@@ -22,14 +22,60 @@ const F1 = (() => {
       try { fn(message); } catch (error) { console.error(error); }
     }
   }
-  // Resolves with the first message that `test` accepts, or null after `ms` where given.
-  h.next = (test, ms) => new Promise((resolve) => {
-    let timer = null;
-    const off = h.listen((m) => { if (test(m)) { off(); if (timer) clearTimeout(timer); resolve(m); } });
-    if (ms) timer = setTimeout(() => { off(); resolve(null); }, ms);
+  // The key that passes a wait (R2 of the build's repair): P, read by the application by its
+  // place on the keyboard like the other keys of the harness, used for nothing else, and sent
+  // here as the key `Pass`. Every wait that does not end by itself within seconds may be
+  // passed, and shows the key in the foot while it waits. Its use is written as a `note` line
+  // that names the wait; what is left of the step in hand (a set of strokes, a run of choices,
+  // a place's touches, a run of part 18) is left out, the part goes on, and nothing is made up
+  // for what the wait would have given. One press passes the innermost wait alone.
+  h.PASSED = Object.freeze({ type: 'passed' });
+  const passing = [];
+  function showPass() { $('pass').hidden = passing.length === 0; }
+  h.passable = (wait) => {
+    const watch = { wait, passed: false };
+    watch.promise = new Promise((resolve) => { watch.resolve = resolve; });
+    watch.stop = () => {
+      const index = passing.indexOf(watch);
+      if (index >= 0) passing.splice(index, 1);
+      showPass();
+    };
+    passing.push(watch);
+    showPass();
+    return watch;
+  };
+  h.listen((m) => {
+    if (m.type !== 'key' || m.name !== 'Pass') return;
+    const watch = passing[passing.length - 1];
+    if (!watch || watch.passed) return;
+    watch.passed = true;
+    watch.stop();
+    h.put('note', { wait: watch.wait });
+    watch.resolve(h.PASSED);
   });
-  // Resolves with the name of the first of `names` pressed, or null after `ms`.
-  h.key = (names, ms) => h.next((m) => m.type === 'key' && names.includes(m.name), ms).then((m) => m && m.name);
+
+  // Resolves with the first message that `test` accepts; with null after `ms` where it is
+  // given; and, where `wait` names the wait, with h.PASSED when the owner passes it.
+  h.next = (test, ms, wait) => new Promise((resolve) => {
+    let timer = null;
+    let over = false;
+    const watch = wait ? h.passable(wait) : null;
+    const finish = (value) => {
+      if (over) return;
+      over = true;
+      off();
+      if (timer) clearTimeout(timer);
+      if (watch) watch.stop();
+      resolve(value);
+    };
+    const off = h.listen((m) => { if (test(m)) finish(m); });
+    if (watch) watch.promise.then(finish);
+    if (ms) timer = setTimeout(() => finish(null), ms);
+  });
+  // Resolves with the name of the first of `names` pressed; null after `ms`; h.PASSED where
+  // `wait` names a wait that the owner passed.
+  h.key = (names, ms, wait) => h.next((m) => m.type === 'key' && names.includes(m.name), ms, wait)
+    .then((m) => (m === h.PASSED ? m : m && m.name));
 
   // Every key the page hears goes to the application, which pairs it with the key it read
   // itself (part 9); every default action is stopped, as the program will, except with
@@ -60,36 +106,48 @@ const F1 = (() => {
   h.done = (part) => h.put('done', { part });
   h.register = (part) => { h.parts.push(part); };
 
-  // An owner's answer, Y for yes and N for no, kept in answers.json as 1 or 0.
+  // An owner's answer, Y for yes and N for no, kept in answers.json as 1 or 0. Resolves with
+  // the value, or with null where the owner passed the question, which then has no answer.
   h.answer = async (name, question) => {
     h.say(`<h1>A question</h1><p class="big">${question}</p>`);
     h.foot('Press <kbd>Y</kbd> for yes or <kbd>N</kbd> for no.');
-    const key = await h.key(['Y', 'N']);
+    const key = await h.key(['Y', 'N'], 0, `answer:${name}`);
+    h.foot('');
+    if (key === h.PASSED) return null;
     const value = key === 'Y' ? 1 : 0;
     await h.invoke('answer', { name, value });
     return value;
   };
 
-  // Waits for Return, with the foot saying what it does.
+  // Waits for Return, with the foot saying what it does. A pass goes on as Return does.
   h.proceed = async (what = 'go on') => {
     h.foot(`Press <kbd>Return</kbd> to ${what}.`);
-    await h.key(['Return']);
+    await h.key(['Return'], 0, 'proceed');
     h.foot('');
   };
 
-  // Asks for the pad to be held, until it is: the owner presses T.
+  // Asks for the pad to be held, until it is: the owner presses T. Resolves with true once it
+  // is held, or with h.PASSED where the owner passed the wait; the step that needed the pad is
+  // then left out.
   h.holdPad = async (what = '') => {
     while (!h.mode) {
       h.foot(`Press <kbd>T</kbd> to hold the pad${what ? ' and ' + what : ''}. The pointer vanishes; <kbd>Escape</kbd> gives it back.`);
-      const m = await h.next((x) => (x.type === 'mode' && x.on) || x.type === 'refused');
+      const m = await h.next((x) => (x.type === 'mode' && x.on) || x.type === 'refused', 0, 'hold');
+      if (m === h.PASSED) {
+        h.foot('');
+        return h.PASSED;
+      }
       if (m.type === 'refused') {
         h.foot(`<span class="warn">Write mode was refused: ${m.why}</span>`);
         await h.sleep(2500);
       }
     }
     h.foot('');
+    return true;
   };
-  h.releasePad = async () => { if (h.mode) await h.invoke('leave_write_mode', { cause: 'part_done' }); };
+  // Whether the pad is held for a step: true where it is held already or the owner takes it.
+  h.padFor = async (what) => h.mode || (await h.holdPad(what)) === true;
+  h.releasePad = async (cause = 'part_done') => { if (h.mode) await h.invoke('leave_write_mode', { cause }); };
 
   // The stage: positions on the pad, 0 to 1 from its lower left, are the same spots on it --
   h.stage = () => $('stage').getBoundingClientRect();
@@ -167,13 +225,18 @@ const F1 = (() => {
     return best;
   };
 
-  // A touch asked for: resolves with the stroke that answered it, or -1 when the owner pressed
-  // Return because nothing arrived.
-  h.askTouch = async (tag) => {
+  // A touch asked for: resolves with the stroke that answered it, with -1 when the owner pressed
+  // Return because nothing arrived (an `ask` line with the stroke -1), or with h.PASSED where
+  // the owner passed the wait, which closes the ask with no line, since no touch was missed.
+  h.askTouch = async (tag, wait = 'touch') => {
     await h.invoke('ask_touch', { tag });
-    const m = await h.next((x) => (x.type === 'asked' && x.tag === tag) || (x.type === 'key' && x.name === 'Return'));
+    const m = await h.next((x) => (x.type === 'asked' && x.tag === tag) || (x.type === 'key' && x.name === 'Return'), 0, wait);
+    if (m === h.PASSED) {
+      await h.invoke('ask_close', { tag, passed: true });
+      return h.PASSED;
+    }
     if (m.type === 'asked') return m.stroke;
-    const closed = await h.invoke('ask_close', { tag });
+    const closed = await h.invoke('ask_close', { tag, passed: false });
     if (closed) return -1;
     // A touch answered at the same moment: its message is on its way.
     const late = await h.next((x) => x.type === 'asked' && x.tag === tag, 1000);
@@ -196,19 +259,26 @@ const F1 = (() => {
   // Helpers of the parts -----------------------------------------------------------------
 
   // Waits for `count` strokes of the pen, each ended by its lift, showing `prompt(i)` before
-  // the stroke i (from 0). Where write mode ends meanwhile, asks for the pad again.
+  // the stroke i (from 0). Where write mode ends meanwhile, asks for the pad again. Resolves
+  // with true, or with h.PASSED where the owner passed a wait, which leaves out the strokes
+  // that are left.
   h.strokes = async (count, prompt, clearEvery = 5) => {
     ink.enable(true);
-    for (let i = 0; i < count; i += 1) {
-      if (i % clearEvery === 0) ink.clear();
-      h.say(prompt(i));
-      for (;;) {
-        if (!h.mode) await h.holdPad('go on');
-        const m = await h.next((x) => (x.type === 'touch' && x.pen && (x.phase === 'up' || x.phase === 'cancel')) || (x.type === 'mode' && !x.on));
-        if (m.type === 'touch') break;
+    try {
+      for (let i = 0; i < count; i += 1) {
+        if (i % clearEvery === 0) ink.clear();
+        h.say(prompt(i));
+        for (;;) {
+          if (!(await h.padFor('go on'))) return h.PASSED;
+          const m = await h.next((x) => (x.type === 'touch' && x.pen && (x.phase === 'up' || x.phase === 'cancel')) || (x.type === 'mode' && !x.on), 0, 'strokes');
+          if (m === h.PASSED) return h.PASSED;
+          if (m.type === 'touch') break;
+        }
       }
+      return true;
+    } finally {
+      ink.enable(false);
     }
-    ink.enable(false);
   };
 
   // Counts down `seconds`, showing `text(left)` each second; resolves early if `stop()` is true.
@@ -244,28 +314,32 @@ const F1 = (() => {
 
   // One choice by touch: the layout is sent, the target drawn by `draw(target)`, the page
   // reports it shown after the frame that showed it, and the application decides the choice.
-  // `light(place)` draws the light. Resolves with the choice, or null when write mode ended.
-  h.chooseOnce = async (layout, target, draw, light) => {
+  // `light(place)` draws the light. Resolves with the choice, with null when write mode ended,
+  // or with h.PASSED where the owner passed the wait.
+  h.chooseOnce = async (layout, target, draw, light, wait = 'choice') => {
     await h.invoke('choose', { layout, target });
     draw(target);
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     await h.invoke('shown');
     const off = h.listen((m) => { if (m.type === 'lit') light(m.place); });
-    const m = await h.next((x) => x.type === 'chosen' || (x.type === 'mode' && !x.on));
+    const m = await h.next((x) => x.type === 'chosen' || (x.type === 'mode' && !x.on), 0, wait);
     off();
     light('');
+    if (m === h.PASSED) return h.PASSED;
     return m.type === 'chosen' ? m : null;
   };
 
   // A run of choices: `count` of them, with a new target each time from `pick(i)`; re-asks for
-  // the pad where write mode ends. Shows `prompt(i)`.
+  // the pad where write mode ends. Shows `prompt(i)`. A pass leaves out the choices that are
+  // left.
   h.choices = async (count, layout, pick, draw, light, prompt) => {
     let right = 0;
     for (let i = 0; i < count;) {
-      if (!h.mode) await h.holdPad('go on');
+      if (!(await h.padFor('go on'))) break;
       h.say(prompt(i, right));
       const target = pick(i);
-      const choice = await h.chooseOnce(layout, target, draw, light);
+      const choice = await h.chooseOnce(layout, target, draw, light, 'choices');
+      if (choice === h.PASSED) break;
       if (!choice) continue;
       if (choice.chosen === choice.target) right += 1;
       i += 1;
@@ -286,12 +360,13 @@ const F1 = (() => {
   };
 
   h.deviceMm = async () => h.invoke('device');
-  // The trackpad's size in mm, asking for one touch where no touch has given it yet.
+  // The trackpad's size in mm, asking for one touch where no touch has given it yet. Resolves
+  // with null where the owner passed the wait.
   h.needDevice = async () => {
     let mm = await h.deviceMm();
     while (!mm) {
       h.say('<h1>Touch the trackpad once</h1><p>So that the harness knows its size.</p>');
-      await h.next((m) => m.type === 'touch');
+      if ((await h.next((m) => m.type === 'touch', 0, 'device')) === h.PASSED) return null;
       mm = await h.deviceMm();
     }
     return mm;

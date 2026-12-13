@@ -45,6 +45,8 @@ main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .tile.lit { outline: 3px solid #2f6fdf; outline-offset: -3px; }
 .foot { flex: none; padding: 4px 18px 8px; color: #6b655c; font-size: 15px; }
 .foot kbd { font: inherit; padding: 0 5px; border: 1px solid #b8b0a2; border-radius: 4px; }
+.foot .pass { display: block; margin-top: 2px; }
+.foot .pass[hidden] { display: none; }
 .list { columns: 2; font-size: 15px; }
 .list .done { color: #3d7a2a; }
 .list .next { font-weight: 600; }

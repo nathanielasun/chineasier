@@ -80,6 +80,11 @@ A window opens. The keys it uses:
 - **Escape** lets the pad go, always.
 - **Return** goes on; **Y** and **N** answer the page's questions; **1** and **2** choose
   where the page offers a choice.
+- **P** passes the wait on the screen, when the page waits for something that does not
+  come: a stroke that is not taken, a key or a window that does not answer, a question you
+  would rather not answer. The foot of the screen shows it whenever a wait can be passed.
+  What is left of that step is left out, and the part goes on with its next step; the record
+  notes the pass, and the results show what is missing. No part uses P for anything else.
 
 Every start begins with a **trial of five seconds**: press T, touch the trackpad once near
 its lower left corner, and the pointer comes back by itself. It shows that freezing and
@@ -141,5 +146,6 @@ lead reads the results and decides what goes into the repository.
   lock's state on its line `lock:`.
 - **The page says that write mode was refused.** It says why. If it says the watcher is not
   running, close the window and start the harness again.
-- **A touch or a key is not counted.** Where the page says so, press Return to go on. The
-  record keeps what did and did not arrive, which is what the test measures.
+- **A touch or a key is not counted.** Where the page says so, press Return to go on: the
+  record keeps the touch as asked for and not arrived, which is what the test measures.
+  Anywhere else, or to leave out the rest of a step, press P.

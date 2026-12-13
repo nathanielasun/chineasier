@@ -5,6 +5,9 @@
 //! - Escape turns write mode off before anything else is done (the brief: "Escape always
 //!   leaves write mode, and is read natively"), and attaches the cursor at every press.
 //! - `T` turns it on, and no part uses `T` for anything else.
+//! - `P` passes the wait on the screen (R2 of the build's repair), and no part uses `P` for
+//!   anything else: it is sent to the page as the key `Pass`, and a kill of part 18 that still
+//!   waits for its stroke is disarmed here at once, before the page hears of it.
 //! - The keys that work the page are sent to it by name, read by their place on the keyboard,
 //!   so that a part that changes the keyboard's layout does not change them.
 //! - The keys that move the window and put the machine to sleep act only while a part has
@@ -48,6 +51,7 @@ pub fn code_of(key_code: u16) -> &'static str {
 
 const ESCAPE: u16 = 53;
 const KEY_T: u16 = 17;
+const KEY_P: u16 = 35;
 
 /// The keys that work the page, by virtual key code, and the names the page is given.
 fn page_key(key_code: u16) -> Option<&'static str> {
@@ -59,6 +63,7 @@ fn page_key(key_code: u16) -> Option<&'static str> {
         18 => "1",
         19 => "2",
         20 => "3",
+        KEY_P => "Pass",
         _ => return None,
     })
 }
@@ -277,6 +282,9 @@ fn handle(event: &NSEvent) {
             crate::session::armed_key(name);
             return;
         }
+    }
+    if key_code == KEY_P {
+        crate::watcher::disarm("passed");
     }
     if let Some(name) = navigation {
         stream::send(json!({"type": "key", "name": name, "shift": shift}));

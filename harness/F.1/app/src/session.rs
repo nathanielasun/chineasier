@@ -148,11 +148,13 @@ fn ask_touch(tag: String) {
     core::with(|core| core.asked = Some(core::Asked { tag }));
 }
 
-/// Closes a touch asked for that no touch answered; false where one already had.
+/// Closes a touch asked for that no touch answered; false where one already had. The ask is
+/// logged with the stroke -1 where the owner pressed Return because nothing arrived, and not
+/// at all where the owner passed the wait (`passed`), since no touch was missed then.
 #[tauri::command]
-fn ask_close(tag: String) -> bool {
+fn ask_close(tag: String, passed: bool) -> bool {
     let open = core::with(|core| core.asked.take_if(|asked| asked.tag == tag));
-    if open.is_some() {
+    if open.is_some() && !passed {
         log::put("ask", fields! {"tag" => tag, "stroke" => -1});
     }
     open.is_some()
