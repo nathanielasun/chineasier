@@ -216,8 +216,14 @@ fn ink(points: Vec<InkIn>) {
 }
 
 #[tauri::command]
-fn capture_keys(on: bool, layout: String) {
-    keys::capture(on, &layout);
+fn capture_keys(what: String, layout: String) {
+    keys::capture(&what, &layout);
+}
+
+/// The documented device's size in mm, once a touch has said it.
+#[tauri::command]
+fn device() -> Option<(f64, f64)> {
+    core::with(|core| core.device_mm)
 }
 
 #[tauri::command]
@@ -458,10 +464,14 @@ pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
         .invoke_handler(tauri::generate_handler![
             hello, way_out_shown, leave_write_mode, set_part, put, answer, now, gestures, ask_touch,
             ask_close, choose, shown, choose_end, ink, capture_keys, heard, arm, readings,
-            readings_stop, alert, set_window, reader, kill
+            readings_stop, alert, set_window, reader, kill, device
         ])
         .on_window_event(|_window, event| match event {
-            WindowEvent::Focused(false) => mode::leave("focus", false),
+            WindowEvent::Focused(false) => {
+                mode::leave("focus", false);
+                stream::send(json!({"type": "focus", "on": false}));
+            }
+            WindowEvent::Focused(true) => stream::send(json!({"type": "focus", "on": true})),
             WindowEvent::Moved(_) => mode::repark("moved"),
             WindowEvent::Resized(_) => mode::repark("resized"),
             WindowEvent::CloseRequested { .. } => mode::leave("closed", true),

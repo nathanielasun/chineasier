@@ -94,7 +94,9 @@ struct Heard {
 
 #[derive(Default)]
 struct Part9 {
-    capture: bool,
+    /// Taps of Shift are paired while `taps`, other keys while `keys`.
+    taps: bool,
+    keys: bool,
     layout: String,
     pending: Vec<Pending>,
     heard: Vec<Heard>,
@@ -113,14 +115,14 @@ fn part9<T>(work: impl FnOnce(&mut Part9) -> T) -> T {
     work(held.get_or_insert_with(Part9::default))
 }
 
-/// The page asks for the keys of part 9 to be paired and logged, under a layout's name.
-pub fn capture(on: bool, layout: &str) {
+/// The page asks for the taps of Shift (`taps`) or the other keys (`keys`) of part 9 to be
+/// paired and logged, under a layout's name; anything else stops both.
+pub fn capture(what: &str, layout: &str) {
     part9(|p| {
-        p.capture = on;
+        p.taps = what == "taps";
+        p.keys = what == "keys";
         p.layout = layout.to_string();
-        if !on {
-            p.shift_down.clear();
-        }
+        p.shift_down.clear();
     });
 }
 
@@ -211,7 +213,7 @@ fn handle(event: &NSEvent) {
             let bit = if key_code == 56 { 0x2 } else { 0x4 };
             let down = event.modifierFlags().0 & bit != 0;
             part9(|p| {
-                if !p.capture {
+                if !p.taps {
                     return;
                 }
                 if down {
@@ -241,7 +243,7 @@ fn handle(event: &NSEvent) {
     }
     let navigation = page_key(key_code);
     part9(|p| {
-        if p.capture && key_code != KEY_T && navigation.is_none() && key_code != 56 && key_code != 60 {
+        if p.keys && key_code != KEY_T && navigation.is_none() && key_code != 56 && key_code != 60 {
             p.pending.push(Pending { key: code_of(key_code).to_string(), shift, rx, tap: None });
         }
     });

@@ -1,0 +1,72 @@
+// Part 15 (statement 15): ten minutes without leaving write mode, the page asking in turn for a
+// choice on the ring, a character written (with the reader running), a key, and a wait of the
+// length a spoken answer takes. The pointer is read once a second.
+'use strict';
+
+F1.register({
+  part: 15,
+  name: 'Ten minutes held',
+  minutes: 11,
+  async run(h) {
+    const MINUTES = 10;
+    const LIMIT = 45000;
+    await h.setPart(15, 'loop');
+    h.say(`<h1>Part 15: ten minutes held</h1>
+      <p>For ten minutes the page asks, in turn: a place of the ring, a character written, a key, and a short wait. Answer each as it comes.
+      Do not press Escape unless you must.</p>`);
+    await h.proceed('begin');
+    await h.holdPad('begin');
+    await h.invoke('readings', { every: 1000, total: 0 });
+    await h.put('mark', { name: 'begin' });
+    const start = performance.now();
+    const places = h.ringPlaces();
+    const pick = h.pickOther(h.RING);
+    const prompt = async (answered) => h.put('ask', { tag: 'prompt', stroke: -1, answered: answered ? 1 : 0 });
+    const timeLeft = () => Math.max(0, Math.ceil((MINUTES * 60000 - (performance.now() - start)) / 60000));
+    let step = 0;
+    while (performance.now() - start < MINUTES * 60000) {
+      if (!h.mode) await h.holdPad('go on');
+      const head = `<p class="count">About ${timeLeft()} minutes left.</p>`;
+      const kind = step % 4;
+      step += 1;
+      if (kind === 0) {
+        let boxes = {};
+        const target = pick();
+        h.say(`<h1>Choose the marked place</h1>${head}`);
+        const choice = await Promise.race([
+          h.chooseOnce({ places }, target, (t) => { boxes = h.drawPlaces(places); boxes[t].classList.add('target'); },
+            (p) => { for (const [n, b] of Object.entries(boxes)) b.classList.toggle('lit', n === p); }),
+          h.sleep(LIMIT).then(() => null),
+        ]);
+        await h.invoke('choose_end');
+        h.clearMarks();
+        await prompt(!!choice);
+      } else if (kind === 1) {
+        await h.invoke('reader', { on: true });
+        h.ink.clear();
+        h.ink.enable(true);
+        h.say(`<h1>Write a character of several strokes, such as 永</h1><p class="count">The page goes on two seconds after your last stroke.</p>${head}`);
+        let strokes = 0;
+        let last = 0;
+        const off = h.listen((m) => { if (m.type === 'touch' && m.pen) { last = performance.now(); if (m.phase === 'up') strokes += 1; } });
+        const began = performance.now();
+        while (performance.now() - began < LIMIT && !(strokes >= 2 && performance.now() - last > 2000)) await h.sleep(100);
+        off();
+        h.ink.enable(false);
+        await h.invoke('reader', { on: false });
+        await prompt(strokes >= 2);
+      } else if (kind === 2) {
+        h.say(`<h1>Press the Space bar</h1>${head}`);
+        const key = await h.key(['Space'], LIMIT);
+        await prompt(!!key);
+      } else {
+        await h.countdown(5, (left) => `<h1>Wait, as for a spoken answer</h1><p class="big">${left}</p>${head}`);
+        await prompt(true);
+      }
+    }
+    await h.put('mark', { name: 'end' });
+    await h.invoke('readings_stop');
+    await h.releasePad();
+    await h.answer('s015_seen', 'Did you see the pointer at any moment during the ten minutes?');
+  },
+});

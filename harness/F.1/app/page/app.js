@@ -191,5 +191,109 @@ const F1 = (() => {
   h.isDone = (key) => (h.info.done || []).includes(String(key));
   h.markDone = (key) => { h.info.done = [...(h.info.done || []), String(key)]; };
 
+  // Helpers of the parts -----------------------------------------------------------------
+
+  // Waits for `count` strokes of the pen, each ended by its lift, showing `prompt(i)` before
+  // the stroke i (from 0). Where write mode ends meanwhile, asks for the pad again.
+  h.strokes = async (count, prompt, clearEvery = 5) => {
+    ink.enable(true);
+    for (let i = 0; i < count; i += 1) {
+      if (i % clearEvery === 0) ink.clear();
+      h.say(prompt(i));
+      for (;;) {
+        if (!h.mode) await h.holdPad('go on');
+        const m = await h.next((x) => (x.type === 'touch' && x.pen && (x.phase === 'up' || x.phase === 'cancel')) || (x.type === 'mode' && !x.on));
+        if (m.type === 'touch') break;
+      }
+    }
+    ink.enable(false);
+  };
+
+  // Counts down `seconds`, showing `text(left)` each second; resolves early if `stop()` is true.
+  h.countdown = async (seconds, text, stop = () => false) => {
+    for (let left = seconds; left > 0; left -= 1) {
+      h.say(text(left));
+      await h.sleep(1000);
+      if (stop()) return;
+    }
+  };
+
+  // The ring of file 07: the four corners and the four edges of the pad, as the outer cells of
+  // a grid of three by three; the middle chooses nothing.
+  h.RING = ['NW', 'N', 'NE', 'W', 'E', 'SW', 'S', 'SE'];
+  h.ringPlaces = () => {
+    const cells = { NW: [0, 0], N: [1, 0], NE: [2, 0], W: [0, 1], E: [2, 1], SW: [0, 2], S: [1, 2], SE: [2, 2] };
+    return h.RING.map((name) => {
+      const [c, r] = cells[name];
+      return { name, x0: c / 3, x1: (c + 1) / 3, y0: 1 - (r + 1) / 3, y1: 1 - r / 3 };
+    });
+  };
+
+  // Draws places given on the pad as boxes on the stage; gives a map from name to element.
+  h.drawPlaces = (places, labels = {}) => {
+    h.clearMarks();
+    const r = h.stage();
+    const boxes = {};
+    for (const p of places) {
+      boxes[p.name] = h.mark('place', p.x0 * r.width, (1 - p.y1) * r.height, (p.x1 - p.x0) * r.width, (p.y1 - p.y0) * r.height, labels[p.name] || '');
+    }
+    return boxes;
+  };
+
+  // One choice by touch: the layout is sent, the target drawn by `draw(target)`, the page
+  // reports it shown after the frame that showed it, and the application decides the choice.
+  // `light(place)` draws the light. Resolves with the choice, or null when write mode ended.
+  h.chooseOnce = async (layout, target, draw, light) => {
+    await h.invoke('choose', { layout, target });
+    draw(target);
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await h.invoke('shown');
+    const off = h.listen((m) => { if (m.type === 'lit') light(m.place); });
+    const m = await h.next((x) => x.type === 'chosen' || (x.type === 'mode' && !x.on));
+    off();
+    light('');
+    return m.type === 'chosen' ? m : null;
+  };
+
+  // A run of choices: `count` of them, with a new target each time from `pick(i)`; re-asks for
+  // the pad where write mode ends. Shows `prompt(i)`.
+  h.choices = async (count, layout, pick, draw, light, prompt) => {
+    let right = 0;
+    for (let i = 0; i < count;) {
+      if (!h.mode) await h.holdPad('go on');
+      h.say(prompt(i, right));
+      const target = pick(i);
+      const choice = await h.chooseOnce(layout, target, draw, light);
+      if (!choice) continue;
+      if (choice.chosen === choice.target) right += 1;
+      i += 1;
+      await h.sleep(250);
+    }
+    await h.invoke('choose_end');
+    return right;
+  };
+
+  h.pickOther = (names) => {
+    let last = null;
+    return () => {
+      let next;
+      do { next = names[Math.floor(Math.random() * names.length)]; } while (names.length > 1 && next === last);
+      last = next;
+      return next;
+    };
+  };
+
+  h.deviceMm = async () => h.invoke('device');
+  // The trackpad's size in mm, asking for one touch where no touch has given it yet.
+  h.needDevice = async () => {
+    let mm = await h.deviceMm();
+    while (!mm) {
+      h.say('<h1>Touch the trackpad once</h1><p>So that the harness knows its size.</p>');
+      await h.next((m) => m.type === 'touch');
+      mm = await h.deviceMm();
+    }
+    return mm;
+  };
+
   return h;
 })();
