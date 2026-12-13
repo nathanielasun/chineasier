@@ -40,6 +40,9 @@ STAT1 = (
     "median_fast_normal", "median_fast_firm", "raw_min", "raw_max",
 )
 DIRTY_NOTE = "The session was made on a tree with changes under harness/F.1/, so its results stand for no commit."
+# Kinds of line that are in no number and make no part present: the scans of the raw-only
+# reader, and the waits that the owner passed.
+UNREAD = ("rawscan", "note")
 
 
 class Unreadable(Exception):
@@ -138,7 +141,8 @@ class Session:
             text = (folder / "log.jsonl").read_text()
         except OSError as error:
             raise Unreadable(f"the log could not be read: {error}") from error
-        self.lines: list[dict] = []
+        # Every line of the log, in its order: a path's fastest delivery is taken over these.
+        self.every: list[dict] = []
         for number, raw in enumerate(text.splitlines(), 1):
             if not raw.strip():
                 continue
@@ -147,7 +151,10 @@ class Session:
             except json.JSONDecodeError as error:
                 raise Unreadable(f"line {number} of the log is not JSON: {error}") from error
             if isinstance(line, dict):
-                self.lines.append(line)
+                self.every.append(line)
+        # The lines that are read (SESSION.md, "Conventions of the reckoning"): no `rawscan` and
+        # no `note` line.
+        self.lines: list[dict] = [line for line in self.every if line.get("kind") not in UNREAD]
         try:
             build = json.loads((folder / "build.json").read_text())
         except (OSError, json.JSONDecodeError) as error:
@@ -159,7 +166,11 @@ class Session:
         except (OSError, json.JSONDecodeError):
             answers = {}
         self.answers = answers if isinstance(answers, dict) else {}
-        self.parts = {line.get("part") for line in self.lines if isinstance(line.get("part"), int)}
+        # A part is in the session by a line that is read and is not a mark.
+        self.parts = {
+            line.get("part") for line in self.lines
+            if isinstance(line.get("part"), int) and line.get("kind") != "mark"
+        }
         width = height = 0.0
         for line in self.lines:
             if line.get("kind") == "device" and line.get("path") == "documented":
@@ -594,7 +605,8 @@ def s007(s: Session):
 def s008(s: Session):
     s.need_part(8)
     lag = s.answer("s008_lag")
-    documented = [line for line in s.lines if line.get("kind") in ("touch", "pressure", "ink")]
+    # Over every line of the path in the whole session, whether it is read or not.
+    documented = [line for line in s.every if line.get("kind") in ("touch", "pressure", "ink")]
     offset = min((num(line.get("rx")) - num(line.get("t")) for line in documented), default=0.0)
     inks = s.of("ink", 8)
     own = [num(i.get("frame")) - (num(i.get("t")) + offset) for i in inks]
