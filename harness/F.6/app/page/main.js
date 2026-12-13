@@ -8,8 +8,9 @@
 // (statement 4).
 //
 // A scripted run (`--scripted`) makes the parts that need no person, with legs of a few
-// seconds, tries the page's ways back from a lost context, and ends by itself. It never
-// goes to full screen and never puts the machine to sleep.
+// seconds, shows each panel of the owner's session that a key passes for a moment and passes
+// it as that key would, writes no answer, tries the page's ways back from a lost context, and
+// ends by itself. It never goes to full screen and never puts the machine to sleep.
 
 import { invoke, line, raw, flush, num } from "./log.js";
 import { ask } from "./reply.js";
@@ -32,6 +33,8 @@ const LEG_S = 20;
 const OWNER_S = 30;
 const WAKE_S = 10;
 const SCRIPTED_LEG_S = 3;
+/** How long a scripted run shows a panel of the owner's session before it passes it. */
+const PANEL_MS = 1500;
 const REPLIES = 10;
 /** How long the page waits after waking for the web view to restore a lost context. */
 const RESTORE_WAIT_MS = 5000;
@@ -123,8 +126,13 @@ const painted = async () => {
   await wait(30);
 };
 
-/** Waits for one of `keys` (lower case letters, or names such as "Enter") and returns it. */
-function key(keys) {
+/**
+ * Waits for one of `keys` (lower case letters, or names such as "Enter") and returns it. A
+ * scripted run shows the panel for PANEL_MS and then passes it by `scripted`, a key sent to
+ * this same listener as a key pressed in the window is, and says so on the terminal and in a
+ * line that the form does not list. A panel given no such key is never shown in a scripted run.
+ */
+function key(keys, scripted = null) {
   return new Promise((resolve) => {
     const on = (event) => {
       // A key held with Command, Control or Option, as Command-C to copy, answers no panel.
@@ -136,6 +144,14 @@ function key(keys) {
       resolve(k);
     };
     window.addEventListener("keydown", on);
+    if (plan && plan.scripted && scripted !== null) {
+      const title = element("title").textContent;
+      setTimeout(() => {
+        line("panel", { title, key: scripted });
+        tell(`the panel "${title}" passed by the key ${scripted}`);
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: scripted }));
+      }, PANEL_MS);
+    }
   });
 }
 
@@ -323,12 +339,15 @@ async function ownerLeg(name, start, min, max, screen) {
   await flush();
 }
 
-/** The owner's answer to a question, as 1 for yes and 0 for no. */
+/**
+ * The owner's answer to a question, as 1 for yes and 0 for no. This is the one place that
+ * writes an `answer` line, and a scripted run, which passes the question by N, writes none.
+ */
 async function question(name, title, text) {
   show(title, `${text}<p>Press <kbd>Y</kbd> for yes or <kbd>N</kbd> for no.</p>`);
-  const k = await key(["y", "n"]);
+  const k = await key(["y", "n"], "n");
   const value = k === "y" ? 1 : 0;
-  if (name) {
+  if (name && !plan.scripted) {
     line("answer", { name, value });
     await flush();
   }
@@ -592,7 +611,9 @@ async function sleepPart(title, screen) {
      <p>If the machine does not sleep, press <kbd>N</kbd> to leave this part out.</p>`,
     "low",
   );
-  const k = await key(["s", "n"]);
+  // A scripted run passes this panel by N, which leaves the part out: it never asks the
+  // machine to sleep.
+  const k = await key(["s", "n"], "n");
   if (k === "n") {
     line("sleep", { slept: 0, before_ok: before });
     await flush();
@@ -711,26 +732,18 @@ function powerNote(power) {
     read, beside the results.</p>`;
 }
 
-async function scripted() {
-  const screen = plan.screen;
-  part = "replies";
-  tell("asking for the sheet");
-  await replies();
-  await makeScene();
-  part = "statement-1";
-  for (const [name, path] of statementOne) await leg(name, SCRIPTED_LEG_S, path, { screen });
-  part = "atlas";
-  tell("drawing the atlas");
-  await atlasPart();
-  part = "statement-2";
-  for (const [name, path] of statementTwo) await leg(name, SCRIPTED_LEG_S, path, { screen });
-  await trials();
-  await flush();
-  await invoke("finish", { code: 0 });
-}
-
-async function owner() {
-  const screen = plan.screen;
+/**
+ * A session, the owner's or a scripted run's. A scripted run makes every part that needs no
+ * person, in legs of a few seconds; it shows each panel of the owner's session that a key
+ * passes (the introduction, the two questions, the first panel of the sleep part and the
+ * last) for a moment and passes it through the same function as the key, the sleep part by
+ * its N; it makes no half minute, writes no answer, tries the page's ways back from a lost
+ * context, and ends by itself. Its plan is the window's, so it never goes to full screen.
+ */
+async function session() {
+  const { scripted, screen } = plan;
+  const legS = scripted ? SCRIPTED_LEG_S : LEG_S;
+  const before = scripted ? 300 : 3000;
   const parts = plan.again ? 6 : 5;
   const title = (n, what) => `Part ${n} of ${parts}: ${what}`;
   show(
@@ -750,13 +763,14 @@ async function owner() {
      }
      <p>Press <kbd>Return</kbd> to begin.</p>`,
   );
-  await key(["Enter"]);
+  await key(["Enter"], "Enter");
   if (screen === "full") {
     await invoke("set_full", { on: true });
     await settle();
   }
 
   part = "replies";
+  tell("asking for the sheet");
   show(title(1, "the sheet asked for"), "<p>Nothing to do: wait about ten seconds.</p>");
   await painted();
   await replies();
@@ -767,9 +781,11 @@ async function owner() {
     title(2, "the whole sheet as squares"),
     "<p>Nothing to do for forty seconds: the page moves the map by itself. Then it asks for you.</p>",
   );
-  await wait(3000);
-  for (const [name, path] of statementOne) await leg(name, LEG_S, path, { screen });
-  await ownerLeg("owner-far", { x: 0, y: 0, cell: fitCell() }, fitCell() / 2, LOD_CHAR_PX - 0.1, screen);
+  await wait(before);
+  for (const [name, path] of statementOne) await leg(name, legS, path, { screen });
+  if (!scripted) {
+    await ownerLeg("owner-far", { x: 0, y: 0, cell: fitCell() }, fitCell() / 2, LOD_CHAR_PX - 0.1, screen);
+  }
   await question(
     "stutter-far",
     title(2, "the whole sheet as squares"),
@@ -777,6 +793,7 @@ async function owner() {
   );
 
   part = "atlas";
+  tell("drawing the atlas");
   show(title(3, "the atlas of characters"), "<p>Nothing to do: wait while the characters are drawn, up to a minute.</p>");
   await atlasPart();
 
@@ -785,9 +802,11 @@ async function owner() {
     title(4, "the tiles with their characters"),
     "<p>Nothing to do for a minute: the page moves the map by itself. Then it asks for you.</p>",
   );
-  await wait(3000);
-  for (const [name, path] of statementTwo) await leg(name, LEG_S, path, { screen });
-  await ownerLeg("owner-near", { x: 0, y: 0, cell: 40 }, LOD_CHAR_PX, LOD_CHARS_PX, screen);
+  await wait(before);
+  for (const [name, path] of statementTwo) await leg(name, legS, path, { screen });
+  if (!scripted) {
+    await ownerLeg("owner-near", { x: 0, y: 0, cell: 40 }, LOD_CHAR_PX, LOD_CHARS_PX, screen);
+  }
   await question(
     "stutter-near",
     title(4, "the tiles with their characters"),
@@ -812,8 +831,13 @@ async function owner() {
     n += 1;
   }
 
+  if (scripted) await trials();
   await sleepPart(title(n, "sleep"), screen);
+  await done();
+}
 
+/** The last panel: where the log is and how to work out the results, in text that can be copied. */
+async function done() {
   part = "done";
   const results = `${plan.session}-results`;
   show(
@@ -828,8 +852,9 @@ async function owner() {
     "middle",
     true,
   );
-  await key(["Enter"]);
-  await invoke("set_full", { on: false }).catch(() => {});
+  await key(["Enter"], "Enter");
+  await flush();
+  if (!plan.scripted) await invoke("set_full", { on: false }).catch(() => {});
   await invoke("finish", { code: 0 });
 }
 
@@ -857,8 +882,7 @@ async function main() {
   if (!PIXI || !PIXI.Application) {
     throw new Error("PixiJS is not on the page: run the sheet's set-up command, then build again");
   }
-  if (plan.scripted) await scripted();
-  else await owner();
+  await session();
 }
 
 main().catch(failed);

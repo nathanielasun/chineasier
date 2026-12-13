@@ -137,8 +137,11 @@ Tell the lead where the results folder is. The lead, and nobody else, puts resul
 These are for the agents who build the harness, and you do not need them.
 
 - `./target/release/f6-harness --scripted` makes the parts that need no person, in legs of
-  three seconds, and ends by itself within four minutes. It never goes to full screen and
-  never puts the laptop to sleep. Its session is marked as scripted and gives no result:
-  the reckoning only prints its numbers.
+  three seconds, and ends by itself within four minutes. It shows each panel of your session
+  that a key passes (the introduction, the two questions, the first panel of the sleep part
+  and the last) for a moment, and passes it as the key would, the sleep part by N. It makes
+  no half minute, writes no answer, never goes to full screen and never puts the laptop to
+  sleep. Its session is marked as scripted and gives no result: the reckoning only prints
+  its numbers.
 - `./target/release/f6-harness --sheet FILE` writes the made-up sheet's reply to FILE as
   JSON and ends without opening a window.
