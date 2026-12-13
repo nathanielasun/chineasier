@@ -215,46 +215,58 @@ pub fn flush() {
     }
 }
 
-/// What the monitor does with one event. Main thread.
+/// What the monitor does with one event: it takes the event apart and gives it to
+/// [`take_shift`] or [`take_key_down`]. Main thread.
 fn handle(event: &NSEvent) {
     let kind = event.r#type();
     let rx = now_ms();
     if kind == NSEventType::FlagsChanged {
         let key_code = event.keyCode();
         if key_code == 56 || key_code == 60 {
-            mode::touched();
-            let key = code_of(key_code).to_string();
             // The device-dependent bits of the flags: 0x2 for the left Shift, 0x4 for the right.
             let bit = if key_code == 56 { 0x2 } else { 0x4 };
             let down = event.modifierFlags().0 & bit != 0;
-            part9(|p| {
-                if !p.taps {
-                    return;
-                }
-                if down {
-                    p.shift_down.retain(|(k, _, _)| *k != key);
-                    p.shift_down.push((key, event.timestamp() * 1000.0, rx));
-                } else if let Some(i) = p.shift_down.iter().position(|(k, _, _)| *k == key) {
-                    let (key, _, down_rx) = p.shift_down.remove(i);
-                    p.pending.push(Pending { key, shift: true, rx: down_rx, tap: Some((down_rx, rx)) });
-                }
-            });
+            take_shift(key_code, down, event.timestamp() * 1000.0, rx);
         }
         return;
     }
     if kind != NSEventType::KeyDown {
         return;
     }
-    let key_code = event.keyCode();
+    let shift = event.modifierFlags().0 & (1 << 17) != 0;
+    take_key_down(event.keyCode(), event.isARepeat(), shift, event.timestamp() * 1000.0, rx);
+}
+
+/// What the monitor does with a Shift key going down or up (56 the left, 60 the right), once
+/// the event is taken apart. Main thread.
+pub fn take_shift(key_code: u16, down: bool, t: f64, rx: f64) {
+    mode::touched();
+    let key = code_of(key_code).to_string();
+    part9(|p| {
+        if !p.taps {
+            return;
+        }
+        if down {
+            p.shift_down.retain(|(k, _, _)| *k != key);
+            p.shift_down.push((key, t, rx));
+        } else if let Some(i) = p.shift_down.iter().position(|(k, _, _)| *k == key) {
+            let (key, _, down_rx) = p.shift_down.remove(i);
+            p.pending.push(Pending { key, shift: true, rx: down_rx, tap: Some((down_rx, rx)) });
+        }
+    });
+}
+
+/// What the monitor does with a key going down, once the event is taken apart: its virtual
+/// code, whether it repeats, whether Shift is held, its time and when it was received. Main
+/// thread.
+pub fn take_key_down(key_code: u16, repeat: bool, shift: bool, t: f64, rx: f64) {
     // Escape turns the switch off before anything else is done, and attaches the cursor every
     // time it is pressed, whatever the switch holds (`mode::escape`).
     if key_code == ESCAPE {
         mode::escape();
     }
-    let repeat = event.isARepeat();
     mode::touched();
-    let shift = event.modifierFlags().0 & (1 << 17) != 0;
-    log::put("nativekey", fields! {"t" => event.timestamp() * 1000.0, "code" => code_of(key_code), "repeat" => i32::from(repeat), "shift" => i32::from(shift)});
+    log::put("nativekey", fields! {"t" => t, "code" => code_of(key_code), "repeat" => i32::from(repeat), "shift" => i32::from(shift)});
     if repeat {
         return;
     }
