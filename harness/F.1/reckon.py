@@ -1028,6 +1028,30 @@ def choice_figures(choices: list[dict], prefix: str) -> dict[str, float]:
     }
 
 
+POSITIONS = ("target_x_mm", "target_y_mm", "first_x_mm", "first_y_mm", "lift_x_mm", "lift_y_mm")
+
+
+def slide_figures(s: Session, part: int, tag: str, choices: list[dict]) -> dict[str, float]:
+    """The five numbers of the slide for one tag of parts 11 to 13 (W6 of the build's fifth round;
+    SESSION.md), none of them in a rule: the share that slid over all the choices; over the choices made,
+    the time the finger was down, and the distances in mm on the pad from the target's centre to the
+    first touch and to the lift; and the touches begun too early to be a choice."""
+    made = [c for c in choices if c.get("chosen", "") != ""]
+    placed = [c for c in made if all(name in c for name in POSITIONS)]
+    target = lambda c: (num(c.get("target_x_mm")), num(c.get("target_y_mm")))  # noqa: E731
+    return {
+        f"{tag}_slid_share": share(sum(1 for c in choices if num(c.get("slid")) == 1), len(choices)),
+        f"{tag}_held_median_ms": median([num(c.get("t_lift_ms")) - num(c.get("t_first_ms")) for c in made]),
+        f"{tag}_landing_error_median_mm": median(
+            [distance((num(c.get("first_x_mm")), num(c.get("first_y_mm"))), target(c)) for c in placed]
+        ),
+        f"{tag}_lift_error_median_mm": median(
+            [distance((num(c.get("lift_x_mm")), num(c.get("lift_y_mm"))), target(c)) for c in placed]
+        ),
+        f"{tag}_early_touches": float(sum(1 for e in s.events("early_touch", part) if e.get("tag") == tag)),
+    }
+
+
 def layout_value(s: Session, part: int, name: str, tag: str | None = None) -> float:
     found = [line for line in s.of("layout", part, tag) if name in line]
     if not found and tag is not None:
@@ -1048,6 +1072,7 @@ def s011(s: Session):
         numbers[f"{tag}_first_touch_median_ms"] = median(figures["_made_first"])
         numbers[f"{tag}_lift_median_ms"] = median(figures["_made_lift"])
         numbers[f"{tag}_lift_p90_ms"] = percentile(figures["_made_lift"], 90)
+        numbers.update(slide_figures(s, 11, tag, s.of("choice", 11, tag)))
         holds = holds and share(int(numbers[f"{tag}_right"]), int(numbers[f"{tag}_choices"])) >= 0.95
         holds = holds and numbers[f"{tag}_lift_median_ms"] < 1500
     numbers["rows_place_height_pt"] = layout_value(s, 11, "row_height_pt", "rows")
@@ -1068,9 +1093,11 @@ def s012(s: Session):
         numbers[f"{tag}_time_median_ms"] = median(figures["_made_lift"])
         numbers[f"{tag}_time_p90_ms"] = percentile(figures["_made_lift"], 90)
         numbers[f"{tag}_char_height_pt"] = layout_value(s, 12, "char_height_pt", tag)
+        # A word's width for each size, in place of the one of the form before (W6).
+        numbers[f"{tag}_word_width_mm"] = layout_value(s, 12, "word_width_mm", tag)
+        numbers.update(slide_figures(s, 12, tag, choices))
         holds = holds and share(int(numbers[f"{tag}_right"]), int(numbers[f"{tag}_choices"])) >= 0.9
         holds = holds and numbers[f"{tag}_time_median_ms"] < 3000
-    numbers["word_width_mm"] = layout_value(s, 12, "word_width_mm")
     faces = [str(line.get("face")) for line in s.of("layout", 12) if "face" in line]
     notes = [f"The paragraph was set in the face {faces[-1]}, as the page named it." if faces else "No face was named by the page."]
     return ("holds" if holds else "fails"), numbers, notes
@@ -1091,6 +1118,7 @@ def s013(s: Session):
         numbers[f"{tag}_tile_side_mm"] = layout_value(s, 13, "tile_side_mm", tag)
         numbers[f"{tag}_stage_width_pt"] = layout_value(s, 13, "stage_width_pt", tag)
         numbers[f"{tag}_stage_height_pt"] = layout_value(s, 13, "stage_height_pt", tag)
+        numbers.update(slide_figures(s, 13, tag, choices))
         if tag in ("mm_small", "px_small"):
             holds = holds and share(int(numbers[f"{tag}_right"]), int(numbers[f"{tag}_choices"])) >= 0.9
             holds = holds and numbers[f"{tag}_time_median_ms"] < 3000
