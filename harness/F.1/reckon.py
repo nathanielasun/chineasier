@@ -331,6 +331,19 @@ def ordered_stat1(figures: dict[str, float], prefix: str = "") -> dict[str, floa
 # The statements. Each gives (verdict, numbers, notes) or raises Missing.
 
 
+def device_note(s: Session) -> str:
+    """How the reader of the private framework chose its device, from its `device` line: by
+    surface, and not by the match with the documented path's size that file 03 has (R13 of the
+    build's repair). Both paths' `device` lines are in the log for that match to be judged."""
+    private = [line for line in s.of("device") if line.get("path") == "private"]
+    if not private or not isinstance(private[-1].get("chosen_by"), str):
+        return "No device line of the private path says how its device was chosen."
+    return (
+        f"The private path read {private[-1]['chosen_by']}, as the harness chooses it, and not the device "
+        "whose size matches the documented path's, as file 03 has it; the log keeps both paths' device lines."
+    )
+
+
 def s001(s: Session):
     s.need_part(1)
     contacts = {name: strokes(s, s.of("contact", 1, name)) for name in SETS}
@@ -354,7 +367,7 @@ def s001(s: Session):
             medians.append(median([reader(x) for samples in contacts[name].values() for x in samples if x.moves]))
         if len(set(medians)) > 1:
             numbers.update(ordered_stat1(stat1(contacts, reader), f"b{offset:02d}_"))
-    notes = []
+    notes = [device_note(s)]
     ended = s.events("reader_ended", 1)
     if ended:
         causes = sorted({str(e.get("cause", "")) for e in ended})

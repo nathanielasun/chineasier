@@ -216,6 +216,18 @@ pub fn choose(listed: &[Described]) -> Option<usize> {
     best(true).or_else(|| best(false))
 }
 
+/// How [`choose`] chose, in words, for the device line of the log: the choice is by surface,
+/// and not by the match with the documented path's size that file 03 has (R13 of the build's
+/// repair leaves it so, and the note of statement 1 says it).
+#[must_use]
+pub fn chosen_by(listed: &[Described], chosen: Option<usize>) -> &'static str {
+    match chosen.and_then(|index| listed.get(index)) {
+        Some(d) if d.built_in => "the built-in device with the largest surface",
+        Some(_) => "the device with the largest surface, none being built in",
+        None => "the framework's default device, none being listed",
+    }
+}
+
 /// What the self-check says of the framework.
 #[must_use]
 pub fn report() -> Vec<String> {
@@ -245,7 +257,10 @@ pub fn report() -> Vec<String> {
                 ));
             }
             if let Some(index) = choose(&list) {
-                lines.push(format!("private framework: the reader would read device {index}"));
+                lines.push(format!(
+                    "private framework: the reader would read device {index}, {}",
+                    chosen_by(&list, Some(index))
+                ));
             }
         }
         Err(error) => lines.push(format!("private framework: {error}")),
@@ -428,8 +443,10 @@ fn start() {
     let mut held = DEVICE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if held.is_none() {
         let listed = devices().unwrap_or_default();
-        let chosen = choose(&listed).map(|index| listed[index].device);
-        // SAFETY: the framework's default device, where none is built in.
+        let index = choose(&listed);
+        let how = chosen_by(&listed, index);
+        let chosen = index.map(|index| listed[index].device);
+        // SAFETY: the framework's default device, where none is listed.
         let device = chosen.unwrap_or_else(|| unsafe { (fw.create_default)() });
         if device.is_null() {
             drop(held);
@@ -444,6 +461,7 @@ fn start() {
                 "path" => "private", "width" => d.surface.0, "height" => d.surface.1,
                 "rows" => d.sensor.0, "cols" => d.sensor.1, "family" => d.family, "driver" => d.driver,
                 "built_in" => i32::from(d.built_in), "devices_listed" => listed.len(),
+                "chosen_by" => how,
             },
         );
         *held = Some(Held(device));
