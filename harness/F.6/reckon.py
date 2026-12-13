@@ -40,6 +40,12 @@ LEG_STATS = (
     "rects_min",
 )
 FRAME_FIELDS = ("at", "ms", "cell", "rects", "chars", "glyphs")
+#: A field of a frame line that a log older than the form lacks: the frame is read without it.
+FRAME_TILES = "tiles"
+#: The legs of statement 1 that give the least tiles of a frame, `<leg>_tiles_min`.
+TILES_LEGS = ("far", "pinch-far")
+#: The tiles of the whole sheet, which statement 1 asks to be drawn in every frame of `far`.
+SHEET_TILES = 60000
 ATLAS_FIELDS = (
     "max_texture",
     "side_small",
@@ -152,6 +158,9 @@ class Session:
             elif keyword == "frame":
                 frame = numbers_of(found, FRAME_FIELDS)
                 if leg is not None and frame is not None:
+                    tiles = number(found.get(FRAME_TILES, ""))
+                    if tiles is not None:
+                        frame[FRAME_TILES] = tiles
                     leg.frames.append(frame)
             elif keyword == "answer":
                 value = number(found.get("value", ""))
@@ -284,16 +293,34 @@ def face_note(session: Session, r: Reckoning) -> None:
         r.notes.append(f"The characters were drawn in the Chinese face {session.face}.")
 
 
+def tiles_part(r: Reckoning, legs: dict[str, Leg]) -> None:
+    """The least tiles of a frame counted, for the legs of the rule `far` and `pinch-far`. A leg
+    one of whose frames counted has no `tiles`, as in a log older than the form, gives no such
+    number, and its part `<leg>-tiles` is missing."""
+    for name in TILES_LEGS:
+        leg = legs.get(name)
+        if leg is None:
+            continue
+        frames = leg.counted
+        if all(FRAME_TILES in f for f in frames):
+            r.numbers[f"{name.replace('-', '_')}_tiles_min"] = min(f[FRAME_TILES] for f in frames)
+        else:
+            r.lack(f"{name}-tiles", f"a frame counted of {name} has no `tiles`: the log is older than its form")
+
+
 def statement_1(session: Session) -> Reckoning:
     r = Reckoning(1)
     legs = legs_part(session, r, LEGS[1])
+    tiles_part(r, legs)
     again_part(session, r, LEGS[1])
     stutter = answer_part(session, r, ANSWERS[1], "stutter")
     if not r.missing:
+        # The rectangles are numbers in no rule: a tile is drawn as one to three of them, and
+        # the lines between regions are rectangles too.
         r.holds = (
             meets_rule(legs["far"].counted)
             and meets_rule(legs["pinch-far"].counted)
-            and r.numbers["far_rects_max"] >= 60000
+            and r.numbers["far_tiles_min"] >= SHEET_TILES
             and stutter == 0
         )
     return r
