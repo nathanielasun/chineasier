@@ -43,7 +43,14 @@ const F1 = (() => {
   // for what the wait would have given. One press passes the innermost wait alone.
   h.PASSED = Object.freeze({ type: 'passed' });
   const passing = [];
-  function showPass() { $('pass').hidden = passing.length === 0; }
+  // The foot says what a pass of the innermost wait costs (U3 of the build's third repair): the
+  // verdict of the things checked from the part, but for `proceed`, the wait for Return alone,
+  // whose pass goes on as Return does and costs nothing (S1 of the build's second repair).
+  function showPass() {
+    const top = passing[passing.length - 1];
+    $('pass').hidden = !top || top.wait === 'proceed';
+    $('pass-free').hidden = !top || top.wait !== 'proceed';
+  }
   h.passable = (wait) => {
     const watch = { wait, passed: false };
     watch.promise = new Promise((resolve) => { watch.resolve = resolve; });
