@@ -21,7 +21,7 @@ use serde_json::{Map, Value, json};
 use tauri::ipc::Channel;
 use tauri::{LogicalPosition, LogicalSize, Manager as _, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
-use crate::clock::now_ms;
+use crate::clock::{now_ms, wall_ms};
 use crate::cursor::{self, Permit};
 use crate::places::{Choosing, Layout, Place};
 use crate::{core, fields, keys, log, mode, paths, run, stream, view};
@@ -533,16 +533,17 @@ pub fn armed_key(name: &str) {
 
 // ---------------------------------------------------------------------------------------
 
-/// What the session does when the machine is about to sleep: write mode ends first.
+/// What the session does when the machine is about to sleep: write mode ends first. The line has
+/// the wall clock, which goes on in sleep where `rx` stops (W8 of the build's fifth round).
 pub fn will_sleep() {
     mode::leave("sleep", false);
-    log::put("event", fields! {"name" => "will_sleep"});
+    log::put("event", fields! {"name" => "will_sleep", "wall_ms" => wall_ms()});
     log::flush();
 }
 
-/// What the session does when the machine has woken.
+/// What the session does when the machine has woken, with the wall clock (W8).
 pub fn did_wake() {
-    log::put("event", fields! {"name" => "did_wake"});
+    log::put("event", fields! {"name" => "did_wake", "wall_ms" => wall_ms()});
     stream::send(json!({"type": "woke"}));
 }
 
@@ -757,7 +758,10 @@ pub fn run(name: &str, parts: Option<Vec<i64>>, context: tauri::Context<tauri::W
     // and would otherwise race the log's thread to it.
     log::put(
         "diag",
-        fields! {"name" => "start", "pid" => std::process::id(), "commit" => paths::COMMIT, "dirty" => paths::DIRTY, "rehearsal" => i32::from(rehearsal)},
+        fields! {
+            "name" => "start", "pid" => std::process::id(), "commit" => paths::COMMIT, "dirty" => paths::DIRTY,
+            "rehearsal" => i32::from(rehearsal), "wall_ms" => wall_ms(),
+        },
     );
     log::flush();
     // An ordinary start attaches the cursor, which does nothing where it was never detached,
