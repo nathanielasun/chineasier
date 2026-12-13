@@ -43,7 +43,7 @@ pub struct Core {
 }
 
 thread_local! {
-    static CORE: RefCell<Core> = RefCell::new(Core { next_stroke: 1, ..Core::default() });
+    static CORE: RefCell<Core> = RefCell::new(Core { next_stroke: crate::clock::numbers_base(), ..Core::default() });
 }
 
 /// Runs `work` with the core borrowed. Never nest it.

@@ -15,3 +15,12 @@ pub fn now_ms() -> f64 {
     }
     time.tv_sec as f64 * 1000.0 + time.tv_nsec as f64 / 1_000_000.0
 }
+
+/// The first number of strokes and scans for this start of the process: ten for each
+/// millisecond since the machine started, so that no other start of the application, before
+/// or after it in the same session, gives the same numbers.
+#[must_use]
+pub fn numbers_base() -> u64 {
+    static BASE: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *BASE.get_or_init(|| (now_ms() as u64).saturating_mul(10).max(1))
+}

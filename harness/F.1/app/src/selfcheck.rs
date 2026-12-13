@@ -83,6 +83,7 @@ pub fn run(context: tauri::Context<tauri::Wry>) -> ! {
                 }
                 Err(error) => report.push(format!("window: not made ({error})")),
             }
+            report.extend(crate::reader::report());
             report.push("cursor: no call was made".to_string());
             report.push("self-check: done".to_string());
             let mut out = std::io::stdout().lock();
