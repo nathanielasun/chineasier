@@ -526,23 +526,34 @@ async function sleepPart(title, screen) {
   contextSeen.restored = 0;
   await flush();
   let refused = "";
+  const leave = "<p>If the machine does not go to sleep, press <kbd>N</kbd> to leave this part out.</p>";
+  show(title, `<p>Going to sleep.</p>${leave}`, "low");
   invoke("sleep_machine").catch((error) => {
     refused = String(error);
     show(
       title,
       `<p>The harness could not put the machine to sleep (${refused}). Put it to sleep yourself
-       from the Apple menu, wait about ten seconds, and wake it.</p>`,
+       from the Apple menu, wait about ten seconds, and wake it.</p>${leave}`,
       "low",
     );
+  });
+  let left = false;
+  key(["n"]).then(() => {
+    left = true;
   });
   // The page's clock stops while the machine sleeps: a pause longer than SLEEP_GAP_MS is the sleep.
   let last = Date.now();
   let gap = 0;
-  while (gap === 0) {
+  while (gap === 0 && !left) {
     await wait(200);
     const now = Date.now();
     if (now - last > SLEEP_GAP_MS) gap = now - last;
     last = now;
+  }
+  if (gap === 0) {
+    line("sleep", { slept: 0, before_ok: before, refused: refused ? 1 : 0 });
+    await flush();
+    return;
   }
   // Awake once the page is shown again and the web view gives it a frame.
   await nextFrame();
