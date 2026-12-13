@@ -13,7 +13,7 @@ F1.register({
       ['Q', 'the Q key'], ['/', 'the / key'], ['`', 'the ` key, left of 1 (or of Z)'],
     ];
     await h.setPart(9, 'trial');
-    h.say('<h1>Part 9: Shift and keys</h1><p>First the machine sounds its alert once, so that we know you can hear it.</p>');
+    h.say('<h1>Part 9: Shift and keys</h1><p>First the machine sounds its alert once, so that we know you can hear it.</p><p>If the keyboard is not your usual one, switch it back before you go on.</p>');
     await h.proceed('hear the alert');
     await h.invoke('alert');
     await h.sleep(h.D.alert_pause_ms);

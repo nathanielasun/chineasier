@@ -157,7 +157,9 @@ that last attempt is read: a wait passed in an attempt that you left is not coun
 is the one exception. A run of it whose kill was made is not made again: the next start
 takes the part up at the run that was not made, from that run's beginning. And part 18 is
 read whole, so a wait passed in it counts whatever came after. Once a part has come to its
-end, it is done, and no later start offers it again, even where a wait was passed in it.
+end, it is done, and no later start offers it again, even where a wait was passed in it. A part 9 left during its second or third round is begun again with the keyboard
+still on the other layout: if the keyboard is not your usual one, switch it back before you
+go on, as part 9's first screen says.
 
 For a second, separate session, add a name: `--hold-the-pointer --session session-2`. The
 first session's name is `session-1`.
