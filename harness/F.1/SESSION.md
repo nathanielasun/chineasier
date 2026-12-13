@@ -163,8 +163,22 @@ read as the conventions below read it.
   the section on the command. The check is for a part that is in the session: a part that is
   not in it is `none` for that reason, as before. A `done` line of an attempt before the part's
   last `start` mark says nothing of the last.
+- **Write mode (R1).** The reckoning reads a `contact` line only if it was received while write mode was on: between a
+  `write_mode_began` and the next `write_mode_ended` in the order of the reckoning (the windows are found over every line of the log in that order, whatever part the events carry and whether or not an event's own part is read from a later `start` mark),
+  or, where no `write_mode_ended` follows in that start, to the end of that start: a start that was killed in write mode
+  leaves nothing open in the next. The page starts the reader of the private framework before the pad is held, so a touch
+  made in between is on the private path alone, and is no stroke of any statement. A session with no `write_mode_began`
+  in a start has no contact line read in it.
+- **Touching samples (R2).** The private path keeps one identifier while the pad senses the finger, hovering included, so a
+  `stroke` of its lines can hold samples of the pad's near-sensing that nobody touched. A `contact` line counts, in any
+  statement, only in a touching state: its `state` is 3, 4 or 5. A line with no `state` (a session made before this
+  round) is touching when its `pressure` is above 0. The other lines are left out before anything is reckoned from them:
+  a scan with no touching contact is no scan, and they make no part present. A **private stroke** is a run of consecutive
+  touching samples of one `stroke` (consecutive among the touching lines of that `stroke`, in the order of the
+  reckoning), so a `stroke` that hovers between two touches is two strokes. A `stroke` with no touching sample is no
+  stroke. Statements 1, 2, 4, 5, 7 and the part-15 figure of statement 2 read the private path through these two rules.
 - A sample of the documented path is a `touch` line, of the private one a `contact` line.
-  Its stroke is its path and its `stroke` field. Its position in millimetres, on both paths,
+  Its stroke is its path and its `stroke` field (for the private path, the run above). Its position in millimetres, on both paths,
   is `x` times the `width_mm` and `y` times the `height_mm` of the documented path's `device`
   (the brief: "from the device's size as the documented path reports it"). The private
   `device` line's `width` and `height` are never read.
