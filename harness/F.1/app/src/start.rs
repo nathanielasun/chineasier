@@ -1,8 +1,10 @@
-//! What a start of `f1-harness` is, read from its arguments alone. A real start and a start
-//! with `--plan` before the flags are read by this one function, so that what `--plan` prints
-//! is what the same flags would do (harness/F.1/SESSION.md, last section).
+//! What a start of `f1-harness` is, read from its arguments, and from what its session's folder
+//! already holds of its parts ([`keep_parts`]). A real start and a start with `--plan` before the
+//! flags are read by these same functions, so that what `--plan` prints is what the same flags
+//! would do (harness/F.1/SESSION.md, last section).
 //!
-//! This file makes no call of any kind: it is pure, and `tests/logic.rs` takes it in by path.
+//! This file makes no call of any kind: it is pure, and `tests/logic.rs` takes it in by path. The
+//! folder's `build.json` is read by `paths::held_parts` and handed in.
 
 /// The session's folder under `data/harness/F.1/` when `--session` is not given.
 pub const DEFAULT_SESSION: &str = "session-1";
@@ -118,6 +120,42 @@ fn read_flags(flags: &[String]) -> Start {
             parts,
         },
         (false, false, false) => refused("give `--self-check`, or `--hold-the-pointer` as the sheet says, or `--rehearse`"),
+    }
+}
+
+/// A start of a session or of a rehearsal keeps the parts of its session (X10 of the build's fifth
+/// round): where the session's folder already holds a `build.json`, a start whose parts differ from
+/// those the file holds is refused, a list missing on either side included, and the lists compared as
+/// given. `held` is what the file says (`paths::held_parts`): `None` where the folder holds no
+/// `build.json`, which refuses nothing; `Some(None)` for a whole session's; `Some(list)` for a session of
+/// chosen parts. A start of any other kind is as it was read. `--plan` prints what this gives, as a real
+/// start does what it gives.
+#[must_use]
+pub fn keep_parts(start: Start, held: Option<Option<Vec<i64>>>) -> Start {
+    let given = match &start {
+        Start::Session { parts, .. } | Start::Rehearsal { parts, .. } => parts,
+        _ => return start,
+    };
+    match held {
+        Some(held) if held != *given => {
+            let named = |parts: &Option<Vec<i64>>| match parts {
+                Some(list) => format!(
+                    "the parts {}",
+                    list.iter().map(ToString::to_string).collect::<Vec<_>>().join(",")
+                ),
+                None => "every part".to_string(),
+            };
+            Start::Refused {
+                reason: format!(
+                    "the session's folder holds a build.json of {}, and this start gives {}: a session keeps its parts, \
+                     so start it again with the same command, `--parts` and its list as they were, or give another \
+                     name with `--session`",
+                    named(&held),
+                    named(given)
+                ),
+            }
+        }
+        _ => start,
     }
 }
 

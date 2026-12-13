@@ -10,7 +10,9 @@
 //!
 //! `--plan` reads the flags through the same function as a real start and prints one word,
 //! `self-check`, `session`, `rehearsal` or `refused`, making no window, no lock, no watcher and
-//! no call.
+//! no call. For a session or a rehearsal, both read the session folder's `build.json`, where there
+//! is one, and refuse a start whose parts differ from the session's (X10 of the build's fifth
+//! round).
 
 use harness::run::{self, Run};
 use harness::start::{self, Start};
@@ -20,7 +22,14 @@ const REFUSED_STATUS: i32 = 2;
 
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let plan = start::read(&arguments);
+    let mut plan = start::read(&arguments);
+    // A session keeps its parts (X10 of the build's fifth round): a start in a folder whose
+    // `build.json` holds other parts than those given is refused, by `--plan` as by a real start.
+    let held = match &plan.start {
+        Start::Session { name, .. } | Start::Rehearsal { name, .. } => harness::paths::held_parts(name),
+        Start::SelfCheck | Start::Refused { .. } => None,
+    };
+    plan.start = start::keep_parts(plan.start, held);
     if plan.plan_only {
         println!("{}", plan.start.word());
         std::process::exit(if matches!(plan.start, Start::Refused { .. }) { REFUSED_STATUS } else { 0 });

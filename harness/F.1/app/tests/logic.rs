@@ -137,6 +137,32 @@ mod reading_the_arguments {
             assert_eq!(read(&words(line)).start.word(), "refused", "{line:?}");
         }
     }
+
+    #[test]
+    fn a_session_keeps_the_parts_its_folder_holds_and_a_folder_without_a_build_refuses_nothing() {
+        use super::start::keep_parts;
+        let kept = |line: &str, held: Option<Option<Vec<i64>>>| keep_parts(read(&words(line)).start, held).word();
+        // No build.json: nothing is refused for its parts.
+        assert_eq!(kept("--hold-the-pointer --parts 3,5", None), "session");
+        assert_eq!(kept("--rehearse", None), "rehearsal");
+        // The same list, as given, or a whole session again.
+        assert_eq!(kept("--hold-the-pointer --parts 3,5", Some(Some(vec![3, 5]))), "session");
+        assert_eq!(kept("--rehearse", Some(None)), "rehearsal");
+        // Another list, the same parts in another order, a list where the file has none, none where it has one,
+        // and a list the file could not give.
+        for (line, held) in [
+            ("--hold-the-pointer --parts 3,5,11", Some(Some(vec![3, 5]))),
+            ("--rehearse --parts 5,3", Some(Some(vec![3, 5]))),
+            ("--rehearse --parts 3,5", Some(None)),
+            ("--hold-the-pointer", Some(Some(vec![3, 5]))),
+            ("--hold-the-pointer --parts 3,5", Some(Some(vec![]))),
+        ] {
+            assert_eq!(kept(line, held.clone()), "refused", "{line} with {held:?}");
+        }
+        // A self-check, or a start already refused, is as it was read.
+        assert_eq!(kept("--self-check", Some(Some(vec![3]))), "self-check");
+        assert_eq!(kept("--rehearse --parts 18", None), "refused");
+    }
 }
 
 #[path = "../src/switch.rs"]
