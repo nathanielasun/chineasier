@@ -1,0 +1,17 @@
+{
+  "productName": "F.6 harness",
+  "identifier": "org.chineasier.harness.f6",
+  "build": {
+    "frontendDist": "page"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc:"
+    }
+  },
+  "bundle": {
+    "icon": ["../../../src-tauri/icons/icon.png"]
+  }
+}

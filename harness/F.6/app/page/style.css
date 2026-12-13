@@ -1,0 +1,9 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #f3f4f2;
+  color: #000000;
+  font: 16px/1.45 -apple-system, "Helvetica Neue", sans-serif;
+}

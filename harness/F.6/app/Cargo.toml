@@ -1,0 +1,26 @@
+# The application of the harness of unit F.6, the map at full size: a Tauri 2 window that
+# draws a made-up sheet of 60,000 tiles with PixiJS, and writes what it measured into a
+# session's log (harness/F.6/SESSION.md). It measures, and is not kept: what it shows to
+# work is built again as unit 08.3. The program does not depend on it.
+#
+# It is a package with a workspace of its own, so that the program's workspace neither
+# builds it nor holds it, and it has a lock file of its own. Every crate in that lock file
+# is at the release that the top Cargo.lock holds, so that it builds with the network
+# unused (`cargo run --offline`). Its versions are pinned as the program's are.
+[package]
+name = "f6-harness"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.96"
+license = "MIT"
+publish = false
+
+[workspace]
+
+[build-dependencies]
+tauri-build = "=2.8.0"
+
+[dependencies]
+tauri = "=2.13.0"
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
