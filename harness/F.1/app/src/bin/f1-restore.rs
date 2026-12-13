@@ -1,6 +1,16 @@
-//! `f1-restore`: attaches and shows the cursor, and ends. Not built yet.
+//! `f1-restore`: attaches the cursor to the mouse and the trackpad again, shows it, and ends.
+//! A step of the way out that the sheet gives the owner, built beforehand, to run from the
+//! terminal when the pointer does not come back. It takes no arguments.
+
+use harness::cursor::{self, Op, Permit};
 
 fn main() {
-    eprintln!("f1-restore: not built yet");
-    std::process::exit(2);
+    if std::env::args().len() > 1 {
+        eprintln!("f1-restore takes no arguments: it attaches and shows the cursor, and ends");
+        std::process::exit(2);
+    }
+    cursor::grant(Permit::Restore);
+    let attach = cursor::cursor(Op::Attach);
+    let show = cursor::cursor(Op::Show);
+    println!("f1-restore: attach {attach:?}; show {show:?}");
 }

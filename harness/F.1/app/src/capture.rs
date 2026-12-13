@@ -22,6 +22,8 @@ use crate::view::PadView;
 /// The pen's last position on the documented path, for the private reader to tell which of
 /// its contacts is the pen: (x, y, down).
 pub static PEN_AT: Mutex<(f64, f64, bool)> = Mutex::new((0.0, 0.0, false));
+/// When the pen's touch went down, on the application's clock.
+static PEN_DOWN_RX: Mutex<f64> = Mutex::new(0.0);
 
 const POINTS_PER_MM: f64 = 72.0 / 25.4;
 
@@ -170,6 +172,15 @@ pub fn touches(view: &PadView, event: &NSEvent, phase: Phase) {
                 *pen_at = (at.x, at.y, matches!(phase, Phase::Began | Phase::Moved));
             }
         }
+        let since_pen_down = match PEN_DOWN_RX.lock() {
+            Ok(mut down) if verdict.pen => {
+                if phase == Phase::Began {
+                    *down = rx;
+                }
+                (phase == Phase::Moved).then(|| rx - *down)
+            }
+            _ => None,
+        };
         let mut line = fields! {
             "t" => t, "rx" => rx, "phase" => phase_name(phase), "stroke" => stroke,
             "x" => at.x, "y" => at.y, "resting" => i32::from(resting), "fingers" => fingers,
@@ -197,6 +208,10 @@ pub fn touches(view: &PadView, event: &NSEvent, phase: Phase) {
         let lit = core::with(|core| core.choosing.as_ref().map(|c| c.lit().unwrap_or("").to_string()));
         if let Some(lit) = lit {
             stream::send(json!({"type": "lit", "place": lit}));
+        }
+        // Part 18's stroke run: the kill waits for a stroke under way, after its line is logged.
+        if let Some(since) = since_pen_down {
+            crate::watcher::stroke_moved(since);
         }
     }
 }
