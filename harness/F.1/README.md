@@ -83,6 +83,34 @@ see, does not touch the pointer, and ends by itself within a few seconds:
 It prints what it found: the window, the view that reads the trackpad, the trackpad's
 devices and their sizes, and the line `self-check: done`.
 
+## A rehearsal, if you want to see the session go through first
+
+The harness can play the whole session to itself, without your hand and without touching the
+pointer: every part, in the session's order, with made-up touches, keys and answers. It is how
+the session's own path was tried before your sitting, and you need not run it. From the top
+folder of the repository:
+
+    harness/F.1/app/target/debug/f1-harness --rehearse
+
+A window opens and runs through the parts by itself, in about two minutes in all. It never
+takes the keyboard and never becomes the application in front, so you can go on working; once,
+in part 16, it moves and changes its size by itself. Nothing in it holds the pad, hides the
+pointer or puts the machine to sleep. As in your session, part 18 ends the harness on purpose,
+twice: each time the window vanishes, run the same command again, and the rehearsal goes on
+where it stood, answering the watcher's question by itself. After the third start it ends by
+itself.
+
+Its record is in `data/harness/F.1/rehearsal-1/`, apart from your session's. To see the lines
+the results would give, run:
+
+    python3 harness/F.1/reckon.py data/harness/F.1/rehearsal-1 data/harness/F.1/rehearsal-1-results
+
+It prints its eighteen lines and writes no file, since a rehearsal gives no result. Two of them
+say `fails` by design: the rehearsal shortens part 15's ten minutes, and its watcher reads no
+pointer after part 18's kills. To rehearse again from the beginning, give another name, as
+`--rehearse --session rehearsal-2`. A folder holds one kind of session: a rehearsal is refused
+in your session's folder, and your session in a rehearsal's.
+
 ## Start the session
 
     harness/F.1/app/target/debug/f1-harness --hold-the-pointer
