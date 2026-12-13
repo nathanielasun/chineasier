@@ -10,10 +10,12 @@ F1.register({
   async run(h) {
     const pool = '人大小山水火木日月天地上下中田口目耳手心生白年明时我你他们好学说话看书写字花草云雨风石马牛羊鸟鱼家门开关走来去回出入多少长高';
     const FACES = ['Kaiti SC', 'STKaiti', 'Songti SC', 'PingFang SC', 'Hiragino Sans GB'];
-    // A face the system has: its text measures unlike the generic fallback's.
+    // A face the system has: its text measures unlike the generic fallback's. Ideographs take a
+    // full em in every face, so that they alone measure the same in all; the sample has Latin
+    // letters too, which a Chinese face draws in widths of its own.
     const face = (() => {
       const ctx = document.createElement('canvas').getContext('2d');
-      const sample = '永和九年岁在癸丑';
+      const sample = '永和九年岁在癸丑 Handwriting 0123';
       for (const name of FACES) {
         for (const fallback of ['monospace', 'serif']) {
           ctx.font = `40px ${fallback}`;
