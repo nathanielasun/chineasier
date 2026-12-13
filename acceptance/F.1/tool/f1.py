@@ -90,11 +90,39 @@ class Log:
         self.strokes = 0
         self.scans = 0
         self.open: set[int] = set()  # parts that `lines()` gives no `done` line (left in their middle)
+        self.current = 0  # the start that `put` writes in: 0 is the one before any first line
+        self.owner: dict[int, int] = {}  # id of a row -> its start; a row put by hand with `rows.append` is in 0
+        self.heads: set[int] = set()  # ids of the first lines of starts
+        self.left_in: set[tuple[int, int]] = set()  # (start, part): left in its middle in that start only
 
     def put(self, kind: str, rx: float, t: float | None = None, **fields: object) -> None:
         row: dict = {"kind": kind, "t": rx if t is None else t, "rx": rx}
         row.update(fields)
         self.rows.append(row)
+        self.owner[id(row)] = self.current
+
+    def begin(self, rx: float, pid: int = 4242) -> "Log":
+        """A new start of the application: its first line, `diag` with `name` `start`, as SESSION.md has it, at
+        `rx` (which may be smaller than the lines of the start before: the machine was restarted). The lines
+        put after it are the start's, and `lines()` keeps the starts in the order they were begun."""
+        self.current += 1
+        self.put("diag", rx, part=0, name="start", pid=pid, commit=COMMIT, dirty=False, rehearsal=0)
+        self.heads.add(id(self.rows[-1]))
+        return self
+
+    def left(self, *parts: int) -> "Log":
+        """Leave out the `done` line of these parts in the current start alone: left in their middle there."""
+        self.left_in.update((self.current, part) for part in parts)
+        return self
+
+    def extend(self, rows: list[dict], shift: float = 0, skip: tuple[str, ...] = ("device", "done")) -> "Log":
+        """Copies of other rows (a made-up session's), their times moved by `shift`, in the current start."""
+        for row in rows:
+            if row["kind"] in skip:
+                continue
+            copy = {k: v for k, v in row.items() if k not in ("kind", "t", "rx")}
+            self.put(row["kind"], row["rx"] + shift, row["t"] + shift, **copy)
+        return self
 
     def devices(
         self, width: float = W, height: float = H, private: tuple[float, float] = (12800, 6400)
@@ -231,22 +259,31 @@ class Log:
         return sid
 
     def lines(self) -> list[dict]:
-        """The log in the order of `rx` (stable: ties keep their order), with the `done` line that the
-        application writes at the end of each part (not the trial, part 0): 1 ms after the part's last
-        line, unless the part is in `open` or already has a `done` line after its last other line."""
-        rows = list(self.rows)
-        for part in sorted({row["part"] for row in rows if "part" in row and row["part"] > 0}):
-            if part in self.open:
-                continue
-            mine = [row for row in rows if row.get("part") == part]
-            others = [row["rx"] for row in mine if row["kind"] != "done"]
-            if not others:
-                continue
-            last = max(others)
-            if any(row["kind"] == "done" and row["rx"] >= last for row in mine):
-                continue
-            rows.append({"kind": "done", "t": last + 1, "rx": last + 1, "part": part})
-        return sorted(rows, key=lambda row: row["rx"])
+        """The log as the application leaves it: the starts in the order they were begun, each with its first
+        line first and the rest in the order of `rx` (stable: ties keep their order), with the `done` line that
+        the application writes at the end of each part (not the trial, part 0): 1 ms after the part's last
+        line in that start, unless the part is in `open`, or in `left_in` for that start, or already has a
+        `done` line after its last other line."""
+        starts: dict[int, list[dict]] = {}
+        for row in self.rows:
+            starts.setdefault(self.owner.get(id(row), 0), []).append(row)
+        out: list[dict] = []
+        for number in sorted(starts):
+            rows = [row for row in starts[number] if id(row) not in self.heads]
+            for part in sorted({row["part"] for row in rows if "part" in row and row["part"] > 0}):
+                if part in self.open or (number, part) in self.left_in:
+                    continue
+                mine = [row for row in rows if row.get("part") == part]
+                others = [row["rx"] for row in mine if row["kind"] != "done"]
+                if not others:
+                    continue
+                last = max(others)
+                if any(row["kind"] == "done" and row["rx"] >= last for row in mine):
+                    continue
+                rows.append({"kind": "done", "t": last + 1, "rx": last + 1, "part": part})
+            out += [row for row in starts[number] if id(row) in self.heads]
+            out += sorted(rows, key=lambda row: row["rx"])
+        return out
 
 
 class Outcome:

@@ -51,11 +51,25 @@ minutes, which is expected.
   `commit` of every result is this one. When `dirty` is true, every result's `note` contains the words
   `changes under harness/F.1/`, and when it is false no note does.
 - `log.jsonl`: one JSON object on each line, in the order in which the lines were written. That
-  is not the order of `rx`: the page sends its `ink` lines in batches, so an `ink` line can stand
-  after the lines of a later `rx`, and lines of two threads can stand microseconds out of order.
-  Nothing is reckoned from a line's place in the file. Where an order is needed, it is the order of
-  `rx`, on the one clock that this form gives (lines of the same `rx` keep the order in which they
-  stand in the file).
+  is not the order of `rx` within a start: the page sends its `ink` lines in batches, so an `ink`
+  line can stand after the lines of a later `rx`, and lines of two threads can stand microseconds
+  out of order. Nothing is reckoned from a line's place in the file, but for the place of its start
+  (the next paragraph). Where an order is needed, it is the order of the starts in the file and,
+  within a start, the order of `rx` (lines of the same `rx` keep the order in which they stand in
+  the file).
+- **The starts.** One start of the application at a time writes the file, since the lock lets in
+  one, and the session may be stopped and taken up again on another day, after the machine was
+  restarted. `rx` is the machine's uptime, which begins again at a restart, so it is no order
+  across starts: two starts' times may be far apart in either direction or may overlap. Each
+  start of the application writes, as the first line that it writes, a line of the kind `diag`
+  with `name` `start` (the first line of a start: its other fields are `pid`, `commit`, `dirty`
+  and `rehearsal`, 0 or 1). The lines of a start are those from its first line up to the line
+  before the next start's first line; the watcher's lines after an end of the process stand
+  before the next start's first line, and so belong to the start that ended. Lines that stand
+  before any start's first line are one start of their own (a log with no first line at all is one
+  start). The order of the reckoning is the order of the starts as they stand in the file, and
+  within a start that of `rx`. A line's start is therefore its place among the first lines, and
+  nothing else of its place in the file counts.
 - `answers.json`: one object. Each owner's answer is a number, 0 or 1, under the name given
   with its statement below.
 
@@ -65,7 +79,8 @@ Every line has `kind`, `t` and `rx`, both times in milliseconds. `t` is the time
 path that made the line (the documented path's event time, or the private framework's scan
 time). `rx` is the moment the process received the line, on one monotonic clock of the
 application, which outlives the process (a second start of the application, and the watcher,
-append to the same `log.jsonl` on that clock). A line that no path made, such as a reading
+append to the same `log.jsonl` on that clock, which is the machine's uptime and begins again at a
+restart of the machine: it orders the lines of one start, and no two starts). A line that no path made, such as a reading
 of the pointer, has `t` equal to `rx`. A touch's age, or a time between the two paths, is
 reckoned on `rx`; a touch's speed and the time between its own samples on `t`.
 
@@ -103,16 +118,19 @@ and `y` run from 0 to 1 from the lower left corner of the pad on both paths.
 | `mark` | `name`: `start` (a part begun from its beginning, not one taken up again where it stood), or `begin`, `end` of a part that is timed |
 | `rawscan` | one scan of the private framework, written after the reader has switched itself off on a failed check and goes on in a raw-only way for the rest of that start of the reader, with no field read: `count` (the callback's count of contacts), `cb_time`, `cb_frame` (the callback's time and frame as given) and `raw` (the bytes as given, hexadecimal, `count` times 192 digits) |
 | `done` | a part came to its end: `part`, and `tag` (the tag in force). The page writes it once, when the part's run is over and the part's last step has been taken (`h.done`), so a part left in its middle has none after its `start` mark. Part 18 has one `done` line, after both its runs, since a run of it is ended by its kill. It is in no number, in no path's fastest delivery, and makes no part present. The last section of "Conventions of the reckoning" says what is read of it |
-| `note` | a wait that the owner passed by the key the foot of the screen shows, in any part or in the trial (part 0): `wait`, the name of the wait: `hold`, `strokes`, `choice`, `choices`, `touch`, `device`, `answer:<name>`, `proceed`, `clicks`, `palms`, `focus_away`, `focus_back`, `taps`, `keys`, `keyboard_second`, `keyboard_pinyin`, `keyboard_back`, `escape`, `window_<kind>`, `sleep`, `wake`, `wake_return`, `ten_minutes`, `kill_stroke`. A pass of `proceed` carries on as the key Return does and changes nothing |
+| `diag` | a note of the application to whoever reads the log, with `name`. The one the form relies on is `name` `start`: the first line of every start of the application (see the session folder), with `pid`, `commit`, `dirty` and `rehearsal`. The part of the line is 0. The reckoning reads no other field of it, and no other `diag`: they are in no number, make no part present and are not a start's first line |
+| `note` | a wait that the owner passed by the key the foot of the screen shows, in any part or in the trial (part 0): `wait`, the name of the wait: `hold`, `strokes`, `choice`, `choices`, `touch`, `device`, `answer:<name>`, `proceed`, `clicks`, `palms`, `focus_away`, `focus_back`, `taps`, `keys`, `keyboard_second`, `keyboard_pinyin`, `escape`, `window_<kind>`, `sleep`, `wake`, `ten_minutes`, `kill_stroke`. A pass of `proceed` carries on as the key Return does and changes nothing. A wait for the key Return alone, which gives nothing that the pass would leave out, is a `proceed`: the end of part 9 and part 17's return after waking are of this kind |
 
 ## Conventions of the reckoning
 
 - **The lines that are read.** The reckoning leaves out every `rawscan`, `note` and `done` line from
   the numbers: they are in no number, in no path's fastest delivery, and they make no part present.
   A part that is done again from its beginning is reckoned from its last beginning. The log is
-  read in the order of `rx`, not of the file (the section on the session folder), so that a part's
-  last `start` mark is the one of the greatest `rx`, and for every part but 18 the lines that are
-  read are the lines of that part (by `part`) whose `rx` is not before the `rx` of that mark; a part
+  read in the order of the starts and, within a start, of `rx` (the section on the session folder),
+  not in the order of the file and not by `rx` alone, which begins again at a restart of the machine.
+  A part's last `start` mark is the last in that order, and for every part but 18 the lines that are
+  read are the lines of that part (by `part`) from that mark on in that order: the lines of its
+  start whose `rx` is not before the mark's, and every line of that part in a later start; a part
   with no `start` mark is read whole. Part 18 is read whole always, whatever `start` marks it has
   (its runs are taken up again where they stood). Each part has its own last `start`: a statement
   that reads two parts, as statements 3 and 4 and 7 do, reads each from its own, and the

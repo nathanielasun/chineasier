@@ -250,10 +250,11 @@ class RawScansAndNotes(ReckonCase):
             self.assertRegex(out.stdout, rf"(?m)^s{number:03d} none\b", out.said())
 
     def test_s019_note_s006_a_note_is_in_no_number(self) -> None:
-        # Catches a note read as a touch or as a pointer reading: notes of part 6 stand among its lines.
+        # Catches a note read as a touch or as a pointer reading: notes of part 6 stand among its lines. They
+        # are of `proceed`, which changes nothing (a note of another wait gives no verdict, as S1 has it).
         log = capture.Statement6.session()
-        log.note(6, 1200, "switch")
-        log.note(6, 20300, "pointer")
+        log.note(6, 1200, "proceed")
+        log.note(6, 20300, "proceed")
         out = self.reckon(log)
         self.check(
             out, 6, "holds",
@@ -287,6 +288,65 @@ class RawScansAndNotes(ReckonCase):
             values={"ring_pointer_moved": 100, "stroke_pointer_moved": 50, "unplanned_samples": 1,
                     "ring_watcher_helped": 0, "stroke_watcher_helped": 0},
         )
+
+
+class StartsInOrder(ReckonCase):
+    """U2: the order is that of the starts in the file and, within a start, that of `rx`, which begins again
+    at a restart of the machine. Each made-up start has its first line (`diag`, `start`), by `Log.begin`."""
+
+    def session6(self, log: Log) -> Log:
+        """The plain session of statement 6 (rx 1000 to 31000, which holds) as the start now written to."""
+        return log.start(6, 500).extend(capture.Statement6.session().rows)
+
+    def test_s019_boots_s006_a_part_left_in_one_boot_and_done_whole_in_the_next_is_read_from_the_last_start(self) -> None:
+        # Catches ordering by rx alone: the first boot leaves part 6 at rx 5,000,000 (its start mark, a stroke
+        # of four moves, a held pointer reading 260 points off, no done); the second, begun at the smaller rx
+        # 400, does it whole. By rx the last mark is the left attempt's: none, not finished. By starts the
+        # figures are the plain session's alone: 2 moves, held 0, free 60 (not 4 moves, not 260).
+        log = Log().begin(4_999_000).devices()
+        log.start(6, 5_000_000)
+        log.touch_stroke(6, "before", [1, 1, 1, 1, 1], t0=5_001_000)
+        log.put("pointer", 5_002_000, part=6, tag="held", x=900, y=400, held=1)
+        log.left(6)
+        self.session6(log.begin(400))
+        out = self.reckon(log)
+        self.check(
+            out, 6, "holds",
+            values={"began_before": 1, "moved_before": 2, "ended_before": 1, "began_after": 1, "moved_after": 2,
+                    "ended_after": 1, "pointer_moved_held": 0, "pointer_moved_free": 60},
+        )
+
+    def test_s019_boots_s006_where_the_times_of_two_boots_overlap_the_last_start_is_the_later_boots(self) -> None:
+        # Catches ordering by rx alone where the boots overlap: the left attempt has its start mark at rx 20,000
+        # (after the second boot's mark at 500) with a stroke of four moves at 20,500 and a held reading 260
+        # points off at 22,000. By rx the mark of 20,000 is the last and the lines read are a mix of both boots
+        # (held 260, three strokes). By starts: the plain session's figures, 2 moves, held 0, free 60.
+        log = Log().begin(19_000).devices()
+        log.start(6, 20_000)
+        log.touch_stroke(6, "before", [1, 1, 1, 1, 1], t0=20_500)
+        log.put("pointer", 22_000, part=6, tag="held", x=900, y=400, held=1)
+        log.left(6)
+        self.session6(log.begin(400))
+        out = self.reckon(log)
+        self.check(
+            out, 6, "holds",
+            values={"began_before": 1, "moved_before": 2, "ended_before": 1, "began_after": 1, "moved_after": 2,
+                    "ended_after": 1, "pointer_moved_held": 0, "pointer_moved_free": 60},
+        )
+
+    def test_s019_boots_s006_lines_before_any_first_line_are_one_start_and_the_later_start_is_the_last(self) -> None:
+        # Catches ordering by rx alone, and lines with no first line left out of the order: the log begins with
+        # a whole part 6 and its mark at rx 5,000,000 and no first line (one start), then a start at rx 300
+        # that begins part 6 again (mark at 400, one stroke at 1000) and leaves it. The last start is the later
+        # one: part 6 not finished, no result. By rx alone the first, whole, would be given (holds).
+        log = Log().start(6, 4_999_000)
+        log.extend(capture.Statement6.session().rows, shift=5_000_000, skip=("done",))
+        log.begin(300).start(6, 400)
+        log.touch_stroke(6, "before", [1, 1, 1], t0=1000)
+        log.left(6)
+        out = self.reckon(log)
+        self.assertRegex(out.stdout, r"(?m)^s006 none: .*\bpart 6\b.*not finished", out.said())
+        self.assertFalse(out.has(6), out.said())
 
 
 class FinishedParts(ReckonCase):
