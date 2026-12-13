@@ -126,7 +126,7 @@ A window opens. The keys it uses:
 - **P** passes the wait on the screen, when the page waits for something that does not
   come: a stroke that is not taken, a key or a window that does not answer, a question you
   would rather not answer. The foot of the screen shows it whenever a wait can be passed,
-  and says what the pass costs there. What is left of that step is left out, and the part
+  and, in a part, says what the pass costs there. What is left of that step is left out, and the part
   goes on with its next step. The record notes the pass, and the things checked from that
   part then give no verdict: the reckoning prints `none` for them, naming the part and the
   wait you passed, and the lead reads from the record what the part did give. Only where
