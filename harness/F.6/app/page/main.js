@@ -18,6 +18,15 @@ import { chooseFace, measure, Atlas } from "./atlas.js";
 
 const PIXI = window.PIXI;
 
+// PixiJS makes the code that fills a ParticleContainer's buffers from text, which the content
+// security policy refuses. Its `unsafe-eval` package puts code written out in its place, but
+// the browser bundle of that package in release 8.23.0 carries a copy of its own of the class
+// ParticleBuffer, and puts the code into that copy rather than into PixiJS's. The page puts
+// the package's own code into PixiJS's class.
+if (PIXI?.ParticleBuffer && PIXI.generateParticleUpdatePolyfill) {
+  Object.assign(PIXI.ParticleBuffer.prototype, { generateParticleUpdate: PIXI.generateParticleUpdatePolyfill });
+}
+
 /** The legs' lengths, in seconds. */
 const LEG_S = 20;
 const OWNER_S = 30;
