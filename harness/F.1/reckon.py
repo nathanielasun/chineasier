@@ -610,7 +610,7 @@ def s004(s: Session):
     scan_list = [(max(num(c.get("rx")) for c in members), members) for members in scans.values()]
     scan_list.sort(key=lambda pair: pair[0])
     found = 0
-    distances, ages, clocks = [], [], []
+    distances, ages, clocks, receipts = [], [], [], []
     found_by_stroke: dict[object, dict[object, int]] = {}
     for point in points:
         rx = num(point.get("rx"))
@@ -632,6 +632,8 @@ def s004(s: Session):
         clocks.append(num(point.get("t")) - num(nearest.get("t")))
         if gap <= FORCE_MATCH_MAX_MM and age <= FORCE_STALE_MS:
             found += 1
+            # On the application's clock: the point's time less the receipt of the contact it found (R4).
+            receipts.append(num(point.get("t")) - num(nearest.get("rx")))
             counts = found_by_stroke.setdefault(point.get("stroke"), {})
             counts[s.stroke_of(nearest)] = counts.get(s.stroke_of(nearest), 0) + 1
     documented = strokes(s, points)
@@ -655,10 +657,14 @@ def s004(s: Session):
         "strokes_only_private": float(sum(1 for p in private if p not in paired_private)),
         "cancels_one_finger": float(sum(1 for p in points if p.get("phase") == "cancel" and num(p.get("fingers")) == 1)),
         "length_share_median": median(shares),
+        "receipt_diff_median_ms": median(receipts),
     }
     holds = numbers["matched_share"] >= 0.95 and numbers["strokes_only_private"] == 0
     return ("holds" if holds else "fails"), numbers, [
-        "The distance, the age and the clock difference are over every documented point that has a newest scan, whatever its distance and age."
+        "The distance, the age and the clock difference are over every documented point that has a newest scan, whatever its distance and age.",
+        "clock_diff_median_ms is the middle of a ramp, not a constant: the two paths' own clocks drift apart (the private one "
+        "counts 8 ms a scan while 8.18 pass). receipt_diff_median_ms is the difference on the time of receipt, over the "
+        "points that found a contact: the point's t less the rx of the contact it found.",
     ]
 
 
