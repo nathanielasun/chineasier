@@ -752,7 +752,12 @@ def s007(s: Session):
         lines = [line for line in s.lines if line.get("kind") == kind and line.get("part") in (1, 7)]
         intervals = []
         for samples in strokes(s, lines).values():
-            intervals.extend(b.t - a.t for a, b in neighbour_pairs(samples))
+            # The private path's `t` is a nominal count (8 ms a scan while 8.18 pass), so its interval is
+            # taken on `rx` (R5); the pairs, and every speed, stay those that `t` gives.
+            if path == "private":
+                intervals.extend(b.rx - a.rx for a, b in neighbour_pairs(samples))
+            else:
+                intervals.extend(b.t - a.t for a, b in neighbour_pairs(samples))
         middle = median(intervals)
         numbers[f"interval_median_ms_{path}"] = middle
         numbers[f"rate_hz_{path}"] = ratio(1000.0, middle)
