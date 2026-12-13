@@ -238,7 +238,23 @@ samples of the three sets are not all equal; one that does not vary gets no name
 With touches and no contact the result is `fails`.
 
 **2** (part 1): `force_full_light`, `force_full_normal`, `force_full_firm`: the 90th
-percentile of pressure over the moving samples of each set.
+percentile of pressure over the moving samples of each set. The rule is as it was. The lead wants
+to offer the text a `force_full` better than one that only a double click reaches (R6), so the
+result gains, from the private path's touching samples (R1, R2):
+
+- **Where part 15 is in the session**, the pressure of writing with no force asked for:
+  `writing_p50`, `writing_p90`, `writing_p95` and `writing_p99`, the percentiles of the `pressure` of
+  every touching private sample of part 15 (the reader runs there in its character steps alone, so
+  these are the samples of those steps), moving or not. Where part 15 is not in the session, the
+  four names are not given.
+- **From part 1**, `stage1_at_median` and `stage2_at_median`: the private pressure at each rise of the
+  documented path's stage. A *rise to 1* is a `pressure` line of part 1 whose `stage` is 1 or more and
+  whose predecessor among the `pressure` lines of the same `stroke` (in the order of the reckoning)
+  has a stage below 1, or has none; a *rise to 2* the same with 2. The private pressure at a rise is
+  the greatest `pressure` among the touching contacts of the scan of part 1 whose `rx` (the greatest
+  of its contacts') is nearest the line's `rx`, the earlier scan where two are as near. The numbers are
+  the medians over the rises to 1 and to 2 (0 where there is none). They are given with part 1 whether
+  or not part 15 is in the session.
 
 **3** (documented path, parts 1 and 3): `pressed_share_light`, `pressed_share_normal`,
 `pressed_share_firm`, `pressed_share_click`, `pressure_events_no_click`. A `pressure` line
@@ -252,7 +268,22 @@ part 1 that have no click. `pressed_share_click` is over all
 the `touch` samples of the strokes of part 3 (`tag` `click`), since a click does not
 move; there the events of every stage count. `pressure_events_no_click` counts the `pressure` lines of part 1 whose stage is 0, in strokes
 that have no click. The rule holds when
-each set's share is under 0.01. When some moving sample of part 1 has a pressure, the
+each set's share is under 0.01.
+
+A `pressure` line whose `stroke` is -1 is for no touch, and **never makes -1 a stroke with a click**: a line of
+stage 1 or more with `stroke` -1 takes nothing out, and a line of stage 0 with `stroke` -1 is counted by
+`pressure_events_no_click` like any other line of stage 0 (it is no event for any point). The note says, for each
+set, how many moving samples and how many strokes the share is over, in these words and no others (the nouns do not
+change with the number): `pressed_share_light is over 4 moving samples in 1 strokes.`; where the share is over no
+moving sample the sentence is `pressed_share_firm is over no moving sample, so it says nothing.` (a set whose
+strokes all had a click). A stroke is counted when it is kept (it has no click) and has a moving sample.
+
+**A pass of the wait `clicks` in part 3** costs the statement nothing where part 3 (among the lines read) holds at
+least ten distinct strokes, none of them -1, that each have a `pressure` line of stage 1 or more: the clicks that the
+statement reads are then all there, and only the page's count of them failed (W1). The wait `clicks` is then left out
+of the waits passed (any other wait of part 3 still costs the verdict, and the line names those), and the note
+says `the wait clicks was passed in part 3`. With fewer than ten such strokes the pass costs the verdict as any
+pass does (`none: part 3 had a wait passed: clicks`). When some moving sample of part 1 has a pressure, the
 figures of statement 1 are also given for the documented path, each name of statement 1
 (without `b48_`) with the prefix `doc_`, a sample with no pressure counting as 0, and `doc_meets_rule`, 1 where
 those figures meet statement 1's rule (its four conditions, read on the documented figures) and 0
@@ -261,7 +292,7 @@ where not.
 **4** (part 1, both paths): `matched_share`, `distance_median_mm`, `distance_p95_mm`,
 `scan_age_median_ms`, `clock_diff_median_ms`, `points_documented`, `strokes_documented`,
 `points_private`, `strokes_private`, `strokes_only_documented`, `strokes_only_private`,
-`cancels_one_finger`, `length_share_median`. The newest scan of a point is the scan with
+`cancels_one_finger`, `length_share_median`, `receipt_diff_median_ms`. The newest scan of a point is the scan with
 the newest `rx` that is not after the point's `rx`; the contact nearest to the point in it,
 in mm by the documented device's size, is found when it is within 8 mm and the scan's age
 (the point's `rx` minus the scan's) is at most 25 ms. `matched_share` is over all the
@@ -270,7 +301,11 @@ documented points of part 1. The distance, the age and `clock_diff_median_ms` (t
 distance also a 95th percentile) over every documented point of part 1 that has a newest
 scan, whatever its distance and its age; this is a point the brief leaves open, fixed so that
 the lead can judge `force_match_max` and `force_stale_ms` again. A point with no newest scan
-is in none of the three. A documented stroke is paired with the private stroke
+is in none of the three. `receipt_diff_median_ms` is the median, over the documented points that found a
+contact (those within 8 mm of it and 25 ms after it, as `matched_share` has them), of the point's `t` less the
+`rx` of the contact it found: both on the application's clock. The two paths' own clocks drift apart (the
+private one counts 8 ms a scan while 8.18 pass), so `clock_diff_median_ms` is no constant: the note says that it is
+**the middle of a ramp** and that `receipt_diff_median_ms` is the difference on the time of receipt. A documented stroke is paired with the private stroke
 that most of its found contacts belong to; `strokes_only_documented` are documented
 strokes that found no contact, `strokes_only_private` private strokes that no documented
 stroke is paired with. A stroke's length is the sum of the distances between its samples,
@@ -311,7 +346,10 @@ with `held` 0 of the part. "Has not moved" is a distance of at most 1, "has move
 **7** (part 7, and the strokes of part 1 where the session has them; both paths; hooks are the strokes of part 7 with `tag` `hook`):
 `interval_median_ms_documented`, `rate_hz_documented`, `interval_p95_ms_documented`,
 `hook_points_median_documented`, `hook_speed_median_documented`, and the same five with
-`_private`. The interval is on `t`, between neighbouring moving samples of one stroke, over every such pair of the
+`_private`. The interval is, on the documented path, on `t`; on the private path it is on `rx` (R5: its `t` is a nominal count
+that runs 8 ms a scan while 8.18 pass, so the interval and the rate of the private path are those of the time of
+receipt; the pairs are still the neighbouring moving samples that `t` gives, and a sample's speed stays on `t`). It is
+taken between neighbouring moving samples of one stroke, over every such pair of the
 strokes of part 7 and of part 1 together. The points of a hook "in the last 4 mm" are the
 samples whose distance along the stroke back from the last is at most 4 mm, the last
 included; the speed is the median speed of those that have one. The rate is 1000 over the
