@@ -5,8 +5,8 @@
 
 It reads a session written by the harness's application (`build.json`, `log.jsonl`,
 `answers.json`), works out the numbers of each of the statements 1 to 18 of unit F.1, applies
-each statement's rule, and writes one result file `sNNN.json` for each statement whose part is
-in the session, in the form of `acceptance/README.md`. `harness/F.1/SESSION.md` is the
+each statement's rule, and writes one result file `sNNN.json` for each statement whose parts are
+in the session, each finished with no wait passed, in the form of `acceptance/README.md`. `harness/F.1/SESSION.md` is the
 interface it reads, and says every name and rule used here; the comments below point at it
 rather than repeat it.
 
@@ -43,8 +43,11 @@ STAT1 = (
 )
 DIRTY_NOTE = "The session was made on a tree with changes under harness/F.1/, so its results stand for no commit."
 # Kinds of line that are in no number and make no part present: the scans of the raw-only
-# reader, and the waits that the owner passed.
-UNREAD = ("rawscan", "note")
+# reader, the waits that the owner passed, and the ends of parts. The last two are read for one
+# thing alone: whether a part that a statement reads was finished with no wait passed.
+UNREAD = ("rawscan", "note", "done")
+# The wait that carries on as Return does: its pass changes nothing.
+PROCEED = "proceed"
 
 
 class Unreadable(Exception):
@@ -159,21 +162,35 @@ class Session:
         # (S2 of the build's second repair): the page's `ink` lines come in batches, after lines
         # of a later `rx`. Lines of one `rx` keep the file's order, since the sort is stable.
         ordered = sorted(self.every, key=lambda line: num(line.get("rx")))
-        # The lines that are read (SESSION.md, "Conventions of the reckoning"): no `rawscan` and
-        # no `note` line; and of every part but 18, only those whose `rx` is not before its last
-        # `start` mark, the one of the greatest `rx`, so that a part done again from its
-        # beginning is reckoned from its last beginning. Part 18 is read whole: its runs are
-        # taken up again where they stood.
-        kept = [line for line in ordered if line.get("kind") not in UNREAD]
+        # The lines that are read (SESSION.md, "Conventions of the reckoning"): of every part but
+        # 18, only those whose `rx` is not before its last `start` mark, the one of the greatest
+        # `rx`, so that a part done again from its beginning is reckoned from its last beginning.
+        # Part 18 is read whole: its runs are taken up again where they stood.
         last_start: dict[int, float] = {}
-        for line in kept:
+        for line in ordered:
             part = line.get("part")
             if line.get("kind") == "mark" and line.get("name") == "start" and isinstance(part, int) and part != 18:
                 last_start[part] = num(line.get("rx"))  # in the order of rx: the last is the greatest
-        self.lines: list[dict] = [
-            line for line in kept
+        read = [
+            line for line in ordered
             if not (isinstance(line.get("part"), int) and num(line.get("rx")) < last_start.get(line["part"], -math.inf))
         ]
+        # Of those, no `rawscan`, `note` or `done` line is in a number or makes a part present.
+        self.lines: list[dict] = [line for line in read if line.get("kind") not in UNREAD]
+        # A statement is given only over a part that was finished, with no wait passed (S1 of the
+        # build's second repair): the parts with a `done` line among the lines read, and for each
+        # part the waits passed by the `note` lines read, in the order of their `rx`, `proceed`
+        # left out.
+        self.finished: set[int] = set()
+        self.passed: dict[int, list[str]] = {}
+        for line in read:
+            part = line.get("part")
+            if not isinstance(part, int):
+                continue
+            if line.get("kind") == "done":
+                self.finished.add(part)
+            elif line.get("kind") == "note" and line.get("wait") != PROCEED:
+                self.passed.setdefault(part, []).append(str(line.get("wait", "")))
         try:
             build = json.loads((folder / "build.json").read_text())
         except (OSError, json.JSONDecodeError) as error:
@@ -188,7 +205,8 @@ class Session:
         except (OSError, json.JSONDecodeError):
             answers = {}
         self.answers = answers if isinstance(answers, dict) else {}
-        # A part is in the session by a line that is read and is not a mark.
+        # A part is in the session by a line that is read and is not a mark (nor a raw scan, a
+        # note or a `done` line, which `self.lines` leaves out).
         self.parts = {
             line.get("part") for line in self.lines
             if isinstance(line.get("part"), int) and line.get("kind") != "mark"
@@ -210,9 +228,23 @@ class Session:
         ]
 
     def need_part(self, *parts: int) -> None:
+        """Every part named is in the session; then each, in the order named, which is the
+        statement's own, was finished with no wait passed. Both come before the numbers."""
         for part in parts:
             if part not in self.parts:
                 raise Missing(f"no part {part} in the session")
+        for part in parts:
+            self.need_finished(part)
+
+    def need_finished(self, part: int) -> None:
+        """A part that is read was finished (a `done` line among its lines read) and had no wait
+        passed (no `note` but `proceed` among them); else the statement gives no verdict. Where
+        both fail, the part was not finished, and the line says that alone."""
+        if part not in self.finished:
+            raise Missing(f"part {part} was not finished")
+        waits = list(dict.fromkeys(self.passed.get(part, [])))  # each named once, in the order of rx
+        if waits:
+            raise Missing(f"part {part} had {'a wait' if len(waits) == 1 else 'waits'} passed: {', '.join(waits)}")
 
     def answer(self, name: str) -> float:
         if name not in self.answers:
@@ -604,6 +636,8 @@ def s006(s: Session):
 
 def s007(s: Session):
     s.need_part(7)
+    if 1 in s.parts:
+        s.need_finished(1)  # part 1 is read as well where the session has it, after part 7
     numbers: dict[str, float] = {}
     for path, kind in (("documented", "touch"), ("private", "contact")):
         lines = [line for line in s.lines if line.get("kind") == kind and line.get("part") in (1, 7)]
