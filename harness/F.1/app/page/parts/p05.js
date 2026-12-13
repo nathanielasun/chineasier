@@ -51,6 +51,15 @@ F1.register({
       if (m === h.PASSED) break;
       if (m.type === 'mode' && !(await h.padFor('go on'))) break;
     }
+    // At the fifth count the stroke is read on a moment before the reader stops and the pad is
+    // given back (X3 of the build's fifth round): the reckoning reads the finger in the 100 ms
+    // after each arrival, and the fifth had nothing after it. A pass or an end of write mode is
+    // not this path, and stops the reader at once, as before.
+    if (palms >= 5) {
+      h.say(`<h1>Draw slowly across the pad, and keep drawing</h1>
+        <p class="count">5 of 5 counted.</p>`);
+      await h.sleep(h.D.slow_after_ms);
+    }
     off();
     h.ink.enable(false);
     await h.invoke('reader', { on: false });

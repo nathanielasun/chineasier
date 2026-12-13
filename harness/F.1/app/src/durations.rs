@@ -57,6 +57,11 @@ pub struct Durations {
     pub stage_settle_ms: f64,
     /// A gesture of part 14 is over this long after its last event.
     pub gesture_over_ms: f64,
+    /// How long part 5's slow stroke is read after its fifth palm was counted, before the reader
+    /// stops and the pad is given back (X3 of the build's fifth round): the reckoning reads the
+    /// finger's samples in the 100 ms after each arrival. The same in both columns, since it is a
+    /// read and no pause for a person.
+    pub slow_after_ms: f64,
     /// The pause after the alert of part 9, before its question.
     pub alert_pause_ms: f64,
     /// The pause after Escape in part 9, before its question.
@@ -113,6 +118,7 @@ pub const OWNER: Durations = Durations {
     window_settle_ms: 1_500.0,
     stage_settle_ms: 300.0,
     gesture_over_ms: 1_500.0,
+    slow_after_ms: 500.0,
     alert_pause_ms: 800.0,
     escape_pause_ms: 500.0,
     settled_wait_ms: 4_000.0,
@@ -152,6 +158,7 @@ pub const REHEARSAL: Durations = Durations {
     window_settle_ms: 60.0,
     stage_settle_ms: 30.0,
     gesture_over_ms: 120.0,
+    slow_after_ms: 500.0,
     alert_pause_ms: 50.0,
     escape_pause_ms: 50.0,
     settled_wait_ms: 1_500.0,

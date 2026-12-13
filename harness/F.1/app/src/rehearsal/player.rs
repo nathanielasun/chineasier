@@ -483,7 +483,8 @@ impl Player {
     /// palms' arrivals before the palm comes down, so that each arrival is counted (`reader.rs`),
     /// and at a speed in time and not by the step, so that it has travelled more than the 2 mm in
     /// 200 ms that an arrival asks of it (X2 of the build's fifth round) however slowly the steps
-    /// come.
+    /// come. After the last palm it draws on for longer than the 100 ms after an arrival that the
+    /// reckoning reads, as the page reads on after the fifth count (X3), so that the log shows it.
     fn palm(&mut self, left: i64) {
         /// How fast the finger draws before a palm, in widths of the pad a second: 24 mm/s on the
         /// made-up pad, 4.8 mm in 200 ms.
@@ -510,6 +511,7 @@ impl Player {
         let on = ((next.0 + 0.02).min(0.95), next.1);
         self.carry(pen, next, on, 4, 0.32);
         if left <= 1 {
+            self.carry(pen, on, ((on.0 + 0.02).min(0.95), on.1), 20, 0.32);
             self.up(pen);
         }
     }
