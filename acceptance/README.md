@@ -45,6 +45,9 @@ the lines straight after it, each indented by five spaces. It has one of two for
   - `waits for ` and the units, each in backticks, that the test cannot be run without
     (the outline's section 4, "A unit that waits").
   - `slow`. The test takes minutes or hours and belongs to the slow part of the gate.
+    A test carries the mark when it installs the tree's dependencies in a copy of the
+    tree, builds the program, or runs the tools of every language there. The quick part
+    is run in every phase of every unit, so a test without the mark ends within seconds.
 - `by hand: `, the reason that no test can try it, a full stop, and then `Result: ` with
   the path of the file that its result is written to, in backticks. The file is in the
   unit's folder under `harness/`.
