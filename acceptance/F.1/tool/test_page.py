@@ -66,6 +66,12 @@ class Sentences(unittest.TestCase):
         self.assertIn("That touch was not in the lower left quarter of the pad.", text)
         self.assertNotIn("does not count from its lower left", text, "the trial's old warning is still there")
 
+    def test_s019_x6_a_finger_that_is_down_too_soon_is_told_so_under_the_stage(self) -> None:
+        # A finger already down when a target is reported, or set down in the 300 ms after, makes no choice and got no
+        # light, and nothing said so. The page now shows this sentence under the stage while that finger stays down. Only
+        # the words are tried here: that it shows under the stage and goes when the finger lifts is the page's behaviour.
+        self.assertIn("Too soon. Lift and touch again.", page_text())
+
 
 if __name__ == "__main__":
     unittest.main()
