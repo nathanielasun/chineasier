@@ -91,7 +91,8 @@ A window opens. The keys it uses:
 
 - **T** holds the pad: the pointer jumps to the middle of the window, freezes and vanishes.
   Nothing else holds it.
-- **Escape** lets the pad go, always.
+- **Escape** lets the pad go, always, and gives the pointer back at every press, even when
+  the pad is not held.
 - **Return** goes on; **Y** and **N** answer the page's questions; **1** and **2** choose
   where the page offers a choice.
 - **P** passes the wait on the screen, when the page waits for something that does not
