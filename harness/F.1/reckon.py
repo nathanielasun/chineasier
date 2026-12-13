@@ -292,22 +292,23 @@ class Session:
             and (tag is None or line.get("tag") == tag)
         ]
 
-    def need_part(self, *parts: int) -> None:
+    def need_part(self, *parts: int, forgive: dict[int, tuple[str, ...]] | None = None) -> None:
         """Every part named is in the session; then each, in the order named, which is the
-        statement's own, was finished with no wait passed. Both come before the numbers."""
+        statement's own, was finished with no wait passed. Both come before the numbers. `forgive`
+        names, for a part, waits whose pass costs the statement nothing."""
         for part in parts:
             if part not in self.parts:
                 raise Missing(f"no part {part} in the session")
         for part in parts:
-            self.need_finished(part)
+            self.need_finished(part, (forgive or {}).get(part, ()))
 
-    def need_finished(self, part: int) -> None:
+    def need_finished(self, part: int, forgive: tuple[str, ...] = ()) -> None:
         """A part that is read was finished (a `done` line among its lines read) and had no wait
-        passed (no `note` but `proceed` among them); else the statement gives no verdict. Where
-        both fail, the part was not finished, and the line says that alone."""
+        passed (no `note` but `proceed` among them, nor one of `forgive`); else the statement gives
+        no verdict. Where both fail, the part was not finished, and the line says that alone."""
         if part not in self.finished:
             raise Missing(f"part {part} was not finished")
-        waits = list(dict.fromkeys(self.passed.get(part, [])))  # each named once, in the reckoning's order
+        waits = [w for w in dict.fromkeys(self.passed.get(part, [])) if w not in forgive]  # each once, in order
         if waits:
             raise Missing(f"part {part} had {'a wait' if len(waits) == 1 else 'waits'} passed: {', '.join(waits)}")
 
@@ -516,10 +517,21 @@ def s002(s: Session):
     ]
 
 
+def no_touch(line: dict) -> bool:
+    """A `pressure` line said for no touch: its `stroke` is -1 (R3 of the build's fifth round)."""
+    return num(line.get("stroke"), -1) == -1
+
+
 def s003(s: Session):
-    s.need_part(1, 3)
+    # A pass of the wait `clicks` costs nothing where part 3 holds ten strokes that each clicked
+    # (R3; SESSION.md, statement 3): the clicks this statement reads are all there, and only the
+    # page's count of them failed (W1).
+    clicked_in_3 = {p.get("stroke") for p in s.of("pressure", 3) if num(p.get("stage")) >= 1 and not no_touch(p)}
+    forgiven = ("clicks",) if len(clicked_in_3) >= 10 else ()
+    s.need_part(1, 3, forgive={3: forgiven})
     presses = s.of("pressure", 1)
-    clicked = {p.get("stroke") for p in presses if num(p.get("stage")) >= 1}
+    # A line of no touch never makes -1 a stroke with a click (R3).
+    clicked = {p.get("stroke") for p in presses if num(p.get("stage")) >= 1 and not no_touch(p)}
     below = [p for p in presses if num(p.get("stage")) < 1 and p.get("stroke") not in clicked]
     by_stroke: dict[object, list[dict]] = {}
     for p in below:
@@ -539,6 +551,8 @@ def s003(s: Session):
     numbers: dict[str, float] = {}
     sets = {}
     any_pressed = False
+    # What each share is over, in the note's words (R3).
+    over: list[str] = []
     for name in SETS:
         grouped = strokes(s, s.of("touch", 1, name))
         kept = OrderedDict((k, v) for k, v in grouped.items() if k not in clicked)
@@ -551,6 +565,11 @@ def s003(s: Session):
                 hits += 1
         any_pressed = any_pressed or hits > 0
         numbers[f"pressed_share_{name}"] = share(hits, len(moving))
+        if moving:
+            moved = sum(1 for samples in kept.values() if any(x.moves for x in samples))
+            over.append(f"pressed_share_{name} is over {len(moving)} moving samples in {moved} strokes.")
+        else:
+            over.append(f"pressed_share_{name} is over no moving sample, so it says nothing.")
     click_events: dict[object, list[dict]] = {}
     for p in s.of("pressure", 3):
         click_events.setdefault(p.get("stroke"), []).append(p)
@@ -559,7 +578,13 @@ def s003(s: Session):
     numbers["pressed_share_click"] = share(click_hits, len(click_samples))
     numbers["pressure_events_no_click"] = float(len(below))
     holds = all(numbers[f"pressed_share_{name}"] < 0.01 for name in SETS)
-    notes = []
+    notes = list(over)
+    if "clicks" in s.passed.get(3, []) and forgiven:
+        notes.append(
+            f"Statement 3 gives a verdict though the wait clicks was passed in part 3: part 3 holds {len(clicked_in_3)} "
+            "strokes that each have a pressure line of stage 1 or more, so the clicks it reads are all there and only "
+            "the page's count of them failed."
+        )
     if any_pressed:
         documented = stat1(sets, lambda x: max(pressed_value(x, by_stroke) or 0.0, 0.0) if (pressed_value(x, by_stroke) or 0) > 0 else 0.0)
         numbers.update(ordered_stat1(documented, "doc_"))
