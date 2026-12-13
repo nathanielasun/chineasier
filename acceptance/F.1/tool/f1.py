@@ -1,0 +1,279 @@
+"""What the tests of unit F.1 share: made-up sessions in the form of harness/F.1/SESSION.md, and
+a call of the reckoning on them.
+
+Python's standard library alone. Nothing here starts the application or touches the pointer:
+a session is a few lines of JSON written to a temporary folder outside the tree.
+
+The pad of every made-up session is 128 by 64 mm, and positions are multiples of 1/128, so
+that every distance in mm is exact and equal speeds are equal to the last bit.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+HARNESS = ROOT / "harness" / "F.1"
+RECKON = HARNESS / "reckon.py"
+COMMIT = "f1" * 20  # a commit that no real result has
+W, H = 128.0, 64.0
+X0 = 0.25  # 32 mm from the left
+
+ANSWERS = {
+    "s006_seen": 0,
+    "s008_lag": 0,
+    "s009_trial_alert_heard": 1,
+    "s009_alert_sounded": 0,
+    "s015_seen": 0,
+    "s016_flash": 0,
+    "s017_seen_moving": 1,
+    "s018_ring_seen_moving": 1,
+    "s018_stroke_seen_moving": 1,
+}
+
+STAT1 = [
+    "moving_share_pressed",
+    "median_light",
+    "median_normal",
+    "median_firm",
+    "firm_light_ratio",
+    "firm_above_p80_share",
+    "roughness_light",
+    "roughness_normal",
+    "roughness_firm",
+    "spread_light",
+    "spread_normal",
+    "spread_firm",
+    "rank_corr_light",
+    "rank_corr_normal",
+    "rank_corr_firm",
+    "median_slow_light",
+    "median_slow_normal",
+    "median_slow_firm",
+    "median_fast_light",
+    "median_fast_normal",
+    "median_fast_firm",
+    "raw_min",
+    "raw_max",
+]
+PLACES = ["NW", "N", "NE", "E", "SE", "S", "SW", "W"]
+
+
+def snapshot(folder: Path) -> dict[str, tuple[int, int]]:
+    """Every file under a folder with its size and time, leaving out what a build leaves."""
+    found: dict[str, tuple[int, int]] = {}
+    for where, folders, files in os.walk(folder):
+        folders[:] = [name for name in folders if name not in ("target", "node_modules", "__pycache__")]
+        for name in files:
+            path = Path(where) / name
+            status = path.stat()
+            found[str(path.relative_to(folder))] = (status.st_size, status.st_mtime_ns)
+    return found
+
+
+class Log:
+    """The lines of a made-up session."""
+
+    def __init__(self) -> None:
+        self.rows: list[dict] = []
+        self.strokes = 0
+        self.scans = 0
+
+    def put(self, kind: str, rx: float, t: float | None = None, **fields: object) -> None:
+        row: dict = {"kind": kind, "t": rx if t is None else t, "rx": rx}
+        row.update(fields)
+        self.rows.append(row)
+
+    def devices(self, width: float = W, height: float = H) -> "Log":
+        for path in ("documented", "private"):
+            self.put("device", 0, path=path, width_mm=width, height_mm=height)
+        return self
+
+    def new_stroke(self) -> int:
+        self.strokes += 1
+        return self.strokes
+
+    def times(self, count: int, t0: float, dt: float, dts: list[float] | None) -> list[float]:
+        gaps = dts if dts is not None else [dt] * (count - 1)
+        out = [t0]
+        for gap in gaps:
+            out.append(out[-1] + gap)
+        return out
+
+    def touch_stroke(
+        self,
+        part: int,
+        tag: str,
+        steps: list[int],
+        t0: float = 1000,
+        dt: float = 10,
+        dts: list[float] | None = None,
+        x0: float = X0,
+        y: float = 0.5,
+        own: float = 0,
+        end: str = "up",
+        fingers: int = 1,
+        resting: int = 0,
+        resting_after: int = 0,
+        stray: int = 0,
+    ) -> int:
+        """A stroke of the documented path: a sample for each position, `steps` mm apart."""
+        sid = self.new_stroke()
+        cumulative = [0]
+        for step in steps:
+            cumulative.append(cumulative[-1] + step)
+        times = self.times(len(cumulative), t0, dt, dts)
+        for i, (mm, rx) in enumerate(zip(cumulative, times)):
+            phase = "down" if i == 0 else (end if i == len(cumulative) - 1 else "move")
+            extra = {"stray": stray} if stray else {}
+            self.put(
+                "touch", rx, rx + own, part=part, tag=tag, phase=phase, stroke=sid,
+                x=x0 + mm / W, y=y, resting=resting if i == 0 else resting_after, fingers=fingers, **extra,
+            )
+        return sid
+
+    def contact_stroke(
+        self,
+        part: int,
+        tag: str,
+        pressures: list[float],
+        steps: list[int] | None = None,
+        t0: float = 1000,
+        dt: float = 10,
+        dts: list[float] | None = None,
+        x0: float = X0,
+        y: float = 0.5,
+        role: str | None = None,
+        xs: list[float] | None = None,
+    ) -> int:
+        """A stroke of the private path: a contact in a scan of its own for each pressure."""
+        sid = self.new_stroke()
+        count = len(pressures)
+        steps = steps if steps is not None else [1] * (count - 1)
+        cumulative = [0]
+        for step in steps:
+            cumulative.append(cumulative[-1] + step)
+        times = self.times(count, t0, dt, dts)
+        for i, (p, rx) in enumerate(zip(pressures, times)):
+            self.scans += 1
+            extra = {"role": role} if role else {}
+            self.put(
+                "contact", rx, part=part, tag=tag, scan=self.scans, stroke=sid,
+                x=xs[i] if xs is not None else x0 + cumulative[i] / W, y=y,
+                pressure=p, f48=2 * p, raw="00" * 96, **extra,
+            )
+        return sid
+
+    def lines(self) -> list[dict]:
+        return sorted(self.rows, key=lambda row: row["rx"])  # stable: ties keep their order
+
+
+class Outcome:
+    def __init__(self, done: subprocess.CompletedProcess[str], results: Path) -> None:
+        self.status = done.returncode
+        self.stdout = done.stdout
+        self.stderr = done.stderr
+        self.results = results
+
+    def said(self) -> str:
+        return f"status {self.status}\nstdout:\n{self.stdout[-2000:]}\nstderr:\n{self.stderr[-2000:]}"
+
+    def path(self, number: int) -> Path:
+        return self.results / f"s{number:03d}.json"
+
+    def has(self, number: int) -> bool:
+        return self.path(number).is_file()
+
+
+class ReckonCase(unittest.TestCase):
+    """A test case that calls the reckoning and reads what it wrote."""
+
+    def reckon(
+        self,
+        log: Log | list[dict],
+        answers: dict | None = None,
+        dirty: bool = False,
+        commit: str = COMMIT,
+        lines: list[str] | None = None,
+    ) -> Outcome:
+        holder = Path(tempfile.mkdtemp(prefix="chineasier-f1-"))
+        self.addCleanup(shutil.rmtree, holder, True)
+        session = holder / "session"
+        results = holder / "results"
+        session.mkdir()
+        rows = log.lines() if isinstance(log, Log) else log
+        (session / "log.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+        merged = {**ANSWERS, **(answers or {})}
+        (session / "answers.json").write_text(json.dumps({k: v for k, v in merged.items() if v is not None}))
+        (session / "build.json").write_text(json.dumps({"commit": commit, "dirty": dirty}))
+        before = snapshot(HARNESS)
+        done = subprocess.run(
+            [sys.executable, str(RECKON), str(session), str(results)],
+            cwd=holder, capture_output=True, text=True, timeout=120, check=False,
+        )
+        after = snapshot(HARNESS)
+        out = Outcome(done, results)
+        self.assertEqual(before, after, "the reckoning changed something under harness/F.1/\n" + out.said())
+        self.assertEqual(out.status, 0, "the reckoning did not read the session\n" + out.said())
+        return out
+
+    def result(self, out: Outcome, number: int) -> dict:
+        self.assertTrue(out.has(number), f"no result s{number:03d}.json\n" + out.said())
+        data = json.loads(out.path(number).read_text())
+        for field in ("unit", "statement", "verdict", "commit", "numbers"):
+            self.assertIn(field, data)
+        self.assertEqual(data["unit"], "F.1")
+        self.assertEqual(data["statement"], number)
+        self.assertIn(data["verdict"], ("holds", "fails"))
+        self.assertEqual(data["commit"], COMMIT)
+        self.assertIsInstance(data["numbers"], dict)
+        for name, value in data["numbers"].items():
+            self.assertIsInstance(name, str)
+            self.assertTrue(
+                isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value),
+                f"{name} is not a number: {value!r}",
+            )
+        if "note" in data:
+            self.assertIsInstance(data["note"], str)
+        return data
+
+    def check(
+        self,
+        out: Outcome,
+        number: int,
+        verdict: str,
+        names: list[str] | None = None,
+        values: dict[str, float] | None = None,
+    ) -> dict:
+        """The result is of this verdict, holds these names, and these values to 7 places."""
+        data = self.result(out, number)
+        self.assertEqual(data["verdict"], verdict, f"s{number:03d}: {json.dumps(data['numbers'])}")
+        for name in names or []:
+            self.assertIn(name, data["numbers"], f"s{number:03d} lacks {name}")
+        for name, want in (values or {}).items():
+            self.assertIn(name, data["numbers"], f"s{number:03d} lacks {name}")
+            self.assertAlmostEqual(data["numbers"][name], want, places=6, msg=f"s{number:03d} {name}")
+        return data
+
+    def says(self, out: Outcome, number: int, word: str) -> None:
+        self.assertRegex(out.stdout, rf"(?m)^s{number:03d} {word}\b", out.said())
+
+
+def git(*words: str) -> list[str]:
+    """The lines a git command prints in the tree, without git's variables of place."""
+    environment = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    done = subprocess.run(["git", *words], cwd=ROOT, env=environment, capture_output=True, text=True, check=False)
+    return [line for line in done.stdout.splitlines() if line]
+
+
+def has_text(path: Path, pattern: str) -> bool:
+    return re.search(pattern, path.read_text(errors="replace")) is not None
