@@ -198,7 +198,9 @@ pub fn pointer() -> Option<(f64, f64)> {
 /// never sent (three of a four-finger swipe in the first sitting) was held as the pen for 208
 /// seconds, through two ends of write mode. A touch still down is then a new stroke, which is not
 /// the pen, at its next event. The core lives on the main thread: from another thread the work
-/// is sent there. Writes a `diag` line where touches were forgotten.
+/// is sent there. Writes a `diag` line `touches_forgotten` each time, with the count 0 where the
+/// table held nothing (X11 of the build's fifth round: the rehearsal's test reads a line at every
+/// entry and every end).
 fn forget_touches(why: &'static str) {
     on_main(move || {
         let forgotten = core::with(|core| {
@@ -210,9 +212,7 @@ fn forget_touches(why: &'static str) {
         if let Ok(mut pen_at) = crate::capture::PEN_AT.lock() {
             pen_at.2 = false;
         }
-        if forgotten > 0 {
-            log::put("diag", fields! {"name" => "touches_forgotten", "count" => forgotten, "at" => why});
-        }
+        log::put("diag", fields! {"name" => "touches_forgotten", "count" => forgotten, "at" => why});
     });
 }
 
