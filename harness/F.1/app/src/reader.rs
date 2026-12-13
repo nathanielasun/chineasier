@@ -12,8 +12,11 @@
 //!   first scans of each count of contacts are checked, one contact, two, three and more each
 //!   apart, since a wrong length shows only from the second record on: identifiers small,
 //!   states known, positions on the pad, the record's own frame and time matching the scan's.
-//!   Where a check fails, the reader stops and logs `reader_ended` with `checks_failed`; where
-//!   no device is found, with `no_device`.
+//!   Where a check fails, the reader logs `reader_ended` with `checks_failed`, the check, and
+//!   the scan as the callback gave it, and goes on raw-only for the rest of that start of the
+//!   reader: it reads no field, and writes each scan's bytes as a `rawscan` line, so that a
+//!   failed check does not cost the bytes that settle the record's layout (R3 of the build's
+//!   repair). Where no device is found, it logs `reader_ended` with `no_device` and stops.
 //!
 //! Every contact is logged whole, its 96 bytes in hexadecimal, beside the fields read from it:
 //! the float at byte 52, which file 03 takes for the pressure, and the float at byte 48, which
@@ -85,9 +88,6 @@ static OPENED: OnceLock<Result<Framework, String>> = OnceLock::new();
 static DEVICE: Mutex<Option<Held>> = Mutex::new(None);
 static RUNNING: AtomicBool = AtomicBool::new(false);
 static ENDED: AtomicBool = AtomicBool::new(false);
-/// Why the first scans failed their checks, once they have: the reader stays off for the rest
-/// of this start, and each part that asks for it logs its end again.
-static FAILED: Mutex<Option<String>> = Mutex::new(None);
 
 fn symbol(handle: *mut c_void, name: &str) -> Result<*mut c_void, String> {
     let c_name = std::ffi::CString::new(name).map_err(|e| e.to_string())?;
@@ -279,6 +279,8 @@ struct Scans {
     /// For each count of contacts, how many scans of that count this start of the reader has
     /// checked.
     checked: HashMap<usize, u32>,
+    /// Set by a failed check: the rest of this start of the reader is raw-only.
+    raw_only: bool,
     /// Live identifiers of contacts and the stroke each belongs to.
     strokes: HashMap<i32, u64>,
     next_stroke: u64,
@@ -335,19 +337,39 @@ fn check(record: &[u8], frame: i32, timestamp: f64) -> Option<String> {
     None
 }
 
-fn end(cause: &str, detail: &str) {
+/// No device, or no framework: the reader logs its end and stops.
+fn no_device(detail: &str) {
     if ENDED.swap(true, Ordering::SeqCst) {
         return;
     }
-    if cause == "checks_failed"
-        && let Ok(mut failed) = FAILED.lock()
-    {
-        *failed = Some(detail.to_string());
-    }
-    log::put("event", fields! {"name" => "reader_ended", "cause" => cause, "detail" => detail});
-    stream::send(json!({"type": "reader", "ended": cause, "detail": detail}));
+    log::put("event", fields! {"name" => "reader_ended", "cause" => "no_device", "detail" => detail});
+    stream::send(json!({"type": "reader", "ended": "no_device", "detail": detail}));
     // Stopped from another thread than the framework's own.
     std::thread::spawn(stop);
+}
+
+/// A check of the first scans failed: the event carries the check and the scan as the
+/// callback gave it, its count, time and frame and its bytes, and the reader goes on raw-only.
+fn checks_failed(check: &str, count: i32, timestamp: f64, frame: i32, bytes: &[u8]) {
+    log::put(
+        "event",
+        fields! {
+            "name" => "reader_ended", "cause" => "checks_failed", "check" => check,
+            "count" => count, "cb_time" => timestamp, "cb_frame" => frame, "raw" => hex(bytes),
+        },
+    );
+    stream::send(json!({"type": "reader", "ended": "checks_failed", "raw_only": true, "check": check}));
+}
+
+/// One scan of the raw-only reader: no field read, the bytes as given.
+fn rawscan(count: i32, timestamp: f64, frame: i32, bytes: &[u8], rx: f64) {
+    log::put(
+        "rawscan",
+        fields! {
+            "t" => timestamp * 1000.0, "rx" => rx, "count" => count, "cb_time" => timestamp,
+            "cb_frame" => frame, "raw" => hex(bytes),
+        },
+    );
 }
 
 extern "C" fn on_scan(_device: Device, contacts: *const u8, count: i32, timestamp: f64, frame: i32) -> i32 {
@@ -355,27 +377,45 @@ extern "C" fn on_scan(_device: Device, contacts: *const u8, count: i32, timestam
         return 0;
     }
     let rx = now_ms();
+    let given = count;
     let count = usize::try_from(count).unwrap_or(0).min(64);
-    if contacts.is_null() && count > 0 {
-        end("checks_failed", "contacts given as a null pointer");
-        return 0;
-    }
-    // SAFETY: the framework gives `count` records of RECORD bytes from `contacts`; the first
-    // scans are checked for that length, and the reader stops at the first that does not fit.
-    let bytes = if count == 0 { &[][..] } else { unsafe { std::slice::from_raw_parts(contacts, count * RECORD) } };
+    // SAFETY: the framework gives `count` records of RECORD bytes from `contacts`. That many
+    // bytes are read, and no more, whatever the checks find; none where the pointer is null.
+    let bytes = if count == 0 || contacts.is_null() {
+        &[][..]
+    } else {
+        unsafe { std::slice::from_raw_parts(contacts, count * RECORD) }
+    };
     let pen_at = crate::capture::PEN_AT.lock().map(|p| *p).unwrap_or((0.0, 0.0, false));
     let mut held = SCANS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let scans = held.get_or_insert_with(|| Scans { checked: HashMap::new(), strokes: HashMap::new(), next_stroke: base(), next_scan: base() });
+    let scans = held.get_or_insert_with(|| Scans {
+        checked: HashMap::new(),
+        raw_only: false,
+        strokes: HashMap::new(),
+        next_stroke: base(),
+        next_scan: base(),
+    });
+    if scans.raw_only {
+        drop(held);
+        rawscan(given, timestamp, frame, bytes, rx);
+        return 0;
+    }
     let checked = scans.checked.entry(count).or_insert(0);
-    if count > 0 && *checked < CHECKED_SCANS {
+    let wrong = if contacts.is_null() && count > 0 {
+        Some("the contacts were given as a null pointer".to_string())
+    } else if count > 0 && *checked < CHECKED_SCANS {
         *checked += 1;
-        for record in bytes.chunks_exact(RECORD) {
-            if let Some(wrong) = check(record, frame, timestamp) {
-                drop(held);
-                end("checks_failed", &wrong);
-                return 0;
-            }
-        }
+        bytes.chunks_exact(RECORD).enumerate().find_map(|(index, record)| {
+            check(record, frame, timestamp).map(|wrong| format!("contact {} of {count}: {wrong}", index + 1))
+        })
+    } else {
+        None
+    };
+    if let Some(wrong) = wrong {
+        scans.raw_only = true;
+        drop(held);
+        checks_failed(&wrong, given, timestamp, frame, bytes);
+        return 0;
     }
     let scan = scans.next_scan;
     scans.next_scan += 1;
@@ -433,16 +473,11 @@ fn start() {
     if RUNNING.load(Ordering::SeqCst) {
         return;
     }
-    if let Some(detail) = FAILED.lock().ok().and_then(|failed| failed.clone()) {
-        ENDED.store(false, Ordering::SeqCst);
-        end("checks_failed", &format!("already, at an earlier start of the reader: {detail}"));
-        return;
-    }
     let fw = match framework() {
         Ok(fw) => fw,
         Err(error) => {
             ENDED.store(false, Ordering::SeqCst);
-            end("no_device", &error);
+            no_device(&error);
             return;
         }
     };
@@ -457,7 +492,7 @@ fn start() {
         if device.is_null() {
             drop(held);
             ENDED.store(false, Ordering::SeqCst);
-            end("no_device", "the framework lists no device and has no default");
+            no_device("the framework lists no device and has no default");
             return;
         }
         let d = describe_device(fw, device);
@@ -477,13 +512,15 @@ fn start() {
     };
     drop(held);
     ENDED.store(false, Ordering::SeqCst);
-    // A new start of the reader checks its first scans again and knows no live contact; the
-    // numbers of strokes and scans run on across the starts of the reader within this start of
-    // the application (R12 of the build's repair; SESSION.md, `contact`).
+    // A new start of the reader checks its first scans again, reads its fields again where
+    // the last start went raw-only, and knows no live contact; the numbers of strokes and scans
+    // run on across the starts of the reader within this start of the application (R12 of the
+    // build's repair; SESSION.md, `contact`).
     if let Ok(mut scans) = SCANS.lock()
         && let Some(scans) = scans.as_mut()
     {
         scans.checked.clear();
+        scans.raw_only = false;
         scans.strokes.clear();
     }
     RUNNING.store(true, Ordering::SeqCst);
