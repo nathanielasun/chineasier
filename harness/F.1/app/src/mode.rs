@@ -51,7 +51,9 @@ static LAST_ACTIVITY: AtomicU64 = AtomicU64::new(0);
 static SWITCH: Mutex<Switch> = Mutex::new(Switch::const_default());
 static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
 
-/// The system's calls of the switch, each one call of the one function on the cursor.
+/// The system's calls of the switch, each one call of the one function on the cursor. A
+/// rehearsal never reaches them: `with_system` gives the switch the made-up cursor in their
+/// place, and the function on the cursor would end a rehearsal before any call besides.
 struct Calls;
 
 fn call(op: Op) -> Result<(), String> {
@@ -95,6 +97,7 @@ fn with_system<R>(work: impl FnOnce(&mut dyn System) -> R) -> R {
 /// made through the same seam as the switch's calls; gives the words of its result for the log.
 #[must_use]
 pub fn attach_at_start() -> String {
+    // A rehearsal's start attaches its made-up cursor and never reaches the call.
     match crate::rehearsal::cursor() {
         Some(mut made_up) => format!("{:?}", made_up.attach()),
         None => format!("{:?}", cursor::cursor(Op::Attach)),
@@ -144,6 +147,7 @@ pub fn touched() {
 /// made-up pointer is.
 #[must_use]
 pub fn pointer() -> Option<(f64, f64)> {
+    // A rehearsal never reaches the read below: its made-up cursor answers here.
     if let Some(made_up) = crate::rehearsal::cursor() {
         return Some(made_up.at());
     }
@@ -319,7 +323,8 @@ pub fn repark(why: &str) {
 }
 
 /// For a panic or a signal: gives the cursor back at once, through the switch where its lock
-/// can be had, and otherwise by the mirrors of what it did. Any thread.
+/// can be had, and otherwise by the mirrors of what it did. Any thread. Every way through goes
+/// by `with_system`, so that a rehearsal gives its made-up cursor back.
 pub fn restore_now() {
     view::HIT.store(false, Ordering::SeqCst);
     match SWITCH.try_lock() {

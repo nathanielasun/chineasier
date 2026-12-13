@@ -125,6 +125,7 @@ pub fn cursor(op: Op) -> Result<Answer, Refusal> {
     }
     let done = |error: CGError| Ok(Answer::Done { error: error.0 });
     match op {
+        // No rehearsal reaches any arm below: the trap above has ended it.
         Op::Park { x, y } => {
             // The source of the combined session state stands for the local hardware events;
             // zero is the interval asked for (file 03 section 4.1, the second trap). Whether it

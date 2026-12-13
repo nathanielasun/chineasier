@@ -12,6 +12,31 @@
 //!
 //! A process that never set it, as the test executable that takes in single files, counts as
 //! real.
+//!
+//! Every call on the cursor, on events and on power that the first read of the build found
+//! (its `sound` lines), and why a rehearsal cannot reach it; each guard says it again:
+//!
+//! - The one function on the cursor (`cursor.rs`) ends a rehearsal with 87 before any call,
+//!   and with it the event it makes to read the pointer and the suppression interval it sets
+//!   when it parks. Its callers:
+//!   - the switch's five calls (`mode.rs`, `Calls`): `with_system` puts the made-up cursor of
+//!     `rehearsal.rs` in their place, for turning on and off, Escape, parking again and the
+//!     restore of a panic or a signal;
+//!   - `mode::pointer`, which the readings of `session.rs` and the reading at the view's middle
+//!     call: it reads the made-up pointer;
+//!   - the attach of an ordinary start (`mode::attach_at_start`): the made-up cursor's;
+//!   - the watcher's reading, attach and show (`f1-watcher.rs`): a rehearsal's watcher reads
+//!     nothing and writes that it would have attached and shown;
+//!   - `f1-restore`, which no rehearsal starts, and which sets itself real.
+//! - tao and wry call the cursor only through `set_cursor_grab`, `set_cursor_visible` and
+//!   `set_cursor_position`, which the harness never calls.
+//! - Events: the local key monitor (`keys.rs`) is not installed in a rehearsal, nor the
+//!   observers of sleep and waking; the native view is never hit and takes no real event
+//!   (`view.rs`); the private framework is never opened (`reader.rs`).
+//! - Power: `pmset` is not run (`session::armed_key`).
+//! - Besides: no full screen is asked for, the application is an accessory not activated at its
+//!   launch, and its window is never focused or key (`session.rs`, `setup`); the alert is not
+//!   sounded.
 
 use std::sync::OnceLock;
 
