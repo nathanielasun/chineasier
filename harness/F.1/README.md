@@ -109,7 +109,9 @@ It prints its eighteen lines and writes no file, since a rehearsal gives no resu
 say `fails` by design: the rehearsal shortens part 15's ten minutes, and its watcher reads no
 pointer after part 18's kills. To rehearse again from the beginning, give another name, as
 `--rehearse --session rehearsal-2`. A folder holds one kind of session: a rehearsal is refused
-in your session's folder, and your session in a rehearsal's.
+in your session's folder, and your session in a rehearsal's. A folder keeps its parts too: a
+start in it whose `--parts` differ from those it was begun with, or that gives none where it
+was begun with a list, or a list where it was begun with none, is refused.
 
 ## Start the session
 
@@ -205,8 +207,10 @@ start it from the top folder of the repository:
 The trial comes first, as at every start. Then the page runs those eight parts, in the order
 of the table above, and ends. A session of chosen parts has no part 18: the harness never
 kills itself in it, and a list of parts with 18 in it is refused. To stop and go on another
-time, start it again with exactly the same command, `--parts` and its list included: the
-page goes on with the first of the eight parts not yet done.
+time, start it again with exactly the same command, `--parts` and its list included, as it
+was written: the page goes on with the first of the eight parts not yet done. A session keeps
+its parts: a start of `session-2` with another list, the same parts in another order, or no
+`--parts` at all is refused and starts nothing.
 
 Four things, plainly:
 
