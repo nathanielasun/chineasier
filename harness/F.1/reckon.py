@@ -143,7 +143,8 @@ class Session:
             text = (folder / "log.jsonl").read_text()
         except OSError as error:
             raise Unreadable(f"the log could not be read: {error}") from error
-        # Every line of the log, in its order: a path's fastest delivery is taken over these.
+        # Every line of the log, in the order in which it was written: a path's fastest delivery
+        # is taken over these, and nothing is reckoned from a line's place among them.
         self.every: list[dict] = []
         for number, raw in enumerate(text.splitlines(), 1):
             if not raw.strip():
@@ -154,19 +155,24 @@ class Session:
                 raise Unreadable(f"line {number} of the log is not JSON: {error}") from error
             if isinstance(line, dict):
                 self.every.append(line)
+        # The log is read in the order of `rx`, the one clock of the session, and not of the file
+        # (S2 of the build's second repair): the page's `ink` lines come in batches, after lines
+        # of a later `rx`. Lines of one `rx` keep the file's order, since the sort is stable.
+        ordered = sorted(self.every, key=lambda line: num(line.get("rx")))
         # The lines that are read (SESSION.md, "Conventions of the reckoning"): no `rawscan` and
-        # no `note` line; and of every part but 18, only those after its last `start` mark in
-        # the log, so that a part done again from its beginning is reckoned from its last
-        # beginning. Part 18 is read whole: its runs are taken up again where they stood.
-        kept = [line for line in self.every if line.get("kind") not in UNREAD]
-        last_start: dict[int, int] = {}
-        for index, line in enumerate(kept):
+        # no `note` line; and of every part but 18, only those whose `rx` is not before its last
+        # `start` mark, the one of the greatest `rx`, so that a part done again from its
+        # beginning is reckoned from its last beginning. Part 18 is read whole: its runs are
+        # taken up again where they stood.
+        kept = [line for line in ordered if line.get("kind") not in UNREAD]
+        last_start: dict[int, float] = {}
+        for line in kept:
             part = line.get("part")
             if line.get("kind") == "mark" and line.get("name") == "start" and isinstance(part, int) and part != 18:
-                last_start[part] = index
+                last_start[part] = num(line.get("rx"))  # in the order of rx: the last is the greatest
         self.lines: list[dict] = [
-            line for index, line in enumerate(kept)
-            if not (isinstance(line.get("part"), int) and index <= last_start.get(line["part"], -1))
+            line for line in kept
+            if not (isinstance(line.get("part"), int) and num(line.get("rx")) < last_start.get(line["part"], -math.inf))
         ]
         try:
             build = json.loads((folder / "build.json").read_text())
@@ -235,7 +241,7 @@ class Sample:
 
 
 def strokes(session: Session, lines: list[dict]) -> "OrderedDict[object, list[Sample]]":
-    """The lines grouped by their stroke, in the log's order, each sample with its speed."""
+    """The lines grouped by their stroke, in the order of `rx` (the session's), each sample with its speed."""
     grouped: OrderedDict[object, list[Sample]] = OrderedDict()
     for line in lines:
         grouped.setdefault(line.get("stroke"), []).append(Sample(line, session.mm(line)))
