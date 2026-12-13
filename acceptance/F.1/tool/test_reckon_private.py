@@ -476,5 +476,115 @@ class Statement5Round5(ReckonCase):
         self.assertRegex(out.stdout, r"(?m)^s005 none: part 5 was not finished$", out.said())
 
 
+def scan_of(rx: int) -> int:
+    """One scan number for every contact received at one `rx` (the scans of these sessions are 10 ms apart)."""
+    return 90000 + rx // 10
+
+
+def slow_block(log: Log) -> Log:
+    """The log of `block_log` with the contacts and the `palm_arrives` events of its slow stroke taken out, for a test
+    to put its own slow stroke in (the palm-down blocks and the touches stay)."""
+    log.rows = [
+        row for row in log.rows
+        if not (row.get("part") == 5 and row.get("tag") == "slow" and row["kind"] in ("contact", "event"))
+    ]
+    return log
+
+
+def slow_contact(log: Log, identifier: int, first: int, last: int, pressure, steps: int, y: float) -> int:
+    """A contact of the slow stroke every 10 ms from rx `first` to `last`, in the scan of its `rx`; `pressure` is a number
+    or a function of `rx`; `steps` mm a sample along the pad (0 for a heel at rest). Gives the stroke's number."""
+    rxs = list(range(first, last + 1, 10))
+    values = [pressure(rx) if callable(pressure) else pressure for rx in rxs]
+    return log.contact_stroke(
+        5, "slow", values, steps=[steps] * (len(rxs) - 1), t0=first, identifier=identifier, y=y,
+        x0=X0 + (first - 5000) * steps / 10 / W, scans=[scan_of(rx) for rx in rxs],
+    )
+
+
+def arrives(log: Log, rx: int, arriving: int, touching: int, stroke: int) -> None:
+    log.put("event", rx, part=5, tag="slow", name="palm_arrives", arriving=arriving, touching=touching, stroke=stroke)
+
+
+class Statement5Arrivals(ReckonCase):
+    """X2: an arrival is counted by the arriving contact's stroke and the finger's sample before it; one with fewer than
+    three finger samples after it is cut short."""
+
+    NAMES = ["palm_arrivals_while_drawing", "palm_arrivals_cut_short", "arrival_change_median"]
+
+    def test_s019_x2_the_fingers_landing_beside_a_resting_heel_is_no_arrival_even_after_an_earlier_stroke(self) -> None:
+        # The finger draws 5000 to 5390 (pressure 20, then 30 from 5100); a heel (identifier 2, not moving) lands at 5100
+        # (a palm's arrival: +10 over 20 is 0.5) and rests to 5590; the finger lifts after its sample of 5390, and a new
+        # finger stroke (identifier 3, pressure 60) lands at 5400 beside the heel, with an event written for it (the
+        # contact that comes into touch is the finger's). That one has a finger sample in the 100 ms before it (A's) but
+        # its arriving contact is a finger's, so it is no arrival. Wrong reckoning caught: counting any event with a
+        # finger sample before it (two arrivals, the medians 0.75 where the finger's landing gives 1.0 against A's 30).
+        log = slow_block(block_log(22, 20, 22, 20))
+        slow_contact(log, 1, 5000, 5390, lambda rx: 20 if rx < 5100 else 30, 1, 0.5)
+        heel = slow_contact(log, 2, 5100, 5590, 50, 0, 0.25)
+        landing = slow_contact(log, 3, 5400, 5590, 60, 1, 0.5)
+        arrives(log, 5100, 2, 1, heel)
+        arrives(log, 5400, 3, 2, landing)
+        out = self.reckon(log)
+        self.check(
+            out, 5, "holds", self.NAMES,
+            {
+                "palm_arrivals_while_drawing": 1, "palm_arrivals_cut_short": 0, "arrival_change_median": 0.5,
+                "arrival_change_signed_median": 0.5,
+            },
+        )
+
+    def cut_short(self, finger_end: int):
+        """The finger draws to `finger_end` (pressure 20, 30 from 5100, 60 from 5300); a heel (identifier 2) arrives at 5100
+        and stays ten samples, and again (a new stroke) at 5300, beside the finger for the samples that the finger has from
+        5300 to `finger_end`: one, two or three."""
+        log = slow_block(block_log(22, 20, 22, 20))
+        slow_contact(log, 1, 5000, finger_end, lambda rx: 20 if rx < 5100 else 30 if rx < 5300 else 60, 1, 0.5)
+        first = slow_contact(log, 2, 5100, 5190, 50, 0, 0.25)
+        second = slow_contact(log, 2, 5300, finger_end, 50, 0, 0.25)
+        arrives(log, 5100, 2, 1, first)
+        arrives(log, 5300, 2, 1, second)
+        return self.reckon(log)
+
+    def test_s019_x2_three_finger_samples_after_an_arrival_are_enough(self) -> None:
+        # The finger has 5300, 5310 and 5320 in the 100 ms after the second arrival. The changes: at 5100 from 20 to 30 is
+        # 0.5; at 5300 from 30 (5200 to 5290) to 60 is 1.0; median 0.75. Wrong reckoning caught: dropping an arrival that
+        # has three (a cut short at 0.5, or at `fewer than four`).
+        out = self.cut_short(5320)
+        self.check(
+            out, 5, "holds", self.NAMES,
+            {
+                "palm_arrivals_while_drawing": 2, "palm_arrivals_cut_short": 0, "arrival_change_median": 0.75,
+                "arrival_change_signed_median": 0.75,
+            },
+        )
+
+    def test_s019_x2_two_finger_samples_after_an_arrival_cut_it_short(self) -> None:
+        # Two samples (5300, 5310): the arrival is still one of the arrivals while the finger draws, is counted as cut
+        # short, and is left out of both medians, which are those of the first alone: 0.5. Wrong reckoning caught: the
+        # median over both (0.75), or the cut-short arrival left out of the count of arrivals (1).
+        out = self.cut_short(5310)
+        self.check(
+            out, 5, "holds", self.NAMES,
+            {
+                "palm_arrivals_while_drawing": 2, "palm_arrivals_cut_short": 1, "arrival_change_median": 0.5,
+                "arrival_change_signed_median": 0.5,
+            },
+        )
+
+    def test_s019_x2_one_finger_sample_after_an_arrival_cuts_it_short_too(self) -> None:
+        # One sample (5300), as at the fifth count when the page stopped the reader at once.
+        out = self.cut_short(5300)
+        self.check(
+            out, 5, "holds", self.NAMES,
+            {"palm_arrivals_while_drawing": 2, "palm_arrivals_cut_short": 1, "arrival_change_median": 0.5},
+        )
+
+    def test_s019_x2_with_no_cut_short_arrival_the_name_is_there_and_nought(self) -> None:
+        # The plain session of `block_log`: its three arrivals have forty-odd finger samples each after them.
+        out = self.reckon(block_log(22, 20, 22, 20))
+        self.check(out, 5, "holds", ["palm_arrivals_cut_short"], {"palm_arrivals_cut_short": 0})
+
+
 if __name__ == "__main__":
     unittest.main()
