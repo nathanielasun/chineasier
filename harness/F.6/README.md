@@ -123,7 +123,9 @@ it, and goes straight to the sleep part, which you then take as the list above s
 takes about two minutes and makes a session of its own, which holds that part alone. Then
 run the reckoning, as the next section says, on each session, the first and this one: each
 gives a result for the statements whose parts it holds, and a line `no result` for the
-others. Tell the lead both results folders.
+others. The result of the sleep from this session says in its note that the laptop slept
+with the squares alone and no atlas held, since this part draws no characters. Tell the
+lead both results folders.
 
 ## Working out the results
 
