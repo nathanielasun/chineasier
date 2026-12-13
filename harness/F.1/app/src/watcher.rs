@@ -248,10 +248,16 @@ pub fn ask_questions(session: &Path, log_path: &Path) {
                 _ => {}
             }
         };
-        answers.insert(name.clone(), json!(value));
-        if let Ok(text) = serde_json::to_string_pretty(&Value::Object(answers.clone())) {
-            let _ = std::fs::write(&answers_path, text + "\n");
-        }
-        eprintln!("Kept as {name} = {value}.");
+        keep_answer(&answers_path, &mut answers, &name, value);
     }
+}
+
+/// Keeps one answer to a question of the watcher in answers.json, with the others, and says so
+/// in the terminal.
+fn keep_answer(answers_path: &Path, answers: &mut Map<String, Value>, name: &str, value: i32) {
+    answers.insert(name.to_string(), json!(value));
+    if let Ok(text) = serde_json::to_string_pretty(&Value::Object(answers.clone())) {
+        let _ = std::fs::write(answers_path, text + "\n");
+    }
+    eprintln!("Kept as {name} = {value}.");
 }
