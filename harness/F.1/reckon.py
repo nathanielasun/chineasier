@@ -19,6 +19,7 @@ alone.
 
 from __future__ import annotations
 
+import bisect
 import json
 import math
 import struct
@@ -509,6 +510,41 @@ def s002(s: Session):
         numbers[f"force_full_{name}"] = percentile(
             [num(x.line.get("pressure")) for samples in contacts[name].values() for x in samples if x.moves], 90
         )
+    # The pressure of writing with no force asked for, over every touching private sample of part 15,
+    # moving or not, where part 15 is in the session (R6 of the build's fifth round).
+    if 15 in s.parts:
+        writing = [num(c.get("pressure")) for c in s.of("contact", 15)]
+        for p in (50, 90, 95, 99):
+            numbers[f"writing_p{p}"] = percentile(writing, p)
+    # The private pressure at each rise of the documented path's stage to 1 and to 2 (R6): at the
+    # scan of part 1 whose rx is nearest the rise's, the earlier where two are as near.
+    scans: OrderedDict[object, list[dict]] = OrderedDict()
+    for c in s.of("contact", 1):
+        scans.setdefault(c.get("scan"), []).append(c)
+    scan_list = sorted(
+        ((max(num(c.get("rx")) for c in members), max(num(c.get("pressure")) for c in members)) for members in scans.values()),
+        key=lambda pair: pair[0],
+    )
+    scan_times = [at for at, _ in scan_list]
+
+    def nearest_scan(rx: float) -> float:
+        """The greatest pressure of the scan nearest `rx`, the earlier of two as near."""
+        i = bisect.bisect_left(scan_times, rx)
+        near = [j for j in (i - 1, i) if 0 <= j < len(scan_list)]
+        return min((scan_list[j] for j in near), key=lambda pair: (abs(pair[0] - rx), pair[0]))[1]
+
+    rises: dict[int, list[float]] = {1: [], 2: []}
+    last_stage: dict[object, float] = {}
+    for line in s.of("pressure", 1):
+        stage = num(line.get("stage"))
+        before = last_stage.get(line.get("stroke"))
+        rx = num(line.get("rx"))
+        for level in (1, 2):
+            if stage >= level and (before is None or before < level) and scan_list:
+                rises[level].append(nearest_scan(rx))
+        last_stage[line.get("stroke")] = stage
+    numbers["stage1_at_median"] = median(rises[1])
+    numbers["stage2_at_median"] = median(rises[2])
     first, numbers1, _ = s001(s)
     holds = first == "holds" and numbers["force_full_firm"] > 0
     return ("holds" if holds else "fails"), numbers, [
