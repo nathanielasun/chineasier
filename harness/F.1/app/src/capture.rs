@@ -268,15 +268,19 @@ fn chosen(choice: &Choice, shown: Option<f64>, rx: f64) {
 pub fn pressure(event: &NSEvent) {
     let rx = now_ms();
     let t = event.timestamp() * 1000.0;
-    let stroke = core::with(|core| core.pen.current()).map_or(-1, |s| s as i64);
-    mode::touched();
-    log::put(
-        "pressure",
-        fields! {"t" => t, "rx" => rx, "stroke" => stroke, "value" => event.pressure(), "stage" => event.stage()},
-    );
+    take_pressure(t, rx, event.pressure(), event.stage());
 }
 
-fn phase_word(phase: NSEventPhase) -> &'static str {
+/// What the documented path does with a pressure event once it is taken apart. Main thread.
+pub fn take_pressure(t: f64, rx: f64, value: f32, stage: isize) {
+    let stroke = core::with(|core| core.pen.current()).map_or(-1, |s| s as i64);
+    mode::touched();
+    log::put("pressure", fields! {"t" => t, "rx" => rx, "stroke" => stroke, "value" => value, "stage" => stage});
+}
+
+/// The word of the log for an event's phase.
+#[must_use]
+pub fn phase_word(phase: NSEventPhase) -> &'static str {
     if phase.contains(NSEventPhase::Began) {
         "began"
     } else if phase.contains(NSEventPhase::Changed) {
@@ -298,16 +302,43 @@ fn phase_word(phase: NSEventPhase) -> &'static str {
 pub fn scroll(event: &NSEvent) {
     let rx = now_ms();
     let t = event.timestamp() * 1000.0;
-    let down = core::with(|core| core.pen.down());
     let momentum = event.momentumPhase();
-    let after_lift = down == 0 || momentum != NSEventPhase::None;
+    take_scroll(&Scroll {
+        t,
+        rx,
+        in_momentum: momentum != NSEventPhase::None,
+        dx: event.scrollingDeltaX(),
+        dy: event.scrollingDeltaY(),
+        phase: phase_word(event.phase()),
+        momentum: phase_word(momentum),
+    });
+}
+
+/// A slide's event taken apart.
+#[derive(Debug, Clone, Copy)]
+pub struct Scroll {
+    pub t: f64,
+    pub rx: f64,
+    /// Whether the event is of the slide's momentum, after the fingers lifted.
+    pub in_momentum: bool,
+    pub dx: f64,
+    pub dy: f64,
+    /// The words of the log for the event's phase and its momentum's ([`phase_word`]).
+    pub phase: &'static str,
+    pub momentum: &'static str,
+}
+
+/// What the documented path does with a slide's event once it is taken apart. Main thread.
+pub fn take_scroll(scroll: &Scroll) {
+    let down = core::with(|core| core.pen.down());
+    let after_lift = down == 0 || scroll.in_momentum;
     mode::touched();
     log::put(
         "scroll",
         fields! {
-            "t" => t, "rx" => rx, "after_lift" => i32::from(after_lift),
-            "dx" => event.scrollingDeltaX(), "dy" => event.scrollingDeltaY(),
-            "phase" => phase_word(event.phase()), "momentum" => phase_word(momentum),
+            "t" => scroll.t, "rx" => scroll.rx, "after_lift" => i32::from(after_lift),
+            "dx" => scroll.dx, "dy" => scroll.dy,
+            "phase" => scroll.phase, "momentum" => scroll.momentum,
             "fingers" => down,
         },
     );
@@ -318,8 +349,13 @@ pub fn scroll(event: &NSEvent) {
 pub fn magnify(event: &NSEvent) {
     let rx = now_ms();
     let t = event.timestamp() * 1000.0;
+    take_magnify(t, rx, event.magnification(), phase_word(event.phase()));
+}
+
+/// What the documented path does with a pinch's event once it is taken apart. Main thread.
+pub fn take_magnify(t: f64, rx: f64, magnification: f64, phase: &str) {
     mode::touched();
-    log::put("magnify", fields! {"t" => t, "rx" => rx, "magnification" => event.magnification(), "phase" => phase_word(event.phase())});
+    log::put("magnify", fields! {"t" => t, "rx" => rx, "magnification" => magnification, "phase" => phase});
     stream::send(json!({"type": "magnify"}));
 }
 
@@ -327,9 +363,14 @@ pub fn magnify(event: &NSEvent) {
 pub fn click(event: &NSEvent, edge: &str) {
     let rx = now_ms();
     let t = event.timestamp() * 1000.0;
+    take_click(t, rx, edge, event.stage());
+}
+
+/// What the documented path does with a click's edge once it is taken apart. Main thread.
+pub fn take_click(t: f64, rx: f64, edge: &str, stage: isize) {
     let stroke = core::with(|core| core.pen.current()).map_or(-1, |s| s as i64);
     mode::touched();
-    log::put("click", fields! {"t" => t, "rx" => rx, "edge" => edge, "stroke" => stroke, "stage" => event.stage()});
+    log::put("click", fields! {"t" => t, "rx" => rx, "edge" => edge, "stroke" => stroke, "stage" => stage});
     if edge == "down" {
         stream::send(json!({"type": "click"}));
     }
