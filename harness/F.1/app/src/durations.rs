@@ -62,6 +62,10 @@ pub struct Durations {
     /// finger's samples in the 100 ms after each arrival. The same in both columns, since it is a
     /// read and no pause for a person.
     pub slow_after_ms: f64,
+    /// The longest part 3 waits, after its tenth release, for the pen's lift before the part ends
+    /// and the pad is given back (Y4 of the fifth round's last pass): a finger is still on the pad
+    /// at a click's release. The same in both columns, since it is a read and no pause for a person.
+    pub click_lift_ms: f64,
     /// The pause after the alert of part 9, before its question.
     pub alert_pause_ms: f64,
     /// The pause after Escape in part 9, before its question.
@@ -119,6 +123,7 @@ pub const OWNER: Durations = Durations {
     stage_settle_ms: 300.0,
     gesture_over_ms: 1_500.0,
     slow_after_ms: 500.0,
+    click_lift_ms: 500.0,
     alert_pause_ms: 800.0,
     escape_pause_ms: 500.0,
     settled_wait_ms: 4_000.0,
@@ -159,6 +164,7 @@ pub const REHEARSAL: Durations = Durations {
     stage_settle_ms: 30.0,
     gesture_over_ms: 120.0,
     slow_after_ms: 500.0,
+    click_lift_ms: 500.0,
     alert_pause_ms: 50.0,
     escape_pause_ms: 50.0,
     settled_wait_ms: 1_500.0,
