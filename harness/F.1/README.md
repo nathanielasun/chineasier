@@ -124,6 +124,8 @@ A window opens. The keys it uses:
   the pad is not held.
 - **Return** goes on; **Y** and **N** answer the page's questions; **1** and **2** choose
   where the page offers a choice.
+- **V**, while the pad is held in parts 6, 15 and 16, notes that you saw the pointer, at the
+  moment you see it. It costs nothing, and the foot of the screen names it in those parts.
 - **P** passes the wait on the screen, when the page waits for something that does not
   come: a stroke that is not taken, a key or a window that does not answer, a question you
   would rather not answer. The foot of the screen shows it whenever a wait can be passed,
@@ -138,7 +140,8 @@ A window opens. The keys it uses:
   below).
 
 Every start begins with a **trial of five seconds**: press T once and let go, touch the trackpad once near
-its lower left corner, and the pointer comes back by itself. It shows that freezing and
+its lower left corner, and the pointer comes back by itself. A touch in the first second after
+the screen asks for it is not judged, so read the screen before you touch. It shows that freezing and
 giving back the pointer work before any part relies on them. The page then asks two
 questions apart: whether the pointer vanished, and whether it came back. If it did not come
 back, the page begins no part, the harness no longer holds the pad, and the page shows the
@@ -163,7 +166,7 @@ still on the other layout: if the keyboard is not your usual one, switch it back
 go on, as part 9's first screen says.
 
 For a second, separate session, add a name: `--hold-the-pointer --session session-2`. The
-first session's name is `session-1`.
+first session's name is `session-1`. The second sitting has a section of its own below.
 
 ## The parts
 
@@ -173,22 +176,88 @@ The parts come in this order. The times are rough.
 |---|---|---|
 | 1 | Ninety strokes: thirty light, as a brush that barely touches; thirty as you write; thirty firm. Slow and fast in turn. | 8 |
 | 3 | Ten clicks of the trackpad. | 1 |
-| 5 | Four blocks of ten strokes with your palm resting on the trackpad and lifted, in turn; then a slow stroke while you set the palm down and lift it five times. | 5 |
+| 5 | Four blocks of ten strokes with the heel of your hand resting on the trackpad and lifted, in turn; then a slow stroke while you set it down and lift it five times. The finger always goes down first. | 5 |
 | 18 | The harness kills itself twice, once while you hold the pad without touching and once while you draw. Each time, move a finger on the trackpad for ten seconds after the window vanishes and watch for the pointer; then start the harness again with the same command and answer its question in the terminal. | 4 |
 | 6 | Draw for thirty seconds; switch to another application and back with Command-Tab, moving the pointer there; draw for thirty seconds more. | 3 |
 | 7 | Twenty short strokes ending in a small hook. | 2 |
 | 8 | Write freely for thirty seconds and watch whether the ink keeps up with your finger. | 1 |
 | 9 | The alert sounds once; then taps of each Shift and a few keys, under your usual keyboard, under Dvorak or French, and under pinyin; Escape last. | 7 |
 | 10 | Touches at each corner and edge of the trackpad, found by feel against its rim, then a little inward. | 6 |
-| 11 | Choose a marked place on a ring of eight by touching the same place of the trackpad: in a small window, at full screen, then on two rows. | 6 |
-| 12 | Choose a marked word in a paragraph of Chinese characters, in a small window and at full screen. | 5 |
-| 13 | Choose a marked tile in a grid, at four sizes. | 8 |
+| 11 | Choose a marked place on a ring of eight by touching the trackpad and sliding until the light is on the mark: in a small window, at full screen, then on two rows. | 6 |
+| 12 | Choose a marked word in a paragraph of Chinese characters the same way, in a small window and at full screen. | 5 |
+| 13 | Choose a marked tile in a grid the same way, at four sizes. | 8 |
 | 14 | Five slides with two fingers and five pinches. | 2 |
 | 15 | Ten minutes holding the pad, answering in turn a place, a character, a key and a short wait. | 11 |
 | 16 | Keys of the harness move the window, change its size, and send it to full screen and back while you hold the pad; touch after each. | 3 |
-| 17 | A key of the harness puts the machine to sleep; wake it, move a finger for ten seconds, and take the pad again. | 3 |
+| 17 | A key of the harness puts the machine to sleep; wait a full minute in the dark, wake it, move a finger for ten seconds, and take the pad again. | 4 |
 
 In every part where you choose something, look at the screen and never at your hand.
+
+## The second sitting: eight parts again
+
+The first sitting showed faults of the harness in eight parts, and they were mended. The
+second sitting is those eight parts alone: 3, 5, 11, 12, 13, 15, 16 and 17, about three
+quarters of an hour. Build the harness again first (the command in "Build the harness"), then
+start it from the top folder of the repository:
+
+    harness/F.1/app/target/debug/f1-harness --hold-the-pointer --session session-2 --parts 3,5,11,12,13,15,16,17
+
+The trial comes first, as at every start. Then the page runs those eight parts, in the order
+of the table above, and ends. A session of chosen parts has no part 18: the harness never
+kills itself in it, and a list of parts with 18 in it is refused. To stop and go on another
+time, start it again with exactly the same command, `--parts` and its list included: the
+page goes on with the first of the eight parts not yet done.
+
+Four things, plainly:
+
+- **Press T once.** Press it and let go: the pad is then held. Do not hold it down.
+- **In the choices, keep the finger down and slide.** Touch the pad, keep the finger on it,
+  slide until the light is on the mark, and only then lift.
+- **In part 5, the finger first, and the heel of your hand on the pad's surface.** Put the
+  finger down and start to draw; then rest the heel of your hand on the trackpad's own
+  surface, on its lower part, not on the case beside it.
+- **In part 17, wait a full minute in the dark.** After S, the screen goes dark. Wait until it
+  has been dark for a full minute, pressing nothing and touching nothing, and only then wake
+  the machine.
+
+What is new in each part:
+
+- **Part 3, ten clicks.** The page counts each click as it comes (`3 of 10 clicks counted`).
+  In the first sitting it counted none, for a fault of the harness that is mended. Click
+  until ten are counted; the screen no longer sends you to P.
+- **Part 5, a resting palm.** The finger goes down first and starts to draw; then the heel of
+  your hand rests on the trackpad's surface, on its lower part, and stays there while the
+  finger draws. In the first sitting the palm came down first, or never touched the
+  surface. In the slow stroke the finger keeps drawing while you set the heel of your hand
+  down on the surface and lift it, five times; the page counts each time.
+- **Parts 11, 12 and 13, choosing by touch.** The screen has the trackpad's shape. For every
+  choice: touch the pad and keep the finger down; a light shows where the finger is; slide
+  until the light is on the mark; then lift. The first touch need not be on the mark. In
+  the first sitting every choice was a quick tap. After the lift, the place chosen stays lit
+  beside the mark for a moment. A touch made in the first third of a second after a mark
+  appears is not taken as a choice: touch again.
+- **Part 15, ten minutes held.** The question about the pointer now comes while the pad is
+  still held, before the pointer is given back: "While the pad was held, before this question
+  appeared, did you see the pointer?" Answer with Y or N. Throughout the part, press V
+  whenever you see the pointer.
+- **Part 16, the window moved.** The same question comes after each of the four changes (the
+  move, the size, full screen in, full screen out), before the next, while the pad is held.
+  Press V whenever you see the pointer. After the window leaves full screen it now goes back
+  to its usual size, and the page hears the keys again.
+- **Part 17, sleep.** Press S once and let go: the screen goes dark. Wait until it has been dark
+  for a full minute, and press nothing and touch nothing before. In the first sitting a touch
+  two seconds after the screen went dark woke the machine before it had slept. Then wake it,
+  log in if it asks, and come back to the harness's window.
+
+When the eight parts are done, the results come as for the first sitting, from the second
+sitting's folder:
+
+    python3 harness/F.1/reckon.py data/harness/F.1/session-2 data/harness/F.1/session-2-results
+
+Eleven of its eighteen lines say `none: no part N in the session`: those of statements 1 to 4,
+6 to 10, 14 and 18, whose parts are not in this sitting. Statement 3 is among them, since it
+reads part 1 as well as part 3; the lead reads part 3's clicks from the record. The other seven
+lines are those of the parts you sat.
 
 ## The results
 
