@@ -235,7 +235,7 @@ class Statement2(ReckonCase):
 
 def doc_log(light_events=(), normal_events=(), firm_events=(), clicks=True) -> Log:
     """The documented path: one stroke of five samples in each set, 10 ms apart from rx 1000 (so four
-    moving samples at rx 1010 to 1040), its own clock 100 ms ahead of rx, and two clicks. An event is
+    moving samples at rx 1010 to 1040), its own clock 100 ms ahead of rx, and two clicks (`clicks` may be a number). An event is
     (rx, value, stroke) or (rx, value, stroke, stage), where stroke None means the set's own stroke."""
     log = Log().devices()
     ids = {}
@@ -248,7 +248,7 @@ def doc_log(light_events=(), normal_events=(), firm_events=(), clicks=True) -> L
                 value=value, stage=stage[0] if stage else 0,
             )
     if clicks:
-        for t0 in (5000, 6000):
+        for t0 in range(5000, 5000 + 1000 * (2 if clicks is True else clicks), 1000):
             sid = log.touch_stroke(3, "click", [0], t0=t0, own=100)
             log.put("pressure", t0 - 5, t0 + 95, part=3, tag="click", stroke=sid, value=8, stage=1)
     return log
@@ -491,7 +491,7 @@ class Statement4(ReckonCase):
 
 
 def block_log(
-    down1, up1, down2, up2, counts=(2, 2, 2, 2), levels=(20, 20, 20, 20), still=False, swap_roles=False
+    down1, up1, down2, up2, counts=(2, 2, 2, 2), levels=(20, 20, 20, 20), still=False, swap_roles=False, palmed=None
 ) -> Log:
     """Blocks of `counts` strokes of the finger (identifier 1): three moving samples of constant pressure, 6 mm
     in all, 200 mm/s. In the two blocks with the palm down, a palm (identifier 2, pressure 99) stands in the same
@@ -501,13 +501,14 @@ def block_log(
     (identifier 2, pressure 50, not moving) in the scans of rx 5100, 5200 and 5300, five scans each, and an event
     for each; and touches, two arriving as resting. With `still`, the first block has two more finger strokes of
     pressure 0 at 10 mm/s and at exactly 20 mm/s. With `swap_roles` the finger is written `role` other and the
-    palm `role` pen: `role` is not read."""
+    palm `role` pen: `role` is not read. `palmed` gives, for the blocks down1 and down2, how many of their strokes (the
+    first ones) have the palm beside them (all of them by default)."""
     log = Log().devices()
     t0 = 1000
     for (tag, p), count in zip((("down1", down1), ("up1", up1), ("down2", down2), ("up2", up2)), counts):
-        for _ in range(count):
+        for k in range(count):
             log.contact_stroke(5, tag, [p] * 4, steps=[2, 2, 2], t0=t0, identifier=1, role="other" if swap_roles else None)
-            if tag in ("down1", "down2"):
+            if tag in ("down1", "down2") and (palmed is None or k < palmed[0 if tag == "down1" else 1]):
                 log.contact_stroke(
                     5, tag, [99] * 4, steps=[1, 1, 1], t0=t0, y=0.25, identifier=2, scans=list(log.last_scans),
                     role="pen" if swap_roles else None,
@@ -638,9 +639,9 @@ class Statement5(ReckonCase):
         )
 
 
-def hook_log(doc_dts=None, doc_steps=None, private_dt=8, extras=False, rx_jitter=False) -> Log:
+def hook_log(doc_dts=None, doc_steps=None, private_dt=8, extras=False, rx_jitter=False, private_t_dt=None) -> Log:
     """Two hooks on each path, seven samples each, a step of 1 mm (or doc_steps). The documented
-    clock is 100 ms ahead of rx. With `extras`, three plain strokes of part 7 on each path that add no interval:
+    clock is 100 ms ahead of rx. With `private_t_dt` the private samples are that far apart on `t` and `private_dt` on `rx`. With `extras`, three plain strokes of part 7 on each path that add no interval:
     one at 5 mm/s, one at exactly 20 mm/s, and one with a sample that stands still between moving ones. With
     `rx_jitter`, the documented samples of a hook come 5 and 15 ms apart by rx and 10 ms apart by t."""
     log = Log().devices()
@@ -651,7 +652,7 @@ def hook_log(doc_dts=None, doc_steps=None, private_dt=8, extras=False, rx_jitter
             log.touch_stroke(7, "hook", steps, t0=1000 + 1000 * k, dts=[5, 15, 5, 15, 5, 15], t_dts=dts, own=100)
         else:
             log.touch_stroke(7, "hook", steps, t0=1000 + 1000 * k, dts=dts, own=100)
-        log.contact_stroke(7, "hook", [10] * 7, t0=1000 + 1000 * k, dt=private_dt)
+        log.contact_stroke(7, "hook", [10] * 7, t0=1000 + 1000 * k, dt=private_dt, t_dt=private_t_dt)
     if extras:
         for k, (dt, private_gap, plain_steps) in enumerate(
             ((200, 200, [1] * 6), (50, 50, [1] * 6), (10, 8, [1, 1, 0, 1, 1]))
