@@ -329,7 +329,12 @@ pub fn repark(why: &str) {
     let Some((cx, cy)) = view::centre(&pad, mtm) else {
         return;
     };
-    let result = with_system(|system| lock().repark(system, cx, cy));
+    // The switch's lock first and the made-up cursor's second, as `enter`, `leave` and `escape`
+    // take them, so that no two of them can wait on each other in a rehearsal.
+    let result = {
+        let mut switch = lock();
+        with_system(|system| switch.repark(system, cx, cy))
+    };
     let mut line = fields! {"name" => "reparked", "why" => why, "cx" => cx, "cy" => cy};
     if let Some(Err(error)) = result {
         line.insert("error".into(), Value::from(error));
