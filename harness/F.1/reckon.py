@@ -626,6 +626,11 @@ def s003(s: Session):
     click_hits = sum(1 for x in click_samples if (pressed_value(x, click_events) or 0) > 0)
     numbers["pressed_share_click"] = share(click_hits, len(click_samples))
     numbers["pressure_events_no_click"] = float(len(below))
+    # Outside the rule (X8): every pressure line of parts 1 and 3 below a click and said for a touch,
+    # strokes with a click included, and those of them that carry a value.
+    stage0 = [p for p in presses + s.of("pressure", 3) if num(p.get("stage")) == 0 and not no_touch(p)]
+    numbers["stage0_events"] = float(len(stage0))
+    numbers["stage0_events_with_value"] = float(sum(1 for p in stage0 if num(p.get("value")) > 0))
     holds = all(numbers[f"pressed_share_{name}"] < 0.01 for name in SETS)
     notes = list(over)
     if "clicks" in s.passed.get(3, []) and forgiven:
@@ -1069,21 +1074,25 @@ def slide_figures(s: Session, part: int, tag: str, choices: list[dict]) -> dict[
     """The five numbers of the slide for one tag of parts 11 to 13 (W6 of the build's fifth round;
     SESSION.md), none of them in a rule: the share that slid over all the choices; over the choices made,
     the time the finger was down, and the distances in mm on the pad from the target's centre to the
-    first touch and to the lift; and the touches begun too early to be a choice."""
+    first touch and to the lift; and the touches begun too early to be a choice. The two distances are
+    given only where a made choice has the positions (X8): a median of nothing would read as a perfect
+    landing, so a session made before the positions were written has neither name."""
     made = [c for c in choices if c.get("chosen", "") != ""]
     placed = [c for c in made if all(name in c for name in POSITIONS)]
     target = lambda c: (num(c.get("target_x_mm")), num(c.get("target_y_mm")))  # noqa: E731
-    return {
+    figures = {
         f"{tag}_slid_share": share(sum(1 for c in choices if num(c.get("slid")) == 1), len(choices)),
         f"{tag}_held_median_ms": median([num(c.get("t_lift_ms")) - num(c.get("t_first_ms")) for c in made]),
-        f"{tag}_landing_error_median_mm": median(
-            [distance((num(c.get("first_x_mm")), num(c.get("first_y_mm"))), target(c)) for c in placed]
-        ),
-        f"{tag}_lift_error_median_mm": median(
-            [distance((num(c.get("lift_x_mm")), num(c.get("lift_y_mm"))), target(c)) for c in placed]
-        ),
-        f"{tag}_early_touches": float(sum(1 for e in s.events("early_touch", part) if e.get("tag") == tag)),
     }
+    if placed:
+        figures[f"{tag}_landing_error_median_mm"] = median(
+            [distance((num(c.get("first_x_mm")), num(c.get("first_y_mm"))), target(c)) for c in placed]
+        )
+        figures[f"{tag}_lift_error_median_mm"] = median(
+            [distance((num(c.get("lift_x_mm")), num(c.get("lift_y_mm"))), target(c)) for c in placed]
+        )
+    figures[f"{tag}_early_touches"] = float(sum(1 for e in s.events("early_touch", part) if e.get("tag") == tag))
+    return figures
 
 
 def layout_value(s: Session, part: int, name: str, tag: str | None = None) -> float:
