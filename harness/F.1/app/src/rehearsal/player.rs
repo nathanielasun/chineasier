@@ -110,7 +110,7 @@ fn times() -> (f64, f64) {
     (rx - EVENT_AGE_MS, rx)
 }
 
-/// The key code and the name the page is given, for a name of a key the page waits for.
+/// The virtual key code of a key the page waits for, by the name the page gives it.
 fn page_key(name: &str) -> Option<u16> {
     Some(match name {
         "Return" => KEY_RETURN,
