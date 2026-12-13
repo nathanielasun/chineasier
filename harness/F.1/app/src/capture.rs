@@ -5,7 +5,6 @@
 
 use std::sync::Mutex;
 
-use objc2::msg_send;
 use objc2_app_kit::{NSEvent, NSEventPhase, NSTouchPhase, NSView};
 use serde_json::{Value, json};
 
@@ -45,43 +44,61 @@ fn appkit_phase(phase: Phase) -> NSTouchPhase {
     }
 }
 
-/// One of the four messages of touches that the view receives.
+/// One touch of an event, taken apart: what the documented path reads off it, as plain values.
+#[derive(Debug, Clone, Copy)]
+pub struct Touch {
+    /// The event's time, and when the application received it, on the application's clock.
+    pub t: f64,
+    pub rx: f64,
+    pub phase: Phase,
+    /// The stroke the touch belongs to (`Core::stroke_of`).
+    pub stroke: u64,
+    /// Where it is on the pad, 0 to 1 from the lower left.
+    pub x: f64,
+    pub y: f64,
+    pub resting: bool,
+    /// The device's size in points, as the touch gives it.
+    pub device_pt: (f64, f64),
+}
+
+/// One of the four messages of touches that the view receives: each touch is taken apart and
+/// given to [`take_touch`].
 pub fn touches(view: &PadView, event: &NSEvent, phase: Phase) {
     let rx = now_ms();
     let t = event.timestamp() * 1000.0;
     let view: &NSView = view;
     let set = event.touchesMatchingPhase_inView(appkit_phase(phase), Some(view));
+    for touch in set.to_vec() {
+        let identity = touch.identity();
+        let at = touch.normalizedPosition();
+        let size = touch.deviceSize();
+        let stroke = core::with(|core| core.stroke_of(&identity));
+        let touch = Touch { t, rx, phase, stroke, x: at.x, y: at.y, resting: touch.isResting(), device_pt: (size.width, size.height) };
+        take_touch(view, &touch);
+    }
+}
+
+/// What the documented path does with one touch once it is taken apart: the rule of the pen,
+/// the choice in hand, the touch asked for, the palm of part 5, the lines of the log, the page
+/// told, and part 18's kill. Main thread.
+pub fn take_touch(view: &NSView, touch: &Touch) {
+    let Touch { t, rx, phase, stroke, resting, .. } = *touch;
+    let (width_pt, height_pt) = touch.device_pt;
     let (part, tag) = log::part();
     // The palm's arrival is noted only in the slow stroke of part 5, where the reckoning looks
     // for the finger's pressure around it (R10 of the build's repair).
     let palm_watched = part == 5 && tag == "slow";
-    for touch in set.to_vec() {
-        let identity = touch.identity();
-        let at = touch.normalizedPosition();
-        let resting = touch.isResting();
-        let size = touch.deviceSize();
+    {
+        let at = objc2_foundation::NSPoint::new(touch.x, touch.y);
 
         let mut device = None;
         let mut first = false;
-        let (stroke, verdict, fingers, cancels, choices, asked_answer, palm) = core::with(|core| {
+        let (verdict, fingers, cancels, choices, asked_answer, palm) = core::with(|core| {
             if core.device_mm.is_none() {
-                let mm = (size.width / POINTS_PER_MM, size.height / POINTS_PER_MM);
+                let mm = (width_pt / POINTS_PER_MM, height_pt / POINTS_PER_MM);
                 core.device_mm = Some(mm);
                 device = Some(mm);
             }
-            let found = core.touches.iter().position(|(known, _)| {
-                // SAFETY: `isEqual:` takes any object and gives a BOOL.
-                unsafe { msg_send![&**known, isEqual: &*identity] }
-            });
-            let stroke = match (found, phase) {
-                (Some(index), _) => core.touches[index].1,
-                (None, _) => {
-                    let stroke = core.next_stroke;
-                    core.next_stroke += 1;
-                    core.touches.push((identity.clone(), stroke));
-                    stroke
-                }
-            };
             let gestures = core.gestures;
             let before = core.pen.down();
             let verdict = core.pen.touch(stroke, phase, resting, gestures);
@@ -134,7 +151,7 @@ pub fn touches(view: &PadView, event: &NSEvent, phase: Phase) {
                     Phase::Began | Phase::Moved => {}
                 }
             }
-            (stroke, verdict, fingers, cancels, choices, asked_answer, palm)
+            (verdict, fingers, cancels, choices, asked_answer, palm)
         });
 
         mode::touched();
@@ -145,8 +162,8 @@ pub fn touches(view: &PadView, event: &NSEvent, phase: Phase) {
                     "path" => "documented",
                     "width_mm" => width_mm,
                     "height_mm" => height_mm,
-                    "width_pt" => size.width,
-                    "height_pt" => size.height,
+                    "width_pt" => width_pt,
+                    "height_pt" => height_pt,
                 },
             );
         }

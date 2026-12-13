@@ -8,6 +8,7 @@
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 
+use objc2::msg_send;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 
@@ -40,6 +41,26 @@ pub struct Core {
     pub others_down: BTreeSet<u64>,
     /// Whether a touch has arrived since write mode was entered.
     pub touched_since_entry: bool,
+}
+
+impl Core {
+    /// The stroke of the live touch whose identity AppKit gives, a new one where the identity
+    /// is not among the live touches.
+    pub fn stroke_of(&mut self, identity: &Retained<AnyObject>) -> u64 {
+        let found = self.touches.iter().position(|(known, _)| {
+            // SAFETY: `isEqual:` takes any object and gives a BOOL.
+            unsafe { msg_send![&**known, isEqual: &**identity] }
+        });
+        match found {
+            Some(index) => self.touches[index].1,
+            None => {
+                let stroke = self.next_stroke;
+                self.next_stroke += 1;
+                self.touches.push((identity.clone(), stroke));
+                stroke
+            }
+        }
+    }
 }
 
 thread_local! {
