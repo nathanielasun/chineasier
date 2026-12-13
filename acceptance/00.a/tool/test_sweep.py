@@ -804,10 +804,6 @@ class LibImports(unittest.TestCase):
         self.assertTrue([s for s in sentences if "#lib/" in s and "app/src/lib" in s], "no sentence of README.md names #lib/ and the folder")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 # ---------------------------------------------------------------------------------------
 # 47: at a terminal the gate says what it is doing
 # ---------------------------------------------------------------------------------------
@@ -868,3 +864,7 @@ class SaysWhatItDoes(unittest.TestCase):
         self.assertEqual(piped.returncode, at_terminal.returncode)
         self.assertEqual(piped.stdout, at_terminal.stdout, "standard output differs with a terminal")
         self.assertNotIn("\x1b", at_terminal.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
