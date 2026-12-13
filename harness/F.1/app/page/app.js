@@ -240,7 +240,7 @@ const F1 = (() => {
   };
 
   // The page's clock brought to the application's, by the shortest of many round trips -----
-  h.clock = async () => {
+  h.measureClock = async () => {
     let best = null;
     for (let i = 0; i < 40; i += 1) {
       const before = performance.now();
@@ -249,6 +249,11 @@ const F1 = (() => {
       const trip = after - before;
       if (!best || trip < best.trip) best = { trip, offset: (before + after) / 2 - app };
     }
+    return best;
+  };
+  // The same, written to the log as a `clock` line (part 8).
+  h.clock = async () => {
+    const best = await h.measureClock();
     await h.put('clock', { offset_ms: best.offset, round_trip_ms: best.trip });
     return best;
   };
@@ -343,38 +348,112 @@ const F1 = (() => {
     return boxes;
   };
 
+  // The step of a choice by touch, as file 07 section 4.3 has it (W6 of the build's fifth round):
+  // every choice of parts 11 to 13 shows it, and each part's first screen says why.
+  h.SLIDE = 'Touch the pad and keep the finger down. Slide until the light is on the mark. Then lift.';
+  h.SLIDE_WHY = 'The first touch need not be on the mark: the light shows where the finger is, and the place lit when you lift is the one chosen.';
+
+  // A light painted: `light(place)` draws it, and once the frame that shows it has come, the page
+  // writes a `light` line with the place and that frame's time on the application's clock, so
+  // that a later reader knows a light was on the screen (W6). A line for each change of the
+  // place lit; none for the light put out.
+  const painted = { place: '', offset: null };
+  h.paintLight = (light, place) => {
+    light(place);
+    if (place === painted.place) return;
+    painted.place = place;
+    if (!place || painted.offset === null) return;
+    requestAnimationFrame((frame) => { h.put('light', { place, frame: frame - painted.offset }); });
+  };
+  h.lightClock = async () => { if (painted.offset === null) painted.offset = (await h.measureClock()).offset; };
+
   // One choice by touch: the layout is sent, the target drawn by `draw(target)`, the page
   // reports it shown after the frame that showed it, and the application decides the choice.
-  // `light(place)` draws the light. Resolves with the choice, with null when write mode ended
-  // or after `ms` where it is given, or with h.PASSED where the owner passed the wait.
+  // `light(place)` draws the light. After the lift the place chosen stays lit, beside the mark,
+  // until the caller puts it out (W6): no word of right or wrong is shown. Resolves with the
+  // choice, with null when write mode ended or after `ms` where it is given, or with h.PASSED
+  // where the owner passed the wait.
   h.chooseOnce = async (layout, target, draw, light, wait = 'choice', ms = 0) => {
+    await h.lightClock();
     await h.invoke('choose', { layout, target });
     draw(target);
+    painted.place = '';
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     await h.invoke('shown');
-    const off = h.listen((m) => { if (m.type === 'lit') light(m.place); });
+    const off = h.listen((m) => { if (m.type === 'lit') h.paintLight(light, m.place); });
     const m = await h.next((x) => x.type === 'chosen' || (x.type === 'mode' && !x.on), ms, wait, { choose: true });
     off();
-    light('');
+    h.paintLight(light, m && m !== h.PASSED && m.type === 'chosen' ? (m.chosen || '') : '');
     if (m === h.PASSED) return h.PASSED;
     return m && m.type === 'chosen' ? m : null;
   };
 
+  // The window set to a kind (`least`, `normal`, `full`), and the page given time to settle.
+  h.setWindow = async (kind) => {
+    await h.invoke('set_window', { kind });
+    await h.sleep(h.D.window_settle_ms);
+  };
+
+  // The stage given the trackpad's proportions, as large as the window allows (parts 11 to 13,
+  // W6), and given back.
+  h.padStage = async (mm) => {
+    const stage = $('stage');
+    Object.assign(stage.style, { flex: '', width: '', height: '', alignSelf: '' });
+    const outer = stage.parentElement.getBoundingClientRect();
+    const ratio = mm[0] / mm[1];
+    const width = Math.min(outer.width - 36, (outer.height - 110) * ratio);
+    Object.assign(stage.style, { flex: 'none', width: `${width}px`, height: `${width / ratio}px`, alignSelf: 'center' });
+    sizeCanvas();
+    await h.sleep(h.D.stage_settle_ms);
+  };
+  h.freeStage = () => {
+    Object.assign($('stage').style, { flex: '', width: '', height: '', alignSelf: '' });
+    sizeCanvas();
+  };
+
+  // The `layout` line of a block of choices (W6): the numbers the part knows (`fields`) and the
+  // stage's size as it is, written when the first target of the block is shown and again
+  // whenever the stage's size changes while the block runs.
+  const layoutLine = (fields) => {
+    const r = h.stage();
+    return h.put('layout', { ...fields, stage_width_pt: r.width, stage_height_pt: r.height });
+  };
+
   // A run of choices: `count` of them, with a new target each time from `pick(i)`; re-asks for
   // the pad where write mode ends. Shows `prompt(i)`. A pass leaves out the choices that are
-  // left.
-  h.choices = async (count, layout, pick, draw, light, prompt) => {
+  // left. Where `fields` is given, the block writes its `layout` lines. After each choice the
+  // place chosen stays lit for the pause before the next target.
+  h.choices = async (count, layout, pick, draw, light, prompt, fields = null) => {
     let right = 0;
-    for (let i = 0; i < count;) {
-      if (!(await h.padFor('go on'))) break;
-      h.say(prompt(i, right));
-      const target = pick(i);
-      const choice = await h.chooseOnce(layout, target, draw, light, 'choices');
-      if (choice === h.PASSED) break;
-      if (!choice) continue;
-      if (choice.chosen === choice.target) right += 1;
-      i += 1;
-      await h.sleep(h.D.between_choices_ms);
+    let size = null;
+    const watch = fields ? new ResizeObserver(() => {
+      const r = h.stage();
+      if (size && (r.width !== size[0] || r.height !== size[1])) {
+        size = [r.width, r.height];
+        layoutLine(fields);
+      }
+    }) : null;
+    try {
+      for (let i = 0; i < count;) {
+        if (!(await h.padFor('go on'))) break;
+        h.say(prompt(i, right));
+        const target = pick(i);
+        if (fields && !size) {
+          const r = h.stage();
+          size = [r.width, r.height];
+          await layoutLine(fields);
+          watch.observe($('stage'));
+        }
+        const choice = await h.chooseOnce(layout, target, draw, light, 'choices');
+        if (choice === h.PASSED) break;
+        if (!choice) continue;
+        if (choice.chosen === choice.target) right += 1;
+        i += 1;
+        await h.sleep(h.D.between_choices_ms);
+        h.paintLight(light, '');
+      }
+    } finally {
+      if (watch) watch.disconnect();
     }
     await h.invoke('choose_end');
     return right;

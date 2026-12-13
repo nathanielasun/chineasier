@@ -144,7 +144,8 @@ fn set_part(part: i64, tag: String) {
 
 #[tauri::command]
 fn put(kind: String, fields: Map<String, Value>) -> Result<(), String> {
-    const FROM_PAGE: [&str; 7] = ["layout", "mark", "ask", "clock", "diag", "done", "note"];
+    // `light` (W6) and `question` (W7) of the build's fifth round: what the page painted and asked.
+    const FROM_PAGE: [&str; 9] = ["layout", "mark", "ask", "clock", "diag", "done", "note", "light", "question"];
     if !FROM_PAGE.contains(&kind.as_str()) {
         return Err(format!("the page may not write a line of the kind {kind}"));
     }
@@ -225,7 +226,8 @@ fn choose(layout: LayoutIn, target: String) -> Result<(), String> {
         (None, Some(t)) => Layout::Tiles { cols: t.cols, rows: t.rows, side_x: t.side_x, side_y: t.side_y },
         _ => return Err("a layout has places or tiles, not both".into()),
     };
-    core::with(|core| core.choosing = Some(Choosing::new(layout, target)));
+    let early_ms = crate::durations::now().early_touch_ms;
+    core::with(|core| core.choosing = Some(Choosing::new(layout, target).with_early_ms(early_ms)));
     Ok(())
 }
 

@@ -584,10 +584,14 @@ impl Player {
     }
 
     /// The choice in hand: a touch set down a little off the target, slid onto its middle, and
-    /// lifted there.
+    /// lifted there; set down once the target has been shown for longer than a touch that is
+    /// early (W6 of the build's fifth round), as an owner who looks first.
     fn choose(&mut self) {
-        let target = on_main(|| core::with(|core| core.choosing.as_ref().map(|c| (c.layout.clone(), c.target.clone())))).flatten();
-        let Some((layout, target)) = target else {
+        let target = on_main(|| {
+            core::with(|core| core.choosing.as_ref().map(|c| (c.layout.clone(), c.target.clone(), c.shown_at())))
+        })
+        .flatten();
+        let Some((layout, target, shown)) = target else {
             log::put("diag", fields! {"name" => "not_played", "wait" => "choice", "why" => "no choice in hand"});
             return;
         };
@@ -604,6 +608,12 @@ impl Player {
             log::put("diag", fields! {"name" => "not_played", "wait" => "choice", "why" => "the target is not in the layout"});
             return;
         };
+        if let Some(shown) = shown {
+            let wait = shown + crate::durations::now().early_touch_ms + 10.0 - now_ms();
+            if wait > 0.0 {
+                pause(wait.ceil() as u64);
+            }
+        }
         let from = (x + 0.3 * width, y - 0.3 * height);
         self.draw(from, (x, y), 4, 0.3, true);
     }

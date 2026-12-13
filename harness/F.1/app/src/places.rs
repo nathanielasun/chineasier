@@ -11,7 +11,8 @@
 //! the edge, since the pad reports a touch on its rim at 0 or 1 (W6). Pure; `tests/logic.rs`
 //! takes it in.
 
-/// A touch that begins less than this long after the target was shown is no choice (W6).
+/// A touch that begins less than this long after the target was shown is no choice (W6). A
+/// rehearsal, whose player needs no pause, gives a shorter one (`with_early_ms`).
 pub const EARLY_MS: f64 = 300.0;
 /// How near a side of a place must be to the pad's edge to be taken as reaching it: the page
 /// gives places as fractions of its stage, which may fall a rounding short of 0 or 1.
@@ -154,12 +155,20 @@ pub struct Choosing {
     held: Option<Held>,
     /// The early touch that the last event began, until it is taken (`take_early`).
     early: Option<u64>,
+    early_ms: f64,
 }
 
 impl Choosing {
     #[must_use]
     pub fn new(layout: Layout, target: String) -> Self {
-        Choosing { layout, target, shown: None, held: None, early: None }
+        Choosing { layout, target, shown: None, held: None, early: None, early_ms: EARLY_MS }
+    }
+
+    /// The same, with a touch early under `ms` in place of `EARLY_MS`.
+    #[must_use]
+    pub fn with_early_ms(mut self, ms: f64) -> Self {
+        self.early_ms = ms;
+        self
     }
 
     /// The page reports the target shown, at `rx` on the application's clock.
@@ -192,7 +201,7 @@ impl Choosing {
         let shown = self.shown?;
         match event {
             PenEvent::Down { stroke, x, y, t, rx } => {
-                if rx - shown < EARLY_MS {
+                if rx - shown < self.early_ms {
                     self.early = Some(stroke);
                     return None;
                 }

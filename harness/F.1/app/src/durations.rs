@@ -26,6 +26,10 @@ pub struct Durations {
     pub pair_every_ms: f64,
     /// After a change of the window, the wait before the pointer is read at the view's middle.
     pub settle_ms: f64,
+    /// A touch that begins less than this long after a target is shown is no choice (W6 of the
+    /// build's fifth round; `places.rs`). A rehearsal's player needs no pause, and its hundreds of
+    /// choices would otherwise each wait the owner's 300 ms.
+    pub early_touch_ms: f64,
     // The watcher's.
     /// Each of the watcher's two readings of the pointer after the application has ended.
     pub watch_ms: f64,
@@ -89,6 +93,7 @@ pub const OWNER: Durations = Durations {
     pair_ms: 400.0,
     pair_every_ms: 100.0,
     settle_ms: 1_500.0,
+    early_touch_ms: crate::places::EARLY_MS,
     watch_ms: 10_000.0,
     watch_every_ms: 250.0,
     countdown_step_ms: 1_000.0,
@@ -125,6 +130,7 @@ pub const REHEARSAL: Durations = Durations {
     pair_ms: 60.0,
     pair_every_ms: 20.0,
     settle_ms: 100.0,
+    early_touch_ms: 40.0,
     watch_ms: 0.0,
     watch_every_ms: 10.0,
     countdown_step_ms: 60.0,

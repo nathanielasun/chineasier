@@ -89,7 +89,7 @@ pub fn take_touch(view: &NSView, touch: &Touch) {
 
         let mut device = None;
         let mut first = false;
-        let (verdict, fingers, cancels, choices, asked_answer) = core::with(|core| {
+        let (verdict, fingers, cancels, choices, asked_answer, early, device_mm) = core::with(|core| {
             if core.device_mm.is_none() {
                 let mm = (width_pt / POINTS_PER_MM, height_pt / POINTS_PER_MM);
                 core.device_mm = Some(mm);
@@ -111,28 +111,30 @@ pub fn take_touch(view: &NSView, touch: &Touch) {
             }
             let mut choices = Vec::new();
             let mut cancels = None;
+            let mut early = None;
             if let Some(pen) = verdict.cancels {
                 core.cancelled_by_rule.insert(pen);
                 cancels = Some(pen);
                 if let Some(choosing) = core.choosing.as_mut() {
-                    let shown = choosing.shown_at();
-                    choices.extend(choosing.event(PenEvent::Cancel { stroke: pen, t }).map(|c| (c, shown)));
+                    let (shown, centre) = (choosing.shown_at(), choosing.layout.centre(&choosing.target));
+                    choices.extend(choosing.event(PenEvent::Cancel { stroke: pen, t }).map(|c| (c, shown, centre)));
                 }
             }
             if verdict.pen
                 && let Some(choosing) = core.choosing.as_mut()
             {
-                let shown = choosing.shown_at();
+                let (shown, centre) = (choosing.shown_at(), choosing.layout.centre(&choosing.target));
                 let pen_event = match phase {
                     Phase::Began => PenEvent::Down { stroke, x: at.x, y: at.y, t, rx },
                     Phase::Moved => PenEvent::Move { stroke, x: at.x, y: at.y },
                     Phase::Ended => PenEvent::Up { stroke, x: at.x, y: at.y, t },
                     Phase::Cancelled => PenEvent::Cancel { stroke, t },
                 };
-                choices.extend(choosing.event(pen_event).map(|c| (c, shown)));
+                choices.extend(choosing.event(pen_event).map(|c| (c, shown, centre)));
+                early = choosing.take_early();
             }
             let asked_answer = if phase == Phase::Began { core.asked.take() } else { None };
-            (verdict, fingers, cancels, choices, asked_answer)
+            (verdict, fingers, cancels, choices, asked_answer, early, core.device_mm)
         });
 
         mode::touched();
@@ -207,8 +209,13 @@ pub fn take_touch(view: &NSView, touch: &Touch) {
             log::put("ask", fields! {"tag" => asked.tag.clone(), "stroke" => stroke});
             stream::send(json!({"type": "asked", "tag": asked.tag, "stroke": stroke, "resting": resting}));
         }
-        for (choice, shown) in choices {
-            chosen(&choice, shown, rx);
+        // A touch begun under 300 ms after the target was shown is no choice; the page goes on
+        // waiting for the target (W6 of the build's fifth round).
+        if let Some(early) = early {
+            log::put("event", fields! {"t" => t, "rx" => rx, "name" => "early_touch", "stroke" => early});
+        }
+        for (choice, shown, centre) in choices {
+            chosen(&choice, shown, rx, centre, device_mm);
         }
         let lit = core::with(|core| core.choosing.as_ref().map(|c| c.lit().unwrap_or("").to_string()));
         if let Some(lit) = lit {
@@ -221,8 +228,10 @@ pub fn take_touch(view: &NSView, touch: &Touch) {
     }
 }
 
-/// Logs a choice made and tells the page.
-fn chosen(choice: &Choice, shown: Option<f64>, rx: f64) {
+/// Logs a choice made and tells the page. Where the device's size is known, the line has the
+/// target's centre and the points of the first touch and the lift in mm on the pad from its lower
+/// left (W6 of the build's fifth round); a cancelled choice has no lift.
+fn chosen(choice: &Choice, shown: Option<f64>, rx: f64, centre: Option<(f64, f64)>, device_mm: Option<(f64, f64)>) {
     let mut line = fields! {
         "target" => choice.target.clone(),
         "chosen" => choice.chosen.clone(),
@@ -240,6 +249,15 @@ fn chosen(choice: &Choice, shown: Option<f64>, rx: f64) {
         // The same time on the application's clock alone, in case the event times prove to
         // run on another base.
         line.insert("lift_rx_minus_shown_ms".into(), Value::from(rx - shown));
+    }
+    if let Some((width_mm, height_mm)) = device_mm {
+        let points = [("target", centre), ("first", Some(choice.first_at)), ("lift", choice.lift_at)];
+        for (name, at) in points {
+            if let Some((x, y)) = at {
+                line.insert(format!("{name}_x_mm"), Value::from(x * width_mm));
+                line.insert(format!("{name}_y_mm"), Value::from(y * height_mm));
+            }
+        }
     }
     log::put("choice", line);
     stream::send(json!({"type": "chosen", "target": choice.target, "chosen": choice.chosen, "cancelled": choice.cancelled}));
