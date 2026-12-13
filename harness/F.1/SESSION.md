@@ -1,0 +1,450 @@
+# The log of a session, and the reckoning's command (unit `F.1`)
+
+This file is the interface between the harness's application, which writes a session, and
+`reckon.py`, which reads it. The acceptance tests of statement 19 build made-up sessions in
+this form. The brief's statements say what is measured and by which rule; this file says
+how it is written down and what the result files are called. Where it fixes a point that
+the brief leaves open, the point is named as such.
+
+## The command
+
+    python3 harness/F.1/reckon.py <session folder> <results folder>
+
+Both folders are given by the caller, and the reckoning has no place of its own to fall
+back on. The session folder is only read. The results folder is made if it is not there.
+Nothing is written anywhere else, and in particular nothing under `harness/F.1/`.
+
+The status is 0 whenever the session was read, whatever the verdicts, and 2 when the
+session folder or its log could not be read, in which case nothing is written. On standard
+output there is one line for each of the statements 1 to 18, in order (eighteen lines, and
+no other), as one of:
+
+    s001 holds
+    s002 fails
+    s003 none: no part 3 in the session
+    s006 none: no answer s006_seen
+    s010 none: part 10 was not finished
+    s006 none: part 6 had a wait passed: touch
+
+`none` means that no result file was written for the statement, and the words after the
+colon say why: the session lacks the statement's part, or an answer it needs, or a part that
+it reads was not finished or had a wait passed (the convention "A statement is given only
+over a part that was finished" below). For a part not finished the line is `none: part N was not finished`, with the
+part's number. For a wait passed it is `none: part N had a wait passed: W`, or `had waits
+passed: W1, W2` for more than one, each wait named once, by its name in the `note` line, in
+the order of the reckoning (see the session folder). Where both are so, the line says that the part was not finished
+alone. Where a statement reads two parts and each is at fault, the line names the first of
+them in the statement's own order (the order in which its section below names them).
+
+**A rehearsal gives no result.** Where `build.json` has `"rehearsal": true`, the session is a
+made-up one that the application played to itself (the last section). The reckoning reads it
+as any session, prints its eighteen lines, and writes no file at all: no result, and nothing
+else in the results folder. It does not know of the shortened times of a rehearsal: it applies
+every rule with its real figure to the log as it is, so that a rehearsal's part 15 fails by its
+minutes, which is expected.
+
+## The session folder
+
+- `build.json`: `{"commit": "<40 hex digits>", "dirty": true}`, and in a rehearsal also
+  `"rehearsal": true` (a session of the owner's has no such field, or has it false). `dirty`
+  is true when the tree had changes under `harness/F.1/` when the application was built. The
+  `commit` of every result is this one. When `dirty` is true, every result's `note` contains the words
+  `changes under harness/F.1/`, and when it is false no note does.
+- `log.jsonl`: one JSON object on each line, in the order in which the lines were written. That
+  is not the order of `rx` within a start: the page sends its `ink` lines in batches, so an `ink`
+  line can stand after the lines of a later `rx`, and lines of two threads can stand microseconds
+  out of order. Nothing is reckoned from a line's place in the file, but for the place of its start
+  (the next paragraph). Where an order is needed, it is the order of the starts in the file and,
+  within a start, the order of `rx` (lines of the same `rx` keep the order in which they stand in
+  the file).
+- **The starts.** One start of the application at a time writes the file, since the lock lets in
+  one, and the session may be stopped and taken up again on another day, after the machine was
+  restarted. `rx` is the machine's uptime, which begins again at a restart, so it is no order
+  across starts: two starts' times may be far apart in either direction or may overlap. Each
+  start of the application writes, as the first line that it writes, a line of the kind `diag`
+  with `name` `start` (the first line of a start: its other fields are `pid`, `commit`, `dirty`
+  and `rehearsal`, 0 or 1). The lines of a start are those from its first line up to the line
+  before the next start's first line; the watcher's lines after an end of the process stand
+  before the next start's first line, and so belong to the start that ended. Lines that stand
+  before any start's first line are one start of their own (a log with no first line at all is one
+  start). The order of the reckoning is the order of the starts as they stand in the file, and
+  within a start that of `rx`. A line's start is therefore its place among the first lines, and
+  nothing else of its place in the file counts.
+- `answers.json`: one object. Each owner's answer is a number, 0 or 1, under the name given
+  with its statement below.
+
+## A line of the log
+
+Every line has `kind`, `t` and `rx`, both times in milliseconds. `t` is the time of the
+path that made the line (the documented path's event time, or the private framework's scan
+time). `rx` is the moment the process received the line, on one monotonic clock of the
+application, which outlives the process (a second start of the application, and the watcher,
+append to the same `log.jsonl` on that clock, which is the machine's uptime and begins again at a
+restart of the machine: it orders the lines of one start, and no two starts). A line that no path made, such as a reading
+of the pointer, has `t` equal to `rx`. A touch's age, or a time between the two paths, is
+reckoned on `rx`; a touch's speed and the time between its own samples on `t`.
+
+The lines of the documented path are the `touch`, `pressure` and `ink` lines, those of the
+private path the `contact` lines. A path's own clock is brought to the application's by
+adding to its `t` the least of `rx` minus `t` over all that path's lines of the whole session,
+whatever their part: the path's fastest delivery, which is taken to have taken no time. Only
+statement 8 uses this, and its note says so, in the words `fastest delivery`.
+
+Every line except `device` has a `part`, a whole number: the number of the statement whose
+part of the session asked for it, so that `part` 1 is the strokes of statement 1, which
+statements 2, 3, 4 and 7 read as well. Part 0 is the trial of five seconds, which no
+statement reads. A part is in the session when some line that is read has its number and is
+of a kind other than `mark`, `note`, `rawscan` and `done`: a part with nothing but marks, notes,
+raw scans and `done` lines, or with nothing after its last `start` mark, is not in the session. It also has a `tag`, a string, where the part has sets or blocks. Positions `x`
+and `y` run from 0 to 1 from the lower left corner of the pad on both paths.
+
+| `kind` | Other fields |
+|---|---|
+| `device` | `path`: `documented` with `width_mm`, `height_mm` (the size in mm as that path reports it); `private` with `width`, `height`, the two numbers as the framework gave them, in a unit that is not known and that nothing here reads |
+| `touch` | the documented path's sample: `phase` (`down`, `move`, `up`, `cancel`), `stroke` (a whole number, one for each touch), `x`, `y`, `resting` (0 or 1), `fingers` (how many are down, this one included), and optionally `stray` (1 where the harness noted it as stray) |
+| `contact` | the private framework's contact in one scan: `scan` (a whole number, one for each scan), `stroke` (the numbers of `scan` and `stroke` run on across the starts of the reader within one start of the application), `x`, `y`, `pressure` (the float at byte 52), `f48` (the float at byte 48), `raw` (the 96 bytes as the framework gave them, in hexadecimal, 192 digits, holding `pressure` as a little-endian 32-bit float at byte 52 and `f48` at byte 48) and optionally `role` (`pen` or `other`, `pen` where absent) |
+| `pressure` | the documented path's pad-level pressure event: `stroke` (the touch it was said for, -1 for none), `value`, `stage` (the event's stage: 0 below a click, 1 or more where the pad clicked) |
+| `pointer` | a reading of the pointer, in points: `x`, `y`, and optionally `held` (1 while the pad was held), `cx`, `cy` (the middle of the native view) |
+| `ask` | something the page asked for: `stroke` (the touch it produced, -1 if none arrived), and optionally `answered` (0 or 1, for a prompt) |
+| `scroll` | `after_lift` (1 for one that came after the fingers lifted) |
+| `magnify` | none |
+| `ink` | `frame`: the time of the page's frame that drew a point, on the application's clock. `t` is the touch's own time on the documented path's clock and `rx` when Rust had it |
+| `clock` | `offset_ms` (the page's clock less the application's) and `round_trip_ms` (the round trip by which it was found) |
+| `tap` | a tap of Shift asked for: `reported` (1 if the page heard a press and a release), `held_ms` |
+| `keyhit` | a key pressed in part 9: `key` (the physical code that was pressed, `Escape` for the last), `layout`, `code` (the physical code the page reported, an empty string if none) |
+| `choice` | `target`, `chosen` (an empty string for a choice withdrawn or cancelled), `first_on_target` (0 or 1), `t_first_ms`, `t_lift_ms`, and where they apply `crossed` (words the light crossed), `slid` (0 or 1), `off_tiles` (distance in tiles from where the finger landed to the target) |
+| `layout` | numbers that the page knows: any of `row_height_pt`, `char_height_pt`, `word_width_mm`, `tile_side_mm`, `stage_width_pt`, `stage_height_pt`, and for part 12 `face` (a name, the face the page set the paragraph in) |
+| `event` | `name`, and the fields of the name: `palm_arrives`; `write_mode_ended` (`asked` 0 or 1, `cause`); `watcher_helped` (`worked` 0 or 1); `crash_unplanned`; `reader_ended` (`cause`: `no_device` or `checks_failed`, for the reader of the private framework switching itself off; with `checks_failed` also `check`, a sentence saying which check failed, and `count`, `cb_time`, `cb_frame` and `raw` of the scan that failed it, as a `rawscan` line has them); `planned_kill` (`tag`: the run of part 18, written by the application for a planned kill of part 18 before it sends itself the signal; the reckoning reads nothing of it) |
+| `mark` | `name`: `start` (a part begun from its beginning, not one taken up again where it stood), or `begin`, `end` of a part that is timed |
+| `rawscan` | one scan of the private framework, written after the reader has switched itself off on a failed check and goes on in a raw-only way for the rest of that start of the reader, with no field read: `count` (the callback's count of contacts), `cb_time`, `cb_frame` (the callback's time and frame as given) and `raw` (the bytes as given, hexadecimal, `count` times 192 digits) |
+| `done` | a part came to its end: `part`, and `tag` (the tag in force). The page writes it once, when the part's run is over and the part's last step has been taken (`h.done`), so a part left in its middle has none after its `start` mark. Part 18 has one `done` line, after both its runs, since a run of it is ended by its kill. It is in no number, in no path's fastest delivery, and makes no part present. The last section of "Conventions of the reckoning" says what is read of it |
+| `diag` | a note of the application to whoever reads the log, with `name`. The one the form relies on is `name` `start`: the first line of every start of the application (see the session folder), with `pid`, `commit`, `dirty` and `rehearsal`. The part of the line is 0. The reckoning reads no other field of it, and no other `diag`: they are in no number and are not a start's first line |
+| `note` | a wait that the owner passed by the key the foot of the screen shows, in any part or in the trial (part 0): `wait`, the name of the wait: `hold`, `strokes`, `choice`, `choices`, `touch`, `device`, `answer:<name>`, `proceed`, `clicks`, `palms`, `focus_away`, `focus_back`, `taps`, `keys`, `keyboard_second`, `keyboard_pinyin`, `escape`, `window_<kind>`, `sleep`, `wake`, `ten_minutes`, `kill_stroke`. A pass of `proceed` carries on as the key Return does and changes nothing. A wait for the key Return alone, which gives nothing that the pass would leave out, is a `proceed`: the end of part 9 and part 17's return after waking are of this kind |
+
+## Conventions of the reckoning
+
+- **The lines that are read.** The reckoning leaves out every `rawscan`, `note` and `done` line from
+  the numbers: they are in no number, in no path's fastest delivery, and they make no part present.
+  A part that is done again from its beginning is reckoned from its last beginning. The log is
+  read in the order of the starts and, within a start, of `rx` (the section on the session folder),
+  not in the order of the file and not by `rx` alone, which begins again at a restart of the machine.
+  A part's last `start` mark is the last in that order, and for every part but 18 the lines that are
+  read are the lines of that part (by `part`) from that mark on in that order: the lines of its
+  start whose `rx` is not before the mark's, and every line of that part in a later start; a part
+  with no `start` mark is read whole. Part 18 is read whole always, whatever `start` marks it has
+  (its runs are taken up again where they stood). Each part has its own last `start`: a statement
+  that reads two parts, as statements 3 and 4 and 7 do, reads each from its own, and the
+  `start` mark of one part says nothing of another. The `begin` and `end` marks of a timed part
+  keep their meaning among the lines that are read. The path's fastest delivery (statement 8)
+  stays over every line of the path in the whole session, read or not. A part may be left out
+  wholly by this rule: a part begun again and left before any line of it, has no result.
+- **A statement is given only over a part that was finished, with no wait passed.** This is
+  looked at before the numbers, for each part that the statement reads, and in the lines of that
+  part that are read (so for part 18, in the whole session). Where the part has no `done` line
+  among them, the statement is `none` and its line says that the part was not finished. Where
+  the part has a `note` line among them whose `wait` is not `proceed`, the statement is `none` and
+  its line says each wait that was passed. A `note` of `proceed` is as if it were not there. Such
+  a statement gives neither `holds` nor `fails` and writes no result file; the sentences are in
+  the section on the command. The check is for a part that is in the session: a part that is
+  not in it is `none` for that reason, as before. A `done` line of an attempt before the part's
+  last `start` mark says nothing of the last.
+- A sample of the documented path is a `touch` line, of the private one a `contact` line.
+  Its stroke is its path and its `stroke` field. Its position in millimetres, on both paths,
+  is `x` times the `width_mm` and `y` times the `height_mm` of the documented path's `device`
+  (the brief: "from the device's size as the documented path reports it"). The private
+  `device` line's `width` and `height` are never read.
+- A sample's speed, in mm/s, is the distance in mm from the stroke's previous sample, over
+  the difference of their `t`, times 1000. A stroke's first sample has no speed. A sample
+  moves when its speed is above 20: a speed of exactly 20, or of 0, does not move.
+- Two neighbouring moving samples are two samples of one touch, one straight after the other
+  in the stroke, that both move. A sample that does not move between two that do separates
+  them: they are not neighbours. (Statements 1 and 7.)
+- A stroke with no moving sample is left out of every figure that is taken for each stroke.
+- A percentile is taken by linear interpolation: of `n` values sorted, the position is
+  `(n - 1) * p / 100`, and the value is interpolated between the two values around it. The
+  median is the 50th percentile.
+- A share is a number from 0 to 1. The median, percentile or ratio of nothing, and a
+  share of nothing, is 0. A stroke whose median pressure is 0 has the roughness 0. A rank
+  correlation with no variation in speed or in pressure is 0, and tied values take the
+  mean of their ranks (Spearman's).
+- A change between two samples is taken without its sign (its absolute value).
+- "At least 95 in 100" is a share of 0.95 or more; "under 1 in 100" is under 0.01.
+- The `numbers` of a result are flat: each name is a number, with no `null`, no text, no
+  truth value.
+- A set of statement 1 is the strokes of one `tag` of part 1 (`light`, `normal`, `firm`), a
+  stroke's pressures are those of its moving samples, and a set's median pressure is that
+  of all its strokes' moving samples together.
+
+## The parts, and the numbers of each result
+
+A result is `sNNN.json` in the results folder, with the fields of `acceptance/README.md`:
+`unit` `"F.1"`, `statement`, `verdict`, `commit`, `numbers`, `note`. The numbers are
+those of the statement as the brief names them, under these names. Statements 1 to 5 read
+part 1 (statement 3 also part 3, statement 5 part 5); statement 7 reads part 7, and the
+moving samples of part 1 as well when it has them. Where more than one part is named, the
+result is not given unless all are in the session.
+
+**1** (private path, part 1, `tag` `light`, `normal`, `firm`). Names, each also with the
+prefix `b48_` for the float at byte 48: `moving_share_pressed`, `median_light`,
+`median_normal`, `median_firm`, `firm_light_ratio`, `firm_above_p80_share`,
+`roughness_light`, `roughness_normal`, `roughness_firm`, `spread_light`, `spread_normal`,
+`spread_firm`, `rank_corr_light`, `rank_corr_normal`, `rank_corr_firm`, `median_slow_light`,
+`median_slow_normal`, `median_slow_firm`, `median_fast_light`, `median_fast_normal`,
+`median_fast_firm`, `raw_min`, `raw_max`. `moving_share_pressed` is over the moving
+samples of the three sets together. A stroke's roughness is the median of the absolute change in
+pressure between neighbouring moving samples, as a share of the stroke's median, and a
+set's is the median over its strokes. A stroke's spread is the median absolute deviation
+of its moving samples from its own median, as a share of that median; a set's is the median
+over its strokes. The slower half of a set's moving samples are the first `n // 2` by
+speed (stable), the faster half the last `n // 2`. `raw_min` and `raw_max` are over all
+samples of the three sets. `firm_light_ratio` is firm over light, 0 when the light median
+is 0, and the rule's condition is judged as `median_firm >= 2 * median_light`. The
+reckoning gives, for every other float of `raw` that varies, each name of statement 1 with the
+prefix `bNN_`, where `NN` is the float's byte offset as two digits (`b08_`, `b20_`). The floats
+are the little-endian 32-bit floats at the offsets 0, 4, ... 92 of `raw`, but 48 and 52, whose
+names are `b48_` and the unprefixed ones. A float varies when its medians over the moving
+samples of the three sets are not all equal; one that does not vary gets no names. When a
+`reader_ended` `event` of part 1 is in the session, the note of the result says its `cause`
+(`no_device` or `checks_failed`) and that this is the text's fallback, ink from speed alone.
+With touches and no contact the result is `fails`.
+
+**2** (part 1): `force_full_light`, `force_full_normal`, `force_full_firm`: the 90th
+percentile of pressure over the moving samples of each set.
+
+**3** (documented path, parts 1 and 3): `pressed_share_light`, `pressed_share_normal`,
+`pressed_share_firm`, `pressed_share_click`, `pressure_events_no_click`. A `pressure` line
+is for a touch's point when its `stroke` is the point's, its `rx` is not after the point's
+and is the newest such, and the point's `rx` minus the event's is at most 25 (`force_stale_ms`);
+the point has a pressure when that event's `value` is above 0. A `pressure` line of part 1
+whose `stage` is 1 or more is a click's: it is left out altogether (it is no event for a point
+and is not counted), and a stroke of part 1 that has one is a stroke with a click and is left
+out of the shares. The share of a set is over the moving `touch` samples of its strokes in
+part 1 that have no click. `pressed_share_click` is over all
+the `touch` samples of the strokes of part 3 (`tag` `click`), since a click does not
+move; there the events of every stage count. `pressure_events_no_click` counts the `pressure` lines of part 1 whose stage is 0, in strokes
+that have no click. The rule holds when
+each set's share is under 0.01. When some moving sample of part 1 has a pressure, the
+figures of statement 1 are also given for the documented path, each name of statement 1
+(without `b48_`) with the prefix `doc_`, a sample with no pressure counting as 0, and `doc_meets_rule`, 1 where
+those figures meet statement 1's rule (its four conditions, read on the documented figures) and 0
+where not.
+
+**4** (part 1, both paths): `matched_share`, `distance_median_mm`, `distance_p95_mm`,
+`scan_age_median_ms`, `clock_diff_median_ms`, `points_documented`, `strokes_documented`,
+`points_private`, `strokes_private`, `strokes_only_documented`, `strokes_only_private`,
+`cancels_one_finger`, `length_share_median`. The newest scan of a point is the scan with
+the newest `rx` that is not after the point's `rx`; the contact nearest to the point in it,
+in mm by the documented device's size, is found when it is within 8 mm and the scan's age
+(the point's `rx` minus the scan's) is at most 25 ms. `matched_share` is over all the
+documented points of part 1. The distance, the age and `clock_diff_median_ms` (the point's
+`t` minus the contact's `t`, both own clocks, not brought together) are medians (the
+distance also a 95th percentile) over every documented point of part 1 that has a newest
+scan, whatever its distance and its age; this is a point the brief leaves open, fixed so that
+the lead can judge `force_match_max` and `force_stale_ms` again. A point with no newest scan
+is in none of the three. A documented stroke is paired with the private stroke
+that most of its found contacts belong to; `strokes_only_documented` are documented
+strokes that found no contact, `strokes_only_private` private strokes that no documented
+stroke is paired with. A stroke's length is the sum of the distances between its samples,
+and `length_share_median` is the median over pairs of the documented length over the private
+one. `cancels_one_finger` counts `touch` lines of part 1 with `phase` `cancel` and
+`fingers` 1. The rule holds when `matched_share` is at least 0.95 and
+`strokes_only_private` is 0.
+
+**5** (part 5, `tag` `down1`, `up1`, `down2`, `up2`, `slow`; the finger is the `contact`
+lines whose `role` is `pen`): `median_down`, `median_up`, `median_down1`, `median_up1`,
+`median_down2`, `median_up2`, `block_diff_down`, `block_diff_up`, `kind_diff`, `kind_diff_share`,
+`block_diff_share`, `arrival_change_median`, `arrival_change_signed_median`,
+`resting_arrived`, `stray_noted`. A kind's median is over the
+moving samples of both its blocks together; `block_diff_down` is the absolute difference of
+`median_down1` and `median_down2`, `kind_diff` that of `median_down` and `median_up`.
+`kind_diff_share` is `kind_diff` over `median_up`; `block_diff_share` is the larger, of the
+two kinds, of `block_diff_down` and `block_diff_up`, each over `median_up` (0 where it is 0).
+The rule holds when `kind_diff_share` is under 0.15 or is no more than `block_diff_share`.
+The change at an arrival, for each `event` named `palm_arrives` of part 5 (the application writes it only in the slow stroke, `tag` `slow`), is the median of
+the finger's `contact` pressures (tag `slow`, any speed) in the 100 ms from the arrival (from
+it, not after it) less that in the 100 ms before it (from 100 ms before, up to but not
+including the arrival), by `rx`, as a share of the latter (0 where that is 0).
+`arrival_change_median` is the median over the arrivals of the change taken without its
+sign; `arrival_change_signed_median` the median of the changes with their sign.
+`resting_arrived` counts `touch` lines of part 5 with `phase` `down` and `resting` 1,
+`stray_noted` those with `stray` 1.
+
+**6** (part 6, `tag` `before` or `after`, `touch` lines; `pointer` lines with `held`; the
+answer `s006_seen`): `began_before`, `moved_before`, `ended_before`, `cancelled_before`, `began_after`,
+`moved_after`, `ended_after`, `cancelled_after` (the `touch` lines whose `phase` is `down`,
+`move`, `up`, `cancel`: a touch that ended in `cancel` is not one that ended),
+`position_share_in_range` (over all `touch` lines of the part, both `x` and `y` from 0 to
+1), `device_width_mm`, `device_height_mm` (the documented device), `pointer_moved_held`,
+`pointer_moved_free`, `seen_pointer`. A pointer's moving is the greatest distance of a
+reading from the first of its group, the group being the readings with `held` 1 or those
+with `held` 0 of the part. "Has not moved" is a distance of at most 1, "has moved" above 1.
+
+**7** (part 7, and the strokes of part 1 where the session has them; both paths; hooks are the strokes of part 7 with `tag` `hook`):
+`interval_median_ms_documented`, `rate_hz_documented`, `interval_p95_ms_documented`,
+`hook_points_median_documented`, `hook_speed_median_documented`, and the same five with
+`_private`. The interval is on `t`, between neighbouring moving samples of one stroke, over every such pair of the
+strokes of part 7 and of part 1 together. The points of a hook "in the last 4 mm" are the
+samples whose distance along the stroke back from the last is at most 4 mm, the last
+included; the speed is the median speed of those that have one. The rate is 1000 over the
+median interval, 0 where there is none.
+
+**8** (part 8, `ink` lines, a `clock` line; answer `s008_lag`): `latency_own_median_ms`,
+`latency_own_p95_ms` (`frame` minus the line's `t` brought to the application's clock),
+`latency_rust_median_ms`, `latency_rust_p95_ms` (`frame` minus `rx`), `lag_seen`. Holds when
+`lag_seen` is 0. The note says that the documented path's clock was brought to the
+application's by its fastest delivery (the words `fastest delivery`); it quotes the `clock`
+line's `offset_ms` and `round_trip_ms` as the page's offset and the round trip it was found by
+(the words `round trip`); and it says that the figure ends at the page's frame and leaves out
+the screen (the word `screen`).
+
+**9** (part 9, `tap`, `keyhit`; answers `s009_trial_alert_heard`, `s009_alert_sounded`):
+`taps_asked`, `taps_reported`, `tap_held_median_ms`, `tap_held_max_ms`, `shift_tap_max_ms`
+(800), `keys_pressed`, `keys_same_code` (the `keyhit` lines whose `code` equals their
+`key`), and for each `layout` that a `keyhit` names, `keys_pressed_<layout>` and
+`keys_same_code_<layout>`; `escape_reported`, `trial_alert_heard`, `alert_sounded`. The
+`keyhit` lines of `Escape` are not among the keys' counts. `escape_reported` is 1 when the part
+has an `event` `write_mode_ended` with `cause` `escape` and a `keyhit` of `Escape` whose `code`
+is `Escape`, each a line of its own, and 0 otherwise. The rule holds when every tap is
+reported, `keys_same_code` equals `keys_pressed`, `escape_reported` is 1, the trial alert was
+heard and none sounded.
+
+**10** (part 10, `tag` `<place>/rim` or `<place>/inward`, the places `NW`, `N`, `NE`, `E`,
+`SE`, `S`, `SW`, `W`; one `ask` for each touch asked, with its `stroke`, and the `touch`
+lines): for each place, `<place>_rim_not_resting`, `<place>_rim_missing`,
+`<place>_rim_changed`, `<place>_edge_min_mm`, `<place>_inward_not_resting`; and
+`rim_bad_total`. A touch is not resting when its `down` line has `resting` 0; it is missing
+when its `ask` has `stroke` -1; it changed when it began resting and a later line of its
+stroke has `resting` 0. `<place>_edge_min_mm` is the least, over the rim touches that began
+not resting, of the distance of the touch from the nearest edge of the pad in mm, -1 where
+there is none. A rim touch is bad when it was missing or began resting, and
+`rim_bad_total` counts them over all places. The rule holds when `rim_bad_total` is at most
+2 and no place has more than 1.
+
+**11** (part 11, `tag` `ring_min`, `ring_full`, `rows`, `choice` lines, and a `layout`
+line for `rows`; answers none): for each tag `T`: `T_choices`, `T_right` (`chosen` equals
+`target`), `T_withdrawn` (`chosen` empty), `T_first_on_target_share`,
+`T_first_touch_median_ms` (of `t_first_ms`), `T_lift_median_ms`, `T_lift_p90_ms` (of
+`t_lift_ms`); and `rows_place_height_pt` (the `row_height_pt` of the `layout`). A choice
+withdrawn or cancelled (`chosen` empty) counts among the choices and is not right; the times
+(`T_first_touch_median_ms`, `T_lift_median_ms`, `T_lift_p90_ms`, and the times of 12 and 13)
+are over the choices that were made, right or wrong, so not over those. The rule
+holds when for each tag `T_right / T_choices` is at least 0.95 and `T_lift_median_ms` is
+under 1500.
+
+**12** (part 12, `tag` `min`, `full`): for each tag `S`: `S_choices`, `S_right`,
+`S_first_on_target_share`, `S_words_crossed_median` (of `crossed`), `S_time_median_ms`,
+`S_time_p90_ms` (of `t_lift_ms`), `S_char_height_pt` (the `layout`'s); and
+`word_width_mm`. The `note` quotes the `face` of the `layout` of part 12, as the name the page gave. The rule holds when for each tag the right share is at least 0.9 and the
+median time is under 3000.
+
+**13** (part 13, `tag` `mm_small`, `px_small`, `mm_double`, `px_double`): for each tag `T`:
+`T_choices`, `T_right`, `T_slid_share`, `T_off_tiles_median`, `T_time_median_ms` (of
+`t_lift_ms`), `T_tile_side_mm`, `T_stage_width_pt`, `T_stage_height_pt` (the `layout`'s).
+The rule holds when for `mm_small` and `px_small` alone the right share is at least 0.9
+and the median time is under 3000.
+
+**14** (part 14; an `ask` of `tag` `slide1` to `slide5` or `pinch1` to `pinch5` for each
+asked; `scroll` and `magnify` lines of the same `tag`; the `touch` lines of the part):
+`slide1_scroll` and so on for each slide asked, `pinch1_magnify` and so on, `scroll_after_lift`
+(the `scroll` lines with `after_lift` 1), `second_finger_cancels` (the `touch` lines with
+`phase` `cancel`). The rule holds when each slide has a `scroll` and each pinch a `magnify`.
+
+**15** (part 15, read from its last `start` mark, with `mark` lines `begin` and `end`; `pointer` readings; `touch` lines;
+`ask` lines of `tag` `prompt`; `event` lines `write_mode_ended`; answer `s015_seen`):
+`minutes_held` (`rx` of `end` minus `begin`, over 60000), `pointer_moved_max`,
+`minutes_with_touch` (how many of the minutes after `begin`, counted from 0 at the `rx` of
+the `begin` mark and not from the session's start, hold a `touch` line), `prompts_asked`, `prompts_answered`, `unasked_ends` (the `write_mode_ended`
+lines with `asked` 0), `pointer_seen`. The rule holds when `minutes_held` is at least 10,
+`pointer_moved_max` at most 1, `unasked_ends` 0, every minute from 0 to 9 holds a touch, and
+`pointer_seen` is 0.
+
+**16** (part 16, kinds `move`, `resize`, `full_in`, `full_out` as `tag`; an `ask` and its
+`touch` lines for each touch asked; a `pointer` reading with `cx`, `cy` for each kind;
+answer `s016_flash`): for each kind `K`: `K_asked`, `K_arrived` (the `touch` lines of its
+tag whose `phase` is `down`), `K_parked_distance_pt` (the greatest distance of a reading of the tag from
+`cx`, `cy`); and `unasked_ends` (the `write_mode_ended` lines of part 16 with `asked` 0; a number only, outside the rule: if the pad was lost by such an end, the touches asked for after the change do not arrive and the rule fails by that),
+`pointer_flashed`. The rule holds when for every kind asked every touch asked arrived
+(`K_arrived` at least `K_asked`, and at least 1), every parked distance is at most
+1, and `pointer_flashed` is 0.
+
+**17** (part 17: an `event` `write_mode_ended` with `cause` `sleep`; `pointer` readings of
+the ten seconds after waking; `touch` lines of `tag` `retaken`; answer `s017_seen_moving`):
+`ended_at_sleep`, `pointer_moved_after_wake`, `seen_moving`, `touches_arrived`, the first
+and last being 0 or 1. The rule holds when `ended_at_sleep` is 1, `pointer_moved_after_wake`
+above 1, `seen_moving` 1 and `touches_arrived` 1.
+
+**18** (part 18, runs as `tag`: `ring` and `stroke`, the planned kills, and `unplanned1`,
+`unplanned2`, ..., one for each crash that nobody planned; `pointer` readings of the ten seconds
+after the kill; `event` `watcher_helped` where the watcher attached and showed the cursor;
+`event` `crash_unplanned` with the `tag` of its run; answers `s018_ring_seen_moving`,
+`s018_stroke_seen_moving` and `s018_unplanned1_seen_moving` and so on): for each run `R`:
+`R_pointer_moved`, `R_pointer_moved_after_help`, `R_watcher_helped`, `R_watcher_worked`,
+`R_seen_moving`; and `unplanned_samples` (the `event` lines `crash_unplanned`). The readings
+of a run before its `watcher_helped` (by `rx`; all of them where there is none) are the first
+group, the ones after it the second; `R_pointer_moved` is the greatest distance of a reading
+of the first group from the first of that group, `R_pointer_moved_after_help` the same for the
+second group, from the first of that group (0 where there is none). An unplanned run's
+`_seen_moving` is given only when its answer is. Both planned runs are needed for a result.
+The rule holds when for both planned runs the pointer moved (above 1), the watcher did not
+help, and the answer is 1; the unplanned runs are further samples and are not in the rule.
+
+## For the tests of statement 20: the application's command line
+
+The application is the package of `harness/F.1/app/`, one Cargo package with three `bin`
+targets, named `f1-harness` (the application, the one the test starts), `f1-watcher` and
+`f1-restore` (the short command that attaches and shows the cursor and ends). `--self-check`
+makes no call on the cursor and writes its report to standard output.
+The variable `F1_CURSOR_TRAP`, when set to `1`, makes the one function that calls the
+cursor end the process with the status 87 before any call.
+
+`f1-harness --plan <flags>` reads the arguments as a real start would, through the same
+function, prints one word and ends, making no window, no lock, no watcher and no call:
+`self-check` for the flag `--self-check`, `session` for `--hold-the-pointer`, and `refused`
+for the two together, with a status that is not 0 (the other two end in 0).
+`--hold-the-pointer` is refused with `--self-check`. No test starts anything with
+`--hold-the-pointer` unless `--plan` stands before it, and none unless a first start, `--plan
+--self-check`, made once, printed `self-check` and ended in 0; `--self-check` alone is the one
+start a test makes without `--plan`.
+
+`f1-harness` writes the line `lock: <state> (<path>)` in its self-check report, where `<path>` is
+the absolute path of the lock file. There is one lock for every copy of the repository on this
+machine, for this user, in a place outside every working copy, so that a self-check started
+from a test's copy of the tree also ends at once while the owner's session runs. Any start
+that finds the lock held, `--self-check` and `--rehearse` among them, ends at once with the
+status 75. Sessions stay under `data/harness/F.1/<name>/` of the tree the harness was built in.
+
+## For the tests of statement 22: the rehearsal's command line
+
+    f1-harness --rehearse [--session NAME]
+
+A rehearsal goes through the whole session without a hand and without the cursor: the lock,
+the session's folder (`data/harness/F.1/NAME/` of the tree the harness was built in) and
+its `build.json` (with `"rehearsal": true`), the watcher, the window and the page, the trial
+and every part in the session's order, and the log, as the owner's session does them; what a
+hand, the keyboard or the system would give is played by the application to itself. It makes
+no call on the cursor, no key or pointer event, no change of power and no full screen. A rehearsal
+without `--session` has a name that is not `session-1`, which is the owner's; the builder
+chooses it and says which.
+
+- **The cursor function ends a rehearsal with 87** whether or not `F1_CURSOR_TRAP` is set, in
+  the application and in the watcher alike.
+- **Part 18's kills are real.** The application ends itself with the signal that cannot be
+  caught, so that the process's status is a signal's (negative, to a caller in Python); the
+  same command, with the same `--session NAME`, started again takes the session up where it
+  stood, as it does for the owner.
+- **Time is short.** The waits that are long for the owner are shortened by one table of
+  durations that the page and the application share, so that all of a rehearsal, with its
+  kills and restarts, takes under four minutes. The reckoning does not know of that table.
+- **The statuses.** 0 when every part is done; a signal's when it ended by a planned kill;
+  75 while the lock is held; 87 when the cursor function was reached; any other status that is
+  not 0, with a sentence on standard error, when a part did not come to its end within its
+  time in the table.
+- **`--plan --rehearse`** prints `rehearsal` and ends with 0, making no window, no lock, no
+  watcher and no call. `--rehearse` together with `--self-check`, or together with
+  `--hold-the-pointer`, is refused: `--plan` with them prints `refused` and ends with a status
+  that is not 0, and not 75 or 87; a real start with them makes no window, no lock and no call
+  and ends the same way.
+- **The only starts a test makes** are `--self-check` alone; `--plan` before any flags; and
+  `--rehearse`, with or without `--session`, which it makes only after `--plan --rehearse`
+  has printed `rehearsal` and ended with 0. The statement 22 test makes no other, and starts
+  neither `f1-watcher` nor `f1-restore`.

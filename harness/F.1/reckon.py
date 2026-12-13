@@ -1,0 +1,1078 @@
+#!/usr/bin/env python3
+"""The reckoning of feasibility test 1, the trackpad.
+
+    python3 harness/F.1/reckon.py <session folder> <results folder>
+
+It reads a session written by the harness's application (`build.json`, `log.jsonl`,
+`answers.json`), works out the numbers of each of the statements 1 to 18 of unit F.1, applies
+each statement's rule, and writes one result file `sNNN.json` for each statement whose parts are
+in the session, each finished with no wait passed, in the form of `acceptance/README.md`. `harness/F.1/SESSION.md` is the
+interface it reads, and says every name and rule used here; the comments below point at it
+rather than repeat it.
+
+It prints one line for each statement, `sNNN holds`, `sNNN fails` or `sNNN none: <why>`, and
+ends with status 0 whenever the session was read, 2 when it could not be read (and then writes
+nothing). It writes nothing but the results folder, and nothing at all for a rehearsal, a
+session whose `build.json` says the application played it to itself. Python's standard library
+alone.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import struct
+import sys
+from collections import OrderedDict
+from pathlib import Path
+
+UNIT = "F.1"
+MOVING_MM_S = 20.0  # a sample moves above this speed
+STILL_PT = 1.0  # a pointer has not moved within this many points
+FORCE_STALE_MS = 25.0
+FORCE_MATCH_MAX_MM = 8.0
+SHIFT_TAP_MAX_MS = 800.0
+SETS = ("light", "normal", "firm")
+PLACES = ("NW", "N", "NE", "E", "SE", "S", "SW", "W")
+STAT1 = (
+    "moving_share_pressed", "median_light", "median_normal", "median_firm", "firm_light_ratio",
+    "firm_above_p80_share", "roughness_light", "roughness_normal", "roughness_firm", "spread_light",
+    "spread_normal", "spread_firm", "rank_corr_light", "rank_corr_normal", "rank_corr_firm",
+    "median_slow_light", "median_slow_normal", "median_slow_firm", "median_fast_light",
+    "median_fast_normal", "median_fast_firm", "raw_min", "raw_max",
+)
+DIRTY_NOTE = "The session was made on a tree with changes under harness/F.1/, so its results stand for no commit."
+# Kinds of line that are in no number and make no part present: the scans of the raw-only
+# reader, the waits that the owner passed, and the ends of parts. The last two are read for one
+# thing alone: whether a part that a statement reads was finished with no wait passed.
+UNREAD = ("rawscan", "note", "done")
+# The wait that carries on as Return does: its pass changes nothing.
+PROCEED = "proceed"
+
+
+class Unreadable(Exception):
+    """The session folder or its log could not be read."""
+
+
+class Missing(Exception):
+    """A statement's part or answer is not in the session: no result is written."""
+
+
+# --------------------------------------------------------------------------------------------
+# Figures (SESSION.md, "Conventions of the reckoning").
+
+
+def percentile(values: list[float], p: float) -> float:
+    """Linear interpolation at (n - 1) * p / 100 of the sorted values; 0 of nothing."""
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    position = (len(ordered) - 1) * p / 100.0
+    low = math.floor(position)
+    high = math.ceil(position)
+    if low == high:
+        return float(ordered[low])
+    return ordered[low] + (ordered[high] - ordered[low]) * (position - low)
+
+
+def median(values: list[float]) -> float:
+    return percentile(values, 50)
+
+
+def share(count: int, total: int) -> float:
+    return count / total if total else 0.0
+
+
+def ratio(top: float, bottom: float) -> float:
+    return top / bottom if bottom else 0.0
+
+
+def ranks(values: list[float]) -> list[float]:
+    """Ranks from 1, tied values taking the mean of their ranks."""
+    order = sorted(range(len(values)), key=lambda i: values[i])
+    out = [0.0] * len(values)
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and values[order[j + 1]] == values[order[i]]:
+            j += 1
+        mean_rank = (i + j) / 2.0 + 1.0
+        for k in range(i, j + 1):
+            out[order[k]] = mean_rank
+        i = j + 1
+    return out
+
+
+def spearman(xs: list[float], ys: list[float]) -> float:
+    """Spearman's rank correlation; 0 where either has no variation."""
+    if len(xs) < 2 or len(set(xs)) < 2 or len(set(ys)) < 2:
+        return 0.0
+    rx, ry = ranks(xs), ranks(ys)
+    mx, my = sum(rx) / len(rx), sum(ry) / len(ry)
+    cov = sum((a - mx) * (b - my) for a, b in zip(rx, ry))
+    vx = sum((a - mx) ** 2 for a in rx)
+    vy = sum((b - my) ** 2 for b in ry)
+    return cov / math.sqrt(vx * vy) if vx and vy else 0.0
+
+
+def distance(a: tuple[float, float], b: tuple[float, float]) -> float:
+    return math.hypot(a[0] - b[0], a[1] - b[1])
+
+
+def moved_from_first(points: list[tuple[float, float]]) -> float:
+    """The greatest distance of a reading from the first of its group; 0 of nothing."""
+    if not points:
+        return 0.0
+    return max(distance(p, points[0]) for p in points)
+
+
+def num(value: object, default: float = 0.0) -> float:
+    try:
+        out = float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return default
+    return out if math.isfinite(out) else default
+
+
+# --------------------------------------------------------------------------------------------
+# The session.
+
+
+class Session:
+    def __init__(self, folder: Path) -> None:
+        if not folder.is_dir():
+            raise Unreadable(f"{folder} is not a folder")
+        try:
+            text = (folder / "log.jsonl").read_text()
+        except OSError as error:
+            raise Unreadable(f"the log could not be read: {error}") from error
+        # Every line of the log, in the order in which it was written: a path's fastest delivery
+        # is taken over these, and nothing is reckoned from a line's place among them.
+        self.every: list[dict] = []
+        for number, raw in enumerate(text.splitlines(), 1):
+            if not raw.strip():
+                continue
+            try:
+                line = json.loads(raw)
+            except json.JSONDecodeError as error:
+                raise Unreadable(f"line {number} of the log is not JSON: {error}") from error
+            if isinstance(line, dict):
+                self.every.append(line)
+        # The log is read in the order of the starts and, within a start, of `rx` (SESSION.md, "The
+        # session folder"; U2 of the build's third repair). `rx` is the machine's uptime, which
+        # begins again when the machine is restarted, so it orders the lines of one start and no
+        # two starts; one start at a time writes the file, so the starts stand in the file in
+        # their order. A start begins at its first line, a `diag` named `start`, and the lines
+        # before any first line are one start. Within a start the order is that of `rx` and not of
+        # the file (S2 of the build's second repair): the page's `ink` lines come in batches,
+        # after lines of a later `rx`. Lines of one `rx` keep the file's order, since the sort is
+        # stable. Each line is kept with the number of its start.
+        starts: list[list[dict]] = [[]]
+        for line in self.every:
+            if line.get("kind") == "diag" and line.get("name") == "start":
+                starts.append([])
+            starts[-1].append(line)
+        ordered: list[tuple[int, dict]] = [
+            (number, line)
+            for number, lines in enumerate(starts)
+            for line in sorted(lines, key=lambda line: num(line.get("rx")))
+        ]
+        # The lines that are read (SESSION.md, "Conventions of the reckoning"): of every part but
+        # 18, only those from its last `start` mark on in that order, so that a part done again
+        # from its beginning is reckoned from its last beginning: the lines of the mark's start
+        # whose `rx` is not before the mark's, and every line of the part in a later start. Part
+        # 18 is read whole: its runs are taken up again where they stood.
+        last_start: dict[int, tuple[int, float]] = {}
+        for number, line in ordered:
+            part = line.get("part")
+            if line.get("kind") == "mark" and line.get("name") == "start" and isinstance(part, int) and part != 18:
+                last_start[part] = (number, num(line.get("rx")))  # in the reckoning's order: the last
+        read = [
+            line for number, line in ordered
+            if not (
+                isinstance(line.get("part"), int)
+                and (number, num(line.get("rx"))) < last_start.get(line["part"], (-1, -math.inf))
+            )
+        ]
+        # Of those, no `rawscan`, `note` or `done` line is in a number or makes a part present.
+        self.lines: list[dict] = [line for line in read if line.get("kind") not in UNREAD]
+        # A statement is given only over a part that was finished, with no wait passed (S1 of the
+        # build's second repair): the parts with a `done` line among the lines read, and for each
+        # part the waits passed by the `note` lines read, in the reckoning's order, `proceed` left
+        # out.
+        self.finished: set[int] = set()
+        self.passed: dict[int, list[str]] = {}
+        for line in read:
+            part = line.get("part")
+            if not isinstance(part, int):
+                continue
+            if line.get("kind") == "done":
+                self.finished.add(part)
+            elif line.get("kind") == "note" and line.get("wait") != PROCEED:
+                self.passed.setdefault(part, []).append(str(line.get("wait", "")))
+        try:
+            build = json.loads((folder / "build.json").read_text())
+        except (OSError, json.JSONDecodeError) as error:
+            raise Unreadable(f"build.json could not be read: {error}") from error
+        self.commit = str(build.get("commit", ""))
+        self.dirty = bool(build.get("dirty", False))
+        # A session the application played to itself: its lines are printed, and no file is
+        # written (SESSION.md, "A rehearsal gives no result").
+        self.rehearsal = build.get("rehearsal") is True
+        try:
+            answers = json.loads((folder / "answers.json").read_text())
+        except (OSError, json.JSONDecodeError):
+            answers = {}
+        self.answers = answers if isinstance(answers, dict) else {}
+        # A part is in the session by a line that is read and is not a mark (nor a raw scan, a
+        # note or a `done` line, which `self.lines` leaves out).
+        self.parts = {
+            line.get("part") for line in self.lines
+            if isinstance(line.get("part"), int) and line.get("kind") != "mark"
+        }
+        width = height = 0.0
+        for line in self.lines:
+            if line.get("kind") == "device" and line.get("path") == "documented":
+                width, height = num(line.get("width_mm")), num(line.get("height_mm"))
+        self.width_mm, self.height_mm = width, height
+
+    # Lines --------------------------------------------------------------------------------
+
+    def of(self, kind: str, part: int | None = None, tag: str | None = None) -> list[dict]:
+        return [
+            line for line in self.lines
+            if line.get("kind") == kind
+            and (part is None or line.get("part") == part)
+            and (tag is None or line.get("tag") == tag)
+        ]
+
+    def need_part(self, *parts: int) -> None:
+        """Every part named is in the session; then each, in the order named, which is the
+        statement's own, was finished with no wait passed. Both come before the numbers."""
+        for part in parts:
+            if part not in self.parts:
+                raise Missing(f"no part {part} in the session")
+        for part in parts:
+            self.need_finished(part)
+
+    def need_finished(self, part: int) -> None:
+        """A part that is read was finished (a `done` line among its lines read) and had no wait
+        passed (no `note` but `proceed` among them); else the statement gives no verdict. Where
+        both fail, the part was not finished, and the line says that alone."""
+        if part not in self.finished:
+            raise Missing(f"part {part} was not finished")
+        waits = list(dict.fromkeys(self.passed.get(part, [])))  # each named once, in the reckoning's order
+        if waits:
+            raise Missing(f"part {part} had {'a wait' if len(waits) == 1 else 'waits'} passed: {', '.join(waits)}")
+
+    def answer(self, name: str) -> float:
+        if name not in self.answers:
+            raise Missing(f"no answer {name}")
+        return num(self.answers[name])
+
+    def mm(self, line: dict) -> tuple[float, float]:
+        return (num(line.get("x")) * self.width_mm, num(line.get("y")) * self.height_mm)
+
+    def events(self, name: str, part: int | None = None) -> list[dict]:
+        return [line for line in self.of("event", part) if line.get("name") == name]
+
+
+class Sample:
+    """A sample of either path, with its speed and whether it moves."""
+
+    __slots__ = ("line", "at", "t", "rx", "speed", "moves")
+
+    def __init__(self, line: dict, at: tuple[float, float]) -> None:
+        self.line = line
+        self.at = at
+        self.t = num(line.get("t"))
+        self.rx = num(line.get("rx"))
+        self.speed: float | None = None
+        self.moves = False
+
+
+def strokes(session: Session, lines: list[dict]) -> "OrderedDict[object, list[Sample]]":
+    """The lines grouped by their stroke, in the reckoning's order, each sample with its speed."""
+    grouped: OrderedDict[object, list[Sample]] = OrderedDict()
+    for line in lines:
+        grouped.setdefault(line.get("stroke"), []).append(Sample(line, session.mm(line)))
+    for samples in grouped.values():
+        for before, sample in zip(samples, samples[1:]):
+            gap = sample.t - before.t
+            if gap > 0:
+                sample.speed = distance(sample.at, before.at) / gap * 1000.0
+                sample.moves = sample.speed > MOVING_MM_S
+    return grouped
+
+
+def neighbour_pairs(samples: list[Sample]) -> list[tuple[Sample, Sample]]:
+    """Two samples one straight after the other in the stroke that both move."""
+    return [(a, b) for a, b in zip(samples, samples[1:]) if a.moves and b.moves]
+
+
+def length_mm(samples: list[Sample]) -> float:
+    return sum(distance(a.at, b.at) for a, b in zip(samples, samples[1:]))
+
+
+# --------------------------------------------------------------------------------------------
+# Statement 1's figures, for any reading of a sample's pressure.
+
+
+def float_at(raw: object, offset: int) -> float | None:
+    if not isinstance(raw, str):
+        return None
+    try:
+        record = bytes.fromhex(raw)
+    except ValueError:
+        return None
+    if len(record) < offset + 4:
+        return None
+    value = struct.unpack_from("<f", record, offset)[0]
+    return value if math.isfinite(value) else None
+
+
+def stat1(sets: dict[str, "OrderedDict[object, list[Sample]]"], value) -> dict[str, float]:
+    """The figures of statement 1 over three sets of strokes, `value(sample)` being the pressure."""
+    out: dict[str, float] = {}
+    moving_all: list[float] = []
+    stroke_medians: dict[str, list[float]] = {}
+    for name in SETS:
+        moving = [(s, value(s)) for samples in sets[name].values() for s in samples if s.moves]
+        pressures = [p for _, p in moving]
+        moving_all.extend(pressures)
+        out[f"median_{name}"] = median(pressures)
+        roughness, spread, medians = [], [], []
+        for samples in sets[name].values():
+            mine = [value(s) for s in samples if s.moves]
+            if not mine:
+                continue
+            own = median(mine)
+            medians.append(own)
+            changes = [abs(value(b) - value(a)) for a, b in neighbour_pairs(samples)]
+            roughness.append(ratio(median(changes), own))
+            spread.append(ratio(median([abs(p - own) for p in mine]), own))
+        stroke_medians[name] = medians
+        out[f"roughness_{name}"] = median(roughness)
+        out[f"spread_{name}"] = median(spread)
+        out[f"rank_corr_{name}"] = spearman([s.speed or 0.0 for s, _ in moving], pressures)
+        by_speed = sorted(moving, key=lambda pair: pair[0].speed or 0.0)
+        half = len(by_speed) // 2
+        out[f"median_slow_{name}"] = median([p for _, p in by_speed[:half]])
+        out[f"median_fast_{name}"] = median([p for _, p in by_speed[len(by_speed) - half:]] if half else [])
+    out["moving_share_pressed"] = share(sum(1 for p in moving_all if p > 0), len(moving_all))
+    out["firm_light_ratio"] = ratio(out["median_firm"], out["median_light"])
+    cut = percentile(stroke_medians["light"], 80)
+    firm = stroke_medians["firm"]
+    out["firm_above_p80_share"] = share(sum(1 for m in firm if m > cut), len(firm))
+    every = [value(s) for name in SETS for samples in sets[name].values() for s in samples]
+    out["raw_min"] = min(every) if every else 0.0
+    out["raw_max"] = max(every) if every else 0.0
+    return out
+
+
+def stat1_holds(figures: dict[str, float], prefix: str = "") -> bool:
+    get = lambda name: figures[prefix + name]  # noqa: E731
+    return (
+        get("moving_share_pressed") >= 0.95
+        and get("median_firm") >= 2 * get("median_light")
+        and get("firm_above_p80_share") >= 0.8
+        and all(get(f"roughness_{name}") <= 0.15 for name in SETS)
+    )
+
+
+def ordered_stat1(figures: dict[str, float], prefix: str = "") -> dict[str, float]:
+    return {prefix + name: figures[name] for name in STAT1}
+
+
+# --------------------------------------------------------------------------------------------
+# The statements. Each gives (verdict, numbers, notes) or raises Missing.
+
+
+def device_note(s: Session) -> str:
+    """How the reader of the private framework chose its device, from its `device` line: by
+    surface, and not by the match with the documented path's size that file 03 has (R13 of the
+    build's repair). Both paths' `device` lines are in the log for that match to be judged."""
+    private = [line for line in s.of("device") if line.get("path") == "private"]
+    if not private or not isinstance(private[-1].get("chosen_by"), str):
+        return "No device line of the private path says how its device was chosen."
+    return (
+        f"The private path read {private[-1]['chosen_by']}, as the harness chooses it, and not the device "
+        "whose size matches the documented path's, as file 03 has it; the log keeps both paths' device lines."
+    )
+
+
+def s001(s: Session):
+    s.need_part(1)
+    contacts = {name: strokes(s, s.of("contact", 1, name)) for name in SETS}
+    touches = s.of("touch", 1)
+    numbers: dict[str, float] = {}
+    pressure = lambda sample: num(sample.line.get("pressure"))  # noqa: E731
+
+    def at48(sample: Sample) -> float:
+        found = float_at(sample.line.get("raw"), 48)
+        return found if found is not None else num(sample.line.get("f48"))
+
+    main = stat1(contacts, pressure)
+    numbers.update(ordered_stat1(main))
+    numbers.update(ordered_stat1(stat1(contacts, at48), "b48_"))
+    for offset in range(0, 96, 4):
+        if offset in (48, 52):
+            continue
+        reader = lambda sample, o=offset: float_at(sample.line.get("raw"), o) or 0.0  # noqa: E731
+        medians = []
+        for name in SETS:
+            medians.append(median([reader(x) for samples in contacts[name].values() for x in samples if x.moves]))
+        if len(set(medians)) > 1:
+            numbers.update(ordered_stat1(stat1(contacts, reader), f"b{offset:02d}_"))
+    notes = [device_note(s)]
+    ended = s.events("reader_ended", 1)
+    if ended:
+        causes = sorted({str(e.get("cause", "")) for e in ended})
+        notes.append(
+            "The reader of the private framework switched itself off in part 1 (cause: "
+            + ", ".join(causes)
+            + "): this is the text's fallback, ink from speed alone."
+        )
+    has_contact = any(contacts[name] for name in SETS)
+    if touches and not has_contact:
+        notes.append("The documented path gave touches and the private path no contact.")
+        return "fails", numbers, notes
+    notes.append("The unprefixed figures read the float at byte 52, b48_ the float at byte 48, and bNN_ every other float of the record that varies with the three forces.")
+    return ("holds" if stat1_holds(numbers) else "fails"), numbers, notes
+
+
+def s002(s: Session):
+    s.need_part(1)
+    contacts = {name: strokes(s, s.of("contact", 1, name)) for name in SETS}
+    numbers = {}
+    for name in SETS:
+        numbers[f"force_full_{name}"] = percentile(
+            [num(x.line.get("pressure")) for samples in contacts[name].values() for x in samples if x.moves], 90
+        )
+    first, numbers1, _ = s001(s)
+    holds = first == "holds" and numbers["force_full_firm"] > 0
+    return ("holds" if holds else "fails"), numbers, [
+        f"The value offered for force_full is force_full_firm, {numbers['force_full_firm']:g}.",
+        f"Statement 1 {first}.",
+    ]
+
+
+def s003(s: Session):
+    s.need_part(1, 3)
+    presses = s.of("pressure", 1)
+    clicked = {p.get("stroke") for p in presses if num(p.get("stage")) >= 1}
+    below = [p for p in presses if num(p.get("stage")) < 1 and p.get("stroke") not in clicked]
+    by_stroke: dict[object, list[dict]] = {}
+    for p in below:
+        by_stroke.setdefault(p.get("stroke"), []).append(p)
+
+    def pressed_value(sample: Sample, events: dict[object, list[dict]]) -> float | None:
+        """The value of the newest pressure event of the sample's touch, if fresh; else None."""
+        newest = None
+        for event in events.get(sample.line.get("stroke"), []):
+            if num(event.get("rx")) <= sample.rx:
+                if newest is None or num(event.get("rx")) >= num(newest.get("rx")):
+                    newest = event
+        if newest is None or sample.rx - num(newest.get("rx")) > FORCE_STALE_MS:
+            return None
+        return num(newest.get("value"))
+
+    numbers: dict[str, float] = {}
+    sets = {}
+    any_pressed = False
+    for name in SETS:
+        grouped = strokes(s, s.of("touch", 1, name))
+        kept = OrderedDict((k, v) for k, v in grouped.items() if k not in clicked)
+        sets[name] = kept
+        moving = [x for samples in kept.values() for x in samples if x.moves]
+        hits = 0
+        for x in moving:
+            value = pressed_value(x, by_stroke)
+            if value is not None and value > 0:
+                hits += 1
+        any_pressed = any_pressed or hits > 0
+        numbers[f"pressed_share_{name}"] = share(hits, len(moving))
+    click_events: dict[object, list[dict]] = {}
+    for p in s.of("pressure", 3):
+        click_events.setdefault(p.get("stroke"), []).append(p)
+    click_samples = [x for samples in strokes(s, s.of("touch", 3, "click")).values() for x in samples]
+    click_hits = sum(1 for x in click_samples if (pressed_value(x, click_events) or 0) > 0)
+    numbers["pressed_share_click"] = share(click_hits, len(click_samples))
+    numbers["pressure_events_no_click"] = float(len(below))
+    holds = all(numbers[f"pressed_share_{name}"] < 0.01 for name in SETS)
+    notes = []
+    if any_pressed:
+        documented = stat1(sets, lambda x: max(pressed_value(x, by_stroke) or 0.0, 0.0) if (pressed_value(x, by_stroke) or 0) > 0 else 0.0)
+        numbers.update(ordered_stat1(documented, "doc_"))
+        meets = stat1_holds(numbers, "doc_")
+        numbers["doc_meets_rule"] = 1.0 if meets else 0.0
+        if not holds:
+            notes.append(
+                "The documented path gave a pressure below a click; its value "
+                + ("meets" if meets else "does not meet")
+                + " statement 1's own rule, so the text's \"use it\" "
+                + ("follows." if meets else "does not follow.")
+            )
+    return ("holds" if holds else "fails"), numbers, notes
+
+
+def s004(s: Session):
+    s.need_part(1)
+    points = s.of("touch", 1)
+    contacts = s.of("contact", 1)
+    scans: OrderedDict[object, list[dict]] = OrderedDict()
+    for c in contacts:
+        scans.setdefault(c.get("scan"), []).append(c)
+    scan_list = [(max(num(c.get("rx")) for c in members), members) for members in scans.values()]
+    scan_list.sort(key=lambda pair: pair[0])
+    found = 0
+    distances, ages, clocks = [], [], []
+    found_by_stroke: dict[object, dict[object, int]] = {}
+    for point in points:
+        rx = num(point.get("rx"))
+        newest = None
+        for scan_rx, members in scan_list:
+            if scan_rx <= rx:
+                newest = (scan_rx, members)
+            else:
+                break
+        if newest is None:
+            continue
+        scan_rx, members = newest
+        at = s.mm(point)
+        nearest = min(members, key=lambda c: distance(at, s.mm(c)))
+        gap = distance(at, s.mm(nearest))
+        age = rx - scan_rx
+        distances.append(gap)
+        ages.append(age)
+        clocks.append(num(point.get("t")) - num(nearest.get("t")))
+        if gap <= FORCE_MATCH_MAX_MM and age <= FORCE_STALE_MS:
+            found += 1
+            counts = found_by_stroke.setdefault(point.get("stroke"), {})
+            counts[nearest.get("stroke")] = counts.get(nearest.get("stroke"), 0) + 1
+    documented = strokes(s, points)
+    private = strokes(s, contacts)
+    pairs = {}
+    for stroke, counts in found_by_stroke.items():
+        pairs[stroke] = max(counts.items(), key=lambda kv: kv[1])[0]
+    paired_private = set(pairs.values())
+    shares = [ratio(length_mm(documented[d]), length_mm(private[p])) for d, p in pairs.items() if d in documented and p in private]
+    numbers = {
+        "matched_share": share(found, len(points)),
+        "distance_median_mm": median(distances),
+        "distance_p95_mm": percentile(distances, 95),
+        "scan_age_median_ms": median(ages),
+        "clock_diff_median_ms": median(clocks),
+        "points_documented": float(len(points)),
+        "strokes_documented": float(len(documented)),
+        "points_private": float(len(contacts)),
+        "strokes_private": float(len(private)),
+        "strokes_only_documented": float(sum(1 for d in documented if d not in found_by_stroke)),
+        "strokes_only_private": float(sum(1 for p in private if p not in paired_private)),
+        "cancels_one_finger": float(sum(1 for p in points if p.get("phase") == "cancel" and num(p.get("fingers")) == 1)),
+        "length_share_median": median(shares),
+    }
+    holds = numbers["matched_share"] >= 0.95 and numbers["strokes_only_private"] == 0
+    return ("holds" if holds else "fails"), numbers, [
+        "The distance, the age and the clock difference are over every documented point that has a newest scan, whatever its distance and age."
+    ]
+
+
+def s005(s: Session):
+    s.need_part(5)
+    finger = [c for c in s.of("contact", 5) if c.get("role", "pen") == "pen"]
+    medians = {}
+    moving_of = {}
+    for tag in ("down1", "up1", "down2", "up2"):
+        grouped = strokes(s, [c for c in finger if c.get("tag") == tag])
+        moving_of[tag] = [num(x.line.get("pressure")) for samples in grouped.values() for x in samples if x.moves]
+        medians[tag] = median(moving_of[tag])
+    median_down = median(moving_of["down1"] + moving_of["down2"])
+    median_up = median(moving_of["up1"] + moving_of["up2"])
+    block_down = abs(medians["down1"] - medians["down2"])
+    block_up = abs(medians["up1"] - medians["up2"])
+    kind_diff = abs(median_down - median_up)
+    kind_share = ratio(kind_diff, median_up)
+    block_share = ratio(max(block_down, block_up), median_up)
+    slow = [c for c in finger if c.get("tag") == "slow"]
+    changes = []
+    for arrival in s.events("palm_arrives", 5):
+        at = num(arrival.get("rx"))
+        before = [num(c.get("pressure")) for c in slow if at - 100 <= num(c.get("rx")) < at]
+        after = [num(c.get("pressure")) for c in slow if at <= num(c.get("rx")) < at + 100]
+        changes.append(ratio(median(after) - median(before), median(before)))
+    touches = s.of("touch", 5)
+    numbers = {
+        "median_down": median_down,
+        "median_up": median_up,
+        "median_down1": medians["down1"],
+        "median_up1": medians["up1"],
+        "median_down2": medians["down2"],
+        "median_up2": medians["up2"],
+        "block_diff_down": block_down,
+        "block_diff_up": block_up,
+        "kind_diff": kind_diff,
+        "kind_diff_share": kind_share,
+        "block_diff_share": block_share,
+        "arrival_change_median": median([abs(c) for c in changes]),
+        "arrival_change_signed_median": median(changes),
+        "resting_arrived": float(sum(1 for t in touches if t.get("phase") == "down" and num(t.get("resting")) == 1)),
+        "stray_noted": float(sum(1 for t in touches if num(t.get("stray")) == 1)),
+    }
+    holds = kind_share < 0.15 or kind_share <= block_share
+    return ("holds" if holds else "fails"), numbers, []
+
+
+def s006(s: Session):
+    s.need_part(6)
+    seen = s.answer("s006_seen")
+    numbers: dict[str, float] = {}
+    for tag in ("before", "after"):
+        lines = s.of("touch", 6, tag)
+        for phase, word in (("down", "began"), ("move", "moved"), ("up", "ended"), ("cancel", "cancelled")):
+            numbers[f"{word}_{tag}"] = float(sum(1 for t in lines if t.get("phase") == phase))
+    every = s.of("touch", 6)
+    in_range = sum(1 for t in every if 0 <= num(t.get("x"), -1) <= 1 and 0 <= num(t.get("y"), -1) <= 1)
+    numbers["position_share_in_range"] = share(in_range, len(every))
+    numbers["device_width_mm"] = s.width_mm
+    numbers["device_height_mm"] = s.height_mm
+    pointers = s.of("pointer", 6)
+    held = [(num(p.get("x")), num(p.get("y"))) for p in pointers if "held" in p and num(p.get("held")) == 1]
+    free = [(num(p.get("x")), num(p.get("y"))) for p in pointers if "held" in p and num(p.get("held")) == 0]
+    numbers["pointer_moved_held"] = moved_from_first(held)
+    numbers["pointer_moved_free"] = moved_from_first(free)
+    numbers["seen_pointer"] = seen
+    holds = (
+        numbers["began_before"] > 0
+        and numbers["began_after"] > 0
+        and numbers["position_share_in_range"] == 1
+        and numbers["pointer_moved_held"] <= STILL_PT
+        and numbers["pointer_moved_free"] > STILL_PT
+        and seen == 0
+    )
+    return ("holds" if holds else "fails"), numbers, []
+
+
+def s007(s: Session):
+    s.need_part(7)
+    if 1 in s.parts:
+        s.need_finished(1)  # part 1 is read as well where the session has it, after part 7
+    numbers: dict[str, float] = {}
+    for path, kind in (("documented", "touch"), ("private", "contact")):
+        lines = [line for line in s.lines if line.get("kind") == kind and line.get("part") in (1, 7)]
+        intervals = []
+        for samples in strokes(s, lines).values():
+            intervals.extend(b.t - a.t for a, b in neighbour_pairs(samples))
+        middle = median(intervals)
+        numbers[f"interval_median_ms_{path}"] = middle
+        numbers[f"rate_hz_{path}"] = ratio(1000.0, middle)
+        numbers[f"interval_p95_ms_{path}"] = percentile(intervals, 95)
+        counts, speeds = [], []
+        for samples in strokes(s, s.of(kind, 7, "hook")).values():
+            back = 0.0
+            last: list[Sample] = [samples[-1]]
+            for a, b in zip(reversed(samples[:-1]), reversed(samples)):
+                back += distance(a.at, b.at)
+                if back > 4.0:
+                    break
+                last.append(a)
+            counts.append(len(last))
+            mine = [x.speed for x in last if x.speed is not None]
+            if mine:
+                speeds.append(median(mine))
+        numbers[f"hook_points_median_{path}"] = median(counts)
+        numbers[f"hook_speed_median_{path}"] = median(speeds)
+    holds = (
+        numbers["interval_median_ms_documented"] <= 17
+        and numbers["interval_p95_ms_documented"] <= 2 * numbers["interval_median_ms_documented"]
+        and numbers["hook_points_median_documented"] >= 3
+    )
+    return ("holds" if holds else "fails"), numbers, []
+
+
+def s008(s: Session):
+    s.need_part(8)
+    lag = s.answer("s008_lag")
+    # Over every line of the path in the whole session, whether it is read or not.
+    documented = [line for line in s.every if line.get("kind") in ("touch", "pressure", "ink")]
+    offset = min((num(line.get("rx")) - num(line.get("t")) for line in documented), default=0.0)
+    inks = s.of("ink", 8)
+    own = [num(i.get("frame")) - (num(i.get("t")) + offset) for i in inks]
+    rust = [num(i.get("frame")) - num(i.get("rx")) for i in inks]
+    numbers = {
+        "latency_own_median_ms": median(own),
+        "latency_own_p95_ms": percentile(own, 95),
+        "latency_rust_median_ms": median(rust),
+        "latency_rust_p95_ms": percentile(rust, 95),
+        "lag_seen": lag,
+    }
+    clocks = s.of("clock", 8) or s.of("clock")
+    if clocks:
+        clock = clocks[-1]
+        page = (
+            f"The page's clock was brought to the application's by the offset {num(clock.get('offset_ms')):g} ms, "
+            f"found by a round trip of {num(clock.get('round_trip_ms')):g} ms."
+        )
+    else:
+        page = "No clock line was found, so the page's offset and its round trip are not known."
+    notes = [
+        f"The documented path's clock was brought to the application's by its fastest delivery (the least rx minus t, {offset:g} ms), taken to have taken no time.",
+        page,
+        "The figure ends at the page's frame and leaves out the screen.",
+    ]
+    return ("holds" if lag == 0 else "fails"), numbers, notes
+
+
+def s009(s: Session):
+    s.need_part(9)
+    trial = s.answer("s009_trial_alert_heard")
+    sounded = s.answer("s009_alert_sounded")
+    taps = s.of("tap", 9)
+    held = [num(t.get("held_ms")) for t in taps]
+    hits = s.of("keyhit", 9)
+    keys = [k for k in hits if k.get("key") != "Escape"]
+    numbers: dict[str, float] = {
+        "taps_asked": float(len(taps)),
+        "taps_reported": float(sum(1 for t in taps if num(t.get("reported")) == 1)),
+        "tap_held_median_ms": median(held),
+        "tap_held_max_ms": max(held) if held else 0.0,
+        "shift_tap_max_ms": SHIFT_TAP_MAX_MS,
+        "keys_pressed": float(len(keys)),
+        "keys_same_code": float(sum(1 for k in keys if k.get("code") == k.get("key"))),
+    }
+    for layout in sorted({str(k.get("layout")) for k in keys if k.get("layout") is not None}):
+        mine = [k for k in keys if str(k.get("layout")) == layout]
+        numbers[f"keys_pressed_{layout}"] = float(len(mine))
+        numbers[f"keys_same_code_{layout}"] = float(sum(1 for k in mine if k.get("code") == k.get("key")))
+    ended = any(e.get("cause") == "escape" for e in s.events("write_mode_ended", 9))
+    heard = any(k.get("key") == "Escape" and k.get("code") == "Escape" for k in hits)
+    numbers["escape_reported"] = 1.0 if ended and heard else 0.0
+    numbers["trial_alert_heard"] = trial
+    numbers["alert_sounded"] = sounded
+    holds = (
+        numbers["taps_reported"] == numbers["taps_asked"]
+        and numbers["keys_same_code"] == numbers["keys_pressed"]
+        and numbers["escape_reported"] == 1
+        and trial == 1
+        and sounded == 0
+    )
+    return ("holds" if holds else "fails"), numbers, []
+
+
+def s010(s: Session):
+    s.need_part(10)
+    touches = s.of("touch", 10)
+    by_stroke: dict[object, list[dict]] = {}
+    for t in touches:
+        by_stroke.setdefault(t.get("stroke"), []).append(t)
+    numbers: dict[str, float] = {}
+    total_bad = 0
+    worst = 0
+    for place in PLACES:
+        not_resting = missing = changed = bad = 0
+        edges = []
+        for ask in s.of("ask", 10, f"{place}/rim"):
+            stroke = ask.get("stroke")
+            lines = by_stroke.get(stroke, []) if num(stroke, -1) != -1 else []
+            down = next((t for t in lines if t.get("phase") == "down"), None)
+            if down is None:
+                missing += 1
+                bad += 1
+                continue
+            if num(down.get("resting")) == 0:
+                not_resting += 1
+                x, y = num(down.get("x")), num(down.get("y"))
+                edges.append(min(x * s.width_mm, (1 - x) * s.width_mm, y * s.height_mm, (1 - y) * s.height_mm))
+            else:
+                bad += 1
+                after = lines[lines.index(down) + 1:]
+                if any(num(t.get("resting"), 1) == 0 for t in after):
+                    changed += 1
+        inward = 0
+        for ask in s.of("ask", 10, f"{place}/inward"):
+            lines = by_stroke.get(ask.get("stroke"), []) if num(ask.get("stroke"), -1) != -1 else []
+            down = next((t for t in lines if t.get("phase") == "down"), None)
+            if down is not None and num(down.get("resting")) == 0:
+                inward += 1
+        numbers[f"{place}_rim_not_resting"] = float(not_resting)
+        numbers[f"{place}_rim_missing"] = float(missing)
+        numbers[f"{place}_rim_changed"] = float(changed)
+        numbers[f"{place}_edge_min_mm"] = min(edges) if edges else -1.0
+        numbers[f"{place}_inward_not_resting"] = float(inward)
+        total_bad += bad
+        worst = max(worst, bad)
+    numbers["rim_bad_total"] = float(total_bad)
+    holds = total_bad <= 2 and worst <= 1
+    return ("holds" if holds else "fails"), numbers, []
+
+
+def choice_figures(choices: list[dict], prefix: str) -> dict[str, float]:
+    made = [c for c in choices if c.get("chosen", "") != ""]
+    return {
+        f"{prefix}_choices": float(len(choices)),
+        f"{prefix}_right": float(sum(1 for c in choices if c.get("chosen", "") != "" and c.get("chosen") == c.get("target"))),
+        f"{prefix}_first_on_target_share": share(sum(1 for c in choices if num(c.get("first_on_target")) == 1), len(choices)),
+        "_made_first": [num(c.get("t_first_ms")) for c in made],  # type: ignore[dict-item]
+        "_made_lift": [num(c.get("t_lift_ms")) for c in made],  # type: ignore[dict-item]
+        "_made": made,  # type: ignore[dict-item]
+    }
+
+
+def layout_value(s: Session, part: int, name: str, tag: str | None = None) -> float:
+    found = [line for line in s.of("layout", part, tag) if name in line]
+    if not found and tag is not None:
+        found = [line for line in s.of("layout", part) if name in line]
+    return num(found[-1].get(name)) if found else 0.0
+
+
+def s011(s: Session):
+    s.need_part(11)
+    numbers: dict[str, float] = {}
+    holds = True
+    for tag in ("ring_min", "ring_full", "rows"):
+        figures = choice_figures(s.of("choice", 11, tag), tag)
+        numbers[f"{tag}_choices"] = figures[f"{tag}_choices"]
+        numbers[f"{tag}_right"] = figures[f"{tag}_right"]
+        numbers[f"{tag}_withdrawn"] = float(len(s.of("choice", 11, tag)) - len(figures["_made"]))
+        numbers[f"{tag}_first_on_target_share"] = figures[f"{tag}_first_on_target_share"]
+        numbers[f"{tag}_first_touch_median_ms"] = median(figures["_made_first"])
+        numbers[f"{tag}_lift_median_ms"] = median(figures["_made_lift"])
+        numbers[f"{tag}_lift_p90_ms"] = percentile(figures["_made_lift"], 90)
+        holds = holds and share(int(numbers[f"{tag}_right"]), int(numbers[f"{tag}_choices"])) >= 0.95
+        holds = holds and numbers[f"{tag}_lift_median_ms"] < 1500
+    numbers["rows_place_height_pt"] = layout_value(s, 11, "row_height_pt", "rows")
+    return ("holds" if holds else "fails"), numbers, []
+
+
+def s012(s: Session):
+    s.need_part(12)
+    numbers: dict[str, float] = {}
+    holds = True
+    for tag in ("min", "full"):
+        choices = s.of("choice", 12, tag)
+        figures = choice_figures(choices, tag)
+        numbers[f"{tag}_choices"] = figures[f"{tag}_choices"]
+        numbers[f"{tag}_right"] = figures[f"{tag}_right"]
+        numbers[f"{tag}_first_on_target_share"] = figures[f"{tag}_first_on_target_share"]
+        numbers[f"{tag}_words_crossed_median"] = median([num(c.get("crossed")) for c in figures["_made"]])
+        numbers[f"{tag}_time_median_ms"] = median(figures["_made_lift"])
+        numbers[f"{tag}_time_p90_ms"] = percentile(figures["_made_lift"], 90)
+        numbers[f"{tag}_char_height_pt"] = layout_value(s, 12, "char_height_pt", tag)
+        holds = holds and share(int(numbers[f"{tag}_right"]), int(numbers[f"{tag}_choices"])) >= 0.9
+        holds = holds and numbers[f"{tag}_time_median_ms"] < 3000
+    numbers["word_width_mm"] = layout_value(s, 12, "word_width_mm")
+    faces = [str(line.get("face")) for line in s.of("layout", 12) if "face" in line]
+    notes = [f"The paragraph was set in the face {faces[-1]}, as the page named it." if faces else "No face was named by the page."]
+    return ("holds" if holds else "fails"), numbers, notes
+
+
+def s013(s: Session):
+    s.need_part(13)
+    numbers: dict[str, float] = {}
+    holds = True
+    for tag in ("mm_small", "px_small", "mm_double", "px_double"):
+        choices = s.of("choice", 13, tag)
+        figures = choice_figures(choices, tag)
+        numbers[f"{tag}_choices"] = figures[f"{tag}_choices"]
+        numbers[f"{tag}_right"] = figures[f"{tag}_right"]
+        numbers[f"{tag}_slid_share"] = share(sum(1 for c in choices if num(c.get("slid")) == 1), len(choices))
+        numbers[f"{tag}_off_tiles_median"] = median([num(c.get("off_tiles")) for c in choices if "off_tiles" in c])
+        numbers[f"{tag}_time_median_ms"] = median(figures["_made_lift"])
+        numbers[f"{tag}_tile_side_mm"] = layout_value(s, 13, "tile_side_mm", tag)
+        numbers[f"{tag}_stage_width_pt"] = layout_value(s, 13, "stage_width_pt", tag)
+        numbers[f"{tag}_stage_height_pt"] = layout_value(s, 13, "stage_height_pt", tag)
+        if tag in ("mm_small", "px_small"):
+            holds = holds and share(int(numbers[f"{tag}_right"]), int(numbers[f"{tag}_choices"])) >= 0.9
+            holds = holds and numbers[f"{tag}_time_median_ms"] < 3000
+    return ("holds" if holds else "fails"), numbers, []
+
+
+def s014(s: Session):
+    s.need_part(14)
+    numbers: dict[str, float] = {}
+    holds = True
+    asked = [a.get("tag") for a in s.of("ask", 14)]
+    for kind, counted in (("slide", "scroll"), ("pinch", "magnify")):
+        for n in range(1, 100):
+            tag = f"{kind}{n}"
+            if tag not in asked:
+                continue
+            count = len(s.of(counted, 14, tag))
+            numbers[f"{tag}_{counted}"] = float(count)
+            holds = holds and count > 0
+    numbers["scroll_after_lift"] = float(sum(1 for x in s.of("scroll", 14) if num(x.get("after_lift")) == 1))
+    numbers["second_finger_cancels"] = float(sum(1 for t in s.of("touch", 14) if t.get("phase") == "cancel"))
+    return ("holds" if holds else "fails"), numbers, []
+
+
+def s015(s: Session):
+    s.need_part(15)
+    seen = s.answer("s015_seen")
+    marks = s.of("mark", 15)
+    begin = next((num(m.get("rx")) for m in marks if m.get("name") == "begin"), None)
+    end = next((num(m.get("rx")) for m in reversed(marks) if m.get("name") == "end"), None)
+    held_minutes = (end - begin) / 60000.0 if begin is not None and end is not None else 0.0
+    pointers = [(num(p.get("x")), num(p.get("y"))) for p in s.of("pointer", 15)]
+    minutes = set()
+    if begin is not None:
+        for t in s.of("touch", 15):
+            rx = num(t.get("rx"))
+            if rx >= begin and (end is None or rx <= end):
+                minutes.add(int((rx - begin) // 60000))
+    prompts = s.of("ask", 15, "prompt")
+    unasked = [e for e in s.events("write_mode_ended", 15) if num(e.get("asked"), 1) == 0]
+    numbers = {
+        "minutes_held": held_minutes,
+        "pointer_moved_max": moved_from_first(pointers),
+        "minutes_with_touch": float(len(minutes)),
+        "prompts_asked": float(len(prompts)),
+        "prompts_answered": float(sum(1 for p in prompts if num(p.get("answered")) == 1)),
+        "unasked_ends": float(len(unasked)),
+        "pointer_seen": seen,
+    }
+    holds = (
+        held_minutes >= 10
+        and numbers["pointer_moved_max"] <= STILL_PT
+        and not unasked
+        and all(m in minutes for m in range(10))
+        and seen == 0
+    )
+    notes = [f"Write mode ended without being asked, cause {e.get('cause')}." for e in unasked]
+    return ("holds" if holds else "fails"), numbers, notes
+
+
+def s016(s: Session):
+    s.need_part(16)
+    flashed = s.answer("s016_flash")
+    numbers: dict[str, float] = {}
+    holds = True
+    for kind in ("move", "resize", "full_in", "full_out"):
+        asked = len(s.of("ask", 16, kind))
+        readings = [p for p in s.of("pointer", 16, kind) if "cx" in p and "cy" in p]
+        if not asked and not readings:
+            continue
+        arrived = sum(1 for t in s.of("touch", 16, kind) if t.get("phase") == "down")
+        parked = max(
+            (distance((num(p.get("x")), num(p.get("y"))), (num(p.get("cx")), num(p.get("cy")))) for p in readings),
+            default=0.0,
+        )
+        numbers[f"{kind}_asked"] = float(asked)
+        numbers[f"{kind}_arrived"] = float(arrived)
+        numbers[f"{kind}_parked_distance_pt"] = parked
+        holds = holds and arrived >= asked and arrived >= 1 and parked <= STILL_PT
+    unasked = [e for e in s.events("write_mode_ended", 16) if num(e.get("asked"), 1) == 0]
+    numbers["unasked_ends"] = float(len(unasked))
+    numbers["pointer_flashed"] = flashed
+    holds = holds and flashed == 0
+    notes = [f"Write mode ended without being asked, cause {e.get('cause')}." for e in unasked]
+    return ("holds" if holds else "fails"), numbers, notes
+
+
+def s017(s: Session):
+    s.need_part(17)
+    seen = s.answer("s017_seen_moving")
+    ended = any(e.get("cause") == "sleep" for e in s.events("write_mode_ended", 17))
+    readings = [(num(p.get("x")), num(p.get("y"))) for p in s.of("pointer", 17, "wake")]
+    arrived = bool(s.of("touch", 17, "retaken"))
+    numbers = {
+        "ended_at_sleep": 1.0 if ended else 0.0,
+        "pointer_moved_after_wake": moved_from_first(readings),
+        "seen_moving": seen,
+        "touches_arrived": 1.0 if arrived else 0.0,
+    }
+    holds = ended and numbers["pointer_moved_after_wake"] > STILL_PT and seen == 1 and arrived
+    return ("holds" if holds else "fails"), numbers, []
+
+
+def s018(s: Session):
+    s.need_part(18)
+    lines18 = [line for line in s.lines if line.get("part") == 18]
+    tags = {line.get("tag") for line in lines18}
+    for planned in ("ring", "stroke"):
+        if planned not in tags:
+            raise Missing(f"no {planned} run of part 18 in the session")
+    unplanned_events = s.events("crash_unplanned")
+    unplanned = []
+    for event in unplanned_events:
+        tag = event.get("tag")
+        if isinstance(tag, str) and tag not in unplanned:
+            unplanned.append(tag)
+    for tag in sorted(t for t in tags if isinstance(t, str) and t.startswith("unplanned")):
+        if tag not in unplanned:
+            unplanned.append(tag)
+    numbers: dict[str, float] = {}
+    holds = True
+    for run in ["ring", "stroke", *unplanned]:
+        answer_name = f"s018_{run}_seen_moving"
+        planned = run in ("ring", "stroke")
+        if planned:
+            seen = s.answer(answer_name)
+        readings = [p for p in s.of("pointer", 18, run)]
+        helped = [e for e in s.events("watcher_helped", 18) if e.get("tag") == run]
+        cut = num(helped[0].get("rx")) if helped else math.inf
+        first = [(num(p.get("x")), num(p.get("y"))) for p in readings if num(p.get("rx")) < cut]
+        second = [(num(p.get("x")), num(p.get("y"))) for p in readings if num(p.get("rx")) > cut]
+        numbers[f"{run}_pointer_moved"] = moved_from_first(first)
+        numbers[f"{run}_pointer_moved_after_help"] = moved_from_first(second)
+        numbers[f"{run}_watcher_helped"] = 1.0 if helped else 0.0
+        numbers[f"{run}_watcher_worked"] = 1.0 if helped and num(helped[0].get("worked")) == 1 else 0.0
+        if planned:
+            numbers[f"{run}_seen_moving"] = seen
+            holds = holds and numbers[f"{run}_pointer_moved"] > STILL_PT and not helped and seen == 1
+        elif answer_name in s.answers:
+            numbers[f"{run}_seen_moving"] = num(s.answers[answer_name])
+    numbers["unplanned_samples"] = float(len(unplanned_events))
+    return ("holds" if holds else "fails"), numbers, []
+
+
+STATEMENTS = [s001, s002, s003, s004, s005, s006, s007, s008, s009, s010, s011, s012, s013, s014, s015, s016, s017, s018]
+
+
+def clean(numbers: dict) -> dict[str, float]:
+    """Flat numbers alone: names that start with '_' are working values and are left out."""
+    out = {}
+    for name, value in numbers.items():
+        if name.startswith("_"):
+            continue
+        value = float(value)
+        out[name] = value if math.isfinite(value) else 0.0
+    return out
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 3:
+        print("usage: reckon.py <session folder> <results folder>", file=sys.stderr)
+        return 2
+    folder, results = Path(argv[1]), Path(argv[2])
+    try:
+        session = Session(folder)
+    except Unreadable as error:
+        print(f"reckon.py: {error}", file=sys.stderr)
+        return 2
+    if not session.rehearsal:
+        results.mkdir(parents=True, exist_ok=True)
+    for number, statement in enumerate(STATEMENTS, 1):
+        try:
+            verdict, numbers, notes = statement(session)
+        except Missing as why:
+            print(f"s{number:03d} none: {why}")
+            continue
+        notes = list(notes)
+        if session.dirty:
+            notes.append(DIRTY_NOTE)
+        result = {
+            "unit": UNIT,
+            "statement": number,
+            "verdict": verdict,
+            "commit": session.commit,
+            "numbers": clean(numbers),
+            "note": " ".join(notes),
+        }
+        if not session.rehearsal:
+            (results / f"s{number:03d}.json").write_text(json.dumps(result, indent=2) + "\n")
+        print(f"s{number:03d} {verdict}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

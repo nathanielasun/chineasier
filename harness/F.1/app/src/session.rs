@@ -1,0 +1,654 @@
+//! `f1-harness --hold-the-pointer`: the owner's session. It takes the lock, writes the build
+//! into the session's folder, opens the log, attaches the cursor as an ordinary start of the
+//! program does, starts the watcher, and shows the window with the native view above the page.
+//! The page leads the owner through the parts and asks the application, through the commands
+//! below, for what only it can do; write mode itself is turned on by the key `T` alone.
+//!
+//! A rehearsal (`rehearsal.rs`) runs this same session, and each place where a session would
+//! call on the system reads what the process is (`run.rs`) and says, beside its guard, what a
+//! rehearsal does there instead.
+
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::Duration;
+
+use objc2::rc::Retained;
+use objc2_app_kit::{NSWindow, NSWorkspace};
+use objc2_foundation::MainThreadMarker;
+use serde::Deserialize;
+use serde_json::{Map, Value, json};
+use tauri::ipc::Channel;
+use tauri::{LogicalPosition, LogicalSize, Manager as _, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+
+use crate::clock::now_ms;
+use crate::cursor::{self, Permit};
+use crate::places::{Choosing, Layout, Place};
+use crate::{core, fields, keys, log, mode, paths, run, stream, view};
+
+const WINDOW: &str = "f1";
+/// The window's size at the start, and the least window of file 07 (`window_min`).
+const NORMAL: (f64, f64) = (1100.0, 720.0);
+const LEAST: (f64, f64) = (960.0, 600.0);
+
+static SESSION: OnceLock<PathBuf> = OnceLock::new();
+static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
+static READINGS: AtomicU64 = AtomicU64::new(0);
+/// In a rehearsal, whether the window would be at full screen: the screen itself never changes.
+static REHEARSED_FULL: AtomicBool = AtomicBool::new(false);
+
+fn session_dir() -> PathBuf {
+    SESSION.get().cloned().unwrap_or_else(|| paths::session(paths_default()))
+}
+
+fn paths_default() -> &'static str {
+    crate::start::DEFAULT_SESSION
+}
+
+fn window() -> Option<tauri::WebviewWindow> {
+    APP.get().and_then(|app| app.get_webview_window(WINDOW))
+}
+
+/// Sends the window to full screen or back. A rehearsal asks for no full screen (`run.rs`): the
+/// page's request and the key `F` change a made-up state alone, so that part 16 goes in and out
+/// as the owner's does, and nothing changes on the screen.
+fn full_screen(window: &tauri::WebviewWindow, on: bool) -> tauri::Result<()> {
+    if run::rehearsal() {
+        REHEARSED_FULL.store(on, Ordering::SeqCst);
+        return Ok(());
+    }
+    window.set_fullscreen(on)
+}
+
+/// Whether the window is at full screen; in a rehearsal, whether it would be.
+fn is_full(window: &tauri::WebviewWindow) -> bool {
+    if run::rehearsal() {
+        return REHEARSED_FULL.load(Ordering::SeqCst);
+    }
+    window.is_fullscreen().unwrap_or(false)
+}
+
+/// The parts, and the runs of a part, that a former start of this session finished: `"18"` for
+/// a part, from its `done` line; `"18/ring"` for a run of part 18, from the `planned_kill`
+/// event that its kill wrote, so that a run counts as done only once its kill was made (R11 of
+/// the build's repair).
+fn parts_done(log_path: &Path) -> Vec<String> {
+    let Ok(text) = std::fs::read_to_string(log_path) else {
+        return Vec::new();
+    };
+    let kind = |line: &Value, name: &str| line.get("kind").and_then(Value::as_str) == Some(name);
+    let mut done: Vec<String> = text
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .filter_map(|line| {
+            let part = line.get("part").and_then(Value::as_i64)?;
+            if kind(&line, "done") {
+                // A run is never done by a line of the page's.
+                return line.get("run").is_none().then(|| part.to_string());
+            }
+            let killed = kind(&line, "event") && line.get("name").and_then(Value::as_str) == Some("planned_kill");
+            let run = line.get("tag").and_then(Value::as_str)?;
+            (killed && part == 18).then(|| format!("{part}/{run}"))
+        })
+        .collect();
+    done.sort_unstable();
+    done.dedup();
+    done
+}
+
+// ---------------------------------------------------------------------------------------
+// The commands the page may call. None of them turns write mode on.
+
+#[tauri::command]
+fn hello(channel: Channel<Value>) -> Value {
+    stream::open(channel);
+    let dir = session_dir();
+    json!({
+        "session": dir.file_name().map(|n| n.to_string_lossy().into_owned()),
+        "commit": paths::COMMIT,
+        "dirty": paths::DIRTY,
+        "done": parts_done(&dir.join("log.jsonl")),
+        "watcher": mode::WATCHER_OK.load(Ordering::SeqCst),
+        "device_mm": core::with(|core| core.device_mm),
+        "trial_ms": crate::durations::now().trial_ms,
+        "idle_ms": crate::durations::now().idle_ms,
+        // Every wait of the page is the table's (`durations.rs`).
+        "durations": crate::durations::now(),
+        "rehearsal": run::rehearsal(),
+    })
+}
+
+#[tauri::command]
+fn way_out_shown() {
+    mode::WAY_OUT_SHOWN.store(true, Ordering::SeqCst);
+}
+
+#[tauri::command]
+fn leave_write_mode(cause: String) {
+    mode::leave(&cause, true);
+}
+
+#[tauri::command]
+fn set_part(part: i64, tag: String) {
+    // A kill of part 18 that still waits is disarmed as soon as the page is in another part.
+    if part != 18 {
+        crate::watcher::disarm("part_ended");
+    }
+    log::set_part(part, &tag);
+}
+
+#[tauri::command]
+fn put(kind: String, fields: Map<String, Value>) -> Result<(), String> {
+    const FROM_PAGE: [&str; 7] = ["layout", "mark", "ask", "clock", "diag", "done", "note"];
+    if !FROM_PAGE.contains(&kind.as_str()) {
+        return Err(format!("the page may not write a line of the kind {kind}"));
+    }
+    log::put(&kind, fields);
+    Ok(())
+}
+
+#[tauri::command]
+fn answer(name: String, value: i64) -> Result<(), String> {
+    let path = session_dir().join("answers.json");
+    let mut answers: Map<String, Value> = std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default();
+    answers.insert(name.clone(), Value::from(value));
+    let text = serde_json::to_string_pretty(&Value::Object(answers)).map_err(|e| e.to_string())?;
+    std::fs::write(&path, text + "\n").map_err(|e| e.to_string())?;
+    log::put("diag", fields! {"name" => "answer", "answer" => name, "value" => value});
+    Ok(())
+}
+
+#[tauri::command]
+fn now() -> f64 {
+    now_ms()
+}
+
+#[tauri::command]
+fn gestures(on: bool) {
+    core::with(|core| core.gestures = on);
+}
+
+#[tauri::command]
+fn ask_touch(tag: String) {
+    core::with(|core| core.asked = Some(core::Asked { tag }));
+}
+
+/// Closes a touch asked for that no touch answered; false where one already had. The ask is
+/// logged with the stroke -1 where the owner pressed Return because nothing arrived, and not
+/// at all where the owner passed the wait (`passed`), since no touch was missed then.
+#[tauri::command]
+fn ask_close(tag: String, passed: bool) -> bool {
+    let open = core::with(|core| core.asked.take_if(|asked| asked.tag == tag));
+    if open.is_some() && !passed {
+        log::put("ask", fields! {"tag" => tag, "stroke" => -1});
+    }
+    open.is_some()
+}
+
+#[derive(Deserialize)]
+struct PlaceIn {
+    name: String,
+    x0: f64,
+    y0: f64,
+    x1: f64,
+    y1: f64,
+}
+
+#[derive(Deserialize)]
+struct TilesIn {
+    cols: u32,
+    rows: u32,
+    side_x: f64,
+    side_y: f64,
+}
+
+#[derive(Deserialize)]
+struct LayoutIn {
+    places: Option<Vec<PlaceIn>>,
+    tiles: Option<TilesIn>,
+}
+
+#[tauri::command]
+fn choose(layout: LayoutIn, target: String) -> Result<(), String> {
+    let layout = match (layout.places, layout.tiles) {
+        (Some(places), None) => Layout::Places(
+            places.into_iter().map(|p| Place { name: p.name, x0: p.x0, y0: p.y0, x1: p.x1, y1: p.y1 }).collect(),
+        ),
+        (None, Some(t)) => Layout::Tiles { cols: t.cols, rows: t.rows, side_x: t.side_x, side_y: t.side_y },
+        _ => return Err("a layout has places or tiles, not both".into()),
+    };
+    core::with(|core| core.choosing = Some(Choosing::new(layout, target)));
+    Ok(())
+}
+
+#[tauri::command]
+fn shown() {
+    let rx = now_ms();
+    core::with(|core| {
+        if let Some(choosing) = core.choosing.as_mut() {
+            choosing.shown(rx);
+        }
+    });
+}
+
+#[tauri::command]
+fn choose_end() {
+    core::with(|core| core.choosing = None);
+}
+
+#[derive(Deserialize)]
+struct InkIn {
+    stroke: u64,
+    t: f64,
+    rx: f64,
+    frame: f64,
+}
+
+#[tauri::command]
+fn ink(points: Vec<InkIn>) {
+    for point in points {
+        log::put("ink", fields! {"t" => point.t, "rx" => point.rx, "frame" => point.frame, "stroke" => point.stroke});
+    }
+}
+
+#[tauri::command]
+fn capture_keys(what: String, layout: String) {
+    keys::capture(&what, &layout);
+}
+
+/// The documented device's size in mm, once a touch has said it.
+#[tauri::command]
+fn device() -> Option<(f64, f64)> {
+    core::with(|core| core.device_mm)
+}
+
+#[tauri::command]
+fn heard(code: String, down: bool, t: f64) {
+    keys::heard(&code, down, t);
+}
+
+#[tauri::command]
+fn arm(keys: Vec<String>) {
+    keys::arm(&keys);
+}
+
+#[tauri::command]
+fn readings(every: u64, total: u64) {
+    let generation = READINGS.fetch_add(1, Ordering::SeqCst) + 1;
+    let _ = std::thread::Builder::new().name("f1-readings".into()).spawn(move || {
+        let start = now_ms();
+        while READINGS.load(Ordering::SeqCst) == generation {
+            if let Some((x, y)) = mode::pointer() {
+                log::put("pointer", fields! {"x" => x, "y" => y, "held" => i32::from(mode::ON.load(Ordering::SeqCst))});
+            }
+            if total > 0 && now_ms() - start >= total as f64 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(every.max(50)));
+        }
+    });
+}
+
+#[tauri::command]
+fn readings_stop() {
+    READINGS.fetch_add(1, Ordering::SeqCst);
+}
+
+#[tauri::command]
+fn alert() {
+    // A rehearsal sounds nothing on the machine the owner works on; the line says so.
+    if run::rehearsal() {
+        log::put("diag", fields! {"name" => "alert_not_sounded", "why" => "a rehearsal"});
+        return;
+    }
+    objc2_app_kit::NSBeep();
+    log::put("diag", fields! {"name" => "alert_sounded_by_the_page"});
+}
+
+#[tauri::command]
+fn set_window(kind: String) -> Result<(), String> {
+    let window = window().ok_or("no window")?;
+    let result = match kind.as_str() {
+        "least" => full_screen(&window, false).and_then(|()| window.set_size(LogicalSize::new(LEAST.0, LEAST.1))),
+        "normal" => full_screen(&window, false).and_then(|()| window.set_size(LogicalSize::new(NORMAL.0, NORMAL.1))),
+        "full" => full_screen(&window, true),
+        _ => return Err(format!("no window of the kind {kind}")),
+    };
+    log::put("diag", fields! {"name" => "window", "window" => kind});
+    result.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn reader(on: bool) {
+    crate::reader::switch(on);
+}
+
+#[tauri::command]
+fn kill(tag: String) {
+    crate::watcher::kill_planned(&tag);
+}
+
+/// The page waits for what a hand, the keyboard or the system would give. A rehearsal's player is
+/// told (`rehearsal.rs`); in any other start nothing is done, and the owner's page sends none.
+#[tauri::command]
+fn asks(wait: String, detail: Value) {
+    crate::rehearsal::asked(wait, detail);
+}
+
+/// What Command-Q does: the application ends through its own end (`RunEvent::Exit` in `run`).
+pub fn close() {
+    if let Some(app) = APP.get() {
+        app.exit(0);
+    }
+}
+
+/// The owner answered that the trial's pointer did not come back.
+#[tauri::command]
+fn trial_not_back() {
+    mode::trial_not_back();
+}
+
+/// The owner passed the trial's wait for the pad: the trial was not made.
+#[tauri::command]
+fn trial_passed() {
+    mode::trial_passed();
+}
+
+/// The page leaves a run of part 18 whose kill still waits.
+#[tauri::command]
+fn kill_disarm(cause: String) {
+    crate::watcher::disarm(&cause);
+}
+
+// ---------------------------------------------------------------------------------------
+// The keys that act on the window and the machine, while a part has armed them.
+
+fn reading_at_centre(tag: String) {
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs_f64(crate::durations::now().settle_ms / 1000.0));
+        mode::on_main(move || {
+            let centre = MainThreadMarker::new().zip(core::view()).and_then(|(mtm, pad)| view::centre(&pad, mtm));
+            let (Some((cx, cy)), Some((x, y))) = (centre, mode::pointer()) else {
+                return;
+            };
+            log::put(
+                "pointer",
+                fields! {"tag" => tag.clone(), "x" => x, "y" => y, "cx" => cx, "cy" => cy, "held" => i32::from(mode::ON.load(Ordering::SeqCst))},
+            );
+            stream::send(json!({"type": "settled", "kind": tag}));
+        });
+    });
+}
+
+/// One armed key: `M` moves the window, `R` changes its size, `F` sends it to full screen and
+/// back, `S` puts the machine to sleep. Main thread.
+pub fn armed_key(name: &str) {
+    let Some(window) = window() else {
+        return;
+    };
+    let (part, _) = log::part();
+    let kind = match name {
+        "M" => {
+            let scale = window.scale_factor().unwrap_or(1.0);
+            let at = window.outer_position().map(|p| p.to_logical::<f64>(scale)).unwrap_or(LogicalPosition::new(100.0, 100.0));
+            let step = if (at.x as i64 / 10) % 2 == 0 { 130.0 } else { -130.0 };
+            let _ = window.set_position(LogicalPosition::new(at.x + step, at.y + step * 0.6));
+            "move"
+        }
+        "R" => {
+            let scale = window.scale_factor().unwrap_or(1.0);
+            let size = window.inner_size().map(|s| s.to_logical::<f64>(scale)).unwrap_or(LogicalSize::new(NORMAL.0, NORMAL.1));
+            let next = if size.width > 1050.0 { (1000.0, 640.0) } else { NORMAL };
+            let _ = window.set_size(LogicalSize::new(next.0, next.1));
+            "resize"
+        }
+        "F" => {
+            let full = is_full(&window);
+            let _ = full_screen(&window, !full);
+            if full { "full_out" } else { "full_in" }
+        }
+        "S" => {
+            log::put("event", fields! {"name" => "sleep_asked"});
+            log::flush();
+            // A rehearsal changes no power (`run.rs`): `pmset` is not run, and the notices of
+            // sleep and waking that the machine would give are played (`rehearsal.rs`).
+            if run::rehearsal() {
+                log::put("diag", fields! {"name" => "pmset_not_run", "why" => "a rehearsal"});
+            } else {
+                let started = std::process::Command::new("/usr/bin/pmset").arg("sleepnow").spawn();
+                if let Err(error) = started {
+                    log::put("event", fields! {"name" => "sleep_failed", "error" => error.to_string()});
+                }
+            }
+            stream::send(json!({"type": "sleep_asked"}));
+            return;
+        }
+        _ => return,
+    };
+    log::set_part(part, kind);
+    log::put("event", fields! {"name" => "window_changed", "change" => kind});
+    stream::send(json!({"type": "window", "kind": kind}));
+    reading_at_centre(kind.to_string());
+}
+
+// ---------------------------------------------------------------------------------------
+
+/// What the session does when the machine is about to sleep: write mode ends first.
+pub fn will_sleep() {
+    mode::leave("sleep", false);
+    log::put("event", fields! {"name" => "will_sleep"});
+    log::flush();
+}
+
+/// What the session does when the machine has woken.
+pub fn did_wake() {
+    log::put("event", fields! {"name" => "did_wake"});
+    stream::send(json!({"type": "woke"}));
+}
+
+/// What the session does when its window gains or loses the focus: losing it ends write mode.
+pub fn focus(on: bool) {
+    if !on {
+        mode::leave("focus", false);
+    }
+    stream::send(json!({"type": "focus", "on": on}));
+}
+
+fn observe_sleep() -> Vec<Retained<objc2::runtime::ProtocolObject<dyn objc2::runtime::NSObjectProtocol>>> {
+    let centre = NSWorkspace::sharedWorkspace().notificationCenter();
+    let will = block2::RcBlock::new(|_: std::ptr::NonNull<objc2_foundation::NSNotification>| will_sleep());
+    let woke = block2::RcBlock::new(|_: std::ptr::NonNull<objc2_foundation::NSNotification>| did_wake());
+    // SAFETY: the names are AppKit's own notification names; the blocks take the notification
+    // and return nothing, as the method asks. The observers are kept for the process's life.
+    unsafe {
+        vec![
+            centre.addObserverForName_object_queue_usingBlock(
+                Some(objc2_app_kit::NSWorkspaceWillSleepNotification),
+                None,
+                None,
+                &will,
+            ),
+            centre.addObserverForName_object_queue_usingBlock(
+                Some(objc2_app_kit::NSWorkspaceDidWakeNotification),
+                None,
+                None,
+                &woke,
+            ),
+        ]
+    }
+}
+
+fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let _ = APP.set(app.handle().clone());
+    mode::set_app(app.handle().clone());
+    let rehearsal = run::rehearsal();
+    // A rehearsal's application is never the active one, as in the self-check: no icon in the
+    // Dock, not activated at its launch (`activate_ignoring_other_apps`, in `run` below).
+    if rehearsal {
+        app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    }
+    let builder = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
+        .title("f1-harness")
+        .inner_size(NORMAL.0, NORMAL.1)
+        .min_inner_size(LEAST.0, LEAST.1)
+        .center();
+    // A rehearsal's window never takes the keyboard: it is not focused when made and can never
+    // become the key window. It is shown, ordered to the front without being made key: WebKit
+    // slows the timers and frames of a page whose window is not shown, and a rehearsal tried with
+    // the window hidden overran part 6, whose countdown of thirty short steps took over thirty
+    // seconds.
+    let window = if rehearsal { builder.focused(false).focusable(false) } else { builder }.build()?;
+    let mtm = MainThreadMarker::new().ok_or("setup is not on the main thread")?;
+    let pointer = window.ns_window()?;
+    // SAFETY: tao gives the NSWindow of the window it made, alive while the window is.
+    let ns_window: &NSWindow = unsafe { &*pointer.cast::<NSWindow>() };
+    let pad = view::install(ns_window, mtm)?;
+    let described = view::describe(&pad);
+    core::with(|core| core.view = Some(pad));
+    log::put("diag", fields! {"name" => "native_view", "lines" => described});
+    // No native key monitor is installed in a rehearsal (`run.rs`): no key of the owner's is
+    // read, and the player plays its keys into the function the monitor calls (`keys.rs`).
+    let monitor = if rehearsal { None } else { keys::install() };
+    log::put(
+        "diag",
+        fields! {"name" => "key_monitor", "installed" => i32::from(monitor.is_some()), "rehearsal" => i32::from(rehearsal)},
+    );
+    // Nor is the system's sleep observed: a rehearsal's notices of sleep and waking are played.
+    let observers = if rehearsal { Vec::new() } else { observe_sleep() };
+    // Kept for the life of the process.
+    std::mem::forget(monitor);
+    std::mem::forget(observers);
+    Ok(())
+}
+
+/// Runs a session. Never returns.
+pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
+    let rehearsal = run::rehearsal();
+    // A rehearsal holds no permit: its switch stands before a made-up cursor, and the function
+    // on the cursor ends a rehearsal before any call whatever the permit (`cursor.rs`).
+    if !rehearsal {
+        cursor::grant(Permit::Session);
+    }
+    let lock = match paths::take_lock() {
+        Ok(Some(lock)) => lock,
+        Ok(None) => {
+            eprintln!(
+                "f1-harness: another session of the harness is running, from this copy of the repository or another (lock: held ({})); nothing is started",
+                paths::lock_named()
+            );
+            std::process::exit(paths::LOCK_HELD_STATUS);
+        }
+        Err(error) => {
+            eprintln!("f1-harness: the lock {} could not be taken ({error}); nothing is started", paths::lock_named());
+            std::process::exit(paths::LOCK_HELD_STATUS);
+        }
+    };
+    let dir = paths::session(name);
+    if let Err(error) = std::fs::create_dir_all(&dir) {
+        eprintln!("f1-harness: the session's folder {} could not be made ({error})", dir.display());
+        std::process::exit(1);
+    }
+    let _ = SESSION.set(dir.clone());
+    // A folder holds one kind of session: a rehearsal is never started in the owner's folder, nor
+    // the owner's session in a rehearsal's, so that no made-up line joins a real session and
+    // `build.json` never turns one kind into the other.
+    let held_kind = std::fs::read_to_string(dir.join("build.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .map(|build| build.get("rehearsal").and_then(Value::as_bool) == Some(true));
+    if let Some(held_rehearsal) = held_kind
+        && held_rehearsal != rehearsal
+    {
+        eprintln!(
+            "f1-harness: refused: the folder {} holds {}; give another name with --session",
+            dir.display(),
+            if held_rehearsal { "a rehearsal" } else { "the owner's session" }
+        );
+        std::process::exit(2);
+    }
+    let build = if rehearsal {
+        json!({"commit": paths::COMMIT, "dirty": paths::DIRTY, "rehearsal": true})
+    } else {
+        json!({"commit": paths::COMMIT, "dirty": paths::DIRTY})
+    };
+    if let Err(error) = std::fs::write(dir.join("build.json"), format!("{build}\n")) {
+        eprintln!("f1-harness: build.json could not be written ({error})");
+        std::process::exit(1);
+    }
+    let log_path = dir.join("log.jsonl");
+    crate::watcher::ask_questions(&dir, &log_path);
+    if let Err(error) = log::open(&log_path) {
+        eprintln!("f1-harness: the log {} could not be opened ({error})", log_path.display());
+        std::process::exit(1);
+    }
+    log::set_part(0, "");
+    // The first line of this start (SESSION.md, "The starts"): the reckoning begins a start at
+    // it. It is the first line handed to the log's thread, and it is on the disk before the
+    // watcher is started below, since the watcher appends its own lines straight to the file
+    // and would otherwise race the log's thread to it.
+    log::put(
+        "diag",
+        fields! {"name" => "start", "pid" => std::process::id(), "commit" => paths::COMMIT, "dirty" => paths::DIRTY, "rehearsal" => i32::from(rehearsal)},
+    );
+    log::flush();
+    // An ordinary start attaches the cursor, which does nothing where it was never detached,
+    // and does not show it (the brief, "At an ordinary start").
+    let attached = mode::attach_at_start();
+    log::put("event", fields! {"name" => "attached_at_start", "result" => attached});
+    crate::guard::install();
+    crate::watcher::start(&dir, &log_path, &lock);
+    // The lock is held until the process ends; the watcher holds it too while it watches.
+    std::mem::forget(lock);
+    mode::start_ticker();
+    let _ = std::thread::Builder::new().name("f1-keys".into()).spawn(|| {
+        loop {
+            std::thread::sleep(Duration::from_secs_f64(crate::durations::now().pair_every_ms / 1000.0));
+            keys::flush();
+        }
+    });
+
+    let built = tauri::Builder::default()
+        .activate_ignoring_other_apps(!rehearsal)
+        .invoke_handler(tauri::generate_handler![
+            hello, way_out_shown, leave_write_mode, set_part, put, answer, now, gestures, ask_touch,
+            ask_close, choose, shown, choose_end, ink, capture_keys, heard, arm, readings,
+            readings_stop, alert, set_window, reader, kill, kill_disarm, trial_not_back, trial_passed, device,
+            asks
+        ])
+        .on_window_event(|_window, event| match event {
+            // A rehearsal's window never takes the keyboard and so never gains or loses focus by
+            // the system's doing; should a notice come all the same, it is not taken, since a
+            // rehearsal's notices of focus are played (`rehearsal.rs`).
+            WindowEvent::Focused(_) if run::rehearsal() => {
+                log::put("diag", fields! {"name" => "native_focus_not_taken", "why" => "a rehearsal"});
+            }
+            WindowEvent::Focused(on) => focus(*on),
+            WindowEvent::Moved(_) => mode::repark("moved"),
+            WindowEvent::Resized(_) => mode::repark("resized"),
+            WindowEvent::CloseRequested { .. } => mode::leave("closed", true),
+            _ => {}
+        })
+        .setup(setup)
+        .build(context);
+    match built {
+        Ok(app) => app.run(|_, event| {
+            if let RunEvent::Exit = event {
+                mode::leave("exit", true);
+                crate::reader::switch(false);
+                crate::rehearsal::at_exit();
+                log::put("diag", fields! {"name" => "exit"});
+                crate::watcher::bye();
+                log::flush();
+            }
+        }),
+        Err(error) => {
+            eprintln!("f1-harness: the application could not be built ({error})");
+            crate::watcher::bye();
+            std::process::exit(1);
+        }
+    }
+    std::process::exit(0);
+}
