@@ -244,13 +244,15 @@ What is new in each part:
   line under the screen's pad says "Too soon. Lift and touch again." Lift, and touch again.
 - **Part 15, ten minutes held.** The question about the pointer now comes while the pad is
   still held, before the pointer is given back: "While the pad was held, before this question
-  appeared, did you see the pointer?" Answer with Y or N. Throughout the part, press V
-  whenever you see the pointer.
+  appeared, did you see the pointer?" Answer it with Y or N as soon as it appears: the pad is
+  still held, and a minute with no touch and no key gives the pointer back by itself. Throughout
+  the part, press V whenever you see the pointer.
 - **Part 16, the window moved.** The same question comes after each of the four changes (the
   move, the size, full screen in, full screen out), before the next, while the pad is held.
-  Press V whenever you see the pointer. After the window leaves full screen, the harness now
-  sets its usual size again and gives the page the keyboard back. That was mended without
-  your hand, so this part's record is what says whether it works.
+  Answer each as soon as it appears, as in part 15. Press V whenever you see the pointer.
+  After the window leaves full screen, the harness now sets its usual size again and gives
+  the page the keyboard back. That was mended without your hand, so this part's record is
+  what says whether it works.
 - **Part 17, sleep.** Press S once and let go: the screen goes dark. Wait until it has been dark
   for a full minute, and press nothing and touch nothing before. In the first sitting the
   machine was woken two seconds after the screen went dark, before it had slept. Then wake it,
