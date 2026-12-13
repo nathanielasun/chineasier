@@ -333,6 +333,52 @@ class Statement2Round5(ReckonCase):
         out = self.reckon(log)
         self.check(out, 2, "holds", values={"stage1_at_median": 200, "stage2_at_median": 300})
 
+    @staticmethod
+    def scans_and_rises(log: Log, minus_one: bool = False) -> Log:
+        """Ten scans of one stroke (tag `stage`, so in no set) every 10 ms from rx 50000, pressures 100, 200 .. 1000. Three
+        `pressure` lines whose own time `t` is well before the `rx` at which they were received (the pad's event is
+        received late): the stroke 9001 rises to stage 1 at t 50033 (rx 50095) and to stage 2 at t 50061 (rx 50096),
+        and the stroke 9002 rises to stage 1 at t 50085 (rx 50099), as far from the scan of 50080 as from that of 50090.
+        With `minus_one`, two more lines of stroke -1, stage 1 at t 50081 and stage 2 at t 50091."""
+        log.contact_stroke(1, "stage", [100 * k for k in range(1, 11)], t0=50000, steps=[0] * 9)
+        for rx, t, stroke, stage in (
+            (50095, 50033, 9001, 1), (50096, 50061, 9001, 2), (50099, 50085, 9002, 1),
+        ):
+            log.put("pressure", rx, t, part=1, tag="stage", stroke=stroke, value=3.0, stage=stage)
+        if minus_one:
+            log.put("pressure", 50097, 50081, part=1, tag="stage", stroke=-1, value=3.0, stage=1)
+            log.put("pressure", 50098, 50091, part=1, tag="stage", stroke=-1, value=3.0, stage=2)
+        return log
+
+    def test_s019_x9_the_scan_of_a_rise_is_the_one_nearest_the_lines_own_time_and_not_its_receipt(self) -> None:
+        # By `t`: the rise to 1 at 50033 is nearest the scan of 50030 (400), the rise to 1 at 50085 is as near the scans of
+        # 50080 and 50090 and takes the earlier (900), the rise to 2 at 50061 is nearest 50060 (700): the medians 650 and
+        # 700. By `rx` (50095, 50099, 50096) every rise would take the scan of 50090 (1000). Wrong reckoning caught: the
+        # scan nearest `rx`, or the later scan of two as near.
+        out = self.reckon(self.scans_and_rises(force_log()))
+        self.check(
+            out, 2, "holds", ["stage1_at_median", "stage2_at_median"], {"stage1_at_median": 650, "stage2_at_median": 700}
+        )
+
+    def test_s019_x9_a_line_of_stroke_minus_1_is_no_rise(self) -> None:
+        # The same session with a line of stroke -1 at stage 1 (t 50081, which would take 900) and one at stage 2 (t 50091,
+        # which would take 1000): they are for no touch and change nothing. Wrong reckoning caught: taking -1 as a stroke
+        # (the medians would be 900 and 850).
+        out = self.reckon(self.scans_and_rises(force_log(), minus_one=True))
+        self.check(
+            out, 2, "holds", ["stage1_at_median", "stage2_at_median"], {"stage1_at_median": 650, "stage2_at_median": 700}
+        )
+
+    def test_s019_x9_lines_of_stroke_minus_1_alone_give_no_rise(self) -> None:
+        # Stage 0, 1 and 2 lines of stroke -1: a rise on each of the later two if -1 were a stroke. Both numbers are 0
+        # (the median of none).
+        log = force_log()
+        log.contact_stroke(1, "stage", [100 * k for k in range(1, 11)], t0=50000, steps=[0] * 9)
+        for rx, stage in ((50033, 0), (50041, 1), (50061, 2)):
+            log.put("pressure", rx, part=1, tag="stage", stroke=-1, value=3.0, stage=stage)
+        out = self.reckon(log)
+        self.check(out, 2, "holds", values={"stage1_at_median": 0, "stage2_at_median": 0})
+
 
 class Statement5Round5(ReckonCase):
     """W5: the finger and the palm are told apart by their paths."""
