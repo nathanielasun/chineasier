@@ -70,7 +70,9 @@ again at full screen, and the session has one part more.
 Stay with the window while it runs, and do not switch to another application: a window
 that is not in front is not drawn, and its numbers would say nothing.
 
-- **The introduction.** Press Return to begin.
+- **The introduction.** Press Return to begin. It also offers the key S, which you press
+  only where an earlier session's sleep part went wrong, as the section after this list
+  says.
 - **The sheet asked for.** Nothing to do. The page asks the application for the whole
   sheet ten times as text and ten times as bytes, which takes about ten seconds.
 - **The whole sheet as squares.** For forty seconds the page moves the map by itself: it
@@ -108,6 +110,21 @@ then. Close the window with Command and Q and start again: each start makes a ne
 If the window says that PixiJS is not on the page, run the copy command above and build
 again.
 
+## If the sleep part goes wrong
+
+If the laptop did not sleep or wake as it should, or a key of the sleep part was pressed by
+mistake, you need not sit the whole session again: what came before the sleep is already in
+the log. Start the harness again, from the same folder:
+
+    ./target/release/f6-harness
+
+and on the introduction press S in place of Return. The page asks for the sheet once, draws
+it, and goes straight to the sleep part, which you then take as the list above says. It
+takes about two minutes and makes a session of its own, which holds that part alone. Then
+run the reckoning, as the next section says, on each session, the first and this one: each
+gives a result for the statements whose parts it holds, and a line `no result` for the
+others. Tell the lead both results folders.
+
 ## Working out the results
 
 Each session is a folder under `data/harness/F.6/` at the top of the repository, which
@@ -124,8 +141,8 @@ the reckoning:
 It prints one line for each statement, `holds` or `fails`, with the file it wrote:
 `s001.json` to `s005.json` in the results folder. Each file holds the verdict, the commit
 the harness was built on, and every number measured. A statement whose part the session
-lacks, for instance after a session that was left before its end, has no file, and the line
-says `no result` and which part is missing. A verdict of `fails` is a finding about the
+lacks, for instance after a session that was left before its end or a session of the sleep
+part alone, has no file, and the line says `no result` and which part is missing. A verdict of `fails` is a finding about the
 architecture's assumption, with a fallback that file 08 names, and not a fault of the
 harness or of the laptop.
 

@@ -761,12 +761,18 @@ async function session() {
          ? "<p>The screen cannot show the drawing area of 1,400 by 900 points under its menu bar, so the window goes to full screen for the whole session.</p>"
          : "<p>The legs are drawn in this window, and then made again at full screen.</p>"
      }
-     <p>Press <kbd>Return</kbd> to begin.</p>`,
+     <p>Press <kbd>Return</kbd> to begin.</p>
+     <p>Only where the sleep part of an earlier session went wrong: press <kbd>S</kbd> instead,
+     to go straight to the sleep part. It takes about two minutes and measures that part alone.</p>`,
   );
-  await key(["Enter"], "Enter");
+  const begin = await key(["Enter", "s"], "Enter");
   if (screen === "full") {
     await invoke("set_full", { on: true });
     await settle();
+  }
+  if (begin === "s") {
+    await sleepAlone();
+    return;
   }
 
   part = "replies";
@@ -833,6 +839,26 @@ async function session() {
 
   if (scripted) await trials();
   await sleepPart(title(n, "sleep"), screen);
+  await done();
+}
+
+/**
+ * The sleep part alone, from the introduction's key S, so that a sleep that went wrong does
+ * not cost the owner the whole session again. It needs only the sheet, asked for once and
+ * written into no `reply` line, and the scene, with no atlas. Its session holds statement 4
+ * alone; the reckoning is run on each session for the statements it holds.
+ */
+async function sleepAlone() {
+  const title = (n, what) => `Part ${n} of 2: ${what}`;
+  // A line that the form does not list: this session is the sleep part alone.
+  line("alone", { part: "sleep" });
+  part = "replies";
+  tell("asking for the sheet once, for the sleep part alone");
+  show(title(1, "the sheet asked for"), "<p>Nothing to do: wait a few seconds.</p>");
+  await painted();
+  sheet = (await ask("json")).sheet;
+  await makeScene();
+  await sleepPart(title(2, "sleep"), plan.screen);
   await done();
 }
 
