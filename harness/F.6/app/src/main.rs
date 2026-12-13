@@ -8,6 +8,7 @@
 //!                         opening no window
 //! ```
 
+mod power;
 mod session;
 mod sheet;
 
@@ -21,6 +22,7 @@ use serde::Serialize;
 use tauri::ipc::{InvokeResponseBody, Response};
 use tauri::{AppHandle, LogicalSize, State, WebviewWindow};
 
+use power::Power;
 use session::Session;
 use sheet::Sheet;
 
@@ -97,6 +99,8 @@ struct Harness {
     session: Mutex<Session>,
     /// Where the legs are shown, measured when the page first asks.
     plan: Mutex<Option<Plan>>,
+    /// The power source and Low Power Mode, read as the harness started.
+    power: Power,
 }
 
 /// What the page is told as it starts: where the session is and where the legs are shown.
@@ -122,6 +126,9 @@ struct Plan {
     /// Whether the screen shows the window's drawing area whole: where it does not, the
     /// owner's session draws its legs at full screen.
     fits: bool,
+    /// The power source and Low Power Mode, read as the harness started, which the
+    /// introduction names where either is not as the sheet asks.
+    power: Power,
 }
 
 impl Plan {
@@ -134,6 +141,7 @@ impl Plan {
         scripted: bool,
         session: String,
         shown: (f64, f64),
+        power: Power,
     ) -> tauri::Result<Self> {
         let monitor = match window.current_monitor()? {
             Some(monitor) => Some(monitor),
@@ -172,6 +180,7 @@ impl Plan {
             shown_width,
             shown_height,
             fits,
+            power,
         })
     }
 }
@@ -248,6 +257,7 @@ fn harness_plan(
         state.scripted,
         session.name.clone(),
         (width, height),
+        state.power,
     )
     .map_err(|error| error.to_string())?;
     let screen = format!(
@@ -334,15 +344,21 @@ fn finish(app: AppHandle, state: State<'_, Harness>, code: i32) -> Result<(), St
 
 /// Opens the window and returns the application's status when it ends.
 fn run(scripted: bool) -> tauri::Result<i32> {
-    let session = Session::start(scripted)?;
+    let mut session = Session::start(scripted)?;
     let name = session.name.clone();
     println!("f6-harness: the session is {name}");
+    // Read once, as the harness starts, and written into a line that the form does not list.
+    let power = Power::read();
+    let line = power.line();
+    println!("f6-harness: {line}");
+    session.append(&[line])?;
     let harness = Harness {
         scripted,
         sheet: Sheet::made_up(),
         last_reply: Mutex::new(ReplyMeasure::default()),
         session: Mutex::new(session),
         plan: Mutex::new(None),
+        power,
     };
     let app = tauri::Builder::default()
         .manage(harness)
@@ -368,8 +384,13 @@ fn run(scripted: bool) -> tauri::Result<i32> {
             .build()?;
             if scripted {
                 // A scripted run's window is kept inside the screen's area under the menu bar.
-                let first =
-                    Plan::measure(&window, scripted, String::new(), (AREA_WIDTH, AREA_HEIGHT))?;
+                let first = Plan::measure(
+                    &window,
+                    scripted,
+                    String::new(),
+                    (AREA_WIDTH, AREA_HEIGHT),
+                    power,
+                )?;
                 window.set_size(LogicalSize::new(
                     AREA_WIDTH.min(first.work_width - first.frame_width),
                     AREA_HEIGHT.min(first.work_height - first.frame_height),

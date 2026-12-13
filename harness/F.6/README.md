@@ -18,10 +18,18 @@ when it needs you.
 ## Before the session
 
 - The laptop is on mains power, not on its battery.
+- Low Power Mode is off: in System Settings, under Battery, Low Power Mode is set to Never.
+  macOS can keep it on with the power adapter plugged in too, and it may slow the drawing.
 - The session is shown on the laptop's own display. Unplug any other display.
 - Other applications are closed.
 - Nothing of the build is running: no agent at work, no build, no tests. The numbers are
   about what the laptop can do at rest.
+
+The harness reads, as it starts, whether the laptop is on mains power and whether Low Power
+Mode is on, and writes both into the session's log. Where either is not as asked above, or
+could not be read, the window's introduction says so. You may put it right, close the
+harness and start again, or go on all the same: what was read stays in the log beside the
+results.
 
 ## Installing, building and starting
 

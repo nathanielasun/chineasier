@@ -683,6 +683,28 @@ async function sleepPart(title, screen) {
 
 // ---------------------------------------------------------------- the session
 
+/**
+ * What the introduction says of the power source and Low Power Mode, as the harness read
+ * them at its start (src/power.rs): nothing where both are as the sheet asks.
+ */
+function powerNote(power) {
+  const said = [];
+  if (power.source === "battery") {
+    said.push("The laptop is running on its battery. Plug in its power adapter.");
+  } else if (power.source !== "ac") {
+    said.push("The harness could not read whether the laptop is on mains power. Check that its power adapter is plugged in.");
+  }
+  if (power.low_power === "1") {
+    said.push("Low Power Mode is on. Turn it off in System Settings, under Battery, by setting Low Power Mode to Never.");
+  } else if (power.low_power !== "0") {
+    said.push("The harness could not read whether Low Power Mode is on. Check in System Settings, under Battery, that Low Power Mode is set to Never.");
+  }
+  if (said.length === 0) return "";
+  return `<p class="warn">${said.join(" ")} Then close the harness with <kbd>Command</kbd> and
+    <kbd>Q</kbd> and start it again. You may also go on as it is: the log keeps what the harness
+    read, beside the results.</p>`;
+}
+
 async function scripted() {
   const screen = plan.screen;
   part = "replies";
@@ -712,8 +734,9 @@ async function owner() {
      characters in one texture, the drawing after the machine sleeps, and the reply that holds
      every tile. It takes about ${plan.again ? "twelve" : "ten"} minutes, in ${parts} parts.
      Most of it needs nothing but waiting; the page says when it needs you.</p>
-     <p>Before you begin: the laptop on mains power, on its own display, other applications
-     closed, and nothing of the build running.</p>
+     <p>Before you begin: the laptop on mains power with Low Power Mode off, on its own
+     display, other applications closed, and nothing of the build running.</p>
+     ${powerNote(plan.power)}
      ${
        screen === "full"
          ? "<p>The screen cannot show the drawing area of 1,400 by 900 points under its menu bar, so the window goes to full screen for the whole session.</p>"

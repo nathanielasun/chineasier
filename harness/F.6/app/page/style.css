@@ -59,6 +59,13 @@ body {
   font: inherit;
 }
 
+/* What the introduction says where the machine is not as the sheet asks. */
+#panel .warn {
+  padding: 8px 12px;
+  border-left: 4px solid #9e4602;
+  background: #f3f4f2;
+}
+
 #panel code {
   font: 13px ui-monospace, Menlo, monospace;
   word-break: break-all;
