@@ -480,24 +480,35 @@ impl Player {
 
     /// Part 5's slow stroke: drawn on while the palm is set down and lifted; the stroke lifts
     /// after the last palm. The finger draws on for longer than the application waits between two
-    /// palms' arrivals before the palm comes down, so that each arrival is counted (`reader.rs`).
+    /// palms' arrivals before the palm comes down, so that each arrival is counted (`reader.rs`),
+    /// and at a speed in time and not by the step, so that it has travelled more than the 2 mm in
+    /// 200 ms that an arrival asks of it (X2 of the build's fifth round) however slowly the steps
+    /// come.
     fn palm(&mut self, left: i64) {
+        /// How fast the finger draws before a palm, in widths of the pad a second: 24 mm/s on the
+        /// made-up pad, 4.8 mm in 200 ms.
+        const DRAW_PER_S: f64 = 0.15;
         let pen = match self.fingers.iter().find(|f| !f.resting) {
             Some(f) => f.id,
             None => self.draw((0.15, 0.5), (0.2, 0.52), 6, 0.32, false),
         };
         let mut at = self.fingers.iter().find(|f| f.id == pen).map_or((0.2, 0.5), |f| (f.x, f.y));
         let began = now_ms();
+        let mut last = began;
         while now_ms() - began < 340.0 {
-            let next = ((at.0 + 0.0012).min(0.9), at.1);
-            self.carry(pen, at, next, 1, 0.32);
+            pause(SAMPLE_MS);
+            let now = now_ms();
+            let next = ((at.0 + DRAW_PER_S * (now - last) / 1000.0).min(0.9), at.1);
+            last = now;
+            self.move_to(pen, next.0, next.1, 0.32);
             at = next;
         }
         let palm = self.down(0.85, 0.12, true, 0.55);
-        let next = ((at.0 + 0.05).min(0.9), at.1);
+        let next = ((at.0 + 0.03).min(0.9), at.1);
         self.carry(pen, at, next, 6, 0.32);
         self.up(palm);
-        self.carry(pen, next, ((next.0 + 0.03).min(0.95), next.1), 4, 0.32);
+        let on = ((next.0 + 0.02).min(0.95), next.1);
+        self.carry(pen, next, on, 4, 0.32);
         if left <= 1 {
             self.up(pen);
         }

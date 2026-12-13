@@ -26,7 +26,7 @@
 //! sizes and checks that every declared function is found, and registers no callback and
 //! starts no device.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::ffi::{CStr, c_void};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -49,6 +49,11 @@ const TOUCHING: [i32; 3] = [3, 4, 5];
 /// A palm's arrival is not counted again within this long of the last one (W5 of the build's
 /// fifth round).
 const PALM_AGAIN_MS: f64 = 300.0;
+/// A palm's arrival is counted only where the contact already touching has travelled at least
+/// `PALM_TRAVEL_MM` in the `PALM_TRAVEL_MS` before the other came into touch (X2 of the build's
+/// fifth round): the finger's own landing beside a resting heel, which has not travelled, is none.
+const PALM_TRAVEL_MM: f64 = 2.0;
+const PALM_TRAVEL_MS: f64 = 200.0;
 
 type Device = *mut c_void;
 type Callback = extern "C" fn(Device, *const u8, i32, f64, i32) -> i32;
@@ -293,6 +298,9 @@ struct Scans {
     next_scan: u64,
     /// The identifiers that were in a touching state in the last scan, for a palm's arrival.
     touching: HashSet<i32>,
+    /// For each stroke touching in the last scan, its touching samples of the last
+    /// `PALM_TRAVEL_MS`, as (rx, x, y), for the travel a palm's arrival asks of the other contact.
+    recent: HashMap<u64, VecDeque<(f64, f64, f64)>>,
     /// When the last palm's arrival was counted.
     last_palm_rx: f64,
 }
@@ -415,6 +423,7 @@ pub fn take_scan(given: i32, null: bool, bytes: &[u8], timestamp: f64, frame: i3
         next_stroke: base(),
         next_scan: base(),
         touching: HashSet::new(),
+        recent: HashMap::new(),
         last_palm_rx: f64::NEG_INFINITY,
     });
     if scans.raw_only {
@@ -459,6 +468,7 @@ pub fn take_scan(given: i32, null: bool, bytes: &[u8], timestamp: f64, frame: i3
     };
     let mut lines = Vec::with_capacity(count);
     let mut touching_now: Vec<(i32, u64)> = Vec::new();
+    let mut touching_at: Vec<(u64, f64, f64)> = Vec::new();
     for (index, record) in bytes.chunks_exact(RECORD).enumerate() {
         let identifier = i32_at(record, 16);
         let stroke = *scans.strokes.entry(identifier).or_insert_with(|| {
@@ -468,6 +478,7 @@ pub fn take_scan(given: i32, null: bool, bytes: &[u8], timestamp: f64, frame: i3
         });
         if TOUCHING.contains(&i32_at(record, 20)) {
             touching_now.push((identifier, stroke));
+            touching_at.push((stroke, f64::from(f32_at(record, 32)), f64::from(f32_at(record, 36))));
         }
         lines.push(fields! {
             "t" => timestamp * 1000.0, "rx" => rx, "scan" => scan, "stroke" => stroke,
@@ -477,6 +488,7 @@ pub fn take_scan(given: i32, null: bool, bytes: &[u8], timestamp: f64, frame: i3
             "identifier" => identifier, "state" => i32_at(record, 20), "frame" => frame,
         });
     }
+    keep_recent(scans, &touching_at, rx);
     let palm = palm_arrives(scans, &touching_now, rx);
     drop(held);
     for line in lines {
@@ -491,12 +503,36 @@ pub fn take_scan(given: i32, null: bool, bytes: &[u8], timestamp: f64, frame: i3
     }
 }
 
+/// Keeps, for each stroke touching in this scan, its touching samples of the last
+/// `PALM_TRAVEL_MS`, this scan's included; a stroke not touching now is let go. Whatever the part.
+fn keep_recent(scans: &mut Scans, touching_at: &[(u64, f64, f64)], rx: f64) {
+    scans.recent.retain(|stroke, _| touching_at.iter().any(|(touching, ..)| touching == stroke));
+    for &(stroke, x, y) in touching_at {
+        let samples = scans.recent.entry(stroke).or_default();
+        samples.push_back((rx, x, y));
+        while samples.front().is_some_and(|(at, ..)| rx - at > PALM_TRAVEL_MS) {
+            samples.pop_front();
+        }
+    }
+}
+
+/// How far a stroke has travelled over its samples kept by [`keep_recent`], in mm by the documented
+/// device's size, the length of the path from sample to sample.
+fn travelled_mm(samples: Option<&VecDeque<(f64, f64, f64)>>, (width, height): (f64, f64)) -> f64 {
+    samples.map_or(0.0, |samples| {
+        samples.iter().zip(samples.iter().skip(1)).map(|(a, b)| ((b.1 - a.1) * width).hypot((b.2 - a.2) * height)).sum()
+    })
+}
+
 /// Part 5's palm, counted from the private path in the slow stroke while the pad is held (W5 of
 /// the build's fifth round): a contact that comes into a touching state while another contact is
 /// touching, whichever of the two began first, and not again within `PALM_AGAIN_MS` of the last
-/// one counted. Gives the identifier of the contact arriving, that of the contact touching (the
-/// one that began first, where there are more), and the stroke of the one arriving. Keeps which
-/// contacts touch, scan by scan, whatever the part.
+/// one counted; and only where a contact already touching has travelled at least `PALM_TRAVEL_MM`
+/// in the `PALM_TRAVEL_MS` before (X2), so that the finger's own landing beside a resting heel is
+/// none. Where the documented device's size is not yet known, the travel cannot be measured in mm
+/// and nothing is counted. Gives the identifier of the contact arriving, that of the contact
+/// touching (of those that travelled so far, the one that travelled furthest: the drawing finger),
+/// and the stroke of the one arriving. Keeps which contacts touch, scan by scan, whatever the part.
 fn palm_arrives(scans: &mut Scans, touching_now: &[(i32, u64)], rx: f64) -> Option<(i32, i32, u64)> {
     let arrived: Vec<(i32, u64)> =
         touching_now.iter().copied().filter(|(identifier, _)| !scans.touching.contains(identifier)).collect();
@@ -505,12 +541,15 @@ fn palm_arrives(scans: &mut Scans, touching_now: &[(i32, u64)], rx: f64) -> Opti
     if part != 5 || tag != "slow" || !crate::mode::ON.load(Ordering::SeqCst) || rx - scans.last_palm_rx < PALM_AGAIN_MS {
         return None;
     }
+    let mm = crate::capture::DEVICE_MM.lock().ok().and_then(|known| *known)?;
     let found = arrived.iter().find_map(|&(arriving, stroke)| {
         touching_now
             .iter()
             .filter(|(other, _)| *other != arriving)
-            .min_by_key(|(_, other_stroke)| *other_stroke)
-            .map(|&(touching, _)| (arriving, touching, stroke))
+            .map(|&(touching, other_stroke)| (touching, travelled_mm(scans.recent.get(&other_stroke), mm)))
+            .filter(|&(_, travel)| travel >= PALM_TRAVEL_MM)
+            .max_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(touching, _)| (arriving, touching, stroke))
     })?;
     scans.last_palm_rx = rx;
     Some(found)
@@ -616,6 +655,7 @@ fn begin_scans() {
         scans.raw_only = false;
         scans.strokes.clear();
         scans.touching.clear();
+        scans.recent.clear();
     }
     RUNNING.store(true, Ordering::SeqCst);
 }

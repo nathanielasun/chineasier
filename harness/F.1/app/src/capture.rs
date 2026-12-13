@@ -21,6 +21,9 @@ use crate::view::PadView;
 /// The pen's last position on the documented path, for the private reader to tell which of
 /// its contacts is the pen: (x, y, down).
 pub static PEN_AT: Mutex<(f64, f64, bool)> = Mutex::new((0.0, 0.0, false));
+/// The documented device's size in mm, once a touch has said it, for the private reader, which
+/// runs on a thread of its own and measures a palm's arrival in mm (X2 of the build's fifth round).
+pub static DEVICE_MM: Mutex<Option<(f64, f64)>> = Mutex::new(None);
 /// When the pen's touch went down, on the application's clock.
 static PEN_DOWN_RX: Mutex<f64> = Mutex::new(0.0);
 
@@ -141,6 +144,9 @@ pub fn take_touch(view: &NSView, touch: &Touch) {
         // The lines that this touch occasions before its own carry its times, so that the log
         // stays in the order of rx (SESSION.md, "The session folder").
         if let Some((width_mm, height_mm)) = device {
+            if let Ok(mut known) = DEVICE_MM.lock() {
+                *known = Some((width_mm, height_mm));
+            }
             log::put(
                 "device",
                 fields! {
