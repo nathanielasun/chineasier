@@ -23,11 +23,14 @@ left out as well.
   marks a run of an agent, which gives no result.
 - `face <the name of the Chinese face the page drew with>`. The keyword and then the rest of
   the line, spaces and all. Once at most. It is not a field line.
-- `leg name=<name> screen=<window or full> width=<points> height=<points> ratio=<pixel ratio>`.
-  Begins a leg. The size is the drawing area's true size in points, and `ratio` the
-  screen's pixel ratio. Every `frame` line that follows, up to the next `leg` line, is a
-  frame of that leg. A leg with `screen=full` is one made again at full screen: its numbers
-  are kept beside the others and outside every rule.
+- `leg name=<name> screen=<window or full> again=<0 or 1> width=<points> height=<points>
+  ratio=<pixel ratio>`. All in one line; here broken for reading. Begins a leg. `screen`
+  says where the leg was shown: in the window, or at full screen. `again` is 1 for a leg
+  made again at full screen, outside every rule; it is 0 for a leg of the rule. A laptop whose own display
+  cannot show 1,400 by 900 points under the menu bar makes its legs of the rule at full
+  screen: they are `screen=full again=0`. The size is the drawing area's true size in
+  points, and `ratio` the screen's pixel ratio. Every `frame` line that follows, up to the
+  next `leg` line, is a frame of that leg.
 - `frame at=<ms> ms=<ms> cell=<px> rects=<n> chars=<n> glyphs=<n>`. One frame. `at` is the
   time in ms since the leg began, at which the frame came; `ms` is the frame's time, the
   time since the frame before it; `cell` is the cell's side on the screen in px; `rects`
@@ -54,7 +57,7 @@ left out as well.
 In a log, the legs of statement 1 are `far`, `pinch-far` and `owner-far` (the owner's half
 minute); of statement 2, `full-28`, `pinch-near`, `pinch-through` and `owner-near`; and of
 statement 4, `wake`, the ten seconds after waking. A leg of the rule is one with
-`screen=window`.
+`again=0`, whatever its `screen`.
 
 ## The reckoning
 
@@ -78,8 +81,8 @@ with the leg's name where each hyphen is an underscore, then a name from this li
 - `over_42_frames`: the count of frames with `ms` over 42 (strictly).
 - `longest_ms`, `frames` (the count counted), `rects_max`, `rects_min`.
 
-A leg with `screen=full` has the same numbers, each name with `fullscreen_` before it, as
-`fullscreen_far_median_ms`.
+A leg with `again=1` has the same numbers, each name with `fullscreen_` before it, as
+`fullscreen_far_median_ms`. It stands in for no leg of the rule that is missing.
 
 **The frame rule** for a leg: `median_ms` at most 17, at most 5 in 100 of the frames over
 20 ms (`over_20_share` times 100 at most 5, worked in whole numbers), and `over_42_frames`
@@ -96,13 +99,22 @@ result file, and the command prints a line beginning `sNNN no result` and the re
 its standard output. Statement 5 is lacking too where there are not ten `reply` lines of
 each kind.
 
-**A scripted session** (`scripted=1`) gives no result file at all. The command prints for
-each statement that is not lacking one line for each number, `sNNN <name> <value>`, as `s001
-far_median_ms 16.0`, and the lines for the lacking ones as above.
+**A scripted session** (`scripted=1`) gives no result file at all, and has no owner's part:
+a scripted run has no half minute, no answer and no sleep. The command prints every number
+that the lines present give, one line for each number, `sNNN <name> <value>`, as `s001
+far_median_ms 16.0`, whether or not the statement is lacking some other part: the nine of
+each leg present, `stutter` or `sheet_back` where its answer is present, the numbers of
+`full-28` and of `pinch-near` that statement 2 names where those legs are present, the
+fields of the `atlas` line, of the `context` line, and of the replies (each kind's four,
+from the `reply` lines of that kind there are, where there is at least one). For each
+part that is missing it prints one line `sNNN no result <part>`, where the part is a leg's
+name, an answer's name, `atlas`, `context`, `reply-json` or `reply-binary`; what follows
+on the line is free. A leg with no frame at 1000 ms or later is a part that is missing. A
+statement that is not lacking in a part is not given any such line.
 
 ### Statement 1
 
-Needs the legs `far`, `pinch-far`, `owner-far` of `screen=window`, and the answer
+Needs the legs `far`, `pinch-far`, `owner-far` with `again=0`, and the answer
 `stutter-far`. Numbers: the nine of each leg, and `stutter` (the answer). It holds when
 `far` and `pinch-far` meet the frame rule, `far_rects_max` is at least 60000, and
 `stutter` is 0. `owner-far` is in no rule.
@@ -116,8 +128,9 @@ Numbers: the nine of each leg (`full_28_...`, `pinch_near_...`, `pinch_through_.
 - `chars_tiles_max`: the most `chars` of one frame; `chars_glyphs`: the largest `glyphs`
   among the frames that have that `chars`.
 - `area_width`, `area_height`, `pixel_ratio`: of the leg's header.
-- `chars_needed`: 1500 where `area_width` times `area_height` is at least 1400 times 900;
-  otherwise the area over 784, times 0.93.
+- `chars_needed`: 1500 where `area_width` is at least 1400 and `area_height` is at least
+  900, each compared by itself; otherwise `area_width` times `area_height`, over 784,
+  times 0.93.
 
 and, from `pinch-near`, `least_cell_px`: the least `cell` value `s` among the frames such
 that the frames with `cell` at least `s` meet the frame rule (their own first second
