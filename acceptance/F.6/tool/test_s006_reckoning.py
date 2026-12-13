@@ -57,7 +57,7 @@ def leg_names(*legs: str) -> set[str]:
     return {f"{leg}_{stat}" for leg in legs for stat in LEG_STATS}
 
 
-S1_NAMES = leg_names("far", "pinch_far", "owner_far") | {"stutter"}
+S1_NAMES = leg_names("far", "pinch_far", "owner_far") | {"stutter", "far_tiles_min", "pinch_far_tiles_min"}
 S2_NAMES = leg_names("full_28", "pinch_near", "pinch_through", "owner_near") | {
     "stutter",
     "chars_tiles_max",
@@ -67,6 +67,8 @@ S2_NAMES = leg_names("full_28", "pinch_near", "pinch_through", "owner_near") | {
     "pixel_ratio",
     "chars_needed",
     "least_cell_px",
+    "ink_small",
+    "ink_large",
 }
 S3_NAMES = set(ATLAS)
 S4_NAMES = {
@@ -82,6 +84,7 @@ S4_NAMES = {
     "wake_over_20_share",
     "wake_longest_ms",
 }
+S4_WAKE = {"wake_median_ms", "wake_over_20_share", "wake_longest_ms"}
 S5_NAMES = {
     "reply_median_ms",
     "reply_longest_ms",
@@ -112,19 +115,34 @@ def leg(
     cell: object = 10,
     chars: object = 0,
     glyphs: object = 0,
+    tiles: object = 60000,
     warm_rects: int = 5,
     warm_cell: int = 1,
+    warm_tiles: int = 5,
 ) -> list[str]:
     """A leg's lines: four frames of its first second, each of a time and a count that would
     spoil every number if they were counted, then one frame for each time, from `at=1000`."""
     out = [f"leg name={name} screen={screen} again={again} width={width} height={height} ratio={ratio}"]
     for at in (0, 300, 600, 999):
-        out.append(f"frame at={at} ms=300 cell={warm_cell} rects={warm_rects} chars=9999 glyphs=99999")
+        out.append(f"frame at={at} ms=300 cell={warm_cell} rects={warm_rects} chars=9999 glyphs=99999 tiles={warm_tiles}")
     for index, ms in enumerate(times):
         out.append(
             f"frame at={1000 + 17 * index} ms={ms} cell={pick(cell, index)} rects={pick(rects, index)}"
-            f" chars={pick(chars, index)} glyphs={pick(glyphs, index)}"
+            f" chars={pick(chars, index)} glyphs={pick(glyphs, index)} tiles={pick(tiles, index)}"
         )
+    return out
+
+
+def without_tiles(lines: list[str], only: str = "all") -> list[str]:
+    """The lines as an older log has them: no `tiles` on a frame. `only` is "warm" for the
+    frames of the first second alone, "counted" for the frames from `at=1000` alone."""
+    out = []
+    for line in lines:
+        if line.startswith("frame "):
+            late = int(line.split()[1][3:]) >= 1000
+            if only == "all" or (only == "counted") == late:
+                line = " ".join(word for word in line.split() if not word.startswith("tiles="))
+        out.append(line)
     return out
 
 
@@ -143,7 +161,9 @@ def good() -> dict[str, list[str]]:
     parts["head"] = [f"session commit={COMMIT} scripted=0"]
     parts["face"] = ["face PingFang SC"]
     parts["far"] = leg("far", [16] * 100)
-    parts["pinch-far"] = leg("pinch-far", [16] * 90 + [18] * 10, rects=[100] * 50 + [60000] * 50)
+    parts["pinch-far"] = leg(
+        "pinch-far", [16] * 90 + [18] * 10, rects=[100] * 50 + [60000] * 50, tiles=[100] * 50 + [60000] * 50
+    )
     # Lines that are left out: a blank one, a note, and a keyword the form does not list.
     parts["left-out"] = ["", "# a note", "window width=1400 height=900"]
     parts["owner-far"] = leg("owner-far", [30] * 50)
@@ -165,6 +185,7 @@ def good() -> dict[str, list[str]]:
     parts["owner-near"] = leg("owner-near", [25] * 30, rects=1700, chars=1900, glyphs=6000)
     parts["stutter-near"] = ["answer name=stutter-near value=0"]
     parts["atlas"] = [fields("atlas", ATLAS)]
+    parts["ink"] = ["ink small=1200 large=17000"]
     parts["context"] = [fields("context", CONTEXT)]
     parts["wake"] = leg("wake", [16] * 95 + [25] * 5)
     parts["sheet-back"] = ["answer name=sheet-back value=1"]
@@ -246,6 +267,15 @@ class Reckoned(unittest.TestCase):
                     found[str(path)] = (info.st_size, info.st_mtime_ns)
         return found
 
+    def form_without(self, outcome: Outcome, name: str, verdict: str, names: set[str]) -> dict:
+        """As `form`, for a result whose numbers are the given names and no others."""
+        saved = NAMES[name]
+        NAMES[name] = names
+        try:
+            return self.form(outcome, name, verdict)
+        finally:
+            NAMES[name] = saved
+
     def form(self, outcome: Outcome, name: str, verdict: str) -> dict:
         """Checks the result's fields and names of numbers, and returns its numbers."""
         self.assertIn(name, outcome.results, "no result " + name + "\n" + outcome.describe())
@@ -294,6 +324,8 @@ class Holds(Reckoned):
         self.assertEqual([f"{name}.json" for name in STATEMENTS], out.files)
         s1 = self.form(out, "s001", "holds")
         self.leg_is(s1, "far", **FAST)
+        self.assertEqual((60000, 100), (s1["far_tiles_min"], s1["pinch_far_tiles_min"]))
+        self.assertEqual(1200, self.form(out, "s002", "holds")["ink_small"])
         self.leg_is(
             s1,
             "pinch_far",
@@ -329,6 +361,7 @@ class Holds(Reckoned):
         self.assertEqual(3100, s2["chars_glyphs"])
         self.assertEqual((1400, 900, 2, 1500), (s2["area_width"], s2["area_height"], s2["pixel_ratio"], s2["chars_needed"]))
         self.assertEqual(28, s2["least_cell_px"])
+        self.assertEqual((1200, 17000), (s2["ink_small"], s2["ink_large"]))
         self.assertEqual(0, s2["stutter"])
         s3 = self.form(out, "s003", "holds")
         for key, value in ATLAS.items():
@@ -416,18 +449,19 @@ class Numbers(Reckoned):
         parts = good()
         parts["far"] = [
             "leg name=far screen=window again=0 width=1400 height=900 ratio=2",
-            "frame at=0 ms=900 cell=1 rects=60000 chars=0 glyphs=0",
-            "frame at=999 ms=500 cell=1 rects=60000 chars=0 glyphs=0",
-            "frame at=1000 ms=50 cell=1 rects=2 chars=0 glyphs=0",
-            "frame at=1017 ms=10 cell=1 rects=3 chars=0 glyphs=0",
+            "frame at=0 ms=900 cell=1 rects=60000 chars=0 glyphs=0 tiles=1",
+            "frame at=999 ms=500 cell=1 rects=60000 chars=0 glyphs=0 tiles=2",
+            "frame at=1000 ms=50 cell=1 rects=2 chars=0 glyphs=0 tiles=60000",
+            "frame at=1017 ms=10 cell=1 rects=3 chars=0 glyphs=0 tiles=60001",
         ]
         s1 = self.form(self.reckon(parts), "s001", "fails")
         self.leg_is(s1, "far", frames=2, longest_ms=50, median_ms=30, rects_min=2, rects_max=3, over_42_frames=1)
+        self.assertEqual(60000, s1["far_tiles_min"])
 
     def test_s006_a_leg_made_again_at_full_screen_is_kept_beside_and_outside_the_rule(self) -> None:
         parts = good()
         # Wrong if: a leg with screen=full is taken for the rule's, whatever its `again`.
-        parts["far-full"] = leg("far", [100] * 40, screen="full", again=1, width=1512, height=982, rects=59000)
+        parts["far-full"] = leg("far", [100] * 40, screen="full", again=1, width=1512, height=982, rects=59000, tiles=59000)
         out = self.reckon(parts)
         numbers = out.results["s001"]["numbers"]
         self.assertEqual("holds", out.results["s001"]["verdict"])
@@ -480,18 +514,68 @@ class Statement1(Reckoned):
                     parts[name] = leg(name, times)
                     self.verdicts(self.reckon(parts), s001=verdict)
 
-    def test_s006_s001_the_whole_sheet_must_have_been_drawn_in_a_frame_of_far(self) -> None:
+    def test_s006_s001_the_whole_sheet_must_have_been_drawn_in_every_frame_of_far(self) -> None:
+        # Wrong if: rectangles stand for tiles. Every case draws 127,640 rectangles, far above 60,000.
         cases = [(59999, "fails"), (60000, "holds"), (60001, "holds")]
-        for rects, verdict in cases:
-            with self.subTest(rects=rects):
+        for tiles, verdict in cases:
+            with self.subTest(tiles=tiles):
                 parts = good()
-                parts["far"] = leg("far", [16] * 100, rects=rects)
-                self.verdicts(self.reckon(parts), s001=verdict)
+                parts["far"] = leg("far", [16] * 100, rects=127640, tiles=tiles)
+                s1 = self.form(self.reckon(parts), "s001", verdict)
+                self.assertEqual(tiles, s1["far_tiles_min"])
+                self.assertEqual(127640, s1["far_rects_max"])
+
+    def test_s006_s001_a_rectangle_is_not_a_tile_so_few_rectangles_do_not_fail_the_sheet(self) -> None:
+        # Wrong if: the old condition on `far_rects_max` is kept beside the new one.
+        parts = good()
+        parts["far"] = leg("far", [16] * 100, rects=59999, tiles=60000)
+        s1 = self.form(self.reckon(parts), "s001", "holds")
+        self.assertEqual((59999, 60000), (s1["far_rects_max"], s1["far_tiles_min"]))
+
+    def test_s006_s001_it_is_the_least_tiles_of_the_frames_counted_not_the_most(self) -> None:
+        # Wrong if: the most, or the mean (59,999.5 here), stands for the least.
+        parts = good()
+        parts["far"] = leg("far", [16] * 100, rects=127640, tiles=[60000] * 99 + [59999])
+        s1 = self.form(self.reckon(parts), "s001", "fails")
+        self.assertEqual(59999, s1["far_tiles_min"])
 
     def test_s006_s001_the_first_second_does_not_count_as_drawing_the_sheet(self) -> None:
         parts = good()
-        parts["far"] = leg("far", [16] * 100, rects=59999, warm_rects=60000)
+        parts["far"] = leg("far", [16] * 100, rects=127640, tiles=59999, warm_tiles=60000)
         self.verdicts(self.reckon(parts), s001="fails")
+        # Wrong if: the frames of the first second are in `tiles_min` (a slow, small first second).
+        parts["far"] = leg("far", [16] * 100, rects=127640, tiles=60000, warm_tiles=100)
+        self.assertEqual(60000, self.form(self.reckon(parts), "s001", "holds")["far_tiles_min"])
+
+    def test_s006_s001_the_tiles_of_the_pinch_are_a_number_and_in_no_rule(self) -> None:
+        # Wrong if: pinch-far must draw all the tiles in every frame, or its least is not given.
+        parts = good()
+        parts["pinch-far"] = leg("pinch-far", [16] * 100, tiles=[7] + [60000] * 99)
+        s1 = self.form(self.reckon(parts), "s001", "holds")
+        self.assertEqual(7, s1["pinch_far_tiles_min"])
+
+    def test_s006_s001_a_log_older_than_the_tiles_is_a_log_it_cannot_be_given_from(self) -> None:
+        # Wrong if: a frame line without `tiles` is taken as 0 tiles (fails) or as all of them (holds).
+        for part in ("far", "pinch-far"):
+            with self.subTest(leg=part):
+                parts = good()
+                parts[part] = without_tiles(parts[part])
+                out = self.reckon(parts)
+                self.assertNotIn("s001", out.results, out.describe())
+                lines = [l for l in out.stdout.splitlines() if l.startswith("s001 no result")]
+                self.assertEqual(1, len(lines), out.describe())
+                self.assertIn("tiles", lines[0])
+                for other in ("s002", "s003", "s004", "s005"):
+                    self.form(out, other, "holds")
+
+    def test_s006_s001_a_missing_tiles_is_only_a_fault_where_the_frame_is_counted(self) -> None:
+        # Wrong if: the first second, the owner's leg or a leg of statement 2 must carry `tiles`.
+        parts = good()
+        parts["far"] = without_tiles(parts["far"], "warm")
+        parts["owner-far"] = without_tiles(parts["owner-far"])
+        parts["full-28"] = without_tiles(parts["full-28"])
+        parts["pinch-through"] = without_tiles(parts["pinch-through"])
+        self.verdicts(self.reckon(parts), s001="holds", s002="holds")
 
     def test_s006_s001_a_stutter_fails_it_and_the_owners_leg_is_in_no_rule(self) -> None:
         parts = good()
@@ -580,6 +664,36 @@ class Statement2(Reckoned):
         self.assertEqual(1600, s2["chars_tiles_max"])
         self.assertEqual(3100, s2["chars_glyphs"])
 
+    def ink(self, line: str) -> Outcome:
+        parts = good()
+        parts["ink"] = [line]
+        return self.reckon(parts)
+
+    def test_s006_s002_a_blank_page_of_the_atlas_fails_it_by_the_ink_of_the_smaller_glyph(self) -> None:
+        # Wrong if: `ink_large` stands for `ink_small` (the large glyph is on a page that is not
+        # the small glyph's), or the ink is not read at all; 1 is the edge, 0 a step past it.
+        cases = [
+            ("ink small=1 large=0", "holds", 1, 0),
+            ("ink small=0 large=17000", "fails", 0, 17000),
+            ("ink small=0 large=0", "fails", 0, 0),
+            ("ink small=250000 large=1", "holds", 250000, 1),
+        ]
+        for line, verdict, small, large in cases:
+            with self.subTest(line=line):
+                s2 = self.form(self.ink(line), "s002", verdict)
+                self.assertEqual((small, large), (s2["ink_small"], s2["ink_large"]))
+
+    def test_s006_s002_a_blank_page_leaves_the_other_results_as_they_were(self) -> None:
+        self.verdicts(self.ink("ink small=0 large=0"), s001="holds", s002="fails", s003="holds", s004="holds", s005="holds")
+
+    def test_s006_s002_the_ink_line_stands_anywhere_after_the_head(self) -> None:
+        # Wrong if: the ink line is read only where it follows the atlas line.
+        parts = good()
+        parts["ink"] = []
+        parts["json"] = parts["json"] + ["ink small=3 large=4"]
+        s2 = self.form(self.reckon(parts), "s002", "holds")
+        self.assertEqual((3, 4), (s2["ink_small"], s2["ink_large"]))
+
     def pinch_near(self, cells: list[int], times: list[int]) -> Outcome:
         parts = good()
         # The four frames of the first second stand at a cell above every cell of the cases, and
@@ -626,6 +740,20 @@ class Statement3(Reckoned):
                     self.assertAlmostEqual(value, numbers[key], places=6, msg=key)
 
 
+class AtlasInPages(Reckoned):
+    PAGES = dict(canvas_made=0, upload_error=1, glyph_ok=0, pages=2, side_both=21222, draw_ms=3200.5)
+
+    def test_s006_s003_the_time_of_the_pages_is_the_time_to_draw_the_atlas(self) -> None:
+        # Wrong if: `draw_ms` is made to be 0 for want of a canvas of the one texture's side, or
+        # the line is taken from its place. The atlas line stands last in the log here.
+        parts = good()
+        del parts["atlas"]
+        parts["atlas"] = [fields("atlas", {**ATLAS, **self.PAGES})]
+        s3 = self.form(self.reckon(parts), "s003", "fails")
+        self.assertAlmostEqual(3200.5, s3["draw_ms"], places=6)
+        self.assertEqual(2, s3["pages"])
+
+
 class Statement4(Reckoned):
     def context(self, answer: int = 1, **changes: int) -> Outcome:
         parts = good()
@@ -651,6 +779,44 @@ class Statement4(Reckoned):
                 self.assertEqual(changes.get("renewed_ok", 0), numbers["renewed_ok"])
                 self.assertEqual(changes.get("lock_screen", 0), numbers["lock_screen"])
                 self.assertEqual(changes.get("pixel_ok", 1), numbers["pixel_ok"])
+
+    def no_wake(self, **changes: int) -> Outcome:
+        parts = good()
+        parts["context"] = [fields("context", {**CONTEXT, **changes})]
+        del parts["wake"]
+        return self.reckon(parts)
+
+    def test_s006_s004_no_context_fails_without_the_leg_and_gives_no_numbers_of_it(self) -> None:
+        out = self.no_wake(no_context=1, lost=1, restored=0, renewed=1, renewed_ok=0, pixel_ok=0)
+        s4 = self.form_without(out, "s004", "fails", S4_NAMES - S4_WAKE)
+        self.assertIn("section 6", out.results["s004"].get("note", ""))
+        self.assertEqual((1, 1, 1), (s4["no_context"], s4["sheet_back"], s4["context_lost"]))
+        self.assertFalse([l for l in out.stdout.splitlines() if l.startswith("s004 no result")], out.stdout)
+
+    def test_s006_s004_without_the_leg_and_with_a_context_it_is_still_lacking(self) -> None:
+        # Wrong if: the leg is left out of the need for every context, not for `no_context` 1 alone.
+        for changes in ({"no_context": 0}, {"no_context": 0, "lost": 0, "restored": 0}, {"no_context": 0, "pixel_ok": 0}):
+            with self.subTest(changes=changes):
+                out = self.no_wake(**changes)
+                self.assertNotIn("s004", out.results, out.describe())
+                self.assertTrue(any(l.startswith("s004 no result") for l in out.stdout.splitlines()), out.stdout)
+
+    def test_s006_s004_no_context_without_the_leg_still_needs_the_answer_and_the_line(self) -> None:
+        # Wrong if: `no_context` 1 gives a result whatever else is missing.
+        for drop in ("sheet-back", "context"):
+            with self.subTest(drop=drop):
+                parts = good()
+                parts["context"] = [fields("context", {**CONTEXT, "no_context": 1})]
+                del parts["wake"]
+                del parts[drop]
+                out = self.reckon(parts)
+                self.assertNotIn("s004", out.results, out.describe())
+                self.assertTrue(any(l.startswith("s004 no result") for l in out.stdout.splitlines()), out.stdout)
+
+    def test_s006_s004_no_context_with_the_leg_gives_its_three_numbers_as_before(self) -> None:
+        out = self.context(no_context=1)
+        s4 = self.form(out, "s004", "fails")
+        self.assertAlmostEqual(25, s4["wake_longest_ms"])
 
     def test_s006_s004_where_no_context_could_be_had_the_note_names_section_6(self) -> None:
         out = self.context(no_context=1)
@@ -720,7 +886,7 @@ class Lacking(Reckoned):
 
         cases = {
             "s001": [drop("pinch-far"), drop("stutter-far"), drop("owner-far"), only_warm_up("far", "far")],
-            "s002": [drop("pinch-through"), drop("stutter-near"), drop("owner-near"), drop("full-28"), drop("pinch-near")],
+            "s002": [drop("pinch-through"), drop("stutter-near"), drop("owner-near"), drop("full-28"), drop("pinch-near"), drop("ink")],
             "s003": [drop("atlas")],
             "s004": [drop("context"), drop("wake"), drop("sheet-back")],
             "s005": [drop("json"), drop("binary"), lambda p: p.update(json=p["json"][:9]), lambda p: p.update(binary=p["binary"][:9])],
@@ -755,6 +921,10 @@ class Scripted(Reckoned):
             ("s002", "chars_tiles_max"): 1600,
             ("s002", "chars_glyphs"): 3100,
             ("s002", "least_cell_px"): 28,
+            ("s002", "ink_small"): 1200,
+            ("s002", "ink_large"): 17000,
+            ("s001", "far_tiles_min"): 60000,
+            ("s001", "pinch_far_tiles_min"): 100,
             ("s003", "max_texture"): 16384,
             ("s005", "reply_longest_ms"): 200,
             ("s005", "binary_rust_ms"): 1,
@@ -762,10 +932,11 @@ class Scripted(Reckoned):
             self.assertIn(key, printed, out.stdout)
             self.assertAlmostEqual(value, float(printed[key]), places=6)
         names = lambda statement: {k[1] for k in printed if k[0] == statement}  # noqa: E731
-        self.assertEqual(leg_names("far", "pinch_far"), names("s001"))
+        self.assertEqual(leg_names("far", "pinch_far") | {"far_tiles_min", "pinch_far_tiles_min"}, names("s001"))
         self.assertEqual(
             leg_names("full_28", "pinch_near", "pinch_through")
-            | {"chars_tiles_max", "chars_glyphs", "area_width", "area_height", "pixel_ratio", "chars_needed", "least_cell_px"},
+            | {"chars_tiles_max", "chars_glyphs", "area_width", "area_height", "pixel_ratio", "chars_needed", "least_cell_px"}
+            | {"ink_small", "ink_large"},
             names("s002"),
         )
         self.assertEqual(S3_NAMES, names("s003"))
@@ -775,6 +946,48 @@ class Scripted(Reckoned):
         self.assertEqual({"s001": ["owner-far", "stutter-far"], "s002": ["owner-near", "stutter-near"],
                           "s004": ["context", "sheet-back", "wake"]},
                          {k: sorted(v) for k, v in missing.items()}, out.stdout)
+
+
+class ScriptedParts(Reckoned):
+    def scripted(self, **changes) -> Outcome:
+        parts = good()
+        parts["head"] = [f"session commit={COMMIT} scripted=1"]
+        for name in ("owner-far", "stutter-far", "owner-near", "stutter-near", "context", "wake", "sheet-back"):
+            del parts[name]
+        for name, lines in changes.items():
+            if lines is None:
+                del parts[name]
+            else:
+                parts[name.replace("_", "-")] = lines
+        return self.reckon(parts)
+
+    @staticmethod
+    def lines(out: Outcome, statement: str) -> tuple[set[str], list[str]]:
+        printed, missing = set(), []
+        for line in out.stdout.splitlines():
+            words = line.split()
+            if words[:1] == [statement] and words[1:3] == ["no", "result"]:
+                missing.append(words[3])
+            elif len(words) == 3 and words[0] == statement:
+                printed.add(words[1])
+        return printed, missing
+
+    def test_s006_a_scripted_session_without_the_ink_line_says_so_and_prints_the_rest(self) -> None:
+        # Wrong if: the missing ink line costs the numbers of statement 2, or is not named.
+        out = self.scripted(ink=None)
+        self.assertEqual([], out.files)
+        printed, missing = self.lines(out, "s002")
+        self.assertTrue({"chars_tiles_max", "least_cell_px"} <= printed and not {"ink_small", "ink_large"} & printed, out.stdout)
+        self.assertEqual(["ink", "owner-near", "stutter-near"], sorted(missing), out.stdout)
+
+    def test_s006_a_scripted_session_of_an_older_log_prints_what_it_can_without_the_tiles(self) -> None:
+        # Wrong if: a frame without `tiles` costs a leg its nine numbers, or the missing numbers are not named.
+        parts = good()
+        out = self.scripted(far=without_tiles(parts["far"]), pinch_far=without_tiles(parts["pinch-far"]))
+        printed, missing = self.lines(out, "s001")
+        self.assertEqual(leg_names("far", "pinch_far"), printed, out.stdout)
+        self.assertEqual(["far-tiles", "owner-far", "pinch-far-tiles", "stutter-far"], sorted(missing), out.stdout)
+        self.assertEqual([], out.files)
 
 
 class Told(Reckoned):
