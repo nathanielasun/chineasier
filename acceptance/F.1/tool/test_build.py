@@ -173,6 +173,10 @@ class Build(unittest.TestCase):
         self.assertEqual(done.returncode, 0, said)
 
     def test_s020_a_rehearsal_is_refused_with_either_other_flag(self) -> None:
+        # A build that does not know `--rehearse` refuses it with any flag, so the refusal means something only
+        # where the flag alone is known: the start that tells the two apart is made first.
+        known = start("--plan", "--rehearse", trap=True)
+        self.assertEqual(known.stdout.strip(), "rehearsal", "`--plan --rehearse` is not read as a rehearsal: " + known.stdout)
         for flag in ("--self-check", "--hold-the-pointer"):
             with self.subTest(flag):
                 if flag == "--hold-the-pointer":
