@@ -73,13 +73,14 @@ F1.register({
       if ((await h.holdPad('begin')) === h.PASSED) return;
       const mm = await h.needDevice();
       if (!mm) return;
-      await h.padStage(mm);
+      const prompt = (i) => `<h1>${title}: choose the marked word</h1><p>${h.SLIDE}</p><p class="count">Choice ${i + 1} of 30. Look at the screen, never at your hand.</p>`;
+      // The stage in the room that the text of the choices leaves it (X7 of the build's fifth round).
+      await h.padStage(mm, prompt(0));
       const { spans, places, fields } = await lay(tag);
       const draw = (target) => { for (const s of spans) s.classList.toggle('target', `w${s.dataset.i}` === target); };
       const light = (place) => { for (const s of spans) s.classList.toggle('lit', `w${s.dataset.i}` === place); };
       const names = spans.map((s) => `w${s.dataset.i}`);
-      await h.choices(30, { places }, h.pickOther(names), draw, light,
-        (i) => `<h1>${title}: choose the marked word</h1><p>${h.SLIDE}</p><p class="count">Choice ${i + 1} of 30. Look at the screen, never at your hand.</p>`, fields);
+      await h.choices(30, { places }, h.pickOther(names), draw, light, prompt, fields);
     };
     h.say(`<h1>Part 12: a word in a paragraph</h1>
       <p>A word of a paragraph is marked, and the screen has the trackpad's shape: thirty times in a small window,

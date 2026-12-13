@@ -24,8 +24,10 @@ F1.register({
       await h.setWindow('normal');
       return;
     }
-    // The stage takes the trackpad's proportions, as large as the window allows.
-    await h.padStage(mm);
+    // The stage takes the trackpad's proportions, as large as the room that the text of the
+    // choices leaves it (X7 of the build's fifth round).
+    const prompt = (tag) => (i) => `<h1>Choose the marked tile (${tag.replace('_', ' ')})</h1><p>${h.SLIDE}</p><p class="count">Choice ${i + 1} of 30. Look at the screen, never at your hand.</p>`;
+    await h.padStage(mm, prompt('mm_small')(0));
     const ratio = mm[0] / mm[1];
     const r = h.stage();
     const sizes = [
@@ -53,8 +55,7 @@ F1.register({
       };
       const pick = () => `${2 + Math.floor(Math.random() * Math.max(1, cols - 4))},${2 + Math.floor(Math.random() * Math.max(1, rows - 4))}`;
       await h.choices(30, { tiles: { cols, rows, side_x: sideX, side_y: sideY } }, pick, (t) => place(target, t), (name) => place(lit, name),
-        (i) => `<h1>Choose the marked tile (${tag.replace('_', ' ')})</h1><p>${h.SLIDE}</p><p class="count">Choice ${i + 1} of 30. Look at the screen, never at your hand.</p>`,
-        { tile_side_mm: sideX * mm[0], tile_side_pt: px });
+        prompt(tag), { tile_side_mm: sideX * mm[0], tile_side_pt: px });
     }
     h.freeStage();
     h.clearMarks();

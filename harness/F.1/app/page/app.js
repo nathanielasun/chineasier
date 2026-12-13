@@ -466,13 +466,24 @@ const F1 = (() => {
   // The stage given the trackpad's proportions, as large as the window allows (parts 11 to 13,
   // W6), and given back. The line under the stage that says a touch was too soon has its place
   // kept meanwhile, unseen, so that the stage keeps its size when it shows (X6).
-  h.padStage = async (mm) => {
+  //
+  // The room is measured as the choices will have it, not reckoned from a fixed height of the
+  // text (X7 of the build's fifth round: part 11's stage lay over the foot): `html`, the text of
+  // the first choice, is said; the foot shows its line of the pass, as it does while a choice
+  // waits; and the stage, free, fills what is left, which is read. The stage is then as large as
+  // that room at the pad's proportions, and keeps that size through the choices, where their
+  // `layout` lines read it.
+  h.padStage = async (mm, html = null) => {
     const stage = $('stage');
     $('soon').hidden = false;
+    if (html !== null) h.say(html);
+    $('pass').hidden = false;
+    $('pass-free').hidden = true;
     Object.assign(stage.style, { flex: '', width: '', height: '', alignSelf: '' });
-    const outer = stage.parentElement.getBoundingClientRect();
+    const room = stage.getBoundingClientRect();
+    showPass();
     const ratio = mm[0] / mm[1];
-    const width = Math.min(outer.width - 36, (outer.height - 110 - $('soon').offsetHeight - 8) * ratio);
+    const width = Math.max(0, Math.min(room.width, room.height * ratio));
     Object.assign(stage.style, { flex: 'none', width: `${width}px`, height: `${width / ratio}px`, alignSelf: 'center' });
     sizeCanvas();
     await h.sleep(h.D.stage_settle_ms);
