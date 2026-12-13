@@ -255,6 +255,17 @@ export class Scene {
     return { index: 0, x: this.tx[0], y: this.ty[0], colour: this.ground[0] };
   }
 
+  /** A met word of one character near the middle, whose glyph fills its cell: for reading back ink. */
+  inkTile() {
+    for (let i = 0; i < this.count; i++) {
+      const d = this.tx[i] * this.tx[i] + this.ty[i] * this.ty[i];
+      if (this.state[i] === STATE.VALUE && !this.pattern[i] && this.chars[i].length === 1 && d >= 100) {
+        return { index: i, x: this.tx[i], y: this.ty[i] };
+      }
+    }
+    return { index: 0, x: this.tx[0], y: this.ty[0] };
+  }
+
   /** Puts a tile's squares into `out`, by `make(x, y, w, h, colour)`. */
   squares(i, make, withDot) {
     const x0 = this.tx[i] - 0.5;
@@ -508,23 +519,47 @@ export class Scene {
     return near ? this.nearCounts : this.farCounts;
   }
 
-  /** The colour of the frame just drawn at a point of the stage, in points: call it straight after `frame`. */
-  readPixel(x, y) {
+  /**
+   * The pixels of the frame just drawn in a square of `side` points centred on a point of
+   * the stage, as RGBA bytes: call it straight after `frame`, before the page is composed.
+   */
+  readSquare(x, y, side) {
     const gl = this.gl;
-    const out = new Uint8Array(4);
-    if (!gl || gl.isContextLost()) return out;
     const resolution = this.renderer.resolution;
+    const n = Math.max(1, Math.round(side * resolution));
+    const out = new Uint8Array(n * n * 4);
+    if (!gl || gl.isContextLost()) return out;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.readPixels(
-      Math.floor(x * resolution),
-      Math.floor(gl.drawingBufferHeight - y * resolution - 1),
-      1,
-      1,
+      Math.floor(x * resolution - n / 2),
+      Math.floor(gl.drawingBufferHeight - y * resolution - n / 2),
+      n,
+      n,
       gl.RGBA,
       gl.UNSIGNED_BYTE,
       out,
     );
+    // PixiJS keeps its own record of what is bound, which the reading has changed.
+    this.renderer.resetState();
     return out;
+  }
+
+  /** The colour of the frame just drawn at a point of the stage, in points. */
+  readPixel(x, y) {
+    return this.readSquare(x, y, 1 / this.renderer.resolution).subarray(0, 4);
+  }
+
+  /**
+   * Draws the frame of `inkTile` at `lod_chars_px` in the middle of the stage and counts
+   * its pixels of ink: more than none where the glyphs are drawn.
+   */
+  inkCount() {
+    const tile = this.inkTile();
+    this.frame({ x: tile.x, y: tile.y, cell: LOD_CHARS_PX });
+    const pixels = this.readSquare(this.width / 2, this.height / 2, LOD_CHARS_PX * 0.8);
+    let ink = 0;
+    for (let i = 0; i < pixels.length; i += 4) if (pixels[i] + pixels[i + 1] + pixels[i + 2] < 60) ink += 1;
+    return ink;
   }
 
   destroy() {

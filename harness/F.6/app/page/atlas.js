@@ -346,4 +346,11 @@ export class Atlas {
   rebuild() {
     this.build(null);
   }
+
+  /** Lets go of the textures and their pages. */
+  destroy() {
+    for (const name of ["small", "large"]) for (const texture of this.textures[name]) texture?.destroy(false);
+    for (const source of this.sources) source.destroy();
+    this.sources = [];
+  }
 }
