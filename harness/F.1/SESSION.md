@@ -32,7 +32,7 @@ it reads was not finished or had a wait passed (the convention "A statement is g
 over a part that was finished" below). For a part not finished the line is `none: part N was not finished`, with the
 part's number. For a wait passed it is `none: part N had a wait passed: W`, or `had waits
 passed: W1, W2` for more than one, each wait named once, by its name in the `note` line, in
-the order of the notes' `rx`. Where both are so, the line says that the part was not finished
+the order of the reckoning (see the session folder). Where both are so, the line says that the part was not finished
 alone. Where a statement reads two parts and each is at fault, the line names the first of
 them in the statement's own order (the order in which its section below names them).
 
@@ -118,7 +118,7 @@ and `y` run from 0 to 1 from the lower left corner of the pad on both paths.
 | `mark` | `name`: `start` (a part begun from its beginning, not one taken up again where it stood), or `begin`, `end` of a part that is timed |
 | `rawscan` | one scan of the private framework, written after the reader has switched itself off on a failed check and goes on in a raw-only way for the rest of that start of the reader, with no field read: `count` (the callback's count of contacts), `cb_time`, `cb_frame` (the callback's time and frame as given) and `raw` (the bytes as given, hexadecimal, `count` times 192 digits) |
 | `done` | a part came to its end: `part`, and `tag` (the tag in force). The page writes it once, when the part's run is over and the part's last step has been taken (`h.done`), so a part left in its middle has none after its `start` mark. Part 18 has one `done` line, after both its runs, since a run of it is ended by its kill. It is in no number, in no path's fastest delivery, and makes no part present. The last section of "Conventions of the reckoning" says what is read of it |
-| `diag` | a note of the application to whoever reads the log, with `name`. The one the form relies on is `name` `start`: the first line of every start of the application (see the session folder), with `pid`, `commit`, `dirty` and `rehearsal`. The part of the line is 0. The reckoning reads no other field of it, and no other `diag`: they are in no number, make no part present and are not a start's first line |
+| `diag` | a note of the application to whoever reads the log, with `name`. The one the form relies on is `name` `start`: the first line of every start of the application (see the session folder), with `pid`, `commit`, `dirty` and `rehearsal`. The part of the line is 0. The reckoning reads no other field of it, and no other `diag`: they are in no number and are not a start's first line |
 | `note` | a wait that the owner passed by the key the foot of the screen shows, in any part or in the trial (part 0): `wait`, the name of the wait: `hold`, `strokes`, `choice`, `choices`, `touch`, `device`, `answer:<name>`, `proceed`, `clicks`, `palms`, `focus_away`, `focus_back`, `taps`, `keys`, `keyboard_second`, `keyboard_pinyin`, `escape`, `window_<kind>`, `sleep`, `wake`, `ten_minutes`, `kill_stroke`. A pass of `proceed` carries on as the key Return does and changes nothing. A wait for the key Return alone, which gives nothing that the pass would leave out, is a `proceed`: the end of part 9 and part 17's return after waking are of this kind |
 
 ## Conventions of the reckoning
