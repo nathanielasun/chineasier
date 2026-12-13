@@ -43,11 +43,13 @@ pub fn run(context: tauri::Context<tauri::Wry>) -> ! {
     match paths::lock_is_held() {
         Ok(false) => {}
         Ok(true) => {
+            println!("lock: held ({})", paths::lock_named());
             println!("f1-harness self-check: a session of the harness is running, and nothing else is started while it does");
             std::process::exit(paths::LOCK_HELD_STATUS);
         }
         Err(error) => {
-            println!("f1-harness self-check: the lock {} could not be read ({error}), so nothing is started", paths::lock_file().display());
+            println!("lock: unreadable ({})", paths::lock_named());
+            println!("f1-harness self-check: the lock could not be read ({error}), so nothing is started");
             std::process::exit(paths::LOCK_HELD_STATUS);
         }
     }
@@ -67,7 +69,7 @@ pub fn run(context: tauri::Context<tauri::Wry>) -> ! {
             let mut report = vec![
                 "f1-harness self-check".to_string(),
                 format!("built on {}{}", paths::COMMIT, if paths::DIRTY { ", with changes under harness/F.1/" } else { "" }),
-                format!("lock: free ({})", paths::lock_file().display()),
+                format!("lock: free ({})", paths::lock_named()),
             ];
             match WebviewWindowBuilder::new(app, "selfcheck", WebviewUrl::App("selfcheck.html".into()))
                 .title("f1-harness self-check")

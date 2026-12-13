@@ -22,7 +22,9 @@ alone, since the pointer is frozen for most of it.
 - **Turn the sound up.** Part 9 asks whether the machine sounds its alert.
 - **Run on mains power**, not on the battery.
 - **Start nothing else of the build meanwhile**: no build, no test, no other copy of the
-  harness. A second start of the harness while a session runs ends at once by itself.
+  harness. A second start of the harness while a session runs ends at once by itself, from
+  this copy of the repository or from any other: the session holds one lock for all of them,
+  the file `~/Library/Caches/f1-harness-lock/session.lock`, outside every copy.
 
 ## The way out
 
@@ -134,7 +136,9 @@ lead reads the results and decides what goes into the repository.
 ## If something is not as described
 
 - **The start says that another session is running.** The watcher may still be watching
-  after the harness ended; wait half a minute and start again.
+  after the harness ended; wait half a minute and start again. A rehearsal that an agent of
+  the build started holds the same lock for up to four minutes. The self-check prints the
+  lock's state on its line `lock:`.
 - **The page says that write mode was refused.** It says why. If it says the watcher is not
   running, close the window and start the harness again.
 - **A touch or a key is not counted.** Where the page says so, press Return to go on. The

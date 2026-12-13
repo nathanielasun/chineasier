@@ -417,11 +417,14 @@ pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
     let lock = match paths::take_lock() {
         Ok(Some(lock)) => lock,
         Ok(None) => {
-            eprintln!("f1-harness: another session of the harness is running; nothing is started");
+            eprintln!(
+                "f1-harness: another session of the harness is running, from this copy of the repository or another (lock: held ({})); nothing is started",
+                paths::lock_named()
+            );
             std::process::exit(paths::LOCK_HELD_STATUS);
         }
         Err(error) => {
-            eprintln!("f1-harness: the lock {} could not be taken ({error}); nothing is started", paths::lock_file().display());
+            eprintln!("f1-harness: the lock {} could not be taken ({error}); nothing is started", paths::lock_named());
             std::process::exit(paths::LOCK_HELD_STATUS);
         }
     };

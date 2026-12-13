@@ -1,13 +1,20 @@
 //! Where the harness writes, and the lock of a session.
 //!
-//! A session's log holds traces of the owner's hand, which never go into git, so everything
-//! is written under `data/harness/F.1/` of the tree the harness was built in, which git
-//! ignores: a folder for each session, and beside them the lock that one session holds while
-//! it runs (the brief, "One session at a time").
+//! A session's log holds traces of the owner's hand, which never go into git, so a session is
+//! written under `data/harness/F.1/` of the tree the harness was built in, which git ignores:
+//! a folder for each session.
+//!
+//! The lock that one session holds while it runs (the brief, "One session at a time") is one
+//! for every copy of the repository on this machine, for this user, in a place outside every
+//! working copy (R6 of the build's repair): `Library/Caches/f1-harness-lock/session.lock` under
+//! the user's home folder, as the system's record of users gives it. So a self-check started
+//! from a test's copy of the tree also ends at once while the owner's session runs. (The folder
+//! `Library/Caches/f1-harness/` beside it is WebKit's, which names its caches after the process.)
 
 use std::fs::{File, OpenOptions};
 use std::io;
 use std::os::fd::AsRawFd;
+use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 
 /// The status a start ends with, at once, while another session holds the lock.
@@ -38,10 +45,53 @@ pub fn session(name: &str) -> PathBuf {
     data().join(name)
 }
 
+/// The home folder of the user the process runs as, from the system's record of users and not
+/// from the environment, so that every start by this user finds the same lock; `HOME` only
+/// where the record gives none.
+fn home() -> io::Result<PathBuf> {
+    let mut buffer = vec![0 as libc::c_char; 4096];
+    // SAFETY: a passwd of null pointers and zeros, for getpwuid_r to fill.
+    let mut entry: libc::passwd = unsafe { std::mem::zeroed() };
+    let mut found: *mut libc::passwd = std::ptr::null_mut();
+    // SAFETY: every pointer is valid for the call, and the buffer's length is given.
+    let status = unsafe {
+        libc::getpwuid_r(libc::getuid(), &raw mut entry, buffer.as_mut_ptr(), buffer.len(), &raw mut found)
+    };
+    if status == 0 && !found.is_null() && !entry.pw_dir.is_null() {
+        // SAFETY: getpwuid_r filled `entry`, whose strings lie in `buffer`, alive here.
+        let dir = unsafe { std::ffi::CStr::from_ptr(entry.pw_dir) };
+        let dir = PathBuf::from(std::ffi::OsStr::from_bytes(dir.to_bytes()));
+        if dir.is_absolute() {
+            return Ok(dir);
+        }
+    }
+    match std::env::var_os("HOME").map(PathBuf::from) {
+        Some(dir) if dir.is_absolute() => Ok(dir),
+        _ => Err(io::Error::other("the user's home folder is not known")),
+    }
+}
+
+/// The folder of the lock: one for every copy of the repository, for this user.
+fn lock_folder() -> io::Result<PathBuf> {
+    Ok(home()?.join("Library").join("Caches").join("f1-harness-lock"))
+}
+
 /// The file whose lock a running session holds.
+///
+/// # Errors
+///
+/// Where the user's home folder is not known.
+pub fn lock_file() -> io::Result<PathBuf> {
+    Ok(lock_folder()?.join("session.lock"))
+}
+
+/// The lock's place in words, for a message: its path, or why it is not known.
 #[must_use]
-pub fn lock_file() -> PathBuf {
-    data().join("session.lock")
+pub fn lock_named() -> String {
+    match lock_file() {
+        Ok(path) => path.display().to_string(),
+        Err(error) => format!("not known: {error}"),
+    }
 }
 
 fn try_lock(file: &File) -> io::Result<bool> {
@@ -59,13 +109,14 @@ fn try_lock(file: &File) -> io::Result<bool> {
 }
 
 /// Whether a session holds the lock now. Creates nothing: where the file is not there, no
-/// session has ever held it in this tree. The lock is taken for an instant and let go.
+/// session has ever held it for this user. The lock is taken for an instant and let go.
 ///
 /// # Errors
 ///
-/// Where the file is there and cannot be opened or locked for another reason.
+/// Where the lock's place is not known, or the file is there and cannot be opened or locked
+/// for another reason.
 pub fn lock_is_held() -> io::Result<bool> {
-    let path = lock_file();
+    let path = lock_file()?;
     if !path.exists() {
         return Ok(false);
     }
@@ -81,9 +132,9 @@ pub fn lock_is_held() -> io::Result<bool> {
 ///
 /// # Errors
 ///
-/// Where the folder or the file cannot be made or opened.
+/// Where the lock's place is not known, or its folder or file cannot be made or opened.
 pub fn take_lock() -> io::Result<Option<File>> {
-    std::fs::create_dir_all(data())?;
-    let file = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(lock_file())?;
+    std::fs::create_dir_all(lock_folder()?)?;
+    let file = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(lock_file()?)?;
     Ok(if try_lock(&file)? { Some(file) } else { None })
 }
