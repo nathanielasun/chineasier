@@ -98,6 +98,7 @@ class Rehearsal(unittest.TestCase):
         self.assertTrue((session / "log.jsonl").is_file(), f"the rehearsal left no log at {session}\n{said}")
         build = json.loads((session / "build.json").read_text())
         self.assertIs(build.get("rehearsal"), True, "build.json does not say that this is a rehearsal")
+        self.assertNotIn("parts", build, "a whole session's build.json has no `parts` (W2)")
 
         results = holder / "results"
         done = subprocess.run(
@@ -114,6 +115,75 @@ class Rehearsal(unittest.TestCase):
             self.assertNotRegex(done.stdout, rf"(?m)^s{statement:03d} none\b", reckoned)
         written = [p for p in results.rglob("*") if p.is_file()] if results.exists() else []
         self.assertEqual(written, [], "the reckoning wrote a file for a rehearsal\n" + reckoned)
+
+    def test_w2_a_rehearsal_of_chosen_parts_writes_only_those_parts(self) -> None:
+        """W2: `--rehearse --parts 5,3,12`: after the trial the parts named, in the sheet's order, and a part not named
+        writes no line; `build.json` has `parts`; the reckoning gives a verdict for the statements whose parts are all
+        in the session and `none` for the rest. One more start of a rehearsal, with no part 18 in it and so no kill:
+        the unit's tests make at most six rehearsal starts in all, five of statement 22's and this one."""
+        built()  # fails here if the build fails
+        flags = ["--rehearse", "--parts", "5,3,12", "--session", f"rehearsal-parts-test-{os.getpid()}"]
+        plan = start("--plan", *flags, trap=True)
+        if plan.stdout.strip() != "rehearsal" or plan.returncode != 0:
+            self.fail(
+                "no start with `--rehearse` was made, since `--plan --rehearse --parts` printed "
+                f"{plan.stdout.strip()[:200]!r} and ended with {plan.returncode}"
+            )
+        holder = Path(tempfile.mkdtemp(prefix="chineasier-f1-rehearsal-parts-"))
+        self.addCleanup(shutil.rmtree, holder, True)
+        statuses: list[int] = []
+        for attempt in range(1, RETRIES + 2):
+            # The watcher of the rehearsal before this one (statement 22's) may still hold the lock for some tens of
+            # milliseconds: a start that finds it held is made again after a second, at most ten times.
+            with open(holder / f"{attempt}.out", "wb") as out, open(holder / f"{attempt}.err", "wb") as err:
+                process = subprocess.Popen(
+                    [str(built()), *flags], cwd=tree(), env=environment(True),
+                    stdin=subprocess.DEVNULL, stdout=out, stderr=err,
+                )
+                try:
+                    status = process.wait(timeout=LIMIT)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+                    self.fail(f"the rehearsal of chosen parts did not end within {LIMIT} seconds")
+            statuses.append(status)
+            self.assertNotEqual(status, TRAP_STATUS, "the rehearsal reached the function on the cursor")
+            if status != LOCK_STATUS:
+                break
+            time.sleep(RETRY_AFTER)
+        said = f"statuses {statuses}\nstderr of the last start:\n{(holder / f'{len(statuses)}.err').read_text(errors='replace')[-2000:]}"
+        self.assertEqual(statuses[-1], 0, "the rehearsal of chosen parts did not end with 0\n" + said)
+
+        session = tree() / "data" / "harness" / "F.1" / flags[-1]
+        build = json.loads((session / "build.json").read_text())
+        self.assertIs(build.get("rehearsal"), True)
+        self.assertEqual(sorted(build.get("parts", [])), [3, 5, 12], "build.json lacks the list of parts given")
+        lines = [json.loads(line) for line in (session / "log.jsonl").read_text().splitlines() if line.strip()]
+        parts_written = {line["part"] for line in lines if isinstance(line.get("part"), int)}
+        self.assertLessEqual(parts_written, {0, 3, 5, 12}, "a part that was not named wrote a line\n" + said)
+        self.assertEqual({3, 5, 12} & parts_written, {3, 5, 12}, "a part that was named wrote no line\n" + said)
+        done = {line["part"] for line in lines if line.get("kind") == "done"}
+        self.assertEqual(done & {3, 5, 12}, {3, 5, 12}, "a named part has no `done` line\n" + said)
+        marks = sorted(
+            (line["rx"], line["part"]) for line in lines if line.get("kind") == "mark" and line.get("name") == "start"
+            and line["part"] in (3, 5, 12)
+        )
+        self.assertEqual([part for _, part in marks], [3, 5, 12], "the parts did not run in the sheet's order\n" + said)
+
+        results = holder / "results"
+        reckoned = subprocess.run(
+            [sys.executable, str(RECKON), str(session), str(results)],
+            cwd=holder, capture_output=True, text=True, timeout=120, check=False,
+        )
+        text = f"status {reckoned.returncode}\nstdout:\n{reckoned.stdout[-3000:]}\nstderr:\n{reckoned.stderr[-1000:]}"
+        self.assertEqual(reckoned.returncode, 0, text)
+        for statement in range(1, 19):
+            if statement in (5, 12):
+                self.assertRegex(reckoned.stdout, rf"(?m)^s{statement:03d} (holds|fails)\b", text)
+            else:
+                self.assertRegex(reckoned.stdout, rf"(?m)^s{statement:03d} none\b", text)
+        written = [p for p in results.rglob("*") if p.is_file()] if results.exists() else []
+        self.assertEqual(written, [], "the reckoning wrote a file for a rehearsal\n" + text)
 
 
 if __name__ == "__main__":
