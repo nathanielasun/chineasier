@@ -1,0 +1,732 @@
+// The harness's page. It leads a session through its parts in order, draws the sheet, moves
+// the camera along the legs, and writes the log in the form of harness/F.6/SESSION.md.
+//
+// The owner's session: the sheet asked for (statement 5); the whole sheet as squares, with
+// the owner's half minute and question (statement 1); the atlas (statement 3); the tiles
+// with their characters, with the owner's half minute and question (statement 2); the legs
+// again at full screen, where the screen shows the window as well; and the sleep
+// (statement 4).
+//
+// A scripted run (`--scripted`) makes the parts that need no person, with legs of a few
+// seconds, tries the page's ways back from a lost context, and ends by itself. It never
+// goes to full screen and never puts the machine to sleep.
+
+import { invoke, line, raw, flush, num } from "./log.js";
+import { ask } from "./reply.js";
+import { Scene, LOD_CHAR_PX, LOD_CHARS_PX, sameColour } from "./draw.js";
+import { chooseFace, measure, Atlas } from "./atlas.js";
+
+const PIXI = window.PIXI;
+
+/** The legs' lengths, in seconds. */
+const LEG_S = 20;
+const OWNER_S = 30;
+const WAKE_S = 10;
+const SCRIPTED_LEG_S = 3;
+const REPLIES = 10;
+/** How long the page waits after waking for the web view to restore a lost context. */
+const RESTORE_WAIT_MS = 5000;
+/** A pause of the page's clock longer than this, after the key, is the machine's sleep. */
+const SLEEP_GAP_MS = 3000;
+/** The cell at the turn of `pinch-far`: just under `lod_char_px`. */
+const UNDER_LOD = 27.5;
+/** The view of the read back: the known tile in the middle, its cell this side. */
+const KNOWN_CELL = 20;
+/** The view's middle stays this near the sheet's in `full-28`, in cells. */
+const FULL_28_REACH = 110;
+
+const element = (id) => document.getElementById(id);
+let canvas = element("stage");
+let plan = null;
+let scene = null;
+let atlas = null;
+let face = "";
+let sheet = null;
+let maxTexture = 0;
+/** The events of the context since `contextSeen` was last cleared. */
+const contextSeen = { lost: 0, restored: 0 };
+let part = "start";
+
+// ---------------------------------------------------------------- the page's furniture
+
+function tell(text) {
+  return invoke("note", { text }).catch(() => {});
+}
+
+function show(title, html, place = "middle") {
+  element("title").textContent = title;
+  element("text").innerHTML = html;
+  element("panel").className = place === "low" ? "shown low" : "shown";
+}
+
+function hide() {
+  element("panel").className = "";
+}
+
+function note(text) {
+  const n = element("note");
+  n.textContent = text;
+  n.className = text ? "shown" : "";
+}
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+/** Waits until what the page shows now has been painted, before work that holds the page. */
+const painted = async () => {
+  await nextFrame();
+  await wait(30);
+};
+
+/** Waits for one of `keys` (lower case letters, or names such as "Enter") and returns it. */
+function key(keys) {
+  return new Promise((resolve) => {
+    const on = (event) => {
+      const k = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+      if (!keys.includes(k) || event.repeat) return;
+      event.preventDefault();
+      window.removeEventListener("keydown", on);
+      resolve(k);
+    };
+    window.addEventListener("keydown", on);
+  });
+}
+
+/** Waits until the window's size has stood still for 0.7 s, after a change to full screen. */
+async function settle() {
+  let last = `${window.innerWidth}x${window.innerHeight}`;
+  let still = 0;
+  for (let i = 0; i < 80 && still < 7; i++) {
+    await wait(100);
+    const now = `${window.innerWidth}x${window.innerHeight}`;
+    still = now === last ? still + 1 : 0;
+    last = now;
+  }
+  if (scene) scene.resize(window.innerWidth, window.innerHeight);
+}
+
+window.addEventListener("resize", () => {
+  if (scene) scene.resize(window.innerWidth, window.innerHeight);
+});
+
+// ---------------------------------------------------------------- the owner's hands
+
+/** The camera of the owner's half minute, moved by two fingers on the trackpad. */
+const hands = { on: false, camera: null, min: 0, max: 0, slides: 0, pinches: 0, gesture: null };
+
+function zoomAt(cell, sx, sy) {
+  const c = hands.camera;
+  const next = Math.min(hands.max, Math.max(hands.min, cell));
+  const px = Number.isFinite(sx) ? sx - window.innerWidth / 2 : 0;
+  const py = Number.isFinite(sy) ? sy - window.innerHeight / 2 : 0;
+  // The point of the sheet under the fingers stays under them.
+  c.x += px / c.cell - px / next;
+  c.y += py / c.cell - py / next;
+  c.cell = next;
+  holdOnSheet();
+}
+
+function holdOnSheet() {
+  const reach = scene.reach;
+  const c = hands.camera;
+  c.x = Math.min(reach, Math.max(-reach, c.x));
+  c.y = Math.min(reach, Math.max(-reach, c.y));
+}
+
+window.addEventListener(
+  "wheel",
+  (event) => {
+    event.preventDefault();
+    if (!hands.on) return;
+    if (event.ctrlKey) {
+      // A pinch, as WebKit gives it to a page that does not take its gesture events.
+      if (hands.gesture) return;
+      hands.pinches += 1;
+      zoomAt(hands.camera.cell * Math.exp(-event.deltaY * 0.01), event.clientX, event.clientY);
+    } else {
+      hands.slides += 1;
+      hands.camera.x += event.deltaX / hands.camera.cell;
+      hands.camera.y += event.deltaY / hands.camera.cell;
+      holdOnSheet();
+    }
+  },
+  { passive: false },
+);
+window.addEventListener("gesturestart", (event) => {
+  event.preventDefault();
+  if (hands.on) hands.gesture = { cell: hands.camera.cell };
+});
+window.addEventListener("gesturechange", (event) => {
+  event.preventDefault();
+  if (!hands.on || !hands.gesture) return;
+  hands.pinches += 1;
+  zoomAt(hands.gesture.cell * event.scale, event.clientX, event.clientY);
+});
+window.addEventListener("gestureend", (event) => {
+  event.preventDefault();
+  hands.gesture = null;
+});
+
+// ---------------------------------------------------------------- the legs
+
+/** The cell at which the whole sheet is in view. */
+const fitCell = () => Math.min(window.innerWidth, window.innerHeight) / (scene.side + 13);
+/** From 0 to 1 and back to 0 over the leg, smoothly. */
+const there = (u) => (1 - Math.cos(2 * Math.PI * u)) / 2;
+
+/** `far`: the whole sheet in view, slid from side to side twice. */
+function farPath(u) {
+  const cell = fitCell();
+  const room = Math.max((window.innerWidth / cell - scene.side) / 2, scene.side / 8);
+  return { x: room * Math.sin(4 * Math.PI * u), y: 0, cell };
+}
+
+/** A pinch from the cell `from()` to `to()` and back, about the sheet's middle. */
+function pinchPath(from, to) {
+  return (u) => {
+    const a = from();
+    const b = to();
+    return { x: 0, y: 0, cell: a * (b / a) ** there(u) };
+  };
+}
+
+/** `full-28`: the cell held at 28 px, the view's middle going round within 110 cells of the sheet's. */
+function full28Path(u) {
+  const r = FULL_28_REACH * Math.abs(Math.sin(2 * Math.PI * u));
+  const angle = 2 * Math.PI * u;
+  return { x: r * Math.sin(angle), y: -r * Math.cos(angle), cell: LOD_CHAR_PX };
+}
+
+/**
+ * Runs one leg: its `leg` line, then a frame line for each frame the web view gives, the
+ * camera set by `path` from the share of the leg gone. The lines are sent after the leg.
+ */
+async function leg(name, seconds, path, { screen, again = false, owner = false }) {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  if (scene.width !== width || scene.height !== height) scene.resize(width, height);
+  hide();
+  const ratio = window.devicePixelRatio;
+  line("leg", { name, screen, again: again ? 1 : 0, width, height, ratio });
+  tell(`leg ${name} ${seconds} s`);
+  const total = seconds * 1000;
+  const what = owner ? "Slide and pinch with two fingers" : "Nothing to do: the page moves the map";
+  let shown = -1;
+  await new Promise((resolve) => {
+    let start = null;
+    let before = 0;
+    const step = (now) => {
+      if (start === null) {
+        start = now;
+        before = now;
+      }
+      const at = now - start;
+      const camera = path(Math.min(at / total, 1));
+      const drawn = scene.frame(camera);
+      if (at > 0) {
+        raw(
+          `frame at=${num(at)} ms=${num(now - before)} cell=${num(camera.cell)} rects=${drawn.rects} chars=${drawn.chars} glyphs=${drawn.glyphs}`,
+        );
+      }
+      before = now;
+      const left = Math.ceil((total - at) / 1000);
+      if (left !== shown) {
+        shown = left;
+        note(`${what}. ${name}, ${Math.max(left, 0)} s left.`);
+      }
+      if (at >= total) resolve();
+      else requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+  note("");
+  await flush();
+}
+
+/** The owner's half minute: the camera starts at `start` and the owner's fingers move it, its cell kept between `min` and `max`. */
+async function ownerLeg(name, start, min, max, screen) {
+  show(
+    name === "owner-far" ? "Your half minute: the whole sheet" : "Your half minute: the characters",
+    `<p>For thirty seconds, move about the sheet with two fingers on the trackpad: slide to move,
+     and pinch to come nearer or go further. ${
+       name === "owner-far"
+         ? "The tiles stay plain squares however near you come."
+         : "The tiles keep their characters however far you go."
+     } Watch whether the drawing stutters.</p>
+     <p>Press <kbd>Return</kbd> to begin.</p>`,
+  );
+  await key(["Enter"]);
+  hands.camera = { ...start };
+  hands.min = min;
+  hands.max = max;
+  hands.slides = 0;
+  hands.pinches = 0;
+  hands.gesture = null;
+  hands.on = true;
+  await leg(name, OWNER_S, () => ({ ...hands.camera }), { screen, owner: true });
+  hands.on = false;
+  // A line that the form does not list: how many events the fingers gave.
+  line("input", { leg: name, slides: hands.slides, pinches: hands.pinches });
+  await flush();
+}
+
+/** The owner's answer to a question, as 1 for yes and 0 for no. */
+async function question(name, title, text) {
+  show(title, `${text}<p>Press <kbd>Y</kbd> for yes or <kbd>N</kbd> for no.</p>`);
+  const k = await key(["y", "n"]);
+  const value = k === "y" ? 1 : 0;
+  if (name) {
+    line("answer", { name, value });
+    await flush();
+  }
+  return value;
+}
+
+// ---------------------------------------------------------------- the parts
+
+/** Statement 5: the sheet asked for ten times as JSON and ten times as bytes. */
+async function replies() {
+  let first = null;
+  for (const form of ["json", "bytes"]) {
+    for (let k = 0; k < REPLIES; k++) {
+      const got = await ask(form);
+      line("reply", { kind: form === "json" ? "json" : "binary", ms: got.ms, bytes: got.bytes, rust_ms: got.rustMs });
+      if (form === "json") {
+        sheet = got.sheet;
+      } else if (first === null) {
+        first = got.sheet;
+      }
+      await wait(plan.scripted ? 50 : 300);
+    }
+  }
+  // A line that the form does not list: whether the bytes read into the same sheet.
+  line("reply-check", { same: sameSheet(sheet, first), tiles: sheet.tiles.length });
+  await flush();
+}
+
+function sameSheet(a, b) {
+  if (!a || !b || a.content_version !== b.content_version || a.tiles.length !== b.tiles.length) return 0;
+  for (let i = 0; i < a.tiles.length; i++) {
+    const s = a.tiles[i];
+    const t = b.tiles[i];
+    if (
+      s.node !== t.node ||
+      s.kind !== t.kind ||
+      s.x !== t.x ||
+      s.y !== t.y ||
+      s.region !== t.region ||
+      s.technical !== t.technical ||
+      JSON.stringify(s.written) !== JSON.stringify(t.written)
+    ) {
+      return 0;
+    }
+  }
+  return JSON.stringify(a.regions) === JSON.stringify(b.regions) && JSON.stringify(a.spans) === JSON.stringify(b.spans)
+    ? 1
+    : 0;
+}
+
+/** Makes the scene on the page's canvas, and listens to the events of its context. */
+async function makeScene() {
+  scene = await Scene.create(PIXI, canvas, sheet, window.innerWidth, window.innerHeight);
+  maxTexture = scene.gl.getParameter(scene.gl.MAX_TEXTURE_SIZE);
+  // A line that the form does not list: the renderer the drawing had.
+  line("renderer", {
+    webgl: scene.webglVersion,
+    max_texture: maxTexture,
+    far_rects: scene.farCounts.rects,
+    tiles: scene.count,
+  });
+  canvas.addEventListener("webglcontextlost", () => {
+    contextSeen.lost += 1;
+    line("context-event", { kind: "lost", part });
+  });
+  canvas.addEventListener("webglcontextrestored", () => {
+    contextSeen.restored += 1;
+    line("context-event", { kind: "restored", part });
+    // PixiJS sends again what it keeps; the atlas's pages were let go once sent, so they
+    // are drawn again.
+    try {
+      if (atlas) atlas.rebuild();
+      scene.nearKey = null;
+    } catch (error) {
+      line("error", { part, text: String(error) });
+    }
+  });
+  await flush();
+}
+
+/** Statement 3, and the atlas the drawing uses. */
+async function atlasPart() {
+  face = chooseFace();
+  raw(`face ${face}`);
+  const ratio = window.devicePixelRatio;
+  await painted();
+  const { numbers, held } = measure(maxTexture, ratio, face);
+  line("atlas", numbers);
+  await flush();
+  tell(`atlas side_both=${numbers.side_both} max_texture=${maxTexture} canvas_made=${numbers.canvas_made} glyph_ok=${numbers.glyph_ok}`);
+  const started = performance.now();
+  atlas = new Atlas(PIXI, scene.renderer, face, ratio, maxTexture, held);
+  scene.setAtlas(atlas);
+  // A line that the form does not list: the atlas the drawing uses.
+  line("atlas-drawn", {
+    pages: atlas.pages,
+    side: atlas.laid.side,
+    small: atlas.small,
+    large: atlas.large,
+    ms: performance.now() - started,
+    ink: scene.inkCount(),
+  });
+  await flush();
+}
+
+const statementOne = [
+  ["far", farPath],
+  ["pinch-far", pinchPath(fitCell, () => UNDER_LOD)],
+];
+const statementTwo = [
+  ["full-28", full28Path],
+  ["pinch-near", pinchPath(() => LOD_CHAR_PX, () => LOD_CHARS_PX)],
+  ["pinch-through", pinchPath(fitCell, () => LOD_CHARS_PX)],
+];
+
+/**
+ * Lets the drawing go and makes it again from nothing, on a new canvas: the fallback of
+ * file 08 section 7 where a lost context does not come back. Returns 1 where a context was
+ * had and 0 where none could be.
+ */
+async function renew() {
+  const old = scene;
+  const oldAtlas = atlas;
+  const fresh = document.createElement("canvas");
+  fresh.id = "stage";
+  canvas.replaceWith(fresh);
+  canvas = fresh;
+  try {
+    oldAtlas?.destroy();
+  } catch {
+    // its context is gone
+  }
+  old.destroy();
+  scene = null;
+  atlas = null;
+  try {
+    await makeScene();
+    if (!scene.gl || scene.gl.isContextLost() || scene.webglVersion !== 2) return 0;
+    atlas = new Atlas(PIXI, scene.renderer, face, window.devicePixelRatio, maxTexture, null);
+    scene.setAtlas(atlas);
+    return 1;
+  } catch (error) {
+    line("error", { part, text: String(error) });
+    return 0;
+  }
+}
+
+/** Draws the known tile in the middle and reads its square back: 1 where it has its colour. */
+function knownSquare() {
+  if (!scene || !scene.gl || scene.gl.isContextLost()) return 0;
+  const known = scene.knownTile();
+  scene.frame({ x: known.x, y: known.y, cell: KNOWN_CELL });
+  return sameColour(scene.readPixel(scene.width / 2, scene.height / 2), known.colour) ? 1 : 0;
+}
+
+function waitForContext(kind, ms) {
+  return new Promise((resolve) => {
+    const started = performance.now();
+    const look = () => {
+      if (contextSeen[kind] > 0) resolve(1);
+      else if (performance.now() - started > ms) resolve(0);
+      else setTimeout(look, 20);
+    };
+    look();
+  });
+}
+
+/**
+ * A scripted run's trials of what the sleep part of the owner's session reaches: a context
+ * lost by WebGL's own extension and restored, and one lost and not restored, where the
+ * drawing is made again. They write lines that the form does not list, and no `context` line.
+ */
+async function trials() {
+  part = "trial";
+  await nextFrame();
+  contextSeen.lost = 0;
+  contextSeen.restored = 0;
+  let started = performance.now();
+  let lose = scene.gl.getExtension("WEBGL_lose_context");
+  lose.loseContext();
+  const lost = await waitForContext("lost", 3000);
+  lose.restoreContext();
+  const restored = await waitForContext("restored", 10000);
+  await nextFrame();
+  line("trial-restore", {
+    lost,
+    restored,
+    pixel_ok: knownSquare(),
+    ink: scene.inkCount(),
+    ms: performance.now() - started,
+  });
+  await flush();
+
+  await nextFrame();
+  contextSeen.lost = 0;
+  started = performance.now();
+  lose = scene.gl.getExtension("WEBGL_lose_context");
+  lose.loseContext();
+  const lostAgain = await waitForContext("lost", 3000);
+  const had = await renew();
+  await nextFrame();
+  line("trial-renew", {
+    lost: lostAgain,
+    renewed_ok: had ? knownSquare() : 0,
+    ink: had ? scene.inkCount() : 0,
+    ms: performance.now() - started,
+  });
+  await flush();
+  tell("the trials of the context are made");
+}
+
+/** Statement 4: the machine put to sleep by the owner's key, and the drawing after waking. */
+async function sleepPart(title, screen) {
+  part = "sleep";
+  const known = scene.knownTile();
+  scene.frame({ x: known.x, y: known.y, cell: KNOWN_CELL });
+  const before = knownSquare();
+  show(
+    title,
+    `<p>The sheet is drawn behind this box. Press <kbd>S</kbd> and the harness puts the machine
+     to sleep. When the screen has gone dark, wait about ten seconds, then wake the machine with
+     a key, and unlock it if it asks. Then look at once whether the sheet is there, and wait:
+     the page goes on by itself after a few seconds.</p>
+     <p>If the machine does not sleep, press <kbd>N</kbd> to leave this part out.</p>`,
+    "low",
+  );
+  const k = await key(["s", "n"]);
+  if (k === "n") {
+    line("sleep", { slept: 0, before_ok: before });
+    await flush();
+    return;
+  }
+  contextSeen.lost = 0;
+  contextSeen.restored = 0;
+  await flush();
+  let refused = "";
+  invoke("sleep_machine").catch((error) => {
+    refused = String(error);
+    show(
+      title,
+      `<p>The harness could not put the machine to sleep (${refused}). Put it to sleep yourself
+       from the Apple menu, wait about ten seconds, and wake it.</p>`,
+      "low",
+    );
+  });
+  // The page's clock stops while the machine sleeps: a pause longer than SLEEP_GAP_MS is the sleep.
+  let last = Date.now();
+  let gap = 0;
+  while (gap === 0) {
+    await wait(200);
+    const now = Date.now();
+    if (now - last > SLEEP_GAP_MS) gap = now - last;
+    last = now;
+  }
+  // Awake once the page is shown again and the web view gives it a frame.
+  await nextFrame();
+  const woke = performance.now();
+  show(title, "<p>Welcome back. Nothing to do: wait a few seconds.</p>", "low");
+  await wait(RESTORE_WAIT_MS);
+  part = "sleep-after";
+  const lost = contextSeen.lost > 0 || (scene.gl ? scene.gl.isContextLost() : true) ? 1 : 0;
+  const restored = contextSeen.restored > 0 && !scene.gl.isContextLost() ? 1 : 0;
+  let renewed = 0;
+  let renewedOk = 0;
+  let noContext = 0;
+  if (lost && !restored) {
+    renewed = 1;
+    const had = await renew();
+    if (!had) noContext = 1;
+    await nextFrame();
+    renewedOk = had ? knownSquare() : 0;
+  }
+  await nextFrame();
+  const pixelOk = noContext ? 0 : knownSquare();
+  line("sleep", {
+    slept: 1,
+    gap_ms: gap,
+    before_ok: before,
+    wait_ms: performance.now() - woke,
+    refused: refused ? 1 : 0,
+    ink: noContext ? 0 : scene.inkCount(),
+  });
+  await flush();
+  if (!noContext) await leg("wake", WAKE_S, farPath, { screen });
+  const sheetBack = await question(
+    "sheet-back",
+    title,
+    "<p>When the screen came back, was the sheet there, drawn as it was before the sleep?</p>",
+  );
+  const lockScreen = await question(
+    null,
+    title,
+    "<p>Did the lock screen come between, asking for your password or your finger before the harness showed again?</p>",
+  );
+  line("context", {
+    lost,
+    restored,
+    renewed,
+    renewed_ok: renewedOk,
+    pixel_ok: pixelOk,
+    lock_screen: lockScreen,
+    no_context: noContext,
+  });
+  await flush();
+  return sheetBack;
+}
+
+// ---------------------------------------------------------------- the session
+
+async function scripted() {
+  const screen = plan.screen;
+  part = "replies";
+  tell("asking for the sheet");
+  await replies();
+  await makeScene();
+  part = "statement-1";
+  for (const [name, path] of statementOne) await leg(name, SCRIPTED_LEG_S, path, { screen });
+  part = "atlas";
+  tell("drawing the atlas");
+  await atlasPart();
+  part = "statement-2";
+  for (const [name, path] of statementTwo) await leg(name, SCRIPTED_LEG_S, path, { screen });
+  await trials();
+  await flush();
+  await invoke("finish", { code: 0 });
+}
+
+async function owner() {
+  const screen = plan.screen;
+  const parts = plan.again ? 6 : 5;
+  const title = (n, what) => `Part ${n} of ${parts}: ${what}`;
+  show(
+    "F.6: the map at full size",
+    `<p>This session measures whether the map of file 08 can be drawn at full size on this
+     machine: 60,000 tiles as squares, about 1,600 with their characters, the atlas of
+     characters in one texture, the drawing after the machine sleeps, and the reply that holds
+     every tile. It takes about ${plan.again ? "twelve" : "ten"} minutes, in ${parts} parts.
+     Most of it needs nothing but waiting; the page says when it needs you.</p>
+     <p>Before you begin: the laptop on mains power, on its own display, other applications
+     closed, and nothing of the build running.</p>
+     ${
+       screen === "full"
+         ? "<p>The screen cannot show the drawing area of 1,400 by 900 points under its menu bar, so the window goes to full screen for the whole session.</p>"
+         : "<p>The legs are drawn in this window, and then made again at full screen.</p>"
+     }
+     <p>Press <kbd>Return</kbd> to begin.</p>`,
+  );
+  await key(["Enter"]);
+  if (screen === "full") {
+    await invoke("set_full", { on: true });
+    await settle();
+  }
+
+  part = "replies";
+  show(title(1, "the sheet asked for"), "<p>Nothing to do: wait about ten seconds.</p>");
+  await painted();
+  await replies();
+  await makeScene();
+
+  part = "statement-1";
+  show(
+    title(2, "the whole sheet as squares"),
+    "<p>Nothing to do for forty seconds: the page moves the map by itself. Then it asks for you.</p>",
+  );
+  await wait(3000);
+  for (const [name, path] of statementOne) await leg(name, LEG_S, path, { screen });
+  await ownerLeg("owner-far", { x: 0, y: 0, cell: fitCell() }, fitCell() / 2, LOD_CHAR_PX - 0.1, screen);
+  await question(
+    "stutter-far",
+    title(2, "the whole sheet as squares"),
+    "<p>Did the drawing stutter at any time in this part, while the page moved the map or while you did?</p>",
+  );
+
+  part = "atlas";
+  show(title(3, "the atlas of characters"), "<p>Nothing to do: wait while the characters are drawn, up to a minute.</p>");
+  await atlasPart();
+
+  part = "statement-2";
+  show(
+    title(4, "the tiles with their characters"),
+    "<p>Nothing to do for a minute: the page moves the map by itself. Then it asks for you.</p>",
+  );
+  await wait(3000);
+  for (const [name, path] of statementTwo) await leg(name, LEG_S, path, { screen });
+  await ownerLeg("owner-near", { x: 0, y: 0, cell: 40 }, LOD_CHAR_PX, LOD_CHARS_PX, screen);
+  await question(
+    "stutter-near",
+    title(4, "the tiles with their characters"),
+    "<p>Did the drawing stutter at any time in this part, while the page moved the map or while you did?</p>",
+  );
+
+  let n = 5;
+  if (plan.again) {
+    part = "again";
+    show(
+      title(n, "the same at full screen"),
+      "<p>Nothing to do for about two minutes: the window goes to full screen and the page moves the map again.</p>",
+    );
+    await wait(2000);
+    await invoke("set_full", { on: true });
+    await settle();
+    for (const [name, path] of [...statementOne, ...statementTwo]) {
+      await leg(name, LEG_S, path, { screen: "full", again: true });
+    }
+    await invoke("set_full", { on: false });
+    await settle();
+    n += 1;
+  }
+
+  await sleepPart(title(n, "sleep"), screen);
+
+  part = "done";
+  const results = `${plan.session}-results`;
+  show(
+    "The session is done",
+    `<p>Thank you. The log is in <code>${plan.session}</code>. To work out the results, run these
+     two lines in a terminal at the top of the repository:</p>
+     <p><code>mkdir -p ${results}</code></p>
+     <p><code>python3 harness/F.6/reckon.py --session ${plan.session} --results ${results}</code></p>
+     <p>Press <kbd>Return</kbd> to close the harness.</p>`,
+  );
+  await key(["Enter"]);
+  await invoke("set_full", { on: false }).catch(() => {});
+  await invoke("finish", { code: 0 });
+}
+
+let failing = false;
+
+async function failed(error) {
+  if (failing) return;
+  failing = true;
+  const text = error && error.stack ? `${error}` : String(error);
+  line("error", { part, text });
+  await flush().catch(() => {});
+  await tell(`error in ${part}: ${text}`);
+  if (plan && plan.scripted) {
+    await invoke("finish", { code: 1 });
+  } else {
+    show("Something went wrong", `<p>${text}</p><p>Close the window; the log keeps what was measured.</p>`);
+  }
+}
+
+window.addEventListener("error", (event) => failed(event.error ?? event.message));
+window.addEventListener("unhandledrejection", (event) => failed(event.reason));
+
+async function main() {
+  plan = await invoke("harness_plan");
+  if (!PIXI || !PIXI.Application) {
+    throw new Error("PixiJS is not on the page: run the sheet's set-up command, then build again");
+  }
+  if (plan.scripted) await scripted();
+  else await owner();
+}
+
+main().catch(failed);
