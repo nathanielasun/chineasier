@@ -490,8 +490,10 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         .min_inner_size(LEAST.0, LEAST.1)
         .center();
     // A rehearsal's window never takes the keyboard: it is not focused when made and can never
-    // become the key window. It is shown, ordered to the front without being made key, since
-    // WebKit runs no frame of a page whose window is not shown, and the page waits for frames.
+    // become the key window. It is shown, ordered to the front without being made key: WebKit
+    // slows the timers and frames of a page whose window is not shown, and a rehearsal tried with
+    // the window hidden overran part 6, whose countdown of thirty short steps took over thirty
+    // seconds.
     let window = if rehearsal { builder.focused(false).focusable(false) } else { builder }.build()?;
     let mtm = MainThreadMarker::new().ok_or("setup is not on the main thread")?;
     let pointer = window.ns_window()?;
