@@ -12,7 +12,13 @@
 //! terminal, and ends. It holds the session's lock, as its descriptor 3, until it ends.
 //!
 //! The watcher may read the pointer, attach and show; it may not park, detach or hide.
+//!
+//! It acts first and says afterwards: the kill and the attach and show are made before any
+//! word is written to the terminal, and a word that cannot be written is let go, so that a
+//! terminal that is gone never ends the watcher at the moment it is needed (R14 of the build's
+//! repair).
 
+use std::io::Write as _;
 use std::os::fd::AsRawFd as _;
 use std::path::{Path, PathBuf};
 
@@ -36,8 +42,9 @@ struct Watch {
     last_beat: f64,
 }
 
+/// Writes a line to the terminal, where there is one; a line that cannot be written is let go.
 fn say(text: &str) {
-    eprintln!("f1-watcher: {text}");
+    let _ = writeln!(std::io::stderr(), "f1-watcher: {text}");
 }
 
 fn line(log: &Path, kind: &str, part: i64, tag: &str, mut fields: serde_json::Map<String, Value>) {
@@ -122,10 +129,11 @@ fn watch(state: &Watch) {
     if first_moved > MOVED_PT {
         say(&format!("the pointer moved ({first_moved:.0} points), with no help."));
     } else {
-        say("the pointer did not move: the watcher attaches and shows the cursor itself, and watches ten seconds more.");
+        // The attach and the show first, and the words after them.
         let help_rx = now_ms();
         let attach = cursor::cursor(Op::Attach);
         let show = cursor::cursor(Op::Show);
+        say("the pointer did not move: the watcher has attached and shown the cursor itself, and watches ten seconds more.");
         let second = read_for_ten_seconds();
         let second_moved = moved(&second);
         let worked = second_moved > MOVED_PT;
@@ -196,7 +204,13 @@ fn main() {
     }
     let mut state = Watch { log: PathBuf::from(log), app, on: false, part: 0, tag: String::new(), planned: None, last_beat: now_ms() };
     line(&state.log, "note", 0, "", map(json!({"name": "watcher_listening", "pid": std::process::id(), "app": app})));
-    println!("ready");
+    // An output that cannot be written leaves the application without its `ready`, and write
+    // mode is refused; the watcher goes on listening all the same.
+    {
+        let mut out = std::io::stdout().lock();
+        let _ = writeln!(out, "ready");
+        let _ = out.flush();
+    }
 
     let stdin = std::io::stdin();
     let fd = stdin.as_raw_fd();
@@ -233,13 +247,14 @@ fn main() {
             }
         }
         if !killed && state.on && now_ms() - state.last_beat > BEAT_LOST_MS {
-            line(&state.log, "event", state.part, &state.tag, map(json!({"name": "watcher_killed_the_application", "why": "no beat for five seconds in write mode"})));
-            say("the harness stopped beating in write mode; the watcher kills it.");
+            // The kill first; the line of the log and the words after it.
             // SAFETY: the application's process, which the watcher was started by.
             unsafe {
                 libc::kill(state.app, libc::SIGKILL);
             }
             killed = true;
+            line(&state.log, "event", state.part, &state.tag, map(json!({"name": "watcher_killed_the_application", "why": "no beat for five seconds in write mode"})));
+            say("the harness stopped beating in write mode; the watcher has killed it.");
         }
     }
     if state.on || state.planned.is_some() {
