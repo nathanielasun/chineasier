@@ -244,9 +244,9 @@ class Checks(unittest.TestCase):
         reset(folder)
         without_own_tests(folder)
         try:
-            lines = self._put_unit_f6(folder, passing=False)
-            status, failures = gate_failures(folder, "--tests", f"F.6={self._commit(folder)}")
-            mine = [f for f in failures if f["path"].startswith("acceptance/F.6")]
+            lines = self._put_unit(folder, passing=False)
+            status, failures = gate_failures(folder, "--tests", f"99.1={self._commit(folder)}")
+            mine = [f for f in failures if f["path"].startswith("acceptance/99.1")]
             self.assertEqual(1, status)
             for number in (1, 2, 3, 4):
                 self.assertTrue(
@@ -262,9 +262,9 @@ class Checks(unittest.TestCase):
         reset(folder)
         without_own_tests(folder)
         try:
-            self._put_unit_f6(folder, passing=True)
-            _, failures = gate_failures(folder, "--tests", f"F.6={self._commit(folder)}")
-            mine = [f for f in failures if f["path"].startswith("acceptance/F.6")]
+            self._put_unit(folder, passing=True)
+            _, failures = gate_failures(folder, "--tests", f"99.1={self._commit(folder)}")
+            mine = [f for f in failures if f["path"].startswith("acceptance/99.1")]
             self.assertEqual([], mine)
         finally:
             reset(folder)
@@ -272,49 +272,56 @@ class Checks(unittest.TestCase):
     @staticmethod
     def _commit(folder: Path) -> str:
         words = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
-        run(["git", "add", "-A", "acceptance/F.6", "Cargo.toml"], cwd=folder)
-        done = run([*words, "commit", "-q", "-m", "tests of F.6", "--", "acceptance/F.6", "Cargo.toml"], cwd=folder)
+        run(["git", "add", "-A", "acceptance/99.1", "Cargo.toml"], cwd=folder)
+        done = run([*words, "commit", "-q", "-m", "tests of 99.1", "--", "acceptance/99.1", "Cargo.toml"], cwd=folder)
         assert done.returncode == 0, said(done)
         return run(["git", "rev-parse", "HEAD"], cwd=folder).stdout.strip()
 
     @staticmethod
-    def _put_unit_f6(folder: Path, passing: bool) -> dict[int, int]:
-        """Writes unit F.6's list, with a test in each of the four folders for statements
-        1 to 4 and a test of statement 5 that waits for a unit not joined. Returns the line
-        of each statement. A test of the statements that wait always fails."""
+    def _put_unit(folder: Path, passing: bool) -> dict[int, int]:
+        """Writes the list of unit 99.1 and puts it, and the unit `99.2` that its fifth statement
+        waits for, into the copy's work list: the real work list holds no unit of these names and,
+        by its naming, never will, so that the joining of a real unit changes nothing here. The
+        list has a test in each of the four folders for statements 1 to 4 and a test of statement 5
+        that waits for a unit not joined. Returns the line of each statement. A test of the
+        statements that wait always fails."""
         outcome = "true" if passing else "false"
         titles = ["rust", "web", "pipeline", "speech"]
-        text = "# `F.6` The map at full size\n\n"
+        text = "# `99.1` A trial of the four folders\n\n"
         lines: dict[int, int] = {}
         for number, name in enumerate(titles, 1):
             lines[number] = text.count("\n") + 1
             text += f"{number}. **A test in {name}** runs.\n   - test\n"
         lines[5] = text.count("\n") + 1
-        text += "5. **A test that waits** is not run.\n   - test, waits for `08.4`\n"
-        write(folder, "acceptance/F.6/statements.md", text)
+        text += "5. **A test that waits** is not run.\n   - test, waits for `99.2`\n"
+        write(folder, "acceptance/99.1/statements.md", text)
+        entry = "- reads: README: \"Feasibility tests\"\n- writes: `harness/99.1/`\n- needs: `00.a`\n- class: routine\n"
+        listing = folder / "docs/orchestration/work-list.md"
+        added = f"### `99.1` A trial of the four folders\n\n{entry}\n### `99.2` A unit not joined\n\n{entry}\n"
+        listing.write_text(listing.read_text().replace("### `F.7`", added + "### `F.7`", 1))
         write(
             folder,
-            "acceptance/F.6/rust/Cargo.toml",
-            '[package]\nname = "acceptance-F-6"\nversion = "0.0.0"\nedition = "2024"\npublish = false\n',
+            "acceptance/99.1/rust/Cargo.toml",
+            '[package]\nname = "acceptance-99-1"\nversion = "0.0.0"\nedition = "2024"\npublish = false\n',
         )
         body = (
             f"#[test]\nfn s001_runs() {{\n    assert!({outcome});\n}}\n\n"
             "#[test]\nfn s005_waits() {\n    assert!(false);\n}\n"
         )
-        write(folder, "acceptance/F.6/rust/src/lib.rs", body)
+        write(folder, "acceptance/99.1/rust/src/lib.rs", body)
         ts = (
             'import { expect, test } from "vitest";\n\n'
             f'test("s002 runs", () => {{\n  expect({outcome}).toBe(true);\n}});\n\n'
             'test("s005 waits", () => {\n  expect(false).toBe(true);\n});\n'
         )
-        write(folder, "acceptance/F.6/web/map.test.ts", ts)
+        write(folder, "acceptance/99.1/web/trial.test.ts", ts)
         for number, package in ((3, "pipeline"), (4, "speech")):
             py = (
                 f"def test_s00{number}_runs() -> None:\n    assert {outcome.capitalize()}\n\n\n"
                 "def test_s005_waits() -> None:\n    assert False\n"
             )
-            write(folder, f"acceptance/F.6/{package}/test_map.py", py)
+            write(folder, f"acceptance/99.1/{package}/test_trial.py", py)
         manifest = (folder / "Cargo.toml").read_text()
-        (folder / "Cargo.toml").write_text(manifest.replace("members = [", 'members = [\n    "acceptance/F.6/rust",', 1))
+        (folder / "Cargo.toml").write_text(manifest.replace("members = [", 'members = [\n    "acceptance/99.1/rust",', 1))
         run(["cargo", "metadata", "--offline", "--format-version", "1"], cwd=folder)  # puts the lock file right
         return lines
