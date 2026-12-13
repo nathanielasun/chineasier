@@ -5,3 +5,10 @@
 # manifest on every build.
 /target/
 /gen/
+# The packages that pnpm installs from pnpm-lock.yaml.
+/node_modules/
+# The bundles of PixiJS that the page loads, copied here from node_modules by the set-up
+# command of the sheet (harness/F.6/README.md): PixiJS itself, and its `unsafe-eval`
+# package, which the program's content security policy needs.
+/page/pixi.js
+/page/pixi-unsafe-eval.js
