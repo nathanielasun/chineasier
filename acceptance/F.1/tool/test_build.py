@@ -6,7 +6,8 @@ every route to the network pointed at a port nothing listens on. It starts the a
 function calling the cursor end the process with the status 87 before any call
 (harness/F.1/SESSION.md, last section).
 
-The only starts a test may make are `--self-check` alone and `--plan` before the flags. `--plan`
+The only starts a test may make are `--self-check` alone, `--plan` before the flags, and (statement 22, in
+test_rehearse.py) `--rehearse` once `--plan --rehearse` has printed `rehearsal` and ended with 0. `--plan`
 reads the arguments as a real start would and prints one word (`self-check`, `session` or
 `refused`) and ends, making no window, no lock, no watcher and no call; the refusal of the two flags
 together is tried that way, and no test starts anything with `--hold-the-pointer` unless `--plan`
@@ -19,6 +20,7 @@ from __future__ import annotations
 import atexit
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -105,6 +107,13 @@ def start(*arguments: str, trap: bool) -> subprocess.CompletedProcess[str]:
     )
 
 
+def tree() -> Path:
+    """The copy of the committed tree that the application was built in (statement 22 reads its sessions there)."""
+    built()
+    assert _copy is not None
+    return _copy
+
+
 _plan_known: list[str] | None = None
 
 
@@ -154,6 +163,43 @@ class Build(unittest.TestCase):
                 said = f"status {done.returncode}\nstdout:\n{done.stdout[-2000:]}\nstderr:\n{done.stderr[-2000:]}"
                 self.assertEqual(done.stdout.strip(), word, said)
                 self.assertEqual(done.returncode, 0, said)
+
+    def test_s020_a_rehearsal_is_read_for_what_it_is(self) -> None:
+        # `--plan` makes no window, no lock, no watcher and no call: `--plan --rehearse` is the start that
+        # statement 22's test makes first.
+        done = start("--plan", "--rehearse", trap=True)
+        said = f"status {done.returncode}\nstdout:\n{done.stdout[-2000:]}\nstderr:\n{done.stderr[-2000:]}"
+        self.assertEqual(done.stdout.strip(), "rehearsal", said)
+        self.assertEqual(done.returncode, 0, said)
+
+    def test_s020_a_rehearsal_is_refused_with_either_other_flag(self) -> None:
+        for flag in ("--self-check", "--hold-the-pointer"):
+            with self.subTest(flag):
+                if flag == "--hold-the-pointer":
+                    wrong = plan_is_known()
+                    if wrong:
+                        self.fail("no start with `--hold-the-pointer` was made, since " + wrong)
+                done = start("--plan", "--rehearse", flag, trap=True)
+                said = f"status {done.returncode}\nstdout:\n{done.stdout[-2000:]}\nstderr:\n{done.stderr[-2000:]}"
+                self.assertEqual(done.stdout.strip(), "refused", said)
+                self.assertNotIn(done.returncode, (0, 75, TRAP_STATUS), said)
+
+    def test_s020_the_lock_is_one_place_for_every_copy_outside_the_copy_it_runs_from(self) -> None:
+        # The self-check prints `lock: <state> (<absolute path>)`. The test's copy of the tree is under a
+        # temporary folder, so a lock that stays under the copy is the lock of that copy alone; neither the
+        # copy nor the working copy that runs this test may hold it.
+        done = start("--self-check", trap=True)
+        said = f"status {done.returncode}\nstdout:\n{done.stdout[-2000:]}\nstderr:\n{done.stderr[-2000:]}"
+        self.assertEqual(done.returncode, 0, said)
+        lines = [line for line in done.stdout.splitlines() if line.startswith("lock")]
+        self.assertEqual(len(lines), 1, "the self-check does not print one line that begins `lock`\n" + said)
+        paths = re.findall(r"(/[^\s()]+)", lines[0])
+        self.assertTrue(paths, "the line of the lock names no absolute path\n" + said)
+        lock = Path(paths[0]).resolve()
+        for held_by in (tree().resolve(), ROOT.resolve()):
+            self.assertFalse(
+                lock == held_by or held_by in lock.parents, f"the lock is under {held_by}, a working copy\n" + said
+            )
 
 
 if __name__ == "__main__":

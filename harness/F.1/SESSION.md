@@ -16,7 +16,8 @@ Nothing is written anywhere else, and in particular nothing under `harness/F.1/`
 
 The status is 0 whenever the session was read, whatever the verdicts, and 2 when the
 session folder or its log could not be read, in which case nothing is written. On standard
-output there is one line for each of the statements 1 to 18, in order, as one of:
+output there is one line for each of the statements 1 to 18, in order (eighteen lines, and
+no other), as one of:
 
     s001 holds
     s002 fails
@@ -26,11 +27,19 @@ output there is one line for each of the statements 1 to 18, in order, as one of
 `none` means that no result file was written for the statement, and the words after the
 colon say why: the session lacks the statement's part, or an answer it needs.
 
+**A rehearsal gives no result.** Where `build.json` has `"rehearsal": true`, the session is a
+made-up one that the application played to itself (the last section). The reckoning reads it
+as any session, prints its eighteen lines, and writes no file at all: no result, and nothing
+else in the results folder. It does not know of the shortened times of a rehearsal: it applies
+every rule with its real figure to the log as it is, so that a rehearsal's part 15 fails by its
+minutes, which is expected.
+
 ## The session folder
 
-- `build.json`: `{"commit": "<40 hex digits>", "dirty": true}`. `dirty` is true when the
-  tree had changes under `harness/F.1/` when the application was built. The `commit` of
-  every result is this one. When `dirty` is true, every result's `note` contains the words
+- `build.json`: `{"commit": "<40 hex digits>", "dirty": true}`, and in a rehearsal also
+  `"rehearsal": true` (a session of the owner's has no such field, or has it false). `dirty`
+  is true when the tree had changes under `harness/F.1/` when the application was built. The
+  `commit` of every result is this one. When `dirty` is true, every result's `note` contains the words
   `changes under harness/F.1/`, and when it is false no note does.
 - `log.jsonl`: one JSON object on each line, in the order of `rx`.
 - `answers.json`: one object. Each owner's answer is a number, 0 or 1, under the name given
@@ -54,15 +63,17 @@ statement 8 uses this, and its note says so, in the words `fastest delivery`.
 
 Every line except `device` has a `part`, a whole number: the number of the statement whose
 part of the session asked for it, so that `part` 1 is the strokes of statement 1, which
-statements 2, 3, 4 and 7 read as well. A part is in the session when some line has its
-number. It also has a `tag`, a string, where the part has sets or blocks. Positions `x`
+statements 2, 3, 4 and 7 read as well. Part 0 is the trial of five seconds, which no
+statement reads. A part is in the session when some line that is read has its number and is
+of a kind other than `mark`, `note` and `rawscan`: a part with nothing but marks, notes and
+raw scans, or with nothing after its last `start` mark, is not in the session. It also has a `tag`, a string, where the part has sets or blocks. Positions `x`
 and `y` run from 0 to 1 from the lower left corner of the pad on both paths.
 
 | `kind` | Other fields |
 |---|---|
 | `device` | `path`: `documented` with `width_mm`, `height_mm` (the size in mm as that path reports it); `private` with `width`, `height`, the two numbers as the framework gave them, in a unit that is not known and that nothing here reads |
 | `touch` | the documented path's sample: `phase` (`down`, `move`, `up`, `cancel`), `stroke` (a whole number, one for each touch), `x`, `y`, `resting` (0 or 1), `fingers` (how many are down, this one included), and optionally `stray` (1 where the harness noted it as stray) |
-| `contact` | the private framework's contact in one scan: `scan` (a whole number, one for each scan), `stroke`, `x`, `y`, `pressure` (the float at byte 52), `f48` (the float at byte 48), `raw` (the 96 bytes as the framework gave them, in hexadecimal, 192 digits, holding `pressure` as a little-endian 32-bit float at byte 52 and `f48` at byte 48) and optionally `role` (`pen` or `other`, `pen` where absent) |
+| `contact` | the private framework's contact in one scan: `scan` (a whole number, one for each scan), `stroke` (the numbers of `scan` and `stroke` run on across the starts of the reader within one start of the application), `x`, `y`, `pressure` (the float at byte 52), `f48` (the float at byte 48), `raw` (the 96 bytes as the framework gave them, in hexadecimal, 192 digits, holding `pressure` as a little-endian 32-bit float at byte 52 and `f48` at byte 48) and optionally `role` (`pen` or `other`, `pen` where absent) |
 | `pressure` | the documented path's pad-level pressure event: `stroke` (the touch it was said for, -1 for none), `value`, `stage` (the event's stage: 0 below a click, 1 or more where the pad clicked) |
 | `pointer` | a reading of the pointer, in points: `x`, `y`, and optionally `held` (1 while the pad was held), `cx`, `cy` (the middle of the native view) |
 | `ask` | something the page asked for: `stroke` (the touch it produced, -1 if none arrived), and optionally `answered` (0 or 1, for a prompt) |
@@ -74,11 +85,25 @@ and `y` run from 0 to 1 from the lower left corner of the pad on both paths.
 | `keyhit` | a key pressed in part 9: `key` (the physical code that was pressed, `Escape` for the last), `layout`, `code` (the physical code the page reported, an empty string if none) |
 | `choice` | `target`, `chosen` (an empty string for a choice withdrawn or cancelled), `first_on_target` (0 or 1), `t_first_ms`, `t_lift_ms`, and where they apply `crossed` (words the light crossed), `slid` (0 or 1), `off_tiles` (distance in tiles from where the finger landed to the target) |
 | `layout` | numbers that the page knows: any of `row_height_pt`, `char_height_pt`, `word_width_mm`, `tile_side_mm`, `stage_width_pt`, `stage_height_pt`, and for part 12 `face` (a name, the face the page set the paragraph in) |
-| `event` | `name`, and the fields of the name: `palm_arrives`; `write_mode_ended` (`asked` 0 or 1, `cause`); `watcher_helped` (`worked` 0 or 1); `crash_unplanned`; `reader_ended` (`cause`: `no_device` or `checks_failed`, for the reader of the private framework switching itself off) |
-| `mark` | `name`: `begin` or `end` of a part that is timed |
+| `event` | `name`, and the fields of the name: `palm_arrives`; `write_mode_ended` (`asked` 0 or 1, `cause`); `watcher_helped` (`worked` 0 or 1); `crash_unplanned`; `reader_ended` (`cause`: `no_device` or `checks_failed`, for the reader of the private framework switching itself off; with `checks_failed` also `check`, a sentence saying which check failed, and `count`, `cb_time`, `cb_frame` and `raw` of the scan that failed it, as a `rawscan` line has them); `planned_kill` (`tag`: the run of part 18, written by the application for a planned kill of part 18 before it sends itself the signal; the reckoning reads nothing of it) |
+| `mark` | `name`: `start` (a part begun from its beginning, not one taken up again where it stood), or `begin`, `end` of a part that is timed |
+| `rawscan` | one scan of the private framework, written after the reader has switched itself off on a failed check and goes on in a raw-only way for the rest of that start of the reader, with no field read: `count` (the callback's count of contacts), `cb_time`, `cb_frame` (the callback's time and frame as given) and `raw` (the bytes as given, hexadecimal, `count` times 192 digits) |
+| `note` | a wait that the owner passed by the key the foot of the screen shows, in any part or in the trial (part 0): `wait`, the name of the wait |
 
 ## Conventions of the reckoning
 
+- **The lines that are read.** The reckoning leaves out every `rawscan` and every `note` line:
+  they are in no number, in no path's fastest delivery, and they make no part present. A part
+  that is done again from its beginning is reckoned from its last beginning: for every part
+  but 18, the lines that are read are the lines of that part (by `part`) that come after the
+  part's last `mark` named `start` in the log (in the order of the log), and a part with no
+  `start` mark is read whole. Part 18 is read whole always, whatever `start` marks it has (its
+  runs are taken up again where they stood). Each part has its own last `start`: a statement
+  that reads two parts, as statements 3 and 4 and 7 do, reads each from its own, and the
+  `start` mark of one part says nothing of another. The `begin` and `end` marks of a timed part
+  keep their meaning among the lines that are read. The path's fastest delivery (statement 8)
+  stays over every line of the path in the whole session, read or not. A part may be left out
+  wholly by this rule: a part begun again and left before any line of it, has no result.
 - A sample of the documented path is a `touch` line, of the private one a `contact` line.
   Its stroke is its path and its `stroke` field. Its position in millimetres, on both paths,
   is `x` times the `width_mm` and `y` times the `height_mm` of the documented path's `device`
@@ -191,7 +216,7 @@ moving samples of both its blocks together; `block_diff_down` is the absolute di
 `kind_diff_share` is `kind_diff` over `median_up`; `block_diff_share` is the larger, of the
 two kinds, of `block_diff_down` and `block_diff_up`, each over `median_up` (0 where it is 0).
 The rule holds when `kind_diff_share` is under 0.15 or is no more than `block_diff_share`.
-The change at an arrival, for each `event` named `palm_arrives` of part 5, is the median of
+The change at an arrival, for each `event` named `palm_arrives` of part 5 (the application writes it only in the slow stroke, `tag` `slow`), is the median of
 the finger's `contact` pressures (tag `slow`, any speed) in the 100 ms from the arrival (from
 it, not after it) less that in the 100 ms before it (from 100 ms before, up to but not
 including the arrival), by `rx`, as a share of the latter (0 where that is 0).
@@ -280,7 +305,7 @@ asked; `scroll` and `magnify` lines of the same `tag`; the `touch` lines of the 
 (the `scroll` lines with `after_lift` 1), `second_finger_cancels` (the `touch` lines with
 `phase` `cancel`). The rule holds when each slide has a `scroll` and each pinch a `magnify`.
 
-**15** (part 15, with `mark` lines `begin` and `end`; `pointer` readings; `touch` lines;
+**15** (part 15, read from its last `start` mark, with `mark` lines `begin` and `end`; `pointer` readings; `touch` lines;
 `ask` lines of `tag` `prompt`; `event` lines `write_mode_ended`; answer `s015_seen`):
 `minutes_held` (`rx` of `end` minus `begin`, over 60000), `pointer_moved_max`,
 `minutes_with_touch` (how many of the minutes after `begin`, counted from 0 at the `rx` of
@@ -336,3 +361,46 @@ for the two together, with a status that is not 0 (the other two end in 0).
 `--hold-the-pointer` unless `--plan` stands before it, and none unless a first start, `--plan
 --self-check`, made once, printed `self-check` and ended in 0; `--self-check` alone is the one
 start a test makes without `--plan`.
+
+`f1-harness` writes the line `lock: <state> (<path>)` in its self-check report, where `<path>` is
+the absolute path of the lock file. There is one lock for every copy of the repository on this
+machine, for this user, in a place outside every working copy, so that a self-check started
+from a test's copy of the tree also ends at once while the owner's session runs. Any start
+that finds the lock held, `--self-check` and `--rehearse` among them, ends at once with the
+status 75. Sessions stay under `data/harness/F.1/<name>/` of the tree the harness was built in.
+
+## For the tests of statement 22: the rehearsal's command line
+
+    f1-harness --rehearse [--session NAME]
+
+A rehearsal goes through the whole session without a hand and without the cursor: the lock,
+the session's folder (`data/harness/F.1/NAME/` of the tree the harness was built in) and
+its `build.json` (with `"rehearsal": true`), the watcher, the window and the page, the trial
+and every part in the session's order, and the log, as the owner's session does them; what a
+hand, the keyboard or the system would give is played by the application to itself. It makes
+no call on the cursor, no key or pointer event, no change of power and no full screen. A rehearsal
+without `--session` has a name that is not `session-1`, which is the owner's; the builder
+chooses it and says which.
+
+- **The cursor function ends a rehearsal with 87** whether or not `F1_CURSOR_TRAP` is set, in
+  the application and in the watcher alike.
+- **Part 18's kills are real.** The application ends itself with the signal that cannot be
+  caught, so that the process's status is a signal's (negative, to a caller in Python); the
+  same command, with the same `--session NAME`, started again takes the session up where it
+  stood, as it does for the owner.
+- **Time is short.** The waits that are long for the owner are shortened by one table of
+  durations that the page and the application share, so that all of a rehearsal, with its
+  kills and restarts, takes under four minutes. The reckoning does not know of that table.
+- **The statuses.** 0 when every part is done; a signal's when it ended by a planned kill;
+  75 while the lock is held; 87 when the cursor function was reached; any other status that is
+  not 0, with a sentence on standard error, when a part did not come to its end within its
+  time in the table.
+- **`--plan --rehearse`** prints `rehearsal` and ends with 0, making no window, no lock, no
+  watcher and no call. `--rehearse` together with `--self-check`, or together with
+  `--hold-the-pointer`, is refused: `--plan` with them prints `refused` and ends with a status
+  that is not 0, and not 75 or 87; a real start with them makes no window, no lock and no call
+  and ends the same way.
+- **The only starts a test makes** are `--self-check` alone; `--plan` before any flags; and
+  `--rehearse`, with or without `--session`, which it makes only after `--plan --rehearse`
+  has printed `rehearsal` and ended with 0. The statement 22 test makes no other, and starts
+  neither `f1-watcher` nor `f1-restore`.

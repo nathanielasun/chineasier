@@ -260,14 +260,13 @@ class Statement9(ReckonCase):
         self.check(out, 9, "fails", values={"alert_sounded": 1})
 
 
-def ring_log(bad: dict[str, list[str]] | None = None) -> Log:
+def ring_log(bad: dict[str, list[str]] | None = None, log: Log | None = None, t: int = 1000) -> Log:
     """Ten rim touches and five inward at each of the eight places. `bad` gives, for a place, the
     modes of its first rim touches: `missing` (an ask with no touch), `resting` (begins resting and
     stays so) or `changed` (begins resting and later is not). Rim touches are 1 mm from the pad's
-    edge (3 mm at S), inward ones 16 mm."""
+    edge (3 mm at S), inward ones 16 mm. With `log`, the ring is added to it from rx `t` (a ring takes 12000 ms)."""
     bad = bad or {}
-    log = Log().devices()
-    t = 1000
+    log = log if log is not None else Log().devices()
     for place in PLACES:
         modes = bad.get(place, [])
         for i in range(10):
@@ -570,10 +569,11 @@ class Statement15(ReckonCase):
     MINUTE = 60000
 
     @classmethod
-    def session(cls, minutes=10, skip=None, move=0, unasked=False, begin=1000, into=30000) -> Log:
+    def session(cls, minutes=10, skip=None, move=0, unasked=False, begin=1000, into=30000, log=None) -> Log:
         """A part from rx `begin` for `minutes` minutes; a touch `into` ms into each minute but `skip`; the pointer
-        read at (500, 300) and once at (500 + move, 300); four prompts, three answered."""
-        log = Log().devices()
+        read at (500, 300) and once at (500 + move, 300); four prompts, three answered. With `log`, the part is
+        added to it."""
+        log = log if log is not None else Log().devices()
         log.put("mark", begin, part=15, name="begin")
         for k in range(minutes):
             if k != skip:

@@ -103,6 +103,27 @@ class Log:
         self.put("device", 0, path="private", width=private[0], height=private[1])
         return self
 
+    def start(self, part: int, rx: float) -> "Log":
+        """The mark of a part begun from its beginning."""
+        self.put("mark", rx, part=part, name="start")
+        return self
+
+    def note(self, part: int, rx: float, wait: str = "idle") -> "Log":
+        """A wait that the owner passed by the key of the foot of the screen."""
+        self.put("note", rx, part=part, wait=wait)
+        return self
+
+    def rawscan(self, part: int, tag: str, rx: float, count: int = 1, pressure: float = 1000.0) -> "Log":
+        """A scan of the raw-only reader: `count` records, each with `pressure` (a value no real session
+        has, so that a reckoning that read it would show) at byte 52 and twice it at byte 48."""
+        record = bytearray(96)
+        struct.pack_into("<f", record, 48, 2 * pressure)
+        struct.pack_into("<f", record, 52, pressure)
+        self.put(
+            "rawscan", rx, part=part, tag=tag, count=count, cb_time=rx / 1000, cb_frame=7, raw=(record.hex() * count),
+        )
+        return self
+
     def new_stroke(self) -> int:
         self.strokes += 1
         return self.strokes
@@ -208,6 +229,16 @@ class Outcome:
     def has(self, number: int) -> bool:
         return self.path(number).is_file()
 
+    def files(self) -> list[str]:
+        """Every file the reckoning wrote in the results folder, if it made one."""
+        if not self.results.exists():
+            return []
+        return sorted(str(p.relative_to(self.results)) for p in self.results.rglob("*") if p.is_file())
+
+    def lines(self) -> list[str]:
+        """The lines of the reckoning's standard output that are for a statement (`sNNN ...`)."""
+        return [line for line in self.stdout.splitlines() if re.match(r"s\d{3}\b", line)]
+
 
 class ReckonCase(unittest.TestCase):
     """A test case that calls the reckoning and reads what it wrote."""
@@ -219,6 +250,7 @@ class ReckonCase(unittest.TestCase):
         dirty: bool = False,
         commit: str = COMMIT,
         lines: list[str] | None = None,
+        rehearsal: bool = False,
     ) -> Outcome:
         holder = Path(tempfile.mkdtemp(prefix="chineasier-f1-"))
         self.addCleanup(shutil.rmtree, holder, True)
@@ -229,7 +261,8 @@ class ReckonCase(unittest.TestCase):
         (session / "log.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
         merged = {**ANSWERS, **(answers or {})}
         (session / "answers.json").write_text(json.dumps({k: v for k, v in merged.items() if v is not None}))
-        (session / "build.json").write_text(json.dumps({"commit": commit, "dirty": dirty}))
+        build = {"commit": commit, "dirty": dirty, **({"rehearsal": True} if rehearsal else {})}
+        (session / "build.json").write_text(json.dumps(build))
         before = snapshot(HARNESS)
         before_session = snapshot(session)
         done = subprocess.run(

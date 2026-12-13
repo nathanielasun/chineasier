@@ -36,9 +36,11 @@
    - by hand: the owner has to put the machine to sleep, wake it and touch the trackpad. Result: `harness/F.1/s017.json`
 18. **The cursor comes back after the application is killed.**
    - by hand: the owner has to move a finger on the trackpad after each kill and say whether the pointer was seen. Result: `harness/F.1/s018.json`
-19. **The reckoning gives each result from a session's log.**
+19. **The reckoning gives each result from a session's log.** A part done again from its beginning is read from its last `start` mark (part 18 whole); `note` and `rawscan` lines are left out; a session whose `build.json` says it is a rehearsal gets its eighteen lines and no file.
    - test
-20. **The harness is built with the network unused, and its self-check never reaches the cursor.**
+20. **The harness is built with the network unused, and its self-check never reaches the cursor.** The self-check names one lock for every copy of the repository, outside the copy it runs from, and the three `--plan` starts that carry `--rehearse` print `rehearsal`, or `refused` with either other flag.
    - test, slow
 21. **The harness keeps no trace of a hand in git.**
    - test, passes on empty code: an empty folder holds no log either
+22. **A rehearsal goes through every part of a session without a hand and without the cursor.** The harness, built as for statement 20, started with `--rehearse` and the trap variable set, again after each end by a planned kill and at most five times in all, ends the last start with 0, never with 87, and the reckoning on its session prints `holds` or `fails`, never `none`, for each of the statements 1 to 18, and writes no file.
+   - test, slow
