@@ -451,7 +451,7 @@ impl Sheet {
             out.extend_from_slice(&(value as u32).to_le_bytes());
         }
         let pad = |out: &mut Vec<u8>| {
-            while out.len() % 4 != 0 {
+            while !out.len().is_multiple_of(4) {
                 out.push(0);
             }
         };
