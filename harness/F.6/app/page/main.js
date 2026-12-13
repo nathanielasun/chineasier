@@ -512,8 +512,12 @@ async function renew() {
   try {
     await makeScene();
     if (!scene.gl || scene.gl.isContextLost() || scene.webglVersion !== 2) return 0;
-    atlas = new Atlas(PIXI, scene.renderer, face, window.devicePixelRatio, maxTexture, null);
-    scene.setAtlas(atlas);
+    // The atlas is made again only where the drawing had one: the sleep part alone has none,
+    // and no face to draw one with.
+    if (oldAtlas) {
+      atlas = new Atlas(PIXI, scene.renderer, face, window.devicePixelRatio, maxTexture, null);
+      scene.setAtlas(atlas);
+    }
     return 1;
   } catch (error) {
     line("error", { part, text: String(error) });
