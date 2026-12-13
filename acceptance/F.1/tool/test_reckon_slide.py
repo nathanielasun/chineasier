@@ -60,7 +60,7 @@ class Slide(ReckonCase):
     def numbers(self, tag: str) -> list[str]:
         return [f"{tag}_{name}" for name in SLIDE]
 
-    def test_w6_statement_11_gives_the_slide_of_each_ring_and_of_the_rows(self) -> None:
+    def test_s019_w6_statement_11_gives_the_slide_of_each_ring_and_of_the_rows(self) -> None:
         # Medians over the five made choices: landing errors 0, 5, 10, 13, 15 -> 10; lift errors 0, 1, 2, 3, 5 -> 2;
         # times down 500 .. 860 -> 680. The share that slid is over all seven choices: the withdrawn one slid too,
         # 3 of 7. A choice withdrawn or cancelled is in no median. Wrong reckoning caught: a median over all the
@@ -83,7 +83,7 @@ class Slide(ReckonCase):
         self.assertEqual(numbers["rows_early_touches"], 0)
         self.assertEqual(numbers["ring_full_landing_error_median_mm"], 0, "the median of nothing is 0")
 
-    def test_w6_statement_12_gives_the_slide_of_each_size(self) -> None:
+    def test_s019_w6_statement_12_gives_the_slide_of_each_size(self) -> None:
         log = Log()
         slide_choices(log, 12, "min", early=2)
         capture.choices(log, 12, "full")
@@ -95,7 +95,7 @@ class Slide(ReckonCase):
             {f"min_{name}": value for name, value in SLIDE.items()},
         )
 
-    def test_w6_statement_13_gives_the_slide_of_each_tile_side(self) -> None:
+    def test_s019_w6_statement_13_gives_the_slide_of_each_tile_side(self) -> None:
         log = Log()
         slide_choices(log, 13, "mm_small", early=2)
         for tag in ("px_small", "mm_double", "px_double"):
@@ -115,7 +115,7 @@ class Sightings(ReckonCase):
     def sight(self, log: Log, rx: float, part: int, asking: str) -> None:
         log.put("event", rx, part=part, name="pointer_sighted", asking=asking)
 
-    def test_w7_part_6_counts_its_sightings_and_the_note_says_what_the_page_was_asking(self) -> None:
+    def test_s019_w7_part_6_counts_its_sightings_and_the_note_says_what_the_page_was_asking(self) -> None:
         # Two sightings, in the order of the reckoning, one while the page asked for the drawing and one while it
         # asked for the switch back. The key costs nothing: the verdict is that of the rule, which holds. Wrong
         # reckoning caught: a sighting that ends the part, or that is not counted, or a note that does not say what
@@ -129,12 +129,12 @@ class Sightings(ReckonCase):
         second = data["note"].index("The pointer was sighted while the page was asking: draw for thirty seconds.")
         self.assertLess(first, second, "the note names the sightings in the order of the reckoning (by rx)")
 
-    def test_w7_part_6_with_no_sighting_has_none_and_no_sentence(self) -> None:
+    def test_s019_w7_part_6_with_no_sighting_has_none_and_no_sentence(self) -> None:
         out = self.reckon(capture.Statement6.session())
         data = self.check(out, 6, "holds", ["sightings"], {"sightings": 0})
         self.assertNotIn("sighted", data.get("note", ""))
 
-    def test_w7_part_15_and_part_16_count_theirs_too(self) -> None:
+    def test_s019_w7_part_15_and_part_16_count_theirs_too(self) -> None:
         log15 = capture.Statement15.session()
         self.sight(log15, 5000, 15, "the ring")
         self.sight(log15, 6000, 15, "a character")
@@ -146,7 +146,7 @@ class Sightings(ReckonCase):
         data = self.check(self.reckon(log16), 16, "holds", ["sightings"], {"sightings": 1})
         self.assertIn("The pointer was sighted while the page was asking: touch after the resize.", data["note"])
 
-    def test_w7_a_sighting_of_another_part_is_not_counted(self) -> None:
+    def test_s019_w7_a_sighting_of_another_part_is_not_counted(self) -> None:
         log = capture.Statement6.session()
         self.sight(log, 3000, 15, "the ring")
         out = self.reckon(log)
@@ -156,14 +156,14 @@ class Sightings(ReckonCase):
 class Statement16Round5(ReckonCase):
     """W7: the four answers, the touches asked, the keys the page did not hear after the exit from full screen."""
 
-    def test_w7_a_missing_answer_gives_no_result_and_names_the_first_missing(self) -> None:
+    def test_s019_w7_a_missing_answer_gives_no_result_and_names_the_first_missing(self) -> None:
         out = self.reckon(capture.Statement16.session(), answers={"s016_flash_full_in": None, "s016_flash_move": None})
         self.assertRegex(out.stdout, r"(?m)^s016 none: no answer s016_flash_move$", out.said())
         self.assertFalse(out.has(16))
         out = self.reckon(capture.Statement16.session(), answers={"s016_flash_resize": None})
         self.assertRegex(out.stdout, r"(?m)^s016 none: no answer s016_flash_resize$", out.said())
 
-    def test_w7_the_four_answers_are_kept_and_the_old_answer_is_not_read(self) -> None:
+    def test_s019_w7_the_four_answers_are_kept_and_the_old_answer_is_not_read(self) -> None:
         # The old `s016_flash` answer is 1 and the four are 0: the result holds, since nothing reads the old one.
         out = self.reckon(capture.Statement16.session(), answers={"s016_flash": 1})
         self.check(
@@ -172,7 +172,7 @@ class Statement16Round5(ReckonCase):
             {"pointer_flashed": 0, "flash_full_out": 0},
         )
 
-    def test_w7_an_arrival_is_an_ask_that_was_given_a_touch_and_a_touch_that_was_not_asked_is_apart(self) -> None:
+    def test_s019_w7_an_arrival_is_an_ask_that_was_given_a_touch_and_a_touch_that_was_not_asked_is_apart(self) -> None:
         # After the resize one more touch arrives that answers no ask (its stroke is no ask's): `resize_arrived`
         # is still 2 and `resize_unasked_touches` is 1. After the move a third ask is given a stroke number: it
         # counts as arrived (3 of 3). Wrong reckoning caught: counting the touches that arrived (3, for the
@@ -189,7 +189,7 @@ class Statement16Round5(ReckonCase):
             },
         )
 
-    def test_w7_the_keys_that_the_page_did_not_hear_after_the_exit_from_full_screen(self) -> None:
+    def test_s019_w7_the_keys_that_the_page_did_not_hear_after_the_exit_from_full_screen(self) -> None:
         # The exit is the first `window_changed` of change `full_out`, at rx 30000. After it: KeyY at 30200 heard
         # at 30250; KeyN at 30400 never heard (its release at 30410 is no press); KeyZ at 30500 heard at 30801,
         # 301 ms after (late); KeyA at 30600 whose page heard KeyB instead; KeyD at 30700 heard at 31000, 300 ms
@@ -220,7 +220,7 @@ class Statement16Round5(ReckonCase):
         out = self.reckon(log)
         self.check(out, 16, "holds", ["keys_unheard_after_full_out"], {"keys_unheard_after_full_out": 3})
 
-    def test_w7_no_key_after_the_exit_gives_0_and_no_exit_gives_0(self) -> None:
+    def test_s019_w7_no_key_after_the_exit_gives_0_and_no_exit_gives_0(self) -> None:
         out = self.reckon(capture.Statement16.session())
         self.check(out, 16, "holds", ["keys_unheard_after_full_out"], {"keys_unheard_after_full_out": 0})
 
@@ -228,19 +228,19 @@ class Statement16Round5(ReckonCase):
 class Sleep(ReckonCase):
     """W8: part 17 holds only with 30 seconds of sleep by the wall clock."""
 
-    def test_w8_29_999_seconds_is_not_asleep_and_30_is(self) -> None:
+    def test_s019_w8_29_999_seconds_is_not_asleep_and_30_is(self) -> None:
         # Wrong reckoning caught: a bound on `rx` (which stops in sleep), or `at least 30` taken as above 30.
         out = self.reckon(capture.Statement17.session(slept_ms=29_999))
         self.check(out, 17, "fails", values={"asleep_s": 29.999, "ended_at_sleep": 1, "touches_arrived": 1})
         out = self.reckon(capture.Statement17.session(slept_ms=30_000))
         self.check(out, 17, "holds", values={"asleep_s": 30})
 
-    def test_w8_a_session_with_no_wall_clock_gives_no_result(self) -> None:
+    def test_s019_w8_a_session_with_no_wall_clock_gives_no_result(self) -> None:
         out = self.reckon(capture.Statement17.session(wall=False))
         self.assertRegex(out.stdout, r"(?m)^s017 none: part 17 has no measure of the sleep$", out.said())
         self.assertFalse(out.has(17))
 
-    def test_w8_the_wake_is_the_first_that_follows_the_last_sleep(self) -> None:
+    def test_s019_w8_the_wake_is_the_first_that_follows_the_last_sleep(self) -> None:
         # An earlier sleep of 10 s (rx 100 and 200) before the one of 40 s (rx 900 and 4000). Wrong reckoning caught:
         # the first will_sleep with the last did_wake (240 s), or the last with the first (negative).
         log = capture.Statement17.session(slept_ms=40_000)
@@ -249,7 +249,7 @@ class Sleep(ReckonCase):
         out = self.reckon(log)
         self.check(out, 17, "holds", values={"asleep_s": 40})
 
-    def test_w8_a_part_not_finished_says_that_first(self) -> None:
+    def test_s019_w8_a_part_not_finished_says_that_first(self) -> None:
         # Passes now: the order of the checks, the part's finishing before the measure of the sleep.
         log = capture.Statement17.session(wall=False)
         log.unfinished(17)

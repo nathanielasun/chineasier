@@ -223,7 +223,7 @@ class Build(unittest.TestCase):
 class Round5(unittest.TestCase):
     """W1 and W2 of the brief's last section: a mouse event through `capture::click`, and the flag `--parts`."""
 
-    def test_w1_the_self_check_passes_a_mouse_event_through_the_function_that_reads_a_click(self) -> None:
+    def test_s020_w1_the_self_check_passes_a_mouse_event_through_the_function_that_reads_a_click(self) -> None:
         # AppKit refuses `stage` on a mouse-down or a mouse-up and raises; the rehearsal plays clicks into the function
         # under `click`, so it never ran that path. The self-check makes a mouse-down and a mouse-up in memory, hands
         # each to `click`, and says what it read (SESSION.md, "The self-check passes a mouse event through
@@ -232,7 +232,7 @@ class Round5(unittest.TestCase):
         self.assertEqual(done.returncode, 0, said(done))
         self.assertRegex(done.stdout, r"(?m)^click: down stage 1, up stage 0$", said(done))
 
-    def test_w1_the_self_check_makes_no_event_that_could_be_posted(self) -> None:
+    def test_s020_w1_the_self_check_makes_no_event_that_could_be_posted(self) -> None:
         # Passes now. The event is made in memory and never posted: no `postEvent`, no `sendEvent`, no `CGEventPost`, no
         # `CGEvent` in any source of the application but the one that reads the pointer's place (`cursor.rs`, which
         # makes a `CGEvent` for its location and posts nothing), nor in the application's own tests. Read in the working
@@ -248,7 +248,7 @@ class Round5(unittest.TestCase):
                 code = line.split("//", 1)[0]
                 self.assertIsNone(forbidden.search(code), f"{file.name}:{number} posts or makes an event: {line.strip()}")
 
-    def test_w2_a_rehearsal_with_parts_is_read_for_what_it_is(self) -> None:
+    def test_s020_w2_a_rehearsal_with_parts_is_read_for_what_it_is(self) -> None:
         # `--plan` takes `--parts` as any other flag: it reads the list and prints the word of the start. Where a build
         # does not know `--parts` it refuses the flag, which is what this fails on.
         for flags in (
@@ -261,7 +261,7 @@ class Round5(unittest.TestCase):
                 self.assertEqual(done.stdout.strip(), "rehearsal", said(done))
                 self.assertEqual(done.returncode, 0, said(done))
 
-    def test_w2_parts_with_18_in_the_list_is_refused_with_status_2(self) -> None:
+    def test_s020_w2_parts_with_18_in_the_list_is_refused_with_status_2(self) -> None:
         # Part 18's kills belong to a whole session. Only where the list without 18 is known (the first start here) does
         # the refusal mean something: the same flags with another list are read for what they are.
         known = start("--plan", "--rehearse", "--parts", "3,5", trap=True)
@@ -272,7 +272,7 @@ class Round5(unittest.TestCase):
                 self.assertEqual(done.stdout.strip(), "refused", said(done))
                 self.assertEqual(done.returncode, 2, said(done))
 
-    def test_w2_parts_goes_with_the_flag_of_a_session_and_18_is_refused_there_too(self) -> None:
+    def test_s020_w2_parts_goes_with_the_flag_of_a_session_and_18_is_refused_there_too(self) -> None:
         # Only with `--plan` before the flags, and only after `--plan --self-check` has printed `self-check`.
         wrong = plan_is_known()
         if wrong:

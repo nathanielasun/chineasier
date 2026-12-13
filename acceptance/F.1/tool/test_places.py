@@ -31,7 +31,7 @@ NAMES = [
 
 
 class Places(unittest.TestCase):
-    def test_w6_places_on_the_rim_and_early_touches(self) -> None:
+    def test_s019_w6_places_on_the_rim_and_early_touches(self) -> None:
         rustc = shutil.which("rustc")
         self.assertIsNotNone(rustc, "rustc is not on the path")
         folder = Path(tempfile.mkdtemp(prefix="chineasier-f1-places-"))

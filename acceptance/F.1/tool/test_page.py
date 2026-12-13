@@ -33,7 +33,7 @@ def part_text(name: str) -> str:
 
 
 class Sentences(unittest.TestCase):
-    def test_w3_the_two_counting_waits_no_longer_send_the_owner_to_p(self) -> None:
+    def test_s019_w3_the_two_counting_waits_no_longer_send_the_owner_to_p(self) -> None:
         # Part 3's text and part 5's said to press P if the clicks or the palms were not counted, while the foot says
         # that P costs the verdict. Both sentences go.
         three = part_text("p03.js")
@@ -42,26 +42,26 @@ class Sentences(unittest.TestCase):
         self.assertNotIn("If the clicks are not counted", three)
         self.assertNotRegex(five, r"[Pp]ress P\b", "part 5's text still sends the owner to P")
 
-    def test_w4_every_screen_that_asks_for_t_says_press_t_once_and_let_go(self) -> None:
+    def test_s019_w4_every_screen_that_asks_for_t_says_press_t_once_and_let_go(self) -> None:
         # The owner held T down through all of part 1 because the screen said "Press T to hold the pad".
         text = page_text()
         self.assertIn("Press T once and let go: the pad is then held.", text)
         self.assertNotRegex(text, r"[Pp]ress T (?!once and let go)", "a screen still asks for T in other words")
 
-    def test_w4_the_sheet_says_the_same(self) -> None:
+    def test_s019_w4_the_sheet_says_the_same(self) -> None:
         self.assertIn("Press T once and let go: the pad is then held.", plain(SHEET.read_text()))
 
-    def test_w6_the_choice_of_the_slide_is_asked_in_these_words(self) -> None:
+    def test_s019_w6_the_choice_of_the_slide_is_asked_in_these_words(self) -> None:
         self.assertIn(
             "Touch the pad and keep the finger down. Slide until the light is on the mark. Then lift.", page_text()
         )
 
-    def test_w7_the_question_of_parts_15_and_16_says_while_the_pad_was_held(self) -> None:
+    def test_s019_w7_the_question_of_parts_15_and_16_says_while_the_pad_was_held(self) -> None:
         # The pointer was given back before a question that did not say "while the pad was held".
         text = page_text()
         self.assertIn("While the pad was held, before this question appeared, did you see the pointer?", text)
 
-    def test_w9_the_trial_says_what_was_seen_and_no_more(self) -> None:
+    def test_s019_w9_the_trial_says_what_was_seen_and_no_more(self) -> None:
         text = part_text("trial.js")
         self.assertIn("That touch was not in the lower left quarter of the pad.", text)
         self.assertNotIn("does not count from its lower left", text, "the trial's old warning is still there")

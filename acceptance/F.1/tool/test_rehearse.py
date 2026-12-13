@@ -116,7 +116,7 @@ class Rehearsal(unittest.TestCase):
         written = [p for p in results.rglob("*") if p.is_file()] if results.exists() else []
         self.assertEqual(written, [], "the reckoning wrote a file for a rehearsal\n" + reckoned)
 
-    def test_w2_a_rehearsal_of_chosen_parts_writes_only_those_parts(self) -> None:
+    def test_s022_w2_a_rehearsal_of_chosen_parts_writes_only_those_parts(self) -> None:
         """W2: `--rehearse --parts 5,3,12`: after the trial the parts named, in the sheet's order, and a part not named
         writes no line; `build.json` has `parts`; the reckoning gives a verdict for the statements whose parts are all
         in the session and `none` for the rest. One more start of a rehearsal, with no part 18 in it and so no kill:
