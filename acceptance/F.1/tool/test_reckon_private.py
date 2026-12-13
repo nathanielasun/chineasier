@@ -711,5 +711,53 @@ class Statement5Extent(ReckonCase):
         )
 
 
+class Statement5Palms(ReckonCase):
+    """Y2: a pass of the wait `palms` costs statement 5 nothing, and its note says that it was passed and how many
+    arrivals were counted; any other wait of part 5 still costs the verdict."""
+
+    def test_s019_y2_a_pass_of_palms_gives_the_verdict_with_the_note(self) -> None:
+        # The plain session of `block_log` (three `palm_arrives` events) with the wait `palms` passed after its last line.
+        # Wrong reckoning caught: the pass of `palms` taken as any pass (`none: part 5 had a wait passed: palms`).
+        log = block_log(22, 20, 22, 20)
+        log.pass_key(5, 6000, "palms")
+        out = self.reckon(log)
+        data = self.check(out, 5, "holds", values={"median_down": 22, "palm_arrivals_while_drawing": 3})
+        self.assertIn("the wait palms was passed in part 5 with 3 arrivals counted", data["note"])
+
+    def test_s019_y2_the_note_counts_the_events_the_application_wrote(self) -> None:
+        # No `palm_arrives` event in the slow stroke: the note says 0.
+        log = slow_block(block_log(22, 20, 22, 20))
+        log.pass_key(5, 6000, "palms")
+        out = self.reckon(log)
+        data = self.check(out, 5, "holds", values={"palm_arrivals_while_drawing": 0})
+        self.assertIn("the wait palms was passed in part 5 with 0 arrivals counted", data["note"])
+
+    def test_s019_y2_a_pass_of_another_wait_of_part_5_still_gives_none(self) -> None:
+        # Passes now: the wait `touch` passed in part 5 costs the verdict as before.
+        log = block_log(22, 20, 22, 20)
+        log.pass_key(5, 6000, "touch")
+        out = self.reckon(log)
+        self.assertRegex(out.stdout, r"(?m)^s005 none: part 5 had a wait passed: touch$", out.said())
+        self.assertFalse(out.has(5))
+
+    def test_s019_y2_with_palms_and_another_wait_passed_the_line_names_the_other_alone(self) -> None:
+        # Wrong reckoning caught: the line naming `palms` too (`had waits passed: palms, touch`).
+        log = block_log(22, 20, 22, 20)
+        log.pass_key(5, 6000, "palms")
+        log.pass_key(5, 6100, "touch")
+        out = self.reckon(log)
+        self.assertRegex(out.stdout, r"(?m)^s005 none: part 5 had a wait passed: touch$", out.said())
+        self.assertFalse(out.has(5))
+
+    def test_s019_y2_a_pass_of_palms_where_the_second_block_has_no_palm_gives_the_no_palm_line(self) -> None:
+        # The second palm-down block has no palm in any stroke (the lead's expectation of the first sitting).
+        # Wrong reckoning caught: the pass of `palms` taken as any pass, whose line says the wait was passed.
+        log = block_log(22, 20, 22, 20, palmed=(2, 0))
+        log.pass_key(5, 6000, "palms")
+        out = self.reckon(log)
+        self.assertRegex(out.stdout, r"(?m)^s005 none: part 5 had no palm on the pad$", out.said())
+        self.assertFalse(out.has(5))
+
+
 if __name__ == "__main__":
     unittest.main()
