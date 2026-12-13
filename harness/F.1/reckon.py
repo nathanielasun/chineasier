@@ -153,8 +153,19 @@ class Session:
             if isinstance(line, dict):
                 self.every.append(line)
         # The lines that are read (SESSION.md, "Conventions of the reckoning"): no `rawscan` and
-        # no `note` line.
-        self.lines: list[dict] = [line for line in self.every if line.get("kind") not in UNREAD]
+        # no `note` line; and of every part but 18, only those after its last `start` mark in
+        # the log, so that a part done again from its beginning is reckoned from its last
+        # beginning. Part 18 is read whole: its runs are taken up again where they stood.
+        kept = [line for line in self.every if line.get("kind") not in UNREAD]
+        last_start: dict[int, int] = {}
+        for index, line in enumerate(kept):
+            part = line.get("part")
+            if line.get("kind") == "mark" and line.get("name") == "start" and isinstance(part, int) and part != 18:
+                last_start[part] = index
+        self.lines: list[dict] = [
+            line for index, line in enumerate(kept)
+            if not (isinstance(line.get("part"), int) and index <= last_start.get(line["part"], -1))
+        ]
         try:
             build = json.loads((folder / "build.json").read_text())
         except (OSError, json.JSONDecodeError) as error:
