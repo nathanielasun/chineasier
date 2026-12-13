@@ -1,0 +1,141 @@
+# Feasibility test 1: the trackpad
+
+This folder holds a small application that lets you check, with your own hand on the
+trackpad, whether the program can read the trackpad as a writing surface. While you work
+in it, the pointer is frozen in the middle of its window and hidden, and the trackpad is
+read finger by finger. The application writes down everything it receives; afterwards one
+command turns that record into results, one file for each thing checked.
+
+The session takes about an hour and a quarter, and you can stop after any part and go on
+another day. The page leads you through every part in plain words and is worked by keys
+alone, since the pointer is frozen for most of it.
+
+## Before you start anything
+
+- **Save and close what you cannot lose.** The last step of the way out below logs you out
+  of the machine, which closes every application.
+- **Keep the terminal that starts the harness open, behind its window.** It is one step of
+  the way out, and after one part the harness asks you a question there.
+- **Add two keyboards now**, in System Settings, Keyboard, Text Input, Edit: a second layout,
+  either Dvorak or French, and the Chinese pinyin input source. Part 9 asks you to switch to
+  each.
+- **Turn the sound up.** Part 9 asks whether the machine sounds its alert.
+- **Run on mains power**, not on the battery.
+- **Start nothing else of the build meanwhile**: no build, no test, no other copy of the
+  harness. A second start of the harness while a session runs ends at once by itself.
+
+## The way out
+
+When the pad is held, the pointer is frozen and hidden. The page shows the first three steps
+at the top of every screen. If one step does not give you the pointer back, take the next.
+
+1. Press **Escape**.
+2. **Wait 60 seconds** without touching the trackpad or pressing a key: the harness lets go
+   by itself.
+3. Press **Command-Tab** to switch to the terminal: the harness lets go when its window is no
+   longer in front.
+4. Press **Option-Command-Escape**, choose f1-harness in the list, and press Force Quit.
+5. In the terminal, from the top folder of the repository, run the short command that
+   attaches and shows the pointer and ends:
+
+       harness/F.1/app/target/debug/f1-restore
+
+6. Press **Shift-Command-Q**, then **Return**. This logs you out and closes every
+   application.
+7. Hold the **power button** until the machine turns off.
+
+An external mouse does not help: the pointer is detached from every pointing device at once.
+
+A watcher runs beside the harness the whole time. If the harness ends while it holds the
+pointer, or stops answering, the watcher checks whether the pointer moves and, if it does
+not, gives it back itself. It prints what it does in the terminal.
+
+## Build the harness
+
+From the top folder of the repository, in the terminal:
+
+    cargo build --locked --offline --manifest-path harness/F.1/app/Cargo.toml
+
+This builds the application and the two small commands beside it (the watcher and
+`f1-restore`) without the network. It takes a minute the first time.
+
+Then, to see that it starts on this machine, run its self-check. It opens nothing you can
+see, does not touch the pointer, and ends by itself within a few seconds:
+
+    harness/F.1/app/target/debug/f1-harness --self-check
+
+It prints what it found: the window, the view that reads the trackpad, the trackpad's
+devices and their sizes, and the line `self-check: done`.
+
+## Start the session
+
+    harness/F.1/app/target/debug/f1-harness --hold-the-pointer
+
+A window opens. The keys it uses:
+
+- **T** holds the pad: the pointer jumps to the middle of the window, freezes and vanishes.
+  Nothing else holds it.
+- **Escape** lets the pad go, always.
+- **Return** goes on; **Y** and **N** answer the page's questions; **1** and **2** choose
+  where the page offers a choice.
+
+Every start begins with a **trial of five seconds**: press T, touch the trackpad once near
+its lower left corner, and the pointer comes back by itself. It shows that freezing and
+giving back the pointer work before any part relies on them.
+
+## Stopping and going on
+
+You can stop after any part: press Command-Q to close the window. Start again with the same
+command; after the trial, the page goes on with the first part not yet done. A part left in
+the middle is done again from its beginning.
+
+For a second, separate session, add a name: `--hold-the-pointer --session session-2`. The
+first session's name is `session-1`.
+
+## The parts
+
+The parts come in this order. The times are rough.
+
+| Part | What it asks | Minutes |
+|---|---|---|
+| 1 | Ninety strokes: thirty light, as a brush that barely touches; thirty as you write; thirty firm. Slow and fast in turn. | 8 |
+| 3 | Ten clicks of the trackpad. | 1 |
+| 5 | Four blocks of ten strokes with your palm resting on the trackpad and lifted, in turn; then a slow stroke while you set the palm down and lift it five times. | 5 |
+| 18 | The harness kills itself twice, once while you hold the pad without touching and once while you draw. Each time, move a finger on the trackpad for ten seconds after the window vanishes and watch for the pointer; then start the harness again with the same command and answer its question in the terminal. | 4 |
+| 6 | Draw for thirty seconds; switch to another application and back with Command-Tab, moving the pointer there; draw for thirty seconds more. | 3 |
+| 7 | Twenty short strokes ending in a small hook. | 2 |
+| 8 | Write freely for thirty seconds and watch whether the ink keeps up with your finger. | 1 |
+| 9 | The alert sounds once; then taps of each Shift and a few keys, under your usual keyboard, under Dvorak or French, and under pinyin; Escape last. | 7 |
+| 10 | Touches at each corner and edge of the trackpad, found by feel against its rim, then a little inward. | 6 |
+| 11 | Choose a marked place on a ring of eight by touching the same place of the trackpad: in a small window, at full screen, then on two rows. | 6 |
+| 12 | Choose a marked word in a paragraph of Chinese characters, in a small window and at full screen. | 5 |
+| 13 | Choose a marked tile in a grid, at four sizes. | 8 |
+| 14 | Five slides with two fingers and five pinches. | 2 |
+| 15 | Ten minutes holding the pad, answering in turn a place, a character, a key and a short wait. | 11 |
+| 16 | Keys of the harness move the window, change its size, and send it to full screen and back while you hold the pad; touch after each. | 3 |
+| 17 | A key of the harness puts the machine to sleep; wake it, move a finger for ten seconds, and take the pad again. | 3 |
+
+In every part where you choose something, look at the screen and never at your hand.
+
+## The results
+
+When the session is complete, close the window and run, from the top folder of the
+repository:
+
+    python3 harness/F.1/reckon.py data/harness/F.1/session-1 data/harness/F.1/session-1-results
+
+It prints one line for each of the eighteen things checked, `holds`, `fails`, or `none` with
+the reason (a part not done, or an answer missing). The results are the files
+`data/harness/F.1/session-1-results/s001.json` to `s018.json`; the record of the session
+itself is in `data/harness/F.1/session-1/`. Git ignores both folders: the record holds the
+traces of your hand and stays on this machine. Tell the lead that the session is done; the
+lead reads the results and decides what goes into the repository.
+
+## If something is not as described
+
+- **The start says that another session is running.** The watcher may still be watching
+  after the harness ended; wait half a minute and start again.
+- **The page says that write mode was refused.** It says why. If it says the watcher is not
+  running, close the window and start the harness again.
+- **A touch or a key is not counted.** Where the page says so, press Return to go on. The
+  record keeps what did and did not arrive, which is what the test measures.
