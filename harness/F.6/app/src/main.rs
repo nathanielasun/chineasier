@@ -14,6 +14,7 @@ mod sheet;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicI32, Ordering};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -74,6 +75,15 @@ const AREA_HEIGHT: f64 = 900.0;
 const SCRIPTED_LIMIT: Duration = Duration::from_secs(240);
 /// The status of a scripted run that the clock ended.
 const ENDED_BY_THE_CLOCK: i32 = 3;
+/// The status asked for by `finish` or by the clock. Tauri's event loop on macOS does not
+/// hand back the code that a request to exit carried, so the application keeps it here.
+static STATUS: AtomicI32 = AtomicI32::new(0);
+
+/// Ends the application with `code` as its status.
+fn end(app: &AppHandle, code: i32) {
+    STATUS.store(code, Ordering::SeqCst);
+    app.exit(code);
+}
 
 /// What the application holds while it runs.
 struct Harness {
@@ -260,7 +270,7 @@ async fn sleep_machine(state: State<'_, Harness>) -> Result<(), String> {
 fn finish(app: AppHandle, state: State<'_, Harness>, code: i32) -> Result<(), String> {
     let name = state.session.lock().map_err(poisoned)?.name.clone();
     println!("f6-harness: the session is in {name}");
-    app.exit(code);
+    end(&app, code);
     Ok(())
 }
 
@@ -331,11 +341,13 @@ fn run(scripted: bool) -> tauri::Result<i32> {
                         "f6-harness: the scripted run ended by the clock after {} s",
                         SCRIPTED_LIMIT.as_secs()
                     );
-                    handle.exit(ENDED_BY_THE_CLOCK);
+                    end(&handle, ENDED_BY_THE_CLOCK);
                 });
             }
             Ok(())
         })
         .build(tauri::generate_context!())?;
-    Ok(app.run_return(|_, _| {}))
+    let returned = app.run_return(|_, _| {});
+    let asked = STATUS.load(Ordering::SeqCst);
+    Ok(if asked != 0 { asked } else { returned })
 }
