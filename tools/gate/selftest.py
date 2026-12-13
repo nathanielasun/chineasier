@@ -8,6 +8,7 @@ if one of its checks has stopped finding its fault.
 
 from __future__ import annotations
 
+import io
 import json
 import subprocess
 import sys
@@ -23,6 +24,7 @@ import kept_out
 import licences
 import network
 import owed
+import progress
 import roles
 import toolchain
 import units
@@ -473,6 +475,7 @@ def tried(
     given: dict[str, str] | None = None,
     links: dict[str, str] | None = None,
     run: units.Runner = units.run_tests,
+    told: bool = False,
 ) -> list[Failure]:
     """Runs the checks of the acceptance tests on a small repository made for the trial.
 
@@ -487,7 +490,8 @@ def tried(
     path it is given. `results` are written under `tools/gate/results/` after every commit,
     and are not committed, as the slow part leaves them. In a text of `later` or of
     `results`, `{head}` stands for the commit that is the head as it is written. `run`
-    stands in for what runs a folder's tests. What is owed comes back after the failures.
+    stands in for what runs a folder's tests. What is owed comes back after the failures,
+    and after both, where `told` asks for them, the lines that the run gave its teller.
     """
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
@@ -533,6 +537,7 @@ def tried(
         commits = {"02.14": commit} if named else {}
         for unit, which in (given or {}).items():
             commits[unit] = git("rev-parse", "HEAD") if which == "later" else which
+        lines: list[str] = []
         report = units.check_units(
             root,
             {"02.14": title, "03.9": "Scoring"},
@@ -541,8 +546,11 @@ def tried(
             frozenset({"02.14"}) if empty else frozenset(),
             slow,
             run,
+            lines.append,
         )
         found = report.failures + report.owed
+        if told:
+            found += [Failure("trial", "", 0, f"told {line!r}") for line in lines]
         if leaves is not None and not (root / leaves).is_file():
             found.append(Failure("trial", leaves, 0, "the run did not leave the file behind"))
         if lacks is not None and (root / lacks).exists():
@@ -623,6 +631,46 @@ OTHER_UNIT = {
 TWO_TESTS = tool_test(("test_s001_same_state", True), ("test_s002_scorers", True))
 # The faultless unit with a second statement, whose test is slow.
 SLOW_TWO = {"02.14/statements.md": TWO + "   - test, slow\n", "02.14/tool/test_replay.py": TWO_TESTS}
+
+
+# ---------------------------------------------------------------------------------------
+# What the gate says at a terminal
+# ---------------------------------------------------------------------------------------
+
+
+class Screen(io.StringIO):
+    """A stream that says whether it is a terminal, as the gate's standard error does."""
+
+    def __init__(self, terminal: bool) -> None:
+        super().__init__()
+        self.terminal = terminal
+
+    def isatty(self) -> bool:
+        return self.terminal
+
+
+def watched(
+    terminal: bool,
+    status: int,
+    failures: int | None = None,
+    seconds: float = 65.4,
+    parts: tuple[str, ...] = (),
+    begun: bool = True,
+) -> list[Failure]:
+    """What a run of the gate writes on a standard error that is a terminal, or is not, as it
+    tells these parts and ends with `status` after `seconds`, having found `failures`: a
+    failure for each line, which gives the line whole, its end included."""
+    times = iter((100.0, 100.0 + seconds))
+    screen = Screen(terminal)
+    told = progress.Progress(screen, clock=lambda: next(times))
+    if begun:
+        told.begin()
+    for part in parts:
+        told.part(part)
+    if failures is not None:
+        told.found(failures)
+    told.end(status)
+    return [Failure("trial", "", 0, f"wrote {line!r}") for line in screen.getvalue().splitlines(keepends=True)]
 
 
 # ---------------------------------------------------------------------------------------
@@ -3966,6 +4014,54 @@ CASES = [
         "tests: a reason for passing on empty code that reads as a mark",
         lambda: listed_as(STATEMENTS.replace("- test", "- test, passes on empty code: nothing runs at all, slow or not")),
         ("the reason for passing on empty code holds `, slow` or `, waits for`",),
+    ),
+    # What the gate says at a terminal.
+    Case(
+        "terminal: each part as it begins, then the time it took and the verdict in words",
+        lambda: watched(True, 1, failures=3, parts=("the documents", "the network")),
+        (
+            "wrote 'gate: the documents\\n'",
+            "wrote 'gate: the network\\n'",
+            "wrote 'gate: failed in 1 minute 5 seconds: 3 things do not hold\\n'",
+        ),
+    ),
+    Case(
+        "terminal: nothing is written where standard error is no terminal",
+        lambda: watched(False, 1, failures=3, parts=("the documents", "the network")),
+    ),
+    Case(
+        "terminal: a run that passes, in seconds to a tenth",
+        lambda: watched(True, 0, failures=0, seconds=4.24),
+        ("wrote 'gate: passed in 4.2 seconds: everything holds\\n'",),
+    ),
+    Case(
+        "terminal: a run that fails on one thing, in minutes and seconds",
+        lambda: watched(True, 1, failures=1, seconds=856.4),
+        ("wrote 'gate: failed in 14 minutes 16 seconds: 1 thing does not hold\\n'",),
+    ),
+    Case(
+        "terminal: a run that gives no verdict, a few hundredths short of a minute",
+        lambda: watched(True, 2, seconds=59.97),
+        ("wrote 'gate: no verdict is given, after 1 minute 0 seconds, for the reason above\\n'",),
+    ),
+    Case(
+        "terminal: a command that does no work, as `--checks`, ends with nothing more",
+        lambda: watched(True, 0, begun=False),
+    ),
+    Case(
+        "terminal: each folder of tests is told with its unit's name as it is run",
+        lambda: tried(OTHER_UNIT, told=True),
+        ("told 'the acceptance tests of 02.14 under tool/'", "told 'the acceptance tests of 03.9 under tool/'"),
+    ),
+    Case(
+        "terminal: a folder whose slow tests are run says so",
+        lambda: tried(SLOW_TWO, slow=True, told=True, leaves="tools/gate/results/02.14/s002.json"),
+        ("told 'the acceptance tests of 02.14 under tool/, the slow ones among them'",),
+    ),
+    Case(
+        "terminal: a folder whose slow tests are left out does not name them",
+        lambda: tried(SLOW_TWO, later_committed=True, results={"02.14/s002.json": result()}, told=True),
+        ("told 'the acceptance tests of 02.14 under tool/'",),
     ),
     Case(
         "tests: a test that prints what is no text",

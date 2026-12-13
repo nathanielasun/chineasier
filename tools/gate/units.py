@@ -114,6 +114,13 @@ class Report:
 # error where the tests could not be run at all.
 Outcome = tuple[dict[str, bool], str | None]
 Runner = Callable[[Path, str, str, list[int]], Outcome]
+# What is given a line naming each part of the work as it begins: in the gate, `Progress.part`
+# of `progress.py`, which writes it where standard error is a terminal.
+Teller = Callable[[str], None]
+
+
+def untold(line: str) -> None:
+    """Gives the line to nobody, as for a run that no one watches."""
 
 
 # ---------------------------------------------------------------------------------------
@@ -615,8 +622,11 @@ def check_unit(
     empty: bool,
     slow: bool,
     run: Runner,
+    tell: Teller = untold,
 ) -> Report:
-    """Holds one unit's folder to `acceptance/README.md`, and runs its tests."""
+    """Holds one unit's folder to `acceptance/README.md`, and runs its tests. Each folder of
+    tests is told as it is run, by the unit's name and the runner's, with its slow tests
+    named as such where they are among those run."""
     report = Report()
     path = f"{ACCEPTANCE}/{unit}/{LIST}"
     file = root / path
@@ -692,6 +702,9 @@ def check_unit(
         mine = [test for test in mine if test.number not in left_out]
         if not mine:
             continue
+        numbers = {test.number for test in mine}
+        among = ", the slow ones among them" if any(s.slow and s.number in numbers for s in statements) else ""
+        tell(f"the acceptance tests of {unit} under {runner}/{among}")
         outcomes, error = run(root, unit, runner, sorted(left_out))
         read = [test for test in mine if test.name in outcomes]
         if error is not None and not read:
@@ -761,12 +774,14 @@ def check_units(
     empty: frozenset[str] = frozenset(),
     slow: bool = False,
     run: Runner = run_tests,
+    tell: Teller = untold,
 ) -> Report:
     """Holds every unit's folder under `acceptance/` to its rules.
 
     `titles` gives each unit of the work list its entry's title, and `steps` the text of
     its build step where it has one. `tests` names, for a unit in flight, the commit that
     holds its tests, and `empty` the units whose tests are tried before they have code.
+    `tell` is told each folder of tests as it is run.
     """
     report = Report()
     tests = tests or {}
@@ -801,6 +816,7 @@ def check_units(
             unit in empty,
             slow,
             run,
+            tell,
         )
         report.failures += one.failures
         report.owed += one.owed
@@ -812,15 +828,17 @@ def check(
     tests: Mapping[str, str] | None = None,
     empty: frozenset[str] = frozenset(),
     slow: bool = False,
+    tell: Teller = untold,
 ) -> Report:
-    """Runs the checks of the acceptance tests on the repository at `root`."""
+    """Runs the checks of the acceptance tests on the repository at `root`, and tells
+    `tell` each folder of tests as it is run."""
     architecture, _ = load_architecture(root)
     path = root / worklist.WORK_LIST
     if not path.is_file():
         return Report()  # The checks of the work list say that it is missing.
     entries, _ = worklist.parse(Document(path.name, worklist.WORK_LIST, path.read_text()))
     titles = {entry.name: entry.title for entry in entries}
-    return check_units(root, titles, steps_of(list(titles), architecture), tests, empty, slow)
+    return check_units(root, titles, steps_of(list(titles), architecture), tests, empty, slow, tell=tell)
 
 
 def steps_of(names: list[str], architecture: Mapping[str, Document]) -> dict[str, str | None]:
