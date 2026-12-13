@@ -1219,6 +1219,19 @@ def keys_unheard_after_full_out(s: Session) -> int:
 
 def s017(s: Session):
     s.need_part(17)
+    # The wall time asleep (W8 of the build's fifth round): `rx` stops in sleep, so only the wall clock
+    # tells. From the last `will_sleep` of the part to the first `did_wake` after it.
+    lines17 = [line for line in s.lines if line.get("part") == 17]
+    sleeps = [i for i, line in enumerate(lines17) if line.get("kind") == "event" and line.get("name") == "will_sleep"]
+    wake = None
+    if sleeps:
+        wake = next(
+            (line for line in lines17[sleeps[-1] + 1:] if line.get("kind") == "event" and line.get("name") == "did_wake"),
+            None,
+        )
+    if wake is None or "wall_ms" not in lines17[sleeps[-1]] or "wall_ms" not in wake:
+        raise Missing("part 17 has no measure of the sleep")
+    asleep_s = (num(wake.get("wall_ms")) - num(lines17[sleeps[-1]].get("wall_ms"))) / 1000.0
     seen = s.answer("s017_seen_moving")
     ended = any(e.get("cause") == "sleep" for e in s.events("write_mode_ended", 17))
     readings = [(num(p.get("x")), num(p.get("y"))) for p in s.of("pointer", 17, "wake")]
@@ -1228,8 +1241,9 @@ def s017(s: Session):
         "pointer_moved_after_wake": moved_from_first(readings),
         "seen_moving": seen,
         "touches_arrived": 1.0 if arrived else 0.0,
+        "asleep_s": asleep_s,
     }
-    holds = ended and numbers["pointer_moved_after_wake"] > STILL_PT and seen == 1 and arrived
+    holds = ended and numbers["pointer_moved_after_wake"] > STILL_PT and seen == 1 and arrived and asleep_s >= 30
     return ("holds" if holds else "fails"), numbers, []
 
 
