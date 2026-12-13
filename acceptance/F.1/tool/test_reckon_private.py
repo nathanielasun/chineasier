@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import unittest
 
-from f1 import W, X0, Log, ReckonCase
+from f1 import H, W, X0, Log, ReckonCase
 from test_reckon_force import block_log, doc_log, force_log, hook_log, paths_log
 
 
@@ -630,6 +630,85 @@ class Statement5Arrivals(ReckonCase):
         # The plain session of `block_log`: its three arrivals have forty-odd finger samples each after them.
         out = self.reckon(block_log(22, 20, 22, 20))
         self.check(out, 5, "holds", ["palm_arrivals_cut_short"], {"palm_arrivals_cut_short": 0})
+
+
+def trace(log: Log, tag: str, first: int, points: list[tuple[float, float]], pressure: float, identifier: int) -> int:
+    """A contact of part 5 every 10 ms from rx `first`, at each of `points` (x and y in mm: the pad is 128 by 64), in the
+    scan of its `rx` (`scan_of`), one stroke of one pressure. Gives the stroke's number."""
+    sid = None
+    for k, (x, y) in enumerate(points):
+        rx = first + 10 * k
+        sid = log.contact_stroke(
+            5, tag, [pressure], t0=rx, x0=x / W, y=y / H, identifier=identifier, scans=[scan_of(rx)], sid=sid
+        )
+    assert sid is not None
+    return sid
+
+
+class Statement5Extent(ReckonCase):
+    """Y3: the finger of a scan with two touching contacts is the stroke of the greater extent (the diagonal of the box
+    around its touching samples, in mm), not the longer path, and on equal extents the stroke that began earlier."""
+
+    NAMES = ["median_down", "median_up", "kind_diff_share", "palm_touching_share_down1", "palm_touching_share_down2"]
+
+    @staticmethod
+    def rest_log() -> Log:
+        """The up blocks of `block_log` (two strokes each, pressure 20, 6 mm), and in each palm-down block three finger
+        strokes of pressure 22 (identifiers 1, 3 and 4) of 31 samples, 1 mm a sample along the pad, 30 mm in all, 300 ms
+        long and 500 ms apart, beside one heel (identifier 2, pressure 99) that rests through all three: one stroke of
+        131 samples whose position goes 0, 1, 2, 1 mm in x and so on at every sample, a path of 130 mm over an extent of
+        2 mm, 100 mm/s like the fingers'. The blocks begin at rx 3000 and 8000."""
+        log = block_log(22, 20, 22, 20, counts=(0, 2, 0, 2))
+        for tag, first in (("down1", 3000), ("down2", 8000)):
+            heel = [(40.0 + (0, 1, 2, 1)[k % 4], 16.0) for k in range(131)]
+            trace(log, tag, first, heel, 99, 2)
+            for n, identifier in enumerate((1, 3, 4)):
+                start = first + 500 * n
+                trace(log, tag, start, [(32.0 + k, 32.0) for k in range(31)], 22, identifier)
+        return log
+
+    def test_s019_y3_a_heel_that_rests_through_several_strokes_is_the_palm_though_its_path_is_longer(self) -> None:
+        # The heel's summed path is 130 mm and each finger stroke's is 30, but the heel's extent is 2 mm and the finger's
+        # 30. Wrong reckoning caught: the longer path taken for the finger (the heel's 99 would be the block's median and
+        # the finger's 22 would go; the kinds would differ by 79 over 20).
+        out = self.reckon(self.rest_log())
+        self.check(
+            out, 5, "holds", self.NAMES,
+            {
+                "median_down": 22, "median_up": 20, "kind_diff_share": 0.1, "palm_touching_share_down1": 1.0,
+                "palm_touching_share_down2": 1.0,
+            },
+        )
+
+    def test_s019_y3_the_extent_is_the_diagonal_of_the_box_in_both_axes(self) -> None:
+        # In each palm-down block a finger goes 6 mm along the pad and 8 mm across it (extent 10, pressure 22) beside a
+        # palm that goes 9 mm along it and not across (extent 9, pressure 99, a path of 9 against 10): the finger is the
+        # first, though its width (6) and its larger side (8) are under the palm's 9. Wrong reckoning caught: the extent
+        # taken as the width alone, or as the larger side, which take the palm for the finger (the medians 99).
+        log = block_log(22, 20, 22, 20, counts=(0, 2, 0, 2))
+        for tag, first in (("down1", 3000), ("down2", 4000)):
+            trace(log, tag, first, [(32.0 + 1.5 * k, 32.0 + 2.0 * k) for k in range(5)], 22, 1)
+            trace(log, tag, first, [(60.0 + 2.25 * k, 16.0) for k in range(5)], 99, 2)
+        out = self.reckon(log)
+        self.check(
+            out, 5, "holds", self.NAMES,
+            {"median_down": 22, "median_up": 20, "kind_diff_share": 0.1, "palm_touching_share_down1": 1.0},
+        )
+
+    def test_s019_y3_two_equal_extents_are_told_by_the_earlier_first_rx(self) -> None:
+        # In each palm-down block two strokes each go 6 mm along the pad (extent 6), the first (pressure 22, straight,
+        # path 6) at rx 3000 and the second (pressure 99, back and forth, path 36) 10 ms after it: the earlier is the
+        # finger. Wrong reckoning caught: the tie left to the longer path (the later stroke, the medians 99), or to the
+        # later start.
+        log = block_log(22, 20, 22, 20, counts=(0, 2, 0, 2))
+        for tag, first in (("down1", 3000), ("down2", 4000)):
+            trace(log, tag, first, [(32.0 + k, 32.0) for k in range(7)], 22, 1)
+            trace(log, tag, first + 10, [(60.0 + 6 * (k % 2), 16.0) for k in range(7)], 99, 2)
+        out = self.reckon(log)
+        self.check(
+            out, 5, "holds", self.NAMES,
+            {"median_down": 22, "median_up": 20, "kind_diff_share": 0.1, "palm_touching_share_down1": 1.0},
+        )
 
 
 if __name__ == "__main__":
