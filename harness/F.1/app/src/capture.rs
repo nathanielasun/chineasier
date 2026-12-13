@@ -51,7 +51,10 @@ pub fn touches(view: &PadView, event: &NSEvent, phase: Phase) {
     let t = event.timestamp() * 1000.0;
     let view: &NSView = view;
     let set = event.touchesMatchingPhase_inView(appkit_phase(phase), Some(view));
-    let (part, _) = log::part();
+    let (part, tag) = log::part();
+    // The palm's arrival is noted only in the slow stroke of part 5, where the reckoning looks
+    // for the finger's pressure around it (R10 of the build's repair).
+    let palm_watched = part == 5 && tag == "slow";
     for touch in set.to_vec() {
         let identity = touch.identity();
         let at = touch.normalizedPosition();
@@ -117,16 +120,18 @@ pub fn touches(view: &PadView, event: &NSEvent, phase: Phase) {
             }
             let asked_answer = if phase == Phase::Began { core.asked.take() } else { None };
             let mut palm = false;
-            if part == 5 && !verdict.pen {
+            // A touch that is not the pen is counted down only where the palm is watched, and
+            // let go wherever it ends, so that none is left counted after the slow stroke.
+            if !verdict.pen {
                 match phase {
-                    Phase::Began => {
+                    Phase::Began if palm_watched => {
                         palm = core.others_down.is_empty() && core.pen.current().is_some();
                         core.others_down.insert(stroke);
                     }
                     Phase::Ended | Phase::Cancelled => {
                         core.others_down.remove(&stroke);
                     }
-                    Phase::Moved => {}
+                    Phase::Began | Phase::Moved => {}
                 }
             }
             (stroke, verdict, fingers, cancels, choices, asked_answer, palm)
