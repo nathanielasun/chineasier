@@ -1,4 +1,4 @@
-"""Statements 36 to 45 of unit 00.a: what the stage's sweep found in the gate, the set-up tool
+"""Statements 36 to 47 of unit 00.a: what the stage's sweep found in the gate, the set-up tool
 and the scaffold."""
 
 from __future__ import annotations
@@ -33,6 +33,7 @@ from scaffold import (
     toml,
     without_git_place,
     without_any_tests,
+    without_own_tests,
     write,
 )
 
@@ -360,73 +361,112 @@ class UnreadFiles(unittest.TestCase):
                 finally:
                     reset(folder)
 
-    # The settings of mypy, of pytest and of ruff have one home in each package: a file that
-    # one of these tools would read in its place fails by name, wherever it is.
-    def _fails_by_name(self, files: dict[str, str], untracked: tuple[str, ...] = ()) -> None:
-        folder = set_up_copy()
-        reset(folder)
-        without_any_tests(folder)
-        try:
-            for relative, text in files.items():
-                write(folder, relative, text)
-            tracked = [r for r in files if r not in untracked]
-            run(["git", "add", "-f", "--", *tracked], cwd=folder)
-            status, failures = gate_failures(folder)
-            self.assertEqual(1, status)
-            for relative in files:
-                self.assertTrue(
-                    [f for f in failures if f["path"] == relative or relative in f["message"]],
-                    f"no failure names {relative}: {failures}",
-                )
-        finally:
-            reset(folder)
 
-    def test_s040_a_mypy_ini_beside_the_settings_fails_by_its_name(self) -> None:
-        self._fails_by_name({"pipeline/mypy.ini": "[mypy]\nfiles = src\n"})
+# ---------------------------------------------------------------------------------------
+# 46: the settings of the Python tools have one home in each package
+# ---------------------------------------------------------------------------------------
 
-    def test_s040_a_setup_cfg_in_the_speech_package_fails_by_its_name(self) -> None:
-        self._fails_by_name({"speech/setup.cfg": "[mypy]\nfiles = src\n"})
 
-    def test_s040_a_ruff_toml_in_a_sub_folder_fails_by_its_name(self) -> None:
-        self._fails_by_name({"pipeline/tests/ruff.toml": "line-length = 200\n"})
+class OneHomeForSettings(unittest.TestCase):
+    """The rule is on a file's name alone, so each test makes a small repository and calls the
+    gate's own `check_settings` on it, with no tool run."""
 
-    def test_s040_a_pytest_toml_at_the_top_of_the_repository_fails_by_its_name(self) -> None:
-        self._fails_by_name({"pytest.toml": ""})
+    NAMES = (
+        "mypy.ini",
+        ".mypy.ini",
+        "setup.cfg",
+        "tox.ini",
+        "pytest.ini",
+        ".pytest.ini",
+        "pytest.toml",
+        ".pytest.toml",
+        "ruff.toml",
+        ".ruff.toml",
+    )
 
-    def test_s040_a_second_pyproject_toml_fails_by_its_name(self) -> None:
-        self._fails_by_name({"tools/pyproject.toml": "[tool.ruff]\nline-length = 200\n"})
+    def repository(self, files: dict[str, str], untracked: tuple[str, ...] = (), ignore: str = "") -> Path:
+        folder = Path(tempfile.mkdtemp(prefix="settings-tree-"))
+        self.addCleanup(shutil.rmtree, folder, True)
+        run(["git", "init", "-q"], cwd=folder)
+        if ignore:
+            write(folder, ".gitignore", ignore)
+        for relative, text in files.items():
+            write(folder, relative, text)
+        tracked = [r for r in files if r not in untracked]
+        run(["git", "add", "-f", "--", *(tracked + ([".gitignore"] if ignore else []))], cwd=folder)
+        return folder
 
-    def test_s040_each_other_name_of_the_list_fails_by_its_name(self) -> None:
-        names = (
-            ".mypy.ini",
-            "tox.ini",
-            "pytest.ini",
-            ".pytest.ini",
-            ".pytest.toml",
-            "ruff.toml",
-            ".ruff.toml",
-            "setup.cfg",
-        )
-        for name in names:
+    def named(self, folder: Path) -> list:
+        return gate_module("toolchain").check_settings(folder)
+
+    def assert_named(self, files: dict[str, str], untracked: tuple[str, ...] = ()) -> None:
+        folder = self.repository(files, untracked)
+        failures = self.named(folder)
+        for relative in files:
+            self.assertTrue(
+                [f for f in failures if f.path == relative],
+                f"no failure names {relative}: {failures}",
+            )
+
+    def test_s046_a_mypy_ini_beside_the_settings_fails_by_its_name(self) -> None:
+        self.assert_named({"pipeline/mypy.ini": "[mypy]\nfiles = src\n"})
+
+    def test_s046_a_setup_cfg_in_the_speech_package_fails_by_its_name(self) -> None:
+        self.assert_named({"speech/setup.cfg": "[mypy]\nfiles = src\n"})
+
+    def test_s046_a_ruff_toml_in_a_sub_folder_fails_by_its_name(self) -> None:
+        self.assert_named({"pipeline/tests/ruff.toml": "line-length = 200\n"})
+
+    def test_s046_a_pytest_toml_at_the_top_of_the_repository_fails_by_its_name(self) -> None:
+        self.assert_named({"pytest.toml": ""})
+
+    def test_s046_a_second_pyproject_toml_fails_by_its_name(self) -> None:
+        self.assert_named({"tools/pyproject.toml": "[tool.ruff]\nline-length = 200\n"})
+
+    def test_s046_each_name_of_the_list_fails_by_its_name(self) -> None:
+        for name in self.NAMES:
             with self.subTest(name=name):
-                self._fails_by_name({f"pipeline/{name}": ""})
+                self.assert_named({f"pipeline/{name}": ""})
 
-    def test_s040_a_file_that_git_does_not_track_yet_and_would_fails_by_its_name(self) -> None:
-        self._fails_by_name({"speech/.ruff.toml": "line-length = 200\n"}, untracked=("speech/.ruff.toml",))
+    def test_s046_each_name_of_the_list_fails_by_its_name_in_the_other_package_and_at_the_top(self) -> None:
+        for name in self.NAMES:
+            for place in ("speech", "."):
+                with self.subTest(name=name, place=place):
+                    self.assert_named({name if place == "." else f"{place}/{name}": ""})
 
-    def test_s040_the_two_packages_own_pyproject_toml_are_not_named(self) -> None:
-        folder = set_up_copy()
-        reset(folder)
-        without_any_tests(folder)
-        try:
-            _, failures = gate_failures(folder)
-            for relative in ("pipeline/pyproject.toml", "speech/pyproject.toml"):
-                self.assertFalse(
-                    [f for f in failures if f["path"] == relative],
-                    f"{relative} is the home of the settings, and fails: {failures}",
-                )
-        finally:
-            reset(folder)
+    def test_s046_a_file_that_git_does_not_track_yet_and_would_fails_by_its_name(self) -> None:
+        self.assert_named({"speech/.ruff.toml": "line-length = 200\n"}, untracked=("speech/.ruff.toml",))
+
+    def test_s046_an_ignored_file_does_not_count(self) -> None:
+        folder = self.repository(
+            {"pipeline/ruff.toml": "line-length = 200\n", "pipeline/.venv/tox.ini": ""},
+            untracked=("pipeline/ruff.toml", "pipeline/.venv/tox.ini"),
+            ignore="pipeline/ruff.toml\n.venv/\n",
+        )
+        self.assertEqual([], self.named(folder))
+
+    def test_s046_the_two_packages_own_pyproject_toml_are_not_named(self) -> None:
+        folder = self.repository(
+            {
+                "pipeline/pyproject.toml": "[tool.mypy]\nfiles = ['src']\n",
+                "speech/pyproject.toml": "[tool.mypy]\nfiles = ['src']\n",
+                "pipeline/src/pipeline/__init__.py": "",
+            }
+        )
+        self.assertEqual([], self.named(folder))
+
+    def test_s046_the_gate_makes_this_check_itself(self) -> None:
+        # The lightest way that fails if the call is taken out of `toolchain.check`: the runs of
+        # the tools and the check of unread files are replaced, and `check_settings` is a marker.
+        toolchain = gate_module("toolchain")
+        with (
+            mock.patch.object(toolchain, "check_one", return_value=[]),
+            mock.patch.object(toolchain, "check_unread", return_value=[]),
+            mock.patch.object(toolchain, "check_settings", return_value=["marker"]) as called,
+        ):
+            found = toolchain.check(ROOT)
+        called.assert_called()
+        self.assertIn("marker", found)
 
 
 # ---------------------------------------------------------------------------------------
@@ -766,3 +806,65 @@ class LibImports(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------------------------------------------------------------------------------------
+# 47: at a terminal the gate says what it is doing
+# ---------------------------------------------------------------------------------------
+
+
+class SaysWhatItDoes(unittest.TestCase):
+    PARTS = (
+        ("its own trials", r"trial|self-test|self test"),
+        ("the documents", r"document"),
+        ("the tools of each language", r"tools?\b"),
+        ("the licences", r"licen[cs]e"),
+        ("what is kept out of git", r"kept[ -]out"),
+        ("the network", r"network"),
+    )
+
+    # The unit's folders of tests are found and named, but the command that runs a folder of them
+    # is made a command that does nothing, so that no test of `00.b` (which builds Rust) is run.
+    NO_TESTS_RUN = "units.command = lambda *arguments: [sys.executable, '-c', 'pass']\n"
+    _runs: tuple[subprocess.CompletedProcess[str], subprocess.CompletedProcess[str]] | None = None
+
+    def runs(self) -> tuple[subprocess.CompletedProcess[str], subprocess.CompletedProcess[str]]:
+        # One pair of runs serves the three tests. The tests of unit 00.a itself are left out of
+        # the copy, those of `00.b` stay, so that a unit is there to be named. The trials are
+        # patched out as in the patched gate's other uses: the part is announced all the same.
+        if SaysWhatItDoes._runs is None:
+            with Copy() as folder:
+                without_own_tests(folder)
+                environment = without_git_place()
+                at_terminal = gate_patched(folder, [], env=environment, patches=self.NO_TESTS_RUN, terminal=True)
+                piped = gate_patched(folder, [], env=environment, patches=self.NO_TESTS_RUN)
+            SaysWhatItDoes._runs = (at_terminal, piped)
+        return SaysWhatItDoes._runs
+
+    def test_s047_at_a_terminal_it_names_each_part_of_its_work_and_each_unit(self) -> None:
+        at_terminal, _ = self.runs()
+        self.assertIn(at_terminal.returncode, (0, 1), said(at_terminal))
+        lines = [line for line in at_terminal.stderr.splitlines() if line.strip()]
+        text = "\n".join(lines).lower()
+        for part, pattern in self.PARTS:
+            self.assertRegex(text, pattern, f"standard error names no part: {part}\n{at_terminal.stderr}")
+        self.assertIn("00.b", at_terminal.stderr, "standard error names no unit")
+
+    def test_s047_at_a_terminal_it_ends_with_the_time_it_took_and_its_verdict_in_words(self) -> None:
+        at_terminal, _ = self.runs()
+        lines = [line for line in at_terminal.stderr.splitlines() if line.strip()]
+        self.assertTrue(lines, "nothing was written to the terminal")
+        last = lines[-1].lower()
+        self.assertRegex(last, r"\d", f"the last line holds no time: {last!r}")
+        self.assertRegex(last, r"second|minute|\d\s*s\b|\d\s*m\b|\d:\d\d", f"the last line holds no unit of time: {last!r}")
+        words = r"pass|hold" if at_terminal.returncode == 0 else r"fail"
+        self.assertRegex(last, words, f"the last line gives no verdict in words: {last!r}")
+
+    def test_s047_without_a_terminal_standard_error_is_empty_and_standard_output_is_the_same(self) -> None:
+        at_terminal, piped = self.runs()
+        self.assertIn(piped.returncode, (0, 1), said(piped))
+        self.assertEqual("", piped.stderr, "the gate wrote to a standard error that is no terminal")
+        self.assertNotEqual("", at_terminal.stderr, "nothing was written to the terminal")
+        self.assertEqual(piped.returncode, at_terminal.returncode)
+        self.assertEqual(piped.stdout, at_terminal.stdout, "standard output differs with a terminal")
+        self.assertNotIn("\x1b", at_terminal.stdout)

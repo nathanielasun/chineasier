@@ -10,9 +10,11 @@ import atexit
 import importlib
 import json
 import os
+import pty
 import re
 import shutil
 import subprocess
+import threading
 import sys
 import tempfile
 import tomllib
@@ -337,13 +339,15 @@ def gate_patched(
     env: dict[str, str] | None = None,
     patches: str = "",
     real_selftest: bool = False,
+    terminal: bool = False,
 ) -> subprocess.CompletedProcess[str]:
     """Runs the gate's `__main__.py` of `folder` as `python3 tools/gate` would, with these
     changes made first: the check that everything is installed says yes, the tools of each
     language are not run (the check `toolchain` finds nothing), and, unless `real_selftest`,
     the self-test finds no problem. `patches` is Python source run after those, in which
     `GATE_DIR` and `raiser(filename, message)` (a function that raises, as if from that
-    file) are known. The gate's own checks of everything else run as they are.
+    file) are known. The gate's own checks of everything else run as they are. With `terminal`,
+    the gate's standard error is a pseudo-terminal, and what it wrote there is returned as `stderr`.
     """
     gate_dir = folder / "tools" / "gate"
     script = (
@@ -379,6 +383,47 @@ def gate_patched(
     try:
         path = holder / "run_gate.py"
         path.write_text(script)
-        return run([sys.executable, str(path)], cwd=folder, env=env if env is not None else dict(os.environ), timeout=10 * MINUTE)
+        words = [sys.executable, str(path)]
+        chosen = env if env is not None else dict(os.environ)
+        if terminal:
+            return run_with_terminal_for_stderr(words, folder, chosen, 10 * MINUTE)
+        return run(words, cwd=folder, env=chosen, timeout=10 * MINUTE)
     finally:
         shutil.rmtree(holder, ignore_errors=True)
+
+
+def run_with_terminal_for_stderr(
+    words: list[str], cwd: Path, env: dict[str, str], timeout: float
+) -> subprocess.CompletedProcess[str]:
+    """Runs a command whose standard error is a pseudo-terminal and whose standard output is a
+    pipe. What was written on the terminal comes back as `stderr`, line ends as `\\n`."""
+    master, slave = pty.openpty()
+    chunks: list[bytes] = []
+
+    def pump() -> None:
+        while True:
+            try:
+                data = os.read(master, 4096)
+            except OSError:
+                return
+            if not data:
+                return
+            chunks.append(data)
+
+    reader = threading.Thread(target=pump, daemon=True)
+    try:
+        process = subprocess.Popen(
+            words, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=slave, text=True
+        )
+        os.close(slave)
+        reader.start()
+        try:
+            out, _ = process.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            raise
+        reader.join(10)
+    finally:
+        os.close(master)
+    err = b"".join(chunks).decode(errors="replace").replace("\r\n", "\n")
+    return subprocess.CompletedProcess(words, process.returncode, out, err)
