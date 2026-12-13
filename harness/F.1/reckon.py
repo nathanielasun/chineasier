@@ -1201,7 +1201,20 @@ def s015(s: Session):
             if rx >= begin and (end is None or rx <= end):
                 minutes.add(int((rx - begin) // 60000))
     prompts = s.of("ask", 15, "prompt")
-    unasked = [e for e in s.events("write_mode_ended", 15) if num(e.get("asked"), 1) == 0]
+    # The ends not asked for, before the last `end` mark in the order of the reckoning, and after it (X5):
+    # the page asks its question after the mark with the pad still held, and the idle minute, a guard that
+    # stays, may end write mode while it waits. That end is no fault of the ten minutes and is outside the
+    # rule. Where the part has no `end` mark, every end is before it.
+    lines15 = [line for line in s.lines if line.get("part") == 15]
+    end_at = max(
+        (i for i, line in enumerate(lines15) if line.get("kind") == "mark" and line.get("name") == "end"), default=None
+    )
+    unasked_at = [
+        (i, line) for i, line in enumerate(lines15)
+        if line.get("kind") == "event" and line.get("name") == "write_mode_ended" and num(line.get("asked"), 1) == 0
+    ]
+    unasked = [line for i, line in unasked_at if end_at is None or i < end_at]
+    after_end = [line for i, line in unasked_at if end_at is not None and i > end_at]
     numbers = {
         "minutes_held": held_minutes,
         "pointer_moved_max": moved_from_first(pointers),
@@ -1209,6 +1222,7 @@ def s015(s: Session):
         "prompts_asked": float(len(prompts)),
         "prompts_answered": float(sum(1 for p in prompts if num(p.get("answered")) == 1)),
         "unasked_ends": float(len(unasked)),
+        "ends_after_end_mark": float(len(after_end)),
         "pointer_seen": seen,
     }
     numbers["sightings"], sighted = sightings_of(s, 15)
@@ -1220,6 +1234,11 @@ def s015(s: Session):
         and seen == 0
     )
     notes = [f"Write mode ended without being asked, cause {e.get('cause')}." for e in unasked]
+    notes += [
+        f"After the end mark, while the question waited, write mode ended without being asked, cause {e.get('cause')}; "
+        "this is outside the rule."
+        for e in after_end
+    ]
     return ("holds" if holds else "fails"), numbers, notes + sighted
 
 
