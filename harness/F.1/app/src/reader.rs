@@ -26,7 +26,7 @@
 //! sizes and checks that every declared function is found, and registers no callback and
 //! starts no device.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::{CStr, c_void};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -43,6 +43,12 @@ pub const RECORD: usize = 96;
 /// How many scans of each count of contacts are checked before the reader trusts that count
 /// (R9 of the build's repair).
 const CHECKED_SCANS: u32 = 30;
+/// The states of a contact that touch the pad (SESSION.md, `contact`): 3 makes touch, 4
+/// touching, 5 breaks touch. The others are the pad's near-sensing of a finger.
+const TOUCHING: [i32; 3] = [3, 4, 5];
+/// A palm's arrival is not counted again within this long of the last one (W5 of the build's
+/// fifth round).
+const PALM_AGAIN_MS: f64 = 300.0;
 
 type Device = *mut c_void;
 type Callback = extern "C" fn(Device, *const u8, i32, f64, i32) -> i32;
@@ -285,6 +291,10 @@ struct Scans {
     strokes: HashMap<i32, u64>,
     next_stroke: u64,
     next_scan: u64,
+    /// The identifiers that were in a touching state in the last scan, for a palm's arrival.
+    touching: HashSet<i32>,
+    /// When the last palm's arrival was counted.
+    last_palm_rx: f64,
 }
 
 static SCANS: Mutex<Option<Scans>> = Mutex::new(None);
@@ -404,6 +414,8 @@ pub fn take_scan(given: i32, null: bool, bytes: &[u8], timestamp: f64, frame: i3
         strokes: HashMap::new(),
         next_stroke: base(),
         next_scan: base(),
+        touching: HashSet::new(),
+        last_palm_rx: f64::NEG_INFINITY,
     });
     if scans.raw_only {
         drop(held);
@@ -446,6 +458,7 @@ pub fn take_scan(given: i32, null: bool, bytes: &[u8], timestamp: f64, frame: i3
         None
     };
     let mut lines = Vec::with_capacity(count);
+    let mut touching_now: Vec<(i32, u64)> = Vec::new();
     for (index, record) in bytes.chunks_exact(RECORD).enumerate() {
         let identifier = i32_at(record, 16);
         let stroke = *scans.strokes.entry(identifier).or_insert_with(|| {
@@ -453,6 +466,9 @@ pub fn take_scan(given: i32, null: bool, bytes: &[u8], timestamp: f64, frame: i3
             scans.next_stroke += 1;
             s
         });
+        if TOUCHING.contains(&i32_at(record, 20)) {
+            touching_now.push((identifier, stroke));
+        }
         lines.push(fields! {
             "t" => timestamp * 1000.0, "rx" => rx, "scan" => scan, "stroke" => stroke,
             "x" => f32_at(record, 32), "y" => f32_at(record, 36),
@@ -461,10 +477,43 @@ pub fn take_scan(given: i32, null: bool, bytes: &[u8], timestamp: f64, frame: i3
             "identifier" => identifier, "state" => i32_at(record, 20), "frame" => frame,
         });
     }
+    let palm = palm_arrives(scans, &touching_now, rx);
     drop(held);
     for line in lines {
         log::put("contact", line);
     }
+    if let Some((arriving, touching, stroke)) = palm {
+        log::put(
+            "event",
+            fields! {"rx" => rx, "name" => "palm_arrives", "arriving" => arriving, "touching" => touching, "stroke" => stroke},
+        );
+        stream::send(json!({"type": "palm"}));
+    }
+}
+
+/// Part 5's palm, counted from the private path in the slow stroke while the pad is held (W5 of
+/// the build's fifth round): a contact that comes into a touching state while another contact is
+/// touching, whichever of the two began first, and not again within `PALM_AGAIN_MS` of the last
+/// one counted. Gives the identifier of the contact arriving, that of the contact touching (the
+/// one that began first, where there are more), and the stroke of the one arriving. Keeps which
+/// contacts touch, scan by scan, whatever the part.
+fn palm_arrives(scans: &mut Scans, touching_now: &[(i32, u64)], rx: f64) -> Option<(i32, i32, u64)> {
+    let arrived: Vec<(i32, u64)> =
+        touching_now.iter().copied().filter(|(identifier, _)| !scans.touching.contains(identifier)).collect();
+    scans.touching = touching_now.iter().map(|(identifier, _)| *identifier).collect();
+    let (part, tag) = log::part();
+    if part != 5 || tag != "slow" || !crate::mode::ON.load(Ordering::SeqCst) || rx - scans.last_palm_rx < PALM_AGAIN_MS {
+        return None;
+    }
+    let found = arrived.iter().find_map(|&(arriving, stroke)| {
+        touching_now
+            .iter()
+            .filter(|(other, _)| *other != arriving)
+            .min_by_key(|(_, other_stroke)| *other_stroke)
+            .map(|&(touching, _)| (arriving, touching, stroke))
+    })?;
+    scans.last_palm_rx = rx;
+    Some(found)
 }
 
 /// Starts or stops the reader, as a part asks.
@@ -566,6 +615,7 @@ fn begin_scans() {
         scans.checked.clear();
         scans.raw_only = false;
         scans.strokes.clear();
+        scans.touching.clear();
     }
     RUNNING.store(true, Ordering::SeqCst);
 }

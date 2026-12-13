@@ -79,21 +79,17 @@ pub fn touches(view: &PadView, event: &NSEvent, phase: Phase) {
 }
 
 /// What the documented path does with one touch once it is taken apart: the rule of the pen,
-/// the choice in hand, the touch asked for, the palm of part 5, the lines of the log, the page
-/// told, and part 18's kill. Main thread.
+/// the choice in hand, the touch asked for, the lines of the log, the page told, and part 18's
+/// kill. Main thread. (The palm of part 5 is counted from the private path, `reader.rs`.)
 pub fn take_touch(view: &NSView, touch: &Touch) {
     let Touch { t, rx, phase, stroke, resting, .. } = *touch;
     let (width_pt, height_pt) = touch.device_pt;
-    let (part, tag) = log::part();
-    // The palm's arrival is noted only in the slow stroke of part 5, where the reckoning looks
-    // for the finger's pressure around it (R10 of the build's repair).
-    let palm_watched = part == 5 && tag == "slow";
     {
         let at = objc2_foundation::NSPoint::new(touch.x, touch.y);
 
         let mut device = None;
         let mut first = false;
-        let (verdict, fingers, cancels, choices, asked_answer, palm) = core::with(|core| {
+        let (verdict, fingers, cancels, choices, asked_answer) = core::with(|core| {
             if core.device_mm.is_none() {
                 let mm = (width_pt / POINTS_PER_MM, height_pt / POINTS_PER_MM);
                 core.device_mm = Some(mm);
@@ -136,22 +132,7 @@ pub fn take_touch(view: &NSView, touch: &Touch) {
                 choices.extend(choosing.event(pen_event).map(|c| (c, shown)));
             }
             let asked_answer = if phase == Phase::Began { core.asked.take() } else { None };
-            let mut palm = false;
-            // A touch that is not the pen is counted down only where the palm is watched, and
-            // let go wherever it ends, so that none is left counted after the slow stroke.
-            if !verdict.pen {
-                match phase {
-                    Phase::Began if palm_watched => {
-                        palm = core.others_down.is_empty() && core.pen.current().is_some();
-                        core.others_down.insert(stroke);
-                    }
-                    Phase::Ended | Phase::Cancelled => {
-                        core.others_down.remove(&stroke);
-                    }
-                    Phase::Began | Phase::Moved => {}
-                }
-            }
-            (verdict, fingers, cancels, choices, asked_answer, palm)
+            (verdict, fingers, cancels, choices, asked_answer)
         });
 
         mode::touched();
@@ -225,10 +206,6 @@ pub fn take_touch(view: &NSView, touch: &Touch) {
         if let Some(asked) = asked_answer {
             log::put("ask", fields! {"tag" => asked.tag.clone(), "stroke" => stroke});
             stream::send(json!({"type": "asked", "tag": asked.tag, "stroke": stroke, "resting": resting}));
-        }
-        if palm {
-            log::put("event", fields! {"name" => "palm_arrives", "stroke" => stroke});
-            stream::send(json!({"type": "palm"}));
         }
         for (choice, shown) in choices {
             chosen(&choice, shown, rx);

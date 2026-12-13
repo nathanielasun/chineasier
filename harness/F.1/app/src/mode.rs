@@ -172,7 +172,6 @@ fn forget_touches(why: &'static str) {
             let live = core.touches.len().max(core.pen.down());
             core.touches.clear();
             core.pen = crate::pen::Pen::default();
-            core.others_down.clear();
             live
         });
         if let Ok(mut pen_at) = crate::capture::PEN_AT.lock() {

@@ -410,15 +410,30 @@ impl Player {
             (1, "light") => self.stroke(index.is_multiple_of(2), 0.12),
             (1, "firm") => self.stroke(index.is_multiple_of(2), 0.75),
             (1, _) => self.stroke(index.is_multiple_of(2), 0.32),
-            (5, "down1" | "down2") => {
-                // The palm rests on the pad's lower right while the stroke is drawn.
-                let palm = self.down(0.85, 0.12, true, 0.55);
-                self.stroke(index.is_multiple_of(2), 0.32);
-                self.up(palm);
-            }
+            (5, "down1" | "down2") => self.stroke_with_palm(index.is_multiple_of(2)),
             (7, _) => self.hook(),
             _ => self.stroke(true, 0.32),
         }
+    }
+
+    /// A stroke of part 5's blocks with the palm down, as the page asks for it (W5 of the build's
+    /// fifth round): the finger goes down and starts to draw, the heel of the hand then rests on
+    /// the pad's lower part while the finger draws on, and both lift after.
+    fn stroke_with_palm(&mut self, slow: bool) {
+        let from = (0.15 + 0.4 * self.random(), 0.35 + 0.4 * self.random());
+        let angle = self.random() * std::f64::consts::TAU;
+        let length = if slow { 0.25 } else { 0.35 };
+        let to = ((from.0 + length * angle.cos()).clamp(0.05, 0.7), (from.1 + length * angle.sin()).clamp(0.3, 0.95));
+        let samples: u32 = if slow { 24 } else { 8 };
+        let before = 2;
+        let k = f64::from(before) / f64::from(samples);
+        let at = (from.0 + (to.0 - from.0) * k, from.1 + (to.1 - from.1) * k);
+        let id = self.down(from.0, from.1, false, 0.32 * 0.8);
+        self.carry(id, from, at, before, 0.32);
+        let palm = self.down(0.85, 0.1, true, 0.55);
+        self.carry(id, at, to, samples - before, 0.32);
+        self.up(palm);
+        self.up(id);
     }
 
     /// A short stroke down that ends in a small, sharp hook to the left.
@@ -463,13 +478,20 @@ impl Player {
     }
 
     /// Part 5's slow stroke: drawn on while the palm is set down and lifted; the stroke lifts
-    /// after the last palm.
+    /// after the last palm. The finger draws on for longer than the application waits between two
+    /// palms' arrivals before the palm comes down, so that each arrival is counted (`reader.rs`).
     fn palm(&mut self, left: i64) {
         let pen = match self.fingers.iter().find(|f| !f.resting) {
             Some(f) => f.id,
             None => self.draw((0.15, 0.5), (0.2, 0.52), 6, 0.32, false),
         };
-        let at = self.fingers.iter().find(|f| f.id == pen).map_or((0.2, 0.5), |f| (f.x, f.y));
+        let mut at = self.fingers.iter().find(|f| f.id == pen).map_or((0.2, 0.5), |f| (f.x, f.y));
+        let began = now_ms();
+        while now_ms() - began < 340.0 {
+            let next = ((at.0 + 0.0012).min(0.9), at.1);
+            self.carry(pen, at, next, 1, 0.32);
+            at = next;
+        }
         let palm = self.down(0.85, 0.12, true, 0.55);
         let next = ((at.0 + 0.05).min(0.9), at.1);
         self.carry(pen, at, next, 6, 0.32);
