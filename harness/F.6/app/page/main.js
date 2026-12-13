@@ -863,7 +863,8 @@ async function session() {
  */
 async function sleepAlone() {
   const title = (n, what) => `Part ${n} of 2: ${what}`;
-  // A line that the form does not list: this session is the sleep part alone.
+  // The form lists this line, and the reckoning adds a sentence to the note of statement 4:
+  // this session is the sleep part alone.
   line("alone", { part: "sleep" });
   part = "replies";
   tell("asking for the sheet once, for the sleep part alone");
