@@ -116,6 +116,41 @@ class Rehearsal(unittest.TestCase):
         written = [p for p in results.rglob("*") if p.is_file()] if results.exists() else []
         self.assertEqual(written, [], "the reckoning wrote a file for a rehearsal\n" + reckoned)
 
+    def round5_trial_and_table(self, lines: list[dict], said: str) -> None:
+        """X11, one check each for W9 and W10, read in the log of the rehearsal that the test already makes (SESSION.md, the
+        row for `diag`). W9: the trial writes one `trial_touch` line with the count `not_judged` of the touches that began
+        within its grace of the second screen, and a touch it judged has its place. W10: the table of live touches is emptied
+        at every entry into write mode and every end of it, and a `touches_forgotten` line says so each time, with its
+        `count` (0 where the table was empty); so the lines at an entry are as many as the `write_mode_began` events, and
+        those at an end as many as the `write_mode_ended` ones."""
+        number = lambda value: isinstance(value, (int, float)) and not isinstance(value, bool)  # noqa: E731
+        whole = lambda value: isinstance(value, int) and not isinstance(value, bool) and value >= 0  # noqa: E731
+        trials = [line for line in lines if line.get("kind") == "diag" and line.get("name") == "trial_touch"]
+        self.assertEqual(len(trials), 1, "the trial of one start writes one `trial_touch` line\n" + said)
+        trial = trials[0]
+        self.assertTrue(whole(trial.get("not_judged")), f"the trial's `trial_touch` has no whole `not_judged`: {trial}")
+        if trial.get("arrived") is None:
+            for name in ("x", "y"):
+                self.assertTrue(number(trial.get(name)), f"a judged touch of the trial has no {name}: {trial}")
+            self.assertIn(trial.get("lower_left_is_origin"), (0, 1), f"a judged touch says nothing of the origin: {trial}")
+        else:
+            self.assertEqual(trial["arrived"], 0, f"the trial's `arrived` is for no touch judged: {trial}")
+        forgotten = [line for line in lines if line.get("kind") == "diag" and line.get("name") == "touches_forgotten"]
+        for line in forgotten:
+            self.assertIn(line.get("at"), ("entry", "end"), f"a `touches_forgotten` line has no `at`: {line}")
+            self.assertTrue(whole(line.get("count")), f"a `touches_forgotten` line has no whole `count`: {line}")
+        events = lambda name: [line for line in lines if line.get("kind") == "event" and line.get("name") == name]  # noqa: E731
+        began, ended = events("write_mode_began"), events("write_mode_ended")
+        self.assertTrue(began and ended, "the rehearsal wrote no entry into write mode, or no end\n" + said)
+        self.assertEqual(
+            len([line for line in forgotten if line.get("at") == "entry"]), len(began),
+            "the table of touches was not emptied, and said so, at every entry into write mode\n" + said,
+        )
+        self.assertEqual(
+            len([line for line in forgotten if line.get("at") == "end"]), len(ended),
+            "the table of touches was not emptied, and said so, at every end of write mode\n" + said,
+        )
+
     def test_s022_w2_a_rehearsal_of_chosen_parts_writes_only_those_parts(self) -> None:
         """W2: `--rehearse --parts 5,3,12`: after the trial the parts named, in the sheet's order, and a part not named
         writes no line; `build.json` has `parts`; the reckoning gives a verdict for the statements whose parts are all
@@ -203,6 +238,8 @@ class Rehearsal(unittest.TestCase):
             if line.get("chosen"):
                 for name in ("lift_x_mm", "lift_y_mm"):
                     self.assertTrue(number(line.get(name)), f"a `choice` line that chose lacks {name}: {line}")
+
+        self.round5_trial_and_table(lines, said)
 
         results = holder / "results"
         reckoned = subprocess.run(
