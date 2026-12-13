@@ -416,17 +416,31 @@ pub fn armed_key(name: &str) {
 
 // ---------------------------------------------------------------------------------------
 
+/// What the session does when the machine is about to sleep: write mode ends first.
+pub fn will_sleep() {
+    mode::leave("sleep", false);
+    log::put("event", fields! {"name" => "will_sleep"});
+    log::flush();
+}
+
+/// What the session does when the machine has woken.
+pub fn did_wake() {
+    log::put("event", fields! {"name" => "did_wake"});
+    stream::send(json!({"type": "woke"}));
+}
+
+/// What the session does when its window gains or loses the focus: losing it ends write mode.
+pub fn focus(on: bool) {
+    if !on {
+        mode::leave("focus", false);
+    }
+    stream::send(json!({"type": "focus", "on": on}));
+}
+
 fn observe_sleep() -> Vec<Retained<objc2::runtime::ProtocolObject<dyn objc2::runtime::NSObjectProtocol>>> {
     let centre = NSWorkspace::sharedWorkspace().notificationCenter();
-    let will = block2::RcBlock::new(|_: std::ptr::NonNull<objc2_foundation::NSNotification>| {
-        mode::leave("sleep", false);
-        log::put("event", fields! {"name" => "will_sleep"});
-        log::flush();
-    });
-    let woke = block2::RcBlock::new(|_: std::ptr::NonNull<objc2_foundation::NSNotification>| {
-        log::put("event", fields! {"name" => "did_wake"});
-        stream::send(json!({"type": "woke"}));
-    });
+    let will = block2::RcBlock::new(|_: std::ptr::NonNull<objc2_foundation::NSNotification>| will_sleep());
+    let woke = block2::RcBlock::new(|_: std::ptr::NonNull<objc2_foundation::NSNotification>| did_wake());
     // SAFETY: the names are AppKit's own notification names; the blocks take the notification
     // and return nothing, as the method asks. The observers are kept for the process's life.
     unsafe {
@@ -583,11 +597,7 @@ pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
             WindowEvent::Focused(_) if run::rehearsal() => {
                 log::put("diag", fields! {"name" => "native_focus_not_taken", "why" => "a rehearsal"});
             }
-            WindowEvent::Focused(false) => {
-                mode::leave("focus", false);
-                stream::send(json!({"type": "focus", "on": false}));
-            }
-            WindowEvent::Focused(true) => stream::send(json!({"type": "focus", "on": true})),
+            WindowEvent::Focused(on) => focus(*on),
             WindowEvent::Moved(_) => mode::repark("moved"),
             WindowEvent::Resized(_) => mode::repark("resized"),
             WindowEvent::CloseRequested { .. } => mode::leave("closed", true),
