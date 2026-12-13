@@ -704,15 +704,60 @@ def s004(s: Session):
     ]
 
 
+BLOCKS5 = ("down1", "up1", "down2", "up2")
+
+
+def newest_contact(scan_list: list[tuple[float, list[dict]]], line: dict, s: Session) -> dict | None:
+    """The contact a documented line finds, as statement 4 finds it: the nearest contact of the newest
+    scan not after the line's `rx`, within 8 mm and 25 ms; None where there is none."""
+    rx = num(line.get("rx"))
+    i = bisect.bisect_right([at for at, _ in scan_list], rx)
+    if i == 0:
+        return None
+    scan_rx, members = scan_list[i - 1]
+    at = s.mm(line)
+    nearest = min(members, key=lambda c: distance(at, s.mm(c)))
+    if distance(at, s.mm(nearest)) <= FORCE_MATCH_MAX_MM and rx - scan_rx <= FORCE_STALE_MS:
+        return nearest
+    return None
+
+
 def s005(s: Session):
     s.need_part(5)
-    finger = [c for c in s.of("contact", 5) if c.get("role", "pen") == "pen"]
+    # The finger and the palm are told apart by their paths, and `role` is not read (W5 and R7 of the
+    # build's fifth round; SESSION.md, statement 5). In each scan of a block with two touching contacts
+    # or more, the contact whose private stroke has the longer path over the block is the finger, the
+    # earlier-begun of two as long; a stroke that is a palm in any scan is a palm.
+    contacts = s.of("contact", 5)
+    palms: set[object] = set()
+    for tag in (*BLOCKS5, "slow"):
+        block = [c for c in contacts if c.get("tag") == tag]
+        grouped = strokes(s, block)
+        path = {key: length_mm(samples) for key, samples in grouped.items()}
+        began = {key: samples[0].rx for key, samples in grouped.items()}
+        by_scan: OrderedDict[object, list[dict]] = OrderedDict()
+        for c in block:
+            by_scan.setdefault(c.get("scan"), []).append(c)
+        for members in by_scan.values():
+            keys = list(dict.fromkeys(s.stroke_of(c) for c in members))
+            if len(keys) < 2:
+                continue
+            finger = min(keys, key=lambda key: (-path[key], began[key]))
+            palms.update(key for key in keys if key != finger)
+    palm_scans = {c.get("scan") for c in contacts if s.stroke_of(c) in palms}
+    finger = [c for c in contacts if s.stroke_of(c) not in palms]
     medians = {}
-    moving_of = {}
-    for tag in ("down1", "up1", "down2", "up2"):
+    moving_of: dict[str, list[float]] = {}
+    shares: dict[str, float] = {}
+    for tag in BLOCKS5:
         grouped = strokes(s, [c for c in finger if c.get("tag") == tag])
-        moving_of[tag] = [num(x.line.get("pressure")) for samples in grouped.values() for x in samples if x.moves]
+        moving = [x for samples in grouped.values() for x in samples if x.moves]
+        moving_of[tag] = [num(x.line.get("pressure")) for x in moving]
         medians[tag] = median(moving_of[tag])
+        shares[tag] = share(sum(1 for x in moving if x.line.get("scan") in palm_scans), len(moving))
+    # A block with the palm down in which no palm touched the sensor tries nothing of the statement.
+    if shares["down1"] < 0.5 or shares["down2"] < 0.5:
+        raise Missing("part 5 had no palm on the pad")
     median_down = median(moving_of["down1"] + moving_of["down2"])
     median_up = median(moving_of["up1"] + moving_of["up2"])
     block_down = abs(medians["down1"] - medians["down2"])
@@ -720,14 +765,30 @@ def s005(s: Session):
     kind_diff = abs(median_down - median_up)
     kind_share = ratio(kind_diff, median_up)
     block_share = ratio(max(block_down, block_up), median_up)
+    # The palm's arrivals while the finger draws: a finger sample of the slow block before the event
+    # and one at or after it. The finger's own landing has none before, and is no arrival.
     slow = [c for c in finger if c.get("tag") == "slow"]
     changes = []
     for arrival in s.events("palm_arrives", 5):
         at = num(arrival.get("rx"))
+        if not (any(num(c.get("rx")) < at for c in slow) and any(num(c.get("rx")) >= at for c in slow)):
+            continue
         before = [num(c.get("pressure")) for c in slow if at - 100 <= num(c.get("rx")) < at]
         after = [num(c.get("pressure")) for c in slow if at <= num(c.get("rx")) < at + 100]
         changes.append(ratio(median(after) - median(before), median(before)))
+    # A palm that came down first and was taken for the pen: a documented touch of the pen whose found
+    # contact is of a palm stroke.
+    scans: OrderedDict[object, list[dict]] = OrderedDict()
+    for c in contacts:
+        scans.setdefault(c.get("scan"), []).append(c)
+    scan_list = sorted(((max(num(c.get("rx")) for c in members), members) for members in scans.values()), key=lambda pair: pair[0])
     touches = s.of("touch", 5)
+    palm_first = 0
+    for t in touches:
+        if t.get("phase") == "down" and num(t.get("pen")) == 1:
+            found = newest_contact(scan_list, t, s)
+            if found is not None and s.stroke_of(found) in palms:
+                palm_first += 1
     numbers = {
         "median_down": median_down,
         "median_up": median_up,
@@ -744,9 +805,16 @@ def s005(s: Session):
         "arrival_change_signed_median": median(changes),
         "resting_arrived": float(sum(1 for t in touches if t.get("phase") == "down" and num(t.get("resting")) == 1)),
         "stray_noted": float(sum(1 for t in touches if num(t.get("stray")) == 1)),
+        "palm_touching_share_down1": shares["down1"],
+        "palm_touching_share_down2": shares["down2"],
+        "palm_first_as_pen": float(palm_first),
+        "palm_arrivals_while_drawing": float(len(changes)),
     }
     holds = kind_share < 0.15 or kind_share <= block_share
-    return ("holds" if holds else "fails"), numbers, []
+    return ("holds" if holds else "fails"), numbers, [
+        "The finger and the palm are told apart by their paths: in each scan with two touching contacts, the one whose "
+        "stroke has the longer path over the block is the finger. The numbers are the finger's."
+    ]
 
 
 def s006(s: Session):
