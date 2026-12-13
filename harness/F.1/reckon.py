@@ -766,7 +766,10 @@ def arriving_contact(scan_list: list[tuple[float, list[dict]]], contacts: list[d
 
 
 def s005(s: Session):
-    s.need_part(5)
+    # A pass of the wait `palms` costs this statement nothing (Y2; SESSION.md, statement 5): its rule
+    # reads the four blocks alone, and the slow stroke's numbers stand beside it. Any other wait of
+    # part 5 costs the verdict as before.
+    s.need_part(5, forgive={5: ("palms",)})
     # The finger and the palm are told apart by where their strokes go, and `role` is not read (W5 and R7
     # of the build's fifth round; SESSION.md, statement 5). In each scan of a block with two touching
     # contacts or more, the contact whose private stroke has the greater extent over the block is the
@@ -868,7 +871,7 @@ def s005(s: Session):
         "palm_arrivals_cut_short": float(cut_short),
     }
     holds = kind_share < 0.15 or kind_share <= block_share
-    return ("holds" if holds else "fails"), numbers, [
+    notes = [
         "The finger and the palm are told apart by where their strokes go: in each scan with two touching contacts, the "
         "one whose stroke has the greater extent over the block (the diagonal of the box around its touching samples, in "
         "mm) is the finger. The numbers are the finger's.",
@@ -876,6 +879,14 @@ def s005(s: Session):
         "before it; one with fewer than three finger samples in the 100 ms from it is in palm_arrivals_cut_short "
         "and in neither median of the change.",
     ]
+    if "palms" in s.passed.get(5, []):
+        # The application's own count: every `palm_arrives` line of part 5 that is read (Y2).
+        written = len(s.events("palm_arrives", 5))
+        notes.append(
+            f"Statement 5 gives a verdict though the wait palms was passed in part 5 with {written} arrivals counted: "
+            "its rule reads the four blocks alone, and the slow stroke's numbers stand beside it."
+        )
+    return ("holds" if holds else "fails"), numbers, notes
 
 
 def s006(s: Session):
