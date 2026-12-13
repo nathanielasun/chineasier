@@ -125,13 +125,16 @@ A window opens. The keys it uses:
   where the page offers a choice.
 - **P** passes the wait on the screen, when the page waits for something that does not
   come: a stroke that is not taken, a key or a window that does not answer, a question you
-  would rather not answer. The foot of the screen shows it whenever a wait can be passed.
-  What is left of that step is left out, and the part goes on with its next step. The record
-  notes the pass, and the things checked from that part then give no verdict: the reckoning
-  prints `none` for them, naming the part and the wait you passed, and the lead reads from
-  the record what the part did give. Only where the foot of the screen asks you to press
-  Return does P cost nothing: there it goes on as Return does. No part uses P for anything
-  else.
+  would rather not answer. The foot of the screen shows it whenever a wait can be passed,
+  and says what the pass costs there. What is left of that step is left out, and the part
+  goes on with its next step. The record notes the pass, and the things checked from that
+  part then give no verdict: the reckoning prints `none` for them, naming the part and the
+  wait you passed, and the lead reads from the record what the part did give. Only where
+  the foot of the screen asks you to press Return does P cost nothing: there it goes on as
+  Return does, and the foot says so. No part uses P for anything else. To do the part again
+  in place of passing, close the harness with Command-Q and start it again, as the foot of
+  the screen says: the next start begins the part again (see "Stopping and going on"
+  below).
 
 Every start begins with a **trial of five seconds**: press T, touch the trackpad once near
 its lower left corner, and the pointer comes back by itself. It shows that freezing and
@@ -149,7 +152,12 @@ Command-Q and start it again with the same command; the next start begins with t
 
 You can stop after any part: press Command-Q to close the window. Start again with the same
 command; after the trial, the page goes on with the first part not yet done. A part left in
-the middle is done again from its beginning.
+the middle, by Command-Q or by any other end, is done again from its beginning, and only
+that last attempt is read: a wait passed in an attempt that you left is not counted. Part 18
+is the one exception. A run of it whose kill was made is not made again: the next start
+takes the part up at the run that was not made, from that run's beginning. And part 18 is
+read whole, so a wait passed in it counts whatever came after. Once a part has come to its
+end, it is done, and no later start offers it again, even where a wait was passed in it.
 
 For a second, separate session, add a name: `--hold-the-pointer --session session-2`. The
 first session's name is `session-1`.
