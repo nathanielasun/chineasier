@@ -111,8 +111,8 @@ struct Plan {
     /// Whether the legs are made again at full screen, outside the rule: where the screen
     /// shows both, and never in a scripted run.
     again: bool,
-    /// The screen's area under its menu bar, what the window's frame adds to its drawing
-    /// area, and the drawing area that the window was given when shown, in points.
+    /// The screen's area under its menu bar, what the window's frame adds to its content as
+    /// macOS reports them, and the drawing area that the page was given, in points.
     work_width: f64,
     work_height: f64,
     frame_width: f64,
@@ -122,10 +122,16 @@ struct Plan {
 }
 
 impl Plan {
-    /// Measures the screen the window stands on, and the window as shown there, asked for a
-    /// drawing area of 1,400 by 900 points: macOS makes a window smaller where the screen
-    /// cannot show it whole.
-    fn measure(window: &WebviewWindow, scripted: bool, session: String) -> tauri::Result<Self> {
+    /// Measures the screen the window stands on. The window asks for a drawing area of 1,400
+    /// by 900 points, and macOS makes it smaller where the screen cannot show it whole; the
+    /// page's own size, `shown`, says what it was given, since the window's content as Tauri
+    /// reports it on macOS takes in the title bar.
+    fn measure(
+        window: &WebviewWindow,
+        scripted: bool,
+        session: String,
+        shown: (f64, f64),
+    ) -> tauri::Result<Self> {
         let monitor = match window.current_monitor()? {
             Some(monitor) => Some(monitor),
             None => window.primary_monitor()?,
@@ -141,8 +147,7 @@ impl Plan {
         let inner = window.inner_size()?;
         let frame_width = f64::from(outer.width.saturating_sub(inner.width)) / scale;
         let frame_height = f64::from(outer.height.saturating_sub(inner.height)) / scale;
-        let shown_width = f64::from(inner.width) / scale;
-        let shown_height = f64::from(inner.height) / scale;
+        let (shown_width, shown_height) = shown;
         let fits = work_width >= AREA_WIDTH + frame_width
             && work_height >= AREA_HEIGHT + frame_height
             && shown_width >= AREA_WIDTH
@@ -217,19 +222,30 @@ fn reply_measure(state: State<'_, Harness>) -> Result<ReplyMeasure, String> {
     Ok(*state.last_reply.lock().map_err(poisoned)?)
 }
 
-/// Where the session is and where the legs are shown. Measured when the page first asks,
-/// since macOS gives a window the size it can show only once the window is on the screen,
-/// after the application's set-up; the measure is written to the log in a line that the form
-/// does not list, which the reckoning leaves out.
+/// Where the session is and where the legs are shown, from the screen and from the page's
+/// drawing area as the page gives it (`width`, `height`, in points). Measured when the page
+/// first asks, since macOS gives a window the size it can show only once the window is on
+/// the screen; the measure is written to the log in a line that the form does not list,
+/// which the reckoning leaves out.
 #[tauri::command]
-fn harness_plan(window: WebviewWindow, state: State<'_, Harness>) -> Result<Plan, String> {
+fn harness_plan(
+    window: WebviewWindow,
+    state: State<'_, Harness>,
+    width: f64,
+    height: f64,
+) -> Result<Plan, String> {
     let mut kept = state.plan.lock().map_err(poisoned)?;
     if let Some(plan) = kept.as_ref() {
         return Ok(plan.clone());
     }
     let mut session = state.session.lock().map_err(poisoned)?;
-    let plan = Plan::measure(&window, state.scripted, session.name.clone())
-        .map_err(|error| error.to_string())?;
+    let plan = Plan::measure(
+        &window,
+        state.scripted,
+        session.name.clone(),
+        (width, height),
+    )
+    .map_err(|error| error.to_string())?;
     let screen = format!(
         "screen work_width={} work_height={} frame_width={} frame_height={} shown_width={} shown_height={} legs={} again={}",
         plan.work_width,
@@ -347,7 +363,8 @@ fn run(scripted: bool) -> tauri::Result<i32> {
             .build()?;
             if scripted {
                 // A scripted run's window is kept inside the screen's area under the menu bar.
-                let first = Plan::measure(&window, scripted, String::new())?;
+                let first =
+                    Plan::measure(&window, scripted, String::new(), (AREA_WIDTH, AREA_HEIGHT))?;
                 window.set_size(LogicalSize::new(
                     AREA_WIDTH.min(first.work_width - first.frame_width),
                     AREA_HEIGHT.min(first.work_height - first.frame_height),

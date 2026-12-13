@@ -747,7 +747,7 @@ window.addEventListener("error", (event) => failed(event.error ?? event.message)
 window.addEventListener("unhandledrejection", (event) => failed(event.reason));
 
 async function main() {
-  plan = await invoke("harness_plan");
+  plan = await invoke("harness_plan", { width: window.innerWidth, height: window.innerHeight });
   if (!PIXI || !PIXI.Application) {
     throw new Error("PixiJS is not on the page: run the sheet's set-up command, then build again");
   }
