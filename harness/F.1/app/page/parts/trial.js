@@ -28,8 +28,17 @@ F1.register({
       <p>When you press <kbd>T</kbd> once and let go, the pointer jumps to the middle of the window, stops and vanishes.
       After five seconds it comes back by itself.</p>
       <p>While it is gone, touch the trackpad once, near its <b>lower left corner</b>.</p>`);
+    // The trial judges no touch that begins within a second of its second screen (W9 of the build's
+    // fifth round): at the first start it judged a touch made a quarter of a second after the key,
+    // before that screen could be read.
     let first = null;
-    const off = h.listen((m) => { if (m.type === 'touch' && m.phase === 'down' && !first) first = m; });
+    let second = null;
+    let early = 0;
+    const off = h.listen((m) => {
+      if (m.type !== 'touch' || m.phase !== 'down' || first) return;
+      if (second === null || performance.now() - second < h.D.trial_grace_ms) early += 1;
+      else first = m;
+    });
     if ((await h.holdPad('start the trial')) === h.PASSED) {
       // A trial that was passed begins no part (S3 of the build's second repair): the two
       // questions would never be asked in this start, so the application refuses write mode for
@@ -47,18 +56,20 @@ F1.register({
       return false;
     }
     h.say('<h1>The trial</h1><p class="big">Touch the trackpad once, near its lower left corner.</p>');
+    second = performance.now();
     const over = h.next((m) => m.type === 'mode' && !m.on);
+    await h.sleep(h.D.trial_grace_ms);
     await h.asks('trial_touch');
     await over;
     off();
     if (first) {
       const corner = first.x < 0.5 && first.y < 0.5;
-      await h.put('diag', { name: 'trial_touch', x: first.x, y: first.y, lower_left_is_origin: corner ? 1 : 0 });
+      await h.put('diag', { name: 'trial_touch', x: first.x, y: first.y, lower_left_is_origin: corner ? 1 : 0, not_judged: early });
       h.say(`<h1>The trial is over</h1><p>Your touch arrived at x ${first.x.toFixed(2)}, y ${first.y.toFixed(2)}.
-        ${corner ? 'The pad counts from its lower left corner, as expected.' : '<span class="warn">The pad does not count from its lower left corner: tell whoever reads the results.</span>'}</p>`);
+        ${corner ? 'The pad counts from its lower left corner, as expected.' : '<span class="warn">That touch was not in the lower left quarter of the pad.</span>'}</p>`);
     } else {
-      await h.put('diag', { name: 'trial_touch', arrived: 0 });
-      h.say('<h1>The trial is over</h1><p class="warn">No touch arrived while the pad was held. The parts will show it in their numbers.</p>');
+      await h.put('diag', { name: 'trial_touch', arrived: 0, not_judged: early });
+      h.say('<h1>The trial is over</h1><p class="warn">No touch arrived after the first second of the trial. The parts will show it in their numbers.</p>');
     }
     await h.sleep(h.D.trial_after_ms);
     await h.answer('trial_pointer_vanished', 'Did the pointer vanish while the pad was held?');

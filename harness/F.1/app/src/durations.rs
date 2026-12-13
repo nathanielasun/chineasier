@@ -18,6 +18,9 @@ pub struct Durations {
     // The application's.
     /// The trial of the first entry into write mode, which ends by itself.
     pub trial_ms: f64,
+    /// The trial judges no touch that begins within this long of its second screen (W9 of the
+    /// build's fifth round): a touch made before that screen could be read.
+    pub trial_grace_ms: f64,
     /// Write mode ends after this long with no touch and no key.
     pub idle_ms: f64,
     /// How long a key of part 9 waits for the page's report of it before it is logged.
@@ -93,6 +96,7 @@ pub struct Durations {
 /// What each wait has always been, for the owner's session.
 pub const OWNER: Durations = Durations {
     trial_ms: 5_000.0,
+    trial_grace_ms: 1_000.0,
     idle_ms: 60_000.0,
     pair_ms: 400.0,
     pair_every_ms: 100.0,
@@ -131,6 +135,7 @@ pub const OWNER: Durations = Durations {
 /// pointer to read, and it must have let go of the lock before the next start takes it.
 pub const REHEARSAL: Durations = Durations {
     trial_ms: 400.0,
+    trial_grace_ms: 100.0,
     idle_ms: 4_000.0,
     pair_ms: 60.0,
     pair_every_ms: 20.0,
