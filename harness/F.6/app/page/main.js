@@ -52,9 +52,42 @@ let atlas = null;
 let face = "";
 let sheet = null;
 let maxTexture = 0;
-/** The events of the context since `contextSeen` was last cleared. */
-const contextSeen = { lost: 0, restored: 0 };
+/**
+ * The events of the context since `contextSeen` was last cleared: how many losses and
+ * restorations, the moment of the last loss, and the frame drawn at once on the restoration.
+ */
+const contextSeen = { lost: 0, restored: 0, lostAt: null, frame: null };
+/** The atlas drawn again after a restored context, to be waited for before glyphs are read. */
+let atlasBack = Promise.resolve();
+/**
+ * The page's clock while the sleep part waits for the machine to sleep: its last tick (by the
+ * wall clock, which runs on while the machine sleeps), the pause, and the moment of waking.
+ */
+const watch = { on: false, last: 0, gap: 0, wokeAt: null };
 let part = "start";
+
+function clearContextSeen() {
+  contextSeen.lost = 0;
+  contextSeen.restored = 0;
+  contextSeen.lostAt = null;
+  contextSeen.frame = null;
+}
+
+/**
+ * A tick of the page's clock while the sleep part waits: a pause longer than SLEEP_GAP_MS is
+ * the sleep, and the first tick after it is the moment of waking. The loop of the sleep part
+ * calls it, and so do the events of the context, which may come first after waking.
+ */
+function tick() {
+  if (!watch.on || watch.wokeAt !== null) return;
+  const now = Date.now();
+  if (now - watch.last > SLEEP_GAP_MS) {
+    watch.gap = now - watch.last;
+    watch.wokeAt = performance.now();
+  } else {
+    watch.last = now;
+  }
+}
 
 // ---------------------------------------------------------------- the page's furniture
 
@@ -351,21 +384,42 @@ async function makeScene() {
     far_rects: scene.farCounts.rects,
     tiles: scene.count,
   });
-  canvas.addEventListener("webglcontextlost", () => {
+  canvas.addEventListener("webglcontextlost", (event) => {
+    if (event.target !== canvas) return;
+    tick();
     contextSeen.lost += 1;
+    contextSeen.lostAt = performance.now();
     line("context-event", { kind: "lost", part });
   });
-  canvas.addEventListener("webglcontextrestored", () => {
+  canvas.addEventListener("webglcontextrestored", (event) => {
+    if (event.target !== canvas) return;
+    tick();
     contextSeen.restored += 1;
     line("context-event", { kind: "restored", part });
-    // PixiJS sends again what it keeps; the atlas's pages were let go once sent, so they
-    // are drawn again.
-    try {
-      if (atlas) atlas.rebuild();
-      scene.nearKey = null;
-    } catch (error) {
-      line("error", { part, text: String(error) });
-    }
+    // As the program's map would, the view is drawn again at once, before the atlas is: the
+    // known frame needs the squares alone, which PixiJS sends again from what it keeps. A line
+    // that the form does not list says how long after waking (or after the loss) it came, and
+    // whether its square read back at once has its colour.
+    const drawnAt = performance.now();
+    const pixelOk = knownSquare();
+    contextSeen.frame = { at: drawnAt, pixelOk };
+    line("restored-frame", {
+      part,
+      since_wake: watch.wokeAt === null ? -1 : drawnAt - watch.wokeAt,
+      since_lost: contextSeen.lostAt === null ? -1 : drawnAt - contextSeen.lostAt,
+      pixel_ok: pixelOk,
+    });
+    // The atlas's pages were let go once sent, so they are drawn again, once the frame above
+    // has been shown, since drawing them holds the page for seconds.
+    atlasBack = (async () => {
+      await painted();
+      try {
+        if (atlas) atlas.rebuild();
+        scene.nearKey = null;
+      } catch (error) {
+        line("error", { part, text: String(error) });
+      }
+    })();
   });
   await flush();
 }
@@ -476,18 +530,23 @@ function waitForContext(kind, ms) {
 async function trials() {
   part = "trial";
   await nextFrame();
-  contextSeen.lost = 0;
-  contextSeen.restored = 0;
+  clearContextSeen();
   let started = performance.now();
   let lose = scene.gl.getExtension("WEBGL_lose_context");
   lose.loseContext();
   const lost = await waitForContext("lost", 3000);
+  const asked = performance.now();
   lose.restoreContext();
   const restored = await waitForContext("restored", 10000);
+  // The known square as the handler of the restoration read it back, before any other frame.
+  const first = contextSeen.frame;
+  await atlasBack;
   await nextFrame();
   line("trial-restore", {
     lost,
     restored,
+    first_pixel_ok: first ? first.pixelOk : 0,
+    first_ms: first ? first.at - asked : -1,
     pixel_ok: knownSquare(),
     ...inkFields(),
     ms: performance.now() - started,
@@ -495,7 +554,7 @@ async function trials() {
   await flush();
 
   await nextFrame();
-  contextSeen.lost = 0;
+  clearContextSeen();
   started = performance.now();
   lose = scene.gl.getExtension("WEBGL_lose_context");
   lose.loseContext();
@@ -533,8 +592,7 @@ async function sleepPart(title, screen) {
     await flush();
     return;
   }
-  contextSeen.lost = 0;
-  contextSeen.restored = 0;
+  clearContextSeen();
   await flush();
   let refused = "";
   const leave = "<p>If the machine does not go to sleep, press <kbd>N</kbd> to leave this part out.</p>";
@@ -552,16 +610,19 @@ async function sleepPart(title, screen) {
   key(["n"]).then(() => {
     left = true;
   });
-  // The page's clock stops while the machine sleeps: a pause longer than SLEEP_GAP_MS is the sleep.
-  let last = Date.now();
-  let gap = 0;
-  while (gap === 0 && !left) {
+  // The page's clock stops while the machine sleeps: a pause longer than SLEEP_GAP_MS is the
+  // sleep, seen by this loop or by an event of the context, whichever comes first.
+  watch.on = true;
+  watch.last = Date.now();
+  watch.gap = 0;
+  watch.wokeAt = null;
+  while (watch.wokeAt === null && !left) {
     await wait(200);
-    const now = Date.now();
-    if (now - last > SLEEP_GAP_MS) gap = now - last;
-    last = now;
+    tick();
   }
-  if (gap === 0) {
+  watch.on = false;
+  const gap = watch.gap;
+  if (watch.wokeAt === null) {
     line("sleep", { slept: 0, before_ok: before, refused: refused ? 1 : 0 });
     await flush();
     return;
@@ -571,6 +632,7 @@ async function sleepPart(title, screen) {
   const woke = performance.now();
   show(title, "<p>Welcome back. Nothing to do: wait a few seconds.</p>", "low");
   await wait(RESTORE_WAIT_MS);
+  await atlasBack;
   part = "sleep-after";
   const lost = contextSeen.lost > 0 || (scene.gl ? scene.gl.isContextLost() : true) ? 1 : 0;
   const restored = contextSeen.restored > 0 && !scene.gl.isContextLost() ? 1 : 0;
