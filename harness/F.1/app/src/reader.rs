@@ -9,9 +9,11 @@
 //!   the scan's time and its frame number, and returns a number, zero (file 03). The count and
 //!   the frame are read as 32-bit integers, the lower half of the register either way;
 //! - a contact's record is 96 bytes (file 03). The framework does not give its length, so the
-//!   first scans are checked: identifiers small, states known, positions on the pad, the
-//!   record's own frame and time matching the scan's. Where a check fails, the reader stops and
-//!   logs `reader_ended` with `checks_failed`; where no device is found, with `no_device`.
+//!   first scans of each count of contacts are checked, one contact, two, three and more each
+//!   apart, since a wrong length shows only from the second record on: identifiers small,
+//!   states known, positions on the pad, the record's own frame and time matching the scan's.
+//!   Where a check fails, the reader stops and logs `reader_ended` with `checks_failed`; where
+//!   no device is found, with `no_device`.
 //!
 //! Every contact is logged whole, its 96 bytes in hexadecimal, beside the fields read from it:
 //! the float at byte 52, which file 03 takes for the pressure, and the float at byte 48, which
@@ -35,7 +37,8 @@ use crate::{fields, log, stream};
 const FRAMEWORK: &CStr = c"/System/Library/PrivateFrameworks/MultitouchSupport.framework/MultitouchSupport";
 /// The length of a contact's record, from file 03.
 pub const RECORD: usize = 96;
-/// How many scans with contacts are checked before the reader is trusted.
+/// How many scans of each count of contacts are checked before the reader trusts that count
+/// (R9 of the build's repair).
 const CHECKED_SCANS: u32 = 30;
 
 type Device = *mut c_void;
@@ -273,7 +276,9 @@ pub fn report() -> Vec<String> {
 // The callback and its checks.
 
 struct Scans {
-    checked: u32,
+    /// For each count of contacts, how many scans of that count this start of the reader has
+    /// checked.
+    checked: HashMap<usize, u32>,
     /// Live identifiers of contacts and the stroke each belongs to.
     strokes: HashMap<i32, u64>,
     next_stroke: u64,
@@ -360,9 +365,10 @@ extern "C" fn on_scan(_device: Device, contacts: *const u8, count: i32, timestam
     let bytes = if count == 0 { &[][..] } else { unsafe { std::slice::from_raw_parts(contacts, count * RECORD) } };
     let pen_at = crate::capture::PEN_AT.lock().map(|p| *p).unwrap_or((0.0, 0.0, false));
     let mut held = SCANS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let scans = held.get_or_insert_with(|| Scans { checked: 0, strokes: HashMap::new(), next_stroke: base(), next_scan: base() });
-    if count > 0 && scans.checked < CHECKED_SCANS {
-        scans.checked += 1;
+    let scans = held.get_or_insert_with(|| Scans { checked: HashMap::new(), strokes: HashMap::new(), next_stroke: base(), next_scan: base() });
+    let checked = scans.checked.entry(count).or_insert(0);
+    if count > 0 && *checked < CHECKED_SCANS {
+        *checked += 1;
         for record in bytes.chunks_exact(RECORD) {
             if let Some(wrong) = check(record, frame, timestamp) {
                 drop(held);
@@ -477,7 +483,7 @@ fn start() {
     if let Ok(mut scans) = SCANS.lock()
         && let Some(scans) = scans.as_mut()
     {
-        scans.checked = 0;
+        scans.checked.clear();
         scans.strokes.clear();
     }
     RUNNING.store(true, Ordering::SeqCst);
