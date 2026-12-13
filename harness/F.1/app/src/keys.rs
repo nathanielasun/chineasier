@@ -107,6 +107,10 @@ struct Part9 {
 static PART9: Mutex<Option<Part9>> = Mutex::new(None);
 static ARMED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
+fn is_modifier(code: &str) -> bool {
+    ["Shift", "Control", "Alt", "Meta", "CapsLock", "Fn"].iter().any(|m| code.starts_with(m))
+}
+
 /// How long a key waits for the page to report it before it is logged as unheard.
 const PAIR_MS: f64 = 400.0;
 
@@ -158,10 +162,18 @@ pub fn flush() {
             }
             let pending = p.pending.remove(index);
             let start = pending.tap.map_or(pending.rx, |(down, _)| down) - 100.0;
-            let found_down = p
-                .heard
-                .iter()
-                .position(|h| !h.used && h.down && h.rx >= start && h.rx <= end && (pending.tap.is_none() || h.code == pending.key));
+            let fits = |h: &Heard| !h.used && h.down && h.rx >= start && h.rx <= end;
+            // A tap is paired with its own key alone. A key is paired with the same code first,
+            // and else with the first key the page heard that is no modifier, so that a code
+            // reported wrongly is found and a Shift held with the key is not taken for it.
+            let found_down = if pending.tap.is_some() {
+                p.heard.iter().position(|h| fits(h) && h.code == pending.key)
+            } else {
+                p.heard
+                    .iter()
+                    .position(|h| fits(h) && h.code == pending.key)
+                    .or_else(|| p.heard.iter().position(|h| fits(h) && !is_modifier(&h.code)))
+            };
             let mut code = String::new();
             let mut page_held = None;
             if let Some(i) = found_down {
