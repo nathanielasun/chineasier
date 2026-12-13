@@ -23,9 +23,18 @@ no other), as one of:
     s002 fails
     s003 none: no part 3 in the session
     s006 none: no answer s006_seen
+    s010 none: part 10 was not finished
+    s006 none: part 6 had a wait passed: touch
 
 `none` means that no result file was written for the statement, and the words after the
-colon say why: the session lacks the statement's part, or an answer it needs.
+colon say why: the session lacks the statement's part, or an answer it needs, or a part that
+it reads was not finished or had a wait passed (the convention "A statement is given only
+over a part that was finished" below). For a part not finished the line is `none: part N was not finished`, with the
+part's number. For a wait passed it is `none: part N had a wait passed: W`, or `had waits
+passed: W1, W2` for more than one, each wait named once, by its name in the `note` line, in
+the order of the notes' `rx`. Where both are so, the line says that the part was not finished
+alone. Where a statement reads two parts and each is at fault, the line names the first of
+them in the statement's own order (the order in which its section below names them).
 
 **A rehearsal gives no result.** Where `build.json` has `"rehearsal": true`, the session is a
 made-up one that the application played to itself (the last section). The reckoning reads it
@@ -41,7 +50,12 @@ minutes, which is expected.
   is true when the tree had changes under `harness/F.1/` when the application was built. The
   `commit` of every result is this one. When `dirty` is true, every result's `note` contains the words
   `changes under harness/F.1/`, and when it is false no note does.
-- `log.jsonl`: one JSON object on each line, in the order of `rx`.
+- `log.jsonl`: one JSON object on each line, in the order in which the lines were written. That
+  is not the order of `rx`: the page sends its `ink` lines in batches, so an `ink` line can stand
+  after the lines of a later `rx`, and lines of two threads can stand microseconds out of order.
+  Nothing is reckoned from a line's place in the file. Where an order is needed, it is the order of
+  `rx`, on the one clock that this form gives (lines of the same `rx` keep the order in which they
+  stand in the file).
 - `answers.json`: one object. Each owner's answer is a number, 0 or 1, under the name given
   with its statement below.
 
@@ -65,8 +79,8 @@ Every line except `device` has a `part`, a whole number: the number of the state
 part of the session asked for it, so that `part` 1 is the strokes of statement 1, which
 statements 2, 3, 4 and 7 read as well. Part 0 is the trial of five seconds, which no
 statement reads. A part is in the session when some line that is read has its number and is
-of a kind other than `mark`, `note` and `rawscan`: a part with nothing but marks, notes and
-raw scans, or with nothing after its last `start` mark, is not in the session. It also has a `tag`, a string, where the part has sets or blocks. Positions `x`
+of a kind other than `mark`, `note`, `rawscan` and `done`: a part with nothing but marks, notes,
+raw scans and `done` lines, or with nothing after its last `start` mark, is not in the session. It also has a `tag`, a string, where the part has sets or blocks. Positions `x`
 and `y` run from 0 to 1 from the lower left corner of the pad on both paths.
 
 | `kind` | Other fields |
@@ -88,22 +102,34 @@ and `y` run from 0 to 1 from the lower left corner of the pad on both paths.
 | `event` | `name`, and the fields of the name: `palm_arrives`; `write_mode_ended` (`asked` 0 or 1, `cause`); `watcher_helped` (`worked` 0 or 1); `crash_unplanned`; `reader_ended` (`cause`: `no_device` or `checks_failed`, for the reader of the private framework switching itself off; with `checks_failed` also `check`, a sentence saying which check failed, and `count`, `cb_time`, `cb_frame` and `raw` of the scan that failed it, as a `rawscan` line has them); `planned_kill` (`tag`: the run of part 18, written by the application for a planned kill of part 18 before it sends itself the signal; the reckoning reads nothing of it) |
 | `mark` | `name`: `start` (a part begun from its beginning, not one taken up again where it stood), or `begin`, `end` of a part that is timed |
 | `rawscan` | one scan of the private framework, written after the reader has switched itself off on a failed check and goes on in a raw-only way for the rest of that start of the reader, with no field read: `count` (the callback's count of contacts), `cb_time`, `cb_frame` (the callback's time and frame as given) and `raw` (the bytes as given, hexadecimal, `count` times 192 digits) |
-| `note` | a wait that the owner passed by the key the foot of the screen shows, in any part or in the trial (part 0): `wait`, the name of the wait |
+| `done` | a part came to its end: `part`, and `tag` (the tag in force). The page writes it once, when the part's run is over and the part's last step has been taken (`h.done`), so a part left in its middle has none after its `start` mark. Part 18 has one `done` line, after both its runs, since a run of it is ended by its kill. It is in no number, in no path's fastest delivery, and makes no part present. The last section of "Conventions of the reckoning" says what is read of it |
+| `note` | a wait that the owner passed by the key the foot of the screen shows, in any part or in the trial (part 0): `wait`, the name of the wait: `hold`, `strokes`, `choice`, `choices`, `touch`, `device`, `answer:<name>`, `proceed`, `clicks`, `palms`, `focus_away`, `focus_back`, `taps`, `keys`, `keyboard_second`, `keyboard_pinyin`, `keyboard_back`, `escape`, `window_<kind>`, `sleep`, `wake`, `wake_return`, `ten_minutes`, `kill_stroke`. A pass of `proceed` carries on as the key Return does and changes nothing |
 
 ## Conventions of the reckoning
 
-- **The lines that are read.** The reckoning leaves out every `rawscan` and every `note` line:
-  they are in no number, in no path's fastest delivery, and they make no part present. A part
-  that is done again from its beginning is reckoned from its last beginning: for every part
-  but 18, the lines that are read are the lines of that part (by `part`) that come after the
-  part's last `mark` named `start` in the log (in the order of the log), and a part with no
-  `start` mark is read whole. Part 18 is read whole always, whatever `start` marks it has (its
-  runs are taken up again where they stood). Each part has its own last `start`: a statement
+- **The lines that are read.** The reckoning leaves out every `rawscan`, `note` and `done` line from
+  the numbers: they are in no number, in no path's fastest delivery, and they make no part present.
+  A part that is done again from its beginning is reckoned from its last beginning. The log is
+  read in the order of `rx`, not of the file (the section on the session folder), so that a part's
+  last `start` mark is the one of the greatest `rx`, and for every part but 18 the lines that are
+  read are the lines of that part (by `part`) whose `rx` is not before the `rx` of that mark; a part
+  with no `start` mark is read whole. Part 18 is read whole always, whatever `start` marks it has
+  (its runs are taken up again where they stood). Each part has its own last `start`: a statement
   that reads two parts, as statements 3 and 4 and 7 do, reads each from its own, and the
   `start` mark of one part says nothing of another. The `begin` and `end` marks of a timed part
   keep their meaning among the lines that are read. The path's fastest delivery (statement 8)
   stays over every line of the path in the whole session, read or not. A part may be left out
   wholly by this rule: a part begun again and left before any line of it, has no result.
+- **A statement is given only over a part that was finished, with no wait passed.** This is
+  looked at before the numbers, for each part that the statement reads, and in the lines of that
+  part that are read (so for part 18, in the whole session). Where the part has no `done` line
+  among them, the statement is `none` and its line says that the part was not finished. Where
+  the part has a `note` line among them whose `wait` is not `proceed`, the statement is `none` and
+  its line says each wait that was passed. A `note` of `proceed` is as if it were not there. Such
+  a statement gives neither `holds` nor `fails` and writes no result file; the sentences are in
+  the section on the command. The check is for a part that is in the session: a part that is
+  not in it is `none` for that reason, as before. A `done` line of an attempt before the part's
+  last `start` mark says nothing of the last.
 - A sample of the documented path is a `touch` line, of the private one a `contact` line.
   Its stroke is its path and its `stroke` field. Its position in millimetres, on both paths,
   is `x` times the `width_mm` and `y` times the `height_mm` of the documented path's `device`

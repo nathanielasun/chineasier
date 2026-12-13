@@ -7,6 +7,10 @@ test_build.py). The test then makes exactly these starts of `f1-harness`, and no
    0 (a build that does not know the flag refuses it), nothing more is started.
 2. `--rehearse --session NAME`, with `F1_CURSOR_TRAP=1` in its environment, each with a timeout of four
    minutes, again after each end by a signal (a planned kill of part 18) and at most five times in all.
+   The watcher holds the lock for some tens of milliseconds after a planned kill, so a start that ends
+   with 75 straight after a start that ended by a signal is tried again after a second, at most ten times
+   for each such end, and is not counted among the five. A 75 at the first start, or after a start that
+   ended in any other way, fails the test.
 
 It starts neither `f1-watcher` nor `f1-restore`, and runs nothing that moves, detaches or hides the pointer or
 that makes key or pointer events. A rehearsal makes no call on the cursor (harness/F.1/SESSION.md, last
@@ -26,6 +30,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -34,7 +39,9 @@ from test_build import TRAP_STATUS, built, environment, start, tree
 
 LOCK_STATUS = 75
 LIMIT = 4 * 60  # seconds, for each start
-MOST = 5  # starts in all
+MOST = 5  # starts in all, those that found the lock held after a planned kill not counted
+RETRIES = 10  # for each end by a signal
+RETRY_AFTER = 1  # second
 
 
 class Rehearsal(unittest.TestCase):
@@ -51,8 +58,13 @@ class Rehearsal(unittest.TestCase):
         name = f"rehearsal-test-{os.getpid()}"
         statuses: list[int] = []
         said = ""
-        for number in range(1, MOST + 1):
-            with open(holder / f"{number}.out", "wb") as out, open(holder / f"{number}.err", "wb") as err:
+        counted = 0  # starts that count among the five
+        tries = 0  # starts made, for the names of the output files
+        retries = 0  # starts again after the last end by a signal
+        after_signal = False  # the last start that counted ended by a signal
+        while counted < MOST:
+            tries += 1
+            with open(holder / f"{tries}.out", "wb") as out, open(holder / f"{tries}.err", "wb") as err:
                 process = subprocess.Popen(
                     [str(built()), "--rehearse", "--session", name], cwd=tree(), env=environment(True),
                     stdin=subprocess.DEVNULL, stdout=out, stderr=err,
@@ -62,15 +74,22 @@ class Rehearsal(unittest.TestCase):
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait()
-                    self.fail(f"start {number} of the rehearsal did not end within {LIMIT} seconds; statuses {statuses}")
-            standard_error = (holder / f"{number}.err").read_text(errors="replace")[-2000:]
+                    self.fail(f"start {tries} of the rehearsal did not end within {LIMIT} seconds; statuses {statuses}")
+            standard_error = (holder / f"{tries}.err").read_text(errors="replace")[-2000:]
             said = f"statuses {statuses + [status]}\nstderr of the last start:\n{standard_error}"
             statuses.append(status)
             self.assertNotEqual(status, TRAP_STATUS, "the rehearsal reached the function on the cursor\n" + said)
             if status == LOCK_STATUS:
+                if after_signal and retries < RETRIES:
+                    retries += 1  # the watcher of a planned kill still holds the lock: again, not counted
+                    time.sleep(RETRY_AFTER)
+                    continue
                 self.fail(
                     "the lock is held and a session may be running: the rehearsal was not started again\n" + said
                 )
+            counted += 1
+            after_signal = status < 0
+            retries = 0
             if status >= 0:
                 break  # 0 is the end; a positive status that is not 0 is a part that did not come to its end
         self.assertEqual(statuses[-1], 0, f"the last start did not end with 0 (a status below 0 is a signal)\n{said}")

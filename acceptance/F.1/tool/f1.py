@@ -89,6 +89,7 @@ class Log:
         self.rows: list[dict] = []
         self.strokes = 0
         self.scans = 0
+        self.open: set[int] = set()  # parts that `lines()` gives no `done` line (left in their middle)
 
     def put(self, kind: str, rx: float, t: float | None = None, **fields: object) -> None:
         row: dict = {"kind": kind, "t": rx if t is None else t, "rx": rx}
@@ -108,10 +109,30 @@ class Log:
         self.put("mark", rx, part=part, name="start")
         return self
 
-    def note(self, part: int, rx: float, wait: str = "idle") -> "Log":
-        """A wait that the owner passed by the key of the foot of the screen."""
+    def note(self, part: int, rx: float, wait: str = "proceed") -> "Log":
+        """A wait that the owner passed by the key of the foot of the screen. The default is the wait that
+        carries on as Return does and changes nothing (SESSION.md, the convention on a finished part)."""
         self.put("note", rx, part=part, wait=wait)
         return self
+
+    def done(self, part: int, rx: float) -> "Log":
+        """A `done` line written by hand, where `lines()` is not to put it after the part's last line."""
+        self.put("done", rx, part=part)
+        return self
+
+    def unfinished(self, *parts: int) -> "Log":
+        """Leave out the `done` line that `lines()` gives each part: these parts were left in their middle."""
+        self.open.update(parts)
+        return self
+
+    def pass_key(self, part: int, rx: float, wait: str) -> "Log":
+        """What the application writes when the owner presses the pass key (P) in `part` at a wait: the
+        native path's `nativekey` and the page's `pagekey` lines (a press and a release) of `KeyP`, then the
+        `note` that names the wait. The `done` line, if the part is then finished, is `lines()`'s."""
+        self.put("nativekey", rx, rx - 2, part=part, code="KeyP", repeat=0, shift=0)
+        self.put("pagekey", rx + 0.25, part=part, code="KeyP", down=1, page_t=rx + 0.125)
+        self.put("pagekey", rx + 0.5, part=part, code="KeyP", down=0, page_t=rx + 0.375)
+        return self.note(part, rx + 0.75, wait)
 
     def rawscan(self, part: int, tag: str, rx: float, count: int = 1, pressure: float = 1000.0) -> "Log":
         """A scan of the raw-only reader: `count` records, each with `pressure` (a value no real session
@@ -210,7 +231,22 @@ class Log:
         return sid
 
     def lines(self) -> list[dict]:
-        return sorted(self.rows, key=lambda row: row["rx"])  # stable: ties keep their order
+        """The log in the order of `rx` (stable: ties keep their order), with the `done` line that the
+        application writes at the end of each part (not the trial, part 0): 1 ms after the part's last
+        line, unless the part is in `open` or already has a `done` line after its last other line."""
+        rows = list(self.rows)
+        for part in sorted({row["part"] for row in rows if "part" in row and row["part"] > 0}):
+            if part in self.open:
+                continue
+            mine = [row for row in rows if row.get("part") == part]
+            others = [row["rx"] for row in mine if row["kind"] != "done"]
+            if not others:
+                continue
+            last = max(others)
+            if any(row["kind"] == "done" and row["rx"] >= last for row in mine):
+                continue
+            rows.append({"kind": "done", "t": last + 1, "rx": last + 1, "part": part})
+        return sorted(rows, key=lambda row: row["rx"])
 
 
 class Outcome:

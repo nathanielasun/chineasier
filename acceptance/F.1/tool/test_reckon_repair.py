@@ -1,7 +1,8 @@
 """Statement 19 for what the build's repair added to the form of a session (harness/F.1/SESSION.md):
 a part done again is read from its last `start` mark (R5), the `rawscan` lines and the fields that the
 `reader_ended` event gained (R3), the `note` lines (R2), and a rehearsal's session, which gives its
-eighteen lines and no file.
+eighteen lines and no file, a statement given only over a part that was finished with no wait passed (S1), and
+the order of the log, which is that of `rx` (S2).
 
 Each session is made up in `f1.py` and worked out by hand in the comments; each says in a line which
 wrong reckoning it catches. The sessions of the other files are reused through their modules, so that no
@@ -14,7 +15,7 @@ import unittest
 
 import test_reckon_capture as capture
 import test_reckon_force as force
-from f1 import Log, ReckonCase
+from f1 import PLACES, Log, ReckonCase
 
 MINUTE = 60000
 
@@ -150,6 +151,43 @@ class PartDoneAgain(ReckonCase):
         out = self.reckon(capture.Statement8.session(extra=[touch, mark]))
         self.check(out, 8, "holds", values={"latency_own_median_ms": 15, "latency_own_p95_ms": 87})
 
+    def test_s019_order_s008_an_ink_line_of_a_left_attempt_written_after_the_next_start_is_not_read(self) -> None:
+        # Catches the order of the file used for the last start: part 8 is begun again at rx 600, and an `ink`
+        # line of the left attempt (rx 500, its latency 5000 from the touch and from Rust) is written after the
+        # mark, as the page's batches do. By `rx` it is before the mark: not read, and the figures are those of
+        # the plain session of statement 8 (10 and 82, 10 and 77.2). Its delivery, -96, is the least already.
+        log = capture.Statement8.session()
+        log.start(8, 600)
+        log.put("ink", 500, 596, part=8, stroke=2, frame=5500)
+        rows = log.lines()
+        stale = rows.pop([i for i, row in enumerate(rows) if row["kind"] == "ink" and row["rx"] == 500][0])
+        rows.insert([i for i, row in enumerate(rows) if row["kind"] == "mark"][0] + 1, stale)
+        out = self.reckon(rows)
+        self.check(
+            out, 8, "holds",
+            values={"latency_own_median_ms": 10, "latency_own_p95_ms": 82, "latency_rust_median_ms": 10,
+                    "latency_rust_p95_ms": 77.2},
+        )
+
+    def test_s019_order_s008_an_ink_line_written_before_the_start_with_an_rx_after_it_is_read(self) -> None:
+        # Catches the order of the file used for the last start: part 8 is begun again at rx 800 and an `ink`
+        # line of rx 1400 (frame 1406, its touch's time brought to 1396: 10 from the touch, 6 from Rust) is
+        # written before the mark. It is read: own 10, 10, 10, 10, 10, 100 give the median 10 and the 95th
+        # percentile at position 4.75, 10 + 0.75 * 90 = 77.5; from Rust 6, 6, 8, 10, 10, 94 give the median 9
+        # and 10 + 0.75 * 84 = 73.
+        log = capture.Statement8.session()
+        log.start(8, 800)
+        log.put("ink", 1400, 1492, part=8, stroke=2, frame=1406)
+        rows = log.lines()
+        late = rows.pop([i for i, row in enumerate(rows) if row["kind"] == "ink" and row["rx"] == 1400][0])
+        rows.insert([i for i, row in enumerate(rows) if row["kind"] == "mark"][0], late)
+        out = self.reckon(rows)
+        self.check(
+            out, 8, "holds",
+            values={"latency_own_median_ms": 10, "latency_own_p95_ms": 77.5, "latency_rust_median_ms": 9,
+                    "latency_rust_p95_ms": 73},
+        )
+
 
 class RawScansAndNotes(ReckonCase):
     """R3 and R2: `rawscan` and `note` lines are left out of every number and of every part's presence."""
@@ -223,16 +261,19 @@ class RawScansAndNotes(ReckonCase):
                     "ended_after": 1, "pointer_moved_held": 0, "pointer_moved_free": 60},
         )
 
-    def test_s019_note_s015_a_part_whose_wait_was_passed_lacks_what_the_wait_would_have_given(self) -> None:
-        # Catches a note made up into what the wait gives: part 15 with its marks and its notes but no touch
-        # in the minutes after the first three has a minute with none, and fails by its numbers; nothing is
-        # made up (3 minutes with a touch, 10 held).
+    def test_s019_note_s015_a_part_whose_waits_were_passed_is_given_no_verdict_and_nothing_made_up(self) -> None:
+        # Catches a verdict over a part that lacks what its waits would have given: part 15 with its marks and
+        # its notes of `loop` but no touch in the minutes after the first three would fail by its numbers (3
+        # minutes with a touch, 10 held); the statement is `none` instead, and no file is written.
         log = capture.Statement15.session(skip=None)
         log.rows = [row for row in log.rows if not (row["kind"] == "touch" and row["rx"] > 1000 + 3 * MINUTE)]
         for k in range(3, 10):
             log.note(15, 1000 + MINUTE * k + 100, "loop")
         out = self.reckon(log)
-        self.check(out, 15, "fails", values={"minutes_held": 10, "minutes_with_touch": 3})
+        line = FinishedParts.none_line(self, out, 15)
+        self.assertRegex(line, r"\bpart 15\b", line)
+        self.assertIn("loop", line)
+        self.assertFalse(out.has(15), out.said())
 
     def test_s019_planned_kill_s018_an_event_of_a_planned_kill_changes_no_number(self) -> None:
         # Catches a planned_kill read as a crash or as a run: one for each planned run, written before its
@@ -246,6 +287,129 @@ class RawScansAndNotes(ReckonCase):
             values={"ring_pointer_moved": 100, "stroke_pointer_moved": 50, "unplanned_samples": 1,
                     "ring_watcher_helped": 0, "stroke_watcher_helped": 0},
         )
+
+
+class FinishedParts(ReckonCase):
+    """S1: a statement is given only over a part that was finished (a `done` line after its last `start`)
+    with no wait passed (no `note` whose wait is not `proceed`); else its line is `none`, naming the part,
+    with no verdict and no file."""
+
+    def none_line(self, out, number: int) -> str:
+        found = [line for line in out.lines() if line.startswith(f"s{number:03d} ")]
+        self.assertEqual(len(found), 1, out.said())
+        self.assertTrue(found[0].startswith(f"s{number:03d} none: "), f"not a none line with its reason: {found[0]}\n" + out.said())
+        return found[0]
+
+    def not_finished(self, out, number: int, part: int) -> None:
+        line = self.none_line(out, number)
+        self.assertRegex(line, rf"\bpart {part}\b", line)
+        self.assertIn("not finished", line)
+        self.assertFalse(out.has(number), out.said())
+
+    def waits_passed(self, out, number: int, part: int, *waits: str) -> None:
+        line = self.none_line(out, number)
+        self.assertRegex(line, rf"\bpart {part}\b", line)
+        self.assertIn("passed", line)
+        for wait in waits:
+            self.assertIn(wait, line)
+        self.assertFalse(out.has(number), out.said())
+
+    @staticmethod
+    def rim_touches(log: Log, places: list[str], count: int = 10) -> Log:
+        """`count` rim touches at each place, 1 mm from the edge, each asked for: none is at fault."""
+        t = 1000
+        for place in places:
+            for _ in range(count):
+                tag = f"{place}/rim"
+                sid = log.touch_stroke(10, tag, [], t0=t, x0=0.5, y=1 / 64)
+                log.put("ask", t, part=10, tag=tag, stroke=sid)
+                t += 100
+        return log
+
+    def test_s019_done_s006_a_part_after_the_pass_key_is_given_no_verdict(self) -> None:
+        # Catches a verdict over a part whose wait was passed: the plain session of statement 6 (which holds),
+        # with the lines the application leaves for the pass key in part 6 (KeyP native, page press and
+        # release, the note of the wait `touch`); the part has its start mark and its done line.
+        log = capture.Statement6.session()
+        log.start(6, 500)
+        log.pass_key(6, 1500, "touch")
+        out = self.reckon(log)
+        self.waits_passed(out, 6, 6, "touch")
+
+    def test_s019_done_s010_a_ring_with_a_place_passed_and_no_fault_is_given_no_verdict(self) -> None:
+        # Catches a rule that counts faults holding over what was never asked: seventy rim touches, ten at each
+        # of seven places, none at fault (rim_bad_total 0), the eighth place (W) passed at the wait `touch`.
+        log = self.rim_touches(Log().devices(), PLACES[:7])
+        log.start(10, 500)
+        log.note(10, 8000, "touch")
+        out = self.reckon(log)
+        self.waits_passed(out, 10, 10, "touch")
+
+    def test_s019_done_s010_a_part_left_in_its_middle_is_given_no_verdict(self) -> None:
+        # Catches a verdict over a part with no `done` line: five rim touches of one place, none at fault, and
+        # the part left there.
+        log = self.rim_touches(Log().devices(), ["NW"], count=5).unfinished(10)
+        out = self.reckon(log)
+        self.not_finished(out, 10, 10)
+
+    def test_s019_done_s006_a_note_of_proceed_alone_reads_as_it_does_without_the_note(self) -> None:
+        # Catches a pass of `proceed` taken for a wait passed: the plain session of statement 6 with notes of
+        # `proceed` gives the same verdict and numbers as without them.
+        plain = self.reckon(capture.Statement6.session())
+        log = capture.Statement6.session()
+        log.note(6, 1200, "proceed")
+        log.note(6, 20300, "proceed")
+        out = self.reckon(log)
+        self.assertEqual(self.check(out, 6, "holds")["numbers"], self.check(plain, 6, "holds")["numbers"])
+
+    def test_s019_done_s006_a_part_begun_again_is_judged_by_its_last_attempt_alone(self) -> None:
+        # Catches a note of the first attempt held against the last: part 6 was begun at rx 100, a wait was
+        # passed (rx 400) and it was finished (rx 500); it was begun again at rx 800 and finished with no wait
+        # passed. It is given, by its last attempt: one touch began before (the first attempt's would be two).
+        log = Log().devices()
+        log.start(6, 100)
+        log.touch_stroke(6, "before", [1, 1, 1], t0=300)
+        log.note(6, 400, "touch")
+        log.done(6, 500)
+        log.start(6, 800)
+        for row in capture.Statement6.session().rows:
+            if row["kind"] != "device":
+                log.rows.append(row)
+        out = self.reckon(log)
+        self.check(out, 6, "holds", values={"began_before": 1, "ended_before": 1, "began_after": 1})
+
+    def test_s019_done_s006_a_part_finished_before_it_was_begun_again_and_left_is_not_finished(self) -> None:
+        # Catches a `done` line looked for in the whole part: the first attempt (rx 100 to 500) was finished,
+        # the part was begun again at rx 800 and left after the plain session's lines, with no done line after
+        # that mark.
+        log = Log().devices()
+        log.start(6, 100)
+        log.touch_stroke(6, "before", [1, 1, 1], t0=300)
+        log.done(6, 500)
+        log.start(6, 800)
+        for row in capture.Statement6.session().rows:
+            if row["kind"] != "device":
+                log.rows.append(row)
+        log.unfinished(6)
+        out = self.reckon(log)
+        self.not_finished(out, 6, 6)
+
+    def test_s019_done_s003_a_statement_that_reads_two_parts_names_the_one_with_the_wait_passed(self) -> None:
+        # Catches a check made on one part of two: statement 3 reads part 1 and part 3; part 1 is finished and
+        # clean and a wait of part 3 (`clicks`) was passed.
+        log = force.doc_log()
+        log.note(3, 5500, "clicks")
+        out = self.reckon(log)
+        self.waits_passed(out, 3, 3, "clicks")
+
+    def test_s019_done_s018_part_18_is_read_whole_for_its_notes_though_a_start_stands_in_its_middle(self) -> None:
+        # Catches the last start applied to part 18's notes: a wait of the ring run (`kill_stroke`, at rx
+        # 11000) is passed, and a start mark stands at rx 20000, after it. Part 18 is read whole: no verdict.
+        log = capture.Statement18.session()
+        log.start(18, 20000)
+        log.note(18, 11000, "kill_stroke")
+        out = self.reckon(log)
+        self.waits_passed(out, 18, 18, "kill_stroke")
 
 
 class Rehearsal(ReckonCase):
