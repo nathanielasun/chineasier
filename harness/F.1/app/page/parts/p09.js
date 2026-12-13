@@ -71,6 +71,6 @@ F1.register({
     await h.sleep(h.D.escape_pause_ms);
     await h.answer('s009_alert_sounded', 'After the first alert, did the machine sound its alert at any moment of this part?');
     h.say('<h1>Switch the keyboard back</h1><p>Switch back to your usual keyboard, then press <kbd>Return</kbd>.</p>');
-    await h.key(['Return'], 0, 'keyboard_back');
+    await h.proceed();
   },
 });

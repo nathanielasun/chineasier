@@ -23,7 +23,7 @@ F1.register({
     await h.invoke('arm', { keys: [] });
     if ((await h.next((m) => m.type === 'woke', 0, 'wake')) === h.PASSED) return;
     h.say(`<h1>Welcome back</h1><p>Press <kbd>Return</kbd>, then move a finger on the trackpad for ten seconds and watch the pointer.</p>`);
-    await h.key(['Return'], 0, 'wake_return');
+    await h.proceed();
     await h.setPart(17, 'wake');
     await h.invoke('readings', { every: h.D.wake_readings_every_ms, total: h.D.wake_readings_ms });
     await h.countdown(10, (left) => `<h1>Move a finger on the trackpad, and watch the pointer</h1><p class="big">${left}</p>`, undefined, 'move_finger');
