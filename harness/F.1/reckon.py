@@ -12,7 +12,9 @@ rather than repeat it.
 
 It prints one line for each statement, `sNNN holds`, `sNNN fails` or `sNNN none: <why>`, and
 ends with status 0 whenever the session was read, 2 when it could not be read (and then writes
-nothing). It writes nothing but the results folder. Python's standard library alone.
+nothing). It writes nothing but the results folder, and nothing at all for a rehearsal, a
+session whose `build.json` says the application played it to itself. Python's standard library
+alone.
 """
 
 from __future__ import annotations
@@ -172,6 +174,9 @@ class Session:
             raise Unreadable(f"build.json could not be read: {error}") from error
         self.commit = str(build.get("commit", ""))
         self.dirty = bool(build.get("dirty", False))
+        # A session the application played to itself: its lines are printed, and no file is
+        # written (SESSION.md, "A rehearsal gives no result").
+        self.rehearsal = build.get("rehearsal") is True
         try:
             answers = json.loads((folder / "answers.json").read_text())
         except (OSError, json.JSONDecodeError):
@@ -972,7 +977,8 @@ def main(argv: list[str]) -> int:
     except Unreadable as error:
         print(f"reckon.py: {error}", file=sys.stderr)
         return 2
-    results.mkdir(parents=True, exist_ok=True)
+    if not session.rehearsal:
+        results.mkdir(parents=True, exist_ok=True)
     for number, statement in enumerate(STATEMENTS, 1):
         try:
             verdict, numbers, notes = statement(session)
@@ -990,7 +996,8 @@ def main(argv: list[str]) -> int:
             "numbers": clean(numbers),
             "note": " ".join(notes),
         }
-        (results / f"s{number:03d}.json").write_text(json.dumps(result, indent=2) + "\n")
+        if not session.rehearsal:
+            (results / f"s{number:03d}.json").write_text(json.dumps(result, indent=2) + "\n")
         print(f"s{number:03d} {verdict}")
     return 0
 
