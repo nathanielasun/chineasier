@@ -38,9 +38,9 @@ says that it does not; none of it was tried on this machine.
 2. **Wait 60 seconds** without touching the trackpad or pressing a key: the harness lets go
    by itself.
 3. While the harness's window is still in front, press **Option-Shift-Command-Escape**.
-   Apple's page says that this quits the application in front at once, with no window to
-   answer and no pointer needed. Apple says to press it; some other pages say to hold it for
-   about three seconds, so press it and hold it that long.
+   Apple's page says that this quits the application in front at once. Apple says to press
+   it; some other pages say to hold it for about three seconds, so press it and hold it that
+   long.
 4. Press **Command-Tab** to the terminal that started the harness (the harness lets go when
    its window is no longer in front), and press **Control-C** there. Apple's guide to the
    Terminal says that Control-C ends most commands that run in it, and it ends the harness,
