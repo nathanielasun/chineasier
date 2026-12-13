@@ -119,6 +119,9 @@ struct Plan {
     frame_height: f64,
     shown_width: f64,
     shown_height: f64,
+    /// Whether the screen shows the window's drawing area whole: where it does not, the
+    /// owner's session draws its legs at full screen.
+    fits: bool,
 }
 
 impl Plan {
@@ -168,6 +171,7 @@ impl Plan {
             frame_height,
             shown_width,
             shown_height,
+            fits,
         })
     }
 }
@@ -247,13 +251,14 @@ fn harness_plan(
     )
     .map_err(|error| error.to_string())?;
     let screen = format!(
-        "screen work_width={} work_height={} frame_width={} frame_height={} shown_width={} shown_height={} legs={} again={}",
+        "screen work_width={} work_height={} frame_width={} frame_height={} shown_width={} shown_height={} fits={} legs={} again={}",
         plan.work_width,
         plan.work_height,
         plan.frame_width,
         plan.frame_height,
         plan.shown_width,
         plan.shown_height,
+        u8::from(plan.fits),
         plan.screen,
         u8::from(plan.again)
     );
