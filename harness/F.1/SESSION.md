@@ -49,7 +49,7 @@ minutes, which is expected.
 
 - `build.json`: `{"commit": "<40 hex digits>", "dirty": true}`, and in a rehearsal also
   `"rehearsal": true` (a session of the owner's has no such field, or has it false). `dirty`
-  is true when the tree had changes under `harness/F.1/` when the application was built. The
+  is true when the tree had changes under `harness/F.1/` when the application was built. A session of chosen parts (`--parts`, in the section on the command line) also has `"parts"`: the list of part numbers as it was given, and a whole session lacks the field. The
   `commit` of every result is this one. When `dirty` is true, every result's `note` contains the words
   `changes under harness/F.1/`, and when it is false no note does.
 - `log.jsonl`: one JSON object on each line, in the order in which the lines were written. That
@@ -527,8 +527,30 @@ cursor end the process with the status 87 before any call.
 function, prints one word and ends, making no window, no lock, no watcher and no call:
 `self-check` for the flag `--self-check`, `session` for `--hold-the-pointer`, and `refused`
 for the two together, with a status that is not 0 (the other two end in 0).
-`--hold-the-pointer` is refused with `--self-check`. No test starts anything with
-`--hold-the-pointer` unless `--plan` stands before it, and none unless a first start, `--plan
+`--hold-the-pointer` is refused with `--self-check`.
+
+**`--parts` (W2).** A flag `--parts` takes one argument, the numbers of the parts to sit, whole numbers separated by commas and
+nothing else (`--parts 3,5,11,12,13,15,16,17`). After the trial, the session runs those parts alone, in the order of the sheet (the numeric order of
+the parts) whatever order they were given in, and ends; a part that is not named writes no line (the trial is part 0 and always runs). Part 18's kills
+belong to a whole session: **`--parts` with 18 in the list is refused with the status 2**, and `--plan` prints `refused` for it
+and ends with 2 as well; a start that is not `--plan` makes no window, no lock and no call, and ends with 2. `--parts` goes with `--hold-the-pointer` (`--plan --hold-the-pointer --parts 3,5` prints `session`) and
+with `--rehearse` (`--plan --rehearse --parts 3,5` prints `rehearsal`, ending with 0), and is read as any flag by `--plan`;
+`--self-check` takes no parts. The session folder's `build.json` gains `"parts"`, the list as it was given (an array of whole
+numbers, in the order given), and a whole session lacks the field. A rehearsal with `--parts` plays only those parts and
+gives no result, as any rehearsal.
+
+**The self-check passes a mouse event through `capture::click` (W1).** In a session, AppKit refuses `stage` on a mouse-down
+or a mouse-up and raises, so `click` must never read it there. To try the function with an event object that is real, `--self-check`
+makes, in memory and with AppKit's own constructor, one `NSEvent` of the type mouse-down (with pressure 1.0) and one of the type
+mouse-up (with pressure 0.0), hands each straight to the function `click` that a session uses, and never posts either: no
+`postEvent`, no `sendEvent`, no `CGEventPost`, no `CGEvent` at all in the self-check's code. Its report holds one more line, exactly
+
+    click: down stage 1, up stage 0
+
+which says that the function read the two events without raising and gave the down stage 1 and the up stage 0. Without the line
+(or with the process raising before it) the self-check fails.
+
+No test starts anything with `--hold-the-pointer` unless `--plan` stands before it, and none unless a first start, `--plan
 --self-check`, made once, printed `self-check` and ended in 0; `--self-check` alone is the one
 start a test makes without `--plan`.
 
@@ -565,12 +587,12 @@ chooses it and says which.
   75 while the lock is held; 87 when the cursor function was reached; any other status that is
   not 0, with a sentence on standard error, when a part did not come to its end within its
   time in the table.
-- **`--plan --rehearse`** prints `rehearsal` and ends with 0, making no window, no lock, no
+- **`--plan --rehearse`** (also with `--session NAME` and with `--parts`, as above) prints `rehearsal` and ends with 0, making no window, no lock, no
   watcher and no call. `--rehearse` together with `--self-check`, or together with
   `--hold-the-pointer`, is refused: `--plan` with them prints `refused` and ends with a status
   that is not 0, and not 75 or 87; a real start with them makes no window, no lock and no call
   and ends the same way.
 - **The only starts a test makes** are `--self-check` alone; `--plan` before any flags; and
-  `--rehearse`, with or without `--session`, which it makes only after `--plan --rehearse`
-  has printed `rehearsal` and ended with 0. The statement 22 test makes no other, and starts
+  `--rehearse`, with or without `--session` and `--parts`, which it makes only after `--plan --rehearse`
+  with the same flags has printed `rehearsal` and ended with 0. The statement 22 test makes no other, and starts
   neither `f1-watcher` nor `f1-restore`.
