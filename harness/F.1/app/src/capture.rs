@@ -186,7 +186,9 @@ pub fn touches(view: &PadView, event: &NSEvent, phase: Phase) {
             "x" => at.x, "y" => at.y, "resting" => i32::from(resting), "fingers" => fingers,
             "pen" => i32::from(verdict.pen),
         };
-        if verdict.stray {
+        // A stray is noted once, on the line where its touch began, so that the lines with
+        // `stray` count the touches noted as stray (statement 5).
+        if verdict.stray && phase == Phase::Began {
             line.insert("stray".into(), Value::from(1));
         }
         log::put("touch", line);
