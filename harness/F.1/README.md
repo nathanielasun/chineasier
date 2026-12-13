@@ -242,11 +242,12 @@ What is new in each part:
   whenever you see the pointer.
 - **Part 16, the window moved.** The same question comes after each of the four changes (the
   move, the size, full screen in, full screen out), before the next, while the pad is held.
-  Press V whenever you see the pointer. After the window leaves full screen it now goes back
-  to its usual size, and the page hears the keys again.
+  Press V whenever you see the pointer. After the window leaves full screen, the harness now
+  sets its usual size again and gives the page the keyboard back. That was mended without
+  your hand, so this part's record is what says whether it works.
 - **Part 17, sleep.** Press S once and let go: the screen goes dark. Wait until it has been dark
-  for a full minute, and press nothing and touch nothing before. In the first sitting a touch
-  two seconds after the screen went dark woke the machine before it had slept. Then wake it,
+  for a full minute, and press nothing and touch nothing before. In the first sitting the
+  machine was woken two seconds after the screen went dark, before it had slept. Then wake it,
   log in if it asks, and come back to the harness's window.
 
 When the eight parts are done, the results come as for the first sitting, from the second
