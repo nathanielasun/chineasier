@@ -527,7 +527,8 @@ def s002(s: Session):
         for p in (50, 90, 95, 99):
             numbers[f"writing_p{p}"] = percentile(writing, p)
     # The private pressure at each rise of the documented path's stage to 1 and to 2 (R6): at the
-    # scan of part 1 whose rx is nearest the rise's, the earlier where two are as near.
+    # scan of part 1 whose rx is nearest the rise's own time `t`, the earlier where two are as near (X9:
+    # the pressure line's `rx` comes late, and its `t` matches the reader's receipt to a third of a ms).
     scans: OrderedDict[object, list[dict]] = OrderedDict()
     for c in s.of("contact", 1):
         scans.setdefault(c.get("scan"), []).append(c)
@@ -537,21 +538,23 @@ def s002(s: Session):
     )
     scan_times = [at for at, _ in scan_list]
 
-    def nearest_scan(rx: float) -> float:
-        """The greatest pressure of the scan nearest `rx`, the earlier of two as near."""
-        i = bisect.bisect_left(scan_times, rx)
+    def nearest_scan(at: float) -> float:
+        """The greatest pressure of the scan whose rx is nearest `at`, the earlier of two as near."""
+        i = bisect.bisect_left(scan_times, at)
         near = [j for j in (i - 1, i) if 0 <= j < len(scan_list)]
-        return min((scan_list[j] for j in near), key=lambda pair: (abs(pair[0] - rx), pair[0]))[1]
+        return min((scan_list[j] for j in near), key=lambda pair: (abs(pair[0] - at), pair[0]))[1]
 
     rises: dict[int, list[float]] = {1: [], 2: []}
     last_stage: dict[object, float] = {}
     for line in s.of("pressure", 1):
+        # A line of stroke -1 is for no touch: no rise, and no predecessor of any line (X9).
+        if no_touch(line):
+            continue
         stage = num(line.get("stage"))
         before = last_stage.get(line.get("stroke"))
-        rx = num(line.get("rx"))
         for level in (1, 2):
             if stage >= level and (before is None or before < level) and scan_list:
-                rises[level].append(nearest_scan(rx))
+                rises[level].append(nearest_scan(num(line.get("t"))))
         last_stage[line.get("stroke")] = stage
     numbers["stage1_at_median"] = median(rises[1])
     numbers["stage2_at_median"] = median(rises[2])
