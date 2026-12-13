@@ -252,10 +252,13 @@ result gains, from the private path's touching samples (R1, R2):
 - **From part 1**, `stage1_at_median` and `stage2_at_median`: the private pressure at each rise of the
   documented path's stage. A *rise to 1* is a `pressure` line of part 1 whose `stage` is 1 or more and
   whose predecessor among the `pressure` lines of the same `stroke` (in the order of the reckoning)
-  has a stage below 1, or has none; a *rise to 2* the same with 2. The private pressure at a rise is
+  has a stage below 1, or has none; a *rise to 2* the same with 2. **A `pressure` line whose `stroke` is -1 is no rise** (it is for no
+  touch), whatever its stage and whatever stands before it, and it is no predecessor of any line (X9). The private pressure at a rise is
   the greatest `pressure` among the touching contacts of the scan of part 1 whose `rx` (the greatest
-  of its contacts') is nearest the line's `rx`, the earlier scan where two are as near. The numbers are
-  the medians over the rises to 1 and to 2 (0 where there is none). They are given with part 1 whether
+  of its contacts') is nearest the line's **`t`**, the earlier scan where two are as near: the line's own time, which the reader's
+  receipt matches to a third of a millisecond, and not its `rx`, which comes late (the scan's own `rx` is its time of receipt, on the
+  same clock). The numbers
+  are the medians over the rises to 1 and to 2 (0 where there is none). They are given with part 1 whether
   or not part 15 is in the session.
 
 **3** (documented path, parts 1 and 3): `pressed_share_light`, `pressed_share_normal`,
