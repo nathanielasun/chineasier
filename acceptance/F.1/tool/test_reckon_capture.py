@@ -399,24 +399,29 @@ class Statement12(ReckonCase):
         for size in cls.SIZES:
             options = dict(faults.get(size, {}))
             choices(log, 12, size, **options)
-            log.put("layout", 900, part=12, tag=size, char_height_pt=17.5 if size == "min" else 26.0, word_width_mm=9.5,
-                    face="Songti SC")
+            # An earlier layout of the tag (the stage's size was another then) is not the one that stands: the last is.
+            log.put("layout", 800, part=12, tag=size, char_height_pt=15.0, word_width_mm=8.0, face="Songti SC")
+            log.put("layout", 900, part=12, tag=size, char_height_pt=17.5 if size == "min" else 26.0,
+                    word_width_mm=9.5 if size == "min" else 12.25, face="Songti SC")
         return log
 
     def test_s019_s012_holds(self) -> None:
         # crossed is i mod 3: seven 0, seven 1, six 2, median 1.
         names = [f"{s}_{name}" for s in self.SIZES for name in (
             "choices", "right", "first_on_target_share", "words_crossed_median", "time_median_ms", "time_p90_ms",
-            "char_height_pt")] + ["word_width_mm"]
+            "char_height_pt", "word_width_mm")]
         out = self.reckon(self.session())
         self.check(
             out, 12, "holds", names,
             {
                 "min_choices": 20, "min_right": 20, "full_right": 20, "min_first_on_target_share": 0.5,
                 "min_words_crossed_median": 1, "min_time_median_ms": 1450, "min_time_p90_ms": 2210,
-                "min_char_height_pt": 17.5, "full_char_height_pt": 26, "word_width_mm": 9.5,
+                "min_char_height_pt": 17.5, "full_char_height_pt": 26, "min_word_width_mm": 9.5,
+                "full_word_width_mm": 12.25,
             },
         )
+        # The one `word_width_mm` of the form before round five is replaced by the two (W6).
+        self.assertNotIn("word_width_mm", self.result(out, 12)["numbers"])
 
     def test_s019_s012_the_note_quotes_the_face_the_paragraph_was_set_in(self) -> None:
         out = self.reckon(self.session())
@@ -704,17 +709,29 @@ class Statement16(ReckonCase):
         out = self.reckon(self.session(unasked=True, missing="resize"))
         self.check(out, 16, "fails", values={"unasked_ends": 1, "resize_arrived": 0})
 
-    def test_s019_s016_fails_when_the_pointer_flashed(self) -> None:
-        out = self.reckon(self.session(), answers={"s016_flash": 1})
-        self.check(out, 16, "fails", values={"pointer_flashed": 1})
+    def test_s019_s016_fails_when_the_pointer_flashed_after_any_change(self) -> None:
+        # W7: the page asks after each of the four changes, and `pointer_flashed` is 1 when any answer is 1.
+        for kind in self.KINDS:
+            with self.subTest(kind):
+                out = self.reckon(self.session(), answers={f"s016_flash_{kind}": 1})
+                self.check(
+                    out, 16, "fails",
+                    [f"flash_{k}" for k in self.KINDS],
+                    {"pointer_flashed": 1, **{f"flash_{k}": 1 if k == kind else 0 for k in self.KINDS}},
+                )
 
 
 class Statement17(ReckonCase):
-    NAMES = ["ended_at_sleep", "pointer_moved_after_wake", "seen_moving", "touches_arrived"]
+    NAMES = ["ended_at_sleep", "pointer_moved_after_wake", "seen_moving", "touches_arrived", "asleep_s"]
 
     @staticmethod
-    def session(ended=True, move=(30, 40), touches=True) -> Log:
+    def session(ended=True, move=(30, 40), touches=True, slept_ms=60_000, wall=True) -> Log:
+        """Asleep `slept_ms` by the wall clock (`rx` stops in sleep, so only `wall_ms` tells); with `wall` False
+        the two lines have no `wall_ms`."""
         log = Log().devices()
+        walls = (lambda ms: {"wall_ms": 1_700_000_000_000 + ms}) if wall else (lambda ms: {})
+        log.put("event", 900, part=17, tag="sleep", name="will_sleep", **walls(0))
+        log.put("event", 4000, part=17, tag="sleep", name="did_wake", **walls(slept_ms))
         if ended:
             log.put("event", 1000, part=17, name="write_mode_ended", asked=0, cause="sleep")
         for k, (dx, dy) in enumerate(((0, 0), move, move)):
@@ -727,7 +744,10 @@ class Statement17(ReckonCase):
         out = self.reckon(self.session())
         self.check(
             out, 17, "holds", self.NAMES,
-            {"ended_at_sleep": 1, "pointer_moved_after_wake": 50, "seen_moving": 1, "touches_arrived": 1},
+            {
+                "ended_at_sleep": 1, "pointer_moved_after_wake": 50, "seen_moving": 1, "touches_arrived": 1,
+                "asleep_s": 60,
+            },
         )
 
     def test_s019_s017_fails_when_write_mode_did_not_end(self) -> None:

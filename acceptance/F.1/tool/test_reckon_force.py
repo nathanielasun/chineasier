@@ -490,30 +490,44 @@ class Statement4(ReckonCase):
         self.check(out, 4, "holds", values={"length_share_median": 0.5, "matched_share": 1.0})
 
 
-def block_log(down1, up1, down2, up2, counts=(2, 2, 2, 2), levels=(20, 20, 20, 20), still=False) -> Log:
-    """Blocks of `counts` strokes, three moving samples of constant pressure each, a palm's own stroke
-    (role other, pressure 99) in two of them; then the slow stroke, a contact every 10 ms from rx 5000 to
-    5400 not moving, of pressure `levels[k]` in the 100 ms from rx 5000 + 100 k, with the palm arriving
-    (role other, pressure 50) at rx 5100, 5200 and 5300; and touches, two arriving as resting. With `still`,
-    the first block has two more strokes of pressure 0 at 10 mm/s and at exactly 20 mm/s."""
+def block_log(
+    down1, up1, down2, up2, counts=(2, 2, 2, 2), levels=(20, 20, 20, 20), still=False, swap_roles=False
+) -> Log:
+    """Blocks of `counts` strokes of the finger (identifier 1): three moving samples of constant pressure, 6 mm
+    in all, 200 mm/s. In the two blocks with the palm down, a palm (identifier 2, pressure 99) stands in the same
+    scans as each finger stroke and moves 3 mm, 100 mm/s, so that it too has moving samples that a reckoning
+    which took it for the finger would count. Then the slow stroke: the finger a contact every 10 ms from rx 5000
+    to 5400, 1 mm in all, of pressure `levels[k]` in the 100 ms from rx 5000 + 100 k, with the palm arriving
+    (identifier 2, pressure 50, not moving) in the scans of rx 5100, 5200 and 5300, five scans each, and an event
+    for each; and touches, two arriving as resting. With `still`, the first block has two more finger strokes of
+    pressure 0 at 10 mm/s and at exactly 20 mm/s. With `swap_roles` the finger is written `role` other and the
+    palm `role` pen: `role` is not read."""
     log = Log().devices()
     t0 = 1000
     for (tag, p), count in zip((("down1", down1), ("up1", up1), ("down2", down2), ("up2", up2)), counts):
         for _ in range(count):
-            log.contact_stroke(5, tag, [p] * 4, t0=t0)
+            log.contact_stroke(5, tag, [p] * 4, steps=[2, 2, 2], t0=t0, identifier=1, role="other" if swap_roles else None)
+            if tag in ("down1", "down2"):
+                log.contact_stroke(
+                    5, tag, [99] * 4, steps=[1, 1, 1], t0=t0, y=0.25, identifier=2, scans=list(log.last_scans),
+                    role="pen" if swap_roles else None,
+                )
             t0 += 500
         if tag == "down1" and still:
-            log.contact_stroke(5, tag, [0] * 4, t0=t0, dt=100)
-            log.contact_stroke(5, tag, [0] * 8, t0=t0 + 500, dt=50)
+            log.contact_stroke(5, tag, [0] * 4, t0=t0, dt=100, identifier=1)
+            log.contact_stroke(5, tag, [0] * 8, t0=t0 + 500, dt=50, identifier=1)
             t0 += 1000
-        if tag in ("down1", "up1"):
-            log.contact_stroke(5, tag, [99] * 4, t0=t0, role="other")
-            t0 += 500
-    log.contact_stroke(5, "slow", [levels[min((rx - 5000) // 100, 3)] for rx in range(5000, 5401, 10)],
-                       steps=[0] * 40, t0=5000)
+    log.contact_stroke(
+        5, "slow", [levels[min((rx - 5000) // 100, 3)] for rx in range(5000, 5401, 10)],
+        steps=[1] + [0] * 39, t0=5000, identifier=1,
+    )
+    finger_scans = list(log.last_scans)
     for arrival in (5100, 5200, 5300):
-        log.put("event", arrival, part=5, tag="slow", name="palm_arrives")
-        log.contact_stroke(5, "slow", [50] * 5, steps=[0] * 4, t0=arrival, role="other")
+        log.put("event", arrival, part=5, tag="slow", name="palm_arrives", arriving=2, touching=1)
+        first = (arrival - 5000) // 10
+        log.contact_stroke(
+            5, "slow", [50] * 5, steps=[0] * 4, t0=arrival, y=0.25, identifier=2, scans=finger_scans[first:first + 5]
+        )
     # Two touches that arrived as resting, one noted as stray, and one that did not.
     log.touch_stroke(5, "slow", [], t0=5000, resting=1)
     log.touch_stroke(5, "slow", [], t0=5100, resting=1, stray=1)
@@ -526,6 +540,7 @@ class Statement5(ReckonCase):
         "median_down", "median_up", "median_down1", "median_up1", "median_down2", "median_up2",
         "block_diff_down", "block_diff_up", "kind_diff", "kind_diff_share", "block_diff_share",
         "arrival_change_median", "arrival_change_signed_median", "resting_arrived", "stray_noted",
+        "palm_touching_share_down1", "palm_touching_share_down2", "palm_first_as_pen", "palm_arrivals_while_drawing",
     ]
 
     def test_s019_s005_holds_when_the_kinds_differ_by_less_than_15_in_100(self) -> None:

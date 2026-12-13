@@ -35,7 +35,11 @@ ANSWERS = {
     "s009_trial_alert_heard": 1,
     "s009_alert_sounded": 0,
     "s015_seen": 0,
-    "s016_flash": 0,
+    "s016_flash": 0,  # the answer before round five; nothing reads it now (W7)
+    "s016_flash_move": 0,
+    "s016_flash_resize": 0,
+    "s016_flash_full_in": 0,
+    "s016_flash_full_out": 0,
     "s017_seen_moving": 1,
     "s018_ring_seen_moving": 1,
     "s018_stroke_seen_moving": 1,
@@ -94,6 +98,10 @@ class Log:
         self.owner: dict[int, int] = {}  # id of a row -> its start; a row put by hand with `rows.append` is in 0
         self.heads: set[int] = set()  # ids of the first lines of starts
         self.left_in: set[tuple[int, int]] = set()  # (start, part): left in its middle in that start only
+        # With `windows` (the default) `lines()` holds the pad over the whole of each start: a `write_mode_began` before
+        # its first line and a `write_mode_ended` after its last, as every contact that the reckoning reads stands
+        # between the two (SESSION.md, "The lines that are read"). A test of that rule sets it False and puts its own.
+        self.windows = True
 
     def put(self, kind: str, rx: float, t: float | None = None, **fields: object) -> None:
         row: dict = {"kind": kind, "t": rx if t is None else t, "rx": rx}
@@ -162,6 +170,16 @@ class Log:
         self.put("pagekey", rx + 0.5, part=part, code="KeyP", down=0, page_t=rx + 0.375)
         return self.note(part, rx + 0.75, wait)
 
+    def hold(self, rx: float, part: int = 0, **fields: object) -> "Log":
+        """The pad taken: a `write_mode_began` event, in the current start."""
+        self.put("event", rx, part=part, name="write_mode_began", **fields)
+        return self
+
+    def release(self, rx: float, part: int = 0, asked: int = 1, cause: str = "end", **fields: object) -> "Log":
+        """The pad given back: a `write_mode_ended` event, in the current start."""
+        self.put("event", rx, part=part, name="write_mode_ended", asked=asked, cause=cause, **fields)
+        return self
+
     def rawscan(self, part: int, tag: str, rx: float, count: int = 1, pressure: float = 1000.0) -> "Log":
         """A scan of the raw-only reader: `count` records, each with `pressure` (a value no real session
         has, so that a reckoning that read it would show) at byte 52 and twice it at byte 48."""
@@ -201,6 +219,7 @@ class Log:
         resting: int = 0,
         resting_after: int = 0,
         stray: int = 0,
+        pen: int | None = None,
     ) -> int:
         """A stroke of the documented path: a sample for each position, `steps` mm apart. The `rx` of the
         samples are `dt` or `dts` apart and `t` is `own` after `rx`, unless `t_dts` gives the gaps of `t`."""
@@ -215,6 +234,8 @@ class Log:
         for i, (mm, rx) in enumerate(zip(cumulative, times)):
             phase = "down" if i == 0 else (end if i == len(cumulative) - 1 else "move")
             extra = {"stray": stray} if stray else {}
+            if pen is not None:
+                extra["pen"] = pen
             self.put(
                 "touch", rx, own_times[i], part=part, tag=tag, phase=phase, stroke=sid,
                 x=x0 + mm / W, y=y, resting=resting if i == 0 else resting_after, fingers=fingers, **extra,
@@ -235,24 +256,47 @@ class Log:
         role: str | None = None,
         xs: list[float] | None = None,
         floats: dict[int, float] | None = None,
+        state: int | list[int | None] | None = 4,
+        identifier: int | None = None,
+        scans: list[int] | None = None,
+        own: float = 0,
+        t_dt: float | None = None,
+        sid: int | None = None,
     ) -> int:
-        """A stroke of the private path: a contact in a scan of its own for each pressure. The record's
-        `raw` holds the pressure at byte 52, twice it at byte 48, and `floats` at their byte offsets."""
-        sid = self.new_stroke()
+        """A stroke of the private path: a contact in a scan of its own for each pressure (or in the scans of
+        `scans`, to stand beside another contact). The record's `raw` holds the pressure at byte 52, twice it at
+        byte 48, and `floats` at their byte offsets. `state` is that of every contact, or one for each (4, touching,
+        by default; None for a line of the form before this round, which has no `state`); `identifier` is the
+        contact's own number. `t` is `own` after `rx`, or runs `t_dt` apart when that is given. `sid` gives the
+        stroke a number that is not new (a stroke of the same `stroke` that stands in the log again)."""
+        if sid is None:
+            sid = self.new_stroke()
         count = len(pressures)
         steps = steps if steps is not None else [1] * (count - 1)
         cumulative = [0]
         for step in steps:
             cumulative.append(cumulative[-1] + step)
         times = self.times(count, t0, dt, dts)
+        own_times = [rx + own for rx in times] if t_dt is None else self.times(count, t0 + own, t_dt, None)
+        self.last_scans: list[int] = []
         for i, (p, rx) in enumerate(zip(pressures, times)):
-            self.scans += 1
+            if scans is None:
+                self.scans += 1
+                scan = self.scans
+            else:
+                scan = scans[i]
+            self.last_scans.append(scan)
             extra = {"role": role} if role else {}
+            mine = state[i] if isinstance(state, list) else state
+            if mine is not None:
+                extra["state"] = mine
+            if identifier is not None:
+                extra["identifier"] = identifier
             record = bytearray(96)
             for offset, value in {**(floats or {}), 48: 2 * p, 52: p}.items():
                 struct.pack_into("<f", record, offset, value)
             self.put(
-                "contact", rx, part=part, tag=tag, scan=self.scans, stroke=sid,
+                "contact", rx, own_times[i], part=part, tag=tag, scan=scan, stroke=sid,
                 x=xs[i] if xs is not None else x0 + cumulative[i] / W, y=y,
                 pressure=p, f48=2 * p, raw=record.hex(), **extra,
             )
@@ -281,6 +325,13 @@ class Log:
                 if any(row["kind"] == "done" and row["rx"] >= last for row in mine):
                     continue
                 rows.append({"kind": "done", "t": last + 1, "rx": last + 1, "part": part})
+            if self.windows and rows:
+                first, last = min(row["rx"] for row in rows), max(row["rx"] for row in rows)
+                rows.append({"kind": "event", "t": first - 1, "rx": first - 1, "part": 0, "name": "write_mode_began"})
+                rows.append(
+                    {"kind": "event", "t": last + 1, "rx": last + 1, "part": 0, "name": "write_mode_ended",
+                     "asked": 1, "cause": "end"}
+                )
             out += [row for row in starts[number] if id(row) in self.heads]
             out += sorted(rows, key=lambda row: row["rx"])
         return out
