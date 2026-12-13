@@ -28,23 +28,37 @@ alone, since the pointer is frozen for most of it.
 
 ## The way out
 
-When the pad is held, the pointer is frozen and hidden. The page shows the first three steps
+When the pad is held, the pointer is frozen and hidden. The page shows the first four steps
 at the top of every screen. If one step does not give you the pointer back, take the next.
+What is said here of the keys of macOS comes from Apple's own pages, except where a step
+says that it does not; none of it was tried on this machine.
 
-1. Press **Escape**.
+1. Press **Escape**. The harness lets go of the pad and gives the pointer back, at every
+   press.
 2. **Wait 60 seconds** without touching the trackpad or pressing a key: the harness lets go
    by itself.
-3. Press **Command-Tab** to switch to the terminal: the harness lets go when its window is no
-   longer in front.
-4. Press **Option-Command-Escape**, choose f1-harness in the list, and press Force Quit.
-5. In the terminal, from the top folder of the repository, run the short command that
+3. While the harness's window is still in front, press **Option-Shift-Command-Escape**.
+   Apple's page says that this quits the application in front at once, with no window to
+   answer and no pointer needed. Apple says to press it; some other pages say to hold it for
+   about three seconds, so press it and hold it that long.
+4. Press **Command-Tab** to the terminal that started the harness (the harness lets go when
+   its window is no longer in front), and press **Control-C** there. Apple's guide to the
+   Terminal says that Control-C ends most commands that run in it, and it ends the harness,
+   which gives the pointer back before it ends. The terminal's window must have the
+   keyboard.
+5. Press **Option-Command-Escape**: Apple's page says that this opens the Force Quit window.
+   Apple's page goes on with the pointer; that the **arrow keys** choose f1-harness in its
+   list and that **Return** then forces it to quit comes only from other pages, and whether
+   it asks you to confirm, and by which key, is not known.
+6. In the terminal, from the top folder of the repository, run the short command that
    attaches and shows the pointer and ends:
 
        harness/F.1/app/target/debug/f1-restore
 
-6. Press **Shift-Command-Q**, then **Return**. This logs you out and closes every
-   application.
-7. Hold the **power button** until the machine turns off.
+7. Press **Option-Shift-Command-Q**. Apple's page says that this logs you out at once,
+   without asking, which closes every application. Shift-Command-Q logs you out as well,
+   but asks you to confirm first; that Return confirms it is not on Apple's page.
+8. Hold the **power button** until the machine turns off.
 
 An external mouse does not help: the pointer is detached from every pointing device at once.
 
