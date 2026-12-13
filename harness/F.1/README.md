@@ -161,8 +161,7 @@ lead reads the results and decides what goes into the repository.
 ## If something is not as described
 
 - **The start says that another session is running.** The watcher may still be watching
-  after the harness ended; wait half a minute and start again. A rehearsal that an agent of
-  the build started holds the same lock for up to four minutes. The self-check prints the
+  after the harness ended; wait half a minute and start again. The self-check prints the
   lock's state on its line `lock:`.
 - **The page says that write mode was refused.** It says why. If it says the watcher is not
   running, close the window and start the harness again.
