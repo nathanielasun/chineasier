@@ -57,8 +57,12 @@ SLIDE = {
 class Slide(ReckonCase):
     """W6: the numbers of the slide, for each tag of parts 11, 12 and 13."""
 
-    def numbers(self, tag: str) -> list[str]:
-        return [f"{tag}_{name}" for name in SLIDE]
+    def numbers(self, tag: str, positions: bool = True) -> list[str]:
+        # X8: the two errors are given only where a made choice of the tag has its positions.
+        return [
+            f"{tag}_{name}" for name in SLIDE
+            if positions or name not in ("landing_error_median_mm", "lift_error_median_mm")
+        ]
 
     def test_s019_w6_statement_11_gives_the_slide_of_each_ring_and_of_the_rows(self) -> None:
         # Medians over the five made choices: landing errors 0, 5, 10, 13, 15 -> 10; lift errors 0, 1, 2, 3, 5 -> 2;
@@ -75,7 +79,7 @@ class Slide(ReckonCase):
         log.put("layout", 900, part=11, tag="rows", row_height_pt=74.5)
         out = self.reckon(log)
         self.check(
-            out, 11, "fails", self.numbers("ring_min") + self.numbers("ring_full"),
+            out, 11, "fails", self.numbers("ring_min") + self.numbers("ring_full", positions=False),
             {f"ring_min_{name}": value for name, value in SLIDE.items()},
         )
         numbers = self.result(out, 11)["numbers"]
@@ -139,9 +143,12 @@ class Slide(ReckonCase):
         log.put("layout", 900, part=12, tag="full", char_height_pt=26.0, word_width_mm=12.25, face="Songti SC")
         out = self.reckon(log)
         self.check(
-            out, 12, "fails", self.numbers("min") + self.numbers("full"),
+            out, 12, "fails", self.numbers("min") + self.numbers("full", positions=False),
             {f"min_{name}": value for name, value in SLIDE.items()},
         )
+        numbers = self.result(out, 12)["numbers"]
+        for name in ("full_landing_error_median_mm", "full_lift_error_median_mm"):
+            self.assertNotIn(name, numbers)
 
     def test_s019_w6_statement_13_gives_the_slide_of_each_tile_side(self) -> None:
         log = Log()
@@ -152,9 +159,12 @@ class Slide(ReckonCase):
             log.put("layout", 900, part=13, tag=tag, tile_side_mm=2.6, stage_width_pt=1400, stage_height_pt=870)
         out = self.reckon(log)
         self.check(
-            out, 13, "fails", self.numbers("mm_small") + self.numbers("px_double"),
+            out, 13, "fails", self.numbers("mm_small") + self.numbers("px_double", positions=False),
             {f"mm_small_{name}": value for name, value in SLIDE.items()},
         )
+        numbers = self.result(out, 13)["numbers"]
+        for name in ("px_double_landing_error_median_mm", "px_double_lift_error_median_mm"):
+            self.assertNotIn(name, numbers)
 
 
 class Sightings(ReckonCase):
