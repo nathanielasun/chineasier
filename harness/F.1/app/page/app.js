@@ -17,12 +17,21 @@ const F1 = (() => {
   h.invoke = (cmd, args = {}) => tauri.invoke(cmd, args);
   h.sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+  // A fault of the page is written to the log as a `diag` line, `page_error`, so that it is
+  // seen: nothing else shows it, in the owner's session or in a rehearsal.
+  const fault = (what, error) => {
+    const text = String((error && (error.stack || error.message)) || error);
+    tauri.invoke('put', { kind: 'diag', fields: { name: 'page_error', what, error: text } }).catch(() => {});
+  };
+  window.addEventListener('error', (event) => fault('error', event.error || event.message));
+  window.addEventListener('unhandledrejection', (event) => fault('rejection', event.reason));
+
   // Messages from the application ------------------------------------------------------
   h.listen = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
   function dispatch(message) {
     if (message.type === 'mode') showMode(message);
     for (const fn of [...listeners]) {
-      try { fn(message); } catch (error) { console.error(error); }
+      try { fn(message); } catch (error) { console.error(error); fault('listener', error); }
     }
   }
   // The key that passes a wait (R2 of the build's repair): P, read by the application by its
