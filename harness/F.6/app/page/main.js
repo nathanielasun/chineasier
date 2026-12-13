@@ -239,7 +239,7 @@ async function leg(name, seconds, path, { screen, again = false, owner = false }
       const drawn = scene.frame(camera);
       if (at > 0) {
         raw(
-          `frame at=${num(at)} ms=${num(now - before)} cell=${num(camera.cell)} rects=${drawn.rects} chars=${drawn.chars} glyphs=${drawn.glyphs}`,
+          `frame at=${num(at)} ms=${num(now - before)} cell=${num(camera.cell)} rects=${drawn.rects} chars=${drawn.chars} glyphs=${drawn.glyphs} tiles=${drawn.tiles}`,
         );
       }
       before = now;

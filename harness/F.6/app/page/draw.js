@@ -201,6 +201,20 @@ export class Scene {
       this.tx[i] = t.x;
       this.ty[i] = t.y;
       this.grid[(t.y + reach) * this.side + (t.x + reach)] = i;
+    }
+    // The tiles in each rectangle of cells, by sums from the upper left corner, so that a
+    // frame can say in a few steps how many tiles it drew.
+    const across = this.side + 1;
+    this.sums = new Int32Array(across * across);
+    for (let gy = 0; gy < this.side; gy++) {
+      let row = 0;
+      for (let gx = 0; gx < this.side; gx++) {
+        if (this.grid[gy * this.side + gx] >= 0) row += 1;
+        this.sums[(gy + 1) * across + gx + 1] = this.sums[gy * across + gx + 1] + row;
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      const t = tiles[i];
       this.top[i] = topOf(t.region);
       const { state, value } = stateOf(i);
       this.state[i] = state;
@@ -242,6 +256,35 @@ export class Scene {
     const r = this.reach;
     if (x < -r || x > r || y < -r || y > r) return -1;
     return this.grid[(y + r) * this.side + (x + r)];
+  }
+
+  /**
+   * The cells that the stage shows at least in part with the camera `{ x, y, cell }`, as the
+   * least and greatest x and y, held to the sheet's square.
+   */
+  inView(camera) {
+    const halfW = this.width / 2 / camera.cell;
+    const halfH = this.height / 2 / camera.cell;
+    const r = this.reach;
+    return {
+      xmin: Math.max(-r, Math.floor(camera.x - halfW - 0.5) + 1),
+      xmax: Math.min(r, Math.ceil(camera.x + halfW + 0.5) - 1),
+      ymin: Math.max(-r, Math.floor(camera.y - halfH - 0.5) + 1),
+      ymax: Math.min(r, Math.ceil(camera.y + halfH + 0.5) - 1),
+    };
+  }
+
+  /** The tiles whose cells lie from `xmin` to `xmax` and from `ymin` to `ymax`, both ends in. */
+  tilesIn({ xmin, xmax, ymin, ymax }) {
+    if (xmin > xmax || ymin > ymax) return 0;
+    const r = this.reach;
+    const across = this.side + 1;
+    const x0 = xmin + r;
+    const x1 = xmax + r + 1;
+    const y0 = ymin + r;
+    const y1 = ymax + r + 1;
+    const s = this.sums;
+    return s[y1 * across + x1] - s[y0 * across + x1] - s[y1 * across + x0] + s[y0 * across + x0];
   }
 
   /** A known tile for the square read back after waking: met with a deep colour, near the middle. */
@@ -324,7 +367,7 @@ export class Scene {
     this.farRoot = new PIXI.Container();
     this.farRoot.addChild(this.farSquares, this.farLines);
     this.app.stage.addChild(this.farRoot);
-    this.farCounts = { rects: squares.length + lines.length, chars: 0, glyphs: 0 };
+    this.farCounts = { rects: squares.length + lines.length, chars: 0, glyphs: 0, tiles: 0 };
   }
 
   buildNear() {
@@ -338,7 +381,7 @@ export class Scene {
     this.glyphLayers = [];
     this.pool = [];
     this.nearKey = null;
-    this.nearCounts = { rects: 0, chars: 0, glyphs: 0 };
+    this.nearCounts = { rects: 0, chars: 0, glyphs: 0, tiles: 0 };
     this.glyphsShown = true;
   }
 
@@ -371,13 +414,7 @@ export class Scene {
 
   rebuildNear(camera) {
     const cell = camera.cell;
-    const halfW = this.width / 2 / cell;
-    const halfH = this.height / 2 / cell;
-    const r = this.reach;
-    const xmin = Math.max(-r, Math.floor(camera.x - halfW - 0.5) + 1);
-    const xmax = Math.min(r, Math.ceil(camera.x + halfW + 0.5) - 1);
-    const ymin = Math.max(-r, Math.floor(camera.y - halfH - 0.5) + 1);
-    const ymax = Math.min(r, Math.ceil(camera.y + halfH + 0.5) - 1);
+    const { xmin, xmax, ymin, ymax } = this.inView(camera);
     let step = 0;
     while (step < STEPS.length && STEPS[step] <= cell) step += 1;
     const key = `${xmin},${xmax},${ymin},${ymax},${step}`;
@@ -415,10 +452,12 @@ export class Scene {
       glyphs += 1;
     };
     let chars = 0;
+    let tiles = 0;
     for (let y = ymin; y <= ymax; y++) {
       for (let x = xmin; x <= xmax; x++) {
         const i = this.tileAt(x, y);
         if (i < 0) continue;
+        tiles += 1;
         this.squares(i, square, false);
         this.edge(i, 1, 0, square);
         this.edge(i, 0, 1, square);
@@ -440,7 +479,7 @@ export class Scene {
       layer.particleChildren = pages[page];
       layer.update();
     });
-    this.nearCounts = { rects: squares.length, chars, glyphs };
+    this.nearCounts = { rects: squares.length, chars, glyphs, tiles };
   }
 
   /**
@@ -506,7 +545,12 @@ export class Scene {
     this.nearKey = null;
   }
 
-  /** Draws one frame with the camera `{ x, y, cell }` and returns what it drew. */
+  /**
+   * Draws one frame with the camera `{ x, y, cell }` and returns what it drew: the rectangles,
+   * the tiles with characters, the characters, and the tiles. A tile is drawn where its cell
+   * lies at least in part on the stage. Under `lod_char_px` the whole batch of squares is
+   * sent and the stage shows the tiles in view; from it, only the tiles in view are sent.
+   */
   frame(camera) {
     const near = camera.cell >= LOD_CHAR_PX;
     this.farRoot.visible = !near;
@@ -515,6 +559,7 @@ export class Scene {
     root.scale.set(camera.cell);
     root.position.set(this.width / 2 - camera.x * camera.cell, this.height / 2 - camera.y * camera.cell);
     if (near) this.rebuildNear(camera);
+    else this.farCounts.tiles = this.tilesIn(this.inView(camera));
     this.renderer.render(this.app.stage);
     return near ? this.nearCounts : this.farCounts;
   }
