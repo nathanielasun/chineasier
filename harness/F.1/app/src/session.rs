@@ -32,6 +32,8 @@ const NORMAL: (f64, f64) = (1100.0, 720.0);
 const LEAST: (f64, f64) = (960.0, 600.0);
 
 static SESSION: OnceLock<PathBuf> = OnceLock::new();
+/// The parts given by `--parts`, as given; none in a whole session (W2 of the build's fifth round).
+static PARTS: OnceLock<Option<Vec<i64>>> = OnceLock::new();
 static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
 static READINGS: AtomicU64 = AtomicU64::new(0);
 /// In a rehearsal, whether the window would be at full screen: the screen itself never changes.
@@ -115,6 +117,9 @@ fn hello(channel: Channel<Value>) -> Value {
         // Every wait of the page is the table's (`durations.rs`).
         "durations": crate::durations::now(),
         "rehearsal": run::rehearsal(),
+        // The parts this start sits, after the trial: the page runs these alone, in the session's
+        // order, and ends; null in a whole session.
+        "parts": PARTS.get().cloned().flatten(),
     })
 }
 
@@ -524,8 +529,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// Runs a session. Never returns.
-pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
+/// Runs a session, of every part or of the parts named (`--parts`). Never returns.
+pub fn run(name: &str, parts: Option<Vec<i64>>, context: tauri::Context<tauri::Wry>) -> ! {
     let rehearsal = run::rehearsal();
     // A rehearsal holds no permit: its switch stands before a made-up cursor, and the function
     // on the cursor ends a rehearsal before any call whatever the permit (`cursor.rs`).
@@ -569,11 +574,15 @@ pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
         );
         std::process::exit(2);
     }
-    let build = if rehearsal {
-        json!({"commit": paths::COMMIT, "dirty": paths::DIRTY, "rehearsal": true})
-    } else {
-        json!({"commit": paths::COMMIT, "dirty": paths::DIRTY})
-    };
+    let mut build = json!({"commit": paths::COMMIT, "dirty": paths::DIRTY});
+    if rehearsal {
+        build["rehearsal"] = Value::from(true);
+    }
+    // A session of chosen parts names them, as given; a whole session lacks the field.
+    if let Some(parts) = &parts {
+        build["parts"] = json!(parts);
+    }
+    let _ = PARTS.set(parts);
     if let Err(error) = std::fs::write(dir.join("build.json"), format!("{build}\n")) {
         eprintln!("f1-harness: build.json could not be written ({error})");
         std::process::exit(1);

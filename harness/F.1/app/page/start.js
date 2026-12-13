@@ -1,11 +1,18 @@
 // Starts the page: the trial at every start, then the parts in the session's order, each
-// taken up where the session was left.
+// taken up where the session was left. A session of chosen parts (`--parts`, W2 of the build's
+// fifth round) runs those alone, in the same order, and ends: a part not named is never begun.
 'use strict';
 
 const ORDER = [0, 1, 3, 5, 18, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
 
+// The parts this start sits after the trial, in the session's order.
+function sitting(h) {
+  const chosen = h.info.parts;
+  return ORDER.filter((n) => n !== 0 && (!Array.isArray(chosen) || chosen.includes(n)));
+}
+
 function list(h, next) {
-  const items = ORDER.filter((n) => n !== 0).map((n) => {
+  const items = sitting(h).map((n) => {
     const part = h.parts.find((p) => p.part === n);
     const name = part ? part.name : `Part ${n} (not in this build)`;
     const cls = h.isDone(n) ? 'done' : (part === next ? 'next' : '');
@@ -30,10 +37,11 @@ window.addEventListener('load', async () => {
   // nor after a trial that was passed and not made (S3 of the build's second repair).
   if (trial && (await trial.run(h)) === false) return;
   for (;;) {
-    const next = ORDER.map((n) => h.parts.find((p) => p.part === n)).find((p) => p && p.part !== 0 && !h.isDone(p.part));
+    const next = sitting(h).map((n) => h.parts.find((p) => p.part === n)).find((p) => p && !h.isDone(p.part));
     if (!next) {
       await h.setPart(0, '');
-      h.say(`<h1>The session is complete</h1><p>Every part is done. Close the window (<kbd>Command</kbd>-<kbd>Q</kbd>) and run the reckoning, as the sheet says.</p>${list(h, null)}`);
+      const which = Array.isArray(h.info.parts) ? 'Every part of this sitting is done' : 'Every part is done';
+      h.say(`<h1>The session is complete</h1><p>${which}. Close the window (<kbd>Command</kbd>-<kbd>Q</kbd>) and run the reckoning, as the sheet says.</p>${list(h, null)}`);
       await h.asks('quit');
       return;
     }

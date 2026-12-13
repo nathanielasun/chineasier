@@ -19,11 +19,11 @@ mod reading_the_arguments {
         assert_eq!(read(&words("--self-check")).start, Start::SelfCheck);
         assert_eq!(
             read(&words("--hold-the-pointer")).start,
-            Start::Session { name: DEFAULT_SESSION.to_string() }
+            Start::Session { name: DEFAULT_SESSION.to_string(), parts: None }
         );
         assert_eq!(
             read(&words("--hold-the-pointer --session s-2")).start,
-            Start::Session { name: "s-2".to_string() }
+            Start::Session { name: "s-2".to_string(), parts: None }
         );
     }
 
@@ -31,12 +31,12 @@ mod reading_the_arguments {
     fn a_rehearsal_is_read_for_what_it_is_and_never_takes_the_owners_name_by_itself() {
         assert_eq!(
             read(&words("--rehearse")).start,
-            Start::Rehearsal { name: DEFAULT_REHEARSAL.to_string() }
+            Start::Rehearsal { name: DEFAULT_REHEARSAL.to_string(), parts: None }
         );
         assert_ne!(DEFAULT_REHEARSAL, DEFAULT_SESSION);
         assert_eq!(
             read(&words("--rehearse --session r-2")).start,
-            Start::Rehearsal { name: "r-2".to_string() }
+            Start::Rehearsal { name: "r-2".to_string(), parts: None }
         );
         let plan = read(&words("--plan --rehearse"));
         assert!(plan.plan_only);
@@ -81,6 +81,45 @@ mod reading_the_arguments {
         let late = read(&words("--self-check --plan"));
         assert!(!late.plan_only);
         assert_eq!(late.start.word(), "refused");
+    }
+
+    #[test]
+    fn parts_are_read_as_given_with_a_session_or_a_rehearsal() {
+        assert_eq!(
+            read(&words("--hold-the-pointer --session session-2 --parts 3,5,11,12,13,15,16,17")).start,
+            Start::Session { name: "session-2".to_string(), parts: Some(vec![3, 5, 11, 12, 13, 15, 16, 17]) }
+        );
+        assert_eq!(
+            read(&words("--parts 5,3,12 --rehearse")).start,
+            Start::Rehearsal { name: DEFAULT_REHEARSAL.to_string(), parts: Some(vec![5, 3, 12]) }
+        );
+        let plan = read(&words("--plan --hold-the-pointer --parts 3,5"));
+        assert!(plan.plan_only);
+        assert_eq!(plan.start.word(), "session");
+    }
+
+    #[test]
+    fn parts_with_18_or_anything_but_a_list_of_parts_is_refused() {
+        for line in [
+            "--rehearse --parts 18",
+            "--rehearse --parts 3,18",
+            "--rehearse --parts 18,3",
+            "--hold-the-pointer --parts 5,18,12",
+            "--rehearse --parts",
+            "--rehearse --parts 3,,5",
+            "--rehearse --parts 3,5,",
+            "--rehearse --parts 3;5",
+            "--rehearse --parts -3",
+            "--rehearse --parts 0",
+            "--rehearse --parts 2",
+            "--rehearse --parts 19",
+            "--rehearse --parts 3,3",
+            "--rehearse --parts 3 --parts 5",
+            "--self-check --parts 3",
+            "--plan --rehearse --parts 18",
+        ] {
+            assert_eq!(read(&words(line)).start.word(), "refused", "{line}");
+        }
     }
 
     #[test]
