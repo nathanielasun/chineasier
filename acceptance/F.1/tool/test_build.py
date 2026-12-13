@@ -286,6 +286,70 @@ class Round5(unittest.TestCase):
         self.assertEqual(done.stdout.strip(), "refused", said(done))
         self.assertEqual(done.returncode, 2, said(done))
 
+    def session_folder(self, name: str, build: dict) -> None:
+        """A session's folder in the test's copy of the tree (under a temporary folder that is removed at the end), with
+        the `build.json` that an earlier start of that session left."""
+        folder = tree() / "data" / "harness" / "F.1" / name
+        folder.mkdir(parents=True)
+        self.addCleanup(shutil.rmtree, folder, True)
+        (folder / "build.json").write_text(json.dumps({"commit": "f1" * 20, "dirty": False, **build}))
+
+    def test_s020_x10_a_session_keeps_its_parts_and_plan_says_refused_for_another_list(self) -> None:
+        # Only `--plan` before the flags makes a start here. The folder and its `build.json` are made by the test, in the
+        # copy of the tree that the application was built in, which is where the application looks (`data/harness/F.1/NAME/`).
+        # Where `--parts` or `--session` is not known the first start fails, and nothing more is tried.
+        known = start("--plan", "--rehearse", "--parts", "3,5", "--session", "x10-no-such-folder", trap=True)
+        self.assertEqual(known.stdout.strip(), "rehearsal", "`--parts` is not known: " + said(known))
+        pid = os.getpid()
+        self.session_folder(f"x10-parts-{pid}", {"rehearsal": True, "parts": [3, 5]})
+        self.session_folder(f"x10-whole-{pid}", {"rehearsal": True})
+        refused = (
+            ("--parts", "3,5,11"), ("--parts", "3"), ("--parts", "5,11"), (),  # other lists, and none, for a list of 3,5
+        )
+        for flags in refused:
+            with self.subTest(folder="parts", flags=flags):
+                done = start("--plan", "--rehearse", "--session", f"x10-parts-{pid}", *flags, trap=True)
+                self.assertEqual(done.stdout.strip(), "refused", said(done))
+                self.assertEqual(done.returncode, 2, said(done))
+        for flags in (("--parts", "3,5"), ("--parts", "3")):
+            with self.subTest(folder="whole", flags=flags):
+                done = start("--plan", "--rehearse", "--session", f"x10-whole-{pid}", *flags, trap=True)
+                self.assertEqual(done.stdout.strip(), "refused", said(done))
+                self.assertEqual(done.returncode, 2, said(done))
+
+    def test_s020_x10_the_same_list_or_no_folder_is_not_refused(self) -> None:
+        # Passes now: a start with the list the file holds (given as the file has it), a whole session taken up again
+        # whole, and a session with no folder are not refused for this. Where `--parts` is not known the first start
+        # fails.
+        known = start("--plan", "--rehearse", "--parts", "3,5", "--session", "x10-no-such-folder", trap=True)
+        self.assertEqual(known.stdout.strip(), "rehearsal", "`--parts` is not known: " + said(known))
+        pid = os.getpid()
+        self.session_folder(f"x10-same-{pid}", {"rehearsal": True, "parts": [3, 5]})
+        self.session_folder(f"x10-all-{pid}", {"rehearsal": True})
+        for name, flags in (
+            (f"x10-same-{pid}", ("--parts", "3,5")), (f"x10-all-{pid}", ()), (f"x10-new-{pid}", ("--parts", "11,12")),
+        ):
+            with self.subTest(name=name, flags=flags):
+                done = start("--plan", "--rehearse", "--session", name, *flags, trap=True)
+                self.assertEqual(done.stdout.strip(), "rehearsal", said(done))
+                self.assertEqual(done.returncode, 0, said(done))
+
+    def test_s020_x10_a_session_of_the_owners_kind_keeps_its_parts_too(self) -> None:
+        # The same for `--hold-the-pointer`, with `--plan` before it and only after `--plan --self-check` printed
+        # `self-check`: no start here carries the flag in any other way.
+        wrong = plan_is_known()
+        if wrong:
+            self.fail("no start with `--hold-the-pointer` was made, since " + wrong)
+        pid = os.getpid()
+        self.session_folder(f"x10-owner-{pid}", {"parts": [3, 5]})
+        same = start("--plan", "--hold-the-pointer", "--session", f"x10-owner-{pid}", "--parts", "3,5", trap=True)
+        self.assertEqual(same.stdout.strip(), "session", said(same))
+        for flags in (("--parts", "3,5,11"), ()):
+            with self.subTest(flags=flags):
+                done = start("--plan", "--hold-the-pointer", "--session", f"x10-owner-{pid}", *flags, trap=True)
+                self.assertEqual(done.stdout.strip(), "refused", said(done))
+                self.assertEqual(done.returncode, 2, said(done))
+
 
 if __name__ == "__main__":
     sys.exit(unittest.main())
