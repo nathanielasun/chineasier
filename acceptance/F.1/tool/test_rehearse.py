@@ -170,6 +170,40 @@ class Rehearsal(unittest.TestCase):
         )
         self.assertEqual([part for _, part in marks], [3, 5, 12], "the parts did not run in the sheet's order\n" + said)
 
+        # What the application writes of the form of round five (SESSION.md): the first line of a start has the wall clock
+        # (W8); the private path's lines have `state` and `identifier` (W11); a `palm_arrives` has the two identifiers
+        # (W5); part 12 writes a `light` line when it has painted a light (`place`, `frame`), a `layout` line with the
+        # stage's size and a word's width, and `choice` lines with the six positions in mm (W6).
+        number = lambda value: isinstance(value, (int, float)) and not isinstance(value, bool)  # noqa: E731
+        firsts = [line for line in lines if line.get("kind") == "diag" and line.get("name") == "start"]
+        self.assertTrue(firsts, "no first line of a start (`diag` named `start`)\n" + said)
+        for line in firsts:
+            self.assertTrue(number(line.get("wall_ms")) and line["wall_ms"] > 1e12, f"a start's first line lacks `wall_ms`: {line}")
+        for line in (line for line in lines if line.get("kind") == "contact"):
+            self.assertIn("state", line, "a contact line has no `state`")
+            self.assertIn("identifier", line, "a contact line has no `identifier`")
+        for line in (line for line in lines if line.get("name") == "palm_arrives"):
+            self.assertIn("arriving", line)
+            self.assertIn("touching", line)
+        lights = [line for line in lines if line.get("kind") == "light" and line.get("part") == 12]
+        self.assertTrue(lights, "part 12 wrote no `light` line\n" + said)
+        for line in lights:
+            self.assertIsInstance(line.get("place"), str)
+            self.assertTrue(number(line.get("frame")), f"a `light` line has no frame: {line}")
+        layouts = [line for line in lines if line.get("kind") == "layout" and line.get("part") == 12]
+        self.assertTrue(layouts, "part 12 wrote no `layout` line\n" + said)
+        for line in layouts:
+            for name in ("stage_width_pt", "stage_height_pt", "word_width_mm"):
+                self.assertTrue(number(line.get(name)), f"a `layout` line of part 12 lacks {name}: {line}")
+        choices = [line for line in lines if line.get("kind") == "choice" and line.get("part") == 12]
+        self.assertTrue(choices, "part 12 wrote no `choice` line\n" + said)
+        for line in choices:
+            for name in ("target_x_mm", "target_y_mm", "first_x_mm", "first_y_mm"):
+                self.assertTrue(number(line.get(name)), f"a `choice` line lacks {name}: {line}")
+            if line.get("chosen"):
+                for name in ("lift_x_mm", "lift_y_mm"):
+                    self.assertTrue(number(line.get(name)), f"a `choice` line that chose lacks {name}: {line}")
+
         results = holder / "results"
         reckoned = subprocess.run(
             [sys.executable, str(RECKON), str(session), str(results)],
