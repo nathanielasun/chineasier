@@ -158,29 +158,48 @@ class Session:
                 raise Unreadable(f"line {number} of the log is not JSON: {error}") from error
             if isinstance(line, dict):
                 self.every.append(line)
-        # The log is read in the order of `rx`, the one clock of the session, and not of the file
-        # (S2 of the build's second repair): the page's `ink` lines come in batches, after lines
-        # of a later `rx`. Lines of one `rx` keep the file's order, since the sort is stable.
-        ordered = sorted(self.every, key=lambda line: num(line.get("rx")))
+        # The log is read in the order of the starts and, within a start, of `rx` (SESSION.md, "The
+        # session folder"; U2 of the build's third repair). `rx` is the machine's uptime, which
+        # begins again when the machine is restarted, so it orders the lines of one start and no
+        # two starts; one start at a time writes the file, so the starts stand in the file in
+        # their order. A start begins at its first line, a `diag` named `start`, and the lines
+        # before any first line are one start. Within a start the order is that of `rx` and not of
+        # the file (S2 of the build's second repair): the page's `ink` lines come in batches,
+        # after lines of a later `rx`. Lines of one `rx` keep the file's order, since the sort is
+        # stable. Each line is kept with the number of its start.
+        starts: list[list[dict]] = [[]]
+        for line in self.every:
+            if line.get("kind") == "diag" and line.get("name") == "start":
+                starts.append([])
+            starts[-1].append(line)
+        ordered: list[tuple[int, dict]] = [
+            (number, line)
+            for number, lines in enumerate(starts)
+            for line in sorted(lines, key=lambda line: num(line.get("rx")))
+        ]
         # The lines that are read (SESSION.md, "Conventions of the reckoning"): of every part but
-        # 18, only those whose `rx` is not before its last `start` mark, the one of the greatest
-        # `rx`, so that a part done again from its beginning is reckoned from its last beginning.
-        # Part 18 is read whole: its runs are taken up again where they stood.
-        last_start: dict[int, float] = {}
-        for line in ordered:
+        # 18, only those from its last `start` mark on in that order, so that a part done again
+        # from its beginning is reckoned from its last beginning: the lines of the mark's start
+        # whose `rx` is not before the mark's, and every line of the part in a later start. Part
+        # 18 is read whole: its runs are taken up again where they stood.
+        last_start: dict[int, tuple[int, float]] = {}
+        for number, line in ordered:
             part = line.get("part")
             if line.get("kind") == "mark" and line.get("name") == "start" and isinstance(part, int) and part != 18:
-                last_start[part] = num(line.get("rx"))  # in the order of rx: the last is the greatest
+                last_start[part] = (number, num(line.get("rx")))  # in the reckoning's order: the last
         read = [
-            line for line in ordered
-            if not (isinstance(line.get("part"), int) and num(line.get("rx")) < last_start.get(line["part"], -math.inf))
+            line for number, line in ordered
+            if not (
+                isinstance(line.get("part"), int)
+                and (number, num(line.get("rx"))) < last_start.get(line["part"], (-1, -math.inf))
+            )
         ]
         # Of those, no `rawscan`, `note` or `done` line is in a number or makes a part present.
         self.lines: list[dict] = [line for line in read if line.get("kind") not in UNREAD]
         # A statement is given only over a part that was finished, with no wait passed (S1 of the
         # build's second repair): the parts with a `done` line among the lines read, and for each
-        # part the waits passed by the `note` lines read, in the order of their `rx`, `proceed`
-        # left out.
+        # part the waits passed by the `note` lines read, in the reckoning's order, `proceed` left
+        # out.
         self.finished: set[int] = set()
         self.passed: dict[int, list[str]] = {}
         for line in read:
@@ -242,7 +261,7 @@ class Session:
         both fail, the part was not finished, and the line says that alone."""
         if part not in self.finished:
             raise Missing(f"part {part} was not finished")
-        waits = list(dict.fromkeys(self.passed.get(part, [])))  # each named once, in the order of rx
+        waits = list(dict.fromkeys(self.passed.get(part, [])))  # each named once, in the reckoning's order
         if waits:
             raise Missing(f"part {part} had {'a wait' if len(waits) == 1 else 'waits'} passed: {', '.join(waits)}")
 
@@ -273,7 +292,7 @@ class Sample:
 
 
 def strokes(session: Session, lines: list[dict]) -> "OrderedDict[object, list[Sample]]":
-    """The lines grouped by their stroke, in the order of `rx` (the session's), each sample with its speed."""
+    """The lines grouped by their stroke, in the reckoning's order, each sample with its speed."""
     grouped: OrderedDict[object, list[Sample]] = OrderedDict()
     for line in lines:
         grouped.setdefault(line.get("stroke"), []).append(Sample(line, session.mm(line)))
