@@ -13,8 +13,10 @@ F1.register({
     let clicks = 0;
     const off = h.listen((m) => { if (m.type === 'click') clicks += 1; });
     while (clicks < 10) {
+      // The count is shown as each click comes (W3 of the build's fifth round): the screen no
+      // longer sends the owner to P, which costs the part its verdict.
       h.say(`<h1>Click the trackpad</h1><p class="big">${10 - clicks} left</p>
-        <p class="count">If the clicks are not counted, click ten times anyway, then press P.</p>`);
+        <p class="count">${clicks} of 10 clicks counted.</p>`);
       const m = await h.next((x) => x.type === 'click' || (x.type === 'mode' && !x.on), 0, 'clicks');
       if (m === h.PASSED) break;
       if (m.type === 'mode' && !(await h.padFor('go on'))) break;

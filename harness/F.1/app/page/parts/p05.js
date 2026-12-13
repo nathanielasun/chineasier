@@ -36,7 +36,7 @@ F1.register({
     while (palms < 5 && (await h.padFor('begin the slow stroke'))) {
       h.say(`<h1>Draw slowly across the pad, and keep drawing</h1>
         <p class="big">Set your palm down and lift it: ${5 - palms} more</p>
-        <p class="count">Press P when you have done it five times, if it is not counted.</p>`);
+        <p class="count">${palms} of 5 counted.</p>`);
       const m = await h.next((x) => x.type === 'palm' || (x.type === 'mode' && !x.on), 0, 'palms', { left: 5 - palms });
       if (m === h.PASSED) break;
       if (m.type === 'mode' && !(await h.padFor('go on'))) break;
