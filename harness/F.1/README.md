@@ -88,7 +88,12 @@ A window opens. The keys it uses:
 
 Every start begins with a **trial of five seconds**: press T, touch the trackpad once near
 its lower left corner, and the pointer comes back by itself. It shows that freezing and
-giving back the pointer work before any part relies on them.
+giving back the pointer work before any part relies on them. The page then asks two
+questions apart: whether the pointer vanished, and whether it came back. If it did not come
+back, the page begins no part, the harness no longer holds the pad, and the page shows the
+keys that close the harness. Once it has closed, the watcher watches the pointer for ten
+seconds and gives it back itself if it does not move, as after any end; the next start asks
+you one question about it in the terminal.
 
 ## Stopping and going on
 

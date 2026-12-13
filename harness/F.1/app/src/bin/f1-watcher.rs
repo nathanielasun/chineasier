@@ -5,7 +5,8 @@
 //! It listens to the application's beat on its standard input (`watcher.rs` of the library
 //! says the lines). When the application's process ends while the switch was on, planned or
 //! not, or its beat stops for five seconds while the switch is on, in which case the watcher
-//! kills it, the watcher reads the pointer for ten seconds. If the pointer has not moved, it
+//! kills it, or ends in any way after the owner said that the trial's pointer did not come
+//! back (`owed`, R7 of the build's repair), the watcher reads the pointer for ten seconds. If the pointer has not moved, it
 //! attaches and shows the cursor itself, reads for ten seconds more, and logs whether that
 //! worked: the watchdog of file 03 section 7, tried. It appends what it saw to the session's
 //! log on the application's clock, leaves a question for the next start to ask in the
@@ -39,6 +40,8 @@ struct Watch {
     part: i64,
     tag: String,
     planned: Option<String>,
+    /// The trial's pointer did not come back: the help is owed after any end.
+    owed: bool,
     last_beat: f64,
 }
 
@@ -107,23 +110,44 @@ fn count_unplanned(log: &Path) -> usize {
         .unwrap_or(0)
 }
 
-/// What the watcher does once the application's process has ended with the switch on.
+/// What the watcher does once the application's process has ended with the switch on, or
+/// after the trial's pointer did not come back. A planned kill or an unplanned end is written
+/// under part 18 with its run as the tag; the help owed after the trial, under part 0 with the
+/// tag `trial`, which no statement reads.
 fn watch(state: &Watch) {
-    let run = match &state.planned {
-        Some(tag) => tag.clone(),
-        None => format!("unplanned{}", count_unplanned(&state.log) + 1),
-    };
     let log = &state.log;
-    if state.planned.is_none() {
-        line(log, "event", 18, &run, map(json!({"name": "crash_unplanned", "from_part": state.part, "from_tag": state.tag})));
-    }
-    say(&format!("the harness ended while it held the pointer ({run}). Move a finger on the trackpad now: the pointer is watched for ten seconds."));
+    let (part, run, question, intro) = match &state.planned {
+        Some(tag) => (
+            18,
+            tag.clone(),
+            format!("Part 18, the {tag} run: after the harness was killed, could you see the pointer, and did it move under your finger?"),
+            format!("the harness ended while it held the pointer ({tag})."),
+        ),
+        None if state.on => {
+            let run = format!("unplanned{}", count_unplanned(log) + 1);
+            line(log, "event", 18, &run, map(json!({"name": "crash_unplanned", "from_part": state.part, "from_tag": state.tag})));
+            (
+                18,
+                run.clone(),
+                format!("Part 18, the {run} run: after the harness ended, could you see the pointer, and did it move under your finger?"),
+                format!("the harness ended while it held the pointer ({run})."),
+            )
+        }
+        None => (
+            0,
+            "trial".to_string(),
+            "After the trial whose pointer did not come back, once the harness had ended: could you see the pointer, and did it move under your finger?".to_string(),
+            "the harness has ended after a trial whose pointer did not come back.".to_string(),
+        ),
+    };
+    let question_name = if part == 18 { format!("s018_{run}_seen_moving") } else { "trial_pointer_seen_moving".to_string() };
+    say(&format!("{intro} Move a finger on the trackpad now: the pointer is watched for ten seconds."));
     let first = read_for_ten_seconds();
     for &(rx, x, y) in &first {
         let mut fields = map(json!({"x": x, "y": y}));
         fields.insert("t".into(), json!(rx));
         fields.insert("rx".into(), json!(rx));
-        line_at(log, "pointer", 18, &run, fields);
+        line_at(log, "pointer", part, &run, fields);
     }
     let first_moved = moved(&first);
     if first_moved > MOVED_PT {
@@ -143,26 +167,21 @@ fn watch(state: &Watch) {
         }));
         event.insert("t".into(), json!(help_rx));
         event.insert("rx".into(), json!(help_rx));
-        line_at(log, "event", 18, &run, event);
+        line_at(log, "event", part, &run, event);
         for &(rx, x, y) in &second {
             let mut fields = map(json!({"x": x, "y": y}));
             fields.insert("t".into(), json!(rx));
             fields.insert("rx".into(), json!(rx));
-            line_at(log, "pointer", 18, &run, fields);
+            line_at(log, "pointer", part, &run, fields);
         }
         say(if worked { "after its help the pointer moved." } else { "even after its help the pointer did not move. Use f1-restore, or the next step of the sheet's way out." });
     }
-    line(
-        log,
-        "question",
-        18,
-        &run,
-        map(json!({
-            "name": format!("s018_{run}_seen_moving"),
-            "text": format!("Part 18, the {run} run: after the harness was killed, could you see the pointer, and did it move under your finger?"),
-        })),
-    );
-    say("start the harness again (the same command): it asks you one question in this terminal, then goes on.");
+    line(log, "question", part, &run, map(json!({"name": question_name, "text": question})));
+    say(if part == 18 {
+        "start the harness again (the same command): it asks you one question in this terminal, then goes on."
+    } else {
+        "the next start of the harness (the same command) asks you one question in this terminal, then begins with the trial again."
+    });
 }
 
 /// A line whose times are given in `fields`.
@@ -202,7 +221,8 @@ fn main() {
         libc::signal(libc::SIGINT, libc::SIG_IGN);
         libc::signal(libc::SIGPIPE, libc::SIG_IGN);
     }
-    let mut state = Watch { log: PathBuf::from(log), app, on: false, part: 0, tag: String::new(), planned: None, last_beat: now_ms() };
+    let mut state =
+        Watch { log: PathBuf::from(log), app, on: false, part: 0, tag: String::new(), planned: None, owed: false, last_beat: now_ms() };
     line(&state.log, "diag", 0, "", map(json!({"name": "watcher_listening", "pid": std::process::id(), "app": app})));
     // An output that cannot be written leaves the application without its `ready`, and write
     // mode is refused; the watcher goes on listening all the same.
@@ -238,6 +258,11 @@ fn main() {
                         state.last_beat = now_ms();
                     }
                     ["kill", tag] => state.planned = Some((*tag).to_string()),
+                    ["owed"] => {
+                        state.owed = true;
+                        line(&state.log, "event", 0, "trial", map(json!({"name": "watcher_owed"})));
+                    }
+                    // An end chosen with the switch off; a help owed stays owed.
                     ["bye"] => {
                         state.on = false;
                         state.planned = None;
@@ -257,7 +282,7 @@ fn main() {
             say("the harness stopped beating in write mode; the watcher has killed it.");
         }
     }
-    if state.on || state.planned.is_some() {
+    if state.on || state.planned.is_some() || state.owed {
         watch(&state);
     }
 }

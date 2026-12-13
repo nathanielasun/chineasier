@@ -3,7 +3,9 @@
 //!
 //! In: the key `T` alone (`keys.rs`), and only when the process holds the session's permit,
 //! the page has shown the way out, and the watcher is running. The first entry of each start
-//! of the application is a trial of five seconds that ends by itself.
+//! of the application is a trial of five seconds that ends by itself. Where the owner says
+//! that the trial's pointer did not come back, no entry is made for the rest of that start
+//! ([`trial_not_back`]).
 //!
 //! Out: Escape, read natively; 60 seconds with no touch and no key; the loss of focus; the
 //! machine going to sleep; a panic or a signal that can be caught (`guard.rs`); the watcher
@@ -35,6 +37,8 @@ pub static WAY_OUT_SHOWN: AtomicBool = AtomicBool::new(false);
 pub static WATCHER_OK: AtomicBool = AtomicBool::new(false);
 /// True until the first entry of this start has ended: that entry is the trial.
 static TRIAL_PENDING: AtomicBool = AtomicBool::new(true);
+/// Set once the owner has said that the trial's pointer did not come back.
+static NOT_BACK: AtomicBool = AtomicBool::new(false);
 static TRIAL_RUNNING: AtomicBool = AtomicBool::new(false);
 static TRIAL_ENDS: AtomicU64 = AtomicU64::new(0);
 static LAST_ACTIVITY: AtomicU64 = AtomicU64::new(0);
@@ -146,6 +150,9 @@ pub fn enter() -> Result<(), String> {
     if !WATCHER_OK.load(Ordering::SeqCst) {
         return refuse("the watcher is not running");
     }
+    if NOT_BACK.load(Ordering::SeqCst) {
+        return refuse("the pointer did not come back after the trial: close the harness");
+    }
     let Some(mtm) = MainThreadMarker::new() else {
         return refuse("not on the main thread");
     };
@@ -198,6 +205,15 @@ pub fn enter() -> Result<(), String> {
         }
         Turned::Off | Turned::AlreadyOff | Turned::Attached => Err("the switch did not turn on".to_string()),
     }
+}
+
+/// The owner said that the trial's pointer did not come back (R7 of the build's repair): write
+/// mode is refused for the rest of this start of the application, and the watcher is told to
+/// watch the pointer once the application ends, as it does after any end with the switch on.
+pub fn trial_not_back() {
+    NOT_BACK.store(true, Ordering::SeqCst);
+    log::put("event", fields! {"name" => "trial_not_back"});
+    crate::watcher::owed();
 }
 
 /// Turns write mode off, the switch before anything else. Any thread; a no-op when it is off.

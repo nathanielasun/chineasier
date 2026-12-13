@@ -8,7 +8,10 @@
 //!
 //!     beat <on|off> <part> <tag>   every half second, from the main thread
 //!     kill <tag>                   just before a planned kill of part 18
-//!     bye                          before an end chosen with the switch off
+//!     owed                         the trial's pointer did not come back: the watcher
+//!                                  watches after the application ends, whatever its end
+//!     bye                          before an end chosen with the switch off; it does not
+//!                                  undo `owed`
 //!
 //! The watcher writes `ready` on its standard output once it listens. Write mode is refused
 //! until it has, and from the moment the beat cannot be written or the watcher's output ends.
@@ -69,6 +72,14 @@ pub fn beat_now() {
 /// Tells the watcher the application ends on purpose.
 pub fn bye() {
     send("bye\n");
+}
+
+/// Tells the watcher that its help is owed after the application ends, whatever the end: the
+/// trial's pointer did not come back (R7 of the build's repair).
+pub fn owed() {
+    if !send("owed\n") {
+        lost("the watcher could not be told that its help is owed");
+    }
 }
 
 /// A planned kill of part 18: the ring run at once; the stroke run at the next move of the pen

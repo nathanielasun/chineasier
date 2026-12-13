@@ -298,6 +298,12 @@ fn kill(tag: String) {
     crate::watcher::kill_planned(&tag);
 }
 
+/// The owner answered that the trial's pointer did not come back.
+#[tauri::command]
+fn trial_not_back() {
+    mode::trial_not_back();
+}
+
 /// The page leaves a run of part 18 whose kill still waits.
 #[tauri::command]
 fn kill_disarm(cause: String) {
@@ -484,7 +490,7 @@ pub fn run(name: &str, context: tauri::Context<tauri::Wry>) -> ! {
         .invoke_handler(tauri::generate_handler![
             hello, way_out_shown, leave_write_mode, set_part, put, answer, now, gestures, ask_touch,
             ask_close, choose, shown, choose_end, ink, capture_keys, heard, arm, readings,
-            readings_stop, alert, set_window, reader, kill, kill_disarm, device
+            readings_stop, alert, set_window, reader, kill, kill_disarm, trial_not_back, device
         ])
         .on_window_event(|_window, event| match event {
             WindowEvent::Focused(false) => {
