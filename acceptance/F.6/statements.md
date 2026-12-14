@@ -15,9 +15,14 @@
 5. **The reply that holds every tile arrives without a visible wait.**
    - by hand: it is measured in the window's own web view with the machine at rest, which
      a run of the gate beside other work is not. Result: `harness/F.6/s005.json`
-6. **The reckoning gives each result from a session's log.**
+6. **The reckoning gives each result from a session's log.** For each of statements 1 to 5 and 9, a
+   made-up session that should hold and one that should fail give those verdicts, with the numbers the
+   statement names, in a file of the right name and form, in the folder the test names, which is outside
+   the tree. A session marked as scripted gives no result file.
    - test
 7. **The harness is built with the network unused, and its made-up sheet is the one this brief describes.**
    - test, slow
 8. **The harness keeps no log and no installed package in git.**
    - test, passes on empty code: an empty folder holds neither
+9. **Characters hold steady while the sheet moves, and nothing blinks where a level begins.**
+   - by hand: the owner has to watch the sheet held still just under and just over each size at which something changes, and drifting, and say by Y or N after each whether the characters flickered or changed their look and whether a tile's character was missing. Result: `harness/F.6/s009.json`
