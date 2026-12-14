@@ -375,12 +375,19 @@ class ReckonCase(unittest.TestCase):
         commit: str = COMMIT,
         lines: list[str] | None = None,
         rehearsal: bool = False,
+        before: dict[str, str] | None = None,
     ) -> Outcome:
+        """Run the reckoning on a made-up session. With `before`, the results folder holds these files (name -> text)
+        when the reckoning starts, as one that an earlier run left."""
         holder = Path(tempfile.mkdtemp(prefix="chineasier-f1-"))
         self.addCleanup(shutil.rmtree, holder, True)
         session = holder / "session"
         results = holder / "results"
         session.mkdir()
+        if before is not None:
+            results.mkdir()
+            for name, text in before.items():
+                (results / name).write_text(text)
         rows = log.lines() if isinstance(log, Log) else log
         (session / "log.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
         merged = {**ANSWERS, **(answers or {})}
@@ -434,6 +441,17 @@ class ReckonCase(unittest.TestCase):
         """The result is of this verdict, holds these names, and these values to 7 places."""
         data = self.result(out, number)
         self.assertEqual(data["verdict"], verdict, f"s{number:03d}: {json.dumps(data['numbers'])}")
+        for name in names or []:
+            self.assertIn(name, data["numbers"], f"s{number:03d} lacks {name}")
+        for name, want in (values or {}).items():
+            self.assertIn(name, data["numbers"], f"s{number:03d} lacks {name}")
+            self.assertAlmostEqual(data["numbers"][name], want, places=6, msg=f"s{number:03d} {name}")
+        return data
+
+    def numbers(self, out: Outcome, number: int, names: list[str] | None = None, values: dict[str, float] | None = None) -> dict:
+        """As `check`, with no verdict asked: the result is there, has these names, and these values to 7 places. For a test of
+        a figure that stands beside a rule, where the verdict is the rule's and the test is not about it."""
+        data = self.result(out, number)
         for name in names or []:
             self.assertIn(name, data["numbers"], f"s{number:03d} lacks {name}")
         for name, want in (values or {}).items():

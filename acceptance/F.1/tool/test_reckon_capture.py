@@ -753,7 +753,9 @@ class Statement16(ReckonCase):
     def test_s019_s016_a_reading_at_a_frame_far_from_the_middle_is_outside_the_rule(self) -> None:
         # W7: the pointer stands where it was parked before until the move that parks it again. Distances from
         # (500, 300): 400, 200, 0.5 (a reading at 500.3, 300.4), 300. The first is at rx 10000, the first within 1
-        # at 10250. Wrong reckoning caught: failing the rule (or the parked distance) on a reading at a frame.
+        # at 10250. Wrong reckoning caught: failing the rule (or the parked distance) on a reading at a frame. Round six
+        # (Z3): `resize_reparked_ms` is -1, there being no `reparked` event (it was 250, counted from the first reading within 1
+        # of the middle, which is no longer what it is counted from).
         frames = [
             (10000, (900, 300)), (10100, (700, 300)), (10250, (500.3, 300.4)), (10300, (800, 300)),
         ]
@@ -762,7 +764,7 @@ class Statement16(ReckonCase):
             out, 16, "holds",
             [f"{k}_{n}" for k in self.KINDS for n in ("frame_distance_max_pt", "reparked_ms")],
             {
-                "resize_parked_distance_pt": 0, "resize_frame_distance_max_pt": 400, "resize_reparked_ms": 250,
+                "resize_parked_distance_pt": 0, "resize_frame_distance_max_pt": 400, "resize_reparked_ms": -1,
                 "move_parked_distance_pt": 0,
             },
         )
@@ -773,34 +775,6 @@ class Statement16(ReckonCase):
             out, 16, "holds", values={
                 "move_frame_distance_max_pt": 0, "move_reparked_ms": -1,
                 "full_out_frame_distance_max_pt": 0, "full_out_reparked_ms": -1,
-            },
-        )
-
-    def test_s019_s016_reparked_is_0_where_the_first_reading_at_a_frame_is_already_within_1(self) -> None:
-        # The later readings are far, and the number is still 0: it is the first that counts.
-        frames = [(10000, (500.3, 300.4)), (10100, (700, 300)), (10200, (500, 300))]
-        out = self.reckon(self.with_frames("full_in", frames))
-        self.check(
-            out, 16, "holds",
-            values={"full_in_reparked_ms": 0, "full_in_frame_distance_max_pt": 200, "full_in_parked_distance_pt": 0},
-        )
-
-    def test_s019_s016_reparked_is_minus_1_where_no_reading_at_a_frame_is_within_1(self) -> None:
-        frames = [(10000, (600, 300)), (10100, (700, 300)), (10200, (500, 303))]
-        out = self.reckon(self.with_frames("move", frames))
-        self.check(out, 16, "holds", values={"move_reparked_ms": -1, "move_frame_distance_max_pt": 200})
-
-    def test_s019_s016_reparked_counts_from_the_first_reading_at_a_frame_of_the_tag(self) -> None:
-        # Other kinds' readings at frames are not the tag's: the first of `full_out` is at 20000, of `move` at 10000.
-        log = self.with_frames("move", [(10000, (700, 300)), (10040, (500, 300))])
-        for rx, xy in ((20000, (650, 300)), (20500, (500, 300))):
-            log.put("pointer", rx, part=16, tag="full_out", x=xy[0], y=xy[1], cx=500, cy=300, per_frame=1)
-        out = self.reckon(log)
-        self.check(
-            out, 16, "holds",
-            values={
-                "move_reparked_ms": 40, "move_frame_distance_max_pt": 200,
-                "full_out_reparked_ms": 500, "full_out_frame_distance_max_pt": 150,
             },
         )
 
@@ -831,28 +805,32 @@ class Statement17(ReckonCase):
     NAMES = ["ended_at_sleep", "pointer_moved_after_wake", "seen_moving", "touches_arrived", "asleep_s"]
 
     @staticmethod
-    def session(ended=True, move=(30, 40), touches=True, slept_ms=60_000, wall=True) -> Log:
-        """Asleep `slept_ms` by the wall clock (`rx` stops in sleep, so only `wall_ms` tells); with `wall` False
-        the two lines have no `wall_ms`."""
+    def session(ended=True, move=(30, 40), touches=True, slept_ms=60_000, wall=True, rx=(900, 4000)) -> Log:
+        """The notices `slept_ms` apart by the wall clock and `rx` apart by the machine's own (`rx` stops in sleep, so
+        the difference of the two is what the machine slept: by default 60 s on the wall and 3.1 s on `rx`, 56.9 s
+        asleep); with `wall` False the two lines have no `wall_ms`. The readings after waking and the touch follow the
+        second notice by the same times whatever `rx` it has."""
         log = Log().devices()
         walls = (lambda ms: {"wall_ms": 1_700_000_000_000 + ms}) if wall else (lambda ms: {})
-        log.put("event", 900, part=17, tag="sleep", name="will_sleep", **walls(0))
-        log.put("event", 4000, part=17, tag="sleep", name="did_wake", **walls(slept_ms))
+        log.put("event", rx[0], part=17, tag="sleep", name="will_sleep", **walls(0))
+        log.put("event", rx[1], part=17, tag="sleep", name="did_wake", **walls(slept_ms))
         if ended:
-            log.put("event", 1000, part=17, name="write_mode_ended", asked=0, cause="sleep")
+            log.put("event", rx[0] + 100, part=17, name="write_mode_ended", asked=0, cause="sleep")
         for k, (dx, dy) in enumerate(((0, 0), move, move)):
-            log.put("pointer", 5000 + 1000 * k, part=17, tag="wake", x=100 + dx, y=100 + dy, held=0)
+            log.put("pointer", rx[1] + 1000 + 1000 * k, part=17, tag="wake", x=100 + dx, y=100 + dy, held=0)
         if touches:
-            log.touch_stroke(17, "retaken", [1], t0=20000)
+            log.touch_stroke(17, "retaken", [1], t0=rx[1] + 16000)
         return log
 
     def test_s019_s017_holds(self) -> None:
+        # Round six (Z2): `asleep_s` is 56.9, the 60 s between the notices on the wall less the 3.1 s that `rx` ran (it was 60,
+        # the wall time between the notices, in round five).
         out = self.reckon(self.session())
         self.check(
             out, 17, "holds", self.NAMES,
             {
                 "ended_at_sleep": 1, "pointer_moved_after_wake": 50, "seen_moving": 1, "touches_arrived": 1,
-                "asleep_s": 60,
+                "asleep_s": 56.9,
             },
         )
 

@@ -14,6 +14,12 @@ Both folders are given by the caller, and the reckoning has no place of its own 
 back on. The session folder is only read. The results folder is made if it is not there.
 Nothing is written anywhere else, and in particular nothing under `harness/F.1/`.
 
+**The results folder holds one run (Z5).** Before it writes a result, the reckoning removes from the results folder every file
+named `s001.json` to `s018.json`, so that a statement that gives `none` leaves no file of an earlier run (a `fails` of the old
+reckoning stayed in the first sitting's folder). It removes nothing else: a file of any other name, `s019.json` and `s000.json`
+included, stays. A session that cannot be read (status 2, where nothing is written) removes nothing, and a rehearsal's session,
+which writes no file, removes none either.
+
 The status is 0 whenever the session was read, whatever the verdicts, and 2 when the
 session folder or its log could not be read, in which case nothing is written. On standard
 output there is one line for each of the statements 1 to 18, in order (eighteen lines, and
@@ -25,7 +31,7 @@ no other), as one of:
     s006 none: no answer s006_seen
     s010 none: part 10 was not finished
     s006 none: part 6 had a wait passed: touch
-    s005 none: part 5 had no palm on the pad
+    s005 none: part 5 had no palm set down beside a drawing finger
     s017 none: part 17 has no measure of the sleep
 
 `none` means that no result file was written for the statement, and the words after the
@@ -54,8 +60,8 @@ minutes, which is expected.
   `changes under harness/F.1/`, and when it is false no note does.
 - `log.jsonl`: one JSON object on each line, in the order in which the lines were written. That
   is not the order of `rx` within a start: the page sends its `ink` lines in batches, so an `ink`
-  line can stand after the lines of a later `rx`, and lines of two threads can stand microseconds
-  out of order. Nothing is reckoned from a line's place in the file, but for the place of its start
+  line can stand after the lines of a later `rx`, and lines of two threads can stand a few
+  milliseconds out of order. Nothing is reckoned from a line's place in the file, but for the place of its start
   (the next paragraph). Where an order is needed, it is the order of the starts in the file and,
   within a start, the order of `rx` (lines of the same `rx` keep the order in which they stand in
   the file).
@@ -102,8 +108,8 @@ and `y` run from 0 to 1 from the lower left corner of the pad on both paths.
 
 | `kind` | Other fields |
 |---|---|
-| `device` | `path`: `documented` with `width_mm`, `height_mm` (the size in mm as that path reports it); `private` with `width`, `height`, the two numbers as the framework gave them, in a unit that is not known and that nothing here reads |
-| `touch` | the documented path's sample: `phase` (`down`, `move`, `up`, `cancel`), `stroke` (a whole number, one for each touch), `x`, `y`, `resting` (0 or 1), `fingers` (how many are down, this one included), `pen` (0 or 1: whether the harness took the touch for the pen, as file 03 picks it; absent counts as 0), and optionally `stray` (1 where the harness noted it as stray) |
+| `device` | `path`: `documented` with `width_mm`, `height_mm` (the size in mm as that path reports it) and `width_pt`, `height_pt` (the same size in points, as the touch's `deviceSize` gives it; the two in mm are these at 72 points to the inch), written once in a start, at the first touch the documented path takes; `private` with `width`, `height`, the two numbers as the framework gave them, in a unit that is not known and that nothing here reads, and `rows`, `cols` (the sensor's dimensions, as `MTDeviceGetSensorDimensions` gives them), `family` (as `MTDeviceGetFamilyID` gives it), `driver` (as `MTDeviceGetDriverType` gives it), `built_in` (0 or 1, as `MTDeviceIsBuiltIn` gives it), `devices_listed` (how many devices the framework listed) and `chosen_by` (how the reader chose its device among them, in words: `the built-in device with the largest surface`, `the device with the largest surface, none being built in` or `the framework's default device, none being listed`), written once in a start, at the reader's first start. A rehearsal's private line is made up: `built_in` 1, `devices_listed` 0, `chosen_by` saying so, and no `rows`, `cols`, `family` or `driver` |
+| `touch` | the documented path's sample: `phase` (`down`, `move`, `up`, `cancel`), `stroke` (a whole number, one for each touch), `x`, `y`, `resting` (0 or 1), `fingers` (how many are down, this one included), `pen` (0 or 1: whether the harness took the touch for the pen, as file 03 picks it; absent counts as 0), and optionally `stray` (1 where the harness noted it as stray). A finger still down when write mode ends goes on for a few lines under a new `stroke` with `pen` 0, since the table of live touches is emptied at the end (`touches_forgotten`, under `diag`) |
 | `contact` | the private framework's contact in one scan: `scan` (a whole number, one for each scan), `stroke` (the numbers of `scan` and `stroke` run on across the starts of the reader within one start of the application; the application gives a contact the `stroke` of the contact before it that has the same `identifier` while the pad keeps sensing it, hovering included, so one `stroke` can hold touching samples, hovering ones and touching again), `x`, `y`, `pressure` (the float at byte 52), `f48` (the float at byte 48), `raw` (the 96 bytes as the framework gave them, in hexadecimal, 192 digits, holding `pressure` as a little-endian 32-bit float at byte 52 and `f48` at byte 48), `state`, `identifier` and `frame` (below), and optionally `role` (`pen` or `other`, `pen` where absent; the application still writes it, and **nothing reads it**: statement 5 tells a finger from a palm by their paths) |
 | `pressure` | the documented path's pad-level pressure event: `stroke` (the touch it was said for, -1 for none), `value`, `stage` (the event's stage: 0 below a click, 1 or more where the pad clicked) |
 | `pointer` | a reading of the pointer, in points: `x`, `y`, and optionally `held` (1 while the pad was held), `cx`, `cy` (the middle of the native view), and `per_frame` (1 for a reading made at a frame of the page: for two seconds after each change of part 16 the pointer is read at every frame, with the `tag` of the change; statement 16 keeps such readings apart from the others of their tag and gives two numbers of their own for them) |
@@ -114,19 +120,19 @@ and `y` run from 0 to 1 from the lower left corner of the pad on both paths.
 | `clock` | `offset_ms` (the page's clock less the application's) and `round_trip_ms` (the round trip by which it was found) |
 | `tap` | a tap of Shift asked for: `reported` (1 if the page heard a press and a release), `held_ms` |
 | `keyhit` | a key pressed in part 9: `key` (the physical code that was pressed, `Escape` for the last), `layout`, `code` (the physical code the page reported, an empty string if none) |
-| `choice` | `target`, `chosen` (an empty string for a choice withdrawn or cancelled), `cancelled` (0 or 1), `first_on_target` (0 or 1), `t_first_ms`, `t_lift_ms`, and where they apply `crossed` (words the light crossed), `slid` (0 or 1), `off_tiles` (distance in tiles from where the finger landed to the target); and, in parts 11 to 13, six positions **in mm on the pad from its lower left corner** (so no device size is needed to read them): `target_x_mm`, `target_y_mm` (the centre of the target's place), `first_x_mm`, `first_y_mm` (the point of the first touch) and `lift_x_mm`, `lift_y_mm` (the point of the lift; a choice cancelled has none) |
-| `layout` | numbers that the page knows: any of `row_height_pt`, `char_height_pt`, `word_width_mm`, `tile_side_mm`, `stage_width_pt`, `stage_height_pt`, and for part 12 `face` (a name, the face the page set the paragraph in) |
-| `event` | `name`, and the fields of the name: `palm_arrives` (`arriving` and `touching`: the `identifier`s of the contact that came into a touching state and of the contact that was touching when it did; optionally `stroke`, the `stroke` of the arriving contact's lines. The application writes it in the slow stroke of part 5 alone, and only when the contact that was already touching has travelled at least 4 mm in the 200 ms before the other came into touch (Y1: at 2 mm a resting heel's own jitter passed the bar a third of the time), so that the finger's own landing beside a resting heel, which has not travelled, is no arrival (X2); and not again within 300 ms); `early_touch` (`stroke`, in parts 11 to 13 and in part 15, whose ring is chosen in the same way (Y5): a touch that is no choice because it was too soon, which is one of two: a finger that was already down when the application was told that the target is shown, or one that began less than 300 ms after that report. Both get no light and make no choice, and the page shows under the stage of parts 11 to 13 alone, while that finger stays down, `Too soon. Lift and touch again.` (X6; in part 15 the event is written and nothing is shown); its `tag` is the block's); `pointer_sighted` (`asking`: a string naming what the page was asking when the owner pressed the sight key, `V`; the key costs nothing and is read while the pad is held in parts 6, 15 and 16); `will_sleep` and `did_wake` (`wall_ms`: the wall clock in milliseconds since the epoch, which goes on in sleep where `rx` stops); `window_key`, `window_full_screen` and `app_active` (each with `on`, 1 or 0: the window gained or lost the keyboard, entered or left full screen, the application came in front or went behind; written whether or not the pad is held; the reckoning reads none of them); `write_mode_ended` (`asked` 0 or 1, `cause`); `watcher_helped` (`worked` 0 or 1); `crash_unplanned`; `reader_ended` (`cause`: `no_device` or `checks_failed`, for the reader of the private framework switching itself off; with `checks_failed` also `check`, a sentence saying which check failed, and `count`, `cb_time`, `cb_frame` and `raw` of the scan that failed it, as a `rawscan` line has them); `planned_kill` (`tag`: the run of part 18, written by the application for a planned kill of part 18 before it sends itself the signal; the reckoning reads nothing of it) |
+| `choice` | `target`, `chosen` (an empty string for a choice withdrawn or cancelled), `cancelled` (0 or 1), `first_on_target` (0 or 1), `t_first_ms`, `t_lift_ms`, and where they apply `crossed` (words the light crossed), `slid` (0 or 1), `off_tiles` (distance in tiles from where the finger landed to the target), `lift_rx_minus_shown_ms` (the `rx` of the touch that ended the choice less the `rx` at which the page reported the target shown: the time of `t_lift_ms` on the application's clock alone); and, in parts 11 to 13 and in part 15, six positions **in mm on the pad from its lower left corner** (so no device size is needed to read them): `target_x_mm`, `target_y_mm` (the centre of the target's place), `first_x_mm`, `first_y_mm` (the point of the first touch) and `lift_x_mm`, `lift_y_mm` (the point of the lift; a choice cancelled has none) |
+| `layout` | numbers that the page knows: any of `row_height_pt`, `char_height_pt`, `span_height_pt` (part 12: the height of the box of the paragraph's first word on the screen, where `char_height_pt` is the size of the face), `word_width_mm`, `tile_side_mm`, `tile_side_pt` (part 13: the tile's side on the screen, as `tile_side_mm` is its side on the pad), `stage_width_pt`, `stage_height_pt`, and for part 12 `face` (a name, the face the page set the paragraph in) |
+| `event` | `name`, and the fields of the name: `palm_arrives` (`arriving` and `touching`: the `identifier`s of the contact that came into a touching state and of the contact that was touching when it did; optionally `stroke`, the `stroke` of the arriving contact's lines. The application writes it in the slow stroke of part 5 alone, and only when the contact that was already touching has travelled at least 4 mm in the 200 ms before the other came into touch (Y1: at 2 mm a resting heel's own jitter passed the bar a third of the time), so that the finger's own landing beside a resting heel, which has not travelled, is no arrival (X2); and not again within 300 ms); `early_touch` (`stroke`, in parts 11 to 13 and in part 15, whose ring is chosen in the same way (Y5): a touch that is no choice because it was too soon, which is one of two: a finger that was already down when the application was told that the target is shown, or one that began less than 300 ms after that report. Both get no light and make no choice, and the page shows under the stage of parts 11 to 13 alone, while that finger stays down, `Too soon. Lift and touch again.` (X6; in part 15 the event is written and nothing is shown); its `tag` is the block's); `pointer_sighted` (`asking`: a string naming what the page was asking when the owner pressed the sight key, `V`; the key costs nothing and is read while the pad is held in parts 6, 15 and 16); `will_sleep` and `did_wake` (`wall_ms`: the wall clock in milliseconds since the epoch, which goes on in sleep where `rx` stops); `window_key`, `window_full_screen` and `app_active` (each with `on`, 1 or 0: the window gained or lost the keyboard, entered or left full screen, the application came in front or went behind; written whether or not the pad is held; the reckoning reads none of them); `write_mode_began` (`trial`, 1 for the trial's hold and 0 for another; `cx`, `cy`, the middle of the native view, where the pointer is parked, in points from the top left of the main display; `first_responder`, as on `nativekey`; and `before_x`, `before_y` and `after_x`, `after_y`, the pointer read before the switch turned and after it, each pair absent where it could not be read); `write_mode_ended` (`asked` 0 or 1, `cause`, and `trial`, 1 where the hold that ended was the trial's and 0 for another; the line written on a panic or a signal has no `trial`); `reparked` (`why`, `moved` or `resized`, the window's change; `cx`, `cy`, the new middle of the native view; and optionally `error`: the pointer parked again, while the pad is held, after the window moved or changed its size; statement 16 says what it reads of it); `reader_started` and `reader_stopped` (`status`, the number that the framework's `MTDeviceStart` or `MTDeviceStop` gave; in a rehearsal, which starts nothing of the framework, `status` 0 and `played` 1: the reader of the private framework switched on or off by the page, or off as the application ends); `attached_at_start` (`result`, in the words the application prints it, the answer to the attach of the cursor that every start makes); `watcher_started` (`pid`, the watcher's process number, once the application has started it) and `watcher_ready` (no field: the watcher has said that it listens, and until then write mode is refused); `sleep_asked` (no field: the key S of part 17, written before the application asks the machine to sleep); `watcher_helped` (`worked` 0 or 1); `crash_unplanned`; `reader_ended` (`cause`: `no_device` or `checks_failed`, for the reader of the private framework switching itself off; with `checks_failed` also `check`, a sentence saying which check failed, and `count`, `cb_time`, `cb_frame` and `raw` of the scan that failed it, as a `rawscan` line has them); `planned_kill` (`tag`: the run of part 18, written by the application for a planned kill of part 18 before it sends itself the signal; the reckoning reads nothing of it) |
 | `mark` | `name`: `start` (a part begun from its beginning, not one taken up again where it stood), or `begin`, `end` of a part that is timed |
 | `rawscan` | one scan of the private framework, written after the reader has switched itself off on a failed check and goes on in a raw-only way for the rest of that start of the reader, with no field read: `count` (the callback's count of contacts), `cb_time`, `cb_frame` (the callback's time and frame as given) and `raw` (the bytes as given, hexadecimal, `count` times 192 digits) |
-| `nativekey` | a key as the application's own key events give it, written for every key-down, whatever the page hears: `code` (the physical code, such as `KeyT`), `repeat` (0 for the first press, 1 for an auto-repeat), `shift` (0 or 1), `first_responder` (the type name of the window's first responder when the key came: one that holds `WryWebView` is the web view, which is where the page hears keys, and one that holds `TaoWindow` is the window itself, which gives the page none) and `t`, the event's own time |
-| `pagekey` | a key as the page heard it, for each press and each release: `code`, `down` (1 for a press, 0 for a release) and `page_t` (the page's own time in ms) |
+| `nativekey` | a key as the application's own key events give it, written for every key-down, whatever the page hears: `code` (the physical code, such as `KeyT`), `repeat` (0 for the first press, 1 for an auto-repeat), `shift` (0 or 1), `first_responder` (the type name of the window's first responder when the key came: one that holds `WryWebView` is the web view, which is where the page hears keys, and one that holds `TaoWindow` is the window itself, which gives the page none) and `t`, the event's own time. A key pressed with Command reached the monitor twice in the second sitting, as two lines of one `t`, both with `repeat` 0 (Command-Q, the only such key pressed there) |
+| `pagekey` | a key as the page heard it, for each press and each release: `code`, `down` (1 for a press, 0 for a release) and `page_t` (the page's own time in ms). The page hears no release of the key that asks for a change of full screen: that key has a line with `down` 1 and none with `down` 0 |
 | `question` | a question put to the owner, written when it is asked, by the page (parts 15 and 16 ask while the pad is held) or by the terminal after a kill: `name` (the answer's name in `answers.json`) and `text` (the question's words) |
 | `click` | a click of the pad on the native view, in write mode: `edge` (`down` or `up`), `stroke` (the pen's touch at that moment, -1 for none) and `stage` (1 for a down and 0 for an up, or what the event's `pressure` gives; **never read from the event's `stage`**, which AppKit refuses on an event that is not a pressure event) |
 | `light` | the page painted a light on a place in a part that chooses by touch: `place` (its name) and `frame` (the time of the frame that painted it, on the application's clock), so that a later reader knows a light was on the screen |
 | `cursor` | a call on the cursor and what it gave: `call` (`park`, `detach`, `attach`, `hide` or `show`), `result` (`ok`, or the words of the refusal), and for `park` the point, `x` and `y`. The application writes one for every call it makes, in a session |
 | `done` | a part came to its end: `part`, and `tag` (the tag in force). The page writes it once, when the part's run is over and the part's last step has been taken (`h.done`), so a part left in its middle has none after its `start` mark. Part 18 has one `done` line, after both its runs, since a run of it is ended by its kill. It is in no number, in no path's fastest delivery, and makes no part present. The last section of "Conventions of the reckoning" says what is read of it |
-| `diag` | a note of the application to whoever reads the log, with `name`. The one the form relies on is `name` `start`: the first line of every start of the application (see the session folder), with `pid`, `commit`, `dirty`, `rehearsal` and `wall_ms` (the wall clock in milliseconds since the epoch, as `will_sleep` has it). The part of the line is 0. The reckoning reads no other field of it, and no other `diag`: they are in no number and are not a start's first line. Two more `diag` lines are named here for the rehearsal's test to read, and the reckoning reads neither: `trial_touch` (written once when the trial is over, part 0: `not_judged`, a whole number, how many touches began within the trial's grace of its second screen (one second; W9) and were judged by nothing, 0 where none did; and either `x`, `y` and `lower_left_is_origin` (0 or 1) for the first touch that was judged, or `arrived` 0 where none was), and `touches_forgotten` (X11; W10: the table of live touches is emptied at every entry into write mode and at every end of it, and the application writes this line each time, after the switch has turned: `at`, `entry` or `end`, and `count`, a whole number, how many touches the table held and forgot, 0 where it held none) |
+| `diag` | a note of the application to whoever reads the log, with `name`. The one the form relies on is `name` `start`: the first line of every start of the application (see the session folder), with `pid`, `commit`, `dirty`, `rehearsal` and `wall_ms` (the wall clock in milliseconds since the epoch, as `will_sleep` has it). The part of the line is 0. The reckoning reads no other field of it, and no other `diag`: they are in no number and are not a start's first line. Two more `diag` lines are named here for the rehearsal's test to read, and the reckoning reads neither: `trial_touch` (written once when the trial is over, part 0: `not_judged`, a whole number, how many touches began within the trial's grace of its second screen (one second; W9) and were judged by nothing, 0 where none did; and either `x`, `y` and `lower_left_is_origin` (0 or 1) for the first touch that was judged, or `arrived` 0 where none was), and `touches_forgotten` (X11; W10: the table of live touches is emptied at every entry into write mode and at every end of it, and the application writes this line each time, after the switch has turned: `at`, `entry` or `end`, and `count`, a whole number, how many touches the table held and forgot, 0 where it held none). Others that a session writes, which nothing reads: `native_view` (`lines`, a list of sentences on the native view as made: whether it stands above every other view of the window's content, the touch types it allows, whether it wants resting touches, and its pressure behaviour), `key_monitor` (`installed`, 1 where the application's monitor of keys was put in place, which a rehearsal never does, and `rehearsal` 0 or 1) and `watcher_listening` (the watcher's own line, part 0: `pid`, its process number, and `app`, the application's), each once in a start; `first_touch_of_entry` (the first touch that the documented path takes since the start or the last entry into write mode: `first_responder`, as on `nativekey`, `event_time_ms`, the touch's own time, which is its `t`, and `rx_minus_t_ms`, its `rx` less that); `window` (`window`, the kind of window the page asked for: `least`, `normal` or `full`); `window_size_set` (after an exit from full screen where a size was asked meanwhile, that size set: `window`, its kind, `after` `full_screen_left`, and `ok` 0 or 1); `keyboard_given` (after each exit from full screen, the web view given the keyboard again: `ok` 0 or 1, and `first_responder` after it; a rehearsal writes `keyboard_not_given` instead); `answer` (an owner's answer recorded: `answer`, its name in `answers.json`, and `value`); and `exit` (no field: the application ends, after write mode is left and the reader stopped) |
 | `note` | a wait that the owner passed by the key the foot of the screen shows, in any part or in the trial (part 0): `wait`, the name of the wait: `hold`, `strokes`, `choice`, `choices`, `touch`, `device`, `answer:<name>`, `proceed`, `clicks`, `palms`, `focus_away`, `focus_back`, `taps`, `keys`, `keyboard_second`, `keyboard_pinyin`, `escape`, `window_<kind>`, `sleep`, `wake`, `ten_minutes`, `kill_stroke`. A pass of `proceed` carries on as the key Return does and changes nothing. A wait for the key Return alone, which gives nothing that the pass would leave out, is a `proceed`: the end of part 9 and part 17's return after waking are of this kind |
 
 **The fields `state`, `identifier` and `frame` of a `contact` line.** `state` is the framework's own number for what the pad
@@ -170,8 +176,8 @@ read as the conventions below read it.
   passed (any other wait of part 5 still costs the verdict, and the line names those), and the note says `the wait palms was
   passed in part 5 with N arrivals counted`, N being the number of `event` lines `palm_arrives` of part 5 among the lines read
   (the application's own count, whether or not the reckoning counts each as an arrival), with the noun unchanged for 1 (`with 1
-  arrivals counted`) and N 0 where there is none. The checks that come after the waits stand: `s005 none: part 5 had no palm on
-  the pad` is the line where a palm-down block has no palm, a pass of `palms` or not.
+  arrivals counted`) and N 0 where there is none. The checks that come after the waits stand: `s005 none: part 5 had no palm set
+  down beside a drawing finger` is the line where the floors of the rule are not met (Z1), a pass of `palms` or not.
 - **Write mode (R1).** The reckoning reads a `contact` line only if it was received while write mode was on: between a
   `write_mode_began` and the next `write_mode_ended` in the order of the reckoning (the windows are found over every line of the log in that order, whatever part the events carry and whether or not an event's own part is read from a later `start` mark),
   or, where no `write_mode_ended` follows in that start, to the end of that start: a start that was killed in write mode
@@ -269,23 +275,25 @@ result gains, from the private path's touching samples (R1, R2):
   or not part 15 is in the session.
 
 **3** (documented path, parts 1 and 3): `pressed_share_light`, `pressed_share_normal`,
-`pressed_share_firm`, `pressed_share_click`, `pressure_events_no_click`. A `pressure` line
+`pressed_share_firm`, `pressure_events_no_click`, `stage0_events`, `stage0_events_with_value` and `click_strokes`. A `pressure` line
 is for a touch's point when its `stroke` is the point's, its `rx` is not after the point's
 and is the newest such, and the point's `rx` minus the event's is at most 25 (`force_stale_ms`);
 the point has a pressure when that event's `value` is above 0. A `pressure` line of part 1
 whose `stage` is 1 or more is a click's: it is left out altogether (it is no event for a point
 and is not counted), and a stroke of part 1 that has one is a stroke with a click and is left
 out of the shares. The share of a set is over the moving `touch` samples of its strokes in
-part 1 that have no click. `pressed_share_click` is over all
-the `touch` samples of the strokes of part 3 (`tag` `click`), since a click does not
-move; there the events of every stage count. `pressure_events_no_click` counts the `pressure` lines of part 1 whose stage is 0, in strokes
+part 1 that have no click. (`pressed_share_click`, which round five gave, is dropped from the result (Z4): it was over two samples
+a click and turned on whether the release's line came before the touch's `up`, so that the same ten clicks gave 0.58 in one sitting
+and 0.0 in the other.) `pressure_events_no_click` counts the `pressure` lines of part 1 whose stage is 0, in strokes
 that have no click. The rule holds when
 each set's share is under 0.01.
 
-Two numbers outside the rule (X8) tell whether the pad's pressure events carry a value below a click at all: `stage0_events` counts
-every `pressure` line of parts 1 and 3 whose `stage` is 0 and whose `stroke` is not -1, and `stage0_events_with_value` those of them
-whose `value` is above 0. Unlike `pressure_events_no_click` they are over every stroke of the two parts, the strokes that have a
-click included, and they leave out a line of `stroke` -1.
+Three numbers outside the rule (X8, Z4) count pressures and tell whether the pad's pressure events carry a value below a click at all:
+`stage0_events` counts every `pressure` line of parts 1 and 3 whose `stage` is 0, the lines of `stroke` -1 included (Z4: they were left
+out until round six), and `stage0_events_with_value` those of them whose `value` is above 0. Unlike `pressure_events_no_click` they are over every
+stroke of the two parts, the strokes that have a click included. `click_strokes` is the number of distinct strokes of part 3, none of them
+-1, that have a `pressure` line of `stage` 1 or more (among the lines read: a stroke with two such lines is one, and a line of stroke -1
+makes none). The rule does not change, and statement 3 still asks for part 1: a session without it gives `none`.
 
 A `pressure` line whose `stroke` is -1 is for no touch, and **never makes -1 a stroke with a click**: a line of
 stage 1 or more with `stroke` -1 takes nothing out, and a line of stage 0 with `stroke` -1 is counted by
@@ -344,23 +352,56 @@ finger (a stroke that is alone in all its scans is a finger).
 Everything below that says "the finger's" is read over the finger strokes, and "a palm touching" is a scan in which a palm
 stroke has a touching contact.
 
-Names: `median_down`, `median_up`, `median_down1`, `median_up1`, `median_down2`, `median_up2`, `block_diff_down`,
-`block_diff_up`, `kind_diff`, `kind_diff_share`, `block_diff_share`, `arrival_change_median`,
-`arrival_change_signed_median`, `resting_arrived`, `stray_noted`, and, new, `palm_touching_share_down1`,
-`palm_touching_share_down2`, `palm_first_as_pen`, `palm_arrivals_while_drawing` and `palm_arrivals_cut_short`. A kind's median is over the
-finger's moving samples of both its blocks together; `block_diff_down` is the absolute difference of
-`median_down1` and `median_down2`, `kind_diff` that of `median_down` and `median_up`.
-`kind_diff_share` is `kind_diff` over `median_up`; `block_diff_share` is the larger, of the
-two kinds, of `block_diff_down` and `block_diff_up`, each over `median_up` (0 where it is 0).
-The rule holds when `kind_diff_share` is under 0.15 or is no more than `block_diff_share`.
+**Palm-first strokes, palm-down samples and palm-free samples (Z1).** The sheet asks for the finger first and the heel after, so
+the heel lands a quarter of a second or more into a stroke of about a second, and the rule compares inside the palm-down
+blocks, one manner of hand against itself. A finger stroke of `down1` or `down2` is **palm-first** where a palm stroke has a
+touching contact in the scan of the finger stroke's first touching sample (the scan with the same `scan` number): the heel
+was on the pad when the finger came. The samples of a palm-first stroke are in no number of the rule, because a heel planted
+before the finger goes with a lighter, quicker hand and the log cannot tell that from the pad. They are counted beside it:
+`palm_first_samples` (the moving samples of the palm-first strokes of the two blocks) and `median_palm_first` (their median
+pressure). Of the other finger strokes of the two blocks, the **palm-down samples** are the moving samples that stand in a
+scan where a palm is touching, and the **palm-free samples** the other moving samples. A sample moves by the convention
+above (a speed above 20 mm/s on `t`).
 
-- `palm_touching_share_down1` (and `_down2`) is the share of the finger's moving samples of the block `down1`
-  (`down2`) that stand in a scan where a palm is touching (0 of no moving sample).
-- **No palm on the pad.** Where either of those two shares is under 0.5, the statement is `none` and its line is
-  `s005 none: part 5 had no palm on the pad`: no file, and nothing of it is judged. This comes after the check that part 5 was
-  finished with no wait passed, and before the numbers.
-- **A pass of the wait `palms` costs this statement nothing** (Y2; the convention "A pass of the wait `palms` in part 5" above has the
-  note's sentence and the count of arrivals). Any other wait of part 5 costs the verdict as before.
+Names of the rule: `median_palm_down` and `median_palm_free` (the median pressure of the palm-down samples and of the
+palm-free samples of the two blocks together), `median_palm_free_down1` and `median_palm_free_down2` (the median of the
+palm-free samples of each block), `palm_down_samples` (the count of palm-down samples) and `palm_down_strokes` (the count of
+finger strokes that have at least one), `palm_change_share`, `palm_change_signed` and `free_block_diff_share`.
+`palm_change_share` is `abs(median_palm_down - median_palm_free) / median_palm_free`, and `palm_change_signed` the same
+without the absolute value (negative where the finger reads lower with the palm down). `free_block_diff_share` is
+`abs(median_palm_free_down1 - median_palm_free_down2) / median_palm_free`. A median of nothing is 0 and so is a share of
+nothing: where `median_palm_free` is 0 the three shares are 0.
+
+- **The rule (Z1).** The statement holds where `palm_change_share` is under 0.15, or is no more than `free_block_diff_share`;
+  else it fails (a share of exactly 0.15 is not under it).
+- **None (Z1).** Where `palm_down_samples` is under 100 or `palm_down_strokes` is under 3, the statement is `none` and its
+  line is `s005 none: part 5 had no palm set down beside a drawing finger`: no file, and nothing of it is judged. A count of
+  exactly 100 samples or 3 strokes is enough. This comes after the check that part 5 was finished with no wait passed, and
+  before the numbers.
+- **The numbers of the old rule stay as numbers and are in no check:** `median_down`, `median_up`, `median_down1`,
+  `median_up1`, `median_down2`, `median_up2` (the medians of the finger's moving samples of each block, and of each kind's two
+  blocks together), `block_diff_down`, `block_diff_up`, `kind_diff`, `kind_diff_share`, `block_diff_share` (as the earlier text
+  of this paragraph had them: `block_diff_down` is the absolute difference of `median_down1` and `median_down2`, `kind_diff`
+  that of `median_down` and `median_up`, `kind_diff_share` is `kind_diff` over `median_up`, and `block_diff_share` is the
+  larger, of the two kinds, of `block_diff_down` and `block_diff_up`, each over `median_up`, 0 where it is 0), then
+  `arrival_change_median`, `arrival_change_signed_median`, `resting_arrived`, `stray_noted`, `palm_touching_share_down1`,
+  `palm_touching_share_down2`, `palm_first_as_pen`, `palm_arrivals_while_drawing` and `palm_arrivals_cut_short`.
+  `palm_touching_share_down1` (and `_down2`) is the share of the finger's moving samples of the block `down1` (`down2`) that
+  stand in a scan where a palm is touching (0 of no moving sample); it is no bar any more.
+- `palm_pressure_median` is the median `pressure` of the touching samples (any speed) of the palm strokes of the blocks `down1`
+  and `down2` (0 where there is none): it says how heavy a palm was tried.
+- `heel_down_change_median` (of the slow stroke): for each arrival counted by `palm_arrivals_while_drawing` that is not cut
+  short, the median of the finger's `contact` pressures (finger strokes of the block `slow`, any speed) from the arrival to the
+  arriving palm stroke's last touching sample (by `rx`, both ends included), against the mean of two medians of the finger's
+  pressures: that of the 300 ms before the arrival (from 300 ms before, up to but not including the arrival) and that of the 300 ms
+  after that last sample (after it, up to and including 300 ms after). The change is the first less the mean, over the mean, with
+  its sign (0 where the mean is 0). An arrival with fewer than 10 finger samples in either of those two windows is left out.
+  `heel_down_change_median` is the median of the changes of the arrivals that remain (0 where none does).
+- **The note** of the result says in these words (the nouns do not change with the number): `The verdict is over 120 palm-down
+  samples in 20 strokes.`, `14 moving samples were palm-first.` and `palm_pressure_median says how heavy a palm was tried.` It
+  keeps the sentences that other rules ask of it (the pass of `palms`, the changes under `harness/F.1/`).
+- **A pass of the wait `palms` costs this statement nothing** (Y2; the convention "A pass of the wait `palms` in part 5" above
+  has the note's sentence and the count of arrivals). Any other wait of part 5 costs the verdict as before.
 - `palm_first_as_pen` is the number of `touch` lines of part 5 with `phase` `down` and `pen` 1 whose found contact (as
   statement 4 finds it: the nearest contact of the newest scan not after the line's `rx`, within 8 mm and 25 ms) is of a palm
   stroke: a palm that came down first and was taken for the pen.
@@ -500,6 +541,7 @@ lines with `asked` 0 that stand **before the `end` mark**, in the order of the r
 lines with `asked` 0 that stand after it, a number only, outside the rule), `pointer_seen`, `sightings` (statement 6 has it). The page
 asks the question after the `end` mark, with the pad still held, and the idle rule (60 seconds with no touch and no key, a guard that stays)
 goes on running while it waits: an owner who is slow to answer may be ended by it, and that end is not a fault of the ten minutes (X5).
+`pointer_readings` (Z3) is the number of the part's `pointer` lines whose `rx` stands between the `begin` mark and the `end` mark (the readings of the hold's ten minutes; 0 where there is no pair of marks), and `questions_while_held` (below) is given too; both are outside the rule. **`questions_while_held`** (Z3, statements 15 and 16) is the number of `question` lines of the part that stand between a `write_mode_began` and the next `write_mode_ended` of the part (events whose `part` is the part's, in the order of the reckoning; a `write_mode_began` that no `write_mode_ended` of the part follows is open to the end of its start): the question, not its answer, so that an answer which the idle end overtakes still counts its question, and a question asked after the hold's end is not counted. It is outside the rule.
 The rule holds when `minutes_held` is at least 10,
 `pointer_moved_max` at most 1, `unasked_ends` 0, every minute from 0 to 9 holds a touch, and
 `pointer_seen` is 0.
@@ -513,26 +555,33 @@ while the pad is still held, after that change and before the next; a `question`
 `stroke` is not -1: a touch asked for and given a number, whether or not a `touch` line says more of it),
 `K_unasked_touches` (the `touch` lines of the tag with `phase` `down` whose `stroke` no `ask` of the tag has: a touch that answers no ask,
 a number only, outside the rule), `K_parked_distance_pt` (the greatest distance of a reading of the tag from
-`cx`, `cy`, over the readings of the tag that have no `per_frame` 1: one with `per_frame` 0 or none is of them; where there is none the number is 0), `K_frame_distance_max_pt` and `K_reparked_ms` (both over the readings of the tag with `per_frame` 1, taken in the order of the reckoning, and both outside the rule: between a change of the window and the move that parks the pointer again it stands where it was parked before, hidden and detached, and that is no fault; `K_frame_distance_max_pt` is the greatest distance of such a reading from its own `cx`, `cy`, 0 where there is none; `K_reparked_ms` is the `rx` of the first such reading within 1 of `cx`, `cy` (a distance of 1 or less) less the `rx` of the first such reading of the tag, so 0 where the first is already within 1, and -1 where none is within 1, as where the tag has no such reading at all); and `unasked_ends` (the `write_mode_ended` lines of part 16 with `asked` 0; a number only, outside the rule: if the pad was lost by such an end, the touches asked for after the change do not arrive and the rule fails by that),
+`cx`, `cy`, over the readings of the tag that have no `per_frame` 1: one with `per_frame` 0 or none is of them; where there is none the number is 0), `K_frame_distance_max_pt`, `K_frame_readings`, `K_frame_gap_max_ms` and `K_reparked_ms`, all four outside the rule: between a change of the window and the move that parks the pointer again it stands where it was parked before, hidden and detached, and that is no fault. The first three are over the readings of the tag with `per_frame` 1, taken in the order of the reckoning: `K_frame_distance_max_pt` is the greatest distance of such a reading from its own `cx`, `cy`, 0 where there is none; `K_frame_readings` is their count; `K_frame_gap_max_ms` is the greatest gap of `rx` between two of them that follow one another (0 where there are fewer than two; across a change of full screen nothing reads the pointer for about 600 ms, and that shows here). `K_reparked_ms` (Z3) is the `rx` of the first `event` `reparked` of the tag (a line of part 16 with `tag` `K` that the application writes with `why`, `cx` and `cy` each time it parks the pointer again) less the `rx` of the `event` `window_changed` of that change (a line of part 16 with `tag` `K` and `change` `K`), and -1 where the tag has no `reparked` event or no `window_changed` event (up to round five it was counted from the first reading at a frame, and so was 0 by construction); and `unasked_ends` (the `write_mode_ended` lines of part 16 with `asked` 0; a number only, outside the rule: if the pad was lost by such an end, the touches asked for after the change do not arrive and the rule fails by that),
 `flash_move`, `flash_resize`, `flash_full_in`, `flash_full_out` (the four answers), `pointer_flashed` (1 when any of the four is 1, else 0),
 `sightings` (statement 6 has it), and `keys_unheard_after_full_out`: the number of `nativekey` lines of part 16 with `repeat` 0 whose `rx`
 is after that of the first `event` `window_changed` with `change` `full_out`, and which no `pagekey` line of the part with
 the same `code`, `down` 1 and an `rx` from the key's own to 300 ms after it (300 included) follows: the keys that the web
 view did not hear after the exit from full screen (the program needs the same repair, and this number says whether it works;
-it is outside the rule). A missing answer gives no result: `none: no answer s016_flash_move`, naming the first missing in
+it is outside the rule). `keys_after_full_out` (Z3) is the number of `nativekey` lines that this count is over (the keys of part 16 with `repeat` 0 after the first `window_changed` of change `full_out`), heard or not, so that a count of 0 unheard can be read against it; it is outside the rule. `questions_while_held` (Z3; as in statement 15) is outside the rule too. A missing answer gives no result: `none: no answer s016_flash_move`, naming the first missing in
 the order above. The rule holds when for every kind asked every touch asked arrived
 (`K_arrived` at least `K_asked`, and at least 1), every parked distance is at most
 1, and `pointer_flashed` is 0 (the four answers are all 0).
 
 **17** (part 17: an `event` `write_mode_ended` with `cause` `sleep`; `pointer` readings of
 the ten seconds after waking; `touch` lines of `tag` `retaken`; the events `will_sleep` and `did_wake` with `wall_ms`; answer `s017_seen_moving`):
-`ended_at_sleep`, `pointer_moved_after_wake`, `seen_moving`, `touches_arrived`, `asleep_s`, the first
-and last but one being 0 or 1. `asleep_s` is the wall time asleep in seconds (W8): `wall_ms` of the first `did_wake` that follows the last
-`will_sleep` (in the order of the reckoning), less that of the `will_sleep`, over 1000. Where part 17 has no such pair, or a line of the pair
+`ended_at_sleep`, `pointer_moved_after_wake`, `seen_moving`, `touches_arrived`, `between_notices_s` and `asleep_s`, of which
+`ended_at_sleep`, `seen_moving` and `touches_arrived` are 0 or 1. The two notices are the last `will_sleep` and the first `did_wake` that follows it (in the order of the
+reckoning). **`between_notices_s`** (Z2) is `wall_ms` of the `did_wake` less that of the `will_sleep`, over 1000: the time between the two
+notices on the wall clock, which is how long the screen was dark and not how long the machine slept, since the system may wake in the
+dark and sleep again with no new notice (one pair of notices can span several sleeps). **`asleep_s`** is the time asleep by the clock that
+stops: `between_notices_s` less the difference of the two lines' `rx` (the `did_wake`'s less the `will_sleep`'s) over 1000. `rx`
+stands still while the machine sleeps and the wall clock goes on, so the difference of the two is what the machine slept
+(a notice pair 84 s apart on the wall and 68.5 s apart on `rx` has `asleep_s` 15.5). Where part 17 has no such pair, or a line of the pair
 has no `wall_ms`, the statement is `none` and its line is `s017 none: part 17 has no measure of the sleep`. This comes after the
-check that the part was finished with no wait passed and before the numbers. The rule holds when `ended_at_sleep` is 1, `pointer_moved_after_wake`
-above 1, `seen_moving` 1, `touches_arrived` 1 and `asleep_s` at least 30 (the machine slept: in the first sitting
-it did not, and `rx` stops in sleep, so only the wall clock tells).
+check that the part was finished with no wait passed and before the numbers. The rule holds when `ended_at_sleep` is 1,
+`pointer_moved_after_wake` above 1, `seen_moving` 1, `touches_arrived` 1 and `asleep_s` at least 1: the machine slept (the first
+sitting's did not). Any stop of the clock of a second or more is a sleep of the system, far above what two clocks
+differ by over a minute (W8 had asked 30 seconds, of the wrong quantity: its purpose was to tell a machine that slept from one that did
+not). The note says in these words what was not tried: `Not tried: one unbroken sleep of a minute, standby, a closed lid.`
 
 **18** (part 18, runs as `tag`: `ring` and `stroke`, the planned kills, and `unplanned1`,
 `unplanned2`, ..., one for each crash that nobody planned; `pointer` readings of the ten seconds
