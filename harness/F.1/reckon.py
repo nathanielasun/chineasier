@@ -654,18 +654,15 @@ def s003(s: Session):
             over.append(f"pressed_share_{name} is over {len(moving)} moving samples in {moved} strokes.")
         else:
             over.append(f"pressed_share_{name} is over no moving sample, so it says nothing.")
-    click_events: dict[object, list[dict]] = {}
-    for p in s.of("pressure", 3):
-        click_events.setdefault(p.get("stroke"), []).append(p)
-    click_samples = [x for samples in strokes(s, s.of("touch", 3, "click")).values() for x in samples]
-    click_hits = sum(1 for x in click_samples if (pressed_value(x, click_events) or 0) > 0)
-    numbers["pressed_share_click"] = share(click_hits, len(click_samples))
     numbers["pressure_events_no_click"] = float(len(below))
-    # Outside the rule (X8): every pressure line of parts 1 and 3 below a click and said for a touch,
-    # strokes with a click included, and those of them that carry a value.
-    stage0 = [p for p in presses + s.of("pressure", 3) if num(p.get("stage")) == 0 and not no_touch(p)]
+    # Outside the rule (X8, Z4 of round six): every pressure line of parts 1 and 3 below a click, strokes
+    # with a click and lines of stroke -1 included, and those of them that carry a value; and the strokes of
+    # part 3 that clicked. The share over a click's two samples is no longer given: it turned on whether the
+    # release's line came before the touch's `up`.
+    stage0 = [p for p in presses + s.of("pressure", 3) if num(p.get("stage")) == 0]
     numbers["stage0_events"] = float(len(stage0))
     numbers["stage0_events_with_value"] = float(sum(1 for p in stage0 if num(p.get("value")) > 0))
+    numbers["click_strokes"] = float(len(clicked_in_3))
     holds = all(numbers[f"pressed_share_{name}"] < 0.01 for name in SETS)
     notes = list(over)
     if "clicks" in s.passed.get(3, []) and forgiven:
