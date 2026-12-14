@@ -542,7 +542,9 @@ export class Scene {
         const i = this.tileAt(x, y);
         if (i < 0) continue;
         tiles += 1;
-        this.squares(i, square, false);
+        // A word under its size is drawn as tiles are further out (file 08 section 4.6): its
+        // ground and outline, and an unmet one its dot. A pattern's tile shows its marks alone.
+        this.squares(i, square, !this.pattern[i] && !this.shown[this.klass[i]]);
         this.edge(i, 1, 0, square);
         this.edge(i, 0, 1, square);
         if (x === xmin) this.edge(i, -1, 0, square);

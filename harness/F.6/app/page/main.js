@@ -326,7 +326,7 @@ async function ownerLeg(name, start, min, max, screen) {
      and pinch to come nearer or go further. ${
        name === "owner-far"
          ? "The tiles stay plain squares however near you come."
-         : "The tiles keep their characters however far you go."
+         : "A word's tile shows its characters all through this half minute. A pattern's tile, the one with corner marks, shows the marks alone until its characters are 14 px high, which is at a cell of 35, 52.5 or 70 px by the length of its longest word."
      } Watch whether the drawing stutters.</p>
      <p>Press <kbd>Return</kbd> to begin.</p>`,
   );
