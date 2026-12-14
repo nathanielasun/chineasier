@@ -13,8 +13,9 @@ rather than repeat it.
 It prints one line for each statement, `sNNN holds`, `sNNN fails` or `sNNN none: <why>`, and
 ends with status 0 whenever the session was read, 2 when it could not be read (and then writes
 nothing). It writes nothing but the results folder, and nothing at all for a rehearsal, a
-session whose `build.json` says the application played it to itself. Python's standard library
-alone.
+session whose `build.json` says the application played it to itself. Before it writes, it removes
+from the results folder the files `s001.json` to `s018.json` of an earlier run, and nothing else.
+Python's standard library alone.
 """
 
 from __future__ import annotations
@@ -1531,6 +1532,12 @@ def main(argv: list[str]) -> int:
         return 2
     if not session.rehearsal:
         results.mkdir(parents=True, exist_ok=True)
+        # The results folder holds one run (Z5 of round six): a statement that gives `none` leaves no file of an
+        # earlier run. The files of the eighteen statements alone are removed, and nothing else.
+        for number in range(1, len(STATEMENTS) + 1):
+            stale = results / f"s{number:03d}.json"
+            if stale.is_file() or stale.is_symlink():
+                stale.unlink()
     for number, statement in enumerate(STATEMENTS, 1):
         try:
             verdict, numbers, notes = statement(session)
