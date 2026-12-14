@@ -8,6 +8,7 @@
 //!                         opening no window
 //! ```
 
+mod panel;
 mod power;
 mod session;
 mod sheet;
@@ -22,6 +23,7 @@ use serde::Serialize;
 use tauri::ipc::{InvokeResponseBody, Response};
 use tauri::{AppHandle, LogicalSize, State, WebviewWindow};
 
+use panel::Panel;
 use power::Power;
 use session::Session;
 use sheet::Sheet;
@@ -101,6 +103,8 @@ struct Harness {
     plan: Mutex<Option<Plan>>,
     /// The power source and Low Power Mode, read as the harness started.
     power: Power,
+    /// The panel's own size in pixels, read as the harness started.
+    panel: Panel,
 }
 
 /// What the page is told as it starts: where the session is and where the legs are shown.
@@ -129,6 +133,10 @@ struct Plan {
     /// The power source and Low Power Mode, read as the harness started, which the
     /// introduction names where either is not as the sheet asks.
     power: Power,
+    /// The panel's own size in pixels, read as the harness started, 0 where it could not be:
+    /// the page writes it into the `display` line beside the screen's points and pixel ratio.
+    panel_width: u32,
+    panel_height: u32,
 }
 
 impl Plan {
@@ -142,6 +150,7 @@ impl Plan {
         session: String,
         shown: (f64, f64),
         power: Power,
+        panel: Panel,
     ) -> tauri::Result<Self> {
         let monitor = match window.current_monitor()? {
             Some(monitor) => Some(monitor),
@@ -181,6 +190,8 @@ impl Plan {
             shown_height,
             fits,
             power,
+            panel_width: panel.width,
+            panel_height: panel.height,
         })
     }
 }
@@ -258,6 +269,7 @@ fn harness_plan(
         session.name.clone(),
         (width, height),
         state.power,
+        state.panel,
     )
     .map_err(|error| error.to_string())?;
     let screen = format!(
@@ -352,6 +364,8 @@ fn run(scripted: bool) -> tauri::Result<i32> {
     let line = power.line();
     println!("f6-harness: {line}");
     session.append(&[line])?;
+    // Read once, as the harness starts, and written by the page into the `display` line.
+    let panel = Panel::read();
     let harness = Harness {
         scripted,
         sheet: Sheet::made_up(),
@@ -359,6 +373,7 @@ fn run(scripted: bool) -> tauri::Result<i32> {
         session: Mutex::new(session),
         plan: Mutex::new(None),
         power,
+        panel,
     };
     let app = tauri::Builder::default()
         .manage(harness)
@@ -390,6 +405,7 @@ fn run(scripted: bool) -> tauri::Result<i32> {
                     String::new(),
                     (AREA_WIDTH, AREA_HEIGHT),
                     power,
+                    panel,
                 )?;
                 window.set_size(LogicalSize::new(
                     AREA_WIDTH.min(first.work_width - first.frame_width),

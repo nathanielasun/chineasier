@@ -470,6 +470,42 @@ export class Scene {
     this.nearKey = null;
     this.nearCounts = { rects: 0, chars: 0, glyphs: 0, tiles: 0 };
     this.glyphsShown = true;
+    /** The counts of the near level's makings again in a leg (P10), or null where none is kept. */
+    this.rebuilt = null;
+  }
+
+  /**
+   * P10: starts (`on`) or ends the counts of the near level's makings again for a leg. Each
+   * making again counts its glyphs by the size of the atlas they are taken from and by the
+   * ratio of their drawn height to their height in the atlas (under 1, from 1 to 1.25, over),
+   * and the tiles in view without characters. Ends with the most and the least of each count
+   * as the fields of the `rebuilt` line, or null where the near level was not made again.
+   */
+  countRebuilds(on) {
+    if (on) {
+      this.rebuilt = { n: 0, max: new Array(7).fill(0), min: new Array(7).fill(0) };
+      return null;
+    }
+    const kept = this.rebuilt;
+    this.rebuilt = null;
+    if (!kept || kept.n === 0) return null;
+    const names = ["small_under", "small_fit", "small_over", "large_under", "large_fit", "large_over", "bare"];
+    const fields = {};
+    names.forEach((name, k) => {
+      fields[`${name}_max`] = kept.max[k];
+      fields[`${name}_min`] = kept.min[k];
+    });
+    return fields;
+  }
+
+  /** Adds one making again's counts to those of the leg. */
+  tally(bands, bare) {
+    const kept = this.rebuilt;
+    [...bands, bare].forEach((value, k) => {
+      kept.max[k] = kept.n === 0 ? value : Math.max(kept.max[k], value);
+      kept.min[k] = kept.n === 0 ? value : Math.min(kept.min[k], value);
+    });
+    kept.n += 1;
   }
 
   /** Gives the scene its atlas, with one layer of glyphs for each page of it. */
@@ -523,6 +559,10 @@ export class Scene {
     };
     const atlas = this.glyphsShown ? this.atlas : null;
     let glyphs = 0;
+    // P10, while a leg keeps counts: the glyphs by size of the atlas and by ratio of drawn
+    // height to atlas height, small under, fit, over, then large under, fit, over.
+    const bands = this.rebuilt ? new Int32Array(6) : null;
+    const resolution = this.renderer.resolution;
     const glyph = (c, x, y, h, alpha, big) => {
       const name = big ? "large" : "small";
       const p = this.take();
@@ -534,6 +574,10 @@ export class Scene {
       p.tint = INK;
       pages[atlas.pageOf[name][c]].push(p);
       glyphs += 1;
+      if (bands) {
+        const ratio = (h * cell * resolution) / (big ? atlas.large : atlas.small);
+        bands[(big ? 3 : 0) + (ratio < 1 ? 0 : ratio <= 1.25 ? 1 : 2)] += 1;
+      }
     };
     let chars = 0;
     let tiles = 0;
@@ -566,6 +610,7 @@ export class Scene {
       layer.update();
     });
     this.nearCounts = { rects: squares.length, chars, glyphs, tiles };
+    if (bands) this.tally(bands, tiles - chars);
   }
 
   /**
@@ -737,6 +782,112 @@ export class Scene {
     return { small, large };
   }
 
+  /**
+   * P10: a glyph from each quarter of each page of the atlas in use, by height (of the one
+   * texture, where one holds it), each drawn alone on paper at its own size and read back, so
+   * that a page blank lower down is caught. Returns how many were read, and how many of them
+   * had no pixel darker than paper.
+   */
+  quarters() {
+    const atlas = this.atlas;
+    if (!atlas || !this.gl || this.gl.isContextLost()) return { read: 0, blank: 0 };
+    let read = 0;
+    let blank = 0;
+    for (let page = 0; page < atlas.pages; page++) {
+      const height = atlas.heights[page];
+      for (let q = 0; q < 4; q++) {
+        const found = atlas.glyphIn(page, (q * height) / 4, ((q + 1) * height) / 4);
+        if (!found) continue;
+        read += 1;
+        if (this.glyphMarks(atlas.textures[found.name][found.index], atlas[found.name]) === 0) blank += 1;
+      }
+    }
+    return { read, blank };
+  }
+
+  /** Draws one glyph of `glyph` pixels alone on paper, at its own size, and counts its marks. */
+  glyphMarks(texture, glyph) {
+    const { PIXI } = this;
+    const side = glyph / this.atlas.ratio;
+    const sprite = new PIXI.Sprite(texture);
+    sprite.anchor.set(0.5);
+    sprite.width = side;
+    sprite.height = side;
+    sprite.tint = INK;
+    sprite.position.set(this.width / 2, this.height / 2);
+    this.farRoot.visible = false;
+    this.nearRoot.visible = false;
+    this.app.stage.addChild(sprite);
+    this.renderer.render(this.app.stage);
+    const marks = marked(this.readSquare(this.width / 2, this.height / 2, side));
+    this.app.stage.removeChild(sprite);
+    sprite.destroy();
+    return marks;
+  }
+
+  /**
+   * P10: one view at a cell of `lod_char_px`, the sheet's middle at the stage's, drawn twice,
+   * the second time moved half a drawn pixel, and the ink over the same known glyphs read
+   * back each time from the same squares of the stage, as `inkCounts` reads it. The glyphs are
+   * those of the four words of two characters and the two of one nearest the middle that are
+   * met with no value, on paper in full Ink: the smaller size of the atlas at its own size, and
+   * the larger at half of it. Gives the counts of ink, and the darkness of the same squares
+   * summed in pixels of full ink, which the filter's spreading of a stroke leaves nearly as it was.
+   */
+  twice() {
+    const cell = LOD_CHAR_PX;
+    const camera = { x: 0, y: 0, cell };
+    const shift = 0.5;
+    const boxes = this.knownGlyphs(camera, 4, 2);
+    this.frame(camera);
+    const first = boxes.map((b) => this.readSquare(b.x, b.y, b.side));
+    this.frame({ x: shift / (this.renderer.resolution * cell), y: 0, cell });
+    const second = boxes.map((b) => this.readSquare(b.x, b.y, b.side));
+    return {
+      shift,
+      first: first.map(inkIn),
+      second: second.map(inkIn),
+      firstMass: first.map(darkness),
+      secondMass: second.map(darkness),
+    };
+  }
+
+  /**
+   * The squares of the stage, in points, that the glyphs of `pairs` words of two characters and
+   * `singles` of one take with the camera `camera`: words met with no value, nearest the
+   * sheet's middle, in a fixed order.
+   */
+  knownGlyphs(camera, pairs, singles) {
+    const near = [];
+    for (let i = 0; i < this.count; i++) {
+      const n = this.chars[i].length;
+      if (this.pattern[i] || this.state[i] !== STATE.NO_VALUE || (n !== 1 && n !== 2)) continue;
+      if (Math.abs(this.tx[i]) <= 8 && Math.abs(this.ty[i]) <= 5) near.push(i);
+    }
+    const d = (i) => this.tx[i] * this.tx[i] + this.ty[i] * this.ty[i];
+    near.sort((a, b) => d(a) - d(b) || this.ty[a] - this.ty[b] || this.tx[a] - this.tx[b]);
+    const boxes = [];
+    const box = (x, y, h) =>
+      boxes.push({
+        x: this.width / 2 + (x - camera.x) * camera.cell,
+        y: this.height / 2 + (y - camera.y) * camera.cell,
+        side: h * camera.cell,
+      });
+    let twos = 0;
+    let ones = 0;
+    for (const i of near) {
+      if (this.chars[i].length === 2 && twos < pairs) {
+        twos += 1;
+        box(this.tx[i] - 0.25, this.ty[i], 0.5);
+        box(this.tx[i] + 0.25, this.ty[i], 0.5);
+      } else if (this.chars[i].length === 1 && ones < singles) {
+        ones += 1;
+        box(this.tx[i], this.ty[i], 1);
+      }
+    }
+    return boxes;
+  }
+
   destroy() {
     try {
       this.app.destroy({ removeView: false }, { children: true });
@@ -751,6 +902,23 @@ function inkIn(pixels) {
   let ink = 0;
   for (let i = 0; i < pixels.length; i += 4) if (pixels[i] + pixels[i + 1] + pixels[i + 2] < 60) ink += 1;
   return ink;
+}
+
+/** Paper's three channels summed (0xf3f4f2). */
+const PAPER_SUM = 0xf3 + 0xf4 + 0xf2;
+
+/** The pixels among RGBA bytes that are darker than paper: any mark at all. */
+function marked(pixels) {
+  let marks = 0;
+  for (let i = 0; i < pixels.length; i += 4) if (pixels[i] + pixels[i + 1] + pixels[i + 2] < PAPER_SUM - 30) marks += 1;
+  return marks;
+}
+
+/** The darkness among RGBA bytes against paper, summed in pixels of full ink. */
+function darkness(pixels) {
+  let sum = 0;
+  for (let i = 0; i < pixels.length; i += 4) sum += Math.max(0, PAPER_SUM - pixels[i] - pixels[i + 1] - pixels[i + 2]);
+  return sum / PAPER_SUM;
 }
 
 /** Whether a pixel has a colour, within three of each channel. */

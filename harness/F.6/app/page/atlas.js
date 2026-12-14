@@ -403,6 +403,23 @@ export class Atlas {
     }
   }
 
+  /**
+   * The glyph whose cell begins nearest `top`, from `top` and before `bottom`, on `page`, as
+   * `{ name, index }` (`name` the size, "small" or "large"), or null where none does: for
+   * reading back a glyph from each quarter of a page (P10).
+   */
+  glyphIn(page, top, bottom) {
+    let best = null;
+    for (const name of ["large", "small"]) {
+      const at = this.laid[name];
+      for (let i = 0; i < COUNT; i++) {
+        const y = at[i * 3 + 2];
+        if (at[i * 3] === page && y >= top && y < bottom && (best === null || y < best.y)) best = { name, index: i, y };
+      }
+    }
+    return best;
+  }
+
   /** Draws every page again into fresh canvases and sends them to the GPU. */
   rebuild() {
     this.build(null);

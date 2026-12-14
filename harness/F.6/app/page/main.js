@@ -325,6 +325,7 @@ async function leg(name, seconds, path, { screen, again = false, owner = false, 
   const keys = "Press F the moment something flickers or changes its look, G the moment characters are gone.";
   let shown = -1;
   running = { name, start: null, camera: null };
+  scene.countRebuilds(true);
   await new Promise((resolve) => {
     let start = null;
     let before = 0;
@@ -355,6 +356,9 @@ async function leg(name, seconds, path, { screen, again = false, owner = false, 
     requestAnimationFrame(step);
   });
   running = null;
+  // P10: where the near level was made again in the leg, the most and the least of its counts.
+  const rebuilt = scene.countRebuilds(false);
+  if (rebuilt) line("rebuilt", { leg: name, again: again ? 1 : 0, ...rebuilt });
   note("");
   await flush();
 }
@@ -536,6 +540,19 @@ async function atlasPart() {
   // gives none.
   const ink = scene.inkCounts();
   line("ink", { small: ink.small, large: ink.large });
+  // P10, outside every leg: a glyph from each quarter of each page of the atlas read back, and
+  // one view at 28 px drawn twice, the second moved half a drawn pixel. A line that the form
+  // does not list gives the darkness of the same squares besides their counts of ink.
+  const quarters = scene.quarters();
+  line("quarters", { read: quarters.read, blank: quarters.blank });
+  const twice = scene.twice();
+  line("twice", {
+    glyphs: twice.first.length,
+    first: twice.first.join(","),
+    second: twice.second.join(","),
+    shift: twice.shift,
+  });
+  line("twice-darkness", { first: twice.firstMass.map(num).join(","), second: twice.secondMass.map(num).join(",") });
   await flush();
 }
 
@@ -1081,8 +1098,47 @@ async function failed(error) {
 window.addEventListener("error", (event) => failed(event.error ?? event.message));
 window.addEventListener("unhandledrejection", (event) => failed(event.reason));
 
+/**
+ * The precision that the web view gives a fragment shader's `mediump` and `highp` floats, from
+ * a small context of its own, which is let go at once.
+ */
+function shaderPrecision() {
+  const probe = document.createElement("canvas");
+  probe.width = 1;
+  probe.height = 1;
+  const gl = probe.getContext("webgl2");
+  if (!gl) return { mediump_range: 0, mediump_bits: 0, highp_range: 0, highp_bits: 0 };
+  const medium = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.MEDIUM_FLOAT);
+  const high = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
+  gl.getExtension("WEBGL_lose_context")?.loseContext();
+  return {
+    mediump_range: medium.rangeMax,
+    mediump_bits: medium.precision,
+    highp_range: high.rangeMax,
+    highp_bits: high.precision,
+  };
+}
+
+/**
+ * P10, written once at the start of every session: the screen in points beside the pixel
+ * ratio and the panel's own size in pixels, which the application read as it started (0 where
+ * it could not), and the shader's precision.
+ */
+async function startLines() {
+  line("display", {
+    screen_width: window.screen.width,
+    screen_height: window.screen.height,
+    ratio: window.devicePixelRatio,
+    panel_width: plan.panel_width,
+    panel_height: plan.panel_height,
+  });
+  line("precision", shaderPrecision());
+  await flush();
+}
+
 async function main() {
   plan = await invoke("harness_plan", { width: window.innerWidth, height: window.innerHeight });
+  await startLines();
   if (!PIXI || !PIXI.Application) {
     throw new Error("PixiJS is not on the page: run the sheet's set-up command, then build again");
   }
