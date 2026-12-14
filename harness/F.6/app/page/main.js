@@ -4,7 +4,8 @@
 // The owner's session: the sheet asked for (statement 5); the whole sheet as squares, with
 // the owner's half minute and question (statement 1); the atlas (statement 3); the tiles
 // with their characters, with the owner's half minute and question (statement 2); the legs
-// again at full screen, where the screen shows the window as well; and the sleep
+// again at full screen, where the screen shows the window as well; the steady part, the sheet
+// held still and drifting with two questions after each step (statement 9); and the sleep
 // (statement 4).
 //
 // A scripted run (`--scripted`) makes the parts that need no person, with legs of a few
@@ -14,7 +15,7 @@
 
 import { invoke, line, raw, flush, num } from "./log.js";
 import { ask } from "./reply.js";
-import { Scene, LOD_CHAR_PX, LOD_CHARS_PX, sameColour } from "./draw.js";
+import { Scene, LOD_CHAR_PX, LOD_CHARS_PX, SOURCE_UP_PX, sameColour } from "./draw.js";
 import { chooseFace, measure, Atlas } from "./atlas.js";
 
 const PIXI = window.PIXI;
@@ -52,6 +53,16 @@ const FULL_28_REACH = 110;
  */
 const OWNER_NEAR_MIN_PX = 28;
 const OWNER_NEAR_MAX_PX = 160;
+/** The steady part (P9): how long a step holds or drifts, in seconds, and in a scripted run. */
+const STEADY_S = 5;
+const SCRIPTED_STEADY_S = 1;
+/** The glide from a smaller cell that reaches a step, in ms, and in a scripted run. */
+const GLIDE_MS = 1500;
+const SCRIPTED_GLIDE_MS = 300;
+/** A glide starts at this share of the step's cell, under every size at which a thing goes again. */
+const GLIDE_FROM = 0.8;
+/** A drift moves the sheet this far a frame, in drawn pixels. */
+const DRIFT_PX = 0.25;
 
 const element = (id) => document.getElementById(id);
 let canvas = element("stage");
@@ -382,8 +393,8 @@ async function ownerLeg(name, start, min, max, screen) {
  * The owner's answer to a question, as 1 for yes and 0 for no. This is the one place that
  * writes an `answer` line, and a scripted run, which passes the question by N, writes none.
  */
-async function question(name, title, text) {
-  show(title, `${text}<p>Press <kbd>Y</kbd> for yes or <kbd>N</kbd> for no.</p>`);
+async function question(name, title, text, place = "middle") {
+  show(title, `${text}<p>Press <kbd>Y</kbd> for yes or <kbd>N</kbd> for no.</p>`, place);
   const k = await key(["y", "n"], "n");
   const value = k === "y" ? 1 : 0;
   if (name && !plan.scripted) {
@@ -544,6 +555,108 @@ const statementTwo = [
   ["pinch-near", pinchPath(() => LOD_CHAR_PX, () => LOD_CHARS_PX)],
   ["pinch-through", pinchPath(fitCell, () => LOD_CHARS_PX)],
 ];
+
+/**
+ * The eighteen steps of the steady part (statement 9), in the order of harness/F.6/SESSION.md:
+ * a hold just under and just over each size at which something is drawn or changes (the
+ * pairs of P3 and the change of source of P2), then four drifts.
+ */
+function steadySteps() {
+  const sizes = [
+    ["near", LOD_CHAR_PX],
+    // The cells at which a pattern's characters are 14 px high, by its longest word of 1 or
+    // 2, 3 and 4 characters: 14 over 0.4, over 0.8 / 3 and over 0.2 of the cell.
+    ["chars-2", 35],
+    ["chars-3", 52.5],
+    ["chars-4", 70],
+    ["squares", LOD_CHARS_PX],
+    // A one-character word is a cell high, and a word of two to four half a cell.
+    ["source-1", SOURCE_UP_PX],
+    ["source-2", 2 * SOURCE_UP_PX],
+  ];
+  const steps = [];
+  for (const [name, size] of sizes) {
+    steps.push({ name: `${name}-under`, kind: "hold", cell: size - 0.1 });
+    steps.push({ name: `${name}-over`, kind: "hold", cell: size + 0.1 });
+  }
+  for (const cell of [28, 32, 40, 60]) steps.push({ name: `drift-${cell}`, kind: "drift", cell });
+  return steps;
+}
+
+/**
+ * One step of the steady part: a glide from a smaller cell to the step's, the sheet's middle at
+ * the stage's, then `seconds` held still or drifting DRIFT_PX a frame along x. Its frames are
+ * written into no line: they are counted in no frame rule and in no number of a leg.
+ */
+function steadyStep(s, seconds, glideMs, label) {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  if (scene.width !== width || scene.height !== height) scene.resize(width, height);
+  const ratio = window.devicePixelRatio;
+  const from = GLIDE_FROM * s.cell;
+  const camera = { x: 0, y: 0, cell: from };
+  const what = s.kind === "hold" ? `held still at a cell of ${num(s.cell)} px` : `drifting slowly at a cell of ${s.cell} px`;
+  const total = glideMs + seconds * 1000;
+  let shown = -1;
+  return new Promise((resolve) => {
+    let start = null;
+    const step = (now) => {
+      if (start === null) start = now;
+      const t = now - start;
+      if (t < glideMs) {
+        camera.cell = from * (s.cell / from) ** (t / glideMs);
+      } else {
+        if (camera.cell === s.cell && s.kind === "drift") camera.x += DRIFT_PX / (ratio * s.cell);
+        camera.cell = s.cell;
+      }
+      scene.frame(camera);
+      const left = Math.ceil((total - t) / 1000);
+      if (left !== shown) {
+        shown = left;
+        note(`Watch the characters. ${label}: ${t < glideMs ? "coming to the size" : what}, ${Math.max(left, 0)} s left.`);
+      }
+      if (t >= total) resolve();
+      else requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+/**
+ * The steady part (statement 9, P9): after every leg and half minute of statements 1 and 2, and
+ * before the sleep part. Each step writes its `step` line at its start, and after it the page
+ * asks two questions, each answered Y or N. A scripted run makes the steps short and passes
+ * each question by N, which writes no answer.
+ */
+async function steadyPart(title) {
+  part = "steady";
+  const steps = steadySteps();
+  const seconds = plan.scripted ? SCRIPTED_STEADY_S : STEADY_S;
+  const glideMs = plan.scripted ? SCRIPTED_GLIDE_MS : GLIDE_MS;
+  show(
+    title,
+    `<p>Nothing to do but watch, for about four minutes. The page holds the sheet still, five
+     seconds at a time, just under and just over each size at which something on the map comes
+     or changes, and then lets it drift slowly at four sizes: ${steps.length} steps in all. At a
+     few of them the map shows plain squares.</p>
+     <p>After each step it asks two questions, answered with <kbd>Y</kbd> for yes or
+     <kbd>N</kbd> for no: whether the characters flickered or changed their look, and whether
+     any tile's character was missing. Answer for what you saw in that step.</p>
+     <p>Press <kbd>Return</kbd> to begin.</p>`,
+  );
+  await key(["Enter"], "Enter");
+  for (const [k, s] of steps.entries()) {
+    hide();
+    const label = `Step ${k + 1} of ${steps.length}`;
+    line("step", { name: s.name, kind: s.kind, cell: s.cell, drift: s.kind === "drift" ? DRIFT_PX : 0, secs: seconds });
+    await steadyStep(s, seconds, glideMs, label);
+    note("");
+    const about = `<p>${label}, ${s.kind === "hold" ? `held still at a cell of ${num(s.cell)} px` : `drifting at a cell of ${s.cell} px`}.</p>`;
+    await question(`steady-${s.name}-flicker`, title, `${about}<p>Did the characters flicker or change their look?</p>`, "low");
+    await question(`steady-${s.name}-missing`, title, `${about}<p>Was any tile's character missing?</p>`, "low");
+    await flush();
+  }
+}
 
 /**
  * Lets the drawing go and makes it again from nothing, on a new canvas: the fallback of
@@ -804,14 +917,15 @@ async function session() {
   const { scripted, screen } = plan;
   const legS = scripted ? SCRIPTED_LEG_S : LEG_S;
   const before = scripted ? 300 : 3000;
-  const parts = plan.again ? 6 : 5;
+  const parts = plan.again ? 7 : 6;
   const title = (n, what) => `Part ${n} of ${parts}: ${what}`;
   show(
     "F.6: the map at full size",
     `<p>This session measures whether the map of file 08 can be drawn at full size on this
      machine: 60,000 tiles as squares, about 1,600 with their characters, the atlas of
-     characters in one texture, the drawing after the machine sleeps, and the reply that holds
-     every tile. It takes about ${plan.again ? "twelve" : "ten"} minutes, in ${parts} parts.
+     characters in one texture, whether the characters hold steady while the sheet moves, the
+     drawing after the machine sleeps, and the reply that holds every tile. It takes about
+     ${plan.again ? "sixteen" : "fourteen"} minutes, in ${parts} parts.
      Most of it needs nothing but waiting; the page says when it needs you.</p>
      <p>Before you begin: the laptop on mains power with Low Power Mode off, on its own
      display, other applications closed, and nothing of the build running.</p>
@@ -896,6 +1010,9 @@ async function session() {
     await settle();
     n += 1;
   }
+
+  await steadyPart(title(n, "characters held still and drifting"));
+  n += 1;
 
   if (scripted) await trials();
   await sleepPart(title(n, "sleep"), screen);

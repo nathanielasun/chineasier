@@ -39,7 +39,7 @@ const SQUARES_OUT_PX = 118;
  * SOURCE_DOWN_PX, a tenth and more lower and still above 14, so that at a cell of 28 px a word
  * of two to four characters is drawn from the smaller size at its own size again.
  */
-const SOURCE_UP_PX = 16.5;
+export const SOURCE_UP_PX = 16.5;
 const SOURCE_DOWN_PX = 14.5;
 /** The outlines, in cells: thin is a pixel at `lod_char_px`, and thick three times that. */
 const THIN = 1 / LOD_CHAR_PX;
