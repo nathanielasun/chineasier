@@ -302,3 +302,17 @@ lead reads the results and decides what goes into the repository.
   record keeps the touch as asked for and not arrived, which is what the test measures.
   Anywhere else, or to leave out the rest of a step, press P, though the things checked from
   that part then give no verdict.
+
+## The two sittings
+
+The results come from two sittings. The first, all eighteen parts on commit `f819e81`,
+decides statements 1, 2, 3, 4, 6, 7, 8, 9, 10, 14 and 18. The second, eight parts on commit
+`fe41af3`, decides statements 5, 11, 12, 13, 15, 16 and 17. Each result names the commit its
+sitting was made on, and both sittings are reckoned by the reckoning of the head, the
+`reckon.py` of the branch's latest commit. Nothing between the two commits changed how the
+first sitting's eleven were measured, but that the private framework's contacts are read
+while write mode is on alone, which is what made statement 4 hold.
+
+The second sitting adds to statement 3 its ten `click` lines: the first pressure line of each
+click is of stage 1 and value 0, 8 to 22 ms before the mouse-down. It left untried a heavy
+palm, or one wholly on the glass, for statement 5, and one long sleep for statement 17.
