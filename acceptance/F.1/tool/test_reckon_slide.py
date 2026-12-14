@@ -284,14 +284,46 @@ class Statement16Round5(ReckonCase):
 
 
 class Sleep(ReckonCase):
-    """W8: part 17 holds only with 30 seconds of sleep by the wall clock."""
+    """W8, changed in round six (Z2): part 17 holds only with a second of sleep by the clock that stops, and says what the
+    notices were apart by on the wall besides."""
 
-    def test_s019_w8_29_999_seconds_is_not_asleep_and_30_is(self) -> None:
-        # Wrong reckoning caught: a bound on `rx` (which stops in sleep), or `at least 30` taken as above 30.
-        out = self.reckon(capture.Statement17.session(slept_ms=29_999))
-        self.check(out, 17, "fails", values={"asleep_s": 29.999, "ended_at_sleep": 1, "touches_arrived": 1})
-        out = self.reckon(capture.Statement17.session(slept_ms=30_000))
-        self.check(out, 17, "holds", values={"asleep_s": 30})
+    NAMES = ["between_notices_s", "asleep_s"]
+
+    def test_s019_z2_a_second_stopped_is_asleep_and_less_is_not(self) -> None:
+        # Changed from `w8_29_999_seconds_is_not_asleep_and_30_is` (the bar was 30 on the wall time between the notices).
+        # The notices are 4 s apart on the wall and 3 s on `rx` (rx 1000 and 4000): 1 s asleep, which is enough; at 3.999 s on
+        # the wall it is 0.999 s, which is not. Wrong reckoning caught: `at least 1` taken as above 1, or the bar kept at
+        # 30, or on the wall time alone (4 s and 3.999 s both pass it).
+        out = self.reckon(capture.Statement17.session(slept_ms=4_000, rx=(1000, 4000)))
+        self.check(out, 17, "holds", self.NAMES, {"between_notices_s": 4, "asleep_s": 1})
+        out = self.reckon(capture.Statement17.session(slept_ms=3_999, rx=(1000, 4000)))
+        self.check(
+            out, 17, "fails", values={"between_notices_s": 3.999, "asleep_s": 0.999, "ended_at_sleep": 1, "touches_arrived": 1},
+        )
+
+    def test_s019_z2_notices_84_s_apart_on_the_wall_and_68_5_s_on_rx_have_15_5_s_asleep(self) -> None:
+        # The second sitting's shape: the machine slept in short naps with dark wakes between, and only the clock that stops
+        # tells. The wall clock has 84 s between the notices and `rx` 68.5 s (will_sleep at rx 900, did_wake at 69400):
+        # 15.5 s asleep, which is more than 1: it holds. Wrong reckoning caught: `asleep_s` as the wall time between the
+        # notices (84, which is the number the round-five reckoning gave).
+        out = self.reckon(capture.Statement17.session(slept_ms=84_000, rx=(900, 69_400)))
+        self.check(out, 17, "holds", self.NAMES, {"between_notices_s": 84, "asleep_s": 15.5, "touches_arrived": 1})
+
+    def test_s019_z2_notices_60_s_apart_on_both_clocks_are_a_machine_that_did_not_sleep(self) -> None:
+        # 60 s on the wall and 60 s on `rx` (900 and 60900): 0 s asleep. Chosen with the form's older words for W8 (the
+        # first sitting's machine did not sleep, `asleep_s` was under the bar, and the statement failed with its figures
+        # given): `fails`, with `between_notices_s` 60 and `asleep_s` 0, not `none`. Wrong reckoning caught: a verdict from
+        # the wall time (60 passes any bar of seconds).
+        out = self.reckon(capture.Statement17.session(slept_ms=60_000, rx=(900, 60_900)))
+        self.check(
+            out, 17, "fails", self.NAMES,
+            {"between_notices_s": 60, "asleep_s": 0, "ended_at_sleep": 1, "touches_arrived": 1, "seen_moving": 1},
+        )
+
+    def test_s019_z2_the_note_says_what_was_not_tried(self) -> None:
+        out = self.reckon(capture.Statement17.session())
+        data = self.check(out, 17, "holds")
+        self.assertIn("Not tried: one unbroken sleep of a minute, standby, a closed lid.", data["note"])
 
     def test_s019_w8_a_session_with_no_wall_clock_gives_no_result(self) -> None:
         out = self.reckon(capture.Statement17.session(wall=False))
@@ -300,12 +332,14 @@ class Sleep(ReckonCase):
 
     def test_s019_w8_the_wake_is_the_first_that_follows_the_last_sleep(self) -> None:
         # An earlier sleep of 10 s (rx 100 and 200) before the one of 40 s (rx 900 and 4000). Wrong reckoning caught:
-        # the first will_sleep with the last did_wake (240 s), or the last with the first (negative).
+        # the first will_sleep with the last did_wake (240 s), or the last with the first (negative). Round six (Z2): the
+        # figures are the later pair's, 40 s between the notices on the wall and 3.1 s on `rx`: 36.9 s asleep (a reckoning
+        # that took the `rx` of the first sleep and the last wake would say 40 - 3.9 = 36.1).
         log = capture.Statement17.session(slept_ms=40_000)
         log.put("event", 100, part=17, tag="sleep", name="will_sleep", wall_ms=1_699_999_000_000)
         log.put("event", 200, part=17, tag="sleep", name="did_wake", wall_ms=1_699_999_010_000)
         out = self.reckon(log)
-        self.check(out, 17, "holds", values={"asleep_s": 40})
+        self.check(out, 17, "holds", values={"between_notices_s": 40, "asleep_s": 36.9})
 
     def test_s019_w8_a_part_not_finished_says_that_first(self) -> None:
         # Passes now: the order of the checks, the part's finishing before the measure of the sleep.

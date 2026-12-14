@@ -559,13 +559,20 @@ the order above. The rule holds when for every kind asked every touch asked arri
 
 **17** (part 17: an `event` `write_mode_ended` with `cause` `sleep`; `pointer` readings of
 the ten seconds after waking; `touch` lines of `tag` `retaken`; the events `will_sleep` and `did_wake` with `wall_ms`; answer `s017_seen_moving`):
-`ended_at_sleep`, `pointer_moved_after_wake`, `seen_moving`, `touches_arrived`, `asleep_s`, the first
-and last but one being 0 or 1. `asleep_s` is the wall time asleep in seconds (W8): `wall_ms` of the first `did_wake` that follows the last
-`will_sleep` (in the order of the reckoning), less that of the `will_sleep`, over 1000. Where part 17 has no such pair, or a line of the pair
+`ended_at_sleep`, `pointer_moved_after_wake`, `seen_moving`, `touches_arrived`, `between_notices_s` and `asleep_s`, of which
+`ended_at_sleep`, `seen_moving` and `touches_arrived` are 0 or 1. The two notices are the last `will_sleep` and the first `did_wake` that follows it (in the order of the
+reckoning). **`between_notices_s`** (Z2) is `wall_ms` of the `did_wake` less that of the `will_sleep`, over 1000: the time between the two
+notices on the wall clock, which is how long the screen was dark and not how long the machine slept, since the system may wake in the
+dark and sleep again with no new notice (one pair of notices can span several sleeps). **`asleep_s`** is the time asleep by the clock that
+stops: `between_notices_s` less the difference of the two lines' `rx` (the `did_wake`'s less the `will_sleep`'s) over 1000. `rx`
+stands still while the machine sleeps and the wall clock goes on, so the difference of the two is what the machine slept
+(a notice pair 84 s apart on the wall and 68.5 s apart on `rx` has `asleep_s` 15.5). Where part 17 has no such pair, or a line of the pair
 has no `wall_ms`, the statement is `none` and its line is `s017 none: part 17 has no measure of the sleep`. This comes after the
-check that the part was finished with no wait passed and before the numbers. The rule holds when `ended_at_sleep` is 1, `pointer_moved_after_wake`
-above 1, `seen_moving` 1, `touches_arrived` 1 and `asleep_s` at least 30 (the machine slept: in the first sitting
-it did not, and `rx` stops in sleep, so only the wall clock tells).
+check that the part was finished with no wait passed and before the numbers. The rule holds when `ended_at_sleep` is 1,
+`pointer_moved_after_wake` above 1, `seen_moving` 1, `touches_arrived` 1 and `asleep_s` at least 1: the machine slept (the first
+sitting's did not). Any stop of the clock of a second or more is a sleep of the system, far above what two clocks
+differ by over a minute (W8 had asked 30 seconds, of the wrong quantity: its purpose was to tell a machine that slept from one that did
+not). The note says in these words what was not tried: `Not tried: one unbroken sleep of a minute, standby, a closed lid.`
 
 **18** (part 18, runs as `tag`: `ring` and `stroke`, the planned kills, and `unplanned1`,
 `unplanned2`, ..., one for each crash that nobody planned; `pointer` readings of the ten seconds

@@ -831,28 +831,32 @@ class Statement17(ReckonCase):
     NAMES = ["ended_at_sleep", "pointer_moved_after_wake", "seen_moving", "touches_arrived", "asleep_s"]
 
     @staticmethod
-    def session(ended=True, move=(30, 40), touches=True, slept_ms=60_000, wall=True) -> Log:
-        """Asleep `slept_ms` by the wall clock (`rx` stops in sleep, so only `wall_ms` tells); with `wall` False
-        the two lines have no `wall_ms`."""
+    def session(ended=True, move=(30, 40), touches=True, slept_ms=60_000, wall=True, rx=(900, 4000)) -> Log:
+        """The notices `slept_ms` apart by the wall clock and `rx` apart by the machine's own (`rx` stops in sleep, so
+        the difference of the two is what the machine slept: by default 60 s on the wall and 3.1 s on `rx`, 56.9 s
+        asleep); with `wall` False the two lines have no `wall_ms`. The readings after waking and the touch follow the
+        second notice by the same times whatever `rx` it has."""
         log = Log().devices()
         walls = (lambda ms: {"wall_ms": 1_700_000_000_000 + ms}) if wall else (lambda ms: {})
-        log.put("event", 900, part=17, tag="sleep", name="will_sleep", **walls(0))
-        log.put("event", 4000, part=17, tag="sleep", name="did_wake", **walls(slept_ms))
+        log.put("event", rx[0], part=17, tag="sleep", name="will_sleep", **walls(0))
+        log.put("event", rx[1], part=17, tag="sleep", name="did_wake", **walls(slept_ms))
         if ended:
-            log.put("event", 1000, part=17, name="write_mode_ended", asked=0, cause="sleep")
+            log.put("event", rx[0] + 100, part=17, name="write_mode_ended", asked=0, cause="sleep")
         for k, (dx, dy) in enumerate(((0, 0), move, move)):
-            log.put("pointer", 5000 + 1000 * k, part=17, tag="wake", x=100 + dx, y=100 + dy, held=0)
+            log.put("pointer", rx[1] + 1000 + 1000 * k, part=17, tag="wake", x=100 + dx, y=100 + dy, held=0)
         if touches:
-            log.touch_stroke(17, "retaken", [1], t0=20000)
+            log.touch_stroke(17, "retaken", [1], t0=rx[1] + 16000)
         return log
 
     def test_s019_s017_holds(self) -> None:
+        # Round six (Z2): `asleep_s` is 56.9, the 60 s between the notices on the wall less the 3.1 s that `rx` ran (it was 60,
+        # the wall time between the notices, in round five).
         out = self.reckon(self.session())
         self.check(
             out, 17, "holds", self.NAMES,
             {
                 "ended_at_sleep": 1, "pointer_moved_after_wake": 50, "seen_moving": 1, "touches_arrived": 1,
-                "asleep_s": 60,
+                "asleep_s": 56.9,
             },
         )
 
