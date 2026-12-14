@@ -761,6 +761,48 @@ alike); and the two ways, equal on a rise and apart from the fall on.
 `brush`). The reckoning writes the rule again in Python from the sentences above, and the two are held together by `g_mismatch`.
 
 
+## The page's and the sheet's words of part 19 (N5, N8, N10)
+
+`acceptance/F.1/tool/test_page_brush.py` reads these as text, in the manner of `test_page.py` (the markup taken out, the white space
+made one space): only what this section fixes is tried, and the rest of the wording is the builder's. Nothing is started.
+
+**The page.** Part 19's screen is `harness/F.1/app/page/parts/p19.js`, registered as part 19 and loaded by `index.html` after
+`parts/p17.js` and before `start.js`, as the other parts are.
+
+- The eight characters stand in that file in the brief's order, `十 三 小 口 日 永 好 我`, as one string or as a list of eight (the test
+  takes quotes, commas, brackets and spaces out and looks for `十三小口日永好我`), and the ninth step's words, `Write anything you
+  like`, stand after them. Each step ends with Return.
+- The screen names each key in a `<kbd>` element: `1`, `2`, `3`, `E`, `Space` and `Return`, with what each does in words (weight, ends,
+  clears the stage, goes on).
+- The three weights are written in millimetres of the pad, in these words and no others: `0.8 to 2.9 mm`, `1.1 to 3.8 mm`,
+  `1.4 to 5.0 mm`.
+- The foot shows the weight and the ends in force in words: its text holds `Weight` and `Ends`, and names the ends `thinning` and `full`.
+- The character is shown through the text section (`h.say`, or the prompt that `h.padStage` is given), which stands above the stage in
+  `index.html` (the section `text` before the section `stage`), and never as a mark or any element inside the stage: nothing of it
+  can lie under the ink. The element of the character carries `lang="zh-Hans"` (or `zh`), so that the system's own Chinese font is
+  taken, and the page declares no font file: no `@font-face` anywhere in it.
+- The three questions are asked in the part, in this order, by name and in these words: `s023_lag` `Did the ink trail behind your
+  finger?`, `s023_right` `Is this how the brush should look?`, `s023_seen` `While the pad was held, before this question appeared, did
+  you see the pointer?`. The part uses `h.padStage`, as parts 11 to 13 do.
+- No key of part 19 sounds the system's alert: tried by hand at the sitting (statement 9's concern), not by a test.
+
+**The sheet** (`harness/F.1/README.md`, N8 and N10).
+
+- The table of the parts gains a row `| 19 |` after the row of 17, whose words name the brush.
+- A section whose heading begins `## The third sitting` gives, in this order: that it is part 19 alone and takes about five minutes
+  (`five minutes`); that the adapter is to be plugged in (`adapter`); to sit as you write (`sit`); the keys of the part, each in a
+  `<kbd>` element or in backticks (`1`, `2`, `3`, `E`, `Space`, `Return`); and the one command, given whole from the top folder of the
+  repository, on a line indented four spaces:
+
+      harness/F.1/app/target/debug/f1-harness --hold-the-pointer --session session-3 --parts 19
+
+  The section holds no other line that starts the harness, no `cd`, no `mkdir`, no `reckon.py` and no `python3`: it asks the owner to
+  make no folder and to run no reckoning. It says that the harness prints the session folder's full path as its last line, and that,
+  when the part is done, the owner is to tell the lead, who copies the session's folder out of the repository and reckons it.
+- Every other section of the sheet that gives the reckoning's command (`reckon.py`) has, before that command and in the same section,
+  the sentence `The lead runs the reckoning now.`
+
+
 ## For the tests of statement 20: the application's command line
 
 The application is the package of `harness/F.1/app/`, one Cargo package with three `bin`
