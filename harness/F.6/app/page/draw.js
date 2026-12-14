@@ -17,8 +17,21 @@ export const LOD_CHAR_PX = 28;
 export const LOD_CHARS_PX = 120;
 /** Characters are drawn where their height is at least half of `lod_char_px`. */
 const CHAR_MIN_PX = LOD_CHAR_PX / 2;
-/** A character higher than this on the screen is drawn from the larger size of the atlas. */
-const LARGE_FROM_PX = 56;
+/**
+ * Where a glyph passes from the smaller size of the atlas to the larger (P2), by its height on
+ * the screen in points; one rule for every glyph, held for each class of tile. The smaller
+ * size (14 points) is at its own size at 14, and up to 16.5 it is enlarged at most 1.18 times,
+ * which the linear filter leaves near its own look. Above, the larger (56 points) is brought
+ * down through its mipmaps: at 16.5 points it is at 0.29 of its size and taken mostly from the
+ * level of a quarter, a glyph of the smaller size made from the larger drawing, so the two
+ * look alike at the change, and the larger never goes past that level into a coarser one.
+ * Each size thus serves the heights nearest its own, and no glyph is enlarged much while a
+ * nearer drawing of it is held. A glyph goes back to the smaller size only under
+ * SOURCE_DOWN_PX, a tenth and more lower and still above 14, so that at a cell of 28 px a word
+ * of two to four characters is drawn from the smaller size at its own size again.
+ */
+const SOURCE_UP_PX = 16.5;
+const SOURCE_DOWN_PX = 14.5;
 /** The outlines, in cells: thin is a pixel at `lod_char_px`, and thick three times that. */
 const THIN = 1 / LOD_CHAR_PX;
 const THICK = 3 / LOD_CHAR_PX;
@@ -26,7 +39,7 @@ const UNMET_INK = 0.35;
 /** A character's own state is drawn by the tiles' rule from this number on, past every tile's. */
 const CHARACTER_STATES = 1 << 20;
 /** The sides of a cell, in px, at which what is drawn from `lod_char_px` on changes. */
-const STEPS = [14, 28, 35, 52.5, 56, 70, 112, 120, 140, 210, 280];
+const STEPS = [14, 28, 35, 52.5, 70, 120];
 
 // File 07 section 4.20.
 export const PAPER = 0xf3f4f2;
@@ -239,6 +252,52 @@ export class Scene {
         this.chars[i] = charIndices(t.written);
       }
     }
+    // The classes of tile by the height of their characters as a share of the cell (file 08
+    // section 4.6): a word's by the count of characters in its first line, a pattern's by the
+    // greater of its lines and its longest word, in its square of four fifths. What depends on
+    // that height is held for each class between rebuilds, so that every tile of a class
+    // changes at one size and goes back at a smaller one.
+    const classes = new Map();
+    this.klass = new Uint8Array(n);
+    this.factor = [];
+    for (let i = 0; i < n; i++) {
+      let name;
+      let factor;
+      if (this.pattern[i]) {
+        const words = this.chars[i];
+        let longest = 0;
+        for (const w of words) longest = Math.max(longest, w.length);
+        const m = Math.max(words.length, longest);
+        name = `p${m}`;
+        factor = m === 0 ? 0 : 0.8 / m;
+      } else {
+        const count = this.chars[i].length;
+        const first = count <= 2 ? count : Math.ceil(count / 2);
+        name = `w${first}`;
+        factor = first === 0 ? 0 : 1 / first;
+      }
+      if (!classes.has(name)) {
+        classes.set(name, this.factor.length);
+        this.factor.push(factor);
+      }
+      this.klass[i] = classes.get(name);
+    }
+    /** For each class, 1 where its glyphs are taken from the larger size of the atlas. */
+    this.large = new Uint8Array(this.factor.length);
+  }
+
+  /**
+   * Holds, for each class of tile, the size of the atlas its glyphs are taken from (P2), by
+   * their height at the cell's side `cell`: the larger above SOURCE_UP_PX, the smaller again
+   * only under SOURCE_DOWN_PX. Called with every frame, so that the state follows the cell's
+   * sides one after another as a hand gives them.
+   */
+  holdSources(cell) {
+    for (let k = 0; k < this.factor.length; k++) {
+      const h = this.factor[k] * cell;
+      if (!this.large[k] && h > SOURCE_UP_PX) this.large[k] = 1;
+      else if (this.large[k] && h < SOURCE_DOWN_PX) this.large[k] = 0;
+    }
   }
 
   tileAt(x, y) {
@@ -427,7 +486,7 @@ export class Scene {
     const { xmin, xmax, ymin, ymax } = this.inView(camera);
     let step = 0;
     while (step < STEPS.length && STEPS[step] <= cell) step += 1;
-    const key = `${xmin},${xmax},${ymin},${ymax},${step}`;
+    const key = `${xmin},${xmax},${ymin},${ymax},${step},${this.large.join("")}`;
     if (key === this.nearKey) return;
     this.nearKey = key;
 
@@ -448,8 +507,7 @@ export class Scene {
     };
     const atlas = this.glyphsShown ? this.atlas : null;
     let glyphs = 0;
-    const glyph = (c, x, y, h, alpha) => {
-      const big = h * cell > LARGE_FROM_PX;
+    const glyph = (c, x, y, h, alpha, big) => {
       const name = big ? "large" : "small";
       const p = this.take();
       p.texture = atlas.textures[name][c];
@@ -502,8 +560,9 @@ export class Scene {
     const cs = this.chars[i];
     const n = cs.length;
     const first = n <= 2 ? n : Math.ceil(n / 2);
-    const h = 1 / first;
-    if (h * cell < CHAR_MIN_PX) return false;
+    const h = this.factor[this.klass[i]];
+    const big = this.large[this.klass[i]] === 1;
+    if (n === 0 || h * cell < CHAR_MIN_PX) return false;
     const split = n > 1 && cell >= LOD_CHARS_PX;
     const lines = n <= 2 ? [[0, n]] : [[0, first], [first, n]];
     const top = this.ty[i] - (lines.length * h) / 2;
@@ -516,7 +575,7 @@ export class Scene {
           const own = stateOf(CHARACTER_STATES + cs[k]);
           if (own.state === STATE.VALUE) square(x + THIN, y + THIN, h - 2 * THIN, h - 2 * THIN, scaleColour(own.value));
         }
-        glyph(cs[k], x, y, h, alpha);
+        glyph(cs[k], x, y, h, alpha, big);
       }
     });
     return true;
@@ -525,14 +584,13 @@ export class Scene {
   /** A pattern's words, a line each, in a square four fifths of the tile's side. */
   patternChars(i, cell, glyph, alpha) {
     const words = this.chars[i];
-    let longest = 0;
-    for (const w of words) longest = Math.max(longest, w.length);
-    const h = 0.8 / Math.max(words.length, longest);
+    const h = this.factor[this.klass[i]];
+    const big = this.large[this.klass[i]] === 1;
     if (words.length === 0 || h * cell < CHAR_MIN_PX) return false;
     const top = this.ty[i] - (words.length * h) / 2;
     words.forEach((w, row) => {
       const left = this.tx[i] - (w.length * h) / 2;
-      for (let k = 0; k < w.length; k++) glyph(w[k], left + k * h, top + row * h, h, alpha);
+      for (let k = 0; k < w.length; k++) glyph(w[k], left + k * h, top + row * h, h, alpha, big);
     });
     return true;
   }
@@ -563,6 +621,7 @@ export class Scene {
    * in view are sent, and both count what the near batch was given.
    */
   frame(camera) {
+    this.holdSources(camera.cell);
     const near = camera.cell >= LOD_CHAR_PX;
     this.farRoot.visible = !near;
     this.nearRoot.visible = near;
