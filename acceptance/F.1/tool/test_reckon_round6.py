@@ -302,5 +302,55 @@ class ResultsFolder(ReckonCase):
         self.assertEqual(sorted(os.listdir(results)), ["s005.json"])
 
 
+class TwoSittings(unittest.TestCase):
+    """Z7: the sheet's last section says which sitting decides what. Only its facts are tried, not its wording."""
+
+    @staticmethod
+    def section() -> str:
+        text = SHEET.read_text()
+        found = re.search(r"(?m)^#{1,6} The two sittings[ \t]*$", text)
+        assert found, "the sheet has no section `The two sittings`"
+        return plain(text[found.end():])
+
+    @staticmethod
+    def raw_after() -> str:
+        text = SHEET.read_text()
+        found = re.search(r"(?m)^#{1,6} The two sittings[ \t]*$", text)
+        assert found
+        return text[found.end():]
+
+    def test_s019_z7_the_sheet_has_the_section_as_its_last(self) -> None:
+        self.section()
+        self.assertNotRegex(self.raw_after(), r"(?m)^#{1,6} ", "a heading follows `The two sittings`: it is not the last section")
+
+    def test_s019_z7_it_names_the_two_commits_and_the_two_lists_of_statements(self) -> None:
+        # Each commit stands nearer the list of its own sitting than the other's: the first sitting (all eighteen parts, on
+        # f819e81) decides 1, 2, 3, 4, 6, 7, 8, 9, 10, 14 and 18; the second (eight parts, on fe41af3) decides 5, 11, 12, 13,
+        # 15, 16 and 17.
+        text = self.section()
+        first_list = "1, 2, 3, 4, 6, 7, 8, 9, 10, 14 and 18"
+        second_list = "5, 11, 12, 13, 15, 16 and 17"
+        for needle in ("f819e81", "fe41af3", first_list, second_list):
+            self.assertIn(needle, text)
+        at = {needle: text.index(needle) for needle in ("f819e81", "fe41af3", first_list, second_list)}
+        self.assertLess(abs(at["f819e81"] - at[first_list]), abs(at["f819e81"] - at[second_list]))
+        self.assertLess(abs(at["fe41af3"] - at[second_list]), abs(at["fe41af3"] - at[first_list]))
+
+    def test_s019_z7_it_says_that_the_head_reckons_both_and_what_changed_between_the_commits(self) -> None:
+        # Both are reckoned by the reckoning of the head; nothing between the commits changed how the first sitting's eleven
+        # were measured, but that contacts are read in write mode alone (R1), which made statement 4 hold.
+        text = self.section().lower()
+        self.assertRegex(text, r"reckoning of the head|head's reckoning|reckoned by the head")
+        self.assertIn("write mode", text)
+        self.assertRegex(text, r"statement 4")
+
+    def test_s019_z7_it_says_what_the_second_sitting_adds_to_statement_3_and_what_it_left_untried(self) -> None:
+        text = self.section().lower()
+        self.assertRegex(text, r"ten `?click`? lines|ten click lines")
+        self.assertIn("8 to 22 ms", text)
+        self.assertIn("a heavy palm", text)
+        self.assertIn("one long sleep", text)
+
+
 if __name__ == "__main__":
     unittest.main()
