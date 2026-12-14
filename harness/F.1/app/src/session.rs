@@ -187,8 +187,11 @@ fn set_part(part: i64, tag: String) {
 
 #[tauri::command]
 fn put(kind: String, fields: Map<String, Value>) -> Result<(), String> {
-    // `light` (W6) and `question` (W7) of the build's fifth round: what the page painted and asked.
-    const FROM_PAGE: [&str; 9] = ["layout", "mark", "ask", "clock", "diag", "done", "note", "light", "question"];
+    // `light` (W6) and `question` (W7) of the build's fifth round: what the page painted and asked;
+    // `brush_set`, `brush_clear` and `brush_kept` of round seven (N5): the owner's keys in part 19.
+    const FROM_PAGE: [&str; 12] = [
+        "layout", "mark", "ask", "clock", "diag", "done", "note", "light", "question", "brush_set", "brush_clear", "brush_kept",
+    ];
     if !FROM_PAGE.contains(&kind.as_str()) {
         return Err(format!("the page may not write a line of the kind {kind}"));
     }

@@ -3,7 +3,7 @@
 // fifth round) runs those alone, in the same order, and ends: a part not named is never begun.
 'use strict';
 
-const ORDER = [0, 1, 3, 5, 18, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+const ORDER = [0, 1, 3, 5, 18, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19];
 
 // The parts this start sits after the trial, in the session's order.
 function sitting(h) {

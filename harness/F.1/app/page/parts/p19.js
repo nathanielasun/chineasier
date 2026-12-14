@@ -1,0 +1,344 @@
+// Part 19 (statement 23, round seven): the brush, drawn as the owner writes. With the pad held, the
+// page shows one example character at a time above the stage, and the owner writes it. Each point
+// of the pen comes with its two widths from the application (`brush.rs`, through `force.rs`): `g`
+// for ends that thin and `g_full` for ends that stay full, each from 0 to 1 of the weight's range.
+//
+// Drawing (N4). The stage has the pad's proportions (`h.padStage`), so a millimetre of the pad is
+// the same length across and down. A stroke is drawn as a filled outline through the raw points,
+// none moved: between two points, the outline of the two discs of their widths and of the band
+// that joins them, so that the stroke is round at both ends and at every join. Each frame paints
+// only the points that came since the frame before, one outline each, whatever is on the stage;
+// the whole writing is drawn again only at a key that changes the weight or the ends, and when
+// the stage's canvas is cleared by the window. A stroke's first point is drawn on a canvas of its
+// own above the ink, since its width is settled only when the second point comes (it takes the
+// second point's force); it then moves to the ink. The time each point is first painted is logged
+// as part 8 logs it (`ink` lines and a `clock` line).
+'use strict';
+
+F1.register({
+  part: 19,
+  name: 'The brush',
+  minutes: 5,
+  async run(h) {
+    // The eight characters, in the brief's order, and the ninth step's free writing (N5).
+    const CHARACTERS = ['十', '三', '小', '口', '日', '永', '好', '我'];
+    const STEPS = [...CHARACTERS, ''];
+    // The weights, in mm of the pad: the width at g 0 and at g 1.
+    const WEIGHTS = {
+      1: { lo: 0.8, hi: 2.9, words: '0.8 to 2.9 mm' },
+      2: { lo: 1.1, hi: 3.8, words: '1.1 to 3.8 mm' },
+      3: { lo: 1.4, hi: 5.0, words: '1.4 to 5.0 mm' },
+    };
+    const ENDS = { thin: 'thinning', full: 'full' };
+    // A point that came with no width: only where the reader does not run, so that the
+    // application wrote no `brush` line for it. Drawn at the rule's width for no force at rest.
+    const NO_WIDTH = 0.76;
+    const INK = '#1d1d1d';
+    const KEYS = ['1', '2', '3', 'E', 'Space', 'Return'];
+    const look = { weight: 2, ends: 'thin' };
+
+    const KEYS_HTML = `<kbd>1</kbd>, <kbd>2</kbd> and <kbd>3</kbd> set the weight; <kbd>E</kbd> changes the ends;
+      <kbd>Space</kbd> clears the stage; <kbd>Return</kbd> goes on.`;
+
+    await h.setPart(19, 'brush');
+    h.say(`<h1>Part 19: the brush</h1>
+      <p>The ink is drawn as a brush: its width comes from how firmly you press, and fast strokes are a little thinner.
+      A character is shown above the stage, eight in turn and then a free page. Write each with your finger, as you would.</p>
+      <p>While a character stands, keys change how the same writing is drawn, and the strokes after it:</p>
+      <p><kbd>1</kbd> the light weight, 0.8 to 2.9 mm on the pad; <kbd>2</kbd> the middle weight, 1.1 to 3.8 mm (the start);
+      <kbd>3</kbd> the heavy weight, 1.4 to 5.0 mm.</p>
+      <p><kbd>E</kbd> the ends of the strokes: thinning as the finger lifts (the start), or full to the end.</p>
+      <p><kbd>Space</kbd> clears the stage, to write the character again. <kbd>Return</kbd> goes on to the next.</p>`);
+    await h.proceed('begin');
+    const clock = await h.clock();
+    await h.setWindow('normal');
+    if ((await h.holdPad('begin')) === h.PASSED) return;
+    const mm = await h.needDevice();
+    if (!mm) return;
+
+    // The step's text: the same lines at every step, so that the text keeps its height and the
+    // stage its size. The character is in the text section, above the stage, never in it.
+    const prompt = (index) => {
+      const char = STEPS[index];
+      const head = char
+        ? `<h1>Write the character, then press <kbd>Return</kbd></h1>`
+        : '<h1>Write anything you like, then press <kbd>Return</kbd></h1>';
+      const count = char ? `Character ${index + 1} of 8.` : 'The last step: a free page. Its writing stays for the questions.';
+      return `${head}<p lang="zh-Hans" style="font-size: 60px; line-height: 72px; height: 72px; margin: 0;">${char || '&nbsp;'}</p>
+        <p class="count">${count}</p>`;
+    };
+    const showFoot = () => {
+      const w = WEIGHTS[look.weight];
+      h.foot(`Weight ${look.weight} (${w.words}), Ends ${ENDS[look.ends]}. ${KEYS_HTML}`);
+    };
+    // The foot is shown before the stage is fixed, so that the room is measured with it.
+    showFoot();
+    await h.padStage(mm, prompt(0));
+    const stage = h.$('stage');
+    const ink = h.$('ink');
+    // The canvas of the first points that wait for their second.
+    const heads = document.createElement('canvas');
+    stage.insertBefore(heads, h.$('marks'));
+
+    // Every stroke on the stage, in order, with its points and both widths of each.
+    let strokes = [];
+    const byStroke = new Map();
+    // Strokes the owner cleared while the finger was down: the rest of them is not drawn.
+    const cleared = new Set();
+    // The points that came since the last frame, painted at the next.
+    let queue = [];
+    const timing = { frames: 0, paint: [], redraws: 0, redraw_ms_max: 0, redraw_points_max: 0, no_width: 0 };
+
+    const size = () => {
+      const r = h.stage();
+      return { w: Math.round(r.width * devicePixelRatio), h: Math.round(r.height * devicePixelRatio) };
+    };
+    const sizeHeads = () => {
+      const s = size();
+      heads.width = s.w;
+      heads.height = s.h;
+    };
+    sizeHeads();
+    // The radius in pixels of the canvas of a point of width share `g`, at the weight that stands.
+    const radius = (g) => {
+      const w = WEIGHTS[look.weight];
+      return ((w.lo + (w.hi - w.lo) * g) / 2) * (ink.width / mm[0]);
+    };
+    const share = (p) => (look.ends === 'thin' ? p.g : p.gf);
+    const place = (p) => [p.x * ink.width, (1 - p.y) * ink.height];
+
+    // The outline of a point alone, and of a piece between two points: the two discs and the band
+    // tangent to both, one closed path that turns the same way as every other, so that the
+    // pieces of a stroke, filled together, are one shape.
+    const disc = (ctx, p) => {
+      const [x, y] = place(p);
+      ctx.moveTo(x + radius(share(p)), y);
+      ctx.arc(x, y, radius(share(p)), 0, 2 * Math.PI, false);
+    };
+    const piece = (ctx, a, b) => {
+      const [x0, y0] = place(a);
+      const [x1, y1] = place(b);
+      const r0 = radius(share(a));
+      const r1 = radius(share(b));
+      const d = Math.hypot(x1 - x0, y1 - y0);
+      if (d <= Math.abs(r0 - r1) + 1e-6) {
+        disc(ctx, r0 >= r1 ? a : b);
+        return;
+      }
+      const angle = Math.atan2(y1 - y0, x1 - x0);
+      const turn = Math.acos((r0 - r1) / d);
+      ctx.moveTo(x0 + r0 * Math.cos(angle + turn), y0 + r0 * Math.sin(angle + turn));
+      ctx.arc(x0, y0, r0, angle + turn, angle - turn + 2 * Math.PI, false);
+      ctx.arc(x1, y1, r1, angle - turn, angle + turn, false);
+      ctx.closePath();
+    };
+    const fill = (ctx, draw) => {
+      ctx.fillStyle = INK;
+      ctx.beginPath();
+      draw();
+      ctx.fill('nonzero');
+    };
+    // The canvas of first points, drawn again from the strokes that have one point and go on.
+    const drawHeads = () => {
+      const ctx = heads.getContext('2d');
+      ctx.clearRect(0, 0, heads.width, heads.height);
+      const waiting = strokes.filter((s) => s.points.length === 1 && !s.settled);
+      if (waiting.length) fill(ctx, () => { for (const s of waiting) disc(ctx, s.points[0]); });
+    };
+    // A stroke drawn whole on the ink.
+    const drawStroke = (ctx, s) => {
+      fill(ctx, () => {
+        if (s.points.length === 1) disc(ctx, s.points[0]);
+        for (let i = 1; i < s.points.length; i += 1) piece(ctx, s.points[i - 1], s.points[i]);
+      });
+    };
+    // The whole writing drawn again, at a key or after the canvas was cleared.
+    const redraw = () => {
+      const began = performance.now();
+      const ctx = ink.getContext('2d');
+      ctx.clearRect(0, 0, ink.width, ink.height);
+      let points = 0;
+      for (const s of strokes) {
+        points += s.points.length;
+        if (s.points.length > 1 || s.settled) drawStroke(ctx, s);
+      }
+      drawHeads();
+      const spent = performance.now() - began;
+      timing.redraws += 1;
+      if (spent > timing.redraw_ms_max) timing.redraw_ms_max = spent;
+      if (points > timing.redraw_points_max) timing.redraw_points_max = points;
+    };
+
+    // The points of the pen, as they come; painted at the next frame.
+    const offTouch = h.listen((m) => {
+      if (m.type !== 'touch' || !m.pen) return;
+      const ended = m.phase === 'up' || m.phase === 'cancel';
+      if (cleared.has(m.stroke)) {
+        if (ended) cleared.delete(m.stroke);
+        return;
+      }
+      let s = byStroke.get(m.stroke);
+      if (m.phase === 'cancel') {
+        if (s && !s.settled) queue.push({ s, settle: true });
+        if (s) byStroke.delete(m.stroke);
+        return;
+      }
+      if (!s) {
+        s = { id: m.stroke, points: [], settled: false };
+        strokes.push(s);
+        byStroke.set(m.stroke, s);
+      }
+      const hasWidth = typeof m.g === 'number' && typeof m.g_full === 'number';
+      if (!hasWidth) timing.no_width += 1;
+      s.points.push({ x: m.x, y: m.y, g: hasWidth ? m.g : NO_WIDTH, gf: hasWidth ? m.g_full : NO_WIDTH });
+      // The second point settles the first's width.
+      if (s.points.length === 2 && typeof m.g0 === 'number' && typeof m.g0_full === 'number') {
+        s.points[0].g = m.g0;
+        s.points[0].gf = m.g0_full;
+      }
+      queue.push({ s, index: s.points.length - 1, t: m.t, rx: m.rx });
+      if (ended) {
+        if (s.points.length === 1) queue.push({ s, settle: true });
+        byStroke.delete(m.stroke);
+      }
+    });
+
+    // Each frame paints what came since the last, and records when each point was first painted.
+    let live = true;
+    const paint = (frameTime) => {
+      if (!live) return;
+      if (queue.length) {
+        const began = performance.now();
+        const ctx = ink.getContext('2d');
+        let headsChanged = false;
+        for (const q of queue) {
+          const { s } = q;
+          if (!strokes.includes(s)) continue;
+          if (q.settle) {
+            s.settled = true;
+            if (s.points.length === 1) fill(ctx, () => disc(ctx, s.points[0]));
+            headsChanged = true;
+            continue;
+          }
+          if (q.index === 0) {
+            headsChanged = true;
+          } else if (q.index === 1) {
+            // The first point leaves its own canvas for the ink, at its settled width.
+            headsChanged = true;
+            fill(ctx, () => { disc(ctx, s.points[0]); piece(ctx, s.points[0], s.points[1]); });
+          } else {
+            fill(ctx, () => piece(ctx, s.points[q.index - 1], s.points[q.index]));
+          }
+          h.ink.frames.push({ stroke: s.id, t: q.t, rx: q.rx, frame: frameTime - clock.offset });
+        }
+        queue = [];
+        if (headsChanged) drawHeads();
+        timing.frames += 1;
+        timing.paint.push(performance.now() - began);
+      }
+      requestAnimationFrame(paint);
+    };
+    requestAnimationFrame(paint);
+    const flusher = setInterval(() => { h.ink.flush(); }, h.D.ink_flush_every_ms);
+
+    // The window's canvas is cleared when the window changes size: the writing is drawn again.
+    const again = () => {
+      sizeHeads();
+      redraw();
+    };
+    window.addEventListener('resize', again);
+    const first = h.stage();
+    let fixed = [first.width, first.height];
+    await h.put('layout', { stage_width_pt: first.width, stage_height_pt: first.height });
+    const watch = new ResizeObserver(() => {
+      const r = h.stage();
+      if (r.width === fixed[0] && r.height === fixed[1]) return;
+      fixed = [r.width, r.height];
+      h.ink.clear();
+      again();
+      h.put('layout', { stage_width_pt: r.width, stage_height_pt: r.height });
+    });
+    watch.observe(stage);
+
+    const clear = () => {
+      for (const s of byStroke.values()) cleared.add(s.id);
+      byStroke.clear();
+      strokes = [];
+      queue = [];
+      redraw();
+    };
+
+    let passed = false;
+    try {
+      await h.invoke('reader', { on: true });
+      h.ink.clear();
+      again();
+      for (let index = 0; index < STEPS.length && !passed; index += 1) {
+        const step = index + 1;
+        let wiped = false;
+        h.say(prompt(index));
+        showFoot();
+        for (;;) {
+          if (!h.mode && (await h.holdPad('go on')) === h.PASSED) {
+            passed = true;
+            break;
+          }
+          showFoot();
+          const detail = { step, char: STEPS[index], strokes: strokes.length, weight: look.weight, ends: look.ends, cleared: wiped };
+          const m = await h.next((x) => (x.type === 'key' && KEYS.includes(x.name)) || (x.type === 'mode' && !x.on), 0, 'brush', detail);
+          if (m === h.PASSED) {
+            passed = true;
+            break;
+          }
+          if (m.type === 'mode') continue;
+          if (m.name === 'Return') {
+            await h.put('brush_kept', { step, char: STEPS[index], weight: look.weight, ends: look.ends, strokes: strokes.length });
+            // The next step begins on a clear stage; the last step's writing stays for the questions.
+            if (step !== STEPS.length) clear();
+            break;
+          }
+          if (m.name === 'Space') {
+            clear();
+            wiped = true;
+            await h.put('brush_clear', {});
+            continue;
+          }
+          if (m.name === 'E') look.ends = look.ends === 'thin' ? 'full' : 'thin';
+          else look.weight = Number(m.name);
+          redraw();
+          showFoot();
+          await h.put('brush_set', { weight: look.weight, ends: look.ends });
+        }
+      }
+      if (passed) return;
+      // The questions, the pad still held, with the free page's writing on the stage.
+      h.foot('');
+      if (!(await h.padFor('answer'))) return;
+      if ((await h.answer('s023_lag', 'Did the ink trail behind your finger?')) === null) return;
+      if ((await h.answer('s023_right', 'Is this how the brush should look?')) === null) return;
+      await h.answer('s023_seen', 'While the pad was held, before this question appeared, did you see the pointer?');
+    } finally {
+      live = false;
+      offTouch();
+      clearInterval(flusher);
+      watch.disconnect();
+      window.removeEventListener('resize', again);
+      const median = (values) => {
+        if (!values.length) return 0;
+        const sorted = [...values].sort((a, b) => a - b);
+        const mid = Math.floor(sorted.length / 2);
+        return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+      };
+      await h.put('diag', {
+        name: 'brush_paint', frames: timing.frames, paint_ms_median: median(timing.paint),
+        paint_ms_max: timing.paint.length ? Math.max(...timing.paint) : 0, redraws: timing.redraws,
+        redraw_ms_max: timing.redraw_ms_max, redraw_points_max: timing.redraw_points_max, no_width: timing.no_width,
+      });
+      await h.ink.flush();
+      heads.remove();
+      h.ink.clear();
+      h.foot('');
+      h.freeStage();
+    }
+  },
+});
