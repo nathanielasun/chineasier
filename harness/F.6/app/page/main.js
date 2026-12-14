@@ -46,6 +46,12 @@ const UNDER_LOD = 27.5;
 const KNOWN_CELL = 20;
 /** The view's middle stays this near the sheet's in `full-28`, in cells. */
 const FULL_28_REACH = 110;
+/**
+ * The cell's sides between which the owner's half minute among the characters is held: from
+ * `lod_char_px` to past `lod_chars_px`, so that the level at 120 px is passed and not rested on.
+ */
+const OWNER_NEAR_MIN_PX = 28;
+const OWNER_NEAR_MAX_PX = 160;
 
 const element = (id) => document.getElementById(id);
 let canvas = element("stage");
@@ -825,7 +831,7 @@ async function session() {
   await wait(before);
   for (const [name, path] of statementTwo) await leg(name, legS, path, { screen });
   if (!scripted) {
-    await ownerLeg("owner-near", { x: 0, y: 0, cell: 40 }, LOD_CHAR_PX, LOD_CHARS_PX, screen);
+    await ownerLeg("owner-near", { x: 0, y: 0, cell: 40 }, OWNER_NEAR_MIN_PX, OWNER_NEAR_MAX_PX, screen);
   }
   await question(
     "stutter-near",
