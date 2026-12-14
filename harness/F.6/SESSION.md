@@ -406,7 +406,10 @@ of the files under `harness/F.6/app/page/` with a plain number, not an expressio
   say that **the characters cannot be read in this part, and that it is watched for stutter
   alone**.
 - **The owner's eye (P8).** The text shown while any leg or half minute runs names both keys: F
-  for characters that flicker or change their look, G for characters that are gone. The page
+  for characters that flicker or change their look, G for characters that are gone. That text is
+  the note of `leg` (the function that runs every leg, the half minutes among them) and the panel
+  of `ownerLeg`, both in `main.js`, each of which has the key F beside the word `flicker` and the
+  key G beside the word `gone`. The page
   handles them in a listener of its own and writes a `seen` line with `what=flicker` or
   `what=gone` for each press.
 - **The sheet (P11).** `harness/F.6/README.md` gives, for the owner, one command for the session
