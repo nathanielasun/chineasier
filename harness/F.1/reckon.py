@@ -181,6 +181,9 @@ class Session:
             for number, lines in enumerate(starts)
             for line in sorted(lines, key=lambda line: num(line.get("rx")))
         ]
+        # The start of each line, by its place among the first lines: a hold that no end follows is open to the end
+        # of its start (Z3, `questions_while_held`).
+        self.start_of: dict[int, int] = {id(line): number for number, line in ordered}
         # The lines that are read (SESSION.md, "Conventions of the reckoning"): of every part but
         # 18, only those from its last `start` mark on in that order, so that a part done again
         # from its beginning is reckoned from its last beginning: the lines of the mark's start
@@ -467,6 +470,28 @@ def sightings_of(s: Session, part: int) -> tuple[float, list[str]]:
     return float(len(events)), [
         f"The pointer was sighted while the page was asking: {e.get('asking', '')}." for e in events
     ]
+
+
+def questions_while_held(s: Session, part: int) -> float:
+    """The `question` lines of a part that stand between a `write_mode_began` and the next `write_mode_ended` of the part,
+    in the order of the reckoning, a hold that no end of the part follows being open to the end of its start (Z3 of round
+    six). The question and not its answer, so that an answer which the idle end overtakes still counts its question."""
+    count = 0
+    held = False
+    current = None
+    for line in s.lines:
+        if line.get("part") != part:
+            continue
+        start = s.start_of.get(id(line))
+        if start != current:
+            current, held = start, False
+        if line.get("kind") == "event" and line.get("name") == "write_mode_began":
+            held = True
+        elif line.get("kind") == "event" and line.get("name") == "write_mode_ended":
+            held = False
+        elif line.get("kind") == "question" and held:
+            count += 1
+    return float(count)
 
 
 def device_note(s: Session) -> str:
@@ -1306,6 +1331,11 @@ def s015(s: Session):
         "pointer_seen": seen,
     }
     numbers["sightings"], sighted = sightings_of(s, 15)
+    # Outside the rule (Z3): the readings of the hold's ten minutes, and the questions asked while the pad was held.
+    numbers["pointer_readings"] = float(
+        sum(1 for p in s.of("pointer", 15) if begin <= num(p.get("rx")) <= end) if begin is not None and end is not None else 0
+    )
+    numbers["questions_while_held"] = questions_while_held(s, 15)
     holds = (
         held_minutes >= 10
         and numbers["pointer_moved_max"] <= STILL_PT
@@ -1349,13 +1379,22 @@ def s016(s: Session):
         # the pointer again, it stands where it was parked before, hidden and detached.
         parked = [p for p in readings if num(p.get("per_frame")) != 1]
         frames = [p for p in readings if num(p.get("per_frame")) == 1]
-        within = next((p for p in frames if middle(p) <= STILL_PT), None)
+        # From the change of the window to the first move that parked the pointer again, by the application's own
+        # events (Z3 of round six; it was counted from the first reading at a frame, and so was 0 by construction).
+        changed = next((e for e in s.events("window_changed", 16) if e.get("tag") == kind and e.get("change") == kind), None)
+        reparked = next((e for e in s.events("reparked", 16) if e.get("tag") == kind), None)
         numbers[f"{kind}_asked"] = float(len(asks))
         numbers[f"{kind}_arrived"] = float(arrived)
         numbers[f"{kind}_unasked_touches"] = float(unasked)
         numbers[f"{kind}_parked_distance_pt"] = max((middle(p) for p in parked), default=0.0)
         numbers[f"{kind}_frame_distance_max_pt"] = max((middle(p) for p in frames), default=0.0)
-        numbers[f"{kind}_reparked_ms"] = num(within.get("rx")) - num(frames[0].get("rx")) if within is not None else -1.0
+        numbers[f"{kind}_frame_readings"] = float(len(frames))
+        numbers[f"{kind}_frame_gap_max_ms"] = max(
+            (num(b.get("rx")) - num(a.get("rx")) for a, b in zip(frames, frames[1:])), default=0.0
+        )
+        numbers[f"{kind}_reparked_ms"] = (
+            num(reparked.get("rx")) - num(changed.get("rx")) if changed is not None and reparked is not None else -1.0
+        )
         holds = holds and arrived >= len(asks) and arrived >= 1 and numbers[f"{kind}_parked_distance_pt"] <= STILL_PT
     unasked_ends = [e for e in s.events("write_mode_ended", 16) if num(e.get("asked"), 1) == 0]
     numbers["unasked_ends"] = float(len(unasked_ends))
@@ -1363,28 +1402,34 @@ def s016(s: Session):
         numbers[f"flash_{kind}"] = flashes[kind]
     numbers["pointer_flashed"] = 1.0 if any(value == 1 for value in flashes.values()) else 0.0
     numbers["sightings"], sighted = sightings_of(s, 16)
-    numbers["keys_unheard_after_full_out"] = float(keys_unheard_after_full_out(s))
+    unheard, after = keys_unheard_after_full_out(s)
+    numbers["keys_unheard_after_full_out"] = float(unheard)
+    numbers["keys_after_full_out"] = float(after)
+    numbers["questions_while_held"] = questions_while_held(s, 16)
     holds = holds and numbers["pointer_flashed"] == 0
     notes = [f"Write mode ended without being asked, cause {e.get('cause')}." for e in unasked_ends]
     return ("holds" if holds else "fails"), numbers, notes + sighted
 
 
-def keys_unheard_after_full_out(s: Session) -> int:
+def keys_unheard_after_full_out(s: Session) -> tuple[int, int]:
     """The native key-downs of part 16 after the first exit from full screen that no press of the same
-    code on the page follows within 300 ms (W7): the keys the web view did not hear."""
+    code on the page follows within 300 ms (W7): the keys the web view did not hear; and the key-downs
+    that count is over, heard or not (Z3 of round six)."""
     exits = [e for e in s.events("window_changed", 16) if e.get("change") == "full_out"]
     if not exits:
-        return 0
+        return 0, 0
     out = num(exits[0].get("rx"))
     heard = [k for k in s.of("pagekey", 16) if num(k.get("down")) == 1]
     unheard = 0
+    after = 0
     for key in s.of("nativekey", 16):
         rx = num(key.get("rx"))
         if num(key.get("repeat")) != 0 or rx <= out:
             continue
+        after += 1
         if not any(k.get("code") == key.get("code") and rx <= num(k.get("rx")) <= rx + KEY_HEARD_MS for k in heard):
             unheard += 1
-    return unheard
+    return unheard, after
 
 
 def s017(s: Session):
