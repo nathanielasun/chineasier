@@ -64,6 +64,16 @@ ATLAS_FIELDS = (
 )
 #: The ink read back from a glyph of each size of the atlas in use.
 INK_FIELDS = ("small", "large")
+#: A glyph from each quarter of each page of the atlas, read back, and how many were blank.
+QUARTERS_FIELDS = ("read", "blank")
+#: The readings outside every rule, given in statement 9's result where their line is there.
+DISPLAY_FIELDS = ("screen_width", "screen_height", "ratio", "panel_width", "panel_height")
+PRECISION_FIELDS = ("mediump_range", "mediump_bits", "highp_range", "highp_bits")
+REBUILT_FIELDS = tuple(
+    f"{name}_{side}"
+    for name in ("small_under", "small_fit", "small_over", "large_under", "large_fit", "large_over", "bare")
+    for side in ("max", "min")
+)
 CONTEXT_FIELDS = ("lost", "restored", "renewed", "renewed_ok", "pixel_ok", "lock_screen", "no_context")
 REPLY_FIELDS = ("ms", "bytes", "rust_ms")
 #: The legs each statement needs, and their answers.
@@ -121,6 +131,12 @@ def fields_of(words: list[str]) -> dict[str, str]:
     return out
 
 
+def numbers_in(text: str) -> list[int | float] | None:
+    """A field of numbers separated by commas, as `1200,1000,2000`, or None where one is no number."""
+    values = [number(word) for word in text.split(",")] if text else []
+    return None if any(v is None for v in values) else values
+
+
 def numbers_of(found: dict[str, str], names: tuple[str, ...]) -> dict[str, int | float] | None:
     """The fields `names` of a line as numbers, or None where one is missing or no number."""
     out = {}
@@ -159,6 +175,13 @@ class Session:
         self.answers: dict[str, int | float] = {}
         self.atlas: dict[str, int | float] | None = None
         self.ink: dict[str, int | float] | None = None
+        self.quarters: dict[str, int | float] | None = None
+        self.display: dict[str, int | float] | None = None
+        self.precision: dict[str, int | float] | None = None
+        #: The `twice` line: its count of glyphs, and the ink over each, the first time and the second.
+        self.twice: tuple[int | float, list[int | float], list[int | float]] | None = None
+        #: The `rebuilt` lines: each one's fields, by leg and `again`.
+        self.rebuilt: dict[tuple[str, int], dict[str, int | float]] = {}
         self.context: dict[str, int | float] | None = None
         #: Whether the machine slept with the squares alone and no atlas held: `alone part=sleep`.
         self.alone = False
@@ -204,6 +227,23 @@ class Session:
                 self.atlas = numbers_of(found, ATLAS_FIELDS) or self.atlas
             elif keyword == "ink":
                 self.ink = numbers_of(found, INK_FIELDS) or self.ink
+            elif keyword == "quarters":
+                self.quarters = numbers_of(found, QUARTERS_FIELDS) or self.quarters
+            elif keyword == "display":
+                self.display = numbers_of(found, DISPLAY_FIELDS) or self.display
+            elif keyword == "precision":
+                self.precision = numbers_of(found, PRECISION_FIELDS) or self.precision
+            elif keyword == "twice":
+                glyphs = number(found.get("glyphs", ""))
+                first = numbers_in(found.get("first", ""))
+                second = numbers_in(found.get("second", ""))
+                if glyphs is not None and first is not None and second is not None and len(first) == len(second):
+                    self.twice = (glyphs, first, second)
+            elif keyword == "rebuilt":
+                counts = numbers_of(found, REBUILT_FIELDS)
+                again = number(found.get("again", ""))
+                if "leg" in found and counts is not None and again in (0, 1):
+                    self.rebuilt[(found["leg"], int(again))] = counts
             elif keyword == "context":
                 self.context = numbers_of(found, CONTEXT_FIELDS) or self.context
             elif keyword == "alone":
@@ -412,22 +452,35 @@ def statement_2(session: Session) -> Reckoning:
 
 
 def statement_3(session: Session) -> Reckoning:
+    """On the atlas as drawn, glyphs of 14 and 56 points: the three `_alt` sides, of the other
+    reading, are given and decide nothing. A glyph from each quarter of each page is read back,
+    and a blank one, or a quarter not read, fails it."""
     r = Reckoning(3)
     atlas = session.atlas
+    quarters = session.quarters
     if atlas is None:
         r.lack("atlas", "the atlas line is not in the session")
-        return r
-    r.numbers.update(atlas)
+    else:
+        r.numbers.update(atlas)
+    if quarters is None:
+        r.lack("quarters", "the quarters line is not in the session")
+    else:
+        r.numbers["quarters_read"] = quarters["read"]
+        r.numbers["quarters_blank"] = quarters["blank"]
     face_note(session, r)
-    r.holds = (
-        atlas["canvas_made"] == 1
-        and atlas["upload_error"] == 0
-        and atlas["glyph_ok"] == 1
-        and atlas["side_both"] <= atlas["max_texture"]
-    )
-    if not r.holds:
+    if r.missing:
+        return r
+    whole = quarters["blank"] == 0 and quarters["read"] == 4 * atlas["pages"]
+    fits = atlas["side_both"] <= atlas["max_texture"]
+    r.holds = atlas["canvas_made"] == 1 and atlas["upload_error"] == 0 and atlas["glyph_ok"] == 1 and whole and fits
+    if not fits:
         r.notes.append(
             "One texture does not hold the atlas: it goes into pages, the fallback that file 08 section 7 names."
+        )
+    if not whole:
+        r.notes.append(
+            f"Of {4 * atlas['pages']} quarters of the atlas's pages, {quarters['read']} were read back and"
+            f" {quarters['blank']} of those were blank."
         )
     return r
 
@@ -523,6 +576,7 @@ def statement_9(session: Session) -> Reckoning:
             if answer is not None:
                 r.numbers[f"{base}_{q}"] = answer
     seen_numbers(session, r)
+    readings(session, r)
     if not r.missing:
         said = []
         for name in STEPS:
@@ -548,6 +602,42 @@ def seen_numbers(session: Session, r: Reckoning) -> None:
             r.numbers[f"{base}_cell_min"] = min(cells) if cells else 0
             r.numbers[f"{base}_cell_median"] = median(cells) if cells else 0
             r.numbers[f"{base}_cell_max"] = max(cells) if cells else 0
+
+
+def readings(session: Session, r: Reckoning) -> None:
+    """Outside every rule, and only where their lines are there: the display beside the panel,
+    the shader's precision, one view drawn twice, and the counts where the near level is made
+    again."""
+    display = session.display
+    if display is not None:
+        drawn = display["screen_width"] * display["ratio"]
+        r.numbers.update(
+            {
+                "screen_width": display["screen_width"],
+                "screen_height": display["screen_height"],
+                "display_ratio": display["ratio"],
+                "panel_width": display["panel_width"],
+                "panel_height": display["panel_height"],
+                # A drawn pixel in panel pixels: 2560 over 1440 times 2 is 0.8889.
+                "panel_per_drawn": display["panel_width"] / drawn if display["panel_width"] > 0 and drawn > 0 else 0,
+            }
+        )
+    if session.precision is not None:
+        r.numbers.update(session.precision)
+    if session.twice is not None:
+        glyphs, first, second = session.twice
+        shares = [abs(s - f) / f if f else (0 if s == 0 else 1) for f, s in zip(first, second)]
+        r.numbers.update(
+            {
+                "twice_glyphs": glyphs,
+                "twice_ink_first": sum(first),
+                "twice_ink_second": sum(second),
+                "twice_diff_share_max": max(shares) if shares else 0,
+            }
+        )
+    for (leg_name, again), counts in session.rebuilt.items():
+        prefix = ("fullscreen_" if again == 1 else "") + leg_name.replace("-", "_")
+        r.numbers.update({f"{prefix}_{field}": value for field, value in counts.items()})
 
 
 def scripted_extras(session: Session, reckonings: list[Reckoning]) -> None:
