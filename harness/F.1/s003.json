@@ -1,0 +1,16 @@
+{
+  "unit": "F.1",
+  "statement": 3,
+  "verdict": "holds",
+  "commit": "f819e81e330317c875a629586739c8fa22e72656",
+  "numbers": {
+    "pressed_share_light": 0.0,
+    "pressed_share_normal": 0.0,
+    "pressed_share_firm": 0.0,
+    "pressure_events_no_click": 47.0,
+    "stage0_events": 60.0,
+    "stage0_events_with_value": 0.0,
+    "click_strokes": 10.0
+  },
+  "note": "pressed_share_light is over 3271 moving samples in 30 strokes. pressed_share_normal is over 1063 moving samples in 9 strokes. pressed_share_firm is over no moving sample, so it says nothing. Statement 3 gives a verdict though the wait clicks was passed in part 3: part 3 holds 10 strokes that each have a pressure line of stage 1 or more, so the clicks it reads are all there and only the page's count of them failed."
+}
