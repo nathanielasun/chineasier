@@ -242,6 +242,31 @@ window.addEventListener("gestureend", (event) => {
   hands.gesture = null;
 });
 
+// ---------------------------------------------------------------- the owner's eye
+
+/**
+ * The leg or half minute that runs, for the owner's eye (P8): its name, the moment its first
+ * frame came and the camera of its last frame. Null where none runs.
+ */
+let running = null;
+
+/**
+ * The owner's eye (P8): while a leg or a half minute runs, the key F writes a `seen` line of
+ * the kind flicker and the key G one of the kind gone, with the leg, the moment, the cell's
+ * side and the middle of the view, one line a press. A listener of its own, outside the
+ * leg's frames: it only keeps the line, which is sent with the leg's lines after the leg, so
+ * a press costs a frame nothing. A key pressed where no leg runs writes none.
+ */
+window.addEventListener("keydown", (event) => {
+  if (!running || running.camera === null) return;
+  if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
+  const k = event.key.toLowerCase();
+  const kind = k === "f" ? { what: "flicker" } : k === "g" ? { what: "gone" } : null;
+  if (!kind) return;
+  const c = running.camera;
+  line("seen", { ...kind, leg: running.name, at: performance.now() - running.start, cell: c.cell, x: c.x, y: c.y });
+});
+
 // ---------------------------------------------------------------- the legs
 
 /** The cell at which the whole sheet is in view. */
@@ -286,7 +311,9 @@ async function leg(name, seconds, path, { screen, again = false, owner = false, 
   tell(`leg ${name} ${seconds} s`);
   const total = seconds * 1000;
   const what = owner ? "Slide and pinch with two fingers" : "Nothing to do: the page moves the map";
+  const keys = "Press F the moment something flickers or changes its look, G the moment characters are gone.";
   let shown = -1;
+  running = { name, start: null, camera: null };
   await new Promise((resolve) => {
     let start = null;
     let before = 0;
@@ -294,9 +321,11 @@ async function leg(name, seconds, path, { screen, again = false, owner = false, 
       if (start === null) {
         start = now;
         before = now;
+        running.start = now;
       }
       const at = now - start;
       const camera = path(Math.min(at / total, 1));
+      running.camera = camera;
       const drawn = scene.frame(camera);
       if (at > 0) {
         raw(
@@ -307,13 +336,14 @@ async function leg(name, seconds, path, { screen, again = false, owner = false, 
       const left = Math.ceil((total - at) / 1000);
       if (left !== shown) {
         shown = left;
-        note(`${what}. ${about ? `${about} ` : ""}${name}, ${Math.max(left, 0)} s left.`);
+        note(`${what}. ${about ? `${about} ` : ""}${name}, ${Math.max(left, 0)} s left. ${keys}`);
       }
       if (at >= total) resolve();
       else requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
   });
+  running = null;
   note("");
   await flush();
 }
@@ -328,6 +358,9 @@ async function ownerLeg(name, start, min, max, screen) {
          ? "The tiles stay plain squares however near you come."
          : "A word's tile shows its characters all through this half minute. A pattern's tile, the one with corner marks, shows the marks alone until its characters are 14 px high, which is at a cell of 35, 52.5 or 70 px by the length of its longest word."
      } Watch whether the drawing stutters.</p>
+     <p>While you move, press <kbd>F</kbd> the moment something flickers or changes its look,
+     and <kbd>G</kbd> the moment characters are gone: each press marks the moment and the
+     distance in the log.</p>
      <p>Press <kbd>Return</kbd> to begin.</p>`,
   );
   await key(["Enter"]);
