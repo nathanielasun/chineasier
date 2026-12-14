@@ -13,10 +13,19 @@
 // The marks, the pictures and the routes are not drawn. Positions are in cells, with the
 // middle of the sheet at 0, 0; a tile's square spans half a cell each way of its x and y.
 
+// Each line at which something is drawn has a smaller size at which it goes again (P3), so
+// that a hand resting on a line does not make it blink. This changes no level of file 08: it
+// is how a level is held.
+//
+// The near level: from `lod_char_px`, and back to plain squares under NEAR_OUT_PX.
 export const LOD_CHAR_PX = 28;
+const NEAR_OUT_PX = 27;
+/** A tile's characters, by their height: from half of `lod_char_px`, and gone under CHARS_OUT_PX. */
+const CHARS_IN_PX = 14;
+const CHARS_OUT_PX = 13;
+/** The squares of single characters: from `lod_chars_px`, and gone under SQUARES_OUT_PX. */
 export const LOD_CHARS_PX = 120;
-/** Characters are drawn where their height is at least half of `lod_char_px`. */
-const CHAR_MIN_PX = LOD_CHAR_PX / 2;
+const SQUARES_OUT_PX = 118;
 /**
  * Where a glyph passes from the smaller size of the atlas to the larger (P2), by its height on
  * the screen in points; one rule for every glyph, held for each class of tile. The smaller
@@ -38,8 +47,6 @@ const THICK = 3 / LOD_CHAR_PX;
 const UNMET_INK = 0.35;
 /** A character's own state is drawn by the tiles' rule from this number on, past every tile's. */
 const CHARACTER_STATES = 1 << 20;
-/** The sides of a cell, in px, at which what is drawn from `lod_char_px` on changes. */
-const STEPS = [14, 28, 35, 52.5, 70, 120];
 
 // File 07 section 4.20.
 export const PAPER = 0xf3f4f2;
@@ -284,17 +291,28 @@ export class Scene {
     }
     /** For each class, 1 where its glyphs are taken from the larger size of the atlas. */
     this.large = new Uint8Array(this.factor.length);
+    /** For each class, 1 where its tiles' characters are drawn (from the near level on). */
+    this.shown = new Uint8Array(this.factor.length);
+    /** Whether the near level is drawn, and whether a word's characters have squares of their own. */
+    this.near = false;
+    this.split = false;
   }
 
   /**
-   * Holds, for each class of tile, the size of the atlas its glyphs are taken from (P2), by
-   * their height at the cell's side `cell`: the larger above SOURCE_UP_PX, the smaller again
-   * only under SOURCE_DOWN_PX. Called with every frame, so that the state follows the cell's
-   * sides one after another as a hand gives them.
+   * Holds what is drawn at the cell's side `cell`, each by its pair of sizes: the near level
+   * (P3), the squares of single characters (P3), and for each class of tile whether its
+   * characters are drawn (P3) and the size of the atlas they are taken from (P2). Called with
+   * every frame, so that each follows the cell's sides one after another as a hand gives them.
    */
-  holdSources(cell) {
+  hold(cell) {
+    if (!this.near && cell >= LOD_CHAR_PX) this.near = true;
+    else if (this.near && cell < NEAR_OUT_PX) this.near = false;
+    if (!this.split && cell >= LOD_CHARS_PX) this.split = true;
+    else if (this.split && cell < SQUARES_OUT_PX) this.split = false;
     for (let k = 0; k < this.factor.length; k++) {
       const h = this.factor[k] * cell;
+      if (!this.shown[k] && h >= CHARS_IN_PX) this.shown[k] = 1;
+      else if (this.shown[k] && h < CHARS_OUT_PX) this.shown[k] = 0;
       if (!this.large[k] && h > SOURCE_UP_PX) this.large[k] = 1;
       else if (this.large[k] && h < SOURCE_DOWN_PX) this.large[k] = 0;
     }
@@ -484,9 +502,7 @@ export class Scene {
   rebuildNear(camera) {
     const cell = camera.cell;
     const { xmin, xmax, ymin, ymax } = this.inView(camera);
-    let step = 0;
-    while (step < STEPS.length && STEPS[step] <= cell) step += 1;
-    const key = `${xmin},${xmax},${ymin},${ymax},${step},${this.large.join("")}`;
+    const key = `${xmin},${xmax},${ymin},${ymax},${this.split ? 1 : 0},${this.shown.join("")},${this.large.join("")}`;
     if (key === this.nearKey) return;
     this.nearKey = key;
 
@@ -562,8 +578,8 @@ export class Scene {
     const first = n <= 2 ? n : Math.ceil(n / 2);
     const h = this.factor[this.klass[i]];
     const big = this.large[this.klass[i]] === 1;
-    if (n === 0 || h * cell < CHAR_MIN_PX) return false;
-    const split = n > 1 && cell >= LOD_CHARS_PX;
+    if (n === 0 || !this.shown[this.klass[i]]) return false;
+    const split = n > 1 && this.split;
     const lines = n <= 2 ? [[0, n]] : [[0, first], [first, n]];
     const top = this.ty[i] - (lines.length * h) / 2;
     lines.forEach(([from, to], row) => {
@@ -586,7 +602,7 @@ export class Scene {
     const words = this.chars[i];
     const h = this.factor[this.klass[i]];
     const big = this.large[this.klass[i]] === 1;
-    if (words.length === 0 || h * cell < CHAR_MIN_PX) return false;
+    if (words.length === 0 || !this.shown[this.klass[i]]) return false;
     const top = this.ty[i] - (words.length * h) / 2;
     words.forEach((w, row) => {
       const left = this.tx[i] - (w.length * h) / 2;
@@ -618,11 +634,12 @@ export class Scene {
    * the tiles with characters, the characters, and the tiles. Under `lod_char_px` the whole
    * batch is handed over in every frame: the rectangles are the whole batch, and the tiles are
    * those of the batch whose cells lie at least in part on the stage. From it, only the tiles
-   * in view are sent, and both count what the near batch was given.
+   * in view are sent, and both count what the near batch was given. The near level, once it
+   * has come at `lod_char_px`, is held until the cell is under NEAR_OUT_PX (P3).
    */
   frame(camera) {
-    this.holdSources(camera.cell);
-    const near = camera.cell >= LOD_CHAR_PX;
+    this.hold(camera.cell);
+    const near = this.near;
     this.farRoot.visible = !near;
     this.nearRoot.visible = near;
     const root = near ? this.nearRoot : this.farRoot;
