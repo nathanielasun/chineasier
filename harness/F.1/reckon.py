@@ -767,7 +767,7 @@ def arriving_contact(scan_list: list[tuple[float, list[dict]]], contacts: list[d
 
 def s005(s: Session):
     # A pass of the wait `palms` costs this statement nothing (Y2; SESSION.md, statement 5): its rule
-    # reads the four blocks alone, and the slow stroke's numbers stand beside it. Any other wait of
+    # reads the palm-down blocks alone, and the slow stroke's numbers stand beside it. Any other wait of
     # part 5 costs the verdict as before.
     s.need_part(5, forgive={5: ("palms",)})
     # The finger and the palm are told apart by where their strokes go, and `role` is not read (W5 and R7
@@ -793,18 +793,47 @@ def s005(s: Session):
             palms.update(key for key in keys if key != finger)
     palm_scans = {c.get("scan") for c in contacts if s.stroke_of(c) in palms}
     finger = [c for c in contacts if s.stroke_of(c) not in palms]
+    pressure = lambda sample: num(sample.line.get("pressure"))  # noqa: E731
     medians = {}
     moving_of: dict[str, list[float]] = {}
     shares: dict[str, float] = {}
+    # The rule compares inside the palm-down blocks, one manner of hand against itself (Z1 of round six; SESSION.md,
+    # statement 5). A finger stroke of `down1` or `down2` is palm-first where a palm touches in the scan of its first
+    # touching sample: its samples are in no number of the rule and are counted beside it. Of the other finger strokes,
+    # the moving samples in a scan where a palm touches are palm-down, the other moving samples palm-free.
+    first_samples: list[float] = []
+    down_of: dict[str, list[float]] = {"down1": [], "down2": []}
+    free_of: dict[str, list[float]] = {"down1": [], "down2": []}
+    down_strokes = 0
     for tag in BLOCKS5:
         grouped = strokes(s, [c for c in finger if c.get("tag") == tag])
         moving = [x for samples in grouped.values() for x in samples if x.moves]
-        moving_of[tag] = [num(x.line.get("pressure")) for x in moving]
+        moving_of[tag] = [pressure(x) for x in moving]
         medians[tag] = median(moving_of[tag])
         shares[tag] = share(sum(1 for x in moving if x.line.get("scan") in palm_scans), len(moving))
-    # A block with the palm down in which no palm touched the sensor tries nothing of the statement.
-    if shares["down1"] < 0.5 or shares["down2"] < 0.5:
-        raise Missing("part 5 had no palm on the pad")
+        if tag not in down_of:
+            continue
+        for samples in grouped.values():
+            mine = [x for x in samples if x.moves]
+            if samples[0].line.get("scan") in palm_scans:
+                first_samples.extend(pressure(x) for x in mine)
+                continue
+            down = [pressure(x) for x in mine if x.line.get("scan") in palm_scans]
+            down_of[tag].extend(down)
+            free_of[tag].extend(pressure(x) for x in mine if x.line.get("scan") not in palm_scans)
+            down_strokes += 1 if down else 0
+    palm_down = down_of["down1"] + down_of["down2"]
+    # A part in which too few samples had a palm set down beside a drawing finger tries nothing of the statement.
+    if len(palm_down) < 100 or down_strokes < 3:
+        raise Missing("part 5 had no palm set down beside a drawing finger")
+    median_palm_down = median(palm_down)
+    median_palm_free = median(free_of["down1"] + free_of["down2"])
+    median_free1, median_free2 = median(free_of["down1"]), median(free_of["down2"])
+    change_share = ratio(abs(median_palm_down - median_palm_free), median_palm_free)
+    change_signed = ratio(median_palm_down - median_palm_free, median_palm_free)
+    free_block_share = ratio(abs(median_free1 - median_free2), median_palm_free)
+    # The palm's own pressure, which says how heavy a palm was tried: its touching samples of any speed in the two blocks.
+    palm_pressure = [num(c.get("pressure")) for c in contacts if c.get("tag") in down_of and s.stroke_of(c) in palms]
     median_down = median(moving_of["down1"] + moving_of["down2"])
     median_up = median(moving_of["up1"] + moving_of["up2"])
     block_down = abs(medians["down1"] - medians["down2"])
@@ -825,6 +854,9 @@ def s005(s: Session):
     arrivals = 0
     cut_short = 0
     changes = []
+    # The finger's pressure while the heel is down, against the mean of the 300 ms before its arrival and the 300 ms
+    # after its last touching sample (Z1): an arrival with fewer than 10 finger samples on either side is left out.
+    heel_changes = []
     for arrival in s.events("palm_arrives", 5):
         at = num(arrival.get("rx"))
         arriving = arriving_contact(scan_list, contacts, arrival)
@@ -839,6 +871,14 @@ def s005(s: Session):
             cut_short += 1
             continue
         changes.append(ratio(median(after) - median(before), median(before)))
+        last = max(num(c.get("rx")) for c in contacts if s.stroke_of(c) == s.stroke_of(arriving))
+        down = [num(c.get("pressure")) for c in slow if at <= num(c.get("rx")) <= last]
+        ahead = [num(c.get("pressure")) for c in slow if at - 300 <= num(c.get("rx")) < at]
+        behind = [num(c.get("pressure")) for c in slow if last < num(c.get("rx")) <= last + 300]
+        if len(ahead) < 10 or len(behind) < 10:
+            continue
+        mean = (median(ahead) + median(behind)) / 2.0
+        heel_changes.append(ratio(median(down) - mean, mean))
     # A palm that came down first and was taken for the pen: a documented touch of the pen whose found
     # contact is of a palm stroke.
     touches = s.of("touch", 5)
@@ -849,6 +889,20 @@ def s005(s: Session):
             if found is not None and s.stroke_of(found) in palms:
                 palm_first += 1
     numbers = {
+        "median_palm_down": median_palm_down,
+        "median_palm_free": median_palm_free,
+        "median_palm_free_down1": median_free1,
+        "median_palm_free_down2": median_free2,
+        "palm_down_samples": float(len(palm_down)),
+        "palm_down_strokes": float(down_strokes),
+        "palm_change_share": change_share,
+        "palm_change_signed": change_signed,
+        "free_block_diff_share": free_block_share,
+        "palm_first_samples": float(len(first_samples)),
+        "median_palm_first": median(first_samples),
+        "palm_pressure_median": median(palm_pressure),
+        "heel_down_change_median": median(heel_changes),
+        # The numbers of the rule of round five, in no check (Z1).
         "median_down": median_down,
         "median_up": median_up,
         "median_down1": medians["down1"],
@@ -870,8 +924,11 @@ def s005(s: Session):
         "palm_arrivals_while_drawing": float(arrivals),
         "palm_arrivals_cut_short": float(cut_short),
     }
-    holds = kind_share < 0.15 or kind_share <= block_share
+    holds = change_share < 0.15 or change_share <= free_block_share
     notes = [
+        f"The verdict is over {len(palm_down)} palm-down samples in {down_strokes} strokes.",
+        f"{len(first_samples)} moving samples were palm-first.",
+        "palm_pressure_median says how heavy a palm was tried.",
         "The finger and the palm are told apart by where their strokes go: in each scan with two touching contacts, the "
         "one whose stroke has the greater extent over the block (the diagonal of the box around its touching samples, in "
         "mm) is the finger. The numbers are the finger's.",
@@ -884,7 +941,7 @@ def s005(s: Session):
         written = len(s.events("palm_arrives", 5))
         notes.append(
             f"Statement 5 gives a verdict though the wait palms was passed in part 5 with {written} arrivals counted: "
-            "its rule reads the four blocks alone, and the slow stroke's numbers stand beside it."
+            "its rule reads the two palm-down blocks alone, and the slow stroke's numbers stand beside it."
         )
     return ("holds" if holds else "fails"), numbers, notes
 
