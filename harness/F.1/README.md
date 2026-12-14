@@ -310,8 +310,8 @@ decides statements 1, 2, 3, 4, 6, 7, 8, 9, 10, 14 and 18. The second, eight part
 `fe41af3`, decides statements 5, 11, 12, 13, 15, 16 and 17. Each result names the commit its
 sitting was made on, and both sittings are reckoned by the reckoning of the head, the
 `reckon.py` of the branch's latest commit. Nothing between the two commits changed how the
-first sitting's eleven were measured, but that the private framework's contacts are read
-while write mode is on alone, which is what made statement 4 hold.
+first sitting's eleven were measured, but that the private framework's contacts are now read
+in write mode alone, which is what made statement 4 hold.
 
 The second sitting adds to statement 3 its ten `click` lines: the first pressure line of each
 click is of stage 1 and value 0, 8 to 22 ms before the mouse-down. It left untried a heavy
