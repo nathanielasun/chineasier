@@ -96,6 +96,12 @@ mod reading_the_arguments {
         let plan = read(&words("--plan --hold-the-pointer --parts 3,5"));
         assert!(plan.plan_only);
         assert_eq!(plan.start.word(), "session");
+        // Part 19, the brush, alone or in a list (N1 of round seven).
+        assert_eq!(
+            read(&words("--hold-the-pointer --session session-3 --parts 19")).start,
+            Start::Session { name: "session-3".to_string(), parts: Some(vec![19]) }
+        );
+        assert_eq!(read(&words("--plan --rehearse --parts 3,19")).start.word(), "rehearsal");
     }
 
     #[test]
@@ -112,7 +118,7 @@ mod reading_the_arguments {
             "--rehearse --parts -3",
             "--rehearse --parts 0",
             "--rehearse --parts 2",
-            "--rehearse --parts 19",
+            "--rehearse --parts 20",
             "--rehearse --parts 3,3",
             "--rehearse --parts 3 --parts 5",
             "--self-check --parts 3",

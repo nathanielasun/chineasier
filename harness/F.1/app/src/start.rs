@@ -13,8 +13,8 @@ pub const DEFAULT_SESSION: &str = "session-1";
 pub const DEFAULT_REHEARSAL: &str = "rehearsal-1";
 /// The parts of a session, by number, that `--parts` may name: every part but the trial (0),
 /// which every start makes, and part 18, whose kills belong to a whole session (W2 of the
-/// build's fifth round).
-pub const PARTS: [i64; 15] = [1, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+/// build's fifth round). Part 19, the brush, is the last (N1 of round seven).
+pub const PARTS: [i64; 16] = [1, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19];
 
 /// What a start is.
 #[derive(Debug, Clone, PartialEq, Eq)]
