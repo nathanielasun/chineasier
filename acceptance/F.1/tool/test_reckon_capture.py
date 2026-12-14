@@ -753,7 +753,9 @@ class Statement16(ReckonCase):
     def test_s019_s016_a_reading_at_a_frame_far_from_the_middle_is_outside_the_rule(self) -> None:
         # W7: the pointer stands where it was parked before until the move that parks it again. Distances from
         # (500, 300): 400, 200, 0.5 (a reading at 500.3, 300.4), 300. The first is at rx 10000, the first within 1
-        # at 10250. Wrong reckoning caught: failing the rule (or the parked distance) on a reading at a frame.
+        # at 10250. Wrong reckoning caught: failing the rule (or the parked distance) on a reading at a frame. Round six
+        # (Z3): `resize_reparked_ms` is -1, there being no `reparked` event (it was 250, counted from the first reading within 1
+        # of the middle, which is no longer what it is counted from).
         frames = [
             (10000, (900, 300)), (10100, (700, 300)), (10250, (500.3, 300.4)), (10300, (800, 300)),
         ]
@@ -762,7 +764,7 @@ class Statement16(ReckonCase):
             out, 16, "holds",
             [f"{k}_{n}" for k in self.KINDS for n in ("frame_distance_max_pt", "reparked_ms")],
             {
-                "resize_parked_distance_pt": 0, "resize_frame_distance_max_pt": 400, "resize_reparked_ms": 250,
+                "resize_parked_distance_pt": 0, "resize_frame_distance_max_pt": 400, "resize_reparked_ms": -1,
                 "move_parked_distance_pt": 0,
             },
         )
@@ -773,34 +775,6 @@ class Statement16(ReckonCase):
             out, 16, "holds", values={
                 "move_frame_distance_max_pt": 0, "move_reparked_ms": -1,
                 "full_out_frame_distance_max_pt": 0, "full_out_reparked_ms": -1,
-            },
-        )
-
-    def test_s019_s016_reparked_is_0_where_the_first_reading_at_a_frame_is_already_within_1(self) -> None:
-        # The later readings are far, and the number is still 0: it is the first that counts.
-        frames = [(10000, (500.3, 300.4)), (10100, (700, 300)), (10200, (500, 300))]
-        out = self.reckon(self.with_frames("full_in", frames))
-        self.check(
-            out, 16, "holds",
-            values={"full_in_reparked_ms": 0, "full_in_frame_distance_max_pt": 200, "full_in_parked_distance_pt": 0},
-        )
-
-    def test_s019_s016_reparked_is_minus_1_where_no_reading_at_a_frame_is_within_1(self) -> None:
-        frames = [(10000, (600, 300)), (10100, (700, 300)), (10200, (500, 303))]
-        out = self.reckon(self.with_frames("move", frames))
-        self.check(out, 16, "holds", values={"move_reparked_ms": -1, "move_frame_distance_max_pt": 200})
-
-    def test_s019_s016_reparked_counts_from_the_first_reading_at_a_frame_of_the_tag(self) -> None:
-        # Other kinds' readings at frames are not the tag's: the first of `full_out` is at 20000, of `move` at 10000.
-        log = self.with_frames("move", [(10000, (700, 300)), (10040, (500, 300))])
-        for rx, xy in ((20000, (650, 300)), (20500, (500, 300))):
-            log.put("pointer", rx, part=16, tag="full_out", x=xy[0], y=xy[1], cx=500, cy=300, per_frame=1)
-        out = self.reckon(log)
-        self.check(
-            out, 16, "holds",
-            values={
-                "move_reparked_ms": 40, "move_frame_distance_max_pt": 200,
-                "full_out_reparked_ms": 500, "full_out_frame_distance_max_pt": 150,
             },
         )
 
