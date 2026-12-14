@@ -276,7 +276,7 @@ function full28Path(u) {
  * Runs one leg: its `leg` line, then a frame line for each frame the web view gives, the
  * camera set by `path` from the share of the leg gone. The lines are sent after the leg.
  */
-async function leg(name, seconds, path, { screen, again = false, owner = false }) {
+async function leg(name, seconds, path, { screen, again = false, owner = false, about = "" }) {
   const width = window.innerWidth;
   const height = window.innerHeight;
   if (scene.width !== width || scene.height !== height) scene.resize(width, height);
@@ -307,7 +307,7 @@ async function leg(name, seconds, path, { screen, again = false, owner = false }
       const left = Math.ceil((total - at) / 1000);
       if (left !== shown) {
         shown = left;
-        note(`${what}. ${name}, ${Math.max(left, 0)} s left.`);
+        note(`${what}. ${about ? `${about} ` : ""}${name}, ${Math.max(left, 0)} s left.`);
       }
       if (at >= total) resolve();
       else requestAnimationFrame(step);
@@ -499,8 +499,15 @@ const statementOne = [
   ["far", farPath],
   ["pinch-far", pinchPath(fitCell, () => UNDER_LOD)],
 ];
+/**
+ * What the note says during `full-28` (P7): its path moves the sheet more than half a cell a
+ * frame, which is the dearest case that statement 2 measures, so another character stands
+ * under every point in every frame, and the owner is told what to watch it for.
+ */
+const FULL_28_ABOUT =
+  "The sheet sweeps by fast at 28 px: the characters cannot be read in this part, which is watched for stutter alone.";
 const statementTwo = [
-  ["full-28", full28Path],
+  ["full-28", full28Path, FULL_28_ABOUT],
   ["pinch-near", pinchPath(() => LOD_CHAR_PX, () => LOD_CHARS_PX)],
   ["pinch-through", pinchPath(fitCell, () => LOD_CHARS_PX)],
 ];
@@ -829,7 +836,7 @@ async function session() {
     "<p>Nothing to do for a minute: the page moves the map by itself. Then it asks for you.</p>",
   );
   await wait(before);
-  for (const [name, path] of statementTwo) await leg(name, legS, path, { screen });
+  for (const [name, path, about] of statementTwo) await leg(name, legS, path, { screen, about });
   if (!scripted) {
     await ownerLeg("owner-near", { x: 0, y: 0, cell: 40 }, OWNER_NEAR_MIN_PX, OWNER_NEAR_MAX_PX, screen);
   }
@@ -849,8 +856,8 @@ async function session() {
     await wait(2000);
     await invoke("set_full", { on: true });
     await settle();
-    for (const [name, path] of [...statementOne, ...statementTwo]) {
-      await leg(name, LEG_S, path, { screen: "full", again: true });
+    for (const [name, path, about] of [...statementOne, ...statementTwo]) {
+      await leg(name, LEG_S, path, { screen: "full", again: true, about });
     }
     await invoke("set_full", { on: false });
     await settle();

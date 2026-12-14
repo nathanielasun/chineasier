@@ -87,8 +87,10 @@ that is not in front is not drawn, and its numbers would say nothing.
   characters are drawn at two sizes and sent to the graphics card.
 - **The tiles with their characters.** For a minute the page moves the map by itself:
   first held near enough for every tile to show its characters, then nearer still and
-  back, then from the whole sheet to the nearest and back. Then your thirty seconds with two
-  fingers, as before, now among the characters, and the same question about stuttering.
+  back, then from the whole sheet to the nearest and back. In the first twenty seconds the
+  page sweeps the sheet so fast that the characters cannot be read in this part, and it is
+  watched for stutter alone. Then your thirty seconds with two fingers, as before, now among
+  the characters, and the same question about stuttering.
 - **The same at full screen.** Only where the window was shown first: two minutes of
   waiting while the page moves the map again at full screen.
 - **Sleep.** The sheet is drawn behind a box low on the screen. Press S, and the harness
