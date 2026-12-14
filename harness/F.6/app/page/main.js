@@ -455,14 +455,15 @@ async function atlasPart() {
   raw(`face ${face}`);
   const ratio = window.devicePixelRatio;
   await painted();
-  const { numbers, held, drawMs } = measure(maxTexture, ratio, face);
+  const { numbers, held, drawMs, baseBytes } = measure(maxTexture, ratio, face);
   tell(`atlas side_both=${numbers.side_both} max_texture=${maxTexture} canvas_made=${numbers.canvas_made} glyph_ok=${numbers.glyph_ok}`);
   // A line that the form does not list: what has been measured, written and sent with the
   // waiting lines, the `face` line among them, before the atlas that the drawing uses is drawn.
   // A page that cannot be made, or a web view that ends while a page is drawn, then leaves the
   // sizes in the log. `draw_ms` is not known yet, and is left out; `canvas_ms` is the time
-  // taken by the one canvas of the atlas's whole side.
-  const measured = { ...numbers, canvas_ms: drawMs };
+  // taken by the one canvas of the atlas's whole side, and `texture_bytes_base` the bytes of
+  // the one texture without its mipmaps, which `texture_bytes` counts.
+  const measured = { ...numbers, canvas_ms: drawMs, texture_bytes_base: baseBytes };
   delete measured.draw_ms;
   line("atlas-measured", measured);
   await flush();
