@@ -333,6 +333,9 @@ F1.register({
         name: 'brush_paint', frames: timing.frames, paint_ms_median: median(timing.paint),
         paint_ms_max: timing.paint.length ? Math.max(...timing.paint) : 0, redraws: timing.redraws,
         redraw_ms_max: timing.redraw_ms_max, redraw_points_max: timing.redraw_points_max, no_width: timing.no_width,
+        // WebKit gives a page no frame while it is not seen (the display off, the screen locked, the window hidden):
+        // its points are then drawn at no frame and have no `ink` line.
+        visibility: document.visibilityState,
       });
       await h.ink.flush();
       heads.remove();
