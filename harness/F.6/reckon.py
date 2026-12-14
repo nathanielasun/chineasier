@@ -4,8 +4,8 @@
     python3 harness/F.6/reckon.py --session <folder of the session> --results <folder for the results>
 
 It reads `<session>/session.log`, in the form that `harness/F.6/SESSION.md` sets, works out the
-numbers of statements 1 to 5, applies each statement's rule, and writes `sNNN.json` into the
-results folder, in the form of `acceptance/README.md`. A statement whose part is missing from
+numbers of statements 1 to 5 and 9, applies each statement's rule, and writes `sNNN.json` into
+the results folder, in the form of `acceptance/README.md`. A statement whose part is missing from
 the session has no result, and a line `sNNN no result <part> (...)` says so. A session marked
 as scripted gives no result at all: its numbers are printed, one line `sNNN <name> <value>`
 each, with a line for each part that is missing.
@@ -78,6 +78,28 @@ OVER_42_MOST = 2
 CHARS_FULL = 1500
 REPLIES = 10
 REPLY_LONGEST_MOST = 250
+#: The eighteen steps of the steady part (statement 9), in their order, and its two questions.
+STEPS = (
+    "near-under",
+    "near-over",
+    "chars-2-under",
+    "chars-2-over",
+    "chars-3-under",
+    "chars-3-over",
+    "chars-4-under",
+    "chars-4-over",
+    "squares-under",
+    "squares-over",
+    "source-1-under",
+    "source-1-over",
+    "source-2-under",
+    "source-2-over",
+    "drift-28",
+    "drift-32",
+    "drift-40",
+    "drift-60",
+)
+QUESTIONS = ("flicker", "missing")
 
 
 def number(text: str) -> int | float | None:
@@ -138,6 +160,8 @@ class Session:
         #: Whether the machine slept with the squares alone and no atlas held: `alone part=sleep`.
         self.alone = False
         self.replies: dict[str, list[dict[str, int | float]]] = {"json": [], "binary": []}
+        #: The `step` lines of the steady part: each step's cell, by its name.
+        self.steps: dict[str, int | float] = {}
         leg: Leg | None = None
         for raw in text.splitlines():
             line = raw.strip()
@@ -185,6 +209,10 @@ class Session:
                 reply = numbers_of(found, REPLY_FIELDS)
                 if found.get("kind") in self.replies and reply is not None:
                     self.replies[found["kind"]].append(reply)
+            elif keyword == "step":
+                cell = number(found.get("cell", ""))
+                if found.get("name") in STEPS and cell is not None:
+                    self.steps[found["name"]] = cell
 
     def leg(self, name: str, again: int = 0) -> Leg | None:
         """The last leg of that name and kind that has a frame from its first second on."""
@@ -460,6 +488,44 @@ def statement_5(session: Session) -> Reckoning:
     return r
 
 
+def statement_9(session: Session) -> Reckoning:
+    """The steady part: each step's `step` line and its two answers, 1 for Y. It holds where every
+    answer is 0, and fails where any is 1, the note naming each such step and its question."""
+    r = Reckoning(9)
+    lines = [name for name in STEPS if name in session.steps]
+    answers = [f"steady-{name}-{q}" for name in STEPS for q in QUESTIONS]
+    absent = [a for a in answers if a not in session.answers]
+    if len(lines) < len(STEPS) or absent:
+        r.lack(
+            "steady",
+            f"{len(STEPS) - len(lines)} of the {len(STEPS)} step lines and {len(absent)} of the"
+            f" {len(answers)} answers are not in the session",
+        )
+    r.numbers["steps"] = len(lines)
+    for q in QUESTIONS:
+        r.numbers[f"yes_{q}"] = sum(1 for name in STEPS if session.answers.get(f"steady-{name}-{q}") == 1)
+    for name in STEPS:
+        base = name.replace("-", "_")
+        if name in session.steps:
+            r.numbers[f"{base}_cell"] = session.steps[name]
+        for q in QUESTIONS:
+            answer = session.answers.get(f"steady-{name}-{q}")
+            if answer is not None:
+                r.numbers[f"{base}_{q}"] = answer
+    if not r.missing:
+        said = []
+        for name in STEPS:
+            yes = [q for q in QUESTIONS if session.answers[f"steady-{name}-{q}"] == 1]
+            if yes:
+                said.append(f"{name} ({' and '.join(yes)})")
+        r.holds = not said
+        if said:
+            r.notes.append(
+                "Answered Y after these steps of the steady part, with the question: " + ", ".join(said) + "."
+            )
+    return r
+
+
 def scripted_extras(session: Session, reckonings: list[Reckoning]) -> None:
     """In a scripted session, the nine numbers of the wake leg rather than its three, as for every leg present."""
     wake = session.leg("wake")
@@ -481,7 +547,7 @@ def shown(value: int | float) -> str:
 
 def main(words: list[str]) -> int:
     parser = argparse.ArgumentParser(
-        prog="reckon.py", description="The results of statements 1 to 5 of unit F.6 from a session's log."
+        prog="reckon.py", description="The results of statements 1 to 5 and 9 of unit F.6 from a session's log."
     )
     parser.add_argument("--session", required=True, type=Path, help="the folder of the session, which holds session.log")
     parser.add_argument("--results", required=True, type=Path, help="the folder the results are written into")
@@ -493,7 +559,14 @@ def main(words: list[str]) -> int:
         print(f"reckon.py: the log could not be read: {error}", file=sys.stderr)
         return 1
     session = Session(text)
-    reckonings = [statement_1(session), statement_2(session), statement_3(session), statement_4(session), statement_5(session)]
+    reckonings = [
+        statement_1(session),
+        statement_2(session),
+        statement_3(session),
+        statement_4(session),
+        statement_5(session),
+        statement_9(session),
+    ]
     if session.commit is None:
         for r in reckonings:
             print(f"s{r.statement:03d} no result session (the log has no session line)")
