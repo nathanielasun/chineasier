@@ -524,10 +524,13 @@ class Statement4(ReckonCase):
 def block_log(
     down1, up1, down2, up2, counts=(2, 2, 2, 2), levels=(20, 20, 20, 20), still=False, swap_roles=False, palmed=None
 ) -> Log:
-    """Blocks of `counts` strokes of the finger (identifier 1): three moving samples of constant pressure, 6 mm
-    in all, 200 mm/s. In the two blocks with the palm down, a palm (identifier 2, pressure 99) stands in the same
-    scans as each finger stroke and moves 3 mm, 100 mm/s, so that it too has moving samples that a reckoning
-    which took it for the finger would count. Then the slow stroke: the finger a contact every 10 ms from rx 5000
+    """Blocks of `counts` strokes of the finger (identifier 1): twenty-five moving samples of constant pressure, 50 mm
+    in all, 200 mm/s (round six, Z1: the strokes were three moving samples long, and a palm that stood beside every one
+    of them was a palm-first stroke, which the rule leaves out; the strokes are longer so that four of them give the
+    hundred palm-down samples that the rule asks, and the palm lands one sample after the finger). In the two blocks with
+    the palm down, a palm (identifier 2, pressure 99) stands in the scans of each finger stroke from its second sample on
+    and moves 24 mm, 100 mm/s, so that it too has moving samples that a reckoning which took it for the finger would
+    count. No stroke has a palm-free sample, so the new rule compares nothing and holds. Then the slow stroke: the finger a contact every 10 ms from rx 5000
     to 5400, 1 mm in all, of pressure `levels[k]` in the 100 ms from rx 5000 + 100 k, with the palm arriving
     (identifier 2, pressure 50, not moving) in the scans of rx 5100, 5200 and 5300, five scans each, and an event
     for each; and touches, two arriving as resting. With `still`, the first block has two more finger strokes of
@@ -538,10 +541,10 @@ def block_log(
     t0 = 1000
     for (tag, p), count in zip((("down1", down1), ("up1", up1), ("down2", down2), ("up2", up2)), counts):
         for k in range(count):
-            log.contact_stroke(5, tag, [p] * 4, steps=[2, 2, 2], t0=t0, identifier=1, role="other" if swap_roles else None)
+            log.contact_stroke(5, tag, [p] * 26, steps=[2] * 25, t0=t0, identifier=1, role="other" if swap_roles else None)
             if tag in ("down1", "down2") and (palmed is None or k < palmed[0 if tag == "down1" else 1]):
                 log.contact_stroke(
-                    5, tag, [99] * 4, steps=[1, 1, 1], t0=t0, y=0.25, identifier=2, scans=list(log.last_scans),
+                    5, tag, [99] * 25, steps=[1] * 24, t0=t0 + 10, y=0.25, identifier=2, scans=list(log.last_scans[1:]),
                     role="pen" if swap_roles else None,
                 )
             t0 += 500
@@ -600,15 +603,18 @@ class Statement5(ReckonCase):
             },
         )
 
-    def test_s019_s005_fails_when_the_palm_changes_the_pressure(self) -> None:
-        # Down 30, up 20 in both blocks: a difference of 10 while the blocks of one kind agree.
+    def test_s019_s005_the_kinds_difference_is_a_number_beside_the_rule_not_the_rule(self) -> None:
+        # Round six (Z1), changed from `fails_when_the_palm_changes_the_pressure`: down 30, up 20 in both blocks, a
+        # difference of 10 while the blocks of one kind agree, which the four-block comparison of round five failed. The
+        # rule now compares inside the palm-down blocks, so the verdict is not asked here; the numbers stay as numbers.
         out = self.reckon(block_log(30, 20, 30, 20))
-        self.check(out, 5, "fails", values={"kind_diff": 10, "block_diff_down": 0, "block_diff_up": 0})
+        self.numbers(out, 5, values={"kind_diff": 10, "block_diff_down": 0, "block_diff_up": 0})
 
-    def test_s019_s005_15_in_100_of_the_median_with_the_palm_up_is_not_under_15_in_100(self) -> None:
-        # Down 23, up 20: 3 is 0.15 of 20 (0.13 of 23), and the blocks agree.
+    def test_s019_s005_15_in_100_of_the_median_with_the_palm_up_is_the_kind_diff_share(self) -> None:
+        # Round six (Z1), changed from `..._is_not_under_15_in_100` (which failed the rule): down 23, up 20: 3 is 0.15 of 20
+        # (0.13 of 23), and the blocks agree. Only the numbers are asked.
         out = self.reckon(block_log(23, 20, 23, 20))
-        self.check(out, 5, "fails", values={"kind_diff": 3, "kind_diff_share": 0.15, "block_diff_share": 0})
+        self.numbers(out, 5, values={"kind_diff": 3, "kind_diff_share": 0.15, "block_diff_share": 0})
 
     def test_s019_s005_the_difference_is_a_share_of_the_median_with_the_palm_up(self) -> None:
         # Down 20, up 23: 3 is 0.13 of 23 (0.15 of the median with the palm down).
@@ -625,10 +631,11 @@ class Statement5(ReckonCase):
             values={"median_down": 30, "kind_diff_share": 0.5, "block_diff_down": 12, "block_diff_share": 0.6},
         )
 
-    def test_s019_s005_fails_when_the_kinds_differ_by_more_than_the_blocks_do(self) -> None:
-        # Down blocks 27 and 33 (median 30), up 20 and 20: 0.5 between the kinds, 0.3 between blocks.
+    def test_s019_s005_the_kinds_and_the_blocks_share_when_the_kinds_differ_by_more(self) -> None:
+        # Round six (Z1), changed from `fails_when_the_kinds_differ_by_more_than_the_blocks_do`: down blocks 27 and 33
+        # (median 30), up 20 and 20: 0.5 between the kinds, 0.3 between blocks. Only the numbers are asked.
         out = self.reckon(block_log(27, 20, 33, 20))
-        self.check(out, 5, "fails", values={"kind_diff_share": 0.5, "block_diff_share": 0.3})
+        self.numbers(out, 5, values={"kind_diff_share": 0.5, "block_diff_share": 0.3})
 
     def test_s019_s005_a_kinds_median_is_over_the_samples_of_both_its_blocks(self) -> None:
         # One stroke of 20 against three of 40 in the down blocks: three moving samples of 20 and nine of 40,

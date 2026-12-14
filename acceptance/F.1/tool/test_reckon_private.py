@@ -430,6 +430,17 @@ class Statement5Round5(ReckonCase):
         log.touch_stroke(5, "slow", [], t0=5000, resting=1)
         log.touch_stroke(5, "slow", [], t0=5100, resting=1, stray=1)
         log.touch_stroke(5, "slow", [], t0=5200)
+        # Round six (Z1): the strokes above are all palm-first, which the rule leaves out, so each palm-down block has
+        # three more finger strokes (pressure 22, twenty-five moving samples of 2 mm) with the palm (99) landing one sample
+        # after the finger and standing on to the end: 150 palm-down samples in six strokes, no palm-free sample, and the
+        # numbers of the old rule are those they were (a median of 22, every moving sample with a palm touching).
+        for first, tag in ((10000, "down1"), (20000, "down2")):
+            for k in range(3):
+                log.contact_stroke(5, tag, [22] * 26, steps=[2] * 25, t0=first + 500 * k, identifier=1)
+                log.contact_stroke(
+                    5, tag, [99] * 25, steps=[1] * 24, t0=first + 500 * k + 10, y=0.25, identifier=2,
+                    scans=list(log.last_scans[1:]),
+                )
         return log
 
     def test_s019_w5_a_palm_that_lands_first_is_the_palm_and_the_finger_is_the_longer_path(self) -> None:
@@ -492,26 +503,41 @@ class Statement5Round5(ReckonCase):
         )
 
     def none_line(self, out) -> None:
-        self.assertRegex(out.stdout, r"(?m)^s005 none: part 5 had no palm on the pad$", out.said())
-        self.assertFalse(out.has(5), "a result file was written for a part with no palm on the pad")
+        self.assertRegex(out.stdout, r"(?m)^s005 none: part 5 had no palm set down beside a drawing finger$", out.said())
+        self.assertFalse(out.has(5), "a result file was written for a part with no palm set down beside a drawing finger")
 
     def test_s019_w5_a_block_with_no_palm_on_the_pad_gives_no_verdict(self) -> None:
-        # The second palm-down block has no palm in any of its strokes: its share is 0, under 0.5. Wrong reckoning
-        # caught: a verdict (holds, here) over a block whose palm never touched the sensor.
+        # Round six (Z1): the line is now `part 5 had no palm set down beside a drawing finger` (it said `had no palm on
+        # the pad`). The second palm-down block has no palm in any of its strokes, the first two strokes with a palm: 50
+        # palm-down samples in 2 strokes, under both floors. Wrong reckoning caught: a verdict (holds, here) over a part whose
+        # palm stood beside the finger too little, or the old line.
         out = self.reckon(block_log(22, 20, 22, 20, palmed=(2, 0)))
         self.none_line(out)
 
-    def test_s019_w5_a_share_of_one_third_is_under_one_half_and_gives_no_verdict(self) -> None:
-        # Three strokes in the first palm-down block, the palm beside one: 3 of 9 finger moving samples.
-        out = self.reckon(block_log(22, 20, 22, 20, counts=(3, 2, 2, 2), palmed=(1, 2)))
-        self.none_line(out)
-
-    def test_s019_w5_a_share_of_exactly_one_half_is_given(self) -> None:
-        # Two strokes in each palm-down block, the palm beside one: 3 of 6 moving samples. Not under 0.5.
-        out = self.reckon(block_log(22, 20, 22, 20, palmed=(1, 1)))
+    def test_s019_w5_a_palm_beside_one_stroke_in_three_is_no_bar_any_more(self) -> None:
+        # Round six (Z1), changed from `a_share_of_one_third_is_under_one_half_and_gives_no_verdict`: six strokes in each
+        # palm-down block, the palm beside two (each block's share is a third, which the bar of 0.5 turned away): 100
+        # palm-down samples in 4 strokes, and 200 palm-free samples, all of pressure 22. The change is 0 and the rule
+        # holds. Wrong reckoning caught: the old bar on the share of the finger's samples.
+        out = self.reckon(block_log(22, 20, 22, 20, counts=(6, 2, 6, 2), palmed=(2, 2)))
         self.check(
             out, 5, "holds", self.NEW,
-            {"palm_touching_share_down1": 0.5, "palm_touching_share_down2": 0.5, "median_down": 22},
+            {
+                "palm_touching_share_down1": 1 / 3, "palm_touching_share_down2": 1 / 3, "palm_down_samples": 100,
+                "palm_down_strokes": 4, "median_palm_down": 22, "median_palm_free": 22, "palm_change_share": 0,
+            },
+        )
+
+    def test_s019_w5_a_share_of_exactly_one_half_is_given_with_the_samples_the_rule_asks(self) -> None:
+        # Round six (Z1), changed from `a_share_of_exactly_one_half_is_given`: four strokes in each palm-down block, the
+        # palm beside two: a share of one half, and exactly 100 palm-down samples in 4 strokes, which is enough.
+        out = self.reckon(block_log(22, 20, 22, 20, counts=(4, 2, 4, 2), palmed=(2, 2)))
+        self.check(
+            out, 5, "holds", self.NEW,
+            {
+                "palm_touching_share_down1": 0.5, "palm_touching_share_down2": 0.5, "median_down": 22,
+                "palm_down_samples": 100, "palm_down_strokes": 4,
+            },
         )
 
     def test_s019_w5_a_part_that_was_not_finished_says_that_first(self) -> None:
@@ -652,62 +678,87 @@ class Statement5Extent(ReckonCase):
     NAMES = ["median_down", "median_up", "kind_diff_share", "palm_touching_share_down1", "palm_touching_share_down2"]
 
     @staticmethod
+    def pair(log: Log, tag: str, first: int, finger: list, heel: list, finger_p: float = 22, heel_p: float = 99) -> None:
+        """A finger stroke (identifier 1, pressure `finger_p`) and a heel stroke (identifier 2, `heel_p`) of `trace`'s kind,
+        the heel one scan after the finger (round six, Z1: a heel that is beside the finger's first sample makes the stroke
+        palm-first, which the rule leaves out)."""
+        trace(log, tag, first, finger, finger_p, 1)
+        trace(log, tag, first + 10, heel, heel_p, 2)
+
+    @staticmethod
     def rest_log() -> Log:
-        """The up blocks of `block_log` (two strokes each, pressure 20, 6 mm), and in each palm-down block three finger
-        strokes of pressure 22 (identifiers 1, 3 and 4) of 31 samples, 1 mm a sample along the pad, 30 mm in all, 300 ms
-        long and 500 ms apart, beside one heel (identifier 2, pressure 99) that rests through all three: one stroke of
-        131 samples whose position goes 0, 1, 2, 1 mm in x and so on at every sample, a path of 130 mm over an extent of
-        2 mm, 100 mm/s like the fingers'. The blocks begin at rx 3000 and 8000."""
+        """The up blocks of `block_log` (two strokes each, pressure 20, fifty samples a stroke), and in each palm-down block
+        three finger strokes of pressure 22 (identifier 1) of 31 samples, 1 mm a sample along the pad, 30 mm in all, 300 ms
+        long and 500 ms apart, each with a heel (identifier 2, pressure 99) that lands one sample after it: a stroke of 30
+        samples whose position goes 0, 2, 0, 2 mm in x and so on at every sample, a path of 58 mm over an extent of 2 mm,
+        100 mm/s like the fingers'. 90 palm-down samples a block, 180 in all. The blocks begin at rx 3000 and 8000.
+        (Round six, Z1: the heel was one stroke that rested through all three finger strokes, so that every one of them
+        was palm-first; and its path was 130 mm against 30.)"""
         log = block_log(22, 20, 22, 20, counts=(0, 2, 0, 2))
         for tag, first in (("down1", 3000), ("down2", 8000)):
-            heel = [(40.0 + (0, 1, 2, 1)[k % 4], 16.0) for k in range(131)]
-            trace(log, tag, first, heel, 99, 2)
-            for n, identifier in enumerate((1, 3, 4)):
+            for n in range(3):
                 start = first + 500 * n
-                trace(log, tag, start, [(32.0 + k, 32.0) for k in range(31)], 22, identifier)
+                heel = [(40.0 + (0, 2)[k % 2], 16.0) for k in range(30)]
+                Statement5Extent.pair(log, tag, start, [(32.0 + k, 32.0) for k in range(31)], heel)
         return log
 
-    def test_s019_y3_a_heel_that_rests_through_several_strokes_is_the_palm_though_its_path_is_longer(self) -> None:
-        # The heel's summed path is 130 mm and each finger stroke's is 30, but the heel's extent is 2 mm and the finger's
-        # 30. Wrong reckoning caught: the longer path taken for the finger (the heel's 99 would be the block's median and
-        # the finger's 22 would go; the kinds would differ by 79 over 20).
+    def test_s019_y3_a_heel_whose_path_is_longer_than_the_fingers_is_the_palm_all_the_same(self) -> None:
+        # Changed in round six (Z1) from `a_heel_that_rests_through_several_strokes_...`: each heel's path is 58 mm and each
+        # finger stroke's is 30, but the heel's extent is 2 mm and the finger's 30. Wrong reckoning caught: the longer path
+        # taken for the finger (the heel's 99 would be the block's median and the finger's 22 would go; the kinds would
+        # differ by 79 over 20).
         out = self.reckon(self.rest_log())
         self.check(
-            out, 5, "holds", self.NAMES,
+            out, 5, "holds", self.NAMES + ["palm_down_samples"],
             {
                 "median_down": 22, "median_up": 20, "kind_diff_share": 0.1, "palm_touching_share_down1": 1.0,
-                "palm_touching_share_down2": 1.0,
+                "palm_touching_share_down2": 1.0, "palm_down_samples": 180, "palm_down_strokes": 6,
+                "median_palm_down": 22,
             },
         )
 
     def test_s019_y3_the_extent_is_the_diagonal_of_the_box_in_both_axes(self) -> None:
-        # In each palm-down block a finger goes 6 mm along the pad and 8 mm across it (extent 10, pressure 22) beside a
-        # palm that goes 9 mm along it and not across (extent 9, pressure 99, a path of 9 against 10): the finger is the
-        # first, though its width (6) and its larger side (8) are under the palm's 9. Wrong reckoning caught: the extent
-        # taken as the width alone, or as the larger side, which take the palm for the finger (the medians 99).
+        # In each palm-down block thirteen finger strokes of five samples go 6 mm along the pad and 8 mm across it (extent
+        # 10, pressure 22) beside a palm that goes 9 mm along it and not across (extent 9, pressure 99, a path of 9 against
+        # 10): the finger is the first, though its width (6) and its larger side (8) are under the palm's 9. 104 palm-down
+        # samples (round six, Z1: one stroke of five samples a block gave too few, and the palm landed with the finger).
+        # Wrong reckoning caught: the extent taken as the width alone, or as the larger side, which take the palm for the
+        # finger (the medians 99).
         log = block_log(22, 20, 22, 20, counts=(0, 2, 0, 2))
-        for tag, first in (("down1", 3000), ("down2", 4000)):
-            trace(log, tag, first, [(32.0 + 1.5 * k, 32.0 + 2.0 * k) for k in range(5)], 22, 1)
-            trace(log, tag, first, [(60.0 + 2.25 * k, 16.0) for k in range(5)], 99, 2)
+        for tag, first in (("down1", 3000), ("down2", 8000)):
+            for n in range(13):
+                self.pair(
+                    log, tag, first + 100 * n,
+                    [(32.0 + 1.5 * k, 32.0 + 2.0 * k) for k in range(5)], [(60.0 + 2.25 * k, 16.0) for k in range(5)],
+                )
         out = self.reckon(log)
         self.check(
-            out, 5, "holds", self.NAMES,
-            {"median_down": 22, "median_up": 20, "kind_diff_share": 0.1, "palm_touching_share_down1": 1.0},
+            out, 5, "holds", self.NAMES + ["palm_down_samples"],
+            {
+                "median_down": 22, "median_up": 20, "kind_diff_share": 0.1, "palm_touching_share_down1": 1.0,
+                "palm_down_samples": 104, "median_palm_down": 22,
+            },
         )
 
     def test_s019_y3_two_equal_extents_are_told_by_the_earlier_first_rx(self) -> None:
-        # In each palm-down block two strokes each go 6 mm along the pad (extent 6), the first (pressure 22, straight,
-        # path 6) at rx 3000 and the second (pressure 99, back and forth, path 36) 10 ms after it: the earlier is the
-        # finger. Wrong reckoning caught: the tie left to the longer path (the later stroke, the medians 99), or to the
-        # later start.
+        # In each palm-down block nine pairs of strokes each go 6 mm along the pad (extent 6), the first (pressure 22,
+        # straight, path 6) and the second (pressure 99, back and forth, path 36) 10 ms after it: the earlier is the finger.
+        # 108 palm-down samples (round six, Z1: more strokes, for the floors). Wrong reckoning caught: the tie left to the
+        # longer path (the later stroke, the medians 99), or to the later start.
         log = block_log(22, 20, 22, 20, counts=(0, 2, 0, 2))
-        for tag, first in (("down1", 3000), ("down2", 4000)):
-            trace(log, tag, first, [(32.0 + k, 32.0) for k in range(7)], 22, 1)
-            trace(log, tag, first + 10, [(60.0 + 6 * (k % 2), 16.0) for k in range(7)], 99, 2)
+        for tag, first in (("down1", 3000), ("down2", 8000)):
+            for n in range(9):
+                self.pair(
+                    log, tag, first + 100 * n, [(32.0 + k, 32.0) for k in range(7)],
+                    [(60.0 + 6 * (k % 2), 16.0) for k in range(7)],
+                )
         out = self.reckon(log)
         self.check(
-            out, 5, "holds", self.NAMES,
-            {"median_down": 22, "median_up": 20, "kind_diff_share": 0.1, "palm_touching_share_down1": 1.0},
+            out, 5, "holds", self.NAMES + ["palm_down_samples"],
+            {
+                "median_down": 22, "median_up": 20, "kind_diff_share": 0.1, "palm_touching_share_down1": 1.0,
+                "palm_down_samples": 108, "median_palm_down": 22,
+            },
         )
 
 
@@ -750,12 +801,14 @@ class Statement5Palms(ReckonCase):
         self.assertFalse(out.has(5))
 
     def test_s019_y2_a_pass_of_palms_where_the_second_block_has_no_palm_gives_the_no_palm_line(self) -> None:
-        # The second palm-down block has no palm in any stroke (the lead's expectation of the first sitting).
-        # Wrong reckoning caught: the pass of `palms` taken as any pass, whose line says the wait was passed.
+        # The second palm-down block has no palm in any stroke (the lead's expectation of the first sitting). Round six
+        # (Z1): the line is the new one, `part 5 had no palm set down beside a drawing finger` (two strokes with a palm, 50
+        # palm-down samples). Wrong reckoning caught: the pass of `palms` taken as any pass, whose line says the wait was
+        # passed.
         log = block_log(22, 20, 22, 20, palmed=(2, 0))
         log.pass_key(5, 6000, "palms")
         out = self.reckon(log)
-        self.assertRegex(out.stdout, r"(?m)^s005 none: part 5 had no palm on the pad$", out.said())
+        self.assertRegex(out.stdout, r"(?m)^s005 none: part 5 had no palm set down beside a drawing finger$", out.said())
         self.assertFalse(out.has(5))
 
 

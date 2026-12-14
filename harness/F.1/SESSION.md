@@ -25,7 +25,7 @@ no other), as one of:
     s006 none: no answer s006_seen
     s010 none: part 10 was not finished
     s006 none: part 6 had a wait passed: touch
-    s005 none: part 5 had no palm on the pad
+    s005 none: part 5 had no palm set down beside a drawing finger
     s017 none: part 17 has no measure of the sleep
 
 `none` means that no result file was written for the statement, and the words after the
@@ -170,8 +170,8 @@ read as the conventions below read it.
   passed (any other wait of part 5 still costs the verdict, and the line names those), and the note says `the wait palms was
   passed in part 5 with N arrivals counted`, N being the number of `event` lines `palm_arrives` of part 5 among the lines read
   (the application's own count, whether or not the reckoning counts each as an arrival), with the noun unchanged for 1 (`with 1
-  arrivals counted`) and N 0 where there is none. The checks that come after the waits stand: `s005 none: part 5 had no palm on
-  the pad` is the line where a palm-down block has no palm, a pass of `palms` or not.
+  arrivals counted`) and N 0 where there is none. The checks that come after the waits stand: `s005 none: part 5 had no palm set
+  down beside a drawing finger` is the line where the floors of the rule are not met (Z1), a pass of `palms` or not.
 - **Write mode (R1).** The reckoning reads a `contact` line only if it was received while write mode was on: between a
   `write_mode_began` and the next `write_mode_ended` in the order of the reckoning (the windows are found over every line of the log in that order, whatever part the events carry and whether or not an event's own part is read from a later `start` mark),
   or, where no `write_mode_ended` follows in that start, to the end of that start: a start that was killed in write mode
@@ -344,23 +344,56 @@ finger (a stroke that is alone in all its scans is a finger).
 Everything below that says "the finger's" is read over the finger strokes, and "a palm touching" is a scan in which a palm
 stroke has a touching contact.
 
-Names: `median_down`, `median_up`, `median_down1`, `median_up1`, `median_down2`, `median_up2`, `block_diff_down`,
-`block_diff_up`, `kind_diff`, `kind_diff_share`, `block_diff_share`, `arrival_change_median`,
-`arrival_change_signed_median`, `resting_arrived`, `stray_noted`, and, new, `palm_touching_share_down1`,
-`palm_touching_share_down2`, `palm_first_as_pen`, `palm_arrivals_while_drawing` and `palm_arrivals_cut_short`. A kind's median is over the
-finger's moving samples of both its blocks together; `block_diff_down` is the absolute difference of
-`median_down1` and `median_down2`, `kind_diff` that of `median_down` and `median_up`.
-`kind_diff_share` is `kind_diff` over `median_up`; `block_diff_share` is the larger, of the
-two kinds, of `block_diff_down` and `block_diff_up`, each over `median_up` (0 where it is 0).
-The rule holds when `kind_diff_share` is under 0.15 or is no more than `block_diff_share`.
+**Palm-first strokes, palm-down samples and palm-free samples (Z1).** The sheet asks for the finger first and the heel after, so
+the heel lands a quarter of a second or more into a stroke of about a second, and the rule compares inside the palm-down
+blocks, one manner of hand against itself. A finger stroke of `down1` or `down2` is **palm-first** where a palm stroke has a
+touching contact in the scan of the finger stroke's first touching sample (the scan with the same `scan` number): the heel
+was on the pad when the finger came. The samples of a palm-first stroke are in no number of the rule, because a heel planted
+before the finger goes with a lighter, quicker hand and the log cannot tell that from the pad. They are counted beside it:
+`palm_first_samples` (the moving samples of the palm-first strokes of the two blocks) and `median_palm_first` (their median
+pressure). Of the other finger strokes of the two blocks, the **palm-down samples** are the moving samples that stand in a
+scan where a palm is touching, and the **palm-free samples** the other moving samples. A sample moves by the convention
+above (a speed above 20 mm/s on `t`).
 
-- `palm_touching_share_down1` (and `_down2`) is the share of the finger's moving samples of the block `down1`
-  (`down2`) that stand in a scan where a palm is touching (0 of no moving sample).
-- **No palm on the pad.** Where either of those two shares is under 0.5, the statement is `none` and its line is
-  `s005 none: part 5 had no palm on the pad`: no file, and nothing of it is judged. This comes after the check that part 5 was
-  finished with no wait passed, and before the numbers.
-- **A pass of the wait `palms` costs this statement nothing** (Y2; the convention "A pass of the wait `palms` in part 5" above has the
-  note's sentence and the count of arrivals). Any other wait of part 5 costs the verdict as before.
+Names of the rule: `median_palm_down` and `median_palm_free` (the median pressure of the palm-down samples and of the
+palm-free samples of the two blocks together), `median_palm_free_down1` and `median_palm_free_down2` (the median of the
+palm-free samples of each block), `palm_down_samples` (the count of palm-down samples) and `palm_down_strokes` (the count of
+finger strokes that have at least one), `palm_change_share`, `palm_change_signed` and `free_block_diff_share`.
+`palm_change_share` is `abs(median_palm_down - median_palm_free) / median_palm_free`, and `palm_change_signed` the same
+without the absolute value (negative where the finger reads lower with the palm down). `free_block_diff_share` is
+`abs(median_palm_free_down1 - median_palm_free_down2) / median_palm_free`. A median of nothing is 0 and so is a share of
+nothing: where `median_palm_free` is 0 the three shares are 0.
+
+- **The rule (Z1).** The statement holds where `palm_change_share` is under 0.15, or is no more than `free_block_diff_share`;
+  else it fails (a share of exactly 0.15 is not under it).
+- **None (Z1).** Where `palm_down_samples` is under 100 or `palm_down_strokes` is under 3, the statement is `none` and its
+  line is `s005 none: part 5 had no palm set down beside a drawing finger`: no file, and nothing of it is judged. A count of
+  exactly 100 samples or 3 strokes is enough. This comes after the check that part 5 was finished with no wait passed, and
+  before the numbers.
+- **The numbers of the old rule stay as numbers and are in no check:** `median_down`, `median_up`, `median_down1`,
+  `median_up1`, `median_down2`, `median_up2` (the medians of the finger's moving samples of each block, and of each kind's two
+  blocks together), `block_diff_down`, `block_diff_up`, `kind_diff`, `kind_diff_share`, `block_diff_share` (as the earlier text
+  of this paragraph had them: `block_diff_down` is the absolute difference of `median_down1` and `median_down2`, `kind_diff`
+  that of `median_down` and `median_up`, `kind_diff_share` is `kind_diff` over `median_up`, and `block_diff_share` is the
+  larger, of the two kinds, of `block_diff_down` and `block_diff_up`, each over `median_up`, 0 where it is 0), then
+  `arrival_change_median`, `arrival_change_signed_median`, `resting_arrived`, `stray_noted`, `palm_touching_share_down1`,
+  `palm_touching_share_down2`, `palm_first_as_pen`, `palm_arrivals_while_drawing` and `palm_arrivals_cut_short`.
+  `palm_touching_share_down1` (and `_down2`) is the share of the finger's moving samples of the block `down1` (`down2`) that
+  stand in a scan where a palm is touching (0 of no moving sample); it is no bar any more.
+- `palm_pressure_median` is the median `pressure` of the touching samples (any speed) of the palm strokes of the blocks `down1`
+  and `down2` (0 where there is none): it says how heavy a palm was tried.
+- `heel_down_change_median` (of the slow stroke): for each arrival counted by `palm_arrivals_while_drawing` that is not cut
+  short, the median of the finger's `contact` pressures (finger strokes of the block `slow`, any speed) from the arrival to the
+  arriving palm stroke's last touching sample (by `rx`, both ends included), against the mean of two medians of the finger's
+  pressures: that of the 300 ms before the arrival (from 300 ms before, up to but not including the arrival) and that of the 300 ms
+  after that last sample (after it, up to and including 300 ms after). The change is the first less the mean, over the mean, with
+  its sign (0 where the mean is 0). An arrival with fewer than 10 finger samples in either of those two windows is left out.
+  `heel_down_change_median` is the median of the changes of the arrivals that remain (0 where none does).
+- **The note** of the result says in these words (the nouns do not change with the number): `The verdict is over 120 palm-down
+  samples in 20 strokes.`, `14 moving samples were palm-first.` and `palm_pressure_median says how heavy a palm was tried.` It
+  keeps the sentences that other rules ask of it (the pass of `palms`, the changes under `harness/F.1/`).
+- **A pass of the wait `palms` costs this statement nothing** (Y2; the convention "A pass of the wait `palms` in part 5" above
+  has the note's sentence and the count of arrivals). Any other wait of part 5 costs the verdict as before.
 - `palm_first_as_pen` is the number of `touch` lines of part 5 with `phase` `down` and `pen` 1 whose found contact (as
   statement 4 finds it: the nearest contact of the newest scan not after the line's `rx`, within 8 mm and 25 ms) is of a palm
   stroke: a palm that came down first and was taken for the pen.
