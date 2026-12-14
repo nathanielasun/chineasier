@@ -41,7 +41,7 @@ window.addEventListener('load', async () => {
     if (!next) {
       await h.setPart(0, '');
       const which = Array.isArray(h.info.parts) ? 'Every part of this sitting is done' : 'Every part is done';
-      h.say(`<h1>The session is complete</h1><p>${which}. Close the window (<kbd>Command</kbd>-<kbd>Q</kbd>) and run the reckoning, as the sheet says.</p>${list(h, null)}`);
+      h.say(`<h1>The session is complete</h1><p>${which}. Close the window (<kbd>Command</kbd>-<kbd>Q</kbd>): the terminal's last line is then the session folder's full path. Then do as the sheet says.</p>${list(h, null)}`);
       await h.asks('quit');
       return;
     }

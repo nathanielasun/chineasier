@@ -33,6 +33,18 @@ pub fn root() -> PathBuf {
     top.canonicalize().unwrap_or(top)
 }
 
+/// A folder under that tree, given by the path the tree was built from, as cargo was given it,
+/// rather than with its links resolved: the path whoever built the tree would write. The last
+/// line of a session (N10 of round seven) names the session's folder so.
+#[must_use]
+pub fn as_built(dir: &Path) -> PathBuf {
+    let named = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(3).map(Path::to_path_buf);
+    match (named, dir.strip_prefix(root())) {
+        (Some(top), Ok(rest)) if top.is_absolute() => top.join(rest),
+        _ => dir.to_path_buf(),
+    }
+}
+
 /// `data/harness/F.1/` of that tree.
 #[must_use]
 pub fn data() -> PathBuf {
