@@ -14,6 +14,12 @@ Both folders are given by the caller, and the reckoning has no place of its own 
 back on. The session folder is only read. The results folder is made if it is not there.
 Nothing is written anywhere else, and in particular nothing under `harness/F.1/`.
 
+**The results folder holds one run (Z5).** Before it writes a result, the reckoning removes from the results folder every file
+named `s001.json` to `s018.json`, so that a statement that gives `none` leaves no file of an earlier run (a `fails` of the old
+reckoning stayed in the first sitting's folder). It removes nothing else: a file of any other name, `s019.json` and `s000.json`
+included, stays. A session that cannot be read (status 2, where nothing is written) removes nothing, and a rehearsal's session,
+which writes no file, removes none either.
+
 The status is 0 whenever the session was read, whatever the verdicts, and 2 when the
 session folder or its log could not be read, in which case nothing is written. On standard
 output there is one line for each of the statements 1 to 18, in order (eighteen lines, and

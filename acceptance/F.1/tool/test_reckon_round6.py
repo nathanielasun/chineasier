@@ -258,5 +258,49 @@ class Statement3Numbers(ReckonCase):
         self.assertFalse(out.has(3))
 
 
+class ResultsFolder(ReckonCase):
+    """Z5: the reckoning removes `s001.json` to `s018.json` from the results folder before it writes, and nothing else."""
+
+    STALE = {
+        "s005.json": '{"stale": 1}', "s010.json": '{"stale": 1}', "s018.json": '{"stale": 1}',
+        "s019.json": "keep", "s000.json": "keep", "s5.json": "keep", "other.txt": "keep", "notes.json": "keep",
+    }
+
+    def test_s019_z5_a_statement_that_gives_none_leaves_no_file_of_an_earlier_run(self) -> None:
+        # The session has part 5 only, with no heel beside its finger: statement 5 gives `none` (new line), and statements
+        # 10 and 18 `none` for want of their parts. The folder held an `s005.json`, an `s010.json` and an `s018.json` of an
+        # earlier run, and files of other names (`s019.json`, `s000.json`, `s5.json`, `other.txt`, `notes.json`). The three
+        # are gone and the five are there. Wrong reckoning caught: leaving the old file of a `none`, or removing more.
+        out = self.reckon(block_log(22, 20, 22, 20, palmed=(0, 0)), before=dict(self.STALE))
+        self.assertRegex(out.stdout, r"(?m)^s005 none\b", out.said())
+        self.assertEqual(out.files(), sorted(["s019.json", "s000.json", "s5.json", "other.txt", "notes.json"]), out.said())
+
+    def test_s019_z5_a_file_of_a_statement_that_gives_a_result_is_the_new_result(self) -> None:
+        # A stale `s005.json` and a session whose statement 5 holds (the plain log): the file is the new run's, not the old.
+        out = self.reckon(block_log(22, 20, 22, 20), before={"s005.json": '{"stale": 1}', "other.txt": "keep"})
+        data = self.check(out, 5, "holds")
+        self.assertNotIn("stale", data)
+        self.assertIn("other.txt", out.files())
+
+    def test_s019_z5_a_rehearsals_session_removes_nothing(self) -> None:
+        # Passes now: a session that is a rehearsal writes no file and removes none either.
+        out = self.reckon(block_log(22, 20, 22, 20), rehearsal=True, before=dict(self.STALE))
+        self.assertEqual(out.files(), sorted(self.STALE), out.said())
+
+    def test_s019_z5_a_session_that_cannot_be_read_removes_nothing(self) -> None:
+        # Passes now: status 2, and nothing is written, a removal included (the form's sentence on the command).
+        holder = Path(tempfile.mkdtemp(prefix="chineasier-f1-"))
+        self.addCleanup(lambda: __import__("shutil").rmtree(holder, True))
+        results = holder / "results"
+        results.mkdir()
+        (results / "s005.json").write_text("keep")
+        done = subprocess.run(
+            [sys.executable, str(RECKON), str(holder / "no-session"), str(results)],
+            cwd=holder, capture_output=True, text=True, timeout=120, check=False,
+        )
+        self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+        self.assertEqual(sorted(os.listdir(results)), ["s005.json"])
+
+
 if __name__ == "__main__":
     unittest.main()
