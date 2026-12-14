@@ -100,6 +100,9 @@ STEPS = (
     "drift-60",
 )
 QUESTIONS = ("flicker", "missing")
+#: The owner's eye: the legs whose `seen` lines are counted, and the two kinds of press.
+SEEN_LEGS = ("far", "pinch-far", "owner-far", "full-28", "pinch-near", "pinch-through", "owner-near")
+SEEN_KINDS = ("flicker", "gone")
 
 
 def number(text: str) -> int | float | None:
@@ -162,6 +165,8 @@ class Session:
         self.replies: dict[str, list[dict[str, int | float]]] = {"json": [], "binary": []}
         #: The `step` lines of the steady part: each step's cell, by its name.
         self.steps: dict[str, int | float] = {}
+        #: The owner's presses of F and G: the cell of each, by leg and kind.
+        self.seen: dict[tuple[str, str], list[int | float]] = {}
         leg: Leg | None = None
         for raw in text.splitlines():
             line = raw.strip()
@@ -213,6 +218,11 @@ class Session:
                 cell = number(found.get("cell", ""))
                 if found.get("name") in STEPS and cell is not None:
                     self.steps[found["name"]] = cell
+            elif keyword == "seen":
+                # A line of another kind, or of a leg that is none of the seven, is left out.
+                cell = number(found.get("cell", ""))
+                if found.get("what") in SEEN_KINDS and found.get("leg") in SEEN_LEGS and cell is not None:
+                    self.seen.setdefault((found["leg"], found["what"]), []).append(cell)
 
     def leg(self, name: str, again: int = 0) -> Leg | None:
         """The last leg of that name and kind that has a frame from its first second on."""
@@ -512,6 +522,7 @@ def statement_9(session: Session) -> Reckoning:
             answer = session.answers.get(f"steady-{name}-{q}")
             if answer is not None:
                 r.numbers[f"{base}_{q}"] = answer
+    seen_numbers(session, r)
     if not r.missing:
         said = []
         for name in STEPS:
@@ -524,6 +535,19 @@ def statement_9(session: Session) -> Reckoning:
                 "Answered Y after these steps of the steady part, with the question: " + ", ".join(said) + "."
             )
     return r
+
+
+def seen_numbers(session: Session, r: Reckoning) -> None:
+    """Outside every rule: the owner's presses, by leg and kind, and the least, the median and the
+    greatest cell they fell at, 0 where there were none. The 56 numbers are always given."""
+    for leg_name in SEEN_LEGS:
+        for kind in SEEN_KINDS:
+            cells = session.seen.get((leg_name, kind), [])
+            base = f"{leg_name.replace('-', '_')}_seen_{kind}"
+            r.numbers[base] = len(cells)
+            r.numbers[f"{base}_cell_min"] = min(cells) if cells else 0
+            r.numbers[f"{base}_cell_median"] = median(cells) if cells else 0
+            r.numbers[f"{base}_cell_max"] = max(cells) if cells else 0
 
 
 def scripted_extras(session: Session, reckonings: list[Reckoning]) -> None:
