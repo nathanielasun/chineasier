@@ -799,7 +799,8 @@ made one space): only what this section fixes is tried, and the rest of the word
   The section holds no other line that starts the harness, no `cd`, no `mkdir`, no `reckon.py` and no `python3`: it asks the owner to
   make no folder and to run no reckoning. It says that the harness prints the session folder's full path as its last line, and that,
   when the part is done, the owner is to tell the lead, who copies the session's folder out of the repository and reckons it.
-- Every other section of the sheet that gives the reckoning's command (`reckon.py`) has, before that command and in the same section,
+- Every other section of the sheet that gives the reckoning's command (an indented line that holds `reckon.py`: today those of "A rehearsal",
+  "The second sitting" and "The results") has, before that command and in the same section,
   the sentence `The lead runs the reckoning now.`
 
 
