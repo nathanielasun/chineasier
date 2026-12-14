@@ -351,5 +351,48 @@ class Round5(unittest.TestCase):
                 self.assertEqual(done.returncode, 2, said(done))
 
 
+class Round7(unittest.TestCase):
+    """Round seven, N8: `--parts` takes 19, the last part of the sheet's order. Only `--plan` before the flags makes a start."""
+
+    def test_s020_n8_parts_takes_19_alone_or_in_a_list_in_both_kinds_of_start(self) -> None:
+        # Catches a list of parts that stops at 17 (a start that refuses 19). `--plan` prints the word of the start.
+        wrong = plan_is_known()
+        if wrong:
+            self.fail("no start with `--hold-the-pointer` was made, since " + wrong)
+        for parts in ("19", "3,19", "19,3", "5,12,19"):
+            with self.subTest(kind="rehearsal", parts=parts):
+                done = start("--plan", "--rehearse", "--parts", parts, trap=True)
+                self.assertEqual(done.stdout.strip(), "rehearsal", said(done))
+                self.assertEqual(done.returncode, 0, said(done))
+            with self.subTest(kind="owner's", parts=parts):
+                done = start("--plan", "--hold-the-pointer", "--parts", parts, trap=True)
+                self.assertEqual(done.stdout.strip(), "session", said(done))
+                self.assertEqual(done.returncode, 0, said(done))
+
+    def test_s020_n8_part_18_is_still_refused_beside_19(self) -> None:
+        # Part 18's rule (never among chosen parts) does not change. Only where 19 is known does the refusal mean something.
+        known = start("--plan", "--rehearse", "--parts", "19", trap=True)
+        self.assertEqual(known.stdout.strip(), "rehearsal", "`--parts 19` is not known: " + said(known))
+        for parts in ("18,19", "19,18", "3,18,19"):
+            with self.subTest(parts):
+                done = start("--plan", "--rehearse", "--parts", parts, trap=True)
+                self.assertEqual(done.stdout.strip(), "refused", said(done))
+                self.assertEqual(done.returncode, 2, said(done))
+
+    def test_s020_x10_a_session_of_part_19_alone_is_refused_another_list(self) -> None:
+        # The second pass's rule holds for 19 too: a folder whose `build.json` holds `parts` [19] refuses 3,19 and none.
+        known = start("--plan", "--rehearse", "--parts", "19", "--session", "n8-no-such-folder", trap=True)
+        self.assertEqual(known.stdout.strip(), "rehearsal", "`--parts 19` is not known: " + said(known))
+        folder = tree() / "data" / "harness" / "F.1" / f"n8-parts-{os.getpid()}"
+        folder.mkdir(parents=True)
+        self.addCleanup(shutil.rmtree, folder, True)
+        (folder / "build.json").write_text(json.dumps({"commit": "f1" * 20, "dirty": False, "rehearsal": True, "parts": [19]}))
+        for flags, word, status in ((("--parts", "19"), "rehearsal", 0), (("--parts", "3,19"), "refused", 2), ((), "refused", 2)):
+            with self.subTest(flags=flags):
+                done = start("--plan", "--rehearse", "--session", folder.name, *flags, trap=True)
+                self.assertEqual(done.stdout.strip(), word, said(done))
+                self.assertEqual(done.returncode, status, said(done))
+
+
 if __name__ == "__main__":
     sys.exit(unittest.main())

@@ -16,7 +16,9 @@ It starts neither `f1-watcher` nor `f1-restore`, and runs nothing that moves, de
 that makes key or pointer events. A rehearsal makes no call on the cursor (harness/F.1/SESSION.md, last
 section); a start that ends with 87 reached the function on the cursor, and a start that ends with 75 found the
 lock held. Then it runs the reckoning on the rehearsal's session, which must give a verdict for each of the
-statements 1 to 18 and write no file.
+statements 1 to 18 and (round seven, N7) 23, and write no file. Round seven also makes one more start, of `--rehearse --parts 19`, for
+statement 20's last line (N10): seven rehearsal starts at most in all, five of statement 22's whole rehearsal, one of chosen parts
+(W2) and this one.
 
 The output of a start goes to files, not to pipes: the watcher is a process of its own that outlives a
 killed application, and would hold a pipe open.
@@ -45,7 +47,7 @@ RETRY_AFTER = 1  # second
 
 
 class Rehearsal(unittest.TestCase):
-    def test_s022_a_rehearsal_goes_through_every_part_and_the_reckoning_judges_all_eighteen(self) -> None:
+    def test_s022_a_rehearsal_goes_through_every_part_and_the_reckoning_judges_all_nineteen(self) -> None:
         built()  # fails here if the build fails
         plan = start("--plan", "--rehearse", trap=True)
         if plan.stdout.strip() != "rehearsal" or plan.returncode != 0:
@@ -107,7 +109,9 @@ class Rehearsal(unittest.TestCase):
         )
         reckoned = f"status {done.returncode}\nstdout:\n{done.stdout[-3000:]}\nstderr:\n{done.stderr[-1000:]}"
         self.assertEqual(done.returncode, 0, "the reckoning did not read the rehearsal's session\n" + reckoned)
-        for statement in range(1, 19):
+        # Round seven, N1 and N7: "every statement" is now the eighteen and 23 (the reckoning's nineteen lines), so a rehearsal
+        # that plays no part 19, or plays it without the strokes that 30 kept ones need, gives 23 `none` and fails here.
+        for statement in [*range(1, 19), 23]:
             self.assertRegex(
                 done.stdout, rf"(?m)^s{statement:03d} (holds|fails)\b",
                 f"statement {statement} has neither holds nor fails\n{reckoned}",
@@ -115,6 +119,42 @@ class Rehearsal(unittest.TestCase):
             self.assertNotRegex(done.stdout, rf"(?m)^s{statement:03d} none\b", reckoned)
         written = [p for p in results.rglob("*") if p.is_file()] if results.exists() else []
         self.assertEqual(written, [], "the reckoning wrote a file for a rehearsal\n" + reckoned)
+        lines = [json.loads(line) for line in (session / "log.jsonl").read_text().splitlines() if line.strip()]
+        self.round7_part_19(lines, reckoned)
+        self.round7_one_rule(session, holder, reckoned)
+
+    def round7_part_19(self, lines: list[dict], said: str) -> None:
+        """N7, statement 22's round seven: the log of the whole rehearsal holds part 19's lines (SESSION.md, "Part 19 is played
+        too"): a `layout` line and a `clock` line, `brush` lines, at least one `brush_set` and one `brush_clear`, a `brush_kept`
+        line for each of the steps 1 to 9, `ink` lines, and at least 30 strokes kept in all."""
+        of = lambda kind: [line for line in lines if line.get("kind") == kind and line.get("part") == 19]  # noqa: E731
+        for kind in ("layout", "clock", "brush", "brush_set", "brush_clear", "ink"):
+            self.assertTrue(of(kind), f"the rehearsal's part 19 wrote no `{kind}` line\n" + said)
+        kept = of("brush_kept")
+        self.assertEqual(sorted(line.get("step") for line in kept), list(range(1, 10)), "a `brush_kept` line for each step 1 to 9\n" + said)
+        self.assertGreaterEqual(sum(line.get("strokes", 0) for line in kept), 30, "fewer than 30 strokes kept\n" + said)
+        self.assertEqual(
+            "".join(line.get("char", "?") for line in sorted(kept, key=lambda line: line["step"])), "十三小口日永好我",
+            "the steps' characters in the form's order, and an empty one for the ninth\n" + said,
+        )
+
+    def round7_one_rule(self, session: Path, holder: Path, said: str) -> None:
+        """N7: the rehearsal's session, with the rehearsal's flag taken out of a copy of its `build.json`, is reckoned for
+        statement 23 with `g_mismatch` 0: the application's `g` and the reckoning's are one rule."""
+        copy = holder / "copy"
+        shutil.copytree(session, copy)
+        build = json.loads((copy / "build.json").read_text())
+        build.pop("rehearsal", None)
+        (copy / "build.json").write_text(json.dumps(build))
+        results = holder / "results-of-the-copy"
+        done = subprocess.run(
+            [sys.executable, str(RECKON), str(copy), str(results)],
+            cwd=holder, capture_output=True, text=True, timeout=120, check=False,
+        )
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        result = results / "s023.json"
+        self.assertTrue(result.is_file(), "the copy's reckoning wrote no s023.json\n" + done.stdout[-2000:] + said)
+        self.assertEqual(json.loads(result.read_text())["numbers"]["g_mismatch"], 0, "the application's g and the reckoning's differ\n" + said)
 
     def round5_trial_and_table(self, lines: list[dict], said: str) -> None:
         """X11, one check each for W9 and W10, read in the log of the rehearsal that the test already makes (SESSION.md, the
@@ -248,13 +288,60 @@ class Rehearsal(unittest.TestCase):
         )
         text = f"status {reckoned.returncode}\nstdout:\n{reckoned.stdout[-3000:]}\nstderr:\n{reckoned.stderr[-1000:]}"
         self.assertEqual(reckoned.returncode, 0, text)
-        for statement in range(1, 19):
+        # Round seven: the list has no part 19, so 23 is `none` with the other sixteen (N1, N7); "all" is nineteen lines.
+        for statement in [*range(1, 19), 23]:
             if statement in (5, 12):
                 self.assertRegex(reckoned.stdout, rf"(?m)^s{statement:03d} (holds|fails)\b", text)
             else:
                 self.assertRegex(reckoned.stdout, rf"(?m)^s{statement:03d} none\b", text)
         written = [p for p in results.rglob("*") if p.is_file()] if results.exists() else []
         self.assertEqual(written, [], "the reckoning wrote a file for a rehearsal\n" + text)
+
+
+    def test_s020_n10_a_rehearsal_of_part_19_ends_with_the_session_folders_full_path_as_its_last_line(self) -> None:
+        """N10: the last line of the application's standard output at its own exit is the session folder's absolute path and
+        nothing else. A rehearsal of part 19 alone (no part 18, so no kill) is the start; it ends with 0 and its session is
+        reckoned for 23, which `--parts 19` alone gives a verdict (N1)."""
+        built()  # fails here if the build fails
+        name = f"rehearsal-n10-test-{os.getpid()}"
+        flags = ["--rehearse", "--parts", "19", "--session", name]
+        plan = start("--plan", *flags, trap=True)
+        if plan.stdout.strip() != "rehearsal" or plan.returncode != 0:
+            self.fail(f"no start was made, since `--plan --rehearse --parts 19` printed {plan.stdout.strip()[:200]!r} and ended with {plan.returncode}")
+        holder = Path(tempfile.mkdtemp(prefix="chineasier-f1-rehearsal-n10-"))
+        self.addCleanup(shutil.rmtree, holder, True)
+        statuses: list[int] = []
+        for attempt in range(1, RETRIES + 2):
+            with open(holder / f"{attempt}.out", "wb") as out, open(holder / f"{attempt}.err", "wb") as err:
+                process = subprocess.Popen(
+                    [str(built()), *flags], cwd=tree(), env=environment(True), stdin=subprocess.DEVNULL, stdout=out, stderr=err,
+                )
+                try:
+                    status = process.wait(timeout=LIMIT)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+                    self.fail(f"the rehearsal of part 19 did not end within {LIMIT} seconds")
+            statuses.append(status)
+            self.assertNotEqual(status, TRAP_STATUS, "the rehearsal reached the function on the cursor")
+            if status != LOCK_STATUS:
+                break
+            time.sleep(RETRY_AFTER)
+        written = (holder / f"{len(statuses)}.out").read_text(errors="replace")
+        said = f"statuses {statuses}\nstdout:\n{written[-2000:]}"
+        self.assertEqual(statuses[-1], 0, "the rehearsal of part 19 did not end with 0\n" + said)
+        session = tree() / "data" / "harness" / "F.1" / name
+        last = written.rstrip("\n").split("\n")[-1]
+        self.assertEqual(last, str(session), "the last line is not the session folder's full path\n" + said)
+        self.assertTrue(Path(last).is_absolute() and Path(last).is_dir(), said)
+        done = subprocess.run(
+            [sys.executable, str(RECKON), str(session), str(holder / "results")],
+            cwd=holder, capture_output=True, text=True, timeout=120, check=False,
+        )
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertRegex(done.stdout, r"(?m)^s023 (holds|fails)\b", done.stdout)
+        for statement in range(1, 19):
+            self.assertRegex(done.stdout, rf"(?m)^s{statement:03d} none\b", done.stdout)
 
 
 if __name__ == "__main__":

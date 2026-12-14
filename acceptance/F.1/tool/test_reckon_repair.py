@@ -1,7 +1,7 @@
 """Statement 19 for what the build's repair added to the form of a session (harness/F.1/SESSION.md):
 a part done again is read from its last `start` mark (R5), the `rawscan` lines and the fields that the
 `reader_ended` event gained (R3), the `note` lines (R2), and a rehearsal's session, which gives its
-eighteen lines and no file, a statement given only over a part that was finished with no wait passed (S1), and
+nineteen lines (round seven: s023 after s018) and no file, a statement given only over a part that was finished with no wait passed (S1), and
 the order of the log, which is that of `rx` (S2).
 
 Each session is made up in `f1.py` and worked out by hand in the comments; each says in a line which
@@ -473,14 +473,15 @@ class FinishedParts(ReckonCase):
 
 
 class Rehearsal(ReckonCase):
-    """A session whose build.json says it is a rehearsal: its eighteen lines and no file."""
+    """A session whose build.json says it is a rehearsal: its nineteen lines and no file."""
 
-    def test_s019_rehearsal_a_rehearsals_session_prints_eighteen_lines_and_writes_no_file(self) -> None:
+    def test_s019_rehearsal_a_rehearsals_session_prints_nineteen_lines_and_writes_no_file(self) -> None:
         # Catches a result file written for a rehearsal: the plain session of statement 6, which holds, and
-        # seventeen statements without a part. The lines are those of any session, in order.
+        # seventeen statements without a part, and 23 (round seven, N1: "all the lines" is nineteen, s023 after s018, so a
+        # reckoning that stops at s018 fails here). The lines are those of any session, in order.
         out = self.reckon(capture.Statement6.session(), rehearsal=True)
         self.assertEqual(
-            [line.split()[0] for line in out.lines()], [f"s{n:03d}" for n in range(1, 19)], out.said(),
+            [line.split()[0] for line in out.lines()], [f"s{n:03d}" for n in [*range(1, 19), 23]], out.said(),
         )
         self.says(out, 6, "holds")
         self.assertEqual(out.files(), [], "the reckoning wrote a file for a rehearsal\n" + out.said())
@@ -490,7 +491,7 @@ class Rehearsal(ReckonCase):
         # table would have it, is judged by the real ten and fails; still no file.
         out = self.reckon(capture.Statement15.session(minutes=2), rehearsal=True)
         self.says(out, 15, "fails")
-        self.assertEqual(len(out.lines()), 18, out.said())
+        self.assertEqual(len(out.lines()), 19, out.said())  # N1: eighteen and s023, which is `none` for want of part 19
         self.assertEqual(out.files(), [], out.said())
 
     def test_s019_rehearsal_a_session_that_is_no_rehearsal_still_writes_its_results(self) -> None:

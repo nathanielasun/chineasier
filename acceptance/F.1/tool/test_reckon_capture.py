@@ -943,7 +943,9 @@ class TheReckoning(ReckonCase):
     def test_s019_a_part_that_is_not_in_the_session_gives_no_result_and_says_so(self) -> None:
         out = self.reckon(Statement6.session())
         self.says(out, 6, "holds")
-        for number in range(1, 19):
+        # Round seven, N1: 23 is one of the statements that give `none` for a part that is not there; the loop is over all
+        # nineteen lines (`range(1, 19)` was the eighteen, and would leave a result file or a missing line for 23 unseen).
+        for number in [*range(1, 19), 23]:
             if number != 6:
                 self.assertFalse(out.has(number), f"s{number:03d}.json was written for a part that is not there")
                 self.assertRegex(out.stdout, rf"(?m)^s{number:03d} none\b", out.said())
