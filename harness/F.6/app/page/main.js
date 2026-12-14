@@ -936,6 +936,23 @@ async function session() {
   const before = scripted ? 300 : 3000;
   const parts = plan.again ? 7 : 6;
   const title = (n, what) => `Part ${n} of ${parts}: ${what}`;
+  if (plan.sleep) {
+    // `--sleep` (P11): the sleep part alone, as the key S below gives it, from one command.
+    show(
+      "F.6: the sleep part alone",
+      `<p>This session measures one part of the map's test alone: whether the drawing comes back
+       after the machine sleeps. It takes about two minutes.</p>
+       ${powerNote(plan.power)}
+       <p>Press <kbd>Return</kbd> to begin.</p>`,
+    );
+    await key(["Enter"], "Enter");
+    if (screen === "full") {
+      await invoke("set_full", { on: true });
+      await settle();
+    }
+    await sleepAlone();
+    return;
+  }
   show(
     "F.6: the map at full size",
     `<p>This session measures whether the map of file 08 can be drawn at full size on this
@@ -1057,18 +1074,20 @@ async function sleepAlone() {
   await done();
 }
 
-/** The last panel: where the log is and how to work out the results, in text that can be copied. */
+/**
+ * The last panel: where the log is, in text that can be copied, and that the lead works out
+ * the results (P11): the owner makes no folder and runs no reckoning.
+ */
 async function done() {
   part = "done";
-  const results = `${plan.session}-results`;
   show(
     "The session is done",
-    `<p>Thank you. The log is in <code>${plan.session}</code>. To work out the results, run these
-     two lines in a terminal at the top of the repository:</p>
-     <p><code>mkdir -p ${results}</code></p>
-     <p><code>python3 harness/F.6/reckon.py --session ${plan.session} --results ${results}</code></p>
-     <p>The text of this box can be selected and copied with <kbd>Command</kbd> and <kbd>C</kbd>,
-     and the terminal that started the harness shows the session's folder too.</p>
+    `<p>Thank you. The session's log is in this folder:</p>
+     <p><code>${plan.session}</code></p>
+     <p>Make no folder and run no reckoning: tell the lead that the session is done, and the
+     lead works out the results. The terminal that started the harness shows the same folder as
+     its last line once the harness has closed, and the text of this box can be selected and
+     copied with <kbd>Command</kbd> and <kbd>C</kbd>.</p>
      <p>Press <kbd>Return</kbd> to close the harness.</p>`,
     "middle",
     true,

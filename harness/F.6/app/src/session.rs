@@ -25,6 +25,8 @@ pub fn repository() -> PathBuf {
 pub struct Session {
     /// The session's folder, from the top of the repository.
     pub name: String,
+    /// The session's folder, its full path, which the harness prints as its last line.
+    pub folder: PathBuf,
     file: File,
 }
 
@@ -61,6 +63,7 @@ impl Session {
         file.flush()?;
         Ok(Self {
             name: format!("data/harness/F.6/{name}"),
+            folder,
             file,
         })
     }

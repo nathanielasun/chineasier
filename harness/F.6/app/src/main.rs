@@ -3,10 +3,15 @@
 //!
 //! ```text
 //! f6-harness              the owner's session
+//! f6-harness --sleep      the owner's session of the sleep part alone, as the key S on the
+//!                         introduction gives it
 //! f6-harness --scripted   an agent's short run, which gives no result
 //! f6-harness --sheet FILE writes the made-up sheet's reply to FILE as JSON and ends,
 //!                         opening no window
 //! ```
+//!
+//! A session's last line on the standard output, at every end of the window, is the full
+//! path of the session's folder and nothing else.
 
 mod panel;
 mod power;
@@ -16,7 +21,7 @@ mod sheet;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -28,17 +33,29 @@ use power::Power;
 use session::Session;
 use sheet::Sheet;
 
-const USAGE: &str = "usage: f6-harness [--scripted | --sheet FILE]";
+const USAGE: &str = "usage: f6-harness [--scripted | --sleep | --sheet FILE]";
 
 enum Mode {
-    Window { scripted: bool },
+    /// A window: an agent's scripted run, or the owner's session, of the sleep part alone
+    /// where `sleep`.
+    Window { scripted: bool, sleep: bool },
     Sheet(PathBuf),
 }
 
 fn mode(words: &[String]) -> Result<Mode, String> {
     match words {
-        [] => Ok(Mode::Window { scripted: false }),
-        [flag] if flag == "--scripted" => Ok(Mode::Window { scripted: true }),
+        [] => Ok(Mode::Window {
+            scripted: false,
+            sleep: false,
+        }),
+        [flag] if flag == "--scripted" => Ok(Mode::Window {
+            scripted: true,
+            sleep: false,
+        }),
+        [flag] if flag == "--sleep" => Ok(Mode::Window {
+            scripted: false,
+            sleep: true,
+        }),
         [flag, path] if flag == "--sheet" => Ok(Mode::Sheet(PathBuf::from(path))),
         _ => Err(USAGE.to_owned()),
     }
@@ -57,7 +74,7 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
-        Ok(Mode::Window { scripted }) => match run(scripted) {
+        Ok(Mode::Window { scripted, sleep }) => match run(scripted, sleep) {
             Ok(0) => ExitCode::SUCCESS,
             Ok(code) => ExitCode::from(u8::try_from(code).unwrap_or(1)),
             Err(error) => {
@@ -82,17 +99,30 @@ const ENDED_BY_THE_CLOCK: i32 = 3;
 /// The status asked for by `finish` or by the clock. Tauri's event loop on macOS does not
 /// hand back the code that a request to exit carried, so the application keeps it here.
 static STATUS: AtomicI32 = AtomicI32::new(0);
+/// Set once the end is asked for: nothing more is said on the terminal, so that the session's
+/// folder, printed when the window has closed, stays the last line.
+static ENDING: AtomicBool = AtomicBool::new(false);
 
 /// Ends the application with `code` as its status.
 fn end(app: &AppHandle, code: i32) {
     STATUS.store(code, Ordering::SeqCst);
+    ENDING.store(true, Ordering::SeqCst);
     app.exit(code);
+}
+
+/// Prints a line on the terminal the harness was started from, unless the end is asked for.
+fn say(text: &str) {
+    if !ENDING.load(Ordering::SeqCst) {
+        println!("f6-harness: {text}");
+    }
 }
 
 /// What the application holds while it runs.
 struct Harness {
     /// Started with `--scripted`: it never sleeps the machine and never goes to full screen.
     scripted: bool,
+    /// Started with `--sleep`: the session is the sleep part alone.
+    sleep: bool,
     /// The made-up sheet, worked out once before the first asking.
     sheet: Sheet,
     /// What Rust measured of the last asking for the sheet.
@@ -111,7 +141,9 @@ struct Harness {
 #[derive(Serialize, Clone)]
 struct Plan {
     scripted: bool,
-    /// The session's folder, from the top of the repository.
+    /// The session is the sleep part alone (`--sleep`).
+    sleep: bool,
+    /// The session's folder, its full path.
     session: String,
     /// Where the legs of the rule are shown: `window`, where the screen shows the window's
     /// 1,400 by 900 points under its menu bar, and otherwise `full`, at full screen.
@@ -147,6 +179,7 @@ impl Plan {
     fn measure(
         window: &WebviewWindow,
         scripted: bool,
+        sleep: bool,
         session: String,
         shown: (f64, f64),
         power: Power,
@@ -179,6 +212,7 @@ impl Plan {
         };
         Ok(Self {
             scripted,
+            sleep,
             session,
             screen,
             again,
@@ -266,7 +300,8 @@ fn harness_plan(
     let plan = Plan::measure(
         &window,
         state.scripted,
-        session.name.clone(),
+        state.sleep,
+        session.folder.display().to_string(),
         (width, height),
         state.power,
         state.panel,
@@ -284,7 +319,7 @@ fn harness_plan(
         plan.screen,
         u8::from(plan.again)
     );
-    println!("f6-harness: {screen}");
+    say(&screen);
     session
         .append(&[screen])
         .map_err(|error| format!("the log could not be written: {error}"))?;
@@ -307,7 +342,7 @@ fn log_lines(state: State<'_, Harness>, lines: Vec<String>) -> Result<(), String
 /// whoever watches a scripted run.
 #[tauri::command]
 fn note(text: String) {
-    println!("f6-harness: {text}");
+    say(&text);
 }
 
 /// Puts the window to full screen, or back. Refused in a scripted run.
@@ -345,19 +380,20 @@ async fn sleep_machine(state: State<'_, Harness>) -> Result<(), String> {
     }
 }
 
-/// Ends the application with `code`, saying where the session is.
+/// Ends the application with `code`. The session's folder is printed once the window has
+/// closed.
 #[tauri::command]
-fn finish(app: AppHandle, state: State<'_, Harness>, code: i32) -> Result<(), String> {
-    let name = state.session.lock().map_err(poisoned)?.name.clone();
-    println!("f6-harness: the session is in {name}");
+fn finish(app: AppHandle, code: i32) {
+    say("the session is done");
     end(&app, code);
-    Ok(())
 }
 
-/// Opens the window and returns the application's status when it ends.
-fn run(scripted: bool) -> tauri::Result<i32> {
+/// Opens the window and returns the application's status when it ends, having printed the
+/// session's folder, its full path, as its last line.
+fn run(scripted: bool, sleep: bool) -> tauri::Result<i32> {
     let mut session = Session::start(scripted)?;
     let name = session.name.clone();
+    let folder = session.folder.clone();
     println!("f6-harness: the session is {name}");
     // Read once, as the harness starts, and written into a line that the form does not list.
     let power = Power::read();
@@ -368,6 +404,7 @@ fn run(scripted: bool) -> tauri::Result<i32> {
     let panel = Panel::read();
     let harness = Harness {
         scripted,
+        sleep,
         sheet: Sheet::made_up(),
         last_reply: Mutex::new(ReplyMeasure::default()),
         session: Mutex::new(session),
@@ -402,6 +439,7 @@ fn run(scripted: bool) -> tauri::Result<i32> {
                 let first = Plan::measure(
                     &window,
                     scripted,
+                    sleep,
                     String::new(),
                     (AREA_WIDTH, AREA_HEIGHT),
                     power,
@@ -417,10 +455,10 @@ fn run(scripted: bool) -> tauri::Result<i32> {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
                     std::thread::sleep(SCRIPTED_LIMIT);
-                    println!(
-                        "f6-harness: the scripted run ended by the clock after {} s",
+                    say(&format!(
+                        "the scripted run ended by the clock after {} s",
                         SCRIPTED_LIMIT.as_secs()
-                    );
+                    ));
                     end(&handle, ENDED_BY_THE_CLOCK);
                 });
             }
@@ -428,6 +466,9 @@ fn run(scripted: bool) -> tauri::Result<i32> {
         })
         .build(tauri::generate_context!())?;
     let returned = app.run_return(|_, _| {});
+    ENDING.store(true, Ordering::SeqCst);
+    // The last line, at every end of the window: the session's folder, and nothing else.
+    println!("{}", folder.display());
     let asked = STATUS.load(Ordering::SeqCst);
     Ok(if asked != 0 { asked } else { returned })
 }
