@@ -39,10 +39,13 @@ pub const FORCE_AGE_MS: f64 = 30.0;
 /// and from a contact that lies within this distance of the touch, in mm (N2).
 pub const FORCE_DIST_MM: f64 = 5.0;
 
+/// A scan's pen contact as (x, y, pressure): x and y from 0 to 1 from the lower left, as the
+/// `contact` line has them, and the pressure the float at byte 52.
+pub type Contact = (f64, f64, f64);
+
 /// The private path's latest scan: when it was received, on the application's clock, and its
-/// pen's contact, if it had one, as (x, y, pressure): x and y from 0 to 1 from the lower left, as
-/// the `contact` line has them, and the pressure the float at byte 52.
-static LATEST: Mutex<Option<(f64, Option<(f64, f64, f64)>)>> = Mutex::new(None);
+/// pen's contact, if it had one.
+static LATEST: Mutex<Option<(f64, Option<Contact>)>> = Mutex::new(None);
 
 /// The pen's stroke in hand in part 19: its number, its points so far, and the line of its first
 /// point while that waits for the second.
@@ -56,7 +59,7 @@ static STROKE: Mutex<Option<Stroke>> = Mutex::new(None);
 
 /// The reader received a scan at `rx`, and took `pen` for the pen's contact, or none. The
 /// reader's thread.
-pub fn scan(rx: f64, pen: Option<(f64, f64, f64)>) {
+pub fn scan(rx: f64, pen: Option<Contact>) {
     if let Ok(mut latest) = LATEST.lock() {
         *latest = Some((rx, pen));
     }
