@@ -50,6 +50,7 @@ ATLAS = {
     "draw_ms": 412.5,
     "ratio": 2,
 }
+# The atlas as drawn (glyphs of 14 and 56 points) is what `side_*` says; `side_*_alt` is the other reading.
 CONTEXT = {"lost": 1, "restored": 1, "renewed": 0, "renewed_ok": 0, "pixel_ok": 1, "lock_screen": 0, "no_context": 0}
 
 
@@ -70,7 +71,8 @@ S2_NAMES = leg_names("full_28", "pinch_near", "pinch_through", "owner_near") | {
     "ink_small",
     "ink_large",
 }
-S3_NAMES = set(ATLAS)
+QUARTERS = {"read": 4, "blank": 0}
+S3_NAMES = set(ATLAS) | {"quarters_read", "quarters_blank"}
 S4_NAMES = {
     "context_lost",
     "context_restored",
@@ -186,6 +188,7 @@ def good() -> dict[str, list[str]]:
     parts["stutter-near"] = ["answer name=stutter-near value=0"]
     parts["atlas"] = [fields("atlas", ATLAS)]
     parts["ink"] = ["ink small=1200 large=17000"]
+    parts["quarters"] = [fields("quarters", QUARTERS)]
     parts["context"] = [fields("context", CONTEXT)]
     parts["wake"] = leg("wake", [16] * 95 + [25] * 5)
     parts["sheet-back"] = ["answer name=sheet-back value=1"]
@@ -241,7 +244,7 @@ class Reckoned(unittest.TestCase):
         files = sorted(p.name for p in results.iterdir())
         found = {}
         for name in files:
-            self.assertRegex(name, r"^s00[1-5]\.json$", "a file that is no result")
+            self.assertRegex(name, r"^(s00[1-5]|s009)\.json$", "a file that is no result")
             found[name[:4]] = json.loads((results / name).read_text())
         return Outcome(done, found, files)
 
@@ -366,6 +369,7 @@ class Holds(Reckoned):
         s3 = self.form(out, "s003", "holds")
         for key, value in ATLAS.items():
             self.assertAlmostEqual(value, s3[key], places=6, msg=key)
+        self.assertEqual((4, 0), (s3["quarters_read"], s3["quarters_blank"]))
         s4 = self.form(out, "s004", "holds")
         self.assertEqual((1, 1, 0, 0, 1, 0, 0, 1), tuple(s4[k] for k in (
             "context_lost", "context_restored", "context_renewed", "renewed_ok", "pixel_ok",
@@ -722,6 +726,7 @@ class Statement3(Reckoned):
     def atlas(self, **changes: object) -> Outcome:
         parts = good()
         parts["atlas"] = [fields("atlas", {**ATLAS, **changes})]
+        parts["quarters"] = [f"quarters read={4 * int(changes.get('pages', 1))} blank=0"]
         return self.reckon(parts)
 
     def test_s006_s003_each_condition_of_the_rule(self) -> None:
@@ -749,6 +754,7 @@ class AtlasInPages(Reckoned):
         parts = good()
         del parts["atlas"]
         parts["atlas"] = [fields("atlas", {**ATLAS, **self.PAGES})]
+        parts["quarters"] = ["quarters read=8 blank=0"]  # 4 for each of the 2 pages
         s3 = self.form(self.reckon(parts), "s003", "fails")
         self.assertAlmostEqual(3200.5, s3["draw_ms"], places=6)
         self.assertEqual(2, s3["pages"])
@@ -939,7 +945,7 @@ class Lacking(Reckoned):
         cases = {
             "s001": [drop("pinch-far"), drop("stutter-far"), drop("owner-far"), only_warm_up("far", "far")],
             "s002": [drop("pinch-through"), drop("stutter-near"), drop("owner-near"), drop("full-28"), drop("pinch-near"), drop("ink")],
-            "s003": [drop("atlas")],
+            "s003": [drop("atlas"), drop("quarters")],
             "s004": [drop("context"), drop("wake"), drop("sheet-back")],
             "s005": [drop("json"), drop("binary"), lambda p: p.update(json=p["json"][:9]), lambda p: p.update(binary=p["binary"][:9])],
         }

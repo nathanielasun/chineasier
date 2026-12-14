@@ -413,8 +413,11 @@ of the files under `harness/F.6/app/page/` with a plain number, not an expressio
   and one for the sleep part alone, each on one line, whole, to be run from the top of the
   repository, as `harness/F.6/app/target/release/f6-harness` and the same with `--sleep`
   after it (the application takes `--sleep`: the sleep part alone, as the key S on the
-  introduction does). Before its section on the reckoning it asks the owner to make no folder and
-  to run no reckoning, says to tell the lead when the session is done, and to have the adapter in
-  and Low Power Mode off. The section on the reckoning stays, for the lead. The harness's last
+  introduction does). The section on the reckoning keeps its heading `## Working out the
+  results`, and stays, for the lead; everything of the sheet above that heading is the owner's.
+  There, no command begins with `cd` (every command is whole and is run from the top of the
+  repository), and the words `mkdir` and `reckon.py` do not stand. It asks the owner, in the words
+  "Make no folder and run no reckoning", to do neither; says, in the words "tell the lead", to tell
+  the lead when the session is done; and says to have the adapter in and Low Power Mode off. The harness's last
   line on its standard output, at every end it brings about itself, is the full path of the
   session's folder, and nothing else on the line.
