@@ -212,5 +212,51 @@ class Statement15Numbers(ReckonCase):
         )
 
 
+class Statement3Numbers(ReckonCase):
+    """Z4: `pressed_share_click` is gone, `click_strokes` counts the strokes that clicked."""
+
+    def test_s019_z4_the_strokes_of_part_3_that_have_a_click_are_counted_once_each(self) -> None:
+        # Three clicked strokes of part 3 (stage 1) of `doc_log`, and: a second stage 1 line for the first of them (still one
+        # stroke), a stroke whose only line has stage 2 (counts: stage 1 or more), a stroke with a line of stage 0 alone
+        # (no), and a line of stage 1 whose stroke is -1 (no). 4 in all. Wrong reckoning caught: counting lines (5, or 6 with
+        # the -1 one), only stage 1 (3), or the stage 0 stroke.
+        log = doc_log(clicks=3)
+        first = [row["stroke"] for row in log.rows if row["kind"] == "pressure" and row["part"] == 3][0]
+        log.put("pressure", 5300, 5400, part=3, tag="click", stroke=first, value=9, stage=1)
+        two = log.touch_stroke(3, "click", [0], t0=9000, own=100)
+        log.put("pressure", 8995, 9095, part=3, tag="click", stroke=two, value=8, stage=2)
+        none = log.touch_stroke(3, "click", [0], t0=10000, own=100)
+        log.put("pressure", 9995, 10095, part=3, tag="click", stroke=none, value=3, stage=0)
+        log.put("pressure", 11000, 11100, part=3, tag="click", stroke=-1, value=8, stage=1)
+        out = self.reckon(log)
+        data = self.check(out, 3, "holds", ["click_strokes"], {"click_strokes": 4})
+        self.assertNotIn("pressed_share_click", data["numbers"])
+
+    def test_s019_z4_a_click_in_part_1_is_no_stroke_of_part_3(self) -> None:
+        # The firm stroke of part 1 clicks (stage 1) and part 3 has its two clicked strokes: 2. Wrong reckoning caught:
+        # counting the strokes of part 1 (3).
+        out = self.reckon(doc_log(firm_events=[(3015, 8, None, 1)]))
+        self.check(out, 3, "holds", ["click_strokes"], {"click_strokes": 2})
+
+    def test_s019_z4_part_3_with_no_click_has_none_and_the_rule_is_unchanged(self) -> None:
+        # Outside the rule: a stroke of part 3 with a line of stage 0 alone is no click; `click_strokes` is 0 and statement 3
+        # holds on part 1's pressures as before.
+        log = doc_log(clicks=False)
+        sid = log.touch_stroke(3, "click", [0], t0=5000, own=100)
+        log.put("pressure", 4995, 5095, part=3, tag="click", stroke=sid, value=2, stage=0)
+        out = self.reckon(log)
+        self.check(out, 3, "holds", ["click_strokes"], {"click_strokes": 0})
+
+    def test_s019_z4_a_session_without_part_1_still_gives_none(self) -> None:
+        # Passes now: statement 3 still asks for part 1 (the first sitting decides it).
+        log = Log().devices()
+        for t0 in range(5000, 15000, 1000):
+            sid = log.touch_stroke(3, "click", [0], t0=t0, own=100)
+            log.put("pressure", t0 - 5, t0 + 95, part=3, tag="click", stroke=sid, value=8, stage=1)
+        out = self.reckon(log)
+        self.assertRegex(out.stdout, r"(?m)^s003 none: no part 1 in the session$", out.said())
+        self.assertFalse(out.has(3))
+
+
 if __name__ == "__main__":
     unittest.main()

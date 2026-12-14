@@ -269,23 +269,25 @@ result gains, from the private path's touching samples (R1, R2):
   or not part 15 is in the session.
 
 **3** (documented path, parts 1 and 3): `pressed_share_light`, `pressed_share_normal`,
-`pressed_share_firm`, `pressed_share_click`, `pressure_events_no_click`. A `pressure` line
+`pressed_share_firm`, `pressure_events_no_click`, `stage0_events`, `stage0_events_with_value` and `click_strokes`. A `pressure` line
 is for a touch's point when its `stroke` is the point's, its `rx` is not after the point's
 and is the newest such, and the point's `rx` minus the event's is at most 25 (`force_stale_ms`);
 the point has a pressure when that event's `value` is above 0. A `pressure` line of part 1
 whose `stage` is 1 or more is a click's: it is left out altogether (it is no event for a point
 and is not counted), and a stroke of part 1 that has one is a stroke with a click and is left
 out of the shares. The share of a set is over the moving `touch` samples of its strokes in
-part 1 that have no click. `pressed_share_click` is over all
-the `touch` samples of the strokes of part 3 (`tag` `click`), since a click does not
-move; there the events of every stage count. `pressure_events_no_click` counts the `pressure` lines of part 1 whose stage is 0, in strokes
+part 1 that have no click. (`pressed_share_click`, which round five gave, is dropped from the result (Z4): it was over two samples
+a click and turned on whether the release's line came before the touch's `up`, so that the same ten clicks gave 0.58 in one sitting
+and 0.0 in the other.) `pressure_events_no_click` counts the `pressure` lines of part 1 whose stage is 0, in strokes
 that have no click. The rule holds when
 each set's share is under 0.01.
 
-Two numbers outside the rule (X8) tell whether the pad's pressure events carry a value below a click at all: `stage0_events` counts
-every `pressure` line of parts 1 and 3 whose `stage` is 0 and whose `stroke` is not -1, and `stage0_events_with_value` those of them
-whose `value` is above 0. Unlike `pressure_events_no_click` they are over every stroke of the two parts, the strokes that have a
-click included, and they leave out a line of `stroke` -1.
+Three numbers outside the rule (X8, Z4) count pressures and tell whether the pad's pressure events carry a value below a click at all:
+`stage0_events` counts every `pressure` line of parts 1 and 3 whose `stage` is 0, the lines of `stroke` -1 included (Z4: they were left
+out until round six), and `stage0_events_with_value` those of them whose `value` is above 0. Unlike `pressure_events_no_click` they are over every
+stroke of the two parts, the strokes that have a click included. `click_strokes` is the number of distinct strokes of part 3, none of them
+-1, that have a `pressure` line of `stage` 1 or more (among the lines read: a stroke with two such lines is one, and a line of stroke -1
+makes none). The rule does not change, and statement 3 still asks for part 1: a session without it gives `none`.
 
 A `pressure` line whose `stroke` is -1 is for no touch, and **never makes -1 a stroke with a click**: a line of
 stage 1 or more with `stroke` -1 takes nothing out, and a line of stage 0 with `stroke` -1 is counted by

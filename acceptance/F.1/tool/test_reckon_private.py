@@ -208,7 +208,7 @@ class Statement3Round5(ReckonCase):
         log = doc_log(clicks=10)
         log.pass_key(3, 20000, "clicks")
         out = self.reckon(log)
-        data = self.check(out, 3, "holds", values={"pressed_share_click": 1.0})
+        data = self.check(out, 3, "holds", values={"click_strokes": 10})  # round six (Z4): was `pressed_share_click` 1.0
         self.assertRegex(data["note"], r"the wait clicks was passed in part 3")
 
     def test_s019_r3_a_pass_of_clicks_with_nine_clicked_strokes_gives_no_verdict(self) -> None:

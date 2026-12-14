@@ -256,19 +256,20 @@ def doc_log(light_events=(), normal_events=(), firm_events=(), clicks=True) -> L
 
 class Statement3(ReckonCase):
     NAMES = [
-        "pressed_share_light", "pressed_share_normal", "pressed_share_firm", "pressed_share_click",
-        "pressure_events_no_click",
+        "pressed_share_light", "pressed_share_normal", "pressed_share_firm", "pressure_events_no_click",
     ]
 
     def test_s019_s003_holds_when_no_pressure_comes_below_a_click(self) -> None:
+        # Round six (Z4): `pressed_share_click` is no longer in the result (it was 1.0 here).
         out = self.reckon(doc_log())
-        self.check(
+        data = self.check(
             out, 3, "holds", self.NAMES,
             {
                 "pressed_share_light": 0, "pressed_share_normal": 0, "pressed_share_firm": 0,
-                "pressed_share_click": 1.0, "pressure_events_no_click": 0,
+                "pressure_events_no_click": 0,
             },
         )
+        self.assertNotIn("pressed_share_click", data["numbers"])
 
     def test_s019_s003_fails_when_pressure_comes_while_moving(self) -> None:
         # One event at rx 1015: the points at 1020, 1030 and 1040 have it, at ages 5, 15 and 25
@@ -383,15 +384,16 @@ class Statement3(ReckonCase):
         return log
 
     def test_s019_x8_the_events_below_a_click_and_those_that_carry_a_value_are_counted_apart(self) -> None:
-        # Stage 0, stroke not -1, over parts 1 and 3: light 2 (one with a value), firm 1 (7, in a stroke that has a click),
-        # part 3 two (one with a value): 5 events, 3 with a value. `pressure_events_no_click` is its own number: the
+        # Stage 0 over parts 1 and 3, a line of stroke -1 included (round six, Z4: they were left out, 5 and 3): part 1: light 2
+        # (one with a value), normal 1 (value 3, of stroke -1), firm 1 (7, in a stroke that has a click); part 3 three (values
+        # 2, 0 and 9, the last of stroke -1): 7 events, 5 with a value. `pressure_events_no_click` is its own number: the
         # two of the light stroke and the one of stroke -1 (3), not the firm stroke's. Wrong reckoning caught: leaving the
-        # firm stroke's event out because the stroke has a click (4 and 2), counting the lines of stroke -1 (7 and 5),
-        # reading part 1 alone (3 and 2), or counting stage 1 or more.
+        # lines of stroke -1 out (5 and 3), leaving the firm stroke's event out because the stroke has a click (6 and 4),
+        # reading part 1 alone (4 and 3), or counting stage 1 or more.
         out = self.reckon(self.stage0_log())
         self.check(
             out, 3, "holds", ["stage0_events", "stage0_events_with_value"],
-            {"stage0_events": 5, "stage0_events_with_value": 3, "pressure_events_no_click": 3},
+            {"stage0_events": 7, "stage0_events_with_value": 5, "pressure_events_no_click": 3},
         )
 
     def test_s019_x8_with_no_event_of_stage_0_both_numbers_are_there_and_nought(self) -> None:
