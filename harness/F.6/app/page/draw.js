@@ -587,11 +587,18 @@ export class Scene {
       for (let k = from; k < to; k++) {
         const x = left + (k - from) * h;
         const y = top + row * h;
+        // A character whose own state has a value stands on a square in its colour, the whole
+        // of its box, and is drawn in full Ink, not in an unmet word's pale ink (P5: file 08 is
+        // of two minds here, and this is the lead's recommendation, put to the owner).
+        let ink = alpha;
         if (split) {
           const own = stateOf(CHARACTER_STATES + cs[k]);
-          if (own.state === STATE.VALUE) square(x + THIN, y + THIN, h - 2 * THIN, h - 2 * THIN, scaleColour(own.value));
+          if (own.state === STATE.VALUE) {
+            square(x, y, h, h, scaleColour(own.value));
+            ink = 1;
+          }
         }
-        glyph(cs[k], x, y, h, alpha, big);
+        glyph(cs[k], x, y, h, ink, big);
       }
     });
     return true;
