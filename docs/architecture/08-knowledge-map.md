@@ -62,7 +62,7 @@ them, and `build` only reads them. Every value in them is a whole number or a co
 | File | Columns | Holds |
 |---|---|---|
 | `registry/regions.tsv` | `region`, `parent`, `anchor` | One row for each region (4.2). `region` is a code, `r` and four digits. `parent` is a region's code, or empty for a region of the top level. `anchor` says what the region stands for: a concept code, `category:` and a value of file 01's `pattern.category`, `grammar` for the region that holds the categories, or `rest`. The fields sheet has three registries of its own (file 09 section 2.5). |
-| `registry/spans.tsv` | `region`, `from`, `to`, `inner` | One row for each region: which cells are its (4.3). `from` and `to` are angles in ticks, 7,200 to a full turn, counted clockwise from straight up, with `from` less than `to`. `inner` is the square of a distance from the middle, in cells. |
+| `registry/spans.tsv` | `region`, `from`, `to`, `inner` | One row for each region: which steps are its (4.3). `from` and `to` are angles in ticks, 7,200 to a full turn, counted clockwise from straight up, with `from` less than `to`. `inner` is a distance number (4.3): sixteen times the square of a distance from the middle, in units. |
 | `registry/layout.tsv` | `node`, `ord`, `i`, `j`, `w`, `region` | The block of each word and pattern on the meanings sheet (4.1). `ord` is the tile's number in the order of placing over the whole sheet (4.3): 0 for the first, and counted on from build to build. `i` is the step the block begins at, `j` its row, and `w` its width in steps. `region` is the region the word was placed in. |
 
 - **A row is never deleted and never changed** once a build made from the registries has
@@ -369,34 +369,70 @@ twenty times the first one without knowing where it will grow. Room set aside in
 would be wrong almost everywhere, and would leave the first sheet nearly empty. The sheet
 therefore grows outward, where there is always room.
 
-**The measures.** All are worked out from a cell's `x` and `y`.
+**The measures.** All are whole numbers worked out from a row's `i`, `j` and `w` (4.1).
+They are counted in quarter units, in which the centre of every step, and of a block of
+any width, is a whole number.
 
-- **Distance** from the middle is compared as `x² + y²`, a whole number.
-- **The angle** of a cell is that of its centre, clockwise from straight up, in ticks from
-  0 up to and not including 7,200: `atan2(x, −y)`, turned into ticks. The eight directions
-  along the axes and the diagonals are taken as exact multiples of 900. No other cell's
-  centre can lie exactly on a whole tick, so ordinary double-precision arithmetic decides
-  the rest. The cell 0, 0 has the angle 0.
+- **A step's centre.** Step `s` of a block, counted from 0 up to and not including `w`,
+  has its centre at `SX = 4(i + s) + 2` and `SY = 8j + 4`.
+- **A block's centre** is at `CX = 4i + 2w` and `CY = 8j + 4`.
+- **Distance** from the middle is compared as a **distance number**: `SX² + SY²` for a
+  step, and `D = CX² + CY²` for a block. It is sixteen times the square of the distance in
+  units.
+- **The angle** of a step is that of its centre, clockwise from straight up, in ticks from
+  0 up to and not including 7,200: `atan2(SX, −SY)`, turned into ticks. The eight
+  directions along the axes and the diagonals are taken as exact multiples of 900. No
+  other centre can lie exactly on a whole tick, so ordinary double-precision arithmetic
+  decides the rest.
 
 **A region is a wedge.** It owns a span of angles round the middle of the sheet, and a
 sub-region owns part of its parent's span.
 
-- A cell lies in a span when its angle is at least `from` and less than `to`, and its `x²
-  + y²` is at least `inner`.
-- Spans that hold the same cell are those of a region and of regions inside it. The
-  innermost has the cell.
-- The cells of a region's span that no sub-region has are for its own words.
+- A step lies in a span when its angle is at least `from` and less than `to`, and its
+  distance number is at least `inner`.
+- Spans that hold the same step are those of a region and of regions inside it. The
+  innermost has the step.
+- The steps of a region's span that no sub-region has are its own.
+- **A region may give a block to one of its own words** when at least one of the block's
+  steps is the region's own. One step is enough, and not every step, because a block
+  several steps long would otherwise never fit the tip of a wedge. So a plate may reach
+  over the boundary of its region, by less than its own length.
 
-**A word takes the free cell of its region that is nearest the middle**: of the cells that
-its region has and that no row of `layout.tsv` holds, the one with the least `x² + y²`,
-and of several at that distance the one with the smallest angle.
+**A word takes the free block of its region that is nearest the middle.** A block is free
+when no row of `layout.tsv` holds any of its steps. Of the free blocks of the word's width
+that its region may give, the word takes the first in this order:
 
-- Words are placed commonest first, by file 01's `word.zipf`, a word without one last, and
-  then by ID.
-- In the grammar region and its categories the order is not by commonness. Patterns are
-  placed in the order of their `syllabus_number`, each followed by the grammar words that
-  stand with it, and a grammar word that no pattern uses comes last. Grammar words that
-  come together are placed in the order of their IDs.
+1. the one with the least `D`;
+2. of several, the one in the earliest quarter of the turn, which is quarter 0 where `CX`
+   is at least 0 and `CY` is under 0, quarter 1 where `CX` is over 0 and `CY` at least 0,
+   quarter 2 where `CX` is at most 0 and `CY` over 0, and quarter 3 otherwise;
+3. of several in one quarter, the one with the least `CX` in quarter 0, the least `CY` in
+   quarter 1, the least `−CX` in quarter 2 and the least `−CY` in quarter 3.
+
+- This is the order of the least distance and then of the smallest angle, decided without
+  working an angle out. Two centres can lie at one distance on angles that
+  double-precision arithmetic would not order alike in every language the rule is written
+  in, and three whole numbers cannot differ.
+- The three numbers are compared one after another and never packed into one. So the order
+  sets the sheet no largest size short of 16 million units from the middle, where a
+  distance number stops being exact in double-precision arithmetic.
+- The blocks are searched a ring at a time, further out as each is used up, with no
+  largest distance assumed. A word for which no block is found within 2^20 units of the
+  middle is left unplaced, and the report of `layout place` names it. None is expected.
+
+**The order of placing** is one order over the whole sheet in each run. It has to be,
+since a block may reach over a boundary, and which of two neighbouring regions places
+first then decides whose word has it.
+
+- The patterns and grammar words of the grammar region and its categories come first.
+  Their order is not by commonness. Patterns are placed in the order of their
+  `syllabus_number`, each followed by the grammar words that stand with it, and a grammar
+  word that no pattern uses comes last. Grammar words that come together are placed in the
+  order of their IDs.
+- Every other word follows, commonest first, by file 01's `word.zipf`, a word without one
+  last, and then by ID.
+- The number a tile gets in this order is its `ord`. A later run counts on from the
+  greatest `ord` in `layout.tsv`.
 - So the angle says what kind of thing a word means, and the distance says how common it
   is. What the learner knows starts near the middle and spreads outward, and what comes
   next lies at its edge.
@@ -457,10 +493,13 @@ concept under it has a vector, or the mean has no length.
 
 **What this costs.**
 
-- Near the middle a narrow wedge may hold no cell at all: a wedge of four degrees first
-  holds one about five cells out. So the very commonest words of a small region stand a
-  little way from the middle, and such a region is a thin line of tiles there, with its
-  neighbours in meaning along it and not round it.
+- Near the middle a narrow wedge may hold no step at all: a wedge of fifteen degrees first
+  holds a block about four units out, and a sub-region may be far narrower than that. So
+  the very commonest words of a small region stand a little way from the middle, and such
+  a region is a thin line of tiles there, with its neighbours in meaning along it and not
+  round it.
+- A boundary between two regions is soft by less than one block, since a block needs only
+  one step in its region.
 - A region with sub-regions keeps a wedge that may stay empty for a long time.
 - Inside a region the order is by commonness alone: two words of very close meaning share
   a region, and need not be side by side.
@@ -472,6 +511,11 @@ concept under it has a vector, or the mean has no length.
   twice `span_min`.
 - A word placed by its vector (4.2) may prove, once its meaning is settled, to stand with
   the wrong kind.
+- A region's reach follows its share of the words, and nothing limits it. A trial
+  placement of made-up words, spread among the regions as the first day's are, reached 214
+  units from the middle at 13,000 words and 525 at 60,000. With nine tenths of all later
+  words sent to one region it reached 1,677 units at 60,000 and 1,962 at 80,000: the
+  placement held, and that region was one very long petal.
 
 ### 4.4 A later build
 
@@ -515,7 +559,7 @@ concept under it has a vector, or the mean has no length.
 5. **A word still held at the top** goes by the concepts closest to it, or to `rest`, as
    in 4.2.
 6. **Every new word and pattern is placed** by the rule of 4.3. A new word of a region
-   that already has tiles lands at its outer edge, or in a cell left free further in.
+   that already has tiles lands at its outer edge, or in a block left free further in.
 
 **Nothing is ever moved to make room.** A region that grows faster than its neighbours
 reaches further out than they do, and the sheet's outline stops being round. The words of
@@ -958,7 +1002,7 @@ The first four are the pipeline's, in `config.toml`. `fade_ms` is file 07's.
 | Not Sigma.js, which the first plan named | It draws dots joined by lines, and lays labels over them. Tiles, nested squares and regions would all be custom work on top. | Version 4 of November 2026, whose own site calls it a beta | |
 | WebGL 2 and not WebGPU | Whether an app's web view has WebGPU switched on is stated nowhere | Safari 15's release notes for WebGL 2; Safari 26's for WebGPU, which do not speak of a web view | |
 | A glyph atlas drawn with Canvas 2D from the bundled face | No tool in the build, and the face is used as it is | A signed-distance atlas was considered: its tools say nothing of Chinese, and fine brush strokes blur in it | Text drawn straight to the canvas, in the fallback |
-| The layout written by our own rule, in plain Python | The rule is a sort and a search for the nearest free cell. No library places points and promises never to move them. | UMAP's and t-SNE's ways of adding points were read: both fit new points to a stored embedding, and UMAP is reported to push them to the edge of a cluster | Rectangles set aside for each region with room to spare, which leaves the first sheet sparse |
+| The layout written by our own rule, in plain Python | The rule is a sort and a search for the nearest free block. No library places points and promises never to move them. | UMAP's and t-SNE's ways of adding points were read: both fit new points to a stored embedding, and UMAP is reported to push them to the edge of a cluster | Rectangles set aside for each region with room to spare, which leaves the first sheet sparse |
 | Region vectors from file 01's word vectors, with NumPy alone | A mean and a cosine | NumPy is already file 01's | |
 | Scrolling and pinching taken from the system's own events | They carry the system's speed and the learner's own scrolling direction | AppKit sends both to the view under the cursor; whether it still does with the cursor frozen is not documented | File 03's layer works both out from the touches it sees (its section 7) |
 | No map crate | Nothing here is a pure function worth testing without a window, except the pipeline's placement, which is Python | Design choice | A `map` module in the `lesson` crate |
