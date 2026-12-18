@@ -27,16 +27,20 @@ BRUSH = HARNESS / "app" / "src" / "brush.rs"
 NAMES = [
     "the_constants_are_the_briefs",
     "the_worked_stroke_gives_g_and_g_full_at_every_point",
+    "the_force_taken_as_full_belongs_to_each_point_and_a_point_with_no_force_uses_its_own",
     "an_empty_stroke_has_no_widths",
-    "a_stroke_of_one_point_has_its_own_share_and_no_speed",
+    "a_stroke_of_one_point_has_its_own_share_to_the_power_and_no_speed",
     "the_first_point_takes_the_share_of_the_second_when_it_arrives",
     "from_the_second_point_on_a_stroke_so_far_gives_the_widths_of_the_whole_stroke",
     "a_pause_over_the_cap_counts_as_the_cap_for_the_width_and_the_filters",
     "the_speed_over_a_pause_is_the_distance_over_the_whole_time",
-    "no_force_at_all_is_a_share_of_point_six",
+    "no_force_at_all_is_a_share_of_point_six_to_the_power",
     "a_point_with_no_force_takes_the_last_force_the_stroke_had",
-    "a_force_above_force_full_is_a_full_share_and_no_more",
+    "a_force_above_the_force_taken_as_full_is_a_full_share_and_no_more",
     "the_two_ways_differ_only_after_a_fall",
+    "a_touch_with_no_force_at_all_is_nothing_and_a_touch_of_a_tenth_already_shows",
+    "the_form_s_table_of_forces_at_rest_and_at_250_mm_s_for_each_full",
+    "a_width_in_mm_is_the_hair_plus_the_rest_of_the_weight_times_g_for_each_weight_and_full",
 ]
 
 
