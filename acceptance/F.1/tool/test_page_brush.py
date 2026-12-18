@@ -1,4 +1,4 @@
-"""Round seven, N5, N8 and N10: the page's words of part 19 (the brush) and the sheet's section for the third sitting.
+"""Round seven, N5, N8, N10, N13 and N14: the page's words of part 19 (the brush) and the sheet's section for the third sitting.
 
 Read as text, in the manner of `test_page.py`: the markup is taken out and the white space made one space. Only what the form fixes
 (harness/F.1/SESSION.md, "The page's and the sheet's words of part 19") is tried; the rest of the wording is the builder's. Nothing is
@@ -13,6 +13,11 @@ import unittest
 from test_page import PAGE, SHEET, page_text, plain
 
 PART = PAGE / "parts" / "p19.js"
+FAIR = (  # N13: a fair sitting, on the page and on the sheet, in these words (the form's "What a fair sitting is")
+    "Write each character whole.",
+    "Press Return while the writing is still on the stage.",
+    "On the free page, write a good deal.",
+)
 COMMAND = "harness/F.1/app/target/debug/f1-harness --hold-the-pointer --session session-3 --parts 19"
 
 
@@ -113,6 +118,14 @@ class Page(unittest.TestCase):
                 self.assertGreater(here, last, "the questions are not in the order lag, right, seen")
                 last = here
 
+    def test_s019_n13_the_first_screen_says_how_a_fair_sitting_is_written(self) -> None:
+        # Write each character whole, press Return while the writing is on the stage, and write a good deal on the free page:
+        # each sentence whole. Catches one of the three missing or worded otherwise.
+        text = plain(part_source())
+        for sentence in FAIR:
+            with self.subTest(sentence):
+                self.assertIn(sentence, text)
+
 
 class Sheet(unittest.TestCase):
     def test_s019_n8_the_table_of_the_parts_has_a_row_for_19_after_17(self) -> None:
@@ -164,6 +177,13 @@ class Sheet(unittest.TestCase):
                 with self.subTest(heading):
                     self.assertIn(sentence, plain(text[: command.start()]))
         self.assertGreaterEqual(seen, 3, "the sheet's older sections that give the reckoning's command were not found")
+
+    def test_s019_n13_the_third_sitting_says_how_a_fair_sitting_is_written(self) -> None:
+        # The same three sentences as the page's, in the third sitting's section. Catches a sheet that tells the owner less.
+        text = plain(third_sitting())
+        for sentence in FAIR:
+            with self.subTest(sentence):
+                self.assertIn(sentence, text)
 
 
 if __name__ == "__main__":
