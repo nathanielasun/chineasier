@@ -100,12 +100,13 @@ twice: each time the window vanishes, run the same command again, and the rehear
 where it stood, answering the watcher's question by itself. After the third start it ends by
 itself.
 
-Its record is in `data/harness/F.1/rehearsal-1/`, apart from your session's. To see the lines
-the results would give, run:
+Its record is in `data/harness/F.1/rehearsal-1/`, apart from your session's. The lead runs the
+reckoning now. The command stays here as the record of how the first two sittings were
+reckoned; to see the lines the results would give, it was:
 
     python3 harness/F.1/reckon.py data/harness/F.1/rehearsal-1 data/harness/F.1/rehearsal-1-results
 
-It prints its eighteen lines and writes no file, since a rehearsal gives no result. Two of them
+It prints its nineteen lines and writes no file, since a rehearsal gives no result. Two of them
 say `fails` by design: the rehearsal shortens part 15's ten minutes, and its watcher reads no
 pointer after part 18's kills. To rehearse again from the beginning, give another name, as
 `--rehearse --session rehearsal-2`. A folder holds one kind of session: a rehearsal is refused
@@ -192,6 +193,7 @@ The parts come in this order. The times are rough.
 | 15 | Ten minutes holding the pad, answering in turn a place, a character, a key and a short wait. | 11 |
 | 16 | Keys of the harness move the window, change its size, and send it to full screen and back while you hold the pad; touch after each. | 3 |
 | 17 | A key of the harness puts the machine to sleep; wait a full minute in the dark, wake it, move a finger for ten seconds, and take the pad again. | 4 |
+| 19 | The brush: write eight example characters and then anything you like, and see the ink drawn as a brush whose width comes from how firmly you press; keys change its weight and its ends. | 5 |
 
 In every part where you choose something, look at the screen and never at your hand.
 
@@ -260,8 +262,9 @@ What is new in each part:
   machine was woken two seconds after the screen went dark, before it had slept. Then wake it,
   log in if it asks, and come back to the harness's window.
 
-When the eight parts are done, the results come as for the first sitting, from the second
-sitting's folder:
+When the eight parts were done, the results came as for the first sitting, from the second
+sitting's folder. The lead runs the reckoning now. The command stays as the record of how the
+second sitting was reckoned:
 
     python3 harness/F.1/reckon.py data/harness/F.1/session-2 data/harness/F.1/session-2-results
 
@@ -270,17 +273,59 @@ Eleven of its eighteen lines say `none: no part N in the session`: those of stat
 reads part 1 as well as part 3; the lead reads part 3's clicks from the record. The other seven
 lines are those of the parts you sat.
 
+## The third sitting: the brush, part 19 alone
+
+The third sitting is part 19 alone, and takes about five minutes. The ink is drawn as a brush
+whose width comes from how firmly you press, thinned a little where the stroke is fast, and you
+see it as you write eight example characters and then anything you like.
+
+- **Plug in the power adapter** before you start: the machine runs on mains power, not on the
+  battery.
+- **Sit as you write**: at a table, the trackpad in front of you. Sit and hold your hand as you
+  did in the earlier sittings, with the heel of your hand off the trackpad; if no ink comes,
+  lift the whole hand and touch again.
+- **Build the harness again first**, with the command in "Build the harness" above.
+
+Then start it from the top folder of the repository, with this one command as it stands:
+
+    harness/F.1/app/target/debug/f1-harness --hold-the-pointer --session session-3 --parts 19
+
+The trial comes first, as at every start. Then press T once and let go: the pad is held. A
+character stands above the stage; write it with your finger. While it stands, these keys change
+how the same writing is drawn, and the strokes after it:
+
+- <kbd>1</kbd>, <kbd>2</kbd> and <kbd>3</kbd>: the brush's weight, 0.8 to 2.9 mm, 1.1 to 3.8 mm
+  (the start) and 1.4 to 5.0 mm wide on the trackpad.
+- <kbd>E</kbd>: the strokes' ends, thinning as the finger lifts (the start), or full to the end.
+- <kbd>Space</kbd>: clears the stage, to write the character again.
+- <kbd>Return</kbd>: goes on to the next character. After the eighth, a ninth step asks you to
+  write anything you like, and Return ends it too.
+
+Write each character whole. Press <kbd>Return</kbd> while the writing is still on the stage.
+On the free page, write a good deal.
+
+The foot of the screen shows the weight and the ends that stand. Try each, and go on from each
+character with the weight and the ends that look right to you: the record keeps them. Three
+questions follow, with the pad still held: whether the ink trailed behind your finger, whether
+this is how the brush should look, and whether you saw the pointer. Answer each with Y or N.
+
+When the page says that the session is complete, close the window with Command-Q. The harness
+then prints the session folder's full path as its last line in the terminal. Make no folder and
+run nothing else: tell the lead that the part is done, with that path, and the lead copies the
+session's folder out of the repository and reckons it.
+
 ## The results
 
-When the session is complete, close the window and run, from the top folder of the
-repository:
+The lead runs the reckoning now. The command stays here as the record of how the first
+sitting was reckoned, once the session was complete and its window closed, from the top folder
+of the repository:
 
     python3 harness/F.1/reckon.py data/harness/F.1/session-1 data/harness/F.1/session-1-results
 
-It prints one line for each of the eighteen things checked, `holds`, `fails`, or `none` with
+It prints one line for each of the nineteen things checked, `holds`, `fails`, or `none` with
 the reason: a part not done, a part left in its middle, a part with a wait passed by P, or
 an answer missing. A `none` writes no file. The results are the files
-`data/harness/F.1/session-1-results/s001.json` to `s018.json`; the record of the session
+`data/harness/F.1/session-1-results/s001.json` to `s018.json` and `s023.json`; the record of the session
 itself is in `data/harness/F.1/session-1/`. Git ignores both folders: the record holds the
 traces of your hand and stays on this machine. Tell the lead that the session is done; the
 lead reads the results and decides what goes into the repository.
@@ -305,9 +350,10 @@ lead reads the results and decides what goes into the repository.
 
 ## The two sittings
 
-The results come from two sittings. The first, all eighteen parts on commit `f819e81`,
+The results of statements 1 to 18 come from two sittings. The first, all eighteen parts on commit `f819e81`,
 decides statements 1, 2, 3, 4, 6, 7, 8, 9, 10, 14 and 18. The second, eight parts on commit
-`fe41af3`, decides statements 5, 11, 12, 13, 15, 16 and 17. Each result names the commit its
+`fe41af3`, decides statements 5, 11, 12, 13, 15, 16 and 17. A third sitting, part 19 alone,
+decides statement 23. Each result names the commit its
 sitting was made on, and both sittings are reckoned by the reckoning of the head, the
 `reckon.py` of the branch's latest commit. Nothing between the two commits changed how the
 first sitting's eleven were measured, but that the private framework's contacts are now read

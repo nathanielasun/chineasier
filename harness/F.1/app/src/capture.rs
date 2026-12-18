@@ -181,6 +181,7 @@ pub fn take_touch(view: &NSView, touch: &Touch) {
                 },
             );
             stream::send(json!({"type": "touch", "phase": "cancel", "stroke": pen, "pen": true, "x": at.x, "y": at.y, "t": t, "rx": rx}));
+            crate::force::end(pen);
         }
         if verdict.pen {
             if let Ok(mut pen_at) = PEN_AT.lock() {
@@ -207,10 +208,24 @@ pub fn take_touch(view: &NSView, touch: &Touch) {
             line.insert("stray".into(), Value::from(1));
         }
         log::put("touch", line);
-        stream::send(json!({
+        let mut message = json!({
             "type": "touch", "phase": phase_name(phase), "stroke": stroke, "pen": verdict.pen,
             "stray": verdict.stray, "resting": resting, "x": at.x, "y": at.y, "t": t, "rx": rx,
-        }));
+        });
+        // Part 19, the brush (N2 of round seven): while the reader runs, each touch of the pen is a
+        // point, given its force from the reader's latest scan and its `brush` line, and its message
+        // gains the force and the brush's widths. No other part's message or line changes.
+        if verdict.pen {
+            if phase == Phase::Cancelled {
+                crate::force::end(stroke);
+            } else if crate::force::drawing()
+                && let Some(mm) = device_mm
+                && let Some(fields) = message.as_object_mut()
+            {
+                fields.extend(crate::force::point(stroke, phase, t, rx, (at.x, at.y), mm));
+            }
+        }
+        stream::send(message);
         if let Some(asked) = asked_answer {
             log::put("ask", fields! {"tag" => asked.tag.clone(), "stroke" => stroke});
             stream::send(json!({"type": "asked", "tag": asked.tag, "stroke": stroke, "resting": resting}));

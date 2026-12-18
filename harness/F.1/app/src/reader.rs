@@ -493,6 +493,11 @@ pub fn take_scan(given: i32, null: bool, bytes: &[u8], timestamp: f64, frame: i3
     keep_recent(scans, &touching_at, rx);
     let palm = palm_arrives(scans, &touching_now, rx);
     drop(held);
+    // The pen's contact of this scan, for the force of part 19's brush (N2 of round seven, `force.rs`).
+    let pen = nearest.and_then(|index| bytes.chunks_exact(RECORD).nth(index)).map(|record| {
+        (f64::from(f32_at(record, 32)), f64::from(f32_at(record, 36)), f64::from(f32_at(record, 52)))
+    });
+    crate::force::scan(rx, pen);
     for line in lines {
         log::put("contact", line);
     }
@@ -659,6 +664,7 @@ fn begin_scans() {
         scans.touching.clear();
         scans.recent.clear();
     }
+    crate::force::forget();
     RUNNING.store(true, Ordering::SeqCst);
 }
 
@@ -666,6 +672,7 @@ fn stop() {
     if !RUNNING.swap(false, Ordering::SeqCst) {
         return;
     }
+    crate::force::forget();
     // A rehearsal opened no framework and has nothing of it to stop (`start`).
     if crate::run::rehearsal() {
         log::put("event", fields! {"name" => "reader_stopped", "status" => 0, "played" => 1});

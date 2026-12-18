@@ -3,7 +3,7 @@
 // fifth round) runs those alone, in the same order, and ends: a part not named is never begun.
 'use strict';
 
-const ORDER = [0, 1, 3, 5, 18, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+const ORDER = [0, 1, 3, 5, 18, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19];
 
 // The parts this start sits after the trial, in the session's order.
 function sitting(h) {
@@ -41,7 +41,7 @@ window.addEventListener('load', async () => {
     if (!next) {
       await h.setPart(0, '');
       const which = Array.isArray(h.info.parts) ? 'Every part of this sitting is done' : 'Every part is done';
-      h.say(`<h1>The session is complete</h1><p>${which}. Close the window (<kbd>Command</kbd>-<kbd>Q</kbd>) and run the reckoning, as the sheet says.</p>${list(h, null)}`);
+      h.say(`<h1>The session is complete</h1><p>${which}. Close the window (<kbd>Command</kbd>-<kbd>Q</kbd>): the terminal's last line is then the session folder's full path. Then do as the sheet says.</p>${list(h, null)}`);
       await h.asks('quit');
       return;
     }

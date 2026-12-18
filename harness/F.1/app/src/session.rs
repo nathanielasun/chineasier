@@ -8,6 +8,7 @@
 //! call on the system reads what the process is (`run.rs`) and says, beside its guard, what a
 //! rehearsal does there instead.
 
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -187,8 +188,11 @@ fn set_part(part: i64, tag: String) {
 
 #[tauri::command]
 fn put(kind: String, fields: Map<String, Value>) -> Result<(), String> {
-    // `light` (W6) and `question` (W7) of the build's fifth round: what the page painted and asked.
-    const FROM_PAGE: [&str; 9] = ["layout", "mark", "ask", "clock", "diag", "done", "note", "light", "question"];
+    // `light` (W6) and `question` (W7) of the build's fifth round: what the page painted and asked;
+    // `brush_set`, `brush_clear` and `brush_kept` of round seven (N5): the owner's keys in part 19.
+    const FROM_PAGE: [&str; 12] = [
+        "layout", "mark", "ask", "clock", "diag", "done", "note", "light", "question", "brush_set", "brush_clear", "brush_kept",
+    ];
     if !FROM_PAGE.contains(&kind.as_str()) {
         return Err(format!("the page may not write a line of the kind {kind}"));
     }
@@ -818,6 +822,11 @@ pub fn run(name: &str, parts: Option<Vec<i64>>, context: tauri::Context<tauri::W
                 log::put("diag", fields! {"name" => "exit"});
                 crate::watcher::bye();
                 log::flush();
+                // The last line of standard output: the session folder's full path, alone (N10 of
+                // round seven), so that whoever started the harness can copy the folder out.
+                let mut out = std::io::stdout().lock();
+                let _ = writeln!(out, "{}", paths::as_built(&session_dir()).display());
+                let _ = out.flush();
             }
         }),
         Err(error) => {

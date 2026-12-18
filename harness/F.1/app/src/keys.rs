@@ -17,6 +17,8 @@
 //!   nothing. No part uses `V` for anything else.
 //! - In part 9, each key and each tap of Shift is paired with what the page reports hearing
 //!   (`heard`), and logged as a `keyhit` or a `tap` line.
+//! - `E`, in part 19 alone (N5 of round seven): sent to the page by name, as the keys that work
+//!   it are, to change the brush's ends. In every other part it is what it was.
 
 use std::ptr::NonNull;
 use std::sync::Mutex;
@@ -56,6 +58,7 @@ const ESCAPE: u16 = 53;
 const KEY_T: u16 = 17;
 const KEY_P: u16 = 35;
 const KEY_V: u16 = 9;
+const KEY_E: u16 = 14;
 /// The parts in which the sight key is read while the pad is held.
 const SIGHT_PARTS: [i64; 3] = [6, 15, 16];
 
@@ -72,6 +75,12 @@ fn page_key(key_code: u16) -> Option<&'static str> {
         KEY_P => "Pass",
         _ => return None,
     })
+}
+
+/// The key of part 19 that changes the brush's ends, given to the page by name in that part alone,
+/// so that no other part's keys change (N5 and N9 of round seven).
+fn brush_key(key_code: u16) -> Option<&'static str> {
+    (key_code == KEY_E && log::part().0 == crate::force::PART).then_some("E")
 }
 
 /// The keys a part may arm, by virtual key code.
@@ -303,7 +312,7 @@ pub fn take_key_down(key_code: u16, repeat: bool, shift: bool, t: f64, rx: f64) 
     if repeat {
         return;
     }
-    let navigation = page_key(key_code);
+    let navigation = page_key(key_code).or_else(|| brush_key(key_code));
     part9(|p| {
         if p.keys && key_code != KEY_T && navigation.is_none() && key_code != 56 && key_code != 60 {
             p.pending.push(Pending { key: code_of(key_code).to_string(), shift, rx, tap: None });

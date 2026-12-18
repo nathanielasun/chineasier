@@ -4,9 +4,9 @@
     python3 harness/F.1/reckon.py <session folder> <results folder>
 
 It reads a session written by the harness's application (`build.json`, `log.jsonl`,
-`answers.json`), works out the numbers of each of the statements 1 to 18 of unit F.1, applies
-each statement's rule, and writes one result file `sNNN.json` for each statement whose parts are
-in the session, each finished with no wait passed, in the form of `acceptance/README.md`. `harness/F.1/SESSION.md` is the
+`answers.json`), works out the numbers of each of the statements 1 to 18 and 23 of unit F.1,
+applies each statement's rule, and writes one result file `sNNN.json` for each statement whose
+parts are in the session, each finished with no wait passed, in the form of `acceptance/README.md`. `harness/F.1/SESSION.md` is the
 interface it reads, and says every name and rule used here; the comments below point at it
 rather than repeat it.
 
@@ -14,7 +14,8 @@ It prints one line for each statement, `sNNN holds`, `sNNN fails` or `sNNN none:
 ends with status 0 whenever the session was read, 2 when it could not be read (and then writes
 nothing). It writes nothing but the results folder, and nothing at all for a rehearsal, a
 session whose `build.json` says the application played it to itself. Before it writes, it removes
-from the results folder the files `s001.json` to `s018.json` of an earlier run, and nothing else.
+from the results folder the files `s001.json` to `s018.json` and `s023.json` of an earlier run, and
+nothing else.
 Python's standard library alone.
 """
 
@@ -1506,7 +1507,183 @@ def s018(s: Session):
     return ("holds" if holds else "fails"), numbers, []
 
 
-STATEMENTS = [s001, s002, s003, s004, s005, s006, s007, s008, s009, s010, s011, s012, s013, s014, s015, s016, s017, s018]
+# --------------------------------------------------------------------------------------------
+# Statement 23, the brush (round seven; SESSION.md, the section of statement 23 and "The brush's width (N3)").
+
+# The rule of the brush's width, written again from the form's words: the reckoning does not import the application's code.
+BRUSH_STEP_CAP_MS = 50.0  # brush_step_cap_ms
+BRUSH_FIRST_DT_MS = 8.0  # the first point's dt, which has no effect
+FORCE_FULL = 85.0  # force_full
+BRUSH_NO_FORCE = 0.6  # brush_no_force, a share and not a force
+BRUSH_RISE_MS = 10.0  # brush_rise_ms
+BRUSH_FALL_MS = 10.0  # brush_fall_ms, ends that thin
+BRUSH_FALL_FULL_MS = 80.0  # brush_fall_ms, ends that stay full
+BRUSH_SPEED_MS = 30.0  # brush_speed_ms
+BRUSH_FAST = 250.0  # brush_fast, mm/s
+G_WITHIN = 0.001  # a logged width within this of the rule's is no mismatch
+INK_BAR_MS = 50.0  # `ink_bar_ms`, which statement 8's section gives ("The bar beside statement 8")
+FORCE_SHARE_LEAST = 0.95
+KEPT_STROKES_LEAST = 20  # N13: the eight characters hold 33 strokes as printed
+BRUSH_PART = 19
+
+
+def brush_follow(f: float, raw: float, dt: float, fall_ms: float) -> float:
+    """Rule 3: `F` one step toward the raw share, at the rise above it and at `fall_ms` below; equal, unchanged."""
+    if raw > f:
+        tau = BRUSH_RISE_MS
+    elif raw < f:
+        tau = fall_ms
+    else:
+        return f
+    return f + (1.0 - math.exp(-dt / tau)) * (raw - f)
+
+
+def brush_widths(points: list[tuple[float, float, float, float | None]]) -> list[tuple[float, float]]:
+    """The rule of the brush's width over the points of one stroke in order, each (t in ms, x and y in mm, force or None):
+    (g, g_full) of each point."""
+    # Rule 2: the raw share; a point with no force takes the last force the stroke had, or 0.6 where it has had none; the
+    # first point takes the second's once there is one.
+    raws: list[float] = []
+    last: float | None = None
+    for _, _, _, force in points:
+        if force is not None:
+            last = force
+        raws.append(BRUSH_NO_FORCE if last is None else min(1.0, last / FORCE_FULL))
+    if len(raws) >= 2:
+        raws[0] = raws[1]
+    out: list[tuple[float, float]] = []
+    thin = full = speed = 0.0
+    for index, (t, x, y, _) in enumerate(points):
+        raw = raws[index]
+        if index == 0:
+            # Nothing is followed at the first point (rule 1: its dt, BRUSH_FIRST_DT_MS, has no effect).
+            thin = full = raw
+            speed = 0.0
+        else:
+            before_t, before_x, before_y, _ = points[index - 1]
+            gap = t - before_t
+            dt = min(gap, BRUSH_STEP_CAP_MS)  # rule 1
+            thin = brush_follow(thin, raw, dt, BRUSH_FALL_MS)  # rule 3, side by side
+            full = brush_follow(full, raw, dt, BRUSH_FALL_FULL_MS)
+            v = math.hypot(x - before_x, y - before_y) / gap * 1000.0 if gap > 0 else 0.0  # rule 4, uncapped time
+            speed += (1.0 - math.exp(-dt / BRUSH_SPEED_MS)) * (v - speed)  # over the capped dt
+        s_term = min(1.0, speed / BRUSH_FAST)
+        out.append(((0.4 + 0.6 * thin) * (1.0 - 0.4 * s_term), (0.4 + 0.6 * full) * (1.0 - 0.4 * s_term)))  # rule 5
+    return out
+
+
+def logged_force(line: dict) -> float | None:
+    """A `brush` line's force: None for the log's -1."""
+    force = num(line.get("force"), -1.0)
+    return None if force == -1 else force
+
+
+def logged_width(line: dict, name: str) -> float | None:
+    """A `brush` line's `g` or `g_full` where it is a number; None where it is missing or no number."""
+    value = line.get(name)
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        return None
+    return float(value)
+
+
+def s023(s: Session):
+    s.need_part(BRUSH_PART)
+    lag = s.answer("s023_lag")
+    right = s.answer("s023_right")
+    seen = s.answer("s023_seen")
+    kept = s.of("brush_kept", BRUSH_PART)
+    strokes_kept = sum(num(line.get("strokes")) for line in kept)
+    if strokes_kept < KEPT_STROKES_LEAST:
+        raise Missing(f"part {BRUSH_PART} kept fewer than {KEPT_STROKES_LEAST} pen strokes")
+    brush = s.of("brush", BRUSH_PART)
+    inks = s.of("ink", BRUSH_PART)
+    # N12: a part that painted under nine tenths of the points it drew gives no verdict (in whole numbers, so that nine
+    # tenths exactly is enough; a part with no `brush` line is not `none` for this).
+    if 10 * len(inks) < 9 * len(brush):
+        raise Missing(f"part {BRUSH_PART} painted fewer points than it drew")
+    grouped = strokes(s, brush)
+    # The rule written again over the points of each stroke, in the order of the reckoning, from the logged t, x and y in
+    # mm and force; a point is a mismatch where either logged width is missing, no number, or off by more than 0.001.
+    mismatch = 0
+    for samples in grouped.values():
+        rule = brush_widths([(x.t, x.at[0], x.at[1], logged_force(x.line)) for x in samples])
+        for sample, (g, g_full) in zip(samples, rule):
+            logged = (logged_width(sample.line, "g"), logged_width(sample.line, "g_full"))
+            if logged[0] is None or logged[1] is None or abs(logged[0] - g) > G_WITHIN or abs(logged[1] - g_full) > G_WITHIN:
+                mismatch += 1
+    moving = [x for samples in grouped.values() for x in samples if x.moves]
+    forces = [f for f in (logged_force(x.line) for x in moving) if f is not None]
+    force_share = share(len(forces), len(moving))
+    rust = [num(i.get("frame")) - num(i.get("rx")) for i in inks]
+    # N12: the frames that stand before their point's receipt, as a wrong clock offset would give (equal is not before).
+    before_receipt = sum(1 for i in inks if num(i.get("frame")) < num(i.get("rx")))
+    frames = sorted({num(i.get("frame")) for i in inks})
+    gaps = [b - a for a, b in zip(frames, frames[1:])]
+    widths = [
+        1.1 + (3.8 - 1.1) * num(samples[len(samples) // 2].line.get("g"))
+        for samples in grouped.values() if len(samples) >= 3
+    ]
+    clicked = {
+        line.get("stroke") for line in s.of("pressure", BRUSH_PART)
+        if num(line.get("stage")) >= 1 and line.get("stroke") != -1
+    }
+    per_scan: dict[object, int] = {}
+    for line in s.of("contact", BRUSH_PART):
+        per_scan[line.get("scan")] = per_scan.get(line.get("scan"), 0) + 1
+    weights = {w: sum(1 for line in kept if num(line.get("weight")) == w) for w in (1, 2, 3)}
+    ends = {e: sum(1 for line in kept if line.get("ends") == e) for e in ("thin", "full")}
+    ages = [num(line.get("age_ms")) for line in brush if num(line.get("age_ms"), -1.0) != -1]
+    dists = [num(line.get("dist_mm")) for line in brush if num(line.get("dist_mm"), -1.0) != -1]
+    numbers = {
+        "force_share": force_share,
+        "ink_median_ms": median(rust),
+        "ink_p95_ms": percentile(rust, 95),
+        "lag_seen": lag,
+        "g_mismatch": float(mismatch),
+        "strokes_kept": strokes_kept,
+        "characters_kept": float(sum(1 for line in kept if num(line.get("strokes")) >= 1)),
+        "brush_points": float(len(brush)),
+        "brush_strokes": float(len({line.get("stroke") for line in brush})),
+        "kept_weight_1": float(weights[1]),
+        "kept_weight_2": float(weights[2]),
+        "kept_weight_3": float(weights[3]),
+        "kept_ends_thin": float(ends["thin"]),
+        "kept_ends_full": float(ends["full"]),
+        "right": right,
+        "seen": seen,
+        "force_median": median(forces),
+        "force_p90": percentile(forces, 90),
+        "force_p95": percentile(forces, 95),
+        "force_max": max(forces, default=0.0),
+        "force_at_full_share": share(sum(1 for f in forces if f >= FORCE_FULL), len(forces)),
+        "click_strokes": float(len(clicked)),
+        "age_ms_median": median(ages),
+        "dist_mm_median": median(dists),
+        "width_median_mm": median(widths),
+        "width_p05_mm": percentile(widths, 5),
+        "width_p95_mm": percentile(widths, 95),
+        "frame_ms_median": median(gaps),
+        "second_contact_scans": float(sum(1 for count in per_scan.values() if count >= 2)),
+        "ink_points": float(len(inks)),
+        "ink_before_receipt": float(before_receipt),
+    }
+    holds = (
+        force_share >= FORCE_SHARE_LEAST and numbers["ink_p95_ms"] <= INK_BAR_MS and lag == 0 and mismatch == 0
+        and 100 * before_receipt <= len(inks)  # N12: not more than one in a hundred before its receipt
+    )
+    notes = []
+    if kept:
+        weight = max((1, 2, 3), key=lambda w: (weights[w], -w))
+        end = "full" if ends["full"] > ends["thin"] else "thin"
+        notes.append(f"The weight kept most often was {weight} and the ends kept most often were {end}.")
+    return ("holds" if holds else "fails"), numbers, notes
+
+
+# Each statement with its number: 1 to 18, then 23 (statements 19 to 22 are about the reckoning and the harness).
+STATEMENTS = [
+    (1, s001), (2, s002), (3, s003), (4, s004), (5, s005), (6, s006), (7, s007), (8, s008), (9, s009), (10, s010),
+    (11, s011), (12, s012), (13, s013), (14, s014), (15, s015), (16, s016), (17, s017), (18, s018), (23, s023),
+]
 
 
 def clean(numbers: dict) -> dict[str, float]:
@@ -1532,13 +1709,13 @@ def main(argv: list[str]) -> int:
         return 2
     if not session.rehearsal:
         results.mkdir(parents=True, exist_ok=True)
-        # The results folder holds one run (Z5 of round six): a statement that gives `none` leaves no file of an
-        # earlier run. The files of the eighteen statements alone are removed, and nothing else.
-        for number in range(1, len(STATEMENTS) + 1):
+        # The results folder holds one run (Z5 of round six, N1 of round seven): a statement that gives `none` leaves no
+        # file of an earlier run. The files of the statements reckoned, 1 to 18 and 23, alone are removed, and nothing else.
+        for number, _ in STATEMENTS:
             stale = results / f"s{number:03d}.json"
             if stale.is_file() or stale.is_symlink():
                 stale.unlink()
-    for number, statement in enumerate(STATEMENTS, 1):
+    for number, statement in STATEMENTS:
         try:
             verdict, numbers, notes = statement(session)
         except Missing as why:

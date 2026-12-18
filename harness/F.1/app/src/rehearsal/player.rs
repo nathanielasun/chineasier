@@ -38,6 +38,10 @@ const EVENT_AGE_MS: f64 = 2.0;
 /// Points of the screen the pointer moves for a point of the pad.
 const TRACKING: f64 = 1.5;
 
+/// The strokes the player writes at each step of part 19: the eight characters' own counts
+/// (十 2, 三 3, 小 3, 口 3, 日 4, 永 5, 好 6, 我 7), and thirty on the free page.
+const BRUSH_STROKES: [u32; 9] = [2, 3, 3, 3, 4, 5, 6, 7, 30];
+
 /// Virtual key codes of the keys the player presses.
 const KEY_RETURN: u16 = 36;
 const KEY_T: u16 = 17;
@@ -63,8 +67,9 @@ pub fn answer(name: &str) -> Option<i32> {
         | "trial_pointer_came_back"
         | "trial_pointer_seen_moving"
         | "s009_trial_alert_heard"
-        | "s017_seen_moving" => Some(1),
-        "s006_seen" | "s008_lag" | "s009_alert_sounded" | "s015_seen" => Some(0),
+        | "s017_seen_moving"
+        | "s023_right" => Some(1),
+        "s006_seen" | "s008_lag" | "s009_alert_sounded" | "s015_seen" | "s023_lag" | "s023_seen" => Some(0),
         _ if name.starts_with("s016_flash_") => Some(0),
         _ if name.starts_with("s018_") && name.ends_with("_seen_moving") => Some(1),
         _ => None,
@@ -121,6 +126,7 @@ fn page_key(name: &str) -> Option<u16> {
         "1" => 18,
         "2" => 19,
         "3" => 20,
+        "E" => 14,
         _ => return None,
     })
 }
@@ -187,6 +193,7 @@ impl Player {
                 self.meanwhile(&text("doing"), ms);
             }
             "kill_stroke" => self.kill_stroke(),
+            "brush" => self.brush(detail),
             "quit" => {
                 on_main(session::close);
             }
@@ -671,6 +678,54 @@ impl Player {
             "move_finger" => self.pointer_moves(ms - 50.0),
             _ => {}
         }
+    }
+
+    /// A step of part 19 (N7 of round seven): the step's strokes written where the stage is empty,
+    /// then one key, so that each kind is pressed once in the part: Space at the first step (its
+    /// strokes are then written again), E at the third, the weight 1 at the ninth, which holds
+    /// thirty strokes so that the whole writing is drawn again at a key with thirty strokes on the
+    /// stage; Return otherwise. The page asks again after every key, with what then stands.
+    fn brush(&mut self, detail: &Value) {
+        let step = detail.get("step").and_then(Value::as_u64).unwrap_or(1);
+        let on_stage = detail.get("strokes").and_then(Value::as_u64).unwrap_or(0);
+        let weight = detail.get("weight").and_then(Value::as_i64).unwrap_or(2);
+        let ends = detail.get("ends").and_then(Value::as_str).unwrap_or("thin");
+        let cleared = detail.get("cleared").and_then(Value::as_bool).unwrap_or(false);
+        if on_stage == 0 {
+            let index = usize::try_from(step.saturating_sub(1)).unwrap_or(0);
+            for _ in 0..BRUSH_STROKES.get(index).copied().unwrap_or(3) {
+                self.brush_stroke();
+                pause(20);
+            }
+        }
+        let key = match step {
+            1 if !cleared => "Space",
+            3 if ends == "thin" => "E",
+            9 if weight == 2 => "1",
+            _ => "Return",
+        };
+        if let Some(code) = page_key(key) {
+            self.press(code, false);
+        }
+    }
+
+    /// One stroke of a character, short and somewhere in the middle of the pad, its force in the
+    /// device's own numbers rising from the touch, holding, and falling toward the lift, as a
+    /// written stroke's does.
+    fn brush_stroke(&mut self) {
+        let from = (0.3 + 0.4 * self.random(), 0.3 + 0.4 * self.random());
+        let angle = self.random() * std::f64::consts::TAU;
+        let length = 0.06 + 0.1 * self.random();
+        let to = ((from.0 + length * angle.cos()).clamp(0.1, 0.9), (from.1 + length * angle.sin()).clamp(0.1, 0.9));
+        let samples: u32 = 14;
+        let id = self.down(from.0, from.1, false, 20.0);
+        for step in 1..=samples {
+            pause(SAMPLE_MS);
+            let k = f64::from(step) / f64::from(samples);
+            let force = 20.0 + 45.0 * (std::f64::consts::PI * k.powf(0.7)).sin();
+            self.move_to(id, from.0 + (to.0 - from.0) * k, from.1 + (to.1 - from.1) * k, force as f32);
+        }
+        self.up(id);
     }
 
     /// Part 18's stroke run: one long slow stroke, which the kill ends.

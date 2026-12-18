@@ -198,6 +198,7 @@ pub const REHEARSAL: Durations = Durations {
         (16, 30_000.0),
         (17, 30_000.0),
         (18, 30_000.0),
+        (19, 45_000.0),
     ],
 };
 
