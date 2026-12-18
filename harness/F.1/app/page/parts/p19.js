@@ -90,7 +90,7 @@ F1.register({
     const cleared = new Set();
     // The points that came since the last frame, painted at the next.
     let queue = [];
-    const timing = { frames: 0, paint: [], redraws: 0, redraw_ms_max: 0, redraw_points_max: 0, no_width: 0 };
+    const timing = { frames: 0, paint: [], paint_ms_max: 0, redraws: 0, redraw_ms_max: 0, redraw_points_max: 0, no_width: 0 };
 
     const size = () => {
       const r = h.stage();
@@ -237,7 +237,11 @@ F1.register({
         queue = [];
         if (headsChanged) drawHeads();
         timing.frames += 1;
-        timing.paint.push(performance.now() - began);
+        const spent = performance.now() - began;
+        timing.paint.push(spent);
+        // The greatest kept as it goes: spread into one call at the part's end, a long sitting's frames
+        // could pass the engine's bound on arguments and throw inside `finally`.
+        if (spent > timing.paint_ms_max) timing.paint_ms_max = spent;
       }
       requestAnimationFrame(paint);
     };
@@ -334,7 +338,7 @@ F1.register({
       };
       await h.put('diag', {
         name: 'brush_paint', frames: timing.frames, paint_ms_median: median(timing.paint),
-        paint_ms_max: timing.paint.length ? Math.max(...timing.paint) : 0, redraws: timing.redraws,
+        paint_ms_max: timing.paint_ms_max, redraws: timing.redraws,
         redraw_ms_max: timing.redraw_ms_max, redraw_points_max: timing.redraw_points_max, no_width: timing.no_width,
         // WebKit gives a page no frame while it is not seen (the display off, the screen locked, the window hidden):
         // its points are then drawn at no frame and have no `ink` line.
