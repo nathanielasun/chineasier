@@ -18,6 +18,12 @@ FAIR = (  # N13: a fair sitting, on the page and on the sheet, in these words (t
     "Press Return while the writing is still on the stage.",
     "On the free page, write a good deal.",
 )
+OLD_HAND = "as it would be to write on paper"  # N14: gone from the sheet and the page
+SHEET_HEEL = (
+    "Sit and hold your hand as you did in the earlier sittings, with the heel of your hand off the trackpad; "
+    "if no ink comes, lift the whole hand and touch again."
+)
+PAGE_HEEL = "If no ink comes, lift the whole hand and touch again."
 COMMAND = "harness/F.1/app/target/debug/f1-harness --hold-the-pointer --session session-3 --parts 19"
 
 
@@ -126,6 +132,14 @@ class Page(unittest.TestCase):
             with self.subTest(sentence):
                 self.assertIn(sentence, text)
 
+    def test_s019_n14_the_first_screen_says_to_lift_the_whole_hand_if_no_ink_comes(self) -> None:
+        # The heel of the hand is the pen where it lands first and the finger then draws nothing: the screen says the way out.
+        self.assertIn(PAGE_HEEL, plain(part_source()))
+
+    def test_s019_n14_the_page_no_longer_has_the_hand_as_on_paper(self) -> None:
+        # Passes on the code as it stands (the page never had the sentence): it keeps the sentence from being put there.
+        self.assertNotIn(OLD_HAND, page_text())
+
 
 class Sheet(unittest.TestCase):
     def test_s019_n8_the_table_of_the_parts_has_a_row_for_19_after_17(self) -> None:
@@ -184,6 +198,14 @@ class Sheet(unittest.TestCase):
         for sentence in FAIR:
             with self.subTest(sentence):
                 self.assertIn(sentence, text)
+
+    def test_s019_n14_the_third_sitting_keeps_the_heel_off_the_trackpad(self) -> None:
+        # The new sentence stands whole in the section.
+        self.assertIn(SHEET_HEEL, plain(third_sitting()))
+
+    def test_s019_n14_the_old_sentence_on_the_hand_is_gone_from_the_whole_sheet(self) -> None:
+        # Gone, not only moved out of the third sitting's section: the second sitting's section must not carry it either.
+        self.assertNotIn(OLD_HAND, plain(SHEET.read_text()))
 
 
 if __name__ == "__main__":
