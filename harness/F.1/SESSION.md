@@ -887,7 +887,8 @@ made one space): only what this section fixes is tried, and the rest of the word
   the force taken as full, clears the stage, goes on). The sentence of `F` is, in these words, after its element: `steps the force taken as full through 120, 200 and 320`
   (so that the plain text reads `F steps the force taken as full through 120, 200 and 320`).
 - The three weights are written in millimetres of the pad, in these words and no others (round eight, R1: a weight is its greatest width alone, so the
-  words `0.8 to 2.9 mm`, `1.1 to 3.8 mm` and `1.4 to 5.0 mm` are gone from the page and from the sheet): `up to 2.9 mm`, `up to 3.8 mm`, `up to 5.0 mm`.
+  words `0.8 to 2.9 mm`, `1.1 to 3.8 mm` and `1.4 to 5.0 mm` are gone from the page and from the fourth sitting's section of the sheet; the third sitting's section is the
+  record of that sitting and keeps them): `up to 2.9 mm`, `up to 3.8 mm`, `up to 5.0 mm`.
 - The foot shows the weight, the ends and the force taken as full, all in force, in words: its text holds `Weight`, `Ends` and `Full at` (round eight, R2:
   the number follows `Full at`, which is 120, 200 or 320, 200 at the start), and names the ends `thinning` and `full`. The three values 120, 200 and 320 stand in `p19.js`.
 - The character is shown through the text section (`h.say`, or the prompt that `h.padStage` is given), which stands above the stage in
