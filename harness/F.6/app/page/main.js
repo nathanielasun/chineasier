@@ -668,7 +668,11 @@ async function steadyPart(title) {
     line("step", { name: s.name, kind: s.kind, cell: s.cell, drift: s.kind === "drift" ? DRIFT_PX : 0, secs: seconds });
     await steadyStep(s, seconds, glideMs, label);
     note("");
-    const about = `<p>${label}, ${s.kind === "hold" ? `held still at a cell of ${num(s.cell)} px` : `drifting at a cell of ${s.cell} px`}.</p>`;
+    // A step under the near level (near-under, and source-1 where SOURCE_UP_PX is under
+    // `lod_char_px`) shows the plain squares, which have no characters by design: the panel
+    // says so, read from the drawing, so that the squares are not taken for missing characters.
+    const squares = scene.near ? "" : " At this size the map was drawn as plain squares, which have no characters.";
+    const about = `<p>${label}, ${s.kind === "hold" ? `held still at a cell of ${num(s.cell)} px` : `drifting at a cell of ${s.cell} px`}.${squares}</p>`;
     await question(`steady-${s.name}-flicker`, title, `${about}<p>Did the characters flicker or change their look?</p>`, "low");
     await question(`steady-${s.name}-missing`, title, `${about}<p>Was any tile's character missing?</p>`, "low");
     await flush();
