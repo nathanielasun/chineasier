@@ -647,29 +647,46 @@ the usual table of Mandarin syllables, so the sheet matches any printed one.
 
 ### 4.6 What a tile shows
 
-The colours and faces are file 07's. The map adds no colour, so the night theme that
-file 07 leaves for later (its section 4.20) will be the map's as well.
+The faces are file 07's, and so are the colours, with one more. The map adds **Blank**,
+which is white, `#FFFFFF`, for its plates: on a sheet of Paper a white plate stands out as
+a thing of its own, where a plate of Paper could only be an outline. File 07's table of
+colours lists it (its section 4.20), and the night theme that file 07 leaves for later
+will give it its counterpart there, as it will every colour of the map.
 
-| State | Ground | Characters | The tile's own outline |
+Widths are in px, which in this file are always CSS px. `p` is the count of px that one
+unit takes on the screen at the distance the sheet is seen from (4.7). `clamp(v, a, b)` is
+`v`, raised to `a` where it is under `a` and lowered to `b` where it is over `b`: a width
+given so follows the distance and is never too thin to see nor too thick to bear.
+
+| State | Plate | Characters | Edge, drawn inside the plate |
 |---|---|---|---|
-| Met, with a value in the view | The scale's colour for that value | Ink | Ink at a quarter strength, as every confidence square has |
-| Met, and the value rests on inference alone (`inferred`) | Paper | Ink | The scale's colour, three times as thick |
-| Met, and the view has no value for it | Paper | Ink | Guide |
-| Unmet | Paper | Ink at `unmet_ink` of full strength | None |
-| Unmet, and on the frontier | Paper | Ink at `unmet_ink` | Ink, thin |
+| Met, with a value in the view | The scale's colour for that value | Ink, or Blank where the value is under `white_below`, which is the dark end of the scale | None |
+| Met, and the value rests on inference alone (`inferred`) | Blank | Ink | A band in the scale's colour for the value, `clamp(0.16 p, 1.5, 4.5)` px wide |
+| Met, and the view has no value for it | Guide | Ink | None |
+| Unmet | Blank | Ink at `unmet_ink` of full strength | None |
+| Unmet, and on the frontier | Blank | Ink | Ink, `clamp(0.08 p, 1, 2)` px wide |
 
-Two more lines are drawn outside a tile's own outline, so that neither hides it:
+Two more lines are drawn outside the plate, so that neither hides what is on it:
 
 | Line | Drawn |
 |---|---|
-| On a route that is shown (4.12) | A thin ring of Azurite, with the tile's number on the route at its corner |
-| Under the finger, or selected | A thick line of Azurite. Where the tile is on a shown route too, its number stays. |
+| On a route that is shown (4.12) | A ring of Azurite 0.11 units outside the plate, `clamp(0.045 p, 1.5, 3)` px wide, and the tile's number on the route in a disc of Azurite at the plate's upper right corner. The disc has a radius of `clamp(0.3 p, 7.5, 14)` px, and the number is in Blank, in the Latin face. |
+| Under the finger, or selected | A line of Azurite `clamp(0.11 p, 3, 6)` px wide, whose inner edge is 0.07 units outside the plate. Where the tile is on a shown route too, its ring is not drawn, since the thicker line stands in its place, and its number stays. |
 
-- **Filled means answered, hollow means inferred.** A part that no question can reach is
-  only ever hollow. A part that tracks no skill at all has no value, and stands on paper
-  with a Guide outline (file 02 section 4.8).
-- **The view has no value** for a node that tracks no skill of that kind: a pattern in
-  the writing view, for one.
+- **Each state is told from every other at a glance**, and not by a thin outline alone. A
+  tile with a value is the only plate in a colour of the scale, and a met tile with no
+  value the only grey one. An inferred tile is white with a broad band of colour, and a
+  tile on the frontier white with a thin black edge. An unmet tile and one on the frontier
+  differ twice over: pale characters and no edge, against black characters and an edge. On
+  a new profile the frontier is the only black on the sheet.
+- **Filled means answered, hollow means inferred.** A plate filled with a colour of the
+  scale holds a value that the learner's own answers gave. A white plate with a band of
+  that colour holds one that rests on inference alone.
+- **A plate with a value has no outline.** File 07 gives every confidence square a thin
+  outline, because the light end of the scale is close to Paper. A plate needs none: it is
+  told from its neighbours by being coloured where they are white.
+- **The view has no value** for a node that tracks no skill of that kind: a pattern in the
+  writing view, for one.
 - **A tile's characters** are set in the Chinese face, since thousands are on screen. A
   word of one or two characters is drawn in one line across the tile. A longer one is
   drawn in two lines, the first holding the larger half. Each line is centred across the
@@ -698,13 +715,14 @@ Two more lines are drawn outside a tile's own outline, so that neither hides it:
     characters and parts as a word's does (4.7).
 - **An unmet word is pale and never grey text to be read.** File 07's rule that text is
   not set in Guide stands: `unmet_ink` is Ink made lighter, and such a tile is a place
-  on a map before it is a word.
+  on a map before it is a word. Where it could be taught next it is a word to read, and
+  its characters are black.
 - **A word that is not ready** (file 01) is drawn as its state has it, which is nearly
   always unmet. Its card shows file 07's later mark, and it cannot be tried or made a
   destination.
 - **The frontier** is what `learner_frontier` returns for `frontier_cost`: the words the
-  program would teach next. Where no loop is on offer, nothing is outlined.
-- **After an attempt** the tile's ground moves from the colour it had to the colour it
+  program would teach next. Where no loop is on offer, no tile is on the frontier.
+- **After an attempt** the plate's colour moves from the colour it had to the colour it
   has, as file 00 section 12 requires. With reduced motion it changes at once.
 
 **The view** decides which value colours a tile: `reading`, `writing`, `oral` or
@@ -1014,7 +1032,8 @@ under a camera that the map sets itself from the touches and events it receives.
 | `layout.sound_rows`, `layout.sound_columns` | The order of the usual table of syllables | 4.5 | Design |
 | `mark_px` | 96 px | 4.7 | Design: three pictures of 32 px |
 | `look_ms` | 600 ms | 4.5, 4.8 | Own guess. File 07's `tile_dwell_ms` is the like value for a sound tile |
-| `unmet_ink` | 0.35 | 4.6 | Design: plainly paler than Ink, and still a shape |
+| `unmet_ink` | 0.5 | 4.6 | Design: plainly paler than Ink, and still a shape on a white plate at the smallest size at which characters are drawn. Set on the bundled face (section 7), where thin strokes look fainter. |
+| `white_below` | 1/3 | 4.6 | Design: the two darkest stops of the scale, on which Ink is hard to read |
 | `frontier_cost` | The allowances in force, summed over the three kinds, as `learner_propose` returns them with the loop on offer (file 02 section 4.9) | 4.6 | What the next loop could teach |
 | `lod_char_px` | 28 px | 4.6, 4.7 | A word of two to four characters then has characters 14 px high, the smallest at which the face is still a character. Longer words show theirs from nearer (4.6). |
 | `lod_chars_px` | 120 px | 4.5, 4.7 | Design |
