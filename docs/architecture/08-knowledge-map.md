@@ -56,17 +56,18 @@ It does not own:
 
 ### 2.1 The placement registries
 
-Three files, kept in git beside file 01's registries. `layout place` (3.1) adds rows to
+Four files, kept in git beside file 01's registries. `layout place` (3.1) adds rows to
 them, and `build` only reads them. Every value in them is a whole number or a code.
 
 | File | Columns | Holds |
 |---|---|---|
 | `registry/regions.tsv` | `region`, `parent`, `anchor` | One row for each region (4.2). `region` is a code, `r` and four digits. `parent` is a region's code, or empty for a region of the top level. `anchor` says what the region stands for: a concept code, `category:` and a value of file 01's `pattern.category`, `grammar` for the region that holds the categories, or `rest`. The fields sheet has three registries of its own (file 09 section 2.5). |
 | `registry/spans.tsv` | `region`, `from`, `to`, `inner` | One row for each region: which steps are its (4.3). `from` and `to` are angles in ticks, 7,200 to a full turn, counted clockwise from straight up, with `from` less than `to`. `inner` is a distance number (4.3): sixteen times the square of a distance from the middle, in units. |
+| `registry/lanes.tsv` | `tick`, `begins` | One row for each lane of the meanings sheet (4.3). `tick` is the angle of the boundary it runs along, and `begins` the distance number at which it begins. |
 | `registry/layout.tsv` | `node`, `ord`, `i`, `j`, `w`, `region` | The block of each word and pattern on the meanings sheet (4.1). `ord` is the tile's number in the order of placing over the whole sheet (4.3): 0 for the first, and counted on from build to build. `i` is the step the block begins at, `j` its row, and `w` its width in steps. `region` is the region the word was placed in. |
 
 - **A row is never deleted and never changed** once a build made from the registries has
-  been installed for use. Until then the three files may be emptied and placed afresh,
+  been installed for use. Until then the four files may be emptied and placed afresh,
   which is how the settings of placement are tuned (section 7).
 - A word that leaves the build keeps its row, and its block is not given to another.
 - A region whose anchor names a concept that a later build no longer has keeps its rows
@@ -87,6 +88,7 @@ The `layout` hook of file 01's `build` writes them (3.1).
 | `layout` | `node_id`, `sheet`, `ord`, `i`, `j`, `w`, `region`, `slots` | `sheet` is `meanings`, `sounds` or `fields`, and a word may have a row on `meanings` and another on `fields`. For a built word or pattern, its row of `registry/layout.tsv`, and for a word of a field its row of file 09's registry. `slots` is null for a word, whose slots hold the characters of its written form in order. For a pattern it is a JSON list of what its slots hold (4.6): a character's ID, or null for a gap. For a sound, `i` is its column and `j` its row on the sounds sheet (4.5), counted from 0 at the top left, and `ord`, `w`, `region` and `slots` are null. |
 | `region` | `region_id`, `sheet`, `parent`, `concept`, `category`, `domain`, `marks`, `x`, `y` | A region with at least one built word or pattern, sub-regions' included. `sheet` is `meanings` or `fields`. `domain` is the field's node for a region of the fields sheet (file 09), and null for any other. `concept` is the node its anchor names, or null where the anchor names none or the build no longer has it. `category` is the pattern category, or null. `marks` is a JSON list of up to `mark_count` word IDs, whose pictures mark the region (4.2). `x` and `y` are the cell where the mark stands. |
 | `region_span` | `region_id`, `from`, `to`, `inner` | The rows of `registry/spans.tsv` for those regions. |
+| `lane` | `sheet`, `tick`, `begins` | The rows of `registry/lanes.tsv`, and for the fields sheet those of file 09's registry. |
 
 ### 2.3 In the learner's profile
 
@@ -115,8 +117,8 @@ Section 4.16 lists them with their starting values. Those of the pipeline are in
 
 | Command | Does |
 |---|---|
-| `layout place` | Gives a block to every built word and pattern that has none, and a region with its span to every candidate of 4.2 that 4.3 or 4.4 finds room for. It is run after `registry sync` and before `build`. It runs the stages of `build` as far as `curate` (file 01 section 4.1) and reads what they leave: the built words and patterns, each word's first meaning, which words are grammar words, the kept ancestors with their `kind_of` links, the `near` links, the concept vectors of file 01 section 4.5, and the word vector of each word that has no meaning yet. It reads `config.toml` for its settings. It adds rows to the three registries and changes none. Run a second time, it adds nothing. It places the fields sheet in the same run, into that sheet's own registries (file 09 section 4.9). It prints a report: each region with its count of words, each candidate it dropped and why, the words placed by their own vectors with the region each took, and the words that went to `rest`. |
-| The `layout` hook | Runs inside `build`. Copies the registry rows of built nodes into `layout`, `region` and `region_span`, those of the fields sheet included, works out each region's `marks` and the cell of its mark, and writes the sounds' rows from the two lists in `config.toml` (4.5). It places nothing. Where a built word or pattern has no row on a sheet it belongs to (4.1), or a built sound's opening consonant or rest of syllable is in neither list, `build` stops and names it, as it does for a missing code. |
+| `layout place` | Gives a block to every built word and pattern that has none, and a region with its span to every candidate of 4.2 that 4.3 or 4.4 finds room for. It is run after `registry sync` and before `build`. It runs the stages of `build` as far as `curate` (file 01 section 4.1) and reads what they leave: the built words and patterns, each word's first meaning, which words are grammar words, the kept ancestors with their `kind_of` links, the `near` links, the concept vectors of file 01 section 4.5, and the word vector of each word that has no meaning yet. It reads `config.toml` for its settings. It adds rows to the four registries and changes none. Run a second time, it adds nothing. It places the fields sheet in the same run, into that sheet's own registries (file 09 section 4.9). It prints a report: each region with its count of words, each candidate it dropped and why, the words placed by their own vectors with the region each took, and the words that went to `rest`. |
+| The `layout` hook | Runs inside `build`. Copies the registry rows of built nodes into `layout`, `region` and `region_span`, and every lane into `lane`, those of the fields sheet included, works out each region's `marks` and the cell of its mark, and writes the sounds' rows from the two lists in `config.toml` (4.5). It places nothing. Where a built word or pattern has no row on a sheet it belongs to (4.1), or a built sound's opening consonant or rest of syllable is in neither list, `build` stops and names it, as it does for a missing code. |
 
 ### 3.2 Map commands (UI to Rust)
 
@@ -153,7 +155,7 @@ commands of file 07.
   `map_enter` gives the pad back at once.
 - `sheet` is `meanings`, `sounds` or `fields`. For `fields`, file 09 section 3.3 has what
   is returned. For `meanings`, `map_sheet` returns `{ content_version, tiles, regions,
-  spans }`.
+  spans, lanes }`.
   - A tile is `{ node, kind, ord, i, j, w, region, written, slots, technical }`. `kind` is
     `word` or `pattern`. `ord`, `i`, `j` and `w` are as `layout` has them. `written` is a
     word's `written`, or for a pattern the list of the written forms of the words it uses
@@ -164,6 +166,7 @@ commands of file 07.
     it, with each mark as `{ word, asset }`: the word and the asset ID of the picture of
     its first meaning.
   - A span is `{ region, from, to, inner }`.
+  - A lane is `{ tick, begins }`.
 - For `sounds` it returns `{ content_version, cells, columns, rows }`. A cell is
   `{ node, x, y, tone }`, with `x` the column and `y` the row, which `layout` holds as `i`
   and `j`, and `tone` from 1 to 5 as file 01's `sound.tone` has it. `columns` and `rows`
@@ -224,9 +227,10 @@ commands of file 07.
   `wholes`, `slots`, `sounds`, `words_said_with`, `pinyin`, `meanings`, `hint`, `assets`,
   and `prerequisites`, among which the words are the words a pattern uses. Two calls are
   added to the crate for this module: `layout(sheet)`, the rows of `layout` for one sheet,
-  and `regions()`, the rows of `region` and `region_span`. For the fields sheet and a
-  term's card it also calls file 09's `fields` and `term`. What is typed on the fields
-  sheet the web view sends to file 09's own command, `field_find` (its section 3.3).
+  and `regions()`, the rows of `region`, `region_span` and `lane`. For the fields sheet
+  and a term's card it also calls file 09's `fields` and `term`. What is typed on the
+  fields sheet the web view sends to file 09's own command, `field_find` (its section
+  3.3).
 - File 02, besides the commands the web view calls: `learner_confidence`,
   `learner_mark_looked` and `learner_spelled`.
 - File 03: `pad_enter`, `pad_leave`, and the events of `pad_stream`.
@@ -394,9 +398,10 @@ sub-region owns part of its parent's span.
   innermost has the step.
 - The steps of a region's span that no sub-region has are its own.
 - **A region may give a block to one of its own words** when at least one of the block's
-  steps is the region's own. One step is enough, and not every step, because a block
-  several steps long would otherwise never fit the tip of a wedge. So a plate may reach
-  over the boundary of its region, by less than its own length.
+  steps is the region's own, and the block lies in no lane (below). One step is enough,
+  and not every step, because a block several steps long would otherwise never fit the tip
+  of a wedge. So a plate may reach over the boundary of its region, by less than its own
+  length.
 
 **A word takes the free block of its region that is nearest the middle.** A block is free
 when no row of `layout.tsv` holds any of its steps. Of the free blocks of the word's width
@@ -444,9 +449,10 @@ first then decides whose word has it.
    candidates of the top level, and then each region's span among the candidates under it,
    from the top down. Each division is done by the five steps below, and a candidate for
    which there is no room is dropped there.
-3. The regions that remain get their codes (2.1).
-4. The words left with no region go by the concepts closest to them, or to `rest` (4.2).
-5. Every word and pattern is placed, by the rule above.
+3. The lanes of the top level are made (below).
+4. The regions that remain get their codes (2.1).
+5. The words left with no region go by the concepts closest to them, or to `rest` (4.2).
+6. Every word and pattern is placed, by the rule above.
 
 **A span is divided in five steps.**
 
@@ -460,12 +466,14 @@ first then decides whose word has it.
    candidate under it is not divided: its whole span is for its own words. The full turn
    is divided even where the top level has no candidate, between the grammar region and
    `rest`.
-2. **The least width.** Every part but the own wedge gets at least `span_min`, and the own
-   wedge twice that. Where the span is too narrow for all of them, the candidate of the
-   least weight, and of two such the later by anchor, is dropped: it is no region, nor is
-   any candidate under it, and its words are the parent's own, which adds them to the
-   weight of the own wedge. The grammar region is never the one dropped. This is repeated
-   until the parts fit or no candidate is left.
+2. **The least width.** At the top level every part gets at least `top_span_min`, and
+   `rest`, which is the own wedge there, twice that: a narrower wedge does not read as a
+   region of its own, and could not bear a lane. Below the top level every part but the
+   own wedge gets at least `span_min`, and the own wedge twice that. Where the span is too
+   narrow for all of them, the candidate of the least weight, and of two such the later by
+   anchor, is dropped: it is no region, nor is any candidate under it, and its words are
+   the parent's own, which adds them to the weight of the own wedge. The grammar region is
+   never the one dropped. This is repeated until the parts fit or no candidate is left.
 3. **The order.** The sub-regions are put in the order given below, and the own wedge is
    last.
 4. **The shares.** Each part's share is the span's width times its weight over the sum of
@@ -478,6 +486,37 @@ first then decides whose word has it.
    until this step.
 
 Every span of the first placement has `inner` 0.
+
+**Lanes keep the regions of the top level apart.** A **lane** is a strip of paper, `lane`
+wide, in which no block may lie. It runs outward along a boundary between two regions of
+the top level, on the side of the region that comes before the boundary, and every such
+boundary has one, the boundary at 0 ticks included. A lane keeps neighbouring kinds of
+meaning visibly apart where the sheet is dense, with no line drawn. A sub-region has no
+lane.
+
+- **Where a lane begins.** Near the middle the wedges are too thin to lose a strip. A lane
+  begins where the narrower of the two wedges it parts is `lane_room` wide: at the
+  distance number `L`, which is the least whole number not under `16 × (lane_room × 7,200
+  / (2π × n))²`, where `n` is the width of that wedge in ticks. For a wedge of
+  `top_span_min` that is 13 units from the middle.
+- **The heart.** Nearer the middle than the lanes begin, the wedges touch, and the
+  commonest words of every kind stand round the middle with only the gutters between them.
+- **The registry.** Each lane is a row of `registry/lanes.tsv` (2.1): the angle of its
+  boundary in ticks, and `L`. The row is written when the lane is made and never changed.
+- **Whether a block lies in a lane** is decided in double-precision arithmetic, and is
+  written the same way in every language. Take the sine and the cosine of the lane's
+  angle, each rounded to twelve decimal places. A block lies in the lane when three things
+  hold. Its `D` is at least `L`. Its centre is ahead of the start of the boundary: `CX ×
+  sine − CY × cosine` is over 0. And its corners reach into the strip: of the four numbers
+  `x × cosine + y × sine`, one for each corner of the block with `x` and `y` in units, the
+  least is under `−1e-9` and the greatest is over `−lane + 1e-9`.
+- **No lane is made across standing tiles.** On the meanings sheet every lane is made at
+  the first placement, once the top level is divided: a region that a later build adds at
+  the top is a sub-region of `rest` (4.4), and has none. On the fields sheet the lanes of
+  later fields are made at the first placement too (file 09 section 4.9). Should a lane
+  ever have to be made after tiles stand, it begins at `L`, or at one more than the
+  greatest `D` of a standing block that meets its strip where that is greater, and that
+  number is what the registry holds.
 
 **The order round the circle** puts like beside like. A region's vector is the mean of the
 vectors of the built concepts under its anchor, made unit length. It has none where no
@@ -493,22 +532,22 @@ concept under it has a vector, or the mean has no length.
 
 **What this costs.**
 
-- Near the middle a narrow wedge may hold no step at all: a wedge of fifteen degrees first
-  holds a block about four units out, and a sub-region may be far narrower than that. So
-  the very commonest words of a small region stand a little way from the middle, and such
-  a region is a thin line of tiles there, with its neighbours in meaning along it and not
-  round it.
+- Near the middle a narrow wedge may hold no step at all: a wedge of fifteen degrees, the
+  narrowest of the top level, first holds a block about four units out, and a sub-region
+  may be far narrower than that. So the very commonest words of a small region stand a
+  little way from the middle, and such a region is a thin line of tiles there, with its
+  neighbours in meaning along it and not round it.
 - A boundary between two regions is soft by less than one block, since a block needs only
   one step in its region.
 - A region with sub-regions keeps a wedge that may stay empty for a long time.
 - Inside a region the order is by commonness alone: two words of very close meaning share
   a region, and need not be side by side.
-- Room for new regions is angle, which does not grow. The full turn holds ninety wedges of
-  the least width, and a region whose free arc (4.4) has fallen under twice `span_min`
-  takes no more. A group that comes too late for a region of its own stays among its
-  host's own words, and the report of `layout place` names it. `rest`, where every kind of
-  meaning that the first build lacked must find its room, may start with as little as
-  twice `span_min`.
+- Room for new regions is angle, which does not grow. The full turn holds twenty-four
+  wedges of the top level's least width, and a region whose free arc (4.4) has fallen
+  under twice `span_min` takes no more. A group that comes too late for a region of its
+  own stays among its host's own words, and the report of `layout place` names it. `rest`,
+  where every kind of meaning that the first build lacked must find its room, may start
+  with as little as twice `top_span_min`.
 - A word placed by its vector (4.2) may prove, once its meaning is settled, to stand with
   the wrong kind.
 - A region's reach follows its share of the words, and nothing limits it. A trial
@@ -953,6 +992,9 @@ under a camera that the map sets itself from the touches and events it receives.
 |---|---|---|---|
 | `region_min` | 8 words | 4.2 | Own guess: a region smaller than this is a line of tiles too short to mark |
 | `span_min` | 80 ticks, which is 4 degrees | 4.3, 4.4 | Own guess: about one cell wide at the edge of tier 1's sheet |
+| `top_span_min` | 300 ticks, which is 15 degrees | 4.3 | Design: the narrowest wedge that reads as a region of its own, and wide enough to bear a lane from 13 units out |
+| `lane` | 1.4 units | 4.3 | Design: the height of a plate, so that a lane reads as a row left out |
+| `lane_room` | 3.4 units | 4.3 | Design: a wedge narrower than about two words and a lane cannot lose a strip |
 | `mark_count` | 3 | 4.2 | Design |
 | `layout.sound_rows`, `layout.sound_columns` | The order of the usual table of syllables | 4.5 | Design |
 | `mark_px` | 96 px | 4.7 | Design: three pictures of 32 px |
