@@ -117,8 +117,8 @@ Section 4.16 lists them with their starting values. Those of the pipeline are in
 
 | Command | Does |
 |---|---|
-| `layout place` | Gives a block to every built word and pattern that has none, and a region with its span to every candidate of 4.2 that 4.3 or 4.4 finds room for. It is run after `registry sync` and before `build`. It runs the stages of `build` as far as `curate` (file 01 section 4.1) and reads what they leave: the built words and patterns, each word's first meaning, which words are grammar words, the kept ancestors with their `kind_of` links, the `near` links, the concept vectors of file 01 section 4.5, and the word vector of each word that has no meaning yet. It reads `config.toml` for its settings. It adds rows to the four registries and changes none. Run a second time, it adds nothing. It places the fields sheet in the same run, into that sheet's own registries (file 09 section 4.9). It prints a report: each region with its count of words, each candidate it dropped and why, the words placed by their own vectors with the region each took, and the words that went to `rest`. |
-| The `layout` hook | Runs inside `build`. Copies the registry rows of built nodes into `layout`, `region` and `region_span`, and every lane into `lane`, those of the fields sheet included, works out each region's `marks` and the tile on which its mark stands, and writes the sounds' rows from the two lists in `config.toml` (4.5). It places nothing. Where a built word or pattern has no row on a sheet it belongs to (4.1), or a built sound's opening consonant or rest of syllable is in neither list, `build` stops and names it, as it does for a missing code. |
+| `layout place` | Gives a block to every built word and pattern that has none, and a region with its span to every candidate of 4.2 that 4.3 or 4.4 finds room for. It is run after `registry sync` and before `build`. It runs the stages of `build` as far as `curate` (file 01 section 4.1) and reads what they leave: the built words and patterns, each word's first meaning, which words are grammar words, the kept ancestors with their `kind_of` links, the `near` links, the concept vectors of file 01 section 4.5, and the word vector of each word that has no meaning yet. It reads `config.toml` for its settings. It adds rows to the four registries and changes none. Run a second time, it adds nothing. It places the fields sheet in the same run, into that sheet's own registries (file 09 section 4.9). It prints a report: each region with its count of words, each candidate it dropped and why, the words placed by their own vectors with the region each took, the words that went to `rest`, each word of seven characters or more, each pattern whose tile can no longer show its first word (4.6), and any word for which no block was found (4.3). |
+| The `layout` hook | Runs inside `build`. Copies the registry rows of built nodes into `layout`, `region` and `region_span`, and every lane into `lane`, those of the fields sheet included, works out each pattern's `slots` (4.6), each region's `marks` and the tile on which its mark stands, and writes the sounds' rows from the two lists in `config.toml` (4.5). It places nothing. Where a built word or pattern has no row on a sheet it belongs to (4.1), or a built sound's opening consonant or rest of syllable is in neither list, `build` stops and names it, as it does for a missing code. |
 
 ### 3.2 Map commands (UI to Rust)
 
@@ -687,32 +687,42 @@ Two more lines are drawn outside the plate, so that neither hides what is on it:
   told from its neighbours by being coloured where they are white.
 - **The view has no value** for a node that tracks no skill of that kind: a pattern in the
   writing view, for one.
-- **A tile's characters** are set in the Chinese face, since thousands are on screen. A
-  word of one or two characters is drawn in one line across the tile. A longer one is
-  drawn in two lines, the first holding the larger half. Each line is centred across the
-  tile, and the lines together down it. A character's height is the tile's side divided by
-  the count of characters in the first line. Characters are drawn only where that height
-  is at least half of `lod_char_px`. So a word of five characters or more shows them from
-  nearer than the others do, and until then its tile is drawn as tiles are further out
-  (4.7).
-- **A pattern's tile** shows the words the pattern uses between two corner marks. They are
-  ordered by the place in the pattern's `form` where each one's written form first
-  appears, counted in characters. Of two at one place the longer comes first, and then the
-  one with the smaller ID. A word whose written form does not appear there comes last, and
-  of several such the one with the smaller ID first.
-  - The corner marks are the sign of a pattern: two short lines that meet at the tile's
-    upper left corner and two at its lower right, each a fifth of the tile's side long,
-    drawn along the tile's edges in the ink of its characters and as thin as the outline
-    of a tile on the frontier. A pattern that uses no word shows them alone.
-  - Each word has a line of its own, so that two words are not read as one. The lines are
-    set in a square four fifths of the tile's side, in the middle of the tile, and are
-    centred in it as a word's lines are in its tile. That leaves the marks clear.
-  - A character's height is that square's side divided by the count of lines, or by the
-    count of characters in the longest word where that is greater. As on a word's tile,
-    characters are drawn only where that height is at least half of `lod_char_px`, and
-    until then the marks stand alone.
-  - From `lod_char_px` a pattern's tile changes in no other way: it does not divide into
-    characters and parts as a word's does (4.7).
+- **A tile's characters** are set in the Chinese face, since thousands are on screen, in
+  one line and one to a slot (4.1). They are drawn from the distance at which they can be
+  read (4.7), and further out a tile is its plate alone.
+- **A pattern's tile** shows words that the pattern uses, and gaps, between two corner
+  marks. A **gap** takes one slot and stands for what the pattern leaves open. It is the
+  gap that keeps a pattern's two words from being read as one.
+  - **The order of the words** is by the place in the pattern's `form` where each one's
+    written form first appears, counted in characters. Of two at one place the longer
+    comes first, and then the one with the smaller ID. A word whose written form does not
+    appear there comes last, and of several such the one with the smaller ID first.
+  - **The slots** are those of the first of these cases that the pattern meets, and a word
+    is never cut:
+    1. It uses no word: one gap.
+    2. It uses two words or more, and the first two with a gap between them fit in
+       `pattern_max` slots: the first word, a gap, the second word.
+    3. It uses two words or more that do not fit so, or one word after which its `form`
+       goes on: the first word, then a gap.
+    4. It uses one word, and its `form` has text before the word and none after it: a gap,
+       then the word.
+    5. It uses one word in any other case, as where the word is the whole of its `form`:
+       the word alone.
+  - **The width is fixed when the tile is placed.** `layout place` works the slots out and
+    gives the tile a block of one step more, and that `w` is never changed. Where a later
+    build changes the words a pattern uses, the tile shows the first of these that fits in
+    `w − 1` slots: the first two words with a gap between them, the first word and a gap,
+    the first word, or one gap. The report of `layout place` names a tile that can no
+    longer show its first word.
+  - **The corner marks** are the sign of a pattern: two short lines that meet at a right
+    angle by the plate's upper left corner, and two by its lower right. Each pair meets
+    0.13 units inside the corner of the plate, and each line is 0.3 units long and
+    `clamp(0.05 p, 1, 2)` px wide, with square ends and a mitred join, in the ink of the
+    tile's characters.
+  - **A gap is drawn** as three dots on the centre line of its slot, 0.26 units apart,
+    each with a radius of `clamp(0.045 p, 0.75, 2.5)` px, in the ink of the tile's
+    characters. The marks and the dots are drawn as lines and points, and are not
+    characters of the face.
 - **An unmet word is pale and never grey text to be read.** File 07's rule that text is
   not set in Guide stands: `unmet_ink` is Ink made lighter, and such a tile is a place
   on a map before it is a word. Where it could be taught next it is a word to read, and
@@ -1027,6 +1037,7 @@ under a camera that the map sets itself from the touches and events it receives.
 | `top_span_min` | 300 ticks, which is 15 degrees | 4.3 | Design: the narrowest wedge that reads as a region of its own, and wide enough to bear a lane from 13 units out |
 | `lane` | 1.4 units | 4.3 | Design: the height of a plate, so that a lane reads as a row left out |
 | `slice_raise` | 4 | 4.4 | Counted on a trial placement of 13,000 made-up words: the sheet reached 213.9 units from the middle with 50 regions, against 245.6 units with 60 regions where a narrow slice was always widened, and 191.7 units with 29 regions where it never was. To be tuned on real later words (section 7). |
+| `pattern_max` | 7 slots | 4.6 | Design: two words of three characters and a gap |
 | `lane_room` | 3.4 units | 4.3 | Design: a wedge narrower than about two words and a lane cannot lose a strip |
 | `mark_count` | 3 | 4.2 | Design. The first is the mark on the sheet, and all three are on the region's card. |
 | `layout.sound_rows`, `layout.sound_columns` | The order of the usual table of syllables | 4.5 | Design |
