@@ -86,7 +86,7 @@ The `layout` hook of file 01's `build` writes them (3.1).
 | Table | Columns | Holds |
 |---|---|---|
 | `layout` | `node_id`, `sheet`, `ord`, `i`, `j`, `w`, `region`, `slots` | `sheet` is `meanings`, `sounds` or `fields`, and a word may have a row on `meanings` and another on `fields`. For a built word or pattern, its row of `registry/layout.tsv`, and for a word of a field its row of file 09's registry. `slots` is null for a word, whose slots hold the characters of its written form in order. For a pattern it is a JSON list of what its slots hold (4.6): a character's ID, or null for a gap. For a sound, `i` is its column and `j` its row on the sounds sheet (4.5), counted from 0 at the top left, and `ord`, `w`, `region` and `slots` are null. |
-| `region` | `region_id`, `sheet`, `parent`, `concept`, `category`, `domain`, `marks`, `x`, `y` | A region with at least one built word or pattern, sub-regions' included. `sheet` is `meanings` or `fields`. `domain` is the field's node for a region of the fields sheet (file 09), and null for any other. `concept` is the node its anchor names, or null where the anchor names none or the build no longer has it. `category` is the pattern category, or null. `marks` is a JSON list of up to `mark_count` word IDs, whose pictures mark the region (4.2). `x` and `y` are the cell where the mark stands. |
+| `region` | `region_id`, `sheet`, `parent`, `concept`, `category`, `domain`, `marks`, `x`, `y` | A region with at least one built word or pattern, sub-regions' included. `sheet` is `meanings` or `fields`. `domain` is the field's node for a region of the fields sheet (file 09), and null for any other. `concept` is the node its anchor names, or null where the anchor names none or the build no longer has it. `category` is the pattern category, or null. `marks` is a JSON list of up to `mark_count` word IDs, whose pictures mark the region (4.2). `x` and `y` are the centre, in units, of the tile on which the mark stands. |
 | `region_span` | `region_id`, `from`, `to`, `inner` | The rows of `registry/spans.tsv` for those regions. |
 | `lane` | `sheet`, `tick`, `begins` | The rows of `registry/lanes.tsv`, and for the fields sheet those of file 09's registry. |
 
@@ -118,7 +118,7 @@ Section 4.16 lists them with their starting values. Those of the pipeline are in
 | Command | Does |
 |---|---|
 | `layout place` | Gives a block to every built word and pattern that has none, and a region with its span to every candidate of 4.2 that 4.3 or 4.4 finds room for. It is run after `registry sync` and before `build`. It runs the stages of `build` as far as `curate` (file 01 section 4.1) and reads what they leave: the built words and patterns, each word's first meaning, which words are grammar words, the kept ancestors with their `kind_of` links, the `near` links, the concept vectors of file 01 section 4.5, and the word vector of each word that has no meaning yet. It reads `config.toml` for its settings. It adds rows to the four registries and changes none. Run a second time, it adds nothing. It places the fields sheet in the same run, into that sheet's own registries (file 09 section 4.9). It prints a report: each region with its count of words, each candidate it dropped and why, the words placed by their own vectors with the region each took, and the words that went to `rest`. |
-| The `layout` hook | Runs inside `build`. Copies the registry rows of built nodes into `layout`, `region` and `region_span`, and every lane into `lane`, those of the fields sheet included, works out each region's `marks` and the cell of its mark, and writes the sounds' rows from the two lists in `config.toml` (4.5). It places nothing. Where a built word or pattern has no row on a sheet it belongs to (4.1), or a built sound's opening consonant or rest of syllable is in neither list, `build` stops and names it, as it does for a missing code. |
+| The `layout` hook | Runs inside `build`. Copies the registry rows of built nodes into `layout`, `region` and `region_span`, and every lane into `lane`, those of the fields sheet included, works out each region's `marks` and the tile on which its mark stands, and writes the sounds' rows from the two lists in `config.toml` (4.5). It places nothing. Where a built word or pattern has no row on a sheet it belongs to (4.1), or a built sound's opening consonant or rest of syllable is in neither list, `build` stops and names it, as it does for a missing code. |
 
 ### 3.2 Map commands (UI to Rust)
 
@@ -360,10 +360,13 @@ hierarchy of meanings and are nested, as that is.
 - **Marks.** A region is marked by pictures: those of its `mark_count` commonest built
   words that have one, sub-regions' included, by `word.zipf` and then by ID. It has no
   name, since the hierarchy's labels are English. `build` chooses the marks afresh each
-  time, so a mark may change as a region fills. The mark stands on the region's built cell
-  that is nearest the mean of its built cells, and of several such on the first in the
-  order of 4.3. The grammar region and its categories have no mark but the pattern sign
-  (4.6).
+  time, so a mark may change as a region fills. On the sheet a region's mark is the first
+  of them alone (4.7): three pictures side by side would cover a dozen words at the
+  distances where marks show. All of them are on the region's card (4.8). The mark stands
+  on the centre of a tile: the region's built tile whose centre is nearest the mean of its
+  built tiles' centres, and of several such the first in the order of 4.3. So a mark may
+  also move as a region fills, though no tile does. The grammar region and its categories
+  have no mark but the pattern sign (4.6).
 
 ### 4.3 Where a word stands
 
@@ -1007,7 +1010,7 @@ under a camera that the map sets itself from the touches and events it receives.
 | `lane` | 1.4 units | 4.3 | Design: the height of a plate, so that a lane reads as a row left out |
 | `slice_raise` | 4 | 4.4 | Counted on a trial placement of 13,000 made-up words: the sheet reached 213.9 units from the middle with 50 regions, against 245.6 units with 60 regions where a narrow slice was always widened, and 191.7 units with 29 regions where it never was. To be tuned on real later words (section 7). |
 | `lane_room` | 3.4 units | 4.3 | Design: a wedge narrower than about two words and a lane cannot lose a strip |
-| `mark_count` | 3 | 4.2 | Design |
+| `mark_count` | 3 | 4.2 | Design. The first is the mark on the sheet, and all three are on the region's card. |
 | `layout.sound_rows`, `layout.sound_columns` | The order of the usual table of syllables | 4.5 | Design |
 | `mark_px` | 96 px | 4.7 | Design: three pictures of 32 px |
 | `look_ms` | 600 ms | 4.5, 4.8 | Own guess. File 07's `tile_dwell_ms` is the like value for a sound tile |
