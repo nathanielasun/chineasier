@@ -50,7 +50,8 @@ F1.register({
       <p><kbd>E</kbd> the ends of the strokes: thinning as the finger lifts (the start), or full to the end.</p>
       <p><kbd>Space</kbd> clears the stage, to write the character again. <kbd>Return</kbd> goes on to the next.</p>
       <p>Write each character whole. Press <kbd>Return</kbd> while the writing is still on the stage.
-      On the free page, write a good deal.</p>`);
+      On the free page, write a good deal.</p>
+      <p>If no ink comes, lift the whole hand and touch again.</p>`);
     await h.proceed('begin');
     const clock = await h.clock();
     await h.setWindow('normal');

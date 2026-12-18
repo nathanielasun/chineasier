@@ -281,8 +281,9 @@ see it as you write eight example characters and then anything you like.
 
 - **Plug in the power adapter** before you start: the machine runs on mains power, not on the
   battery.
-- **Sit as you write**: at a table, the trackpad in front of you, and your hand as it would be
-  to write on paper.
+- **Sit as you write**: at a table, the trackpad in front of you. Sit and hold your hand as you
+  did in the earlier sittings, with the heel of your hand off the trackpad; if no ink comes,
+  lift the whole hand and touch again.
 - **Build the harness again first**, with the command in "Build the harness" above.
 
 Then start it from the top folder of the repository, with this one command as it stands:
