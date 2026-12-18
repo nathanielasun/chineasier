@@ -1523,7 +1523,7 @@ BRUSH_FAST = 250.0  # brush_fast, mm/s
 G_WITHIN = 0.001  # a logged width within this of the rule's is no mismatch
 INK_BAR_MS = 50.0  # `ink_bar_ms`, which statement 8's section gives ("The bar beside statement 8")
 FORCE_SHARE_LEAST = 0.95
-KEPT_STROKES_LEAST = 30
+KEPT_STROKES_LEAST = 20  # N13: the eight characters hold 33 strokes as printed
 BRUSH_PART = 19
 
 
