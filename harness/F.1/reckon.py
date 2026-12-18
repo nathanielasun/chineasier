@@ -1596,6 +1596,11 @@ def s023(s: Session):
     if strokes_kept < KEPT_STROKES_LEAST:
         raise Missing(f"part {BRUSH_PART} kept fewer than {KEPT_STROKES_LEAST} pen strokes")
     brush = s.of("brush", BRUSH_PART)
+    inks = s.of("ink", BRUSH_PART)
+    # N12: a part that painted under nine tenths of the points it drew gives no verdict (in whole numbers, so that nine
+    # tenths exactly is enough; a part with no `brush` line is not `none` for this).
+    if 10 * len(inks) < 9 * len(brush):
+        raise Missing(f"part {BRUSH_PART} painted fewer points than it drew")
     grouped = strokes(s, brush)
     # The rule written again over the points of each stroke, in the order of the reckoning, from the logged t, x and y in
     # mm and force; a point is a mismatch where either logged width is missing, no number, or off by more than 0.001.
@@ -1609,8 +1614,9 @@ def s023(s: Session):
     moving = [x for samples in grouped.values() for x in samples if x.moves]
     forces = [f for f in (logged_force(x.line) for x in moving) if f is not None]
     force_share = share(len(forces), len(moving))
-    inks = s.of("ink", BRUSH_PART)
     rust = [num(i.get("frame")) - num(i.get("rx")) for i in inks]
+    # N12: the frames that stand before their point's receipt, as a wrong clock offset would give (equal is not before).
+    before_receipt = sum(1 for i in inks if num(i.get("frame")) < num(i.get("rx")))
     frames = sorted({num(i.get("frame")) for i in inks})
     gaps = [b - a for a, b in zip(frames, frames[1:])]
     widths = [
@@ -1658,9 +1664,12 @@ def s023(s: Session):
         "width_p95_mm": percentile(widths, 95),
         "frame_ms_median": median(gaps),
         "second_contact_scans": float(sum(1 for count in per_scan.values() if count >= 2)),
+        "ink_points": float(len(inks)),
+        "ink_before_receipt": float(before_receipt),
     }
     holds = (
         force_share >= FORCE_SHARE_LEAST and numbers["ink_p95_ms"] <= INK_BAR_MS and lag == 0 and mismatch == 0
+        and 100 * before_receipt <= len(inks)  # N12: not more than one in a hundred before its receipt
     )
     notes = []
     if kept:
