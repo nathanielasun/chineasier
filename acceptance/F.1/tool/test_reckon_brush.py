@@ -21,7 +21,7 @@ from f1 import Log, ReckonCase
 from brush19 import (
     LAG, MIXED, MIXED_FULL, PART, PLAIN_G, PLAIN_MIDDLE_MM, STILL, WORKED, WORKED_120, WORKED_150, WORKED_320, WORKED_MIDDLE_MM,
     add_stroke,
-    brush_lines, even, ink, kept, paint_all, redrawn, session,
+    brush_lines, even, ink, kept, paint_all, redrawn, session, table_strokes, TABLE_R5,
 )
 
 import test_reckon_capture as capture
@@ -338,6 +338,30 @@ class Round8(ReckonCase):
         sid = add_stroke(log, 31000, spec, **keywords)
         paint_all(log)
         return log, sid
+
+    def test_s019_r5_the_reckonings_rule_gives_the_forms_table_of_forces_at_rest_and_at_250_mm_s(self) -> None:
+        # The reckoning's own rule against the form's R5 examples: force 0, 20, 60, 200 and 400 for each of the three `full`, a stroke at rest and one
+        # moving at 250 mm/s (each point's `g` worked in the form), 30 strokes logged with their table's values: 0 mismatches. Catches a power other
+        # than 0.7, the old floor, a `full` that is not the line's, a share not cut at 1 (400 over 120 and 200), and a speed term of another size.
+        strokes = table_strokes()
+        self.assertEqual(len(strokes), 2 * len(TABLE_R5))
+        log = session(plain=0, worked=0, extra=strokes, per_step=even(30))
+        self.check(self.reckon23(log), 23, "holds", values={"g_mismatch": 0, "brush_points": 180})
+
+    def test_s019_r5_one_value_of_the_table_wrong_by_more_than_a_thousandth_is_counted(self) -> None:
+        # The table's row 3 (`full` 120, force 200): its fast stroke's last point (index 5) and its rest stroke's point 3, each 0.01 under the form's
+        # on both widths: 2 mismatches (a point counts once whatever is wrong with it).
+        strokes = table_strokes()
+        for index, point in ((7, 5), (6, 3)):  # the strokes of row k are 2k (at rest) and 2k + 1 (fast)
+            spec, keywords = strokes[index]
+            row = list(spec[point])
+            row[4] -= 0.01
+            row[5] -= 0.01
+            spec = list(spec)
+            spec[point] = tuple(row)
+            strokes[index] = (spec, keywords)
+        log = session(plain=0, worked=0, extra=strokes, per_step=even(30))
+        self.check(self.reckon23(log), 23, "fails", values={"g_mismatch": 2})
 
     def test_s019_r2_each_line_is_reckoned_with_its_own_full(self) -> None:
         # The worked stroke at `full` 120 and at 320 (the form's rule, g worked for each), each logged with its `full`: 0. The
