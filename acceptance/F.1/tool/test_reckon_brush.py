@@ -216,20 +216,33 @@ class Statement23(ReckonCase):
                 out = self.reckon23(session(weights=weights, ends=ends), s023_right=right, s023_seen=seen)
                 self.check(out, 23, "holds", values={"right": right, "seen": seen})
 
-    def test_s019_n6_twenty_nine_kept_strokes_give_none_and_thirty_hold(self) -> None:
-        # The kept strokes are the `strokes` of the `brush_kept` lines added up, whatever the `brush` lines are: here 30
-        # strokes of lines and 29 kept (none), and 30 kept with the 30 lines (holds). Catches a count of `brush` strokes, of
-        # characters, or a bar of 30 exclusive.
-        none = self.reckon23(session(per_step=[4, 4, 4, 3, 3, 3, 3, 3, 2]))
-        self.none23(none, "part 19 kept fewer than 30 pen strokes")
-        holds = self.reckon23(session(per_step=[4, 4, 4, 3, 3, 3, 3, 3, 3]))
-        self.check(holds, 23, "holds", values={"strokes_kept": 30})
+    def test_s019_n13_nineteen_kept_strokes_give_none_and_twenty_hold(self) -> None:
+        # Changed (N13): the bar was 30 (29 gave none, 30 held) and is 20. The kept strokes are the `strokes` of the `brush_kept`
+        # lines added up, whatever the `brush` lines are: here 30 strokes of lines and 19 kept (none), and 20 kept (holds). The
+        # old figures are tried too: 29 and 25 kept hold now. Catches a count of `brush` strokes, of characters, a bar of 20
+        # exclusive, and the old bar of 30.
+        none = self.reckon23(session(per_step=[3, 2, 2, 2, 2, 2, 2, 2, 2]))
+        self.none23(none, "part 19 kept fewer than 20 pen strokes")
+        holds = self.reckon23(session(per_step=[3, 3, 2, 2, 2, 2, 2, 2, 2]))
+        self.check(holds, 23, "holds", values={"strokes_kept": 20})
+        for kept_strokes in (25, 29):
+            with self.subTest(kept_strokes):
+                out = self.reckon23(session(per_step=even(kept_strokes)))
+                self.check(out, 23, "holds", values={"strokes_kept": kept_strokes})
+
+    def test_s019_n13_the_eight_characters_as_printed_hold_33_strokes_and_a_character_in_fewer_give_a_verdict(self) -> None:
+        # The eight characters hold 33 strokes as printed (the form's N13). One character joined in fewer strokes and a Return on
+        # a cleared stage (a step that keeps 0) cost four strokes here and still leave 29 kept: a verdict, as the owner's fair
+        # sitting must give.
+        out = self.reckon23(session(per_step=[2, 0, 4, 3, 3, 4, 5, 4, 4]))
+        self.numbers(out, 23, values={"strokes_kept": 29})
+        self.assertNotRegex(out.stdout, r"(?m)^s023 none", out.said())
 
     def test_s019_n6_the_kept_strokes_are_the_pages_count_not_the_number_of_brush_lines(self) -> None:
-        # Two strokes of lines and kept lines that say 30: the verdict is not `none`. Catches a reckoning that counts the
-        # strokes of the `brush` lines for the bar.
-        out = self.reckon23(session(plain=2, worked=0, per_step=even(30)))
-        self.numbers(out, 23, ["strokes_kept"], {"strokes_kept": 30, "brush_strokes": 2})
+        # Two strokes of lines and kept lines that say 20: the verdict is not `none`. Catches a reckoning that counts the
+        # strokes of the `brush` lines for the bar. Changed (N13): the kept lines said 30, and now say 20, the bar itself.
+        out = self.reckon23(session(plain=2, worked=0, per_step=even(20)))
+        self.numbers(out, 23, ["strokes_kept"], {"strokes_kept": 20, "brush_strokes": 2})
 
     def test_s019_n6_an_answer_that_is_missing_gives_none_naming_the_first_in_the_forms_order(self) -> None:
         # Each of the three alone, then lag and right together: the first missing in the order lag, right, seen.
@@ -294,14 +307,14 @@ class Statement23(ReckonCase):
 
     def test_s019_n6_only_the_last_attempt_at_part_19_is_read(self) -> None:
         # The convention for every part but 18: a part begun again is read from its last `start` mark. The first attempt
-        # (30 strokes, kept 30) stands before a second start mark; the second attempt keeps 5 strokes: `none`. Catches the
-        # whole part read.
+        # (30 strokes, kept 30) stands before a second start mark; the second attempt keeps 5 strokes: `none` (under 20, N13).
+        # Catches the whole part read.
         log = session()
         log.start(PART, 200000)
         add_stroke(log, 210000, WORKED)
         kept(log, 215000, [1, 1, 1, 1, 1, 0, 0, 0, 0])
         ink(log, [10.0] * 5, rx0=220000)
-        self.none23(self.reckon23(log), "part 19 kept fewer than 30 pen strokes")
+        self.none23(self.reckon23(log), "part 19 kept fewer than 20 pen strokes")
 
 
 class Numbers(ReckonCase):
