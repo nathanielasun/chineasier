@@ -1037,6 +1037,15 @@ chooses it and says which.
   are kept in all, so that statement 23 is never `none` for the rehearsal. The reckoning of a rehearsal's session prints a verdict
   `holds` or `fails` for statements 1 to 18 **and 23**, and writes no file; with the rehearsal's flag taken out of a copy of the
   session's `build.json`, it gives `g_mismatch` 0 for statement 23, the application's `g` and the reckoning's being one rule.
+  **Round eight (R8).** The made-up hand presses F too, so that each of the three values of the force taken as full is kept at a Return at least once and the
+  rehearsal's log holds, for part 19: `brush_set` lines of the key F whose `full` follows the order of `FORCE_FULLS` from the start (each press moves it to the next
+  of 120, 200, 320 and from 320 to 120; a `brush_set` of another key keeps the `full` it had); `brush_kept` lines whose `full` is 120 at one step or more, 200 at one or more and 320 at one or
+  more; `brush` lines of all three values of `full` (each one of the three, so that the application's `g` is worked at the value in force); and `brush_redrawn`
+  lines (F is pressed with strokes on the stage at least once), each with a `redraw` from 1 to the number of presses of F, one of the three values for `full`, and
+  one `full` for all the lines of a `redraw`. The made-up hand's forces span 0 to 400: of the `brush` lines that have a force, the least is at most 10 and the greatest at least 400, so that the hair
+  and the full width are both drawn; and its `g`, over the `brush` lines, has a value under 0.3 and a value over 0.5. The reckoning on the rehearsal's session, with
+  the rehearsal's flag taken out, still gives `g_mismatch` 0, now over the `brush_redrawn` lines as well, so that the page's rule and the application's and the
+  reckoning's are one rule.
 - **A rehearsal is run with the display awake and the screen unlocked (N17).** A page that is not shown gets no frames from the web view
   and has its timers slowed, so that a rehearsal made with the screen locked or the display off shows nothing of part 19's painting and
   can run past a part's time. The statement's slow tests (20 and 22) are run so, and a result of a rehearsal made otherwise is not
