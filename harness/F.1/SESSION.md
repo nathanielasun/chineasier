@@ -862,7 +862,7 @@ The page writes, for each point it works out again, one `brush_redrawn` line (ab
 fresh reckoning of every stroke of the stage and no stroke's points of one redraw are mixed with another's. In each group the points are in the order of the
 reckoning and the rule is applied to their logged `t`, `x`, `y` (in mm, as everywhere) and `force` (-1 for none), each point with the `full` of its own line (so a stroke whose `full`
 changed between two points is reckoned with the two). A point is also a mismatch where its line lacks `full`, where `full` is no number or is not above 0
-(the point is then reckoned at 200 for the others' sake), or where `g` or `g_full` is missing or no number; a point counts once whatever it lacks. A
+(the point is then reckoned at 200, and the points after it in its stroke follow from that), or where `g` or `g_full` is missing or no number; a point counts once whatever it lacks. A
 `brush_redrawn` line is no touch and no point: `brush_points`, `brush_strokes`, `force_share` and the other numbers of statement 23 are over the `brush` lines alone, and
 `redrawn_points` (the `brush_redrawn` lines of the part) is a number of its own.
 
