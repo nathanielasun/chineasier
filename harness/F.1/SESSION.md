@@ -911,6 +911,10 @@ chooses it and says which.
   are kept in all, so that statement 23 is never `none` for the rehearsal. The reckoning of a rehearsal's session prints a verdict
   `holds` or `fails` for statements 1 to 18 **and 23**, and writes no file; with the rehearsal's flag taken out of a copy of the
   session's `build.json`, it gives `g_mismatch` 0 for statement 23, the application's `g` and the reckoning's being one rule.
+- **A rehearsal is run with the display awake and the screen unlocked (N17).** A page that is not shown gets no frames from the web view
+  and has its timers slowed, so that a rehearsal made with the screen locked or the display off shows nothing of part 19's painting and
+  can run past a part's time. The statement's slow tests (20 and 22) are run so, and a result of a rehearsal made otherwise is not
+  taken for theirs.
 - **Time is short.** The waits that are long for the owner are shortened by one table of
   durations that the page and the application share, so that all of a rehearsal, with its
   kills and restarts, takes under four minutes. The reckoning does not know of that table.
