@@ -37,6 +37,7 @@ This module owns:
   build adds places without changing one.
 - What is drawn at each distance, how confidence, the frontier and a destination are
   shown, and what counts as a look.
+- The threads between words that are written with a same character.
 - The hand and the keys on the map, with and without a pointer.
 - One item's detail view, and what may be started from it: an attempt, a destination,
   starting over.
@@ -89,6 +90,7 @@ The `layout` hook of file 01's `build` writes them (3.1).
 | `region` | `region_id`, `sheet`, `parent`, `concept`, `category`, `domain`, `marks`, `x`, `y` | A region with at least one built word or pattern, sub-regions' included. `sheet` is `meanings` or `fields`. `domain` is the field's node for a region of the fields sheet (file 09), and null for any other. `concept` is the node its anchor names, or null where the anchor names none or the build no longer has it. `category` is the pattern category, or null. `marks` is a JSON list of up to `mark_count` word IDs, whose pictures mark the region (4.2). `x` and `y` are the centre, in units, of the tile on which the mark stands. |
 | `region_span` | `region_id`, `from`, `to`, `inner` | The rows of `registry/spans.tsv` for those regions. |
 | `lane` | `sheet`, `tick`, `begins` | The rows of `registry/lanes.tsv`, and for the fields sheet those of file 09's registry. |
+| `thread` | `sheet`, `a`, `b`, `slot_a`, `slot_b`, `stitch` | One row for each thread both of whose tiles are built (4.18). `a` is the node of the tile placed later and `b` that of the earlier one. `slot_a` and `slot_b` are the slots, counted from 0, that hold the shared character on each. `stitch` is 1 for a stitch and 0 for any other thread. |
 
 ### 2.3 In the learner's profile
 
@@ -118,7 +120,7 @@ Section 4.16 lists them with their starting values. Those of the pipeline are in
 | Command | Does |
 |---|---|
 | `layout place` | Gives a block to every built word and pattern that has none, and a region with its span to every candidate of 4.2 that 4.3 or 4.4 finds room for. It is run after `registry sync` and before `build`. It runs the stages of `build` as far as `curate` (file 01 section 4.1) and reads what they leave: the built words and patterns, each word's first meaning, which words are grammar words, the kept ancestors with their `kind_of` links, the `near` links, the concept vectors of file 01 section 4.5, and the word vector of each word that has no meaning yet. It reads `config.toml` for its settings. It adds rows to the four registries and changes none. Run a second time, it adds nothing. It places the fields sheet in the same run, into that sheet's own registries (file 09 section 4.9). It prints a report: each region with its count of words, each candidate it dropped and why, the words placed by their own vectors with the region each took, the words that went to `rest`, each word of seven characters or more, each pattern whose tile can no longer show its first word (4.6), and any word for which no block was found (4.3). |
-| The `layout` hook | Runs inside `build`. Copies the registry rows of built nodes into `layout`, `region` and `region_span`, and every lane into `lane`, those of the fields sheet included, works out each pattern's `slots` (4.6), each region's `marks` and the tile on which its mark stands, and writes the sounds' rows from the two lists in `config.toml` (4.5). It places nothing. Where a built word or pattern has no row on a sheet it belongs to (4.1), or a built sound's opening consonant or rest of syllable is in neither list, `build` stops and names it, as it does for a missing code. |
+| The `layout` hook | Runs inside `build`. Copies the registry rows of built nodes into `layout`, `region` and `region_span`, and every lane into `lane`, those of the fields sheet included, works out each pattern's `slots` (4.6), each region's `marks` and the tile on which its mark stands, and the threads (4.18), and writes the sounds' rows from the two lists in `config.toml` (4.5). It places nothing. Where a built word or pattern has no row on a sheet it belongs to (4.1), or a built sound's opening consonant or rest of syllable is in neither list, `build` stops and names it, as it does for a missing code. |
 
 ### 3.2 Map commands (UI to Rust)
 
@@ -155,7 +157,7 @@ commands of file 07.
   `map_enter` gives the pad back at once.
 - `sheet` is `meanings`, `sounds` or `fields`. For `fields`, file 09 section 3.3 has what
   is returned. For `meanings`, `map_sheet` returns `{ content_version, tiles, regions,
-  spans, lanes }`.
+  spans, lanes, threads }`.
   - A tile is `{ node, kind, ord, i, j, w, region, written, slots, technical }`. `kind` is
     `word` or `pattern`. `ord`, `i`, `j` and `w` are as `layout` has them. `written` is a
     word's `written`, or for a pattern the list of the written forms of the words it uses
@@ -167,6 +169,8 @@ commands of file 07.
     its first meaning.
   - A span is `{ region, from, to, inner }`.
   - A lane is `{ tick, begins }`.
+  - A thread is `{ a, b, slot_a, slot_b, stitch }`, as the table has it, with `stitch`
+    true or false.
 - For `sounds` it returns `{ content_version, cells, columns, rows }`. A cell is
   `{ node, x, y, tone }`, with `x` the column and `y` the row, which `layout` holds as `i`
   and `j`, and `tone` from 1 to 5 as file 01's `sound.tone` has it. `columns` and `rows`
@@ -226,11 +230,11 @@ commands of file 07.
 - The `graph` crate (file 01): `content_version`, `node`, `spelling`, `words_using`,
   `wholes`, `slots`, `sounds`, `words_said_with`, `pinyin`, `meanings`, `hint`, `assets`,
   and `prerequisites`, among which the words are the words a pattern uses. Two calls are
-  added to the crate for this module: `layout(sheet)`, the rows of `layout` for one sheet,
-  and `regions()`, the rows of `region`, `region_span` and `lane`. For the fields sheet
-  and a term's card it also calls file 09's `fields` and `term`. What is typed on the
-  fields sheet the web view sends to file 09's own command, `field_find` (its section
-  3.3).
+  added to the crate for this module: `layout(sheet)`, the rows of `layout` and `thread`
+  for one sheet, and `regions()`, the rows of `region`, `region_span` and `lane`. For the
+  fields sheet and a term's card it also calls file 09's `fields` and `term`. What is
+  typed on the fields sheet the web view sends to file 09's own command, `field_find` (its
+  section 3.3).
 - File 02, besides the commands the web view calls: `learner_confidence`,
   `learner_mark_looked` and `learner_spelled`.
 - File 03: `pad_enter`, `pad_leave`, and the events of `pad_stream`.
@@ -290,7 +294,7 @@ centre of the next.
   its block on every side, which makes it `n + 0.4` units wide and 1.4 units tall, with
   corners of radius 0.2 units. So 0.6 units of paper lie between two plates in a row, and
   as much between two rows. That strip of paper is a **gutter**. It is the air that lets
-  each word be read as one thing.
+  each word be read as one thing, and it is where the threads show (4.18).
 - **Characters.** Slot `s`, counted from 0, has its centre `i + 1 + s` units across and at
   the middle of the block's height. A character is 0.92 units high. So every character on
   the sheet has one size, whatever the length of its word: a longer word has a longer
@@ -301,8 +305,9 @@ centre of the next.
   reports each word of seven characters or more (3.1).
 
 **A character has no tile.** It shows in each word written with it, and from near enough
-it shows there in its own colour, which is one colour everywhere (4.6). A character that
-no built word is written with is on no sheet until a later build brings such a word.
+it shows there in its own colour, which is one colour everywhere (4.6). Words written with
+a same character are joined by threads (4.18). A character that no built word is written
+with is on no sheet until a later build brings such a word.
 
 **A part is on no sheet.** The parts of a character show in one item's detail view (4.10),
 and nowhere else.
@@ -494,8 +499,8 @@ Every span of the first placement has `inner` 0.
 wide, in which no block may lie. It runs outward along a boundary between two regions of
 the top level, on the side of the region that comes before the boundary, and every such
 boundary has one, the boundary at 0 ticks included. A lane keeps neighbouring kinds of
-meaning visibly apart where the sheet is dense, with no line drawn. A sub-region has no
-lane.
+meaning visibly apart where the sheet is dense, with no line drawn, and it is where the
+long threads run (4.18). A sub-region has no lane.
 
 - **Where a lane begins.** Near the middle the wedges are too thin to lose a strip. A lane
   begins where the narrower of the two wedges it parts is `lane_room` wide: at the
@@ -1049,6 +1054,7 @@ under a camera that the map sets itself from the touches and events it receives.
 | `lane` | 1.4 units | 4.3 | Design: the height of a plate, so that a lane reads as a row left out |
 | `slice_raise` | 4 | 4.4 | Counted on a trial placement of 13,000 made-up words: the sheet reached 213.9 units from the middle with 50 regions, against 245.6 units with 60 regions where a narrow slice was always widened, and 191.7 units with 29 regions where it never was. To be tuned on real later words (section 7). |
 | `pattern_max` | 7 slots | 4.6 | Design: two words of three characters and a gap |
+| `stitch_max` | 5 square units | 4.18 | Design: it joins neighbours in one row, in rows next to each other, and one step aslant |
 | `lane_room` | 3.4 units | 4.3 | Design: a wedge narrower than about two words and a lane cannot lose a strip |
 | `mark_count` | 3 | 4.2 | Design. The first is the mark on the sheet, and all three are on the region's card. |
 | `layout.sound_rows`, `layout.sound_columns` | The order of the usual table of syllables | 4.5 | Design |
@@ -1056,6 +1062,7 @@ under a camera that the map sets itself from the touches and events it receives.
 | `look_ms` | 600 ms | 4.5, 4.8 | Own guess. File 07's `tile_dwell_ms` is the like value for a sound tile |
 | `unmet_ink` | 0.5 | 4.6 | Design: plainly paler than Ink, and still a shape on a white plate at the smallest size at which characters are drawn. Set on the bundled face (section 7), where thin strokes look fainter. |
 | `white_below` | 1/3 | 4.6 | Design: the two darkest stops of the scale, on which Ink is hard to read |
+| `family_rest_ms` | 180 ms | 4.18 | Own guess. In a trial, a selection slid across the first day's sheet in 1.5 s lit no family. To be judged by hand (section 7). |
 | `frontier_cost` | The allowances in force, summed over the three kinds, as `learner_propose` returns them with the loop on offer (file 02 section 4.9) | 4.6 | What the next loop could teach |
 | `lod_char_px` | 28 px | 4.6, 4.7 | A word of two to four characters then has characters 14 px high, the smallest at which the face is still a character. Longer words show theirs from nearer (4.6). |
 | `lod_chars_px` | 120 px | 4.5, 4.7 | Design |
@@ -1091,6 +1098,62 @@ The first four are the pipeline's, in `config.toml`. `fade_ms` is file 07's.
 - **A destination.** The learner finds the picture of a computer among the marks, goes
   nearer, rests on 电脑 and presses `D`. Its tile is ringed. Nearer in, 电 and 脑 are
   ringed inside it, since neither has been met.
+
+### 4.18 Threads
+
+A **thread** joins two tiles that are written with a same character. A character has no
+place of its own on the sheet (4.1), and the threads are how the sheet shows that words
+are built of shared characters.
+
+- **Which tiles a thread joins.** For each character a tile is written with, the tile is
+  joined to the nearest tile before it in the order of placing, by `ord` (4.3), that is
+  written with the same character. Nearest is measured between the centres of the two
+  slots that hold the character. A character that stands twice in one word is taken at its
+  first slot, and of two tiles equally near, the one with the smaller `ord` is taken. A
+  pattern's tile is written with the characters that its slots show, and a gap makes no
+  thread.
+- **A family** is every tile written with one character. Its threads form a tree: each
+  tile of the family but the first placed has exactly one thread for that character, to
+  its nearest earlier relative. So a family of eighty words is seventy-nine short threads,
+  and not eighty lines from one point. A later build adds threads and changes none, since
+  a thread depends only on rows that were there before its tile.
+- **Where they are worked out.** By the `layout` hook (3.1), for each sheet apart, over
+  the rows of its registry in the order of `ord`. A word's characters are those of its
+  written form, which its ID holds (file 00). A row whose node the build no longer holds
+  keeps its place in the order, so that the tree does not change when a word leaves. A
+  pattern that has left the build shows nothing, and makes no thread. The hook writes to
+  `thread` (2.2) the threads both of whose tiles are built, and only those are drawn.
+- **A stitch** is a thread whose length, squared, is at most `stitch_max`: it joins
+  neighbours in one row, in rows next to each other, or one step aslant. Stitches are the
+  threads that show at rest.
+- **At rest** each stitch is drawn in Ink, under the plates, from the centre of one slot
+  to the centre of the other, so that only its part in the gutter shows. It is `clamp(0.09
+  p, 1, 2.5)` px wide with square ends, at 0.6 of full strength where both its words are
+  met and at 0.3 otherwise, times the strength of the characters at that distance (4.7):
+  stitches come in with the words. They are few, about one word in sixteen on a trial
+  sheet of the first day's size, and are an accent on the sheet and not a web over it.
+- **A selected word lights its families.** When a tile is selected and the selection has
+  rested on it for `family_rest_ms`, the family of each of its characters comes in over
+  `fade_ms`. Three things are drawn, all in Azurite:
+  - every thread of the family, `clamp(0.1 p, 1.5, 2.5)` px wide with round ends, at 0.9
+    of full strength where both its words are met and at 0.5 otherwise, under the plates,
+    so that a thread runs in the gutters and the lanes and never over a word;
+  - a **bar** under the shared character in every other tile of the family, 0.6 units long
+    and 0.58 units below the centre of the slot, `clamp(0.07 p, 1.5, 3)` px wide with
+    round ends;
+  - a **knot** where a thread meets a plate other than the selected one: a dot with a
+    radius of `clamp(0.09 p, 1.75, 3)` px, on the edge of the plate at the point where the
+    thread leaves it.
+- **The rest is there so that a finger sliding across the sheet lights nothing.** When the
+  selection changes, the families that showed go out over `fade_ms`. At most one
+  selection's families are arriving and one's leaving. With reduced motion they appear and
+  go at once, still after the rest.
+- **Far out**, where no character shows (4.7), a family's threads are drawn once more over
+  the plates, at the strength by which the characters are absent, so that they are not
+  lost among thousands of plates. They cover no word, since none can be read there.
+- **A family is drawn whole**, whatever its size. No count cuts it short.
+- **Only a shared character makes a thread.** A shared sound makes none. A route has its
+  rings and numbers (4.12), and no line.
 
 ## 5. Technology choices
 
