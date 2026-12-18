@@ -772,6 +772,11 @@ alike); and the two ways, equal on a rise and apart from the fall on.
 `g` and `g_full` it gives for the whole stroke (the line of the first point is written once the second has come, see the row of
 `brush`). The reckoning writes the rule again in Python from the sentences above, and the two are held together by `g_mismatch`.
 
+**A stroke's first point (N16).** The reader names the pen's contact only while the documented pen is down, so a landing has no force of
+its own: the first point of a stroke is drawn at the share of no force (`brush_no_force`, 0.6) until the stroke's second point comes, and
+is then drawn at the second point's share, as the rule says. Where the reader does not run at all, the first point is drawn at the rule's
+value for no force and gets no `brush` line. Nothing in the code is changed for this sentence: it says what is so.
+
 
 ## The page's and the sheet's words of part 19 (N5, N8, N10)
 
