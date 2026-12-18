@@ -63,12 +63,12 @@ them, and `build` only reads them. Every value in them is a whole number or a co
 |---|---|---|
 | `registry/regions.tsv` | `region`, `parent`, `anchor` | One row for each region (4.2). `region` is a code, `r` and four digits. `parent` is a region's code, or empty for a region of the top level. `anchor` says what the region stands for: a concept code, `category:` and a value of file 01's `pattern.category`, `grammar` for the region that holds the categories, or `rest`. The fields sheet has three registries of its own (file 09 section 2.5). |
 | `registry/spans.tsv` | `region`, `from`, `to`, `inner` | One row for each region: which cells are its (4.3). `from` and `to` are angles in ticks, 7,200 to a full turn, counted clockwise from straight up, with `from` less than `to`. `inner` is the square of a distance from the middle, in cells. |
-| `registry/layout.tsv` | `node`, `x`, `y`, `region` | The cell of each word and pattern on the meanings sheet. The middle of the sheet is the cell 0, 0, with `x` growing to the right and `y` downward. `region` is the region the word was placed in. |
+| `registry/layout.tsv` | `node`, `ord`, `i`, `j`, `w`, `region` | The block of each word and pattern on the meanings sheet (4.1). `ord` is the tile's number in the order of placing over the whole sheet (4.3): 0 for the first, and counted on from build to build. `i` is the step the block begins at, `j` its row, and `w` its width in steps. `region` is the region the word was placed in. |
 
 - **A row is never deleted and never changed** once a build made from the registries has
   been installed for use. Until then the three files may be emptied and placed afresh,
   which is how the settings of placement are tuned (section 7).
-- A word that leaves the build keeps its row, and its cell is not given to another.
+- A word that leaves the build keeps its row, and its block is not given to another.
 - A region whose anchor names a concept that a later build no longer has keeps its rows
   and its tiles. It is then a region with no concept (2.2).
 - **The order of anchors** is: the concept codes, then `grammar`, then the categories,
@@ -84,7 +84,7 @@ The `layout` hook of file 01's `build` writes them (3.1).
 
 | Table | Columns | Holds |
 |---|---|---|
-| `layout` | `node_id`, `sheet`, `x`, `y`, `region` | `sheet` is `meanings`, `sounds` or `fields`, and a word may have a row on `meanings` and another on `fields`. For a built word or pattern, its row of `registry/layout.tsv`, and for a word of a field its row of file 09's registry. For a sound, its column and row on the sounds sheet (4.5), counted from 0 at the top left, with `region` null. |
+| `layout` | `node_id`, `sheet`, `ord`, `i`, `j`, `w`, `region`, `slots` | `sheet` is `meanings`, `sounds` or `fields`, and a word may have a row on `meanings` and another on `fields`. For a built word or pattern, its row of `registry/layout.tsv`, and for a word of a field its row of file 09's registry. `slots` is null for a word, whose slots hold the characters of its written form in order. For a pattern it is a JSON list of what its slots hold (4.6): a character's ID, or null for a gap. For a sound, `i` is its column and `j` its row on the sounds sheet (4.5), counted from 0 at the top left, and `ord`, `w`, `region` and `slots` are null. |
 | `region` | `region_id`, `sheet`, `parent`, `concept`, `category`, `domain`, `marks`, `x`, `y` | A region with at least one built word or pattern, sub-regions' included. `sheet` is `meanings` or `fields`. `domain` is the field's node for a region of the fields sheet (file 09), and null for any other. `concept` is the node its anchor names, or null where the anchor names none or the build no longer has it. `category` is the pattern category, or null. `marks` is a JSON list of up to `mark_count` word IDs, whose pictures mark the region (4.2). `x` and `y` are the cell where the mark stands. |
 | `region_span` | `region_id`, `from`, `to`, `inner` | The rows of `registry/spans.tsv` for those regions. |
 
@@ -115,7 +115,7 @@ Section 4.16 lists them with their starting values. Those of the pipeline are in
 
 | Command | Does |
 |---|---|
-| `layout place` | Gives a cell to every built word and pattern that has none, and a region with its span to every candidate of 4.2 that 4.3 or 4.4 finds room for. It is run after `registry sync` and before `build`. It runs the stages of `build` as far as `curate` (file 01 section 4.1) and reads what they leave: the built words and patterns, each word's first meaning, which words are grammar words, the kept ancestors with their `kind_of` links, the `near` links, the concept vectors of file 01 section 4.5, and the word vector of each word that has no meaning yet. It reads `config.toml` for its settings. It adds rows to the three registries and changes none. Run a second time, it adds nothing. It places the fields sheet in the same run, into that sheet's own registries (file 09 section 4.9). It prints a report: each region with its count of words, each candidate it dropped and why, the words placed by their own vectors with the region each took, and the words that went to `rest`. |
+| `layout place` | Gives a block to every built word and pattern that has none, and a region with its span to every candidate of 4.2 that 4.3 or 4.4 finds room for. It is run after `registry sync` and before `build`. It runs the stages of `build` as far as `curate` (file 01 section 4.1) and reads what they leave: the built words and patterns, each word's first meaning, which words are grammar words, the kept ancestors with their `kind_of` links, the `near` links, the concept vectors of file 01 section 4.5, and the word vector of each word that has no meaning yet. It reads `config.toml` for its settings. It adds rows to the three registries and changes none. Run a second time, it adds nothing. It places the fields sheet in the same run, into that sheet's own registries (file 09 section 4.9). It prints a report: each region with its count of words, each candidate it dropped and why, the words placed by their own vectors with the region each took, and the words that went to `rest`. |
 | The `layout` hook | Runs inside `build`. Copies the registry rows of built nodes into `layout`, `region` and `region_span`, those of the fields sheet included, works out each region's `marks` and the cell of its mark, and writes the sounds' rows from the two lists in `config.toml` (4.5). It places nothing. Where a built word or pattern has no row on a sheet it belongs to (4.1), or a built sound's opening consonant or rest of syllable is in neither list, `build` stops and names it, as it does for a missing code. |
 
 ### 3.2 Map commands (UI to Rust)
@@ -154,17 +154,20 @@ commands of file 07.
 - `sheet` is `meanings`, `sounds` or `fields`. For `fields`, file 09 section 3.3 has what
   is returned. For `meanings`, `map_sheet` returns `{ content_version, tiles, regions,
   spans }`.
-  - A tile is `{ node, kind, x, y, region, written, technical }`. `kind` is `word` or
-    `pattern`. `written` is the text the tile draws: a word's `written`, or for a pattern
-    the list of the written forms of the words it uses (4.6). `technical` is the word's,
-    and false for a pattern.
+  - A tile is `{ node, kind, ord, i, j, w, region, written, slots, technical }`. `kind` is
+    `word` or `pattern`. `ord`, `i`, `j` and `w` are as `layout` has them. `written` is a
+    word's `written`, or for a pattern the list of the written forms of the words it uses
+    (4.6). `slots` is what the tile draws: a list with one entry for each slot, in order,
+    which is the ID of the character that stands there, or null for a gap. `technical` is
+    the word's, and false for a pattern.
   - A region is `{ region, parent, concept, category, marks, x, y }`, as the table has
     it, with each mark as `{ word, asset }`: the word and the asset ID of the picture of
     its first meaning.
   - A span is `{ region, from, to, inner }`.
 - For `sounds` it returns `{ content_version, cells, columns, rows }`. A cell is
-  `{ node, x, y, tone }`, with `x` and `y` as `layout` has them and `tone` from 1 to 5 as
-  file 01's `sound.tone` has it. `columns` and `rows` are how many of each the sheet has.
+  `{ node, x, y, tone }`, with `x` the column and `y` the row, which `layout` holds as `i`
+  and `j`, and `tone` from 1 to 5 as file 01's `sound.tone` has it. `columns` and `rows`
+  are how many of each the sheet has.
 - `map_item` returns `{ item, confidence, char, sound, spelling, term }`.
   - `item` is what `graph_get_neighbourhood` returns, with `statement` set to null until
     every word the pattern uses is met.
@@ -254,18 +257,51 @@ to draw them (4.7).
 
 - **The meanings sheet** holds one tile for each built word and each pattern, with two
   kinds of word left out (file 09): a word that only a field brings, whose `origin` is
-  `field`, stands on the fields sheet alone, and a name stands on no sheet. It is a grid
-  of square cells, and a tile fills one cell. Where a word stands says what kind of thing
-  it means and how common it is (4.2, 4.3).
+  `field`, stands on the fields sheet alone, and a name stands on no sheet. Where a word
+  stands says what kind of thing it means and how common it is (4.2, 4.3).
 - **The sounds sheet** holds one cell for each built sound, in a table (4.5).
 - **The fields sheet** holds one tile for each built word of a field's own list, technical
   or not. It is drawn and worked as the meanings sheet is, and file 09 section 4.9 says
   what differs. A build with no field has no such sheet.
 
-Tab changes sheet, in that order. A character or part has no tile. It is drawn inside each
-word written with it, once the sheet is close enough (4.7), in one colour everywhere. A
-character that no built word is written with is on no sheet until a later build brings
-such a word.
+Tab changes sheet, in that order.
+
+**A tile is a plate on a lattice.** The meanings sheet and the fields sheet are measured
+in units. One **unit** is the distance from the centre of one character on a tile to the
+centre of the next.
+
+- **The lattice.** The sheet is ruled into **steps**, each one unit wide and two units
+  tall. The middle of the sheet is the point 0, 0, with `x` growing to the right and `y`
+  downward, and it is a corner of four steps. Step `i` of row `j` reaches from `i` to `i +
+  1` units across and from `2j` to `2j + 2` units down.
+- **Slots.** A tile shows its text in **slots**, side by side in one line. A word's tile
+  has one slot for each character of its written form. A pattern's tile has the slots that
+  4.6 gives it.
+- **The block.** A tile of `n` slots takes a **block**: `n + 1` steps side by side in one
+  row. Its row in the registry (2.1) holds the step its block begins at as `i`, the row as
+  `j`, and the block's width in steps as `w`, which is `n + 1`. No two blocks share a
+  step. A point of the sheet belongs to the tile whose block holds it, so the whole block
+  answers to the hand, and not the plate alone.
+- **The plate.** A tile is drawn as a **plate**: a rectangle that stands 0.3 units inside
+  its block on every side, which makes it `n + 0.4` units wide and 1.4 units tall, with
+  corners of radius 0.2 units. So 0.6 units of paper lie between two plates in a row, and
+  as much between two rows. That strip of paper is a **gutter**. It is the air that lets
+  each word be read as one thing.
+- **Characters.** Slot `s`, counted from 0, has its centre `i + 1 + s` units across and at
+  the middle of the block's height. A character is 0.92 units high. So every character on
+  the sheet has one size, whatever the length of its word: a longer word has a longer
+  plate, and nothing on it is smaller.
+- **One height.** Every plate has the height given here. How common a word is shows in one
+  way alone, by how near the middle it stands (4.3).
+- **A long word** is shown whole, on a block as long as it needs, and `layout place`
+  reports each word of seven characters or more (3.1).
+
+**A character has no tile.** It shows in each word written with it, and from near enough
+it shows there in its own colour, which is one colour everywhere (4.6). A character that
+no built word is written with is on no sheet until a later build brings such a word.
+
+**A part is on no sheet.** The parts of a character show in one item's detail view (4.10),
+and nowhere else.
 
 **A character and its one-character word are one tile.** 好 the word and 好 the character
 would be the same drawing twice. The tile is the word's. File 02 already gives such a word
