@@ -883,11 +883,13 @@ made one space): only what this section fixes is tried, and the rest of the word
 - The eight characters stand in that file in the brief's order, `十 三 小 口 日 永 好 我`, as one string or as a list of eight (the test
   takes quotes, commas, brackets and spaces out and looks for `十三小口日永好我`), and the ninth step's words, `Write anything you
   like`, stand after them. Each step ends with Return.
-- The screen names each key in a `<kbd>` element: `1`, `2`, `3`, `E`, `Space` and `Return`, with what each does in words (weight, ends,
-  clears the stage, goes on).
-- The three weights are written in millimetres of the pad, in these words and no others: `0.8 to 2.9 mm`, `1.1 to 3.8 mm`,
-  `1.4 to 5.0 mm`.
-- The foot shows the weight and the ends in force in words: its text holds `Weight` and `Ends`, and names the ends `thinning` and `full`.
+- The screen names each key in a `<kbd>` element: `1`, `2`, `3`, `E`, `F` (round eight, R2), `Space` and `Return`, with what each does in words (weight, ends,
+  the force taken as full, clears the stage, goes on). The sentence of `F` is, in these words, after its element: `steps the force taken as full through 120, 200 and 320`
+  (so that the plain text reads `F steps the force taken as full through 120, 200 and 320`).
+- The three weights are written in millimetres of the pad, in these words and no others (round eight, R1: a weight is its greatest width alone, so the
+  words `0.8 to 2.9 mm`, `1.1 to 3.8 mm` and `1.4 to 5.0 mm` are gone from the page and from the sheet): `up to 2.9 mm`, `up to 3.8 mm`, `up to 5.0 mm`.
+- The foot shows the weight, the ends and the force taken as full, all in force, in words: its text holds `Weight`, `Ends` and `Full at` (round eight, R2:
+  the number follows `Full at`, which is 120, 200 or 320, 200 at the start), and names the ends `thinning` and `full`. The three values 120, 200 and 320 stand in `p19.js`.
 - The character is shown through the text section (`h.say`, or the prompt that `h.padStage` is given), which stands above the stage in
   `index.html` (the section `text` before the section `stage`), and never as a mark or any element inside the stage: nothing of it
   can lie under the ink. The element of the character carries `lang="zh-Hans"` (or `zh`), so that the system's own Chinese font is
@@ -918,6 +920,22 @@ made one space): only what this section fixes is tried, and the rest of the word
   The section holds no other line that starts the harness, no `cd`, no `mkdir`, no `reckon.py` and no `python3`: it asks the owner to
   make no folder and to run no reckoning. It says that the harness prints the session folder's full path as its last line, and that,
   when the part is done, the owner is to tell the lead, who copies the session's folder out of the repository and reckons it.
+- **The fourth sitting (round eight, R7).** A section whose heading begins `## The fourth sitting` follows the third sitting's, which stays as the record of
+  that sitting and is not changed. It gives, in this order: that it is part 19 alone and takes about five minutes (`five minutes`); that the adapter is to be
+  plugged in (`adapter`); to sit as you write (`sit`); what is new, in these words after the element of its key, `F steps the force taken as full through 120, 200
+  and 320` (the plain text of `<kbd>F</kbd>` and the sentence); the keys of the part, each in a
+  `<kbd>` element or in backticks (`1`, `2`, `3`, `E`, `F`, `Space`, `Return`); the three sentences of a fair sitting and the sentence of the heel, whole and
+  in the third sitting's words (`Write each character whole.` `Press Return while the writing is still on the stage.` `On the free page, write a good deal.` and
+  `Sit and hold your hand as you did in the earlier sittings, with the heel of your hand off the trackpad; if no ink comes, lift the whole hand and touch again.`);
+  and the one command, given whole from the top folder of the repository, on a line indented four spaces:
+
+      harness/F.1/app/target/debug/f1-harness --hold-the-pointer --session session-4 --parts 19
+
+  The section holds no other line that starts the harness, no `cd`, no `mkdir`, no `reckon.py` and no `python3`, and none of the words `0.8 to 2.9 mm`, `1.1 to
+  3.8 mm`, `1.4 to 5.0 mm`. It says that the harness prints the session folder's full path as its last line, and that, when the part is done, the owner is
+  to tell the lead, who copies the session's folder out of the repository and reckons it. The words are fixed by `test_s019_r7_*` in `test_page_brush.py`.
+- **The first screen of part 19 (R7)** names the key F, as the bullet of the keys above says, and holds the three sentences of a fair sitting and the heel's second half as
+  before. The words of the weights and of the foot are those above.
 - Every other section of the sheet that gives the reckoning's command (an indented line that holds `reckon.py`: today those of "A rehearsal",
   "The second sitting" and "The results") has, before that command and in the same section,
   the sentence `The lead runs the reckoning now.`
