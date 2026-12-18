@@ -339,10 +339,12 @@ class Numbers(ReckonCase):
     def test_s019_n6_numbers_the_time_between_frames(self) -> None:
         # Frames 1000, 1016, 1033, 1033, 1050, 1066: distinct and sorted, the gaps are 16, 17, 17, 16: median 16.5. A
         # frame that two points share is one frame. Catches the gaps of the lines (0 twice) or of the unsorted file order.
+        # Changed (N11): the six lines were at `rx` 900 to 905, before the `start` mark of part 19 at 9000, where the form says
+        # they are not read, so the figure was 0; they stand after the mark now, as `brush19.ink` puts its lines (at 90000).
         log = session()
         log.rows = [r for r in log.rows if r["kind"] != "ink"]
         for k, frame in enumerate((1033, 1000, 1066, 1016, 1033, 1050)):
-            log.put("ink", 900 + k, 900 + k, part=PART, stroke=1, frame=frame)
+            log.put("ink", 90000 + k, 90000 + k, part=PART, stroke=1, frame=frame)
         out = self.reckon23(log)
         self.numbers(out, 23, values={"frame_ms_median": 16.5})
 
