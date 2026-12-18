@@ -802,6 +802,9 @@ made one space): only what this section fixes is tried, and the rest of the word
   finger?`, `s023_right` `Is this how the brush should look?`, `s023_seen` `While the pad was held, before this question appeared, did
   you see the pointer?`. The part uses `h.padStage`, as parts 11 to 13 do.
 - No key of part 19 sounds the system's alert: tried by hand at the sitting (statement 9's concern), not by a test.
+- **What a fair sitting is (N13).** The part's first screen, `p19.js`, holds these three sentences, each whole in the text and in these
+  words: `Write each character whole.` `Press Return while the writing is still on the stage.` `On the free page, write a good deal.`
+  The sheet's section for the third sitting holds the same three, in the same words.
 
 **The sheet** (`harness/F.1/README.md`, N8 and N10).
 
