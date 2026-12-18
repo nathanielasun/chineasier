@@ -7,7 +7,7 @@ test tries): the reckoning's reading of the part is statement 19's, and each tes
 A comment on each test names the wrong reckoning it catches. Nothing here is a line, a point or a figure of the owner's sittings.
 
 Every session is made up. The default one is 30 strokes, 26 plain and 4 worked (see `brush19.py`), kept over nine steps, with
-101 `ink` lines at 10 ms. Its moving points are 260 + 4 x 7 = 288, of which 8 have no force; its figures are worked in
+322 `ink` lines at 10 ms, one for each `brush` line (N12). Its moving points are 260 + 4 x 7 = 288, of which 8 have no force; its figures are worked in
 `DEFAULT`.
 """
 
@@ -16,10 +16,11 @@ from __future__ import annotations
 import unittest
 
 from f1 import Log, ReckonCase
-from brush19 import LAG, PART, PLAIN_G, STILL, WORKED, add_stroke, even, ink, kept, session
+from brush19 import LAG, PART, PLAIN_G, STILL, WORKED, add_stroke, brush_lines, even, ink, kept, paint_all, session
 
 import test_reckon_capture as capture
 
+BRUSH_LINES = 26 * 11 + 4 * 9  # the default session's `brush` lines, and so its `ink` lines
 INK_BAR_MS = 50  # statement 8's bar, `ink_bar_ms` in SESSION.md's section of statement 8, which is where it is given
 
 # The default session, worked by hand. Moving points: plain strokes 10 each (260), worked strokes 7 each (28: points 1 to 5, 7
@@ -33,7 +34,7 @@ DEFAULT = {
     "force_at_full_share": 268 / 280, "strokes_kept": 30, "characters_kept": 9, "brush_points": 26 * 11 + 4 * 9,
     "brush_strokes": 30, "kept_weight_1": 0, "kept_weight_2": 9, "kept_weight_3": 0, "kept_ends_thin": 9,
     "kept_ends_full": 0, "right": 1, "seen": 0, "lag_seen": 0, "g_mismatch": 0, "click_strokes": 0,
-    "ink_median_ms": 10, "ink_p95_ms": 10, "age_ms_median": 4, "dist_mm_median": 0.4, "frame_ms_median": 20,
+    "ink_points": 322, "ink_before_receipt": 0, "ink_median_ms": 10, "ink_p95_ms": 10, "age_ms_median": 4, "dist_mm_median": 0.4, "frame_ms_median": 20,
     "second_contact_scans": 0,
 }
 NAMES = list(DEFAULT) + ["width_median_mm", "width_p05_mm", "width_p95_mm"]
@@ -113,27 +114,89 @@ class Statement23(ReckonCase):
         self.check(out, 23, "holds", values={"force_share": 280 / 288, "g_mismatch": 0, "brush_points": 322 + 120})
 
     def test_s019_n6_the_ink_late_by_the_bar_of_statement_8_fails(self) -> None:
-        # 101 `ink` lines: the 95th percentile is the value at position 95 of the sorted 101. Five late ones leave it at 10
-        # (holds), six put it at the late value (fails): the figure is the 95th percentile, not the greatest (one line at
-        # 400 ms holds) and not the median. At the bar itself (all at 50) it holds, a half millisecond over it fails.
-        late = lambda n, lag: [10.0] * (101 - n) + [lag] * n  # noqa: E731
+        # Changed (N12): 322 `ink` lines, one for each `brush` line, where there were 101 (101 is under nine tenths of 322, which is
+        # now `none`). The 95th percentile is at position 0.95 x 321 = 304.95 of the sorted 322, between the values at 304 and 305.
+        # Sixteen late ones (positions 306 to 321) leave it at 10 (holds); seventeen (305 to 321) put it at 10 + 0.95 x 80 = 86
+        # (fails): the figure is the 95th percentile by linear interpolation, not the greatest (one line at 400 ms holds) and not
+        # the median. At the bar itself (all at 50) it holds, a half millisecond over it fails.
+        late = lambda n, lag: [10.0] * (BRUSH_LINES - n) + [lag] * n  # noqa: E731
         for name, latencies, verdict, p95 in (
-            ("five late", late(5, 90.0), "holds", 10),
-            ("six late", late(6, 90.0), "fails", 90),
+            ("sixteen late", late(16, 90.0), "holds", 10),
+            ("seventeen late", late(17, 90.0), "fails", 86),
             ("one very late", late(1, 400.0), "holds", 10),
-            ("at the bar", [float(INK_BAR_MS)] * 101, "holds", INK_BAR_MS),
-            ("over the bar", [INK_BAR_MS + 0.5] * 101, "fails", INK_BAR_MS + 0.5),
+            ("at the bar", [float(INK_BAR_MS)] * BRUSH_LINES, "holds", INK_BAR_MS),
+            ("over the bar", [INK_BAR_MS + 0.5] * BRUSH_LINES, "fails", INK_BAR_MS + 0.5),
         ):
             with self.subTest(name):
                 out = self.reckon23(session(latencies=latencies))
                 self.check(out, 23, verdict, values={"ink_p95_ms": p95})
+
+    PAINTED = "part 19 painted fewer points than it drew"
+
+    def test_s019_n12_a_part_with_no_ink_line_at_all_gives_none(self) -> None:
+        # N12: two noughts were within the bar and the statement held with nothing painted. The default session without its
+        # `ink` lines (322 `brush` lines, no `ink`): `none`, with the line of its own, and no file. Catches the old hold.
+        log = session()
+        log.rows = [r for r in log.rows if r["kind"] != "ink"]
+        self.none23(self.reckon23(log), self.PAINTED)
+
+    def test_s019_n12_the_ink_lines_of_another_part_or_an_earlier_attempt_are_not_the_parts_ink(self) -> None:
+        # Part 8's `ink` lines (400 of them, with the same stroke and frames) and the first attempt's, which stand before the
+        # last `start` mark, are not the part's own: with no other `ink` line the part is `none`. Catches a count of every
+        # `ink` line of the log.
+        log = session()
+        log.rows = [r for r in log.rows if r["kind"] != "ink"]
+        for k in range(400):
+            log.put("ink", 95000 + 20 * k, 95000 + 20 * k, part=8, stroke=1, frame=95010 + 20 * k)
+        for k in range(400):
+            log.put("ink", 500 + k, 500 + k, part=PART, stroke=1, frame=510 + k)  # before the `start` mark at 9000
+        self.none23(self.reckon23(log), self.PAINTED)
+
+    def test_s019_n12_ink_lines_for_exactly_nine_tenths_of_the_brush_lines_give_a_verdict_and_one_fewer_gives_none(self) -> None:
+        # 30 plain strokes: 330 `brush` lines, so 297 is nine tenths exactly (10 x 297 = 9 x 330) and 296 is under it. Catches
+        # a bar that is exclusive, a bar of another share (one in two, 19 in 20), and a test in floating point that loses the edge.
+        at = self.reckon23(session(plain=30, worked=0, latencies=[10.0] * 297))
+        self.check(at, 23, "holds", values={"ink_points": 297, "brush_points": 330, "ink_before_receipt": 0})
+        under = self.reckon23(session(plain=30, worked=0, latencies=[10.0] * 296))
+        self.none23(under, self.PAINTED)
+
+    def test_s019_n12_more_ink_lines_than_brush_lines_are_no_hindrance(self) -> None:
+        # A point painted twice (a redraw logs a line again) gives more `ink` lines than `brush` lines: 400 for 330, a verdict.
+        out = self.reckon23(session(plain=30, worked=0, latencies=[10.0] * 400))
+        self.check(out, 23, "holds", values={"ink_points": 400})
+
+    def test_s019_n12_frames_before_their_receipt_fail_at_just_over_one_in_a_hundred_and_not_at_one_in_a_hundred(self) -> None:
+        # 400 `ink` lines (330 `brush` lines): four whose frame is 5 ms before the line's `rx` are exactly one in a hundred
+        # and hold; five are over and fail. A frame equal to its `rx` is not before it: 400 at 0 ms hold with none counted.
+        # Everything else is right (the other bars hold), so the verdict turns on this alone. Catches a bar that is exclusive
+        # or at another share, a count of the frames at or before the receipt, and a count that is not in the result.
+        def run(before: int, others: float = 10.0):
+            return self.reckon23(session(plain=30, worked=0, latencies=[-5.0] * before + [others] * (400 - before)))
+
+        self.check(run(4), 23, "holds", values={"ink_points": 400, "ink_before_receipt": 4})
+        self.check(run(5), 23, "fails", values={"ink_points": 400, "ink_before_receipt": 5, "g_mismatch": 0, "lag_seen": 0})
+        self.check(run(0, 0.0), 23, "holds", values={"ink_points": 400, "ink_before_receipt": 0, "ink_p95_ms": 0})
+
+    def test_s019_n12_a_clock_wrong_for_every_point_fails_though_the_95th_percentile_is_within_the_bar(self) -> None:
+        # Every frame 20 ms before its receipt: `ink_p95_ms` is -20, which is at most the bar, as with no ink; the count is what
+        # fails it. The case of the read: a wrong clock offset.
+        out = self.reckon23(session(latencies=[-20.0] * BRUSH_LINES))
+        self.check(out, 23, "fails", values={"ink_before_receipt": BRUSH_LINES, "ink_p95_ms": -20})
+
+    def test_s019_n12_the_reasons_for_none_are_given_in_the_forms_order(self) -> None:
+        # Where no ink line was drawn and another reason also holds, the other reason is the one printed: an answer missing
+        # first, then too few kept strokes, and the want of ink last.
+        bare = session(per_step=[1] * 9)
+        bare.rows = [r for r in bare.rows if r["kind"] != "ink"]
+        self.none23(self.reckon23(bare, s023_right=None), "no answer s023_right")
+        self.none23(self.reckon23(bare), "part 19 kept fewer than 20 pen strokes")
 
     def test_s019_n6_the_ink_is_reckoned_from_receipt_not_from_the_touchs_own_clock(self) -> None:
         # The `ink` lines' own time `t` is 500 ms after their `rx`; their frames are 10 ms after `rx`. Statement 8's figure
         # from Rust is `frame - rx` (10 here); from the touch's own clock it would be -490. Catches the wrong subtraction.
         log = session()
         log.rows = [r for r in log.rows if r["kind"] != "ink"]
-        ink(log, [10.0] * 101, own_ahead=500)
+        ink(log, [10.0] * BRUSH_LINES, own_ahead=500)  # changed (N12): 322 lines, as the brush lines
         out = self.reckon23(log)
         self.check(out, 23, "holds", values={"ink_p95_ms": 10, "ink_median_ms": 10})
 
@@ -252,7 +315,7 @@ class Numbers(ReckonCase):
         the verdict) and 30 strokes kept by the page's count."""
         log = session(plain=0, worked=0, per_step=even(30))
         add_stroke(log, 30000, [(10 * i, 10.0 + i, 30.0, 85.0, 1.0, 1.0) for i in range(11)], force=forces, **keywords)
-        return log
+        return paint_all(log)  # changed (N12): the stroke is painted, so that the verdict is not `none` for want of ink lines
 
     def test_s019_n6_numbers_the_strokes_and_characters_kept_and_the_points_of_the_brush(self) -> None:
         # Kept per step 3, 0, 5, 1, 1, 6, 4, 8, 2 = 30: nine lines, eight with a stroke on the stage.
@@ -318,6 +381,7 @@ class Numbers(ReckonCase):
         for i, (age, dist) in enumerate(((2, 0.1), (4, 0.3), (6, 0.5), (-1, -1))):
             log.put("brush", 30000 + 10 * i, part=PART, stroke=sid, x=0.1, y=0.1, force=85.0 if age > 0 else -1,
                     age_ms=age, dist_mm=dist, g=1.0, g_full=1.0)
+        paint_all(log)  # changed (N12): one ink line for each of the four brush lines
         out = self.reckon23(log)
         self.numbers(out, 23, values={"age_ms_median": 4, "dist_mm_median": 0.3})
 
@@ -331,6 +395,7 @@ class Numbers(ReckonCase):
         for k in range(3):
             add_stroke(log, 31000 + 1000 * k, [(10 * i, 10.0 + i, 30.0, 85.0, g, 0.5) for i, g in enumerate(PLAIN_G)])
         add_stroke(log, 40000, [(0, 5.0, 5.0, 85.0, 0.1, 0.1), (10, 6.0, 5.0, 85.0, 0.1, 0.1)])
+        paint_all(log)  # changed (N12): the strokes are painted
         out = self.reckon23(log)
         self.numbers(
             out, 23, values={"width_median_mm": 3.449594260, "width_p05_mm": 3.188931462, "width_p95_mm": 3.449594260},
@@ -341,12 +406,16 @@ class Numbers(ReckonCase):
         # frame that two points share is one frame. Catches the gaps of the lines (0 twice) or of the unsorted file order.
         # Changed (N11): the six lines were at `rx` 900 to 905, before the `start` mark of part 19 at 9000, where the form says
         # they are not read, so the figure was 0; they stand after the mark now, as `brush19.ink` puts its lines (at 90000).
+        # Changed (N12): the frames are 90000 more, so that each is after its line's `rx` (5 ms before: no frame before its
+        # receipt), the gaps being the same; and 290 more lines on the frame 91033 stand beside the six, since the part's `ink`
+        # lines are to be nine tenths of its 322 `brush` lines (a frame that two points share is still one frame).
         log = session()
         log.rows = [r for r in log.rows if r["kind"] != "ink"]
-        for k, frame in enumerate((1033, 1000, 1066, 1016, 1033, 1050)):
-            log.put("ink", 90000 + k, 90000 + k, part=PART, stroke=1, frame=frame)
+        frames = [91033, 91000, 91066, 91016, 91033, 91050] + [91033] * 290
+        for k, frame in enumerate(frames):
+            log.put("ink", frame - 5, frame - 5, part=PART, stroke=1, frame=frame)
         out = self.reckon23(log)
-        self.numbers(out, 23, values={"frame_ms_median": 16.5})
+        self.numbers(out, 23, values={"frame_ms_median": 16.5, "ink_points": 296, "ink_before_receipt": 0})
 
     def test_s019_n6_numbers_the_scans_with_two_contacts_touching(self) -> None:
         # Scan 9001 has two touching contacts, 9002 one, 9003 two touching and one hovering (state 2: still two), 9004 one

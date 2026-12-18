@@ -83,7 +83,7 @@ def session(
     latencies: list[float] | None = None, no_force: dict[int, int] | None = None,
 ) -> Log:
     """A finished part 19 of `plain` plain strokes and `worked` worked strokes (30 in all by default) kept over nine
-    steps, 101 `ink` lines with a latency of 10 ms, a `clock` line and a `layout` line. `no_force` gives, for a plain
+    steps, one `ink` line for each `brush` line (N12; 322 by default) with a latency of 10 ms, a `clock` line and a `layout` line. `no_force` gives, for a plain
     stroke by its number from 0, the number of its last points whose logged `force` is -1 (their `g` is unchanged: a point
     with no force takes the last force, which is 85 here). `extra` are more strokes, as (spec, keyword arguments of
     `add_stroke`)."""
@@ -108,7 +108,20 @@ def session(
         rx0 += 300
     steps = per_step if per_step is not None else even(total)
     kept(log, rx0 + 1000, steps, weights, ends)
-    ink(log, latencies if latencies is not None else [10.0] * 101)
+    ink(log, latencies if latencies is not None else [10.0] * brush_lines(log))
+    return log
+
+
+def brush_lines(log: Log) -> int:
+    """The `brush` lines of part 19 that the log holds so far."""
+    return sum(1 for row in log.rows if row["kind"] == "brush" and row.get("part") == PART)
+
+
+def paint_all(log: Log, latency: float = 10.0) -> Log:
+    """Replace the log's `ink` lines of part 19 by one line for each `brush` line, as a page that painted every point gives
+    (N12: a session whose `ink` lines are under nine tenths of its `brush` lines is `none`)."""
+    log.rows = [r for r in log.rows if not (r["kind"] == "ink" and r.get("part") == PART)]
+    ink(log, [latency] * brush_lines(log))
     return log
 
 
