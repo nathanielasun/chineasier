@@ -48,7 +48,9 @@ F1.register({
       <p><kbd>1</kbd> the light weight, 0.8 to 2.9 mm on the pad; <kbd>2</kbd> the middle weight, 1.1 to 3.8 mm (the start);
       <kbd>3</kbd> the heavy weight, 1.4 to 5.0 mm.</p>
       <p><kbd>E</kbd> the ends of the strokes: thinning as the finger lifts (the start), or full to the end.</p>
-      <p><kbd>Space</kbd> clears the stage, to write the character again. <kbd>Return</kbd> goes on to the next.</p>`);
+      <p><kbd>Space</kbd> clears the stage, to write the character again. <kbd>Return</kbd> goes on to the next.</p>
+      <p>Write each character whole. Press <kbd>Return</kbd> while the writing is still on the stage.
+      On the free page, write a good deal.</p>`);
     await h.proceed('begin');
     const clock = await h.clock();
     await h.setWindow('normal');

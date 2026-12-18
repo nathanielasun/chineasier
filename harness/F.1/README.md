@@ -300,6 +300,9 @@ how the same writing is drawn, and the strokes after it:
 - <kbd>Return</kbd>: goes on to the next character. After the eighth, a ninth step asks you to
   write anything you like, and Return ends it too.
 
+Write each character whole. Press <kbd>Return</kbd> while the writing is still on the stage.
+On the free page, write a good deal.
+
 The foot of the screen shows the weight and the ends that stand. Try each, and go on from each
 character with the weight and the ends that look right to you: the record keeps them. Three
 questions follow, with the pad still held: whether the ink trailed behind your finger, whether
