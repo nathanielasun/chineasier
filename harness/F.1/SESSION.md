@@ -38,7 +38,8 @@ no line), as one of:
     s017 none: part 17 has no measure of the sleep
     s023 none: no part 19 in the session
     s023 none: no answer s023_lag
-    s023 none: part 19 kept fewer than 30 pen strokes
+    s023 none: part 19 kept fewer than 20 pen strokes
+    s023 none: part 19 painted fewer points than it drew
 
 `none` means that no result file was written for the statement, and the words after the
 colon say why: the session lacks the statement's part, or an answer it needs, or a part that
@@ -626,13 +627,17 @@ where the part was finished with no wait passed (the convention above).
 *A point* is a `brush` line of the part; *the points of a stroke* are the `brush` lines of one `stroke`, in the order of the
 reckoning; the position of a point in mm is `x` times the `width_mm` and `y` times the `height_mm` of the documented device, as
 everywhere. A point is *moving* when it has a point before it in its stroke and its speed from that point, by the convention above
-(the distance in mm over the difference of their `t`, times 1000), is above 20 mm/s. **The statement holds** where all four of:
+(the distance in mm over the difference of their `t`, times 1000), is above 20 mm/s. **The statement holds** where all of the four rules below hold and `ink_before_receipt` is not more than one in a hundred of
+`ink_points` (that is, `100 x ink_before_receipt` is at most `ink_points`: exactly one in a hundred is not more). It **fails** where a
+verdict is given and it does not hold. **The four rules:**
 
 - `force_share` is at least 0.95: of the moving points of the part, the share whose `force` is not -1 (0 where there is no moving
   point). A share of exactly 0.95 holds.
 - The ink kept up: `ink_p95_ms` is at most `ink_bar_ms`, the bar that statement 8's section gives (it is not given again here).
   `ink_p95_ms` is the 95th percentile of `frame` less `rx` over the `ink` lines of the part; `ink_median_ms` is their median. No
-  `ink` line makes both 0, which is within the bar.
+  `ink` line makes both 0, which is within the bar, and that is why two more numbers are counted (N12): `ink_points`
+  is the number of `ink` lines of the part, and `ink_before_receipt` the number of those whose `frame` is less than their `rx` (a
+  frame that stands before the point's receipt, as a wrong clock offset would give; a `frame` equal to the `rx` is not before it).
 - `lag_seen` is 0: the owner's answer `s023_lag`.
 - `g_mismatch` is 0: the number of points whose logged `g` or `g_full` is not within 0.001 of what the rule of "The brush's width
   (N3)" gives, reckoned again by the reckoning from the form's words alone, over the points of each stroke in order, from the
@@ -641,10 +646,15 @@ everywhere. A point is *moving* when it has a point before it in its stroke and 
 
 **None.** Where the part is not in the session the line is `s023 none: no part 19 in the session`; where it was not finished, or
 had a wait passed, the lines of the convention above; then, in the order `s023_lag`, `s023_right`, `s023_seen`, `s023 none: no
-answer s023_lag` naming the first that is missing; then, where the `strokes` of the part's `brush_kept` lines add up to under 30
-(strokes kept at a Return), `s023 none: part 19 kept fewer than 30 pen strokes` (exactly 30 is enough). `none` writes no file.
+answer s023_lag` naming the first that is missing; then, where the `strokes` of the part's `brush_kept` lines add up to under 20
+(strokes kept at a Return), `s023 none: part 19 kept fewer than 20 pen strokes` (exactly 20 is enough; N13: the eight characters hold 33
+strokes as printed, so a fair sitting is not `none` for one character joined in fewer strokes or one Return on a cleared stage); then,
+where `ink_points` is under nine tenths of `brush_points` (the part's `brush` lines), `s023 none: part 19 painted fewer points than it
+drew` (N12). The test is made in whole numbers, `10 x ink_points < 9 x brush_points`: exactly nine tenths is enough, and no `ink` line at
+all is `none` wherever the part has a `brush` line. A part that has no `brush` line is not `none` for this. The order of the
+reasons is the one written here, the first that applies being the one printed. `none` writes no file.
 
-**Numbers outside the rule** (all are numbers, none is in the verdict; the medians, percentiles and shares are of nothing 0, the
+**Numbers outside the rule** (all are numbers, none is in the verdict but `ink_points` and `ink_before_receipt`; the medians, percentiles and shares are of nothing 0, the
 percentiles are by linear interpolation as above):
 
 - `strokes_kept` (the sum of `strokes` over the part's `brush_kept` lines, the page's own count) and `characters_kept` (the number
@@ -666,6 +676,8 @@ percentiles are by linear interpolation as above):
 - `second_contact_scans`: the number of distinct `scan` among the part's `contact` lines (read as contacts are, in write mode and
   in touching states) that has two or more such lines.
 - `ink_median_ms`, `ink_p95_ms` (above), `force_share`, `g_mismatch`, `lag_seen`.
+- `ink_points` and `ink_before_receipt` (N12, above), given in every result whatever its verdict. `ink_points` is in the `none` above
+  and `ink_before_receipt` in the verdict: the only two numbers of this list that are.
 
 **The note** has, in these words, `The weight kept most often was W and the ends kept most often were E.` with `W` the weight 1, 2
 or 3 of most `brush_kept` lines (the least on a tie) and `E` `thin` or `full` (`thin` on a tie), and the sentences that other rules
