@@ -805,6 +805,11 @@ made one space): only what this section fixes is tried, and the rest of the word
 - **What a fair sitting is (N13).** The part's first screen, `p19.js`, holds these three sentences, each whole in the text and in these
   words: `Write each character whole.` `Press Return while the writing is still on the stage.` `On the free page, write a good deal.`
   The sheet's section for the third sitting holds the same three, in the same words.
+- **The heel (N14).** The sheet's old sentence, `your hand as it would be to write on paper`, invited the heel of the hand onto the glass,
+  where it is the pen whenever it lands first and the finger then draws nothing. It is gone from the sheet and the page: neither holds
+  the words `as it would be to write on paper`. The sheet's section for the third sitting holds, whole, `Sit and hold your hand as you
+  did in the earlier sittings, with the heel of your hand off the trackpad; if no ink comes, lift the whole hand and touch again.`
+  The part's first screen holds its second half whole, as a sentence of its own: `If no ink comes, lift the whole hand and touch again.`
 
 **The sheet** (`harness/F.1/README.md`, N8 and N10).
 
