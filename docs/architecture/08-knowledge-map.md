@@ -558,7 +558,10 @@ concept under it has a vector, or the mean has no length.
 
 ### 4.4 A later build
 
-`layout place` runs again and adds only what is missing. It works in this order.
+`layout place` runs again and adds only what is missing. Every run starts from the
+registries alone, which are the rows, the regions with their spans and the lanes, and
+keeps nothing that an earlier run worked out. So a run begun from the registries as they
+stood before any build gives that build's rows again. It works in this order.
 
 1. **Each new word finds the deepest region that exists above it**, by the tree as the new
    build has it. A new pattern finds its category, or the grammar region where the
@@ -582,16 +585,24 @@ concept under it has a vector, or the mean has no length.
      4.3. Its words are the host's own, and count as such for the slices that follow.
    - The slice's width is the free arc's width times the candidate's count, over that
      count and the count of the host's own words together, rounded down to a whole tick.
-     Where that is under `span_min` it is `span_min`, and where it is over half the free
-     arc it is that half, rounded down.
+     Where that is over half the free arc it is that half, rounded down.
+   - A slice narrower than `span_min` is widened to `span_min` only where that is at most
+     `slice_raise` times its share. In whole numbers: where the free arc's width, times
+     the candidate's count, times `slice_raise`, is at least `span_min` times the two
+     counts together. Otherwise the candidate is dropped, as in 4.3: its words are the
+     host's own, and count as such for the slices that follow. A small group that comes
+     late would otherwise take many times the room its words need, at the cost of a host
+     whose own words go on arriving.
    - The candidate's count is of the new words and patterns under it. The host's own words
      are those it has rows for, and the new ones that found it in step 1 and stand under
      no candidate. For `rest`, the words held at the top count as its own here, though
      step 5 may send some of them elsewhere.
-   - The slice's `inner` is the host's `inner`, or one more than the greatest `x² + y²` of
-     a row of `layout.tsv` whose cell lies within the slice's angles, where that is
-     greater. So the new region holds no cell that has been given, and every cell nearer
-     the middle belongs to whom it did.
+   - The slice's `inner` is the host's `inner`, or one more than the greatest distance
+     number of a step that a row of one of the host's own words holds and whose centre
+     lies within the slice's angles, where that is greater. So every step the host's own
+     words stand on stays the host's. Only the host's own rows count: a neighbour's block
+     that reaches over a boundary (4.3) does not push the new region outward. Nothing can
+     overlap for that, since a block must be free to be given.
    - A candidate with candidates under it divides its slice among them by the five steps
      of 4.3, all with the slice's `inner`.
 4. **The regions made get their codes** (2.1).
@@ -994,6 +1005,7 @@ under a camera that the map sets itself from the touches and events it receives.
 | `span_min` | 80 ticks, which is 4 degrees | 4.3, 4.4 | Own guess: about one cell wide at the edge of tier 1's sheet |
 | `top_span_min` | 300 ticks, which is 15 degrees | 4.3 | Design: the narrowest wedge that reads as a region of its own, and wide enough to bear a lane from 13 units out |
 | `lane` | 1.4 units | 4.3 | Design: the height of a plate, so that a lane reads as a row left out |
+| `slice_raise` | 4 | 4.4 | Counted on a trial placement of 13,000 made-up words: the sheet reached 213.9 units from the middle with 50 regions, against 245.6 units with 60 regions where a narrow slice was always widened, and 191.7 units with 29 regions where it never was. To be tuned on real later words (section 7). |
 | `lane_room` | 3.4 units | 4.3 | Design: a wedge narrower than about two words and a lane cannot lose a strip |
 | `mark_count` | 3 | 4.2 | Design |
 | `layout.sound_rows`, `layout.sound_columns` | The order of the usual table of syllables | 4.5 | Design |
