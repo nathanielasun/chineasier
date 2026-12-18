@@ -898,6 +898,11 @@ made one space): only what this section fixes is tried, and the rest of the word
 - The three questions are asked in the part, in this order, by name and in these words: `s023_lag` `Did the ink trail behind your
   finger?`, `s023_right` `Is this how the brush should look?`, `s023_seen` `While the pad was held, before this question appeared, did
   you see the pointer?`. The part uses `h.padStage`, as parts 11 to 13 do.
+- **The key F (round eight, R2), natively.** `harness/F.1/app/src/keys.rs` gives the page the key `F` by name in part 19 alone, as it gives `E`: by the
+  function `brush_key`, which returns `Some("E")` for the key of virtual code 14 and `Some("F")` for the key of virtual code 3 and only while the part is part 19
+  (`crate::force::PART`), and `None` otherwise. `page_key`, whose keys every part has, does not name `F`; and `armable` keeps its `3 => "F"` for the parts that arm that key, so that
+  in every part but 19 the key is what it was. `test_s019_r2_*` in `acceptance/F.1/tool/test_keys_brush.py` reads the file as text (the function bodies, the code of each key as a
+  literal or as a `const` of this file) and starts nothing. What the page does with the key (the step of `full`, the line, the redraw) is the rehearsal's to show.
 - No key of part 19 sounds the system's alert: tried by hand at the sitting (statement 9's concern), not by a test.
 - **What a fair sitting is (N13).** The part's first screen, `p19.js`, holds these three sentences, each whole in the text and in these
   words: `Write each character whole.` `Press Return while the writing is still on the stage.` `On the free page, write a good deal.`
