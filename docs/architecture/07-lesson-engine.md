@@ -2468,7 +2468,9 @@ opens no database (file 00), so the core hands the page what it shows.
   taken, so that the delay of delivery cancels, and the web view reports the difference
   with the step's times (3.1).
 - **How fine.** The web view's clock is cut to whole milliseconds and its frames come
-  sixty to the second, so the moment a prompt appeared is known to about 17 ms. A key's
+  sixty to the second at most, so the moment a prompt appeared is known to about 17 ms.
+  On the battery in Low Power Mode the page of hands-on test 1 drew thirty frames to the
+  second, and the moment is then known to about 33 ms. A key's
   time is the system's own time for the press, not the time the page heard of it.
   Thinking times run to hundreds of milliseconds and file 02's `think_floor` is 150 ms,
   so this is fine enough.
