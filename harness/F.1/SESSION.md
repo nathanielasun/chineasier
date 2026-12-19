@@ -868,10 +868,22 @@ changed between two points is reckoned with the two). A point is also a mismatch
 `brush_redrawn` line is no touch and no point: `brush_points`, `brush_strokes`, `force_share` and the other numbers of statement 23 are over the `brush` lines alone, and
 `redrawn_points` (the `brush_redrawn` lines of the part) is a number of its own.
 
-**A stroke's first point (N16).** The reader names the pen's contact only while the documented pen is down, so a landing has no force of
-its own: the first point of a stroke is drawn at the share of no force (`brush_no_force`, 0.6) until the stroke's second point comes, and
-is then drawn at the second point's share, as the rule says. Where the reader does not run at all, every point of every stroke is drawn at the rule's
-value for no force and gets no `brush` line. Nothing in the code is changed for this sentence: it says what is so.
+**A stroke's first point (N16, R10).** The reader names the pen's contact only while the documented pen is down, so a landing has no force of
+its own, and the application's first `brush` line of a stroke is written when the second point has come (or when the stroke ends). What the page
+draws of a stroke's first point, by the stroke's state:
+
+- A stroke of **one point that has not ended** is drawn at the hair: a disc `BRUSH_HAIR_MM` (0.15 mm of the pad) wide, never under one point of the screen
+  (step 6 above), whatever the weight and the ends. It is not drawn at the share of no force, which would be a blob where the owner's finger has only
+  landed. This holds for a point that came with a force as for one that came without.
+- When the stroke's **second point comes**, the first point is settled: the stroke is drawn as the rule has it from then on, the first point at the
+  second's share (rule 2), and no longer at the hair.
+- A stroke that **ends with no point that carries a force** (a tap: a dot is a stroke of a character, and its two points, the landing and the lift, have none, or the
+  stroke is ended with one point alone) is drawn as a disc at the share of no force (`brush_no_force`, 0.6, so `g` of 0.6^0.7 at rest), as the rule has it.
+- Where the reader does not run at all, every point of every stroke comes with no width and no `brush` line is written for it. A point is then drawn at the rule's
+  value for no force (the same share of 0.6), and a stroke of one point that has not ended is drawn at the hair as above.
+
+The log, the rule, the reckoning and `g_mismatch` do not change for this sentence: it says what the page draws, which only the page's own drawing shows. It is tried
+by `test_s019_r10_*` in `acceptance/F.1/tool/test_page_landing.py`, which runs the page's file in `node` against a made-up page that records what is drawn.
 
 
 ## The page's and the sheet's words of part 19 (N5, N8, N10)
