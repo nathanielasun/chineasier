@@ -2410,8 +2410,9 @@ lanterns, ink-wash textures: red here means weak, and the subject is the charact
 themselves, which the stroke data already draws.
 
 **A night theme** follows the same rules on a slate ground with chalk-white ink. It is
-designed once the day theme is right, with its scale worked out again for a dark ground
-and a preference of its own.
+designed once the day theme is right, with its scale worked out again for a dark ground,
+a counterpart for Blank, which cannot stay white beside chalk-white ink, and a preference
+of its own.
 
 **The map** (file 08) uses these colours, faces and symbols.
 
