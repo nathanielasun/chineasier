@@ -694,10 +694,12 @@ a thing of its own, where a plate of Paper could only be an outline. File 07's t
 colours lists it (its section 4.20), and the night theme that file 07 leaves for later
 will give it its counterpart there, as it will every colour of the map.
 
-Widths are in px, which in this file are always CSS px. `p` is the count of px that one
-unit takes on the screen at the distance the sheet is seen from (4.7). `clamp(v, a, b)` is
-`v`, raised to `a` where it is under `a` and lowered to `b` where it is over `b`: a width
-given so follows the distance and is never too thin to see nor too thick to bear.
+Widths are in px, which in this file are CSS px wherever a size on the screen is given.
+The atlas alone is measured in the screen's own pixels, which 4.15 calls device px. `p` is
+the count of px that one unit takes on the screen at the distance the sheet is seen from
+(4.7). `clamp(v, a, b)` is `v`, raised to `a` where it is under `a` and lowered to `b`
+where it is over `b`: a width given so follows the distance and is never too thin to see
+nor too thick to bear.
 
 | State | Plate | Characters | Edge, drawn inside the plate |
 |---|---|---|---|
@@ -1206,7 +1208,8 @@ characters' own squares, 28,134 threads of which 376 were stitches, and 47 marks
 
 - **Glyphs** come from one atlas that the web view draws once, from the bundled Chinese
   face, at the size a character has in the nearest view: `p_near` times a character's
-  height in units, times the screen's px to a point, which is 88 px on a screen of two.
+  height in units, times the count of device px that the screen has to one CSS px. On a
+  screen of two that is 88 device px.
 - **The atlas has one channel**, which holds how much of each pixel a stroke covers. The
   ink is applied as a glyph is drawn, so one glyph serves every ink.
 - **The atlas has mipmaps**: copies of each page at half the size, a quarter, and so on
@@ -1214,10 +1217,10 @@ characters' own squares, 28,134 threads of which 376 were stitches, and 47 marks
   character is on the screen at every size from the lower end of `read_px` to `p_near`,
   and a glyph drawn far under its atlas size without them breaks up and flickers as the
   sheet moves. The trial of the first sheet showed it.
-- **Its size.** With about 100 px each way for a glyph, a page of 4,096 by 4,096 px holds
-  about 1,600 characters, so the 3,000 to 4,500 characters of a full vocabulary take two
-  or three pages. A page with its mipmaps is about 22 MB in one channel, against about 89 MB in
-  four. These are worked out and not measured (section 7).
+- **Its size.** With about 100 device px each way for a glyph, a page of 4,096 by 4,096
+  device px holds about 1,600 characters, so the 3,000 to 4,500 characters of a full
+  vocabulary take two or three pages. A page with its mipmaps is about 22 MB in one
+  channel, against about 89 MB in four. These are worked out and not measured (section 7).
 - **Pictures** are few: the marks and one card. Each is drawn to a texture when first
   needed.
 - **Which tiles are drawn.** The tiles are sorted once into squares of 16 units on a side,
