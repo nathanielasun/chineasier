@@ -1,4 +1,6 @@
-"""Round seven, N5, N8, N10, N13 and N14: the page's words of part 19 (the brush) and the sheet's section for the third sitting.
+"""Round seven, N5, N8, N10, N13 and N14, and round eight, R1, R2 and R7: the page's words of part 19 (the brush) and the sheet's
+sections for the third and the fourth sitting. Round eight changed the words of the weights (a weight is its greatest width alone), named
+the key F, gave the foot the force taken as full, and added the fourth sitting's section.
 
 Read as text, in the manner of `test_page.py`: the markup is taken out and the white space made one space. Only what the form fixes
 (harness/F.1/SESSION.md, "The page's and the sheet's words of part 19") is tried; the rest of the wording is the builder's. Nothing is
@@ -25,6 +27,16 @@ SHEET_HEEL = (
 )
 PAGE_HEEL = "If no ink comes, lift the whole hand and touch again."
 COMMAND = "harness/F.1/app/target/debug/f1-harness --hold-the-pointer --session session-3 --parts 19"
+COMMAND_4 = "harness/F.1/app/target/debug/f1-harness --hold-the-pointer --session session-4 --parts 19"
+OLD_WEIGHTS = ("0.8 to 2.9 mm", "1.1 to 3.8 mm", "1.4 to 5.0 mm")  # R1: gone from the page and from the fourth sitting's section
+NEW_WEIGHTS = ("up to 2.9 mm", "up to 3.8 mm", "up to 5.0 mm")
+CLOSING_SENTENCE = (  # R14, in the plain text (the backticks of the form's file are taken out by `plain`)
+    "The third sitting, part 19 alone, decided statement 23 by the rule of round seven: its result stands in harness/F.1/s023.json "
+    "until the fourth sitting's result replaces it, and the third sitting's log is not reckoned by a later reckoning, "
+    "whose rule for statement 23 is another."
+)
+F_SENTENCE = "If your ordinary strokes look too thin or too thick, press F: the foot shows the force taken as full."  # R11: the first screen and the fourth sitting, whole
+F_WORDS = "F steps the force taken as full through 120, 200 and 320"  # R2: the plain text of the key's element and its sentence
 
 
 def part_source() -> str:
@@ -43,6 +55,12 @@ def sheet_sections() -> dict[str, str]:
         elif heading:
             found[heading] += line
     return found
+
+
+def fourth_sitting() -> str:
+    sections = [text for heading, text in sheet_sections().items() if heading.startswith("## The fourth sitting")]
+    assert len(sections) == 1, f"the sheet has {len(sections)} sections whose heading begins `## The fourth sitting`, not one"
+    return sections[0]
 
 
 def third_sitting() -> str:
@@ -66,21 +84,43 @@ class Page(unittest.TestCase):
         self.assertLess(source.index("我"), source.index("Write anything you like"))
 
     def test_s019_n5_each_key_is_named_in_a_kbd_element(self) -> None:
-        # The weights 1, 2 and 3, the ends E, Space to clear and Return to go on: each is a `<kbd>` of the part's own screen.
+        # The weights 1, 2 and 3, the ends E, the force taken as full F (R2), Space to clear and Return to go on: each is a `<kbd>`
+        # of the part's own screen.
         source = part_source()
-        for key in ("1", "2", "3", "E", "Space", "Return"):
+        for key in ("1", "2", "3", "E", "F", "Space", "Return"):
             with self.subTest(key):
                 self.assertRegex(source, rf"<kbd>\s*{key}\s*</kbd>", f"the screen does not name {key} in a <kbd> element")
 
-    def test_s019_n5_the_three_weights_are_written_in_millimetres(self) -> None:
+    def test_s019_r1_the_three_weights_are_written_as_their_greatest_width_in_millimetres(self) -> None:
+        # Changed (R1): a weight is its greatest width alone, so the screen says `up to 2.9 mm`, `up to 3.8 mm`, `up to 5.0 mm`, and
+        # the round-seven ranges (0.8 to 2.9 mm and the others), which the brush no longer has, are gone from the whole page.
         text = plain(part_source())
-        for words in ("0.8 to 2.9 mm", "1.1 to 3.8 mm", "1.4 to 5.0 mm"):
+        for words in NEW_WEIGHTS:
             with self.subTest(words):
                 self.assertIn(words, text)
+        for words in OLD_WEIGHTS:
+            with self.subTest(words):
+                self.assertNotIn(words, page_text())
 
-    def test_s019_n5_the_foot_shows_the_weight_and_the_ends_in_words(self) -> None:
+    def test_s019_r2_the_screen_says_what_f_does(self) -> None:
+        # The key F in its element, and its sentence in the form's words: it steps the force taken as full through 120, 200 and 320.
+        # Catches a key that is named and not explained, or explained with other values.
+        text = plain(part_source())
+        self.assertIn(F_WORDS, text)
+
+    def test_s019_r11_the_first_screen_says_what_f_is_for(self) -> None:
+        # FAILS on the code as it stands. R11: the force taken as full starts at 120, which the owner may find too thin or too thick, so the screen says,
+        # whole and in the form's words, that F is the remedy and where its value is shown.
+        self.assertIn(F_SENTENCE, plain(part_source()))
+
+    def test_s019_r11_the_first_screen_no_longer_says_that_the_start_is_200(self) -> None:
+        # FAILS on the code as it stands (it says `200 at the start`). The part starts at 120: neither the first screen nor the foot may name 200 as the start.
+        self.assertNotRegex(plain(part_source()), r"200 (?:is |at |as )?(?:the )?start")
+
+    def test_s019_r2_the_foot_shows_the_weight_the_ends_and_the_force_taken_as_full_in_words(self) -> None:
+        # Changed (R2): the foot says `Full at` beside `Weight` and `Ends`, and the three values stand in the part's file.
         text = part_source()
-        for word in ("Weight", "Ends", "thinning", "full"):
+        for word in ("Weight", "Ends", "Full at", "thinning", "full", "120", "200", "320"):
             with self.subTest(word):
                 self.assertIn(word, text)
 
@@ -191,6 +231,78 @@ class Sheet(unittest.TestCase):
                 with self.subTest(heading):
                     self.assertIn(sentence, plain(text[: command.start()]))
         self.assertGreaterEqual(seen, 3, "the sheet's older sections that give the reckoning's command were not found")
+
+    def test_s019_r7_the_fourth_sitting_says_five_minutes_the_adapter_sitting_the_keys_and_the_new_key(self) -> None:
+        # The section follows the third sitting's, names the keys (F among them, in its element or in backticks) and says what F does
+        # in the form's words. Catches a section without the new key or with its words altered.
+        raw = fourth_sitting()
+        headings = list(sheet_sections())
+        fourth = next(i for i, heading in enumerate(headings) if heading.startswith("## The fourth sitting"))
+        third = next(i for i, heading in enumerate(headings) if heading.startswith("## The third sitting"))
+        self.assertGreater(fourth, third, "the fourth sitting's section stands after the third's")
+        text = plain(raw)
+        for word in ("five minutes", "adapter", "sit", "--parts 19"):
+            with self.subTest(word):
+                self.assertIn(word, text)
+        for key in ("1", "2", "3", "E", "F", "Space", "Return"):
+            with self.subTest(key):
+                self.assertRegex(raw, rf"<kbd>\s*{key}\s*</kbd>|`{key}`", f"the section does not name the key {key}")
+        self.assertIn(F_WORDS, text)
+
+    def test_s019_r11_the_fourth_sitting_says_what_f_is_for(self) -> None:
+        # FAILS on the code as it stands. The same sentence as the first screen's, whole, in the section that the owner reads before the sitting.
+        self.assertIn(F_SENTENCE, plain(fourth_sitting()))
+
+    def test_s019_r11_the_fourth_sitting_does_not_say_that_the_start_is_200(self) -> None:
+        # The start is 120. Catches a sheet whose sentence on F still names 200 as where the part begins.
+        self.assertNotRegex(plain(fourth_sitting()), r"200 (?:is |at |as )?(?:the )?start")
+
+    def test_s019_r7_the_fourth_sitting_gives_one_command_for_session_four_whole_from_the_top_of_the_repository(self) -> None:
+        # One indented line starts the harness and it is the form's command, with the session's name `session-4` and not `session-3`
+        # (a second start of session-3 would be refused or would take up the part again); nothing `cd`s into the application's folder.
+        raw = fourth_sitting()
+        starts = [line for line in raw.splitlines() if "f1-harness" in line]
+        self.assertEqual([line.strip() for line in starts], [COMMAND_4], "the one command, given whole")
+        self.assertTrue(starts[0].startswith("    ") and not starts[0].startswith("     "), "the command is a line indented four spaces")
+        self.assertNotRegex(raw, r"\bcd\b")
+        self.assertNotIn("session-3", raw)
+
+    def test_s019_r7_the_fourth_sitting_asks_for_no_folder_and_no_reckoning_and_says_who_reckons(self) -> None:
+        raw = fourth_sitting()
+        for word in ("mkdir", "reckon.py", "python3"):
+            with self.subTest(word):
+                self.assertNotIn(word, raw)
+        text = plain(raw)
+        self.assertIn("full path", text)
+        self.assertIn("last line", text)
+        self.assertRegex(text, r"tell the lead", "the section says to tell the lead")
+        self.assertRegex(text, r"copies .{0,40}session's folder out of the repository and reckons it")
+
+    def test_s019_r7_the_fourth_sitting_has_the_three_sentences_of_a_fair_sitting_and_the_heel(self) -> None:
+        # As the third sitting's section has them, in the same words: nothing of the sitting's way is lost by the new section.
+        text = plain(fourth_sitting())
+        for sentence in (*FAIR, SHEET_HEEL):
+            with self.subTest(sentence):
+                self.assertIn(sentence, text)
+
+    def test_s019_r7_the_fourth_sitting_does_not_give_the_weights_as_ranges_with_a_floor(self) -> None:
+        # R1: the brush has no floor but the hair, so the section says none of the round-seven ranges. (The third sitting's section
+        # is the record of that sitting and keeps them.)
+        text = plain(fourth_sitting())
+        for words in OLD_WEIGHTS:
+            with self.subTest(words):
+                self.assertNotIn(words, text)
+
+    def test_s019_r14_the_closing_section_says_which_sitting_stands_for_statement_23(self) -> None:
+        # FAILS on the code as it stands (the section says that a third sitting "decides statement 23", which the fourth sitting's result will
+        # replace). The sentence is the form's, word for word (SESSION.md, "The closing section"): the third sitting's result stands in s023.json until the
+        # fourth's replaces it, and the third's log is not reckoned by a later reckoning, whose rule is another. The old sentence is gone.
+        text = plain(SHEET.read_text())
+        found = re.search(r"## The two sittings", text)
+        self.assertIsNotNone(found, "the sheet has no section `The two sittings`")
+        section = text[found.start():]
+        self.assertIn(CLOSING_SENTENCE, section)
+        self.assertNotIn("decides statement 23", section, "the old sentence on the third sitting is still there")
 
     def test_s019_n13_the_third_sitting_says_how_a_fair_sitting_is_written(self) -> None:
         # The same three sentences as the page's, in the third sitting's section. Catches a sheet that tells the owner less.

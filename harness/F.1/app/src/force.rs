@@ -21,6 +21,9 @@
 //! with the widths the whole stroke gives it, since the first point takes the second's share. The
 //! touch message gains `force`, `g` and `g_full`, and at a stroke's second point `g0` and `g0_full`,
 //! the first point's widths as they now stand, so that the page draws the first point again.
+//!
+//! Each point is given the force taken as full that stands when it comes (round eight, R2), which
+//! the page sets with the key F ([`set_full`]), and its `brush` line carries it as `full`.
 //! Main thread, but for [`scan`] and [`forget`].
 
 use std::sync::Mutex;
@@ -56,6 +59,22 @@ struct Stroke {
 }
 
 static STROKE: Mutex<Option<Stroke>> = Mutex::new(None);
+
+/// The force taken as full that stands (round eight, R2): `brush::FORCE_FULL` until the page says
+/// otherwise, at the part's beginning and at each press of the key F. Each point is given the value
+/// that stands when it comes.
+static FULL: Mutex<f64> = Mutex::new(brush::FORCE_FULL);
+
+/// The page set the force taken as full: the points that come after are given it. A value that is
+/// no number above 0 is not taken. Main thread.
+pub fn set_full(full: f64) {
+    if full.is_finite()
+        && full > 0.0
+        && let Ok(mut held) = FULL.lock()
+    {
+        *held = full;
+    }
+}
 
 /// The reader received a scan at `rx`, and took `pen` for the pen's contact, or none. The
 /// reader's thread.
@@ -115,7 +134,8 @@ pub fn point(stroke: u64, phase: Phase, t: f64, rx: f64, (x, y): (f64, f64), dev
         }
         _ => (None, -1.0, -1.0),
     };
-    let here = Point { t, x_mm: x * device_mm.0, y_mm: y * device_mm.1, force };
+    let full = FULL.lock().map_or(brush::FORCE_FULL, |held| *held);
+    let here = Point { t, x_mm: x * device_mm.0, y_mm: y * device_mm.1, force, full };
     let mut lines = Vec::new();
     let mut held = STROKE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     // A stroke not ended (its touch forgotten at an end of write mode) gives way to the next, and
@@ -132,7 +152,7 @@ pub fn point(stroke: u64, phase: Phase, t: f64, rx: f64, (x, y): (f64, f64), dev
     let width = widths[index];
     let mut line = fields! {
         "t" => t, "rx" => rx, "stroke" => stroke, "x" => x, "y" => y,
-        "force" => force.unwrap_or(-1.0), "age_ms" => age_ms, "dist_mm" => dist_mm,
+        "force" => force.unwrap_or(-1.0), "age_ms" => age_ms, "dist_mm" => dist_mm, "full" => full,
     };
     let mut message = fields! {"force" => force.unwrap_or(-1.0), "g" => width.g, "g_full" => width.g_full};
     if index == 0 && phase != Phase::Ended {

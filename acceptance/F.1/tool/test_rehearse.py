@@ -20,6 +20,10 @@ statements 1 to 18 and (round seven, N7) 23, and write no file. Round seven also
 statement 20's last line (N10): seven rehearsal starts at most in all, five of statement 22's whole rehearsal, one of chosen parts
 (W2) and this one.
 
+Round eight (R8) adds no start: the log of the whole rehearsal is read for the key F (the made-up hand presses it so that each value of the force
+taken as full is kept at a Return, and the page's redraw is logged) and for forces from 0 to 400. As statement 22 is, it is slow and is run with the
+display awake and the screen unlocked (N17).
+
 The output of a start goes to files, not to pipes: the watcher is a process of its own that outlives a
 killed application, and would hold a pipe open.
 """
@@ -121,6 +125,7 @@ class Rehearsal(unittest.TestCase):
         self.assertEqual(written, [], "the reckoning wrote a file for a rehearsal\n" + reckoned)
         lines = [json.loads(line) for line in (session / "log.jsonl").read_text().splitlines() if line.strip()]
         self.round7_part_19(lines, reckoned)
+        self.round8_the_force_taken_as_full(lines, reckoned)
         self.round7_one_rule(session, holder, reckoned)
 
     def round7_part_19(self, lines: list[dict], said: str) -> None:
@@ -138,9 +143,61 @@ class Rehearsal(unittest.TestCase):
             "the steps' characters in the form's order, and an empty one for the ninth\n" + said,
         )
 
+    def round8_the_force_taken_as_full(self, lines: list[dict], said: str) -> None:
+        """R8 (SESSION.md, "Part 19 is played too", round eight): the made-up hand presses F as it presses the other keys, and its
+        forces run from 0 to 400. Read in the log of the whole rehearsal that the test already makes; it is slow, and is made with the
+        display awake and the screen unlocked (N17), so that the page's redraw is painted."""
+        of = lambda kind: [line for line in lines if line.get("kind") == kind and line.get("part") == 19]  # noqa: E731
+        cycle = {120: 200, 200: 320, 320: 120}
+        sets = of("brush_set")
+        before, presses = 120, 0  # R11: the part starts at 120, so the first press gives 200, then 320, then 120
+        for line in sets:
+            self.assertIn(line.get("full"), cycle, f"a `brush_set` line without a `full` of 120, 200 or 320: {line}\n" + said)
+            if line["full"] != before:
+                self.assertEqual(line["full"], cycle[before], f"F moved `full` from {before} to {line['full']}, not to the next\n" + said)
+                presses += 1
+            before = line["full"]
+        self.assertGreaterEqual(presses, 2, "the rehearsal pressed F fewer than twice, so a value of `full` cannot have been kept\n" + said)
+        kept = {line.get("full") for line in of("brush_kept")}
+        self.assertEqual(kept & set(cycle), set(cycle), f"each `full` is kept at a Return at least once; kept: {sorted(map(str, kept))}\n" + said)
+        brush = of("brush")
+        self.assertEqual({line.get("full") for line in brush}, set(cycle), "the `brush` lines hold each of the three values of `full`\n" + said)
+        forces = [line["force"] for line in brush if isinstance(line.get("force"), (int, float)) and line["force"] != -1]
+        self.assertTrue(forces, "no `brush` line has a force\n" + said)
+        self.assertLessEqual(min(forces), 10, "the made-up hand's forces do not reach down to 0 (the hair)\n" + said)
+        self.assertGreaterEqual(max(forces), 400, "the made-up hand's forces do not reach up to 400\n" + said)
+        gs = [line["g"] for line in brush if isinstance(line.get("g"), (int, float))]
+        # R12: the bar is 0.05 (it was 0.3, which a merely thin stroke met): the made-up force is held at 2 over the last three samples of one
+        # stroke in three, so the hair is drawn. FAILS on the build at ed49e06, whose forces fall to 2 at the last sample only.
+        self.assertLess(min(gs), 0.05, "no point is drawn at the hair: the least g among the `brush` lines is not under 0.05\n" + said)
+        by_stroke: dict[object, list[dict]] = {}
+        for line in brush:
+            by_stroke.setdefault(line.get("stroke"), []).append(line)
+        held = False
+        for points in by_stroke.values():
+            run = 0
+            for line in sorted(points, key=lambda row: row.get("t", 0)):
+                run = run + 1 if isinstance(line.get("force"), (int, float)) and 0 <= line["force"] <= 2 else 0
+                held = held or run >= 3
+        self.assertTrue(held, "no stroke has three `brush` lines in a row with a force of at most 2: the made-up force is not held at 2\n" + said)
+        self.assertGreater(max(gs), 0.5, "no point is drawn broad\n" + said)
+        redrawn = of("brush_redrawn")
+        self.assertTrue(redrawn, "F was pressed with no stroke on the stage each time: no `brush_redrawn` line\n" + said)
+        per_redraw: dict[object, set] = {}
+        for line in redrawn:
+            self.assertIsInstance(line.get("redraw"), int, f"`redraw` is not a whole number: {line}")
+            self.assertTrue(1 <= line["redraw"] <= presses, f"`redraw` {line['redraw']} is outside 1 to {presses} presses\n" + said)
+            self.assertIn(line.get("full"), cycle)
+            for name in ("g", "g_full", "x", "y", "stroke", "force"):
+                self.assertIn(name, line, f"a `brush_redrawn` line without {name}: {line}")
+            per_redraw.setdefault(line["redraw"], set()).add(line["full"])
+        for number, values in per_redraw.items():
+            self.assertEqual(len(values), 1, f"redraw {number} has more than one `full`: {sorted(values)}\n" + said)
+
     def round7_one_rule(self, session: Path, holder: Path, said: str) -> None:
         """N7: the rehearsal's session, with the rehearsal's flag taken out of a copy of its `build.json`, is reckoned for
-        statement 23 with `g_mismatch` 0: the application's `g` and the reckoning's are one rule."""
+        statement 23 with `g_mismatch` 0: the application's `g` and the reckoning's are one rule. Round eight: the count is over the page's `brush_redrawn`
+        lines as well as the `brush` lines, so the page's rule is the same rule too."""
         copy = holder / "copy"
         shutil.copytree(session, copy)
         build = json.loads((copy / "build.json").read_text())

@@ -1,6 +1,8 @@
-"""Statement 19 for round seven, decisions N1, N2 and N6: the reckoning's nineteenth line, `s023`, over made-up sessions of
-part 19 (the brush). The form is harness/F.1/SESSION.md: the section of statement 23, the row of `brush` in the table of lines,
-and "The brush's width (N3)", whose worked stroke gives the literals of `brush19.py`.
+"""Statement 19 for round seven, decisions N1, N2 and N6, and round eight, R1 to R6: the reckoning's nineteenth line, `s023`, over
+made-up sessions of part 19 (the brush). The form is harness/F.1/SESSION.md: the section of statement 23, the rows of `brush`,
+`brush_set`, `brush_redrawn` and `brush_kept` in the table of lines, and "The brush's width (N3, as round eight's R1 to R5 changed it)",
+whose worked strokes give the literals of `brush19.py`. Round eight changed every width below (the rule is `g = F^0.7 x (1 - 0.4 S)`,
+the width `0.15 + (hi - 0.15) x g`), gave each `brush` line a `full`, and added the tests of `full`, of the page's redraw and of the new numbers.
 
 Statement 23 is by hand, so no test here carries its number (the gate counts a `test_s023_` as the test of no statement that a
 test tries): the reckoning's reading of the part is statement 19's, and each test is named `test_s019_n6_...` or `test_s019_n1_...`.
@@ -16,7 +18,11 @@ from __future__ import annotations
 import unittest
 
 from f1 import Log, ReckonCase
-from brush19 import LAG, PART, PLAIN_G, STILL, WORKED, add_stroke, brush_lines, even, ink, kept, paint_all, session
+from brush19 import (
+    LAG, MIXED, MIXED_FULL, PART, PLAIN_G, PLAIN_MIDDLE_MM, STILL, WORKED, WORKED_120, WORKED_150, WORKED_320, WORKED_MIDDLE_MM,
+    add_stroke,
+    brush_lines, even, ink, kept, paint_all, redrawn, session, table_strokes, TABLE_R5,
+)
 
 import test_reckon_capture as capture
 
@@ -35,7 +41,7 @@ DEFAULT = {
     "brush_strokes": 30, "kept_weight_1": 0, "kept_weight_2": 9, "kept_weight_3": 0, "kept_ends_thin": 9,
     "kept_ends_full": 0, "right": 1, "seen": 0, "lag_seen": 0, "g_mismatch": 0, "click_strokes": 0,
     "ink_points": 322, "ink_before_receipt": 0, "ink_median_ms": 10, "ink_p95_ms": 10, "age_ms_median": 4, "dist_mm_median": 0.4, "frame_ms_median": 20,
-    "second_contact_scans": 0,
+    "second_contact_scans": 0, "kept_full_120": 0, "kept_full_200": 9, "kept_full_320": 0, "redrawn_points": 0,
 }
 NAMES = list(DEFAULT) + ["width_median_mm", "width_p05_mm", "width_p95_mm"]
 
@@ -49,14 +55,16 @@ class Statement23(ReckonCase):
         self.assertRegex(out.stdout, rf"(?m)^s023 none: {words}$", out.said())
 
     def test_s019_n6_a_session_of_the_brush_with_force_ink_in_time_and_no_lag_holds(self) -> None:
-        # The whole default session: its numbers as worked above. The widths at weight 2 with thinning ends: a plain stroke's
-        # middle point (index 5 of 11) has g 0.870220096, so 1.1 + 2.7 x g = 3.449594260; a worked stroke's (index 4 of 9)
-        # 0.756641535, so 3.142932144; 26 of the one and 4 of the other: the median and the 95th percentile are 3.449594260,
-        # the 5th (position 1.45 of 30) is 3.142932144.
+        # The whole default session: its numbers as worked above. Changed (R1): the widths at weight 2 with thinning ends are
+        # 0.15 + 3.65 x g. A plain stroke's middle point (index 5 of 11) has g 0.478080863, so 1.894995149; a worked stroke's (index
+        # 4 of 9) 0.645861306, so 2.507393766; 26 of the one and 4 of the other, the plain ones the lesser now: the median
+        # (position 14.5) and the 5th (position 1.45) are 1.894995149, the 95th (position 27.55, between two of the worked ones)
+        # is 2.507393766. Catches the old widths (3.4496 and 3.1429: the floor and the range of round seven) and the width of
+        # `g_full`, of weight 1 or 3.
         out = self.reckon23(session())
         self.check(
             out, 23, "holds", NAMES,
-            {**DEFAULT, "width_median_mm": 3.449594260, "width_p05_mm": 3.142932144, "width_p95_mm": 3.449594260},
+            {**DEFAULT, "width_median_mm": PLAIN_MIDDLE_MM, "width_p05_mm": PLAIN_MIDDLE_MM, "width_p95_mm": WORKED_MIDDLE_MM},
         )
 
     def test_s019_n6_the_reckoning_rewrites_the_rule_and_reads_the_touchs_own_time_and_both_axes(self) -> None:
@@ -68,25 +76,25 @@ class Statement23(ReckonCase):
         self.numbers(out, 23, ["g_mismatch"], {"g_mismatch": 0})
 
     def test_s019_n6_one_logged_g_that_the_rule_does_not_give_fails_and_is_counted(self) -> None:
-        # Point 4 of the first extra worked stroke carries 0.766641535 (0.01 above the rule). Wrong reckoning caught: no
+        # Point 4 of the first extra worked stroke carries 0.655861306 (0.01 above the rule). Wrong reckoning caught: no
         # check of `g` at all, or a tolerance that lets 0.01 through.
-        out = self.reckon23(session(extra=[(WORKED, {"g": {4: 0.766641535}})]))
+        out = self.reckon23(session(extra=[(WORKED, {"g": {4: 0.655861306}})]))
         self.check(out, 23, "fails", values={"g_mismatch": 1})
 
     def test_s019_n6_a_g_full_that_the_rule_does_not_give_is_counted_too(self) -> None:
-        # Point 5 of an extra stroke: `g_full` 0.612444020, `g` right. Catches a reckoning that checks `g` and leaves
+        # Point 5 of an extra stroke: `g_full` 0.509355363 (0.01 under the rule), `g` right. Catches a reckoning that checks `g` and leaves
         # `g_full` alone.
-        out = self.reckon23(session(extra=[(WORKED, {"g_full": {5: 0.612444020}})]))
+        out = self.reckon23(session(extra=[(WORKED, {"g_full": {5: 0.509355363}})]))
         self.check(out, 23, "fails", values={"g_mismatch": 1})
 
     def test_s019_n6_two_wrong_points_are_two_and_a_stroke_is_not_counted_whole(self) -> None:
         # Two points of one stroke, one wrong in `g` and the other in `g_full`: 2, not 1 (a stroke) and not 4.
-        out = self.reckon23(session(extra=[(WORKED, {"g": {2: 0.9}, "g_full": {6: 0.5}})]))
+        out = self.reckon23(session(extra=[(WORKED, {"g": {2: 0.9}, "g_full": {6: 0.6}})]))
         self.check(out, 23, "fails", values={"g_mismatch": 2})
 
     def test_s019_n6_a_difference_inside_a_thousandth_is_no_mismatch(self) -> None:
         # 0.0005 above and below at two points: within 0.001, so 0 and the session holds. Catches a test for equality.
-        out = self.reckon23(session(extra=[(WORKED, {"g": {3: 0.880930138 + 0.0005}, "g_full": {8: 0.634160022 - 0.0005}})]))
+        out = self.reckon23(session(extra=[(WORKED, {"g": {3: 0.688376864 + 0.0005}, "g_full": {8: 0.432434321 - 0.0005}})]))
         self.check(out, 23, "holds", values={"g_mismatch": 0})
 
     def test_s019_n6_a_point_whose_line_lacks_a_width_is_a_mismatch(self) -> None:
@@ -317,6 +325,178 @@ class Statement23(ReckonCase):
         self.none23(self.reckon23(log), "part 19 kept fewer than 20 pen strokes")
 
 
+class Round8(ReckonCase):
+    """Round eight, R2 and R6: the force taken as full on each line, the page's redraw after F (`brush_redrawn`), and the new
+    numbers. Every session is made up on the default one of `brush19.session`."""
+
+    def reckon23(self, log: Log):
+        return self.reckon(log, answers=dict(LAG))
+
+    def with_stroke(self, spec: list[tuple], **keywords: object) -> tuple[Log, int]:
+        """The default session and one more stroke after it (its own `ink` lines are added), and the stroke's number."""
+        log = session()
+        sid = add_stroke(log, 31000, spec, **keywords)
+        paint_all(log)
+        return log, sid
+
+    def test_s019_r5_the_reckonings_rule_gives_the_forms_table_of_forces_at_rest_and_at_250_mm_s(self) -> None:
+        # The reckoning's own rule against the form's R5 examples: force 0, 20, 60, 200 and 400 for each of the three `full`, a stroke at rest and one
+        # moving at 250 mm/s (each point's `g` worked in the form), 30 strokes logged with their table's values: 0 mismatches. Catches a power other
+        # than 0.7, the old floor, a `full` that is not the line's, a share not cut at 1 (400 over 120 and 200), and a speed term of another size.
+        strokes = table_strokes()
+        self.assertEqual(len(strokes), 2 * len(TABLE_R5))
+        log = session(plain=0, worked=0, extra=strokes, per_step=even(30))
+        self.check(self.reckon23(log), 23, "holds", values={"g_mismatch": 0, "brush_points": 180})
+
+    def test_s019_r5_one_value_of_the_table_wrong_by_more_than_a_thousandth_is_counted(self) -> None:
+        # The table's row 3 (`full` 120, force 200): its fast stroke's last point (index 5) and its rest stroke's point 3, each 0.01 under the form's
+        # on both widths: 2 mismatches (a point counts once whatever is wrong with it).
+        strokes = table_strokes()
+        for index, point in ((7, 5), (6, 3)):  # the strokes of row k are 2k (at rest) and 2k + 1 (fast)
+            spec, keywords = strokes[index]
+            row = list(spec[point])
+            row[4] -= 0.01
+            row[5] -= 0.01
+            spec = list(spec)
+            spec[point] = tuple(row)
+            strokes[index] = (spec, keywords)
+        log = session(plain=0, worked=0, extra=strokes, per_step=even(30))
+        self.check(self.reckon23(log), 23, "fails", values={"g_mismatch": 2})
+
+    def test_s019_r2_each_line_is_reckoned_with_its_own_full(self) -> None:
+        # The worked stroke at `full` 120 and at 320 (the form's rule, g worked for each), each logged with its `full`: 0. The
+        # same stroke at 200 logged with `full` 120 is wrong at every one of its nine points (g and g_full both differ by more
+        # than 0.001 at each), so 9, and a point counts once. Catches a reckoning that forgets `full` (the old 85, or 200 for every
+        # line), and one that counts a stroke whole or a width twice.
+        for name, spec, full in (("120", WORKED_120, 120), ("320", WORKED_320, 320), ("150", WORKED_150, 150)):
+            with self.subTest(name):
+                log, _ = self.with_stroke(spec, full=full)
+                self.check(self.reckon23(log), 23, "holds", values={"g_mismatch": 0})
+        log, _ = self.with_stroke(WORKED, full=120)
+        self.check(self.reckon23(log), 23, "fails", values={"g_mismatch": 9})
+
+    def test_s019_r2_a_stroke_whose_full_changed_is_reckoned_with_the_full_of_each_point(self) -> None:
+        # The form's second worked stroke: `full` 200 at points 0 to 4 and 120 at points 5 to 8, logged so: 0. The same widths
+        # logged with 200 on every line are wrong at points 5 to 8: 4. Catches a `full` taken from the first line, the last, or
+        # the stroke's most common, and a raw share taken from the last SHARE and not the last force at the point's own `full`
+        # (point 7 has no force).
+        log, _ = self.with_stroke(MIXED, fulls=MIXED_FULL)
+        self.check(self.reckon23(log), 23, "holds", values={"g_mismatch": 0})
+        log, _ = self.with_stroke(MIXED)
+        self.check(self.reckon23(log), 23, "fails", values={"g_mismatch": 4})
+
+    def test_s019_r2_a_line_with_no_full_or_a_full_that_is_no_number_above_zero_is_a_mismatch_counted_once(self) -> None:
+        # Point 3 of an extra worked stroke at `full` 120 (all else right at 120): its line lacks `full`, or holds 0, a negative number,
+        # or the word `wide`. Each is one mismatch though g and g_full are right at 120 (R11: the point is reckoned at 120, the start `FORCE_FULL`,
+        # which is this stroke's own `full`, so the points after it stay right; at the old default, 200, the points after it would be wrong too and the
+        # count would be more than one). Catches a reckoning that skips what it cannot compare, one that stops at the first, a default that is not the
+        # start, and a `full` of 0 that divides by nothing.
+        for name, keywords in (
+            ("lacks full", {"gone": {3: "full"}}), ("zero", {"fulls": {3: 0}}), ("negative", {"fulls": {3: -120}}),
+            ("a word", {"fulls": {3: "wide"}}),
+        ):
+            with self.subTest(name):
+                log, _ = self.with_stroke(WORKED_120, full=120, **keywords)
+                self.check(self.reckon23(log), 23, "fails", values={"g_mismatch": 1})
+
+    def test_s019_r2_the_pages_redraw_after_f_is_reckoned_in_groups_of_one_press_and_one_stroke(self) -> None:
+        # One stroke on the stage and two presses of F: the page logs it again at `full` 320 (redraw 1) and at `full` 120
+        # (redraw 2), each with the widths that its own rule gives. Both are right: g_mismatch 0, and `redrawn_points` is 18. A
+        # reckoning that groups by stroke alone would run the two redraws together as one stroke whose time goes back, and gives
+        # a mismatch; one that does not read the lines gives `redrawn_points` 0.
+        log, sid = self.with_stroke(WORKED)
+        redrawn(log, 31000, WORKED_320, sid, 1, 320)
+        redrawn(log, 31000, WORKED_120, sid, 2, 120)
+        out = self.reckon23(log)
+        self.check(out, 23, "holds", values={"g_mismatch": 0, "redrawn_points": 18})
+
+    def test_s019_r2_a_redrawn_point_that_the_rule_does_not_give_is_counted(self) -> None:
+        # Point 4 of a redraw at 320 carries g 0.01 above the rule; point 5 of a redraw at 120 carries a g_full 0.01 under it;
+        # one line lacks `g_full` and the last point of another lacks `full` (two more redraws, 4 points in all; the point with no `full` is
+        # the stroke's last, so that no later point follows from the 120 that the form has it reckoned at). Four lines, four mismatches. Catches a
+        # reckoning that checks the `brush` lines alone, that skips a line it cannot compare, or one that checks `g` and not `g_full`.
+        log, sid = self.with_stroke(WORKED)
+        redrawn(log, 31000, WORKED_320, sid, 1, 320, g={4: 0.474788398})
+        redrawn(log, 31000, WORKED_120, sid, 2, 120, g_full={5: 0.585851500})
+        redrawn(log, 31000, WORKED_320, sid, 3, 320, gone={6: "g_full"})
+        redrawn(log, 31000, WORKED_120, sid, 4, 120, gone={8: "full"})
+        self.check(self.reckon23(log), 23, "fails", values={"g_mismatch": 4, "redrawn_points": 36})
+
+    def test_s019_r2_a_redraw_at_the_wrong_full_for_its_widths_is_all_mismatch(self) -> None:
+        # The widths of `full` 200 logged as a redraw at 120: every one of the stroke's nine points is wrong. Catches a page that
+        # redrew with the old widths while saying the new `full` (a key that changed nothing), which is what the line is for.
+        log, sid = self.with_stroke(WORKED)
+        redrawn(log, 31000, WORKED, sid, 1, 120)
+        self.check(self.reckon23(log), 23, "fails", values={"g_mismatch": 9})
+
+    def test_s019_r2_a_redrawn_line_is_no_point_of_the_part(self) -> None:
+        # With the redraws, the counts over the `brush` lines are as without: `brush_points`, `brush_strokes`, `force_share`, the
+        # widths and the ink bar (the redraws have no `ink` line, and the part is still painted: 331 `brush` lines have 331 `ink`).
+        # Catches a redraw counted as a point, which would add 18 points (and make a part of 331 painted lines `none`), and 18
+        # to the strokes' middle widths.
+        plain, _ = self.with_stroke(WORKED)
+        log, sid = self.with_stroke(WORKED)
+        redrawn(log, 31000, WORKED_320, sid, 1, 320)
+        redrawn(log, 31000, WORKED_120, sid, 2, 120)
+        base = self.numbers(self.reckon23(plain), 23)["numbers"]
+        out = self.numbers(self.reckon23(log), 23)["numbers"]
+        for name in ("brush_points", "brush_strokes", "force_share", "width_median_mm", "width_p05_mm", "width_p95_mm", "ink_points",
+                     "force_median", "age_ms_median"):
+            self.assertAlmostEqual(out[name], base[name], places=9, msg=name)
+        self.assertEqual(out["brush_points"], 331)
+
+    def test_s019_r6_numbers_how_many_steps_ended_on_each_full_and_the_note_names_the_most_often(self) -> None:
+        # Steps ended on 120 twice, 200 three times and 320 four times. The note's own sentence names 320, and the sentence of
+        # the weight and the ends stays as it was. A step whose `full` is another number (150) or has none is in none of the three.
+        log = session(fulls=[120, 120, 200, 200, 200, 320, 320, 320, 320])
+        data = self.numbers(self.reckon23(log), 23, values={"kept_full_120": 2, "kept_full_200": 3, "kept_full_320": 4})
+        self.assertIn("The force taken as full kept most often was 320.", data.get("note", ""))
+        self.assertIn("The weight kept most often was 2 and the ends kept most often were thin.", data.get("note", ""))
+        other = session(fulls=[120, 200, 320, 150, 150, 150, 150, 150, 150])
+        data = self.numbers(self.reckon23(other), 23, values={"kept_full_120": 1, "kept_full_200": 1, "kept_full_320": 1})
+        self.assertIn("The force taken as full kept most often was 120.", data.get("note", ""))
+
+    def test_s019_r6_the_note_names_the_least_full_where_the_fulls_tie(self) -> None:
+        # 120, 200 and 320 each at three steps: a three-way tie, and the least, 120, is named (as the weight is). Catches a tie
+        # broken toward the start, 200, or the last.
+        log = session(fulls=[320, 320, 320, 200, 200, 200, 120, 120, 120])
+        data = self.numbers(self.reckon23(log), 23, values={"kept_full_120": 3, "kept_full_200": 3, "kept_full_320": 3})
+        self.assertIn("The force taken as full kept most often was 120.", data.get("note", ""))
+
+    def test_s019_r6_the_sentence_of_the_full_is_left_out_where_no_step_has_a_full(self) -> None:
+        # A part whose `brush_kept` lines have no `full` (a log of the older kind): the three numbers are 0 and the note has the
+        # sentence of the weight and the ends alone.
+        log = session()
+        for row in log.rows:
+            if row["kind"] == "brush_kept":
+                del row["full"]
+        data = self.numbers(self.reckon23(log), 23, values={"kept_full_120": 0, "kept_full_200": 0, "kept_full_320": 0})
+        self.assertNotIn("force taken as full", data.get("note", ""))
+        self.assertIn("The weight kept most often was 2", data.get("note", ""))
+
+    def test_s019_r6_the_verdict_does_not_turn_on_the_full_kept(self) -> None:
+        # Every step ended on 120, or on 320: the verdict is the rule's and holds. Catches a verdict that reads the number.
+        for full in (120, 320):
+            with self.subTest(full):
+                out = self.reckon23(session(fulls=[full] * 9))
+                self.check(out, 23, "holds", values={f"kept_full_{full}": 9})
+
+    def test_s019_r1_the_width_numbers_are_the_hair_and_the_weights_greatest_width_at_weight_two(self) -> None:
+        # A stroke whose middle point is g 0 gives `width` 0.15 (the hair) and one at g 1 gives 3.8, at weight 2 with thinning ends:
+        # three strokes of five points each, the middle (index 2) at 0, 1 and 0.5. Only these are in the figure (the rest of the
+        # session is made of 2-point strokes), so the 5th, the median and the 95th percentile are 0.15 + 0.1 x 3.65 x ...:
+        # sorted [0.15, 1.975, 3.8]; position 0.1 is 0.15 + 0.1 x 1.825 = 0.3325, the median is 1.975 and position 1.9 is
+        # 1.975 + 0.9 x 1.825 = 3.6175. Catches a floor under the width (round seven's 1.1) and a hair of another size.
+        log = session(plain=0, worked=0, per_step=even(30))
+        for mid in (0.0, 1.0, 0.5):
+            add_stroke(log, 31000 + 1000 * int(mid * 2), [(10 * i, 10.0, 10.0, 85.0, mid if i == 2 else 0.2, 0.2) for i in range(5)])
+        paint_all(log)
+        self.numbers(
+            self.reckon23(log), 23,
+            values={"width_median_mm": 1.975, "width_p05_mm": 0.3325, "width_p95_mm": 3.6175},
+        )
+
+
 class Numbers(ReckonCase):
     """The numbers outside the rule of statement 23, each by itself, on sessions worked by hand."""
 
@@ -399,10 +579,11 @@ class Numbers(ReckonCase):
         self.numbers(out, 23, values={"age_ms_median": 4, "dist_mm_median": 0.3})
 
     def test_s019_n6_numbers_the_middle_width_of_the_strokes_at_weight_two_with_thinning_ends(self) -> None:
-        # One worked stroke and three plain: the middle widths are 3.142932144 (index 4 of 9) and 3.449594260 three times
-        # (index 5 of 11); sorted, the median at position 1.5 and the 95th at 2.85 are 3.449594260 and the 5th at 0.15 is
-        # 3.142932144 + 0.15 x 0.306662116 = 3.188931461. A stroke of two points is no stroke of the figure. Catches the
-        # width of `g_full`, of weight 1 or 3, or of the first or last point.
+        # Changed (R1): one worked stroke and three plain: the middle widths are 2.507393766 (index 4 of 9, g 0.645861306) and
+        # 1.894995149 three times (index 5 of 11, g 0.478080863); sorted, the 5th (position 0.15) and the median (position 1.5)
+        # are 1.894995149 and the 95th (position 2.85) is 1.894995149 + 0.85 x 0.612398617 = 2.415534... A stroke of two points is
+        # no stroke of the figure. Catches the width of `g_full`, of weight 1 or 3, of the first or last point, and the old
+        # `1.1 + 2.7 g`.
         log = session(plain=0, worked=0, per_step=even(30))
         add_stroke(log, 30000, WORKED)
         for k in range(3):
@@ -411,7 +592,10 @@ class Numbers(ReckonCase):
         paint_all(log)  # changed (N12): the strokes are painted
         out = self.reckon23(log)
         self.numbers(
-            out, 23, values={"width_median_mm": 3.449594260, "width_p05_mm": 3.188931462, "width_p95_mm": 3.449594260},
+            out, 23, values={
+                "width_median_mm": PLAIN_MIDDLE_MM, "width_p05_mm": PLAIN_MIDDLE_MM,
+                "width_p95_mm": PLAIN_MIDDLE_MM + 0.85 * (WORKED_MIDDLE_MM - PLAIN_MIDDLE_MM),
+            },
         )
 
     def test_s019_n6_numbers_the_time_between_frames(self) -> None:

@@ -125,10 +125,11 @@ and `y` run from 0 to 1 from the lower left corner of the pad on both paths.
 | `magnify` | none |
 | `ink` | `frame`: the time of the page's frame that drew a point, on the application's clock. `t` is the touch's own time on the documented path's clock and `rx` when Rust had it. Part 8 writes them; part 19 writes them too (N4: the time each point of the brush is first painted, logged as part 8 does, so that statement 23's ink is reckoned as statement 8's) |
 | `clock` | `offset_ms` (the page's clock less the application's) and `round_trip_ms` (the round trip by which it was found). Parts 8 and 19 each write one, before the part's first point is painted |
-| `brush` | part 19 (N2): one line for each touch message of the pen (`down`, `move`, `up`) while the reader runs, so that the pen's every point has one: `stroke` (the pen's stroke number, the `stroke` of the `touch` lines), `x`, `y` (0 to 1 from the lower left, as a `touch` line has them), `force` (the pressure of the private contact that the point was given, as the `contact` line has it in `pressure`, or **-1** for none), `age_ms` (the touch's `rx` less the `rx` of the scan that gave the contact, -1 where no scan was in reach), `dist_mm` (the distance in mm from the touch to that contact, -1 as for `age_ms`), `g` and `g_full` (the two widths of the rule, "The brush's width (N3)" below, as the application's function gave them). The line's own `t` and `rx` are the touch's. A point has a force only when the scan was received no more than 30 ms before the touch and its contact lies within 5 mm of it; otherwise `force` is -1 (the contact's `age_ms` and `dist_mm` are written all the same). **The line of a stroke's first point is written when the stroke's second point has come, or when the stroke ends if there is none**, with the `g` and `g_full` that the whole stroke's function gives (the first point takes its second point's share): so the lines of a stroke give, from `t`, `x`, `y` and `force` alone, every `g` and `g_full` that the function gives for that stroke. Its `rx` is still the touch's, so the line may stand after lines of a later `rx`, as an `ink` line may |
-| `brush_set` | part 19 (N5): the owner changed how the writing is drawn: `weight` (1, 2 or 3) and `ends` (`thin` or `full`), both as they stand after the change. One line for each key of weight or of ends that is pressed |
+| `brush` | part 19 (N2): one line for each touch message of the pen (`down`, `move`, `up`) while the reader runs, so that the pen's every point has one: `stroke` (the pen's stroke number, the `stroke` of the `touch` lines), `x`, `y` (0 to 1 from the lower left, as a `touch` line has them), `force` (the pressure of the private contact that the point was given, as the `contact` line has it in `pressure`, or **-1** for none), `age_ms` (the touch's `rx` less the `rx` of the scan that gave the contact, -1 where no scan was in reach), `dist_mm` (the distance in mm from the touch to that contact, -1 as for `age_ms`), `full` (round eight, R2: the force taken as full that stood when the point came, 120, 200 or 320, the value that the application's function was given for this point), `g` and `g_full` (the two widths of the rule, "The brush's width (N3)" below, as the application's function gave them for that `full`). The line's own `t` and `rx` are the touch's. A point has a force only when the scan was received no more than 30 ms before the touch and its contact lies within 5 mm of it; otherwise `force` is -1 (the contact's `age_ms` and `dist_mm` are written all the same). **The line of a stroke's first point is written when the stroke's second point has come, or when the stroke ends if there is none**, with the `g` and `g_full` that the whole stroke's function gives (the first point takes its second point's share): so the lines of a stroke give, from `t`, `x`, `y`, `force` and `full` alone (each point's own `full`), every `g` and `g_full` that the function gives for that stroke. Its `rx` is still the touch's, so the line may stand after lines of a later `rx`, as an `ink` line may |
+| `brush_set` | part 19 (N5, R2): the owner changed how the writing is drawn: `weight` (1, 2 or 3), `ends` (`thin` or `full`) and `full` (the force taken as full: 120, 200 or 320), all three as they stand after the change. One line for each key of weight, of ends or of force (the key F) that is pressed |
 | `brush_clear` | part 19 (N5): the owner cleared the stage by Space. No field beyond the common ones |
-| `brush_kept` | part 19 (N5): the owner went on by Return from a step: `step` (1 to 9), `char` (the step's character, or an empty string for step 9, "Write anything you like"), `weight` and `ends` (as for `brush_set`, the ones that stood), and `strokes` (a whole number: the strokes that were on the stage at that Return). Written once at each Return, so a finished part has nine |
+| `brush_redrawn` | part 19 (R2): one line for each point that the page works out again and draws again when the key F changes the force taken as full, for every point of every stroke on the stage, the strokes in the order they were written and each stroke's points in order: `redraw` (a whole number, 1 for the first press of F in the part's start and one more for each press after it), `stroke` (as on the `brush` line), `x`, `y`, `force` (as on the `brush` line, -1 for none), `full` (the new value, the same for every line of one `redraw`), and `g`, `g_full` (the two widths that the page's own rule gave it for that `full` and drew). The line's `t` is the point's own `t` and its `rx` the moment the page's line was received. It is no touch and no point: it is in no count of the touches, the points, the strokes or the ink |
+| `brush_kept` | part 19 (N5): the owner went on by Return from a step: `step` (1 to 9), `char` (the step's character, or an empty string for step 9, "Write anything you like"), `weight`, `ends` and `full` (as for `brush_set`, the ones that stood), and `strokes` (a whole number: the strokes that were on the stage at that Return). Written once at each Return, so a finished part has nine |
 | `tap` | a tap of Shift asked for: `reported` (1 if the page heard a press and a release), `held_ms` |
 | `keyhit` | a key pressed in part 9: `key` (the physical code that was pressed, `Escape` for the last), `layout`, `code` (the physical code the page reported, an empty string if none) |
 | `choice` | `target`, `chosen` (an empty string for a choice withdrawn or cancelled), `cancelled` (0 or 1), `first_on_target` (0 or 1), `t_first_ms`, `t_lift_ms`, and where they apply `crossed` (words the light crossed), `slid` (0 or 1), `off_tiles` (distance in tiles from where the finger landed to the target), `lift_rx_minus_shown_ms` (the `rx` of the touch that ended the choice less the `rx` at which the page reported the target shown: the time of `t_lift_ms` on the application's clock alone); and, in parts 11 to 13 and in part 15, six positions **in mm on the pad from its lower left corner** (so no device size is needed to read them): `target_x_mm`, `target_y_mm` (the centre of the target's place), `first_x_mm`, `first_y_mm` (the point of the first touch) and `lift_x_mm`, `lift_y_mm` (the point of the lift; a choice cancelled has none) |
@@ -616,7 +617,7 @@ second group, from the first of that group (0 where there is none). An unplanned
 The rule holds when for both planned runs the pointer moved (above 1), the watcher did not
 help, and the answer is 1; the unplanned runs are further samples and are not in the rule.
 
-**23** (part 19, "The brush"; the lines `brush`, `brush_set`, `brush_clear`, `brush_kept`, `ink`, `clock`, `contact` and `pressure`
+**23** (part 19, "The brush"; the lines `brush`, `brush_set`, `brush_clear`, `brush_redrawn`, `brush_kept`, `ink`, `clock`, `contact` and `pressure`
 of the part; answers `s023_lag`, `s023_right`, `s023_seen`, given by a key to the questions `Did the ink trail behind your finger?`,
 `Is this how the brush should look?` and, while the pad is still held, `While the pad was held, before this question appeared, did
 you see the pointer?`, each recorded by a `question` line; the order of the answers below is that order). Part 19 is the last part
@@ -640,9 +641,11 @@ verdict is given and it does not hold. **The four rules:**
   frame that stands before the point's receipt, as a wrong clock offset would give; a `frame` equal to the `rx` is not before it).
 - `lag_seen` is 0: the owner's answer `s023_lag`.
 - `g_mismatch` is 0: the number of points whose logged `g` or `g_full` is not within 0.001 of what the rule of "The brush's width
-  (N3)" gives, reckoned again by the reckoning from the form's words alone, over the points of each stroke in order, from the
-  logged `t` and `x`, `y` (in mm) and `force` (-1 meaning none). A difference of exactly 0.001 is within; a point whose line lacks
-  `g` or `g_full`, or has one that is no number, is a mismatch. The reckoning does not import the application's code.
+  (N3, as round eight's R1 to R5 changed it)" gives, reckoned again by the reckoning from the form's words alone, over the points of each stroke
+  in order, from the logged `t` and `x`, `y` (in mm) and `force` (-1 meaning none) and each point's own `full`. It is counted over the `brush` lines
+  grouped by `stroke` and over the `brush_redrawn` lines grouped by (`redraw`, `stroke`), as that section's "Where the page works the widths out
+  again" says (R2). A difference of exactly 0.001 is within; a point whose line lacks `g` or `g_full`, or has one that is no number, or lacks `full`, or
+  has one that is no number or not above 0, is a mismatch, counted once. The reckoning does not import the application's code.
 
 **None.** Where the part is not in the session the line is `s023 none: no part 19 in the session`; where it was not finished, or
 had a wait passed, the lines of the convention above; then, in the order `s023_lag`, `s023_right`, `s023_seen`, `s023 none: no
@@ -654,22 +657,26 @@ drew` (N12). The test is made in whole numbers, `10 x ink_points < 9 x brush_poi
 all is `none` wherever the part has a `brush` line. A part that has no `brush` line is not `none` for this. The order of the
 reasons is the one written here, the first that applies being the one printed. `none` writes no file.
 
-**Numbers outside the rule** (all are numbers, none is in the verdict but `ink_points` and `ink_before_receipt`; the medians, percentiles and shares are of nothing 0, the
-percentiles are by linear interpolation as above):
+**The numbers** (every number of the result, those of the four rules among them: `force_share`, `ink_median_ms`, `ink_p95_ms`, `lag_seen` and `g_mismatch`, and `ink_points` (in the `none` above) and `ink_before_receipt` (in the verdict, beside the four rules); the others
+stand beside the verdict and are in none of it. The medians, percentiles and
+shares are of nothing 0, the percentiles are by linear interpolation as above):
 
 - `strokes_kept` (the sum of `strokes` over the part's `brush_kept` lines, the page's own count) and `characters_kept` (the number
   of `brush_kept` lines whose `strokes` is 1 or more); `brush_points` (the part's `brush` lines) and `brush_strokes` (the distinct
   `stroke` among them).
 - `kept_weight_1`, `kept_weight_2`, `kept_weight_3` (how many `brush_kept` lines have that `weight`, whatever their `strokes`) and
-  `kept_ends_thin`, `kept_ends_full` (how many have that `ends`).
+  `kept_ends_thin`, `kept_ends_full` (how many have that `ends`); and (R6) `kept_full_120`, `kept_full_200`, `kept_full_320` (how many have that `full`;
+  a line with another `full`, or none, is in none of the three).
+- `redrawn_points` (R2): the number of the part's `brush_redrawn` lines.
 - `right` and `seen` (the answers; `lag_seen` stands beside them).
 - Of the force of the moving points that have one (`force` not -1): `force_median`, `force_p90`, `force_p95`, `force_max`, and
-  `force_at_full_share` (the share of them whose `force` is 85 or more).
+  `force_at_full_share` (the share of them whose `force` is 85 or more: 85 was `force_full` of the first three sittings and the number stays
+  at it, so that the sittings can be set side by side; it is not the share at the `full` that stood).
 - `click_strokes`: the number of distinct strokes, other than -1, that a `pressure` line of the part with `stage` 1 or more is for.
 - `age_ms_median` and `dist_mm_median`: of the `age_ms` and the `dist_mm` of the part's `brush` lines, leaving out the lines where
   it is -1.
 - `width_median_mm`, `width_p05_mm`, `width_p95_mm`: for each stroke of 3 points or more, its *middle width at weight 2 with
-  thinning ends*: `1.1 + (3.8 - 1.1) x g`, with the logged `g` of the stroke's point of index `n // 2` (counting from 0, in the
+  thinning ends*: `0.15 + (3.8 - 0.15) x g` (round eight, R1; it was `1.1 + (3.8 - 1.1) x g`), with the logged `g` of the stroke's point of index `n // 2` (counting from 0, in the
   order of the reckoning, `n` the stroke's points). The median and the 5th and 95th percentiles of these over the strokes.
 - `frame_ms_median`: the median of the differences between neighbouring values of the distinct `frame` of the part's `ink` lines,
   sorted (0 with fewer than two): about 16.7 for sixty frames a second and 33.3 for thirty.
@@ -677,54 +684,66 @@ percentiles are by linear interpolation as above):
   in touching states) that has two or more such lines.
 - `ink_median_ms`, `ink_p95_ms` (above), `force_share`, `g_mismatch`, `lag_seen`.
 - `ink_points` and `ink_before_receipt` (N12, above), given in every result whatever its verdict. `ink_points` is in the `none` above
-  and `ink_before_receipt` in the verdict: the only two numbers of this list that are.
+  and `ink_before_receipt` in the verdict: the only two numbers of this list that are in the verdict and are not of the four rules.
 
 **The note** has, in these words, `The weight kept most often was W and the ends kept most often were E.` with `W` the weight 1, 2
-or 3 of most `brush_kept` lines (the least on a tie) and `E` `thin` or `full` (`thin` on a tie), and the sentences that other rules
-ask of it (the changes under `harness/F.1/`). Where no `brush_kept` line is read the sentence is left out.
+or 3 of most `brush_kept` lines (the least on a tie) and `E` `thin` or `full` (`thin` on a tie), and then, as a sentence of its own, `The force taken as full kept most often was V.` with `V` the `full` 120, 200 or 320 of most `brush_kept` lines
+(the least on a tie; R6), and the sentences that other rules
+ask of it (the changes under `harness/F.1/`). Where no `brush_kept` line is read the first sentence is left out, and where none of them has a `full` the second is.
 
-## The brush's width (N3)
+## The brush's width (N3, as round eight's R1 to R5 changed it)
 
 **The file, and how it is tried.** The rule of the brush's width is one pure function in `harness/F.1/app/src/brush.rs`. Pure
 means that the file uses `std` and nothing else, names nothing of the crate (`crate::`, `super::`), has no `extern` and no `unsafe`
 and makes no call on the system, so that `rustc --edition 2024 --test` compiles a file that takes it in by its path and nothing
 more. `acceptance/F.1/tool/rust/brush_rule.rs` does that (`#[path = "../../../../harness/F.1/app/src/brush.rs"] mod brush;`) and
 `acceptance/F.1/tool/test_brush.py` compiles and runs it in a folder outside the tree, as `test_places.py` does for `places.rs`;
-the application declares the module in `lib.rs` (`pub mod brush;`) and the page and the log use the one function. The items that
-the file gives, and the tests use, are these, with the constants at their values:
+the application declares the module in `lib.rs` (`pub mod brush;`) and the application and the log use the one function (the page keeps a copy of the rule of its own, below). The items that
+the file gives, and the tests use, are these, with the constants at their values (round eight changed `FORCE_FULL`, gave `Point` a
+field `full`, and added `FORCE_FULLS`, `BRUSH_GAMMA`, `BRUSH_HAIR_MM`, `WEIGHT_HI_MM` and `width_mm`):
 
     pub const BRUSH_STEP_CAP_MS: f64 = 50.0;    // brush_step_cap_ms
     pub const BRUSH_FIRST_DT_MS: f64 = 8.0;     // the time counted for a stroke's first point
-    pub const FORCE_FULL: f64 = 85.0;           // force_full
+    pub const FORCE_FULL: f64 = 120.0;          // force_full as the part starts (R11; was 85 up to round seven and 200 in round eight's first build)
+    pub const FORCE_FULLS: [f64; 3] = [120.0, 200.0, 320.0];  // the three values of force_full, in the order of the key F
     pub const BRUSH_NO_FORCE: f64 = 0.6;        // brush_no_force, a SHARE and not a force
     pub const BRUSH_RISE_MS: f64 = 10.0;        // brush_rise_ms
     pub const BRUSH_FALL_MS: f64 = 10.0;        // brush_fall_ms, ends that thin
     pub const BRUSH_FALL_FULL_MS: f64 = 80.0;   // brush_fall_ms, ends that stay full
     pub const BRUSH_SPEED_MS: f64 = 30.0;       // brush_speed_ms
     pub const BRUSH_FAST: f64 = 250.0;          // brush_fast, mm/s
+    pub const BRUSH_GAMMA: f64 = 0.7;           // the power that the followed force share is raised to
+    pub const BRUSH_HAIR_MM: f64 = 0.15;        // the width of a touch with no force, in every weight
+    pub const WEIGHT_HI_MM: [f64; 3] = [2.9, 3.8, 5.0];       // the greatest width of weights 1, 2, 3 (key 2 is the start)
 
     #[derive(Clone, Copy, Debug, PartialEq)]
-    pub struct Point { pub t: f64, pub x_mm: f64, pub y_mm: f64, pub force: Option<f64> }
+    pub struct Point { pub t: f64, pub x_mm: f64, pub y_mm: f64, pub force: Option<f64>, pub full: f64 }
     #[derive(Clone, Copy, Debug, PartialEq)]
     pub struct Width { pub g: f64, pub g_full: f64 }
     /// The widths of the points of one stroke, in order: one for each point, none for none.
     pub fn widths(points: &[Point]) -> Vec<Width>
+    /// A width in mm of the pad: BRUSH_HAIR_MM + (hi_mm - BRUSH_HAIR_MM) x g.
+    pub fn width_mm(hi_mm: f64, g: f64) -> f64
 
 `t` is in ms (the touch's own time, the `t` of the log line), `x_mm` and `y_mm` are the place in mm of the pad, `force` is the
-device's number as the `contact` line has it, `None` for none (the log's -1). A width in mm of the pad at a point is `lo + (hi - lo)
-x g` for a weight `lo` to `hi` (weight 1: 0.8 to 2.9, weight 2: 1.1 to 3.8, weight 3: 1.4 to 5.0), with `g` for ends that thin and
-`g_full` for ends that stay full.
+device's number as the `contact` line has it, `None` for none (the log's -1), and `full` is the force taken as full *at that point*
+(the value of the key F when the point came: 120, 200 or 320; the function takes any number above 0). **A weight is its greatest
+width alone**: `hi` is 2.9 mm for weight 1, 3.8 for weight 2 (the start) and 5.0 for weight 3, the keys 1, 2, 3 as before, and the
+width of the pad's brush at a point is `width_mm(hi, g)`, that is `0.15 + (hi - 0.15) x g` mm of the pad, with `g` for ends that thin and
+`g_full` for ends that stay full. A `g` of 0 is the hair, 0.15 mm, so that a touch with almost no force leaves a trace; a `g` of 1 is `hi`.
+The round-seven pair `lo`, `hi` (0.8 to 2.9, 1.1 to 3.8, 1.4 to 5.0) is gone.
 
-**The rule**, for the points of one stroke in order, as the brief gives it:
+**The rule**, for the points of one stroke in order (round eight, R1: steps 2 and 5 are changed, step 6 is new, and the rest is as it was):
 
 1. `dt` of a point is the time since the stroke's point before, never counted as more than `brush_step_cap_ms` (50) (the pad sends
    nothing while the finger is still, so after a pause the width picks up where it left off); for the first point it is 8 (it has
    no effect: nothing is followed at the first point).
-2. The *raw share* of a point is `min(1, force / force_full)` (`force_full` 85). A point with no force takes the last force the
-   stroke had, and the raw share 0.6 (`brush_no_force`) if the stroke has had none. **The stroke's first point is read before the
+2. The *raw share* of a point is `min(1, force / full)` with the point's own `full`. A point with no force takes the last *force* the
+   stroke had (and so that force over its own `full`, which is not the last raw share when `full` changed in between), and the raw
+   share 0.6 (`brush_no_force`) if the stroke has had none. **The stroke's first point is read before the
    finger has settled: it takes the raw share of the second point when that arrives, and until then its own** (a stroke of one point
    keeps its own; a stroke so far of two or more has the first point at the second's). The second point's share is its own, or, with
-   no force, the last force's share, which is the first point's own where it had one.
+   no force, the last force's over the second's `full`, which is the first point's own force where it had one.
 3. `F` follows the raw share: `F += (1 - exp(-dt / tau)) x (raw - F)`, with `tau` `brush_rise_ms` (10) where the raw share is above
    `F`, and `brush_fall_ms` where it is below (equal: `F` does not change). `brush_fall_ms` is 10 for ends that thin and 80 for ends
    that stay full. The two are followed side by side, each from its own `F`. At the first point `F` is the raw share.
@@ -732,50 +751,139 @@ x g` for a weight `lo` to `hi` (weight 1: 0.8 to 2.9, weight 2: 1.1 to 3.8, weig
    1000, in mm/s (0 at the first point, and 0 where the time between is not above 0). `V` follows it with the time constant
    `brush_speed_ms` (30) over the capped `dt`: `V += (1 - exp(-dt / 30)) x (v - V)`, from `V` 0 at the first point. `S = min(1,
    V / brush_fast)` with `brush_fast` 250.
-5. `g = (0.4 + 0.6 F) x (1 - 0.4 S)`, with the `F` of thinning ends, and `g_full` the same with the `F` of full ends and the same `S`.
+5. `g = F^0.7 x (1 - 0.4 S)`, with the `F` of thinning ends, and `g_full` the same with the `F` of full ends and the same `S`
+   (`BRUSH_GAMMA` 0.7: the share that light pressure gives is raised, so that a tenth of the force is already a fifth of the way up;
+   there is no floor under `g`: round seven's `(0.4 + 0.6 F)` is gone, and a `F` of 0 gives a `g` of 0).
+6. The width in mm of the pad at the point is `width_mm(hi, g)` for the weight's `hi`, or with `g_full`. That is the width the rule gives and the log holds. The page
+   draws no piece of a stroke narrower than one point of the screen (two pixels on a Retina display), so a width under that is drawn at that one; the logged
+   `g` and `g_full`, and the widths that the page's copy of the rule works out again, are always the rule's.
 
 Two consequences the tests rely on: `g` and `g_full` are equal at every point of a stroke that only rises or holds, and differ
 only from the first fall on; and the widths of a stroke so far equal those of the whole stroke from the second point on.
 
-**One stroke, worked by hand.** Force and time are those of the stroke; `raw` is the share after rule 2 (point 0 takes point 1's
-0.6). Point 6 comes 100 ms after point 5: its `dt` is 50 and its `v` is over 100 ms. Distances: 0.5 (point 1), 1.0, 1.0, 3.75
-(2.25 across and 3.0 up), 3.75, 1.0, 0.5, 0.5 mm.
+**One stroke, worked by hand, at `full` 200.** Force and time are those of the stroke; `raw` is the share after rule 2 (point 0 takes
+point 1's 0.255). Point 6 comes 100 ms after point 5: its `dt` is 50 and its `v` is over 100 ms. Distances: 0.5 (point 1), 1.0, 1.0, 3.75
+(2.25 across and 3.0 up), 3.75, 1.0, 0.5, 0.5 mm. `v`, `V` and `S` are the same as in round seven (they do not depend on force); `F`
+and `g` are new.
 
-| i | t | x, y (mm) | force | raw | F (thin) | F (full) | v | V | S | g | g_full |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| 0 | 0 | 10.0, 20.0 | 8.5 | 0.6 | 0.600000000 | 0.600000000 | 0 | 0 | 0 | 0.760000000 | 0.760000000 |
-| 1 | 10 | 10.5, 20.0 | 51 | 0.6 | 0.600000000 | 0.600000000 | 50 | 14.173434471 | 0.056693738 | 0.742765104 | 0.742765104 |
-| 2 | 20 | 11.5, 20.0 | 85 | 1.0 | 0.852848224 | 0.852848224 | 100 | 38.502578520 | 0.154010314 | 0.855543902 | 0.855543902 |
-| 3 | 30 | 12.5, 20.0 | 170 | 1.0 | 0.945865887 | 0.945865887 | 100 | 55.935171990 | 0.223740688 | 0.880930138 | 0.880930138 |
-| 4 | 40 | 14.75, 23.0 | none | 1.0 | 0.980085173 | 0.980085173 | 375 | 146.380060628 | 0.585520243 | 0.756641535 | 0.756641535 |
-| 5 | 50 | 17.0, 26.0 | 25.5 | 0.3 | 0.550189353 | 0.900173058 | 375 | 211.186655218 | 0.844746621 | 0.483409209 | 0.622444020 |
-| 6 | 150 | 18.0, 26.0 | 17 | 0.2 | 0.202359557 | 0.574775631 | 10 | 47.999250787 | 0.191997003 | 0.481371631 | 0.687660611 |
-| 7 | 160 | 18.5, 26.0 | none | 0.2 | 0.200868033 | 0.530738334 | 50 | 48.566400544 | 0.194265602 | 0.480073103 | 0.662615496 |
-| 8 | 170 | 19.0, 26.0 | 8.5 | 0.1 | 0.137107275 | 0.480125245 | 50 | 48.972781103 | 0.195891124 | 0.444475842 | 0.634160022 |
+| i | t | x, y (mm) | force | full | raw | F (thin) | F (full) | v | V | S | g | g_full |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | 0 | 10, 20 | 8.5 | 200 | 0.255000000 | 0.255000000 | 0.255000000 | 0.000000000 | 0.000000000 | 0.000000000 | 0.384218371 | 0.384218371 |
+| 1 | 10 | 10.5, 20 | 51 | 200 | 0.255000000 | 0.255000000 | 0.255000000 | 50.000000000 | 14.173434471 | 0.056693738 | 0.375505261 | 0.375505261 |
+| 2 | 20 | 11.5, 20 | 85 | 200 | 0.425000000 | 0.362460495 | 0.362460495 | 100.000000000 | 38.502578520 | 0.154010314 | 0.461177983 | 0.461177983 |
+| 3 | 30 | 12.5, 20 | 170 | 200 | 0.850000000 | 0.670644239 | 0.670644239 | 100.000000000 | 55.935171990 | 0.223740688 | 0.688376864 | 0.688376864 |
+| 4 | 40 | 14.75, 23 | none | 200 | 0.850000000 | 0.784018703 | 0.784018703 | 375.000000000 | 146.380060628 | 0.585520243 | 0.645861306 | 0.645861306 |
+| 5 | 50 | 17, 26 | 25.5 | 200 | 0.127500000 | 0.369019734 | 0.706875722 | 375.000000000 | 211.186655218 | 0.844746621 | 0.329502860 | 0.519355363 |
+| 6 | 150 | 18, 26 | 17 | 200 | 0.085000000 | 0.086913710 | 0.417866087 | 10.000000000 | 47.999250787 | 0.191997003 | 0.166977580 | 0.501213025 |
+| 7 | 160 | 18.5, 26 | none | 200 | 0.085000000 | 0.085704015 | 0.378753291 | 50.000000000 | 48.566400544 | 0.194265602 | 0.165184802 | 0.467432344 |
+| 8 | 170 | 19, 26 | 8.5 | 200 | 0.042500000 | 0.058393869 | 0.339242488 | 50.000000000 | 48.972781103 | 0.195891124 | 0.126188583 | 0.432434321 |
 
-Worked at point 2: `F` is 0.6 and the raw share 1.0 is above it, so `tau` is 10 and `dt` 10: `F = 0.6 + (1 - e^-1) x 0.4 = 0.852848`;
-`V = 14.1734 + (1 - e^(-1/3)) x (100 - 14.1734) = 38.5026`; `S = 0.154010`; `g = (0.4 + 0.6 x 0.852848) x (1 - 0.4 x 0.154010) =
-0.855544`. Worked at point 5, a fall: the raw share 0.3 is below `F` 0.980085, so for thinning ends `F = 0.980085 + (1 - e^-1) x
-(0.3 - 0.980085) = 0.550189`, and for full ends `tau` is 80 and `F = 0.980085 + (1 - e^(-1/8)) x (0.3 - 0.980085) = 0.900173`.
-Worked at point 6, the pause: `dt` is 50 (not 100), so the thinning `F` falls by `1 - e^-5` of the way to 0.2 (0.202360) and the
-full `F` by `1 - e^(-5/8)` (0.574776); `v` is 1.0 mm over 100 ms, 10 mm/s (20 over the capped time would be wrong), and `V` falls
-toward it over the capped 50 ms: `V = 211.1867 + (1 - e^(-5/3)) x (10 - 211.1867) = 47.9993`.
+Worked at point 2: `F` is 0.255 and the raw share 0.425 is above it, so `tau` is 10 and `dt` 10: `F = 0.255 + (1 - e^-1) x 0.17 = 0.362460`;
+`V = 14.1734 + (1 - e^(-1/3)) x (100 - 14.1734) = 38.5026`; `S = 0.154010`; `g = 0.362460^0.7 x (1 - 0.4 x 0.154010) = 0.461178`.
+Worked at point 5, a fall: the raw share 0.1275 is below `F` 0.784019, so for thinning ends `F = 0.784019 + (1 - e^-1) x (0.1275 - 0.784019)
+= 0.369020`, and for full ends `tau` is 80 and `F = 0.784019 + (1 - e^(-1/8)) x (0.1275 - 0.784019) = 0.706876`. Worked at point 6, the pause:
+`dt` is 50 (not 100), so the thinning `F` falls by `1 - e^-5` of the way to 0.085 (0.086914) and the full `F` by `1 - e^(-5/8)` (0.417866);
+`v` is 1.0 mm over 100 ms, 10 mm/s (20 over the capped time would be wrong), and `V` falls toward it over the capped 50 ms:
+`V = 211.1867 + (1 - e^(-5/3)) x (10 - 211.1867) = 47.9993`.
 
-**The edges** that `brush_rule.rs` tries, each with its own literals: no points (no widths); one point (its own share: force 42.5
-gives 0.7, 8.5 gives 0.46, 170 gives 1.0, none 0.76); a first point that takes its second's share (8.5 then 85: the first is 1.0;
-none then 17: the first is 0.52); the stroke so far equal to the whole from the second point on; a gap of 40 ms against 50, 60 and
-1000 ms (the last three alike); the speed over a pause of 1000 ms taken over the whole second; no force at all (0.6, so g 0.76
-where still); a point with no force after 42.5 (0.5) and after 17 (0.2) and not at 0.6; force above `force_full` (85, 170 and 340
-alike); and the two ways, equal on a rise and apart from the fall on.
+**The same stroke with the force taken as full changed halfway** (an example of the rule, which takes any `full` at each point, and not of the key's order: the key goes from 120 to 200 to 320). `full` is 200 at
+points 0 to 4 and 120 at points 5 to 8. Points 0 to 4 are as above. From point 5 each raw share is the force (or the last force, 17
+at point 7) over 120.
 
-**What the log holds of it.** The page and the application call this one function. The `brush` line of each point carries the
-`g` and `g_full` it gives for the whole stroke (the line of the first point is written once the second has come, see the row of
+| i | t | x, y (mm) | force | full | raw | F (thin) | F (full) | v | V | S | g | g_full |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | 0 | 10, 20 | 8.5 | 200 | 0.255000000 | 0.255000000 | 0.255000000 | 0.000000000 | 0.000000000 | 0.000000000 | 0.384218371 | 0.384218371 |
+| 1 | 10 | 10.5, 20 | 51 | 200 | 0.255000000 | 0.255000000 | 0.255000000 | 50.000000000 | 14.173434471 | 0.056693738 | 0.375505261 | 0.375505261 |
+| 2 | 20 | 11.5, 20 | 85 | 200 | 0.425000000 | 0.362460495 | 0.362460495 | 100.000000000 | 38.502578520 | 0.154010314 | 0.461177983 | 0.461177983 |
+| 3 | 30 | 12.5, 20 | 170 | 200 | 0.850000000 | 0.670644239 | 0.670644239 | 100.000000000 | 55.935171990 | 0.223740688 | 0.688376864 | 0.688376864 |
+| 4 | 40 | 14.75, 23 | none | 200 | 0.850000000 | 0.784018703 | 0.784018703 | 375.000000000 | 146.380060628 | 0.585520243 | 0.645861306 | 0.645861306 |
+| 5 | 50 | 17, 26 | 25.5 | 120 | 0.212500000 | 0.422749981 | 0.716863485 | 375.000000000 | 211.186655218 | 0.844746621 | 0.362395664 | 0.524481285 |
+| 6 | 150 | 18, 26 | 17 | 120 | 0.141666667 | 0.143560591 | 0.449547337 | 10.000000000 | 47.999250787 | 0.191997003 | 0.237258088 | 0.527520280 |
+| 7 | 160 | 18.5, 26 | none | 120 | 0.141666667 | 0.142363403 | 0.413370405 | 50.000000000 | 48.566400544 | 0.194265602 | 0.235639516 | 0.496943296 |
+| 8 | 170 | 19, 26 | 8.5 | 120 | 0.070833333 | 0.097147775 | 0.373121238 | 50.000000000 | 48.972781103 | 0.195891124 | 0.180204648 | 0.462229828 |
+
+**The table of R5: force 0, 20, 60, 200 and 400, at rest and at 250 mm/s, for each weight and each `full`.** One stroke of six points 10 ms apart,
+every point at one force and one `full`. At rest the six points stay in one place. At 250 mm/s they move 2.5 mm along the pad's width in each 10 ms.
+The figures are those of the sixth point. Because the force is steady, the first point takes the second's share and `F` never moves, so `g` and `g_full` are
+equal and, at rest, are `min(1, force / full)^0.7` at every point; at 250 mm/s `V` has had five steps of 10 ms toward 250, `V = 250 (1 - e^(-5/3))
+= 202.78`, `S = 0.811124` and `g` is the rest value times `1 - 0.4 S = 0.675550`. The widths are `0.15 + (hi - 0.15) x g` for the
+`hi` of each weight (2.9, 3.8, 5.0 mm). Force 0 is the hair, 0.15 mm, in every weight, still or fast. At rest, force 200 at a `full` of 120 or of 200, and force 400 at
+any `full`, are the weight's greatest width.
+
+`full` 120:
+
+| force | g at rest | g at 250 mm/s | weight 1 at rest | weight 2 at rest | weight 3 at rest | weight 1 at 250 | weight 2 at 250 | weight 3 at 250 |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 0.000000000 | 0.000000000 | 0.150000000 | 0.150000000 | 0.150000000 | 0.150000000 | 0.150000000 | 0.150000000 |
+| 20 | 0.285294977 | 0.192731090 | 0.934561186 | 1.191326664 | 1.533680636 | 0.680010498 | 0.853468479 | 1.084745788 |
+| 60 | 0.615572207 | 0.415849953 | 1.842823568 | 2.396838554 | 3.135525202 | 1.293587370 | 1.667852327 | 2.166872270 |
+| 200 | 1.000000000 | 0.675550241 | 2.900000000 | 3.800000000 | 5.000000000 | 2.007763163 | 2.615758380 | 3.426418670 |
+| 400 | 1.000000000 | 0.675550241 | 2.900000000 | 3.800000000 | 5.000000000 | 2.007763163 | 2.615758380 | 3.426418670 |
+
+`full` 200:
+
+| force | g at rest | g at 250 mm/s | weight 1 at rest | weight 2 at rest | weight 3 at rest | weight 1 at 250 | weight 2 at 250 | weight 3 at 250 |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 0.000000000 | 0.000000000 | 0.150000000 | 0.150000000 | 0.150000000 | 0.150000000 | 0.150000000 | 0.150000000 |
+| 20 | 0.199526231 | 0.134789994 | 0.698697137 | 0.878270745 | 1.117702223 | 0.520672483 | 0.641983477 | 0.803731470 |
+| 60 | 0.430511620 | 0.290832229 | 1.333906956 | 1.721367414 | 2.237981358 | 0.949788629 | 1.211537635 | 1.560536310 |
+| 200 | 1.000000000 | 0.675550241 | 2.900000000 | 3.800000000 | 5.000000000 | 2.007763163 | 2.615758380 | 3.426418670 |
+| 400 | 1.000000000 | 0.675550241 | 2.900000000 | 3.800000000 | 5.000000000 | 2.007763163 | 2.615758380 | 3.426418670 |
+
+`full` 320:
+
+| force | g at rest | g at 250 mm/s | weight 1 at rest | weight 2 at rest | weight 3 at rest | weight 1 at 250 | weight 2 at 250 | weight 3 at 250 |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 0.000000000 | 0.000000000 | 0.150000000 | 0.150000000 | 0.150000000 | 0.150000000 | 0.150000000 | 0.150000000 |
+| 20 | 0.143587294 | 0.097000431 | 0.544865060 | 0.674093624 | 0.846398378 | 0.416751186 | 0.504051574 | 0.620452092 |
+| 60 | 0.309813894 | 0.209294851 | 1.001988209 | 1.280820713 | 1.652597386 | 0.725560840 | 0.913926206 | 1.165080027 |
+| 200 | 0.719641189 | 0.486153778 | 2.129013268 | 2.776690338 | 3.640259764 | 1.486922891 | 1.924461291 | 2.507845825 |
+| 400 | 1.000000000 | 0.675550241 | 2.900000000 | 3.800000000 | 5.000000000 | 2.007763163 | 2.615758380 | 3.426418670 |
+
+**The edges** that `brush_rule.rs` tries, each with its own literals: no points (no widths); one point (force 100 at `full` 200 gives
+0.5^0.7 = 0.615572, 20 gives 0.1^0.7 = 0.199526, 400 gives 1.0, 0 gives 0, none 0.6^0.7 = 0.699368, and 60 at `full` 120 gives the same 0.615572 as
+100 at 200); a first point that takes its second's share (20 then 200: the first is 1.0; none then 40: the first is 0.2^0.7 =
+0.324131); the stroke so far equal to the whole from the second point on; a gap of 40 ms against 50, 60 and 1000 ms (the last three alike); the speed over a pause of
+1000 ms taken over the whole second; no force at all (0.6^0.7, so g 0.699368 where still); a point with no force after 100 (0.5) and
+after 40 (0.2) and not at 0.6; force above `full` (200, 400 and 800 alike); the two ways, equal on a rise and apart from the fall on;
+force 0 at every point (g 0); the force taken as full changing halfway (the second worked stroke); and the table above.
+
+**What the log holds of it.** The application calls this one function; the page does not, but keeps a copy of the rule of its own, written again from the sentences above, which the `brush_redrawn` lines below hold to the rule. The `brush` line of each point carries the
+`full` and the `g` and `g_full` that the function gives for the whole stroke (the line of the first point is written once the second has come, see the row of
 `brush`). The reckoning writes the rule again in Python from the sentences above, and the two are held together by `g_mismatch`.
 
-**A stroke's first point (N16).** The reader names the pen's contact only while the documented pen is down, so a landing has no force of
-its own: the first point of a stroke is drawn at the share of no force (`brush_no_force`, 0.6) until the stroke's second point comes, and
-is then drawn at the second point's share, as the rule says. Where the reader does not run at all, the first point is drawn at the rule's
-value for no force and gets no `brush` line. Nothing in the code is changed for this sentence: it says what is so.
+**Where the page works the widths out again, and how `g_mismatch` counts it (R2).** The application gives each point the `full` that stood
+when the point came and sends the page its `g` and `g_full`. When the owner presses F, the page takes `full` to the next of `FORCE_FULLS`
+(120 to 200 to 320, and from 320 back to 120; the part starts at 120, `FORCE_FULL`, so that the first press gives 200), writes a `brush_set` line, and works the widths of every point of every stroke on the stage
+out again with its own copy of the rule, from the forces it holds and the new `full` for every point, and draws the stage again with them; it keeps
+the new `full` for the strokes that follow, and the application is told it, so that the `full` of its next point and its `g` are the new one's.
+A redraw by the key 1, 2, 3 or E works no width again (the page holds both `g` and `g_full` and the weight is a width) and logs no `brush_redrawn` line.
+The page writes, for each point it works out again, one `brush_redrawn` line (above), so that the page's rule, and not only the application's, is reckoned.
+**`g_mismatch` is the number of points where the logged `g` or `g_full` is not within 0.001 of what the rule gives, counted over two kinds of line:** the
+`brush` lines of the part, grouped by `stroke`, and the `brush_redrawn` lines of the part, grouped by (`redraw`, `stroke`), so that each press of F is a
+fresh reckoning of every stroke of the stage and no stroke's points of one redraw are mixed with another's. In each group the points are in the order of the
+reckoning and the rule is applied to their logged `t`, `x`, `y` (in mm, as everywhere) and `force` (-1 for none), each point with the `full` of its own line (so a stroke whose `full`
+changed between two points is reckoned with the two). A point is also a mismatch where its line lacks `full`, where `full` is no number or is not above 0
+(the point is then reckoned at 120, the start `FORCE_FULL`, and the points after it in its stroke follow from that), or where `g` or `g_full` is missing or no number; a point counts once whatever it lacks. A
+`brush_redrawn` line is no touch and no point: `brush_points`, `brush_strokes`, `force_share` and the other numbers of statement 23 are over the `brush` lines alone, and
+`redrawn_points` (the `brush_redrawn` lines of the part) is a number of its own.
+
+**A stroke's first point (N16, R10).** The reader names the pen's contact only while the documented pen is down, so a landing has no force of
+its own, and the application's first `brush` line of a stroke is written when the second point has come (or when the stroke ends). What the page
+draws of a stroke's first point, by the stroke's state:
+
+- A stroke of **one point that has not ended** is drawn at the hair: a disc `BRUSH_HAIR_MM` (0.15 mm of the pad) wide, never under one point of the screen
+  (step 6 above), whatever the weight and the ends. It is not drawn at the share of no force, which would be a blob where the owner's finger has only
+  landed. This holds for a point that came with a force as for one that came without.
+- When the stroke's **second point comes**, the first point is settled: the stroke is drawn as the rule has it from then on, the first point at the
+  second's share (rule 2), and no longer at the hair.
+- A stroke that **ends with no point that carries a force** (a tap: a dot is a stroke of a character, and its two points, the landing and the lift, have none, or the
+  stroke is ended with one point alone) is drawn as a disc at the share of no force (`brush_no_force`, 0.6, so `g` of 0.6^0.7 at rest), as the rule has it.
+- Where the reader does not run at all, every point of every stroke comes with no width and no `brush` line is written for it. A point is then drawn at the rule's
+  value for no force (the same share of 0.6), and a stroke of one point that has not ended is drawn at the hair as above.
+
+The log, the rule, the reckoning and `g_mismatch` do not change for this sentence: it says what the page draws, which only the page's own drawing shows. It is tried
+by `test_s019_r10_*` in `acceptance/F.1/tool/test_page_landing.py`, which runs the page's file in `node` against a made-up page that records what is drawn.
 
 
 ## The page's and the sheet's words of part 19 (N5, N8, N10)
@@ -789,11 +897,15 @@ made one space): only what this section fixes is tried, and the rest of the word
 - The eight characters stand in that file in the brief's order, `十 三 小 口 日 永 好 我`, as one string or as a list of eight (the test
   takes quotes, commas, brackets and spaces out and looks for `十三小口日永好我`), and the ninth step's words, `Write anything you
   like`, stand after them. Each step ends with Return.
-- The screen names each key in a `<kbd>` element: `1`, `2`, `3`, `E`, `Space` and `Return`, with what each does in words (weight, ends,
-  clears the stage, goes on).
-- The three weights are written in millimetres of the pad, in these words and no others: `0.8 to 2.9 mm`, `1.1 to 3.8 mm`,
-  `1.4 to 5.0 mm`.
-- The foot shows the weight and the ends in force in words: its text holds `Weight` and `Ends`, and names the ends `thinning` and `full`.
+- The screen names each key in a `<kbd>` element: `1`, `2`, `3`, `E`, `F` (round eight, R2), `Space` and `Return`, with what each does in words (weight, ends,
+  the force taken as full, clears the stage, goes on). The sentence of `F` is, in these words, after its element: `steps the force taken as full through 120, 200 and 320`
+  (so that the plain text reads `F steps the force taken as full through 120, 200 and 320`).
+- **The first screen says what F is for (R11).** After the sentence of `F`, the first screen holds, whole and in these words, `If your ordinary strokes look too thin or too thick, press F: the foot shows the force taken as full.`
+- The three weights are written in millimetres of the pad, in these words and no others (round eight, R1: a weight is its greatest width alone, so the
+  words `0.8 to 2.9 mm`, `1.1 to 3.8 mm` and `1.4 to 5.0 mm` are gone from the page and from the fourth sitting's section of the sheet; the third sitting's section is the
+  record of that sitting and keeps them): `up to 2.9 mm`, `up to 3.8 mm`, `up to 5.0 mm`.
+- The foot shows the weight, the ends and the force taken as full, all in force, in words: its text holds `Weight`, `Ends` and `Full at` (round eight, R2:
+  the number follows `Full at`, which is 120, 200 or 320, 120 at the start), and names the ends `thinning` and `full`. The three values 120, 200 and 320 stand in `p19.js`.
 - The character is shown through the text section (`h.say`, or the prompt that `h.padStage` is given), which stands above the stage in
   `index.html` (the section `text` before the section `stage`), and never as a mark or any element inside the stage: nothing of it
   can lie under the ink. The element of the character carries `lang="zh-Hans"` (or `zh`), so that the system's own Chinese font is
@@ -801,6 +913,11 @@ made one space): only what this section fixes is tried, and the rest of the word
 - The three questions are asked in the part, in this order, by name and in these words: `s023_lag` `Did the ink trail behind your
   finger?`, `s023_right` `Is this how the brush should look?`, `s023_seen` `While the pad was held, before this question appeared, did
   you see the pointer?`. The part uses `h.padStage`, as parts 11 to 13 do.
+- **The key F (round eight, R2), natively.** `harness/F.1/app/src/keys.rs` gives the page the key `F` by name in part 19 alone, as it gives `E`: by the
+  function `brush_key`, which returns `Some("E")` for the key of virtual code 14 and `Some("F")` for the key of virtual code 3 and only while the part is part 19
+  (`crate::force::PART`), and `None` otherwise. `page_key`, whose keys every part has, does not name `F`; and `armable` keeps its `3 => "F"` for the parts that arm that key, so that
+  in every part but 19 the key is what it was. `test_s019_r2_*` in `acceptance/F.1/tool/test_keys_brush.py` reads the file as text (the function bodies, the code of each key as a
+  literal or as a `const` of this file) and starts nothing. What the page does with the key (the step of `full`, the line, the redraw) is the rehearsal's to show.
 - No key of part 19 sounds the system's alert: tried by hand at the sitting (statement 9's concern), not by a test.
 - **What a fair sitting is (N13).** The part's first screen, `p19.js`, holds these three sentences, each whole in the text and in these
   words: `Write each character whole.` `Press Return while the writing is still on the stage.` `On the free page, write a good deal.`
@@ -824,6 +941,26 @@ made one space): only what this section fixes is tried, and the rest of the word
   The section holds no other line that starts the harness, no `cd`, no `mkdir`, no `reckon.py` and no `python3`: it asks the owner to
   make no folder and to run no reckoning. It says that the harness prints the session folder's full path as its last line, and that,
   when the part is done, the owner is to tell the lead, who copies the session's folder out of the repository and reckons it.
+- **The fourth sitting (round eight, R7).** A section whose heading begins `## The fourth sitting` follows the third sitting's, which stays as the record of
+  that sitting and is not changed. It gives, in this order: that it is part 19 alone and takes about five minutes (`five minutes`); that the adapter is to be
+  plugged in (`adapter`); to sit as you write (`sit`); what is new, in these words after the element of its key, `F steps the force taken as full through 120, 200
+  and 320` (the plain text of `<kbd>F</kbd>` and the sentence); then, whole, `If your ordinary strokes look too thin or too thick, press F: the foot shows the force taken as full.` (R11); the keys of the part, each in a
+  `<kbd>` element or in backticks (`1`, `2`, `3`, `E`, `F`, `Space`, `Return`); the three sentences of a fair sitting and the sentence of the heel, whole and
+  in the third sitting's words (`Write each character whole.` `Press Return while the writing is still on the stage.` `On the free page, write a good deal.` and
+  `Sit and hold your hand as you did in the earlier sittings, with the heel of your hand off the trackpad; if no ink comes, lift the whole hand and touch again.`);
+  and the one command, given whole from the top folder of the repository, on a line indented four spaces:
+
+      harness/F.1/app/target/debug/f1-harness --hold-the-pointer --session session-4 --parts 19
+
+  The section holds no other line that starts the harness, no `cd`, no `mkdir`, no `reckon.py` and no `python3`, and none of the words `0.8 to 2.9 mm`, `1.1 to
+  3.8 mm`, `1.4 to 5.0 mm`. It says that the harness prints the session folder's full path as its last line, and that, when the part is done, the owner is
+  to tell the lead, who copies the session's folder out of the repository and reckons it. The words are fixed by `test_s019_r7_*` in `test_page_brush.py`.
+- **The first screen of part 19 (R7)** names the key F, as the bullet of the keys above says, and holds the three sentences of a fair sitting and the heel's second half as
+  before. The words of the weights and of the foot are those above.
+- **The closing section, `## The two sittings` (R14).** Which sitting decides statement 23 is said there in one sentence, in these words, whole (the plain text of the section holds it):
+  `The third sitting, part 19 alone, decided statement 23 by the rule of round seven: its result stands in harness/F.1/s023.json until the fourth sitting's result replaces it, and the third sitting's log is not reckoned by a later reckoning, whose rule for statement 23 is another.`
+  The section's older sentence `A third sitting, part 19 alone, decides statement 23.` is gone, and the section says nothing else of a third sitting that the sentence above does not. The section stays the sheet's last, and keeps what
+  `test_s019_z7_*` read of it.
 - Every other section of the sheet that gives the reckoning's command (an indented line that holds `reckon.py`: today those of "A rehearsal",
   "The second sitting" and "The results") has, before that command and in the same section,
   the sentence `The lead runs the reckoning now.`
@@ -919,6 +1056,15 @@ chooses it and says which.
   are kept in all, so that statement 23 is never `none` for the rehearsal. The reckoning of a rehearsal's session prints a verdict
   `holds` or `fails` for statements 1 to 18 **and 23**, and writes no file; with the rehearsal's flag taken out of a copy of the
   session's `build.json`, it gives `g_mismatch` 0 for statement 23, the application's `g` and the reckoning's being one rule.
+  **Round eight (R8).** The made-up hand presses F too, so that each of the three values of the force taken as full is kept at a Return at least once and the
+  rehearsal's log holds, for part 19: `brush_set` lines of the key F whose `full` follows the order of `FORCE_FULLS` from the start, 120 (R11: the first press gives 200, then 320, then 120; each press moves it to the next
+  of 120, 200, 320 and from 320 to 120; a `brush_set` of another key keeps the `full` it had); `brush_kept` lines whose `full` is 120 at one step or more, 200 at one or more and 320 at one or
+  more; `brush` lines of all three values of `full` (each one of the three, so that the application's `g` is worked at the value in force); and `brush_redrawn`
+  lines (F is pressed with strokes on the stage at least once), each with a `redraw` from 1 to the number of presses of F, one of the three values for `full`, and
+  one `full` for all the lines of a `redraw`. The made-up hand's forces span 0 to 400: of the `brush` lines that have a force, the least is at most 10 and the greatest at least 400, so that the hair
+  and the full width are both drawn; and its `g`, over the `brush` lines, has a value under 0.05 and a value over 0.5 (R12: the made-up force is held at 2 over the last three samples of one stroke in three, so that the hair is drawn; the bar was 0.3, which a stroke that was merely thin met). So the log of the rehearsal holds, among the `brush` lines of a stroke taken in the order of their `t`, three or more in a row whose `force` is at most 2 (and not -1). The reckoning on the rehearsal's session, with
+  the rehearsal's flag taken out, still gives `g_mismatch` 0, now over the `brush_redrawn` lines as well, so that the page's rule and the application's and the
+  reckoning's are one rule.
 - **A rehearsal is run with the display awake and the screen unlocked (N17).** A page that is not shown gets no frames from the web view
   and has its timers slowed, so that a rehearsal made with the screen locked or the display off shows nothing of part 19's painting and
   can run past a part's time. The statement's slow tests (20 and 22) are run so, and a result of a rehearsal made otherwise is not

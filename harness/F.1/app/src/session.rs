@@ -314,6 +314,31 @@ fn ink(points: Vec<InkIn>) {
     }
 }
 
+/// Part 19 (round eight, R2): the force taken as full that the page set, at the part's beginning
+/// and at each press of the key F. The points that come after are given it (`force.rs`).
+#[tauri::command]
+fn brush_full(full: f64) {
+    crate::force::set_full(full);
+}
+
+/// Part 19 (round eight, R2): the page's redraw at a press of the key F, one `brush_redrawn` line
+/// for each point it worked out again, with the press's number `redraw` and the new `full`. Each
+/// point carries its own `t` and what the page drew (`stroke`, `x`, `y`, `force`, `g`, `g_full`);
+/// the line's `rx` is when it is received here. A field the page did not give is left out of the
+/// line, so that the reckoning counts it as it counts any missing width.
+#[tauri::command]
+fn brush_redrawn(redraw: u64, full: f64, points: Vec<Map<String, Value>>) {
+    for point in points {
+        let mut line = fields! {"redraw" => redraw, "full" => full};
+        for name in ["t", "stroke", "x", "y", "force", "g", "g_full"] {
+            if let Some(value) = point.get(name) {
+                line.insert(name.to_string(), value.clone());
+            }
+        }
+        log::put("brush_redrawn", line);
+    }
+}
+
 #[tauri::command]
 fn capture_keys(what: String, layout: String) {
     keys::capture(&what, &layout);
@@ -796,7 +821,7 @@ pub fn run(name: &str, parts: Option<Vec<i64>>, context: tauri::Context<tauri::W
             hello, way_out_shown, leave_write_mode, set_part, put, answer, now, gestures, ask_touch,
             ask_close, choose, shown, choose_end, ink, capture_keys, heard, arm, readings,
             readings_stop, alert, set_window, reader, kill, kill_disarm, trial_not_back, trial_passed, device,
-            asks, asking, frame_reading
+            asks, asking, frame_reading, brush_full, brush_redrawn
         ])
         .on_window_event(|_window, event| match event {
             // A rehearsal's window never takes the keyboard and so never gains or loses focus by

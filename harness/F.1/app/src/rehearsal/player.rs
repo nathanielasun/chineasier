@@ -96,6 +96,8 @@ pub struct Player {
     frame: i32,
     next_id: i32,
     fingers: Vec<Finger>,
+    /// The strokes written in part 19 so far, which choose each one's greatest force in turn.
+    brush_strokes: usize,
 }
 
 /// Runs `work` on the main thread, as AppKit's events and Tauri's commands run, and waits for it.
@@ -127,13 +129,14 @@ fn page_key(name: &str) -> Option<u16> {
         "2" => 19,
         "3" => 20,
         "E" => 14,
+        "F" => 3,
         _ => return None,
     })
 }
 
 impl Player {
     pub fn new(asks: Receiver<Ask>) -> Self {
-        Player { asks, seed: 0x2545_f491_4f6c_dd1d, frame: 1, next_id: 1, fingers: Vec::new() }
+        Player { asks, seed: 0x2545_f491_4f6c_dd1d, frame: 1, next_id: 1, fingers: Vec::new(), brush_strokes: 0 }
     }
 
     /// Plays each wait the page names, in turn, for the life of the process.
@@ -685,11 +688,18 @@ impl Player {
     /// strokes are then written again), E at the third, the weight 1 at the ninth, which holds
     /// thirty strokes so that the whole writing is drawn again at a key with thirty strokes on the
     /// stage; Return otherwise. The page asks again after every key, with what then stands.
+    ///
+    /// Round eight (R8): F at the fourth, sixth and eighth steps, with the step's strokes on the
+    /// stage, so that the force taken as full goes from the part's start, 120 (its second pass,
+    /// R11), to 200, 320 and back to 120, each value is kept at a Return (steps 1 to 3 at 120, 4
+    /// and 5 at 200, 6 and 7 at 320, 8 and 9 at 120), the strokes are written at each of the
+    /// three, and the page's redraw is logged three times.
     fn brush(&mut self, detail: &Value) {
         let step = detail.get("step").and_then(Value::as_u64).unwrap_or(1);
         let on_stage = detail.get("strokes").and_then(Value::as_u64).unwrap_or(0);
         let weight = detail.get("weight").and_then(Value::as_i64).unwrap_or(2);
         let ends = detail.get("ends").and_then(Value::as_str).unwrap_or("thin");
+        let full = detail.get("full").and_then(Value::as_i64).unwrap_or(120);
         let cleared = detail.get("cleared").and_then(Value::as_bool).unwrap_or(false);
         if on_stage == 0 {
             let index = usize::try_from(step.saturating_sub(1)).unwrap_or(0);
@@ -701,6 +711,9 @@ impl Player {
         let key = match step {
             1 if !cleared => "Space",
             3 if ends == "thin" => "E",
+            4 if full == 120 => "F",
+            6 if full == 200 => "F",
+            8 if full == 320 => "F",
             9 if weight == 2 => "1",
             _ => "Return",
         };
@@ -711,8 +724,20 @@ impl Player {
 
     /// One stroke of a character, short and somewhere in the middle of the pad, its force in the
     /// device's own numbers rising from the touch, holding, and falling toward the lift, as a
-    /// written stroke's does.
+    /// written stroke's does. Round eight (R8): the force falls to 2 at the last sample, so that the
+    /// hair is drawn, and the greatest force of the strokes goes 150, 280 and 420 in turn, so that
+    /// the weight's full width is drawn at every force taken as full.
+    ///
+    /// Round eight's second pass (R12): in one stroke in three, those of the least peak, whose
+    /// force is the lowest as the hold begins, the force is held at 2 over the last three samples,
+    /// so that the followed share comes down to the hair (a `g` under 0.05) and three `brush`
+    /// lines or more in a row carry a force of 2.
     fn brush_stroke(&mut self) {
+        const PEAKS: [f64; 3] = [150.0, 280.0, 420.0];
+        const HELD_SAMPLES: u32 = 3;
+        let held = self.brush_strokes.is_multiple_of(PEAKS.len());
+        let peak = PEAKS[self.brush_strokes % PEAKS.len()];
+        self.brush_strokes += 1;
         let from = (0.3 + 0.4 * self.random(), 0.3 + 0.4 * self.random());
         let angle = self.random() * std::f64::consts::TAU;
         let length = 0.06 + 0.1 * self.random();
@@ -722,7 +747,11 @@ impl Player {
         for step in 1..=samples {
             pause(SAMPLE_MS);
             let k = f64::from(step) / f64::from(samples);
-            let force = 20.0 + 45.0 * (std::f64::consts::PI * k.powf(0.7)).sin();
+            let force = if held && step > samples - HELD_SAMPLES {
+                2.0
+            } else {
+                (peak * (std::f64::consts::PI * k.powf(0.7)).sin()).max(2.0)
+            };
             self.move_to(id, from.0 + (to.0 - from.0) * k, from.1 + (to.1 - from.1) * k, force as f32);
         }
         self.up(id);
