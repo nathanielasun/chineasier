@@ -783,8 +783,12 @@ answers of their own, and blends them out as those arrive.
 | `assemble` | 1,500 ms | 1,200 ms a slot on a trackpad; 1,500 ms with a mouse |
 | `spell` | 1,500 ms, to confirming | None |
 
-All nine numbers are guesses. They are replaced from the traces of hands-on tests 1 and
-5, which are the first recorded.
+All nine numbers are guesses, to be replaced from the first traces recorded. Hands-on
+test 1 has given the hand's part of the first row, with nothing to recognise: a marked
+place on the ring was chosen 0.83 to 0.91 s after it was shown, at the median, and 1.4 s
+at the 90th choice in 100. A word or a tile that had to be found by sliding took 1.4 to
+1.8 s. The guess of 1,500 ms stands beside those until a learner's own answers come.
+Hands-on test 5 gives the first traces of writing.
 
 **Tries and contexts.** A question about something taught allows up to three tries. A cold
 check allows one: a second try at something never taught would be a guess. The two
@@ -2491,7 +2495,7 @@ Every value is a starting point.
 |---|---|---|---|
 | `stage_width` | 0.78 of the window's width | 4.1 | Design |
 | `window_min` | 960 by 600 points | 4.1 | Design: a ring cell still holds a picture |
-| `tile_dwell_ms` | 150 ms | 4.3 | Own guess |
+| `tile_dwell_ms` | 150 ms | 4.3 | Own guess. In hands-on test 1 a finger sliding across a word or a tile 5 to 7 mm wide stayed on it 66 to 98 ms at the median, and over 150 ms in a quarter to a third of crossings. Places of the ring's size were not measured |
 | Guess chance of a spoken syllable | 0.25 with a tone, 0.5 neutral | 4.4 | There are four tones. A neutral syllable is judged only as short or long. |
 | Starting pace, for each skill | The table in 4.4 | 4.4 | Own guesses, replaced from the first traces |
 | `field_near_max` | 0.75 | 4.5 | Own guess, on file 01's scale of closeness |
@@ -2677,8 +2681,8 @@ Exact versions of Svelte, SvelteKit and Tauri are fixed when the project is scaf
 | A guess first helps, and a wrong guess does not stick | Compare, from the record, later recall of words taught with and without a guess, and how often a wrongly guessed picture comes back as a mix-up | Switch `lesson.guess` off by default |
 | Asking first, showing again what was missed, and taking on nothing new past one half is the right way back into a loop | The share of recap questions missed, by time away; recall of carried items later | Move `recap_after` and `recap_fail_share`; or always present every item again |
 | Of the times a known character is written with care on the trackpad, no more than one in twenty is refused | Hands-on test 5: characters the learner knows well, each written ten times with care. The share of those writings refused, by kind of error. | Loosen file 03's shape thresholds. If that lets wrong characters through, a first try that fails on the shape of one stroke alone and is right at the next try is graded as a hard pass and not as a miss, which is a change to file 02's rules. |
-| A place on the ring can be found quickly by a finger that is not looked at | Hands-on test 1: time to a choice, and the share of touches withdrawn | Larger cells, with fewer of them; or keys for the eight places |
-| A touch at a corner or an edge of the trackpad arrives as an ordinary touch. File 03 takes as its pen a touch that is not resting, and the system may mark touches near the edge as resting. | Hands-on test 1: touches logged at each ring place | Draw the ring's places inward from the edges; or take a resting touch as a choice while the ring is shown |
+| A place on the ring can be found quickly by a finger that is not looked at | Hands-on test 1 found it so. On the ring 39 choices of 40 were right in the smallest window and 40 of 40 at full screen, in 0.87 and 0.83 s at the median and 1.4 s at the 90th in 100. The first touch was on the place in 8 or 9 of 10 and a slide mended the rest, and one touch of 80 was withdrawn. On the rows of six, 23 of 24 were right, in 0.91 s. A ring place is 42 by 26 mm on this pad. The four places at the foot of the stage were not tried | Larger cells, with fewer of them; or keys for the eight places |
+| A touch at a corner or an edge of the trackpad arrives as an ordinary touch. File 03 takes as its pen a touch that is not resting, and the system may mark touches near the edge as resting. | Hands-on test 1 found it so: of 80 touches at the rim, ten at each ring place, 78 arrived as ordinary touches and two were not sensed, and all 40 made a little inward arrived. None was marked as resting | Draw the ring's places inward from the edges; or take a resting touch as a choice while the ring is shown |
 | A loop takes about ten minutes | The lengths file 02 works out for real loops | Lower `pick_passes`, or have file 02 lower the number of items |
 | A spoken answer is right by chance about one time in four for each syllable | Score recordings of the wrong word against each prompt, with `speech prove --recordings` | Declare the measured figure |
 | Slow proof of spoken skills does not choke the flow of new material. File 02 asks a skill waiting for proof again in review and does not count it as unsettled while it waits. File 04 does not wait for a spoken skill to be proved before a word may be spelled, and leaves speaking out while `speech.use` is off. | File 02's simulated learners, with these guess chances: the number of review questions before a one-syllable word's `speak` is proved | Ask spoken skills more often in a loop; or shorten file 02's `prove_gap` |
@@ -2692,7 +2696,7 @@ Exact versions of Svelte, SvelteKit and Tauri are fixed when the project is scaf
 | The Chinese face reads well at the size of a strip and covers every character of the build | Scaffold | LXGW WenKai GB |
 | The confidence scale reads in order, to this learner and under simulated colour blindness | The seven stops checked with a colour library; shown to the learner in order and shuffled | Fewer, wider steps; or one of the published scales that run dark red to pale green |
 | The two clocks agree to within file 05's `timing_tolerance`, also while pictures are being decoded | Scaffold: a key pressed in time with a recorded click, with and without load | Take every time in the native layer |
-| The cursor stays hidden and frozen through a whole loop | Hands-on test 1, over ten minutes with steps of every kind | Take the trackpad again at each step |
+| The cursor stays hidden and frozen through a whole loop | Hands-on test 1 found it so: with the pad held for ten minutes, the cursor did not move in 601 readings and was not seen, and all 172 prompts were answered by touch | Take the trackpad again at each step |
 | The generated types work with the Tauri version in use | Scaffold | `ts-rs`, with wrappers by hand |
 | Leaning a word's spoken skills on its heard ones is enough to keep a wrong word in the right tone from being credited | The share of spoken answers the learner, hearing themselves beside the model, finds were the wrong word | A forced choice between the word and the other words the learner has met, once file 06's sound scorer is proven |
 | `F` and `J` are not pressed by accident | The share of marks that the learner then cancels on the review page | Ask for the key twice |
