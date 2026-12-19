@@ -71,6 +71,15 @@ has shown how much one builder holds.
 - writes: `harness/F.5/`
 - needs: `03.6b`, `03.9`
 - class: routine, by hand
+- open: Unit `F.1` left three values of file 03 to this test, with the cases to hold.
+  Two accidental lifts fell outside the lift-merge values: one came back 16.7 ms later,
+  2.7 mm on and turned by 7 degrees, and one 67 to 74 ms later and 3.4 mm on, while a true
+  next stroke began as soon as 49 ms later and never nearer than 3.4 mm. Of 286 taps, 18
+  travelled 1 mm or more and one 4.2 mm, since the system holds back a touch's first move
+  for about a millimetre, and no written stroke was shorter than 5.2 mm, so `tap_length`
+  was not tried. The raw line wavers by about 0.03 mm, and a filter that looks both ways
+  over 2 mm of path pulls a corner in by about 0.7 mm, so whether step 1 of section 4.8
+  keeps its light smoothing, and how strong, is this test's to say.
 
 ### `F.6` The map at full size
 
