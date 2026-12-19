@@ -874,14 +874,25 @@ file 07 section 4.1, and the trackpad is the stage, as in a lesson.
 - **One item is selected at a time on each sheet.** Changing the view leaves the
   selection alone, and each sheet keeps its own. Back from an attempt, the item that
   was tried is selected, with no card.
-- **Further out than `lod_char_px`** a touch selects the region under it: the smallest
-  whose mark is drawn and whose span holds the point. Its card shows its marks, a line
-  inked along the share of its tiles that are met, and a square in the colour of the
-  average value, in the view, of those that are. Both are worked out as file 02's roll-ups
-  are (its section 4.8), over the region's tiles, sub-regions' included, so that the card
-  speaks of what is in front of the learner. A region with nothing met has an empty line
-  and an empty square, and one whose met tiles have no value in the view has an empty
-  square.
+- **A touch selects a tile where its characters are at half their strength or more**
+  (4.7), which with the starting values is from 7 px to a unit. The tile is the one whose
+  block holds the point (4.1).
+- **Further out** no word can be read, and a touch selects the region under it: the
+  smallest whose span holds the point and whose mark is at half its own strength or more
+  (4.7), or failing one the region of the top level there, where it has a mark.
+- **A selected region** is shown by its mark, with a ring of Azurite round it, 3 px wide
+  and 1.5 px outside the disc. The mark is then drawn over every other, at the strength by
+  which characters are absent, which is one less theirs: it stays while the other marks
+  go, and goes as the characters come.
+- **A region's card** shows its marks, which are the pictures of up to `mark_count` of its
+  words (4.2), a line inked along the share of its tiles that are met, and a square in the
+  colour of the average value, in the view, of those that are. Both are worked out as file
+  02's roll-ups are (its section 4.8), over the region's tiles, sub-regions' included, so
+  that the card speaks of what is in front of the learner. A region with nothing met has
+  an empty line and an empty square, and one whose met tiles have no value in the view has
+  an empty square.
+- **A selection that rests lights its families**, after `family_rest_ms` (4.18). That is
+  sooner than the card comes, so the threads are seen first.
 - **Where the pad lets go by itself**, with a `released` event for any reason but
   `leave` (file 03), the cursor is back, and the map goes on with the pointer. The next
   key press or click on the sheet takes the pad again with `map_enter`.
@@ -915,7 +926,8 @@ common:
 
 - **An arrow key** moves the selection to the nearest tile that lies within 45 degrees
   of its direction. A selection moved by a key brings no card: "show more" opens the
-  item.
+  item. The arrow keys are also how a tile of a thin sub-region near the middle is reached
+  without a fine finger.
 - **Escape** closes one thing at a time, the topmost first: the key card, the candidate
   bar or the card that mentions the pinyin tool, the detail view, which first goes back
   one item (4.10), and a tile's card. The tile stays selected when its card closes.
