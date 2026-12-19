@@ -1222,8 +1222,9 @@ characters' own squares, 28,134 threads of which 376 were stitches, and 47 marks
   device px holds about 1,600 characters, so the 3,000 to 4,500 characters of a full
   vocabulary take two or three pages. A page with its mipmaps is about 22 MB in one
   channel, against about 89 MB in four. These are worked out and not measured (section 7).
-- **Pictures** are few: the marks and one card. Each is drawn to a texture when first
-  needed.
+- **Pictures** are few: the marks and one card. The marks' pictures are drawn to textures
+  when the sheet opens, so that none comes late when the sheet is first pinched out (4.7),
+  and a card's picture when the card is first shown.
 - **Which tiles are drawn.** The tiles are sorted once into squares of 16 units on a side,
   and a frame looks only at the squares that the stage touches. What is held to is that
   every tile whose block touches the stage is drawn, and not that only those are: a tile
