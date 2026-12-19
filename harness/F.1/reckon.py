@@ -1508,18 +1508,23 @@ def s018(s: Session):
 
 
 # --------------------------------------------------------------------------------------------
-# Statement 23, the brush (round seven; SESSION.md, the section of statement 23 and "The brush's width (N3)").
+# Statement 23, the brush (round seven; SESSION.md, the section of statement 23 and "The brush's width (N3, as round
+# eight's R1 to R5 changed it)").
 
 # The rule of the brush's width, written again from the form's words: the reckoning does not import the application's code.
 BRUSH_STEP_CAP_MS = 50.0  # brush_step_cap_ms
 BRUSH_FIRST_DT_MS = 8.0  # the first point's dt, which has no effect
-FORCE_FULL = 85.0  # force_full
+FORCE_FULL = 200.0  # force_full as the part starts; a point whose line has no `full` above 0 is reckoned at it
 BRUSH_NO_FORCE = 0.6  # brush_no_force, a share and not a force
 BRUSH_RISE_MS = 10.0  # brush_rise_ms
 BRUSH_FALL_MS = 10.0  # brush_fall_ms, ends that thin
 BRUSH_FALL_FULL_MS = 80.0  # brush_fall_ms, ends that stay full
 BRUSH_SPEED_MS = 30.0  # brush_speed_ms
 BRUSH_FAST = 250.0  # brush_fast, mm/s
+BRUSH_GAMMA = 0.7  # the power the followed force share is raised to (round eight, R1)
+BRUSH_HAIR_MM = 0.15  # the width of a touch with no force, in every weight
+WEIGHT_2_HI_MM = 3.8  # the greatest width of weight 2, the start, which the width numbers are given at
+FORCE_AT_FULL = 85.0  # force_at_full_share's bar: force_full of the first three sittings, kept so that sittings compare
 G_WITHIN = 0.001  # a logged width within this of the rule's is no mismatch
 INK_BAR_MS = 50.0  # `ink_bar_ms`, which statement 8's section gives ("The bar beside statement 8")
 FORCE_SHARE_LEAST = 0.95
@@ -1538,44 +1543,74 @@ def brush_follow(f: float, raw: float, dt: float, fall_ms: float) -> float:
     return f + (1.0 - math.exp(-dt / tau)) * (raw - f)
 
 
-def brush_widths(points: list[tuple[float, float, float, float | None]]) -> list[tuple[float, float]]:
-    """The rule of the brush's width over the points of one stroke in order, each (t in ms, x and y in mm, force or None):
-    (g, g_full) of each point."""
-    # Rule 2: the raw share; a point with no force takes the last force the stroke had, or 0.6 where it has had none; the
-    # first point takes the second's once there is one.
+def brush_widths(points: list[tuple[float, float, float, float | None, float]]) -> list[tuple[float, float]]:
+    """The rule of the brush's width over the points of one stroke in order, each (t in ms, x and y in mm, force or None,
+    the force taken as full at that point): (g, g_full) of each point."""
+    # Rule 2: the raw share, over the point's own `full`; a point with no force takes the last force the stroke had, over its
+    # own `full`, or 0.6 where the stroke has had none; the first point takes the second's once there is one.
     raws: list[float] = []
     last: float | None = None
-    for _, _, _, force in points:
+    for _, _, _, force, full_at in points:
         if force is not None:
             last = force
-        raws.append(BRUSH_NO_FORCE if last is None else min(1.0, last / FORCE_FULL))
+        raws.append(BRUSH_NO_FORCE if last is None else min(1.0, last / full_at))
     if len(raws) >= 2:
         raws[0] = raws[1]
     out: list[tuple[float, float]] = []
     thin = full = speed = 0.0
-    for index, (t, x, y, _) in enumerate(points):
+    for index, (t, x, y, _, _) in enumerate(points):
         raw = raws[index]
         if index == 0:
             # Nothing is followed at the first point (rule 1: its dt, BRUSH_FIRST_DT_MS, has no effect).
             thin = full = raw
             speed = 0.0
         else:
-            before_t, before_x, before_y, _ = points[index - 1]
+            before_t, before_x, before_y, _, _ = points[index - 1]
             gap = t - before_t
             dt = min(gap, BRUSH_STEP_CAP_MS)  # rule 1
             thin = brush_follow(thin, raw, dt, BRUSH_FALL_MS)  # rule 3, side by side
             full = brush_follow(full, raw, dt, BRUSH_FALL_FULL_MS)
             v = math.hypot(x - before_x, y - before_y) / gap * 1000.0 if gap > 0 else 0.0  # rule 4, uncapped time
             speed += (1.0 - math.exp(-dt / BRUSH_SPEED_MS)) * (v - speed)  # over the capped dt
-        s_term = min(1.0, speed / BRUSH_FAST)
-        out.append(((0.4 + 0.6 * thin) * (1.0 - 0.4 * s_term), (0.4 + 0.6 * full) * (1.0 - 0.4 * s_term)))  # rule 5
+        slow = 1.0 - 0.4 * min(1.0, speed / BRUSH_FAST)
+        out.append((thin**BRUSH_GAMMA * slow, full**BRUSH_GAMMA * slow))  # rule 5: no floor, a share of 0 is a g of 0
     return out
+
+
+def brush_mismatches(groups: list[list[Sample]]) -> int:
+    """`g_mismatch` over groups of samples, each the points of one stroke in the order of the reckoning: the points whose
+    logged `g` or `g_full` is missing, no number, or off the rule's by more than 0.001, or whose `full` is missing, no
+    number or not above 0 (reckoned at 200), each counted once."""
+    mismatch = 0
+    for samples in groups:
+        fulls = [logged_full(x.line) for x in samples]
+        rule = brush_widths([
+            (x.t, x.at[0], x.at[1], logged_force(x.line), FORCE_FULL if full_at is None else full_at)
+            for x, full_at in zip(samples, fulls)
+        ])
+        for sample, full_at, (g, g_full) in zip(samples, fulls, rule):
+            logged = (logged_width(sample.line, "g"), logged_width(sample.line, "g_full"))
+            if (
+                full_at is None or logged[0] is None or logged[1] is None
+                or abs(logged[0] - g) > G_WITHIN or abs(logged[1] - g_full) > G_WITHIN
+            ):
+                mismatch += 1
+    return mismatch
 
 
 def logged_force(line: dict) -> float | None:
     """A `brush` line's force: None for the log's -1."""
     force = num(line.get("force"), -1.0)
     return None if force == -1 else force
+
+
+def logged_full(line: dict) -> float | None:
+    """A line's `full`, the force taken as full at its point, where it is a number above 0; None where it is missing, no
+    number, or not above 0."""
+    value = line.get("full")
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+        return None
+    return float(value)
 
 
 def logged_width(line: dict, name: str) -> float | None:
@@ -1603,14 +1638,8 @@ def s023(s: Session):
         raise Missing(f"part {BRUSH_PART} painted fewer points than it drew")
     grouped = strokes(s, brush)
     # The rule written again over the points of each stroke, in the order of the reckoning, from the logged t, x and y in
-    # mm and force; a point is a mismatch where either logged width is missing, no number, or off by more than 0.001.
-    mismatch = 0
-    for samples in grouped.values():
-        rule = brush_widths([(x.t, x.at[0], x.at[1], logged_force(x.line)) for x in samples])
-        for sample, (g, g_full) in zip(samples, rule):
-            logged = (logged_width(sample.line, "g"), logged_width(sample.line, "g_full"))
-            if logged[0] is None or logged[1] is None or abs(logged[0] - g) > G_WITHIN or abs(logged[1] - g_full) > G_WITHIN:
-                mismatch += 1
+    # mm, force and full (`brush_mismatches`).
+    mismatch = brush_mismatches(list(grouped.values()))
     moving = [x for samples in grouped.values() for x in samples if x.moves]
     forces = [f for f in (logged_force(x.line) for x in moving) if f is not None]
     force_share = share(len(forces), len(moving))
@@ -1619,8 +1648,9 @@ def s023(s: Session):
     before_receipt = sum(1 for i in inks if num(i.get("frame")) < num(i.get("rx")))
     frames = sorted({num(i.get("frame")) for i in inks})
     gaps = [b - a for a, b in zip(frames, frames[1:])]
+    # The middle width at weight 2 with thinning ends (round eight, R1: the hair and the weight's greatest width).
     widths = [
-        1.1 + (3.8 - 1.1) * num(samples[len(samples) // 2].line.get("g"))
+        BRUSH_HAIR_MM + (WEIGHT_2_HI_MM - BRUSH_HAIR_MM) * num(samples[len(samples) // 2].line.get("g"))
         for samples in grouped.values() if len(samples) >= 3
     ]
     clicked = {
@@ -1655,7 +1685,7 @@ def s023(s: Session):
         "force_p90": percentile(forces, 90),
         "force_p95": percentile(forces, 95),
         "force_max": max(forces, default=0.0),
-        "force_at_full_share": share(sum(1 for f in forces if f >= FORCE_FULL), len(forces)),
+        "force_at_full_share": share(sum(1 for f in forces if f >= FORCE_AT_FULL), len(forces)),
         "click_strokes": float(len(clicked)),
         "age_ms_median": median(ages),
         "dist_mm_median": median(dists),
