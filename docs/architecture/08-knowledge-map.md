@@ -772,9 +772,10 @@ Two more lines are drawn outside the plate, so that neither hides what is on it:
   scale's colour where its value is inferred. An unmet character has no square. A
   character on its own square is in the ink the table gives that state, and as the squares
   come in its ink moves from the plate's to the square's. So a word half known shows which
-  half, and a character has one colour in every word it is written in, which is the colour
-  of its own tile where it has one (4.1). A one-character word needs no square, since its
-  plate says the same, and a pattern's tile has none.
+  half, and a character has one colour in every word it is written in. Where it has one
+  one-character word, that is the colour of that word's tile (4.1), since file 02 gives
+  the two the same values (its section 4.8). A one-character word needs no square, since
+  its plate says the same, and a pattern's tile has none.
 - **An unmet word is pale and never grey text to be read.** File 07's rule that text is
   not set in Guide stands: `unmet_ink` is Ink made lighter, and such a tile is a place
   on a map before it is a word. Where it could be taught next it is a word to read, and
