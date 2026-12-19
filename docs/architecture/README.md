@@ -599,10 +599,17 @@ Each architecture file names its fallback in case its test fails.
    written with care by a finger on the trackpad is refused (files 03 and 07). Its
    traces of whole words give the gaps before "done" from which file 03's
    `lookover_max_ms` is set.
-6. The map at full size, in the app's own web view: a made-up sheet of 60,000 tiles, with
-   frame times logged while it is slid and pinched, the largest texture the web view
-   allows, what happens to the drawing after sleep, and how long the reply that holds
-   every tile takes to arrive (file 08).
+6. The map at full size, in the app's own web view and worked by hand: made-up sheets of
+   up to 60,000 tiles, placed and drawn as file 08 has them, in the bundled Chinese face.
+   It shows five things. Speed: frame times logged while the sheet is slid and pinched.
+   Steadiness: nothing blinks or comes late, and nothing appears or goes while the sheet
+   only slides. Reading: the owner reads the bundled face at the smallest size at which
+   characters are drawn, and sets that size, the height of a character and how pale an
+   unmet word is. A named tile found by the finger. And the rest of 180 ms before a
+   selected word's family lights. It also logs the largest texture the web view allows
+   and whether it makes mipmaps for the glyph atlas, what happens to the drawing after
+   sleep, and how long the reply that holds every tile and thread takes to arrive (file 08
+   section 7).
 7. Texts written by models (file 09): the briefs of the first step, of 150 words, given to
    a candidate writer, with the share of its passages that end accepted; and candidate
    reviewers put through `texts prove` for both of its tasks: for `read`, on sentences by
