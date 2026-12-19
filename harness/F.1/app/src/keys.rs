@@ -17,8 +17,9 @@
 //!   nothing. No part uses `V` for anything else.
 //! - In part 9, each key and each tap of Shift is paired with what the page reports hearing
 //!   (`heard`), and logged as a `keyhit` or a `tap` line.
-//! - `E`, in part 19 alone (N5 of round seven): sent to the page by name, as the keys that work
-//!   it are, to change the brush's ends. In every other part it is what it was.
+//! - `E` and `F`, in part 19 alone (N5 of round seven, R2 of round eight): sent to the page by
+//!   name, as the keys that work it are, to change the brush's ends and to step the force taken
+//!   as full. In every other part each is what it was: `F` one of the keys a part may arm.
 
 use std::ptr::NonNull;
 use std::sync::Mutex;
@@ -59,6 +60,7 @@ const KEY_T: u16 = 17;
 const KEY_P: u16 = 35;
 const KEY_V: u16 = 9;
 const KEY_E: u16 = 14;
+const KEY_F: u16 = 3;
 /// The parts in which the sight key is read while the pad is held.
 const SIGHT_PARTS: [i64; 3] = [6, 15, 16];
 
@@ -77,10 +79,18 @@ fn page_key(key_code: u16) -> Option<&'static str> {
     })
 }
 
-/// The key of part 19 that changes the brush's ends, given to the page by name in that part alone,
-/// so that no other part's keys change (N5 and N9 of round seven).
+/// The keys of part 19 that change the brush's ends (`E`) and step the force taken as full (`F`),
+/// given to the page by name in that part alone, so that no other part's keys change (N5 and N9 of
+/// round seven, R2 and R9 of round eight).
 fn brush_key(key_code: u16) -> Option<&'static str> {
-    (key_code == KEY_E && log::part().0 == crate::force::PART).then_some("E")
+    if log::part().0 != crate::force::PART {
+        return None;
+    }
+    match key_code {
+        KEY_E => Some("E"),
+        KEY_F => Some("F"),
+        _ => None,
+    }
 }
 
 /// The keys a part may arm, by virtual key code.
