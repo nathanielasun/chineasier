@@ -94,9 +94,7 @@ Points are stored exactly as the device delivered them: no smoothing, no resampl
 merging. The file is the record; all processing happens in the scorer and can be redone.
 Force is the one value that does not come with its point: it may be matched in from a
 second reader (4.1). It too is stored as that reader gave it, in the reader's own unit,
-neither scaled nor capped. How hard a press counts as a full one is a setting of the
-drawing (4.6). The trace holds no setting of the drawing, so changing one changes how ink
-is drawn and nothing that is stored or scored.
+neither scaled nor capped, and the trace holds no setting of the drawing (4.6).
 
 ### 2.2 The scorer's result
 
@@ -150,7 +148,7 @@ preference of the profile, read and changed through file 02's preference command
 
 Section 4.11 holds the widths and the times that these choose between. A preference
 belongs to a profile (file 00 section 8.1), so each learner on a machine has a brush of
-their own, and the choice is no part of a trace (2.1).
+their own, and the choice is no part of a trace (4.6).
 
 ## 3. Interfaces
 
@@ -432,15 +430,14 @@ runs beside the documented path, as it did in hands-on test 1:
   the record's own time runs about 2 in 100 slow. The newest scan is often the later of
   the two, because a point of the documented path reaches the core after its own time
   (above).
-- **Scale.** The trace stores the raw value as it is (2.1), so nothing is lost; the brush
-  divides it by `force_full`, the force taken as full, and caps the result at 1 when it
-  draws (4.6). The tool's author takes the raw value to be grams, with less than full
-  confidence. In hands-on test 1 it was a whole number from 0 to 1,710. `force_full`
-  cannot be taken from firm strokes: pressed firmly on request, the owner's strokes read
-  977, which is past the pad's second click, while the owner's writing read between 50
-  and 80 at the median. At 977 the ink would not follow force at all. So `force_full` is
-  the learner's to set (4.6), and it starts at the value the owner chose by eye with the
-  brush drawn.
+- **Scale.** The trace stores the raw value as it is (2.1). The tool's author takes it
+  to be grams, with less than full confidence. In hands-on test 1 it was a whole number
+  from 0 to 1,710. What the brush makes of it rests on `force_full`, the force taken as
+  full (4.6). That value cannot be taken from firm strokes: pressed firmly on request,
+  the owner's strokes read 977, which is past the pad's second click, while the owner's
+  writing read between 50 and 80 at the median. At 977 the ink would not follow force at
+  all. So `force_full` is the learner's to set (4.6), and it starts at the value the
+  owner chose by eye with the brush drawn.
 - **It runs only while a trace is open.** The framework delivers touches whichever app is
   in front, and force is wanted for ink alone. In a lesson write mode lasts a whole run
   (4.4), and most of a run is choosing. So the reader is started by `pad_begin` and
@@ -675,16 +672,21 @@ than one point of the screen, so a hair can be seen.
 **Without force**, where the reader is off or finds no contact (4.1), every point has the
 raw share `brush_no_force`, and the width varies with speed alone.
 
-**The width is of the drawing alone.** It follows from a stroke's saved points, the
-pad's size and the three values above, and from nothing else: not from when a point was
-received, and not from what was drawn before. So a trace drawn again under the same
-settings gives the ink as it was written, whether after the web view reloads
-(`pad_strokes`) or in a replay (4.10).
+**The width is of the drawing alone.** Changing a setting of the brush changes how ink
+is drawn, and nothing that is stored or scored.
 
-**Force and scoring.** The scorer reads the saved points and never the drawn line: not
-force, not width and not a setting of the brush. Force exists in the trace for drawing
-and for curiosity. Two learners who draw the same lines with different pressure, or under
-different settings, get the same result.
+- **Nothing of it is stored.** A trace holds each force as its reader gave it, and no
+  setting of the brush (2.1). The force is divided by `force_full` and held to 1 only
+  when ink is drawn, so a press harder than `force_full` is whole in the record.
+- **Nothing of it is scored.** The scorer reads the saved points and never the drawn
+  line: not force, not width and not a setting of the brush. Force exists in the trace
+  for drawing and for curiosity. Two learners who draw the same lines with different
+  pressure, or under different settings, get the same result.
+- **It can be drawn again.** The width follows from a stroke's saved points, the pad's
+  size and the three values above, and from nothing else: not from when a point was
+  received, and not from what was drawn before. So a trace drawn again under the same
+  settings gives the ink as it was written, whether after the web view reloads
+  (`pad_strokes`) or in a replay (4.10).
 
 **Latency.** A point travels from the touch event through Rust and a Tauri channel to the
 canvas. Hands-on test 1 measured this route, and the owner saw no lag on it. Both figures
