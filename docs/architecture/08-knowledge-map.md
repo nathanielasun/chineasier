@@ -1029,12 +1029,13 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      written with that sound: with 你好 shown, `sound:hao3` and `sound:ni3` have one and
      `sound:ni2` has none.
 4. **The hand.** With the pad taken:
-   - A touch selects the tile under it, a slide moves the selection, and a lift keeps
+   - A touch selects the tile under it, a slide moves the selection, and a lift, which
+     is read at the touch's last point and not at the position its `up` carries (4.8), keeps
      it. A lift over paper leaves nothing selected.
    - A second finger restores the selection the touch began with. Two fingers slide the
      sheet and a pinch changes the distance about the point between them.
    - A touch whose last point lies inside a tile, and whose `up` carries a position half
-     a millimetre outside it, leaves that tile selected.
+     a millimetre outside it, over paper, leaves that tile selected.
    - A second finger that begins as resting, and stops resting while the first is down,
      restores the selection as any second finger does.
    - With `map.pointer` on, `map_enter` does not call `pad_enter`, and the cursor shows.
