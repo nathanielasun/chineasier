@@ -1035,6 +1035,8 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      sheet and a pinch changes the distance about the point between them.
    - A touch whose last point lies inside a tile, and whose `up` carries a position half
      a millimetre outside it, leaves that tile selected.
+   - A second finger that begins as resting, and stops resting while the first is down,
+     restores the selection as any second finger does.
    - With `map.pointer` on, `map_enter` does not call `pad_enter`, and the cursor shows.
      Turning it on changes nothing in a lesson.
    - After a `released` event with the reason `focus`, the map works with the pointer,

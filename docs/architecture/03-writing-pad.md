@@ -366,6 +366,12 @@ needs the sheet slid and pinched. Where `pad_enter` was called with `gestures` t
 - A second touch that is not resting, begun while the pen is down, ends the pen's touch
   with `cancel`. It is not a stray touch. No touch is the pen again until every finger
   has lifted, so a slide or a pinch never chooses anything.
+- A second touch can begin as resting and stop resting a moment later. In hands-on test
+  1 that happened in one gesture of ten: the second finger was marked as resting for
+  34 ms, the pen was not cancelled, and it ran on to a lift while the pinch's events
+  arrived. So the pen's touch is ended with `cancel` in two more cases: when a touch that
+  began as resting stops resting while the pen is down, and at the first `scroll` or
+  `magnify` event of a gesture, whichever comes first.
 
 With `gestures` false, as in every lesson, nothing here applies.
 
@@ -1184,6 +1190,8 @@ data. The rest follow at step 4.
    `stale_touch_ms`, it is ended as `cancel` when the next contact begins. With `gestures`
    true, a second finger put down beside the pen sends `cancel` and no `stray_touch`, two
    fingers sliding send `scroll` events and no `down`, and a pinch sends `magnify` events.
+   A second finger that begins as resting and then stops resting sends the same `cancel`,
+   and no `up` follows for the pen.
    With `gestures` false none of the three is sent.
 3. **Trace buffer and file.** A removed stroke stays in the file with `removed_at` set.
    The file exists before `pad_finish` returns. Reading a file back gives the same points.
