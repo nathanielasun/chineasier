@@ -1514,7 +1514,7 @@ def s018(s: Session):
 # The rule of the brush's width, written again from the form's words: the reckoning does not import the application's code.
 BRUSH_STEP_CAP_MS = 50.0  # brush_step_cap_ms
 BRUSH_FIRST_DT_MS = 8.0  # the first point's dt, which has no effect
-FORCE_FULL = 200.0  # force_full as the part starts; a point whose line has no `full` above 0 is reckoned at it
+FORCE_FULL = 120.0  # force_full as the part starts (R11); a point whose line has no `full` above 0 is reckoned at it
 FORCE_FULLS = (120.0, 200.0, 320.0)  # the values the key F steps the force taken as full through (R2)
 BRUSH_NO_FORCE = 0.6  # brush_no_force, a share and not a force
 BRUSH_RISE_MS = 10.0  # brush_rise_ms
@@ -1581,7 +1581,7 @@ def brush_widths(points: list[tuple[float, float, float, float | None, float]]) 
 def brush_mismatches(groups: list[list[Sample]]) -> int:
     """`g_mismatch` over groups of samples, each the points of one stroke in the order of the reckoning: the points whose
     logged `g` or `g_full` is missing, no number, or off the rule's by more than 0.001, or whose `full` is missing, no
-    number or not above 0 (reckoned at 200), each counted once."""
+    number or not above 0 (reckoned at FORCE_FULL, 120, the part's start), each counted once."""
     mismatch = 0
     for samples in groups:
         fulls = [logged_full(x.line) for x in samples]
