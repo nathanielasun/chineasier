@@ -623,6 +623,7 @@ stood before any build gives that build's rows again. It works in this order.
 reaches further out than they do, and the sheet's outline stops being round. The words of
 an ancestor that was too small to be a region stay where they were when it becomes one
 later: the new region holds its new words only.
+
 ### 4.5 The sounds sheet
 
 A table: one row for each opening consonant, with a row for none, and one column for each
