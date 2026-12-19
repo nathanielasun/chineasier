@@ -215,7 +215,8 @@ commands of file 07.
     asset ID of its first approved picture, or null. For a character or part it holds
     the one concept that file 01's `hint` returns.
   - `chars` is the characters of a word in order, or the one character itself, each
-    `{ char, arrangement, slots }` as file 01's `slots` returns them.
+    `{ char, arrangement, slots }` as file 01's `slots` returns them: the places of the
+    character's parts, and not the slots of a tile (4.1).
   - `sounds` is a word's sound IDs as said, in order.
   - `used_in` is a list of word IDs. For a word: the other words written with one of its
     characters. For a character or part: the words written with it or with a character
@@ -287,7 +288,9 @@ centre of the next.
   1` units across and from `2j` to `2j + 2` units down.
 - **Slots.** A tile shows its text in **slots**, side by side in one line. A word's tile
   has one slot for each character of its written form. A pattern's tile has the slots that
-  4.6 gives it.
+  4.6 gives it. File 01 has slots of another kind, the places of a character's parts
+  inside it, which its call `slots` returns. This file means those in two places alone, an
+  item's `chars` (3.2) and the detail view (4.10), and names file 01 there.
 - **The block.** A tile of `n` slots takes a **block**: `n + 1` steps side by side in one
   row. Its row in the registry (2.1) holds the step its block begins at as `i`, the row as
   `j`, and the block's width in steps as `w`, which is `n + 1`. No two blocks share a
@@ -994,7 +997,7 @@ opening it is a look.
 | Part | Holds |
 |---|---|
 | The left wing | The picture of the first meaning. A touch on it, or the left and right arrow keys, steps through the other meanings' pictures. A technical term has no picture, and its English stands there (file 09). |
-| The square | A word: its characters, drawn from their strokes. A character: itself, with its parts beneath it in their slots, each a square in its own colour. A pattern: its words between the corner marks, and under them its statement in the Chinese face, once every word it uses is met. A sound: its pitch shape. |
+| The square | A word: its characters, drawn from their strokes. A character: itself, with its parts beneath it, laid out as file 01's `slots` places them, each a square in its own colour. A pattern: its words between the corner marks, and under them its statement in the Chinese face, once every word it uses is met. A sound: its pitch shape. |
 | The right wing | The met words of `used_in`, as small tiles in their colours, commonest first, as many as fit. |
 | The band | The four marks, and the keys that act. |
 
@@ -1575,9 +1578,9 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      skills of `char:好`.
    - "Show more" closes the view. A touch on the picture of a word with two meanings
      shows the second.
-   - The view of 好 shows 女 and 子 beneath it in their slots, each a square in its own
-     colour. In the view of 你, once it is met, the square of 亻, which is never asked on
-     its own, is hollow.
+   - The view of 好 shows 女 and 子 beneath it, laid out as file 01's `slots` places them,
+     each a square in its own colour. In the view of 你, once it is met, the square of 亻,
+     which is never asked on its own, is hollow.
 7. **Trying.**
    - In the writing view "go on" on 好 starts a `write` question on `char:好`. In
      `combined` it starts the skill of lowest confidence, and never `spell`. In the
