@@ -18,7 +18,7 @@ Decisions taken for this module:
 | What a tile shows | A met word's plate takes its confidence colour. An unmet word is a white plate with pale characters. A word the program would teach next is a white plate with black characters and a thin black edge. |
 | Threads | A thread joins two words written with a same character. At rest only the short ones between neighbours show, faintly. A selected word lights the whole family of each of its characters, which is every word written with that character, in the program's blue. |
 | Pictures | One picture marks a region from far out, and the region's card shows three. A picture appears on a card beside a tile. A region has no name. A field keeps its English name (file 09). |
-| Distance | Whatever comes or goes with distance fades across a range of sizes, and nothing changes while the sheet only slides. A sheet opens on words that can be read: whole where it is small enough for that, and otherwise on its middle. It can be seen from further out than holds it whole, so that the regions' pictures, which never share the stage with words, can always be reached. |
+| Distance | Whatever comes or goes with distance fades across a range of sizes, and nothing changes while the sheet only slides. A sheet opens on words that can be read: whole where it is small enough for that, and otherwise on its middle. It can be seen from further out than holds it whole, so that the regions' pictures, which 4.7 keeps off the stage where words show, with one exception, can always be reached. |
 | Looking | Resting on an unmet tile shows its picture, and opening it shows everything. Either is a look. A look is recorded, and a word that was looked at is never used to find the learner's edge. |
 | The hand | No pointer, as in a lesson: one finger chooses, two fingers slide and pinch the sheet. A setting gives the map an ordinary pointer. It applies to the map alone. |
 | Trying | "Go on" on a selected item asks one question on it and comes back to the map. |
@@ -871,9 +871,10 @@ furthest and a nearest view of its own (4.5).
   side.
 - **The furthest view** is the whole sheet's size, or `p_far` where that is further out.
   So a small sheet can be seen from further out than holds it whole. The regions' marks
-  are in full only from the lower end of `marks_px`, and they never share the stage with
-  words, so on a sheet that is read whole they could not otherwise be reached. Seen from
-  `p_far`, the first day's sheet is about a quarter of the stage wide.
+  are in full only from the lower end of `marks_px`, and the rule of marks and words
+  above, with its one exception, has them gone before the first character shows. So on a
+  sheet that is read whole they could not otherwise be reached. Seen from `p_far`, the
+  first day's sheet is about a quarter of the stage wide.
 - **The nearest view** is `p_near`, at which a character is 44 px high. There is nothing
   more to show beyond it.
 - **A sheet opens with its middle at the centre of the stage**, the first time it is shown
@@ -1284,7 +1285,7 @@ A card and the detail view are laid over the sheet.
 | `mark_count` | 3 | 4.2, 4.8 | Design. The first is the mark on the sheet, and all three are on the region's card. |
 | `layout.sound_rows`, `layout.sound_columns` | The order of the usual table of syllables | 4.5 | Design |
 | `read_px` | 6 to 8 px to a unit | 4.7 | Found with a face of the system, in which a character 7.4 px high could still be read. To be set with the bundled face before the sheet is built (section 7). |
-| `marks_px` | 4 to 6 px to a unit | 4.7 | Design: it ends where `read_px` begins, so that marks and words never share a view |
+| `marks_px` | 4 to 6 px to a unit | 4.7 | Design: it ends where `read_px` begins, which is how 4.7 keeps marks and words apart, with the one exception it names |
 | `numbers_px` | 5 to 8 px to a unit | 4.7 | Design: a route's numbers are in full where its words can be read |
 | `squares_px` | 28 to 40 px to a unit | 4.7 | Design: a square 27 px across is the least that reads as a colour behind a character |
 | `submark_px` | 96 to 144 px | 4.7 | Design: a sub-region's mark begins to come where its tiles take 96 px of the screen, three times the width of its disc |
