@@ -838,8 +838,8 @@ fields sheet. The sounds sheet has two sizes of its own (4.5).
 - **The furthest view** is the whole sheet's size, or `p_far` where that is further out.
   So a small sheet can be seen from further out than holds it whole. The regions' marks
   are in full only from the lower end of `marks_px`, and they never share the stage with
-  words, so on a sheet that is read whole they could not otherwise be reached. On the
-  first day the sheet is then about a quarter of the stage wide.
+  words, so on a sheet that is read whole they could not otherwise be reached. Seen from
+  `p_far`, the first day's sheet is about a quarter of the stage wide.
 - **The nearest view** is `p_near`, at which a character is 44 px high. There is nothing
   more to show beyond it.
 - **A sheet opens with its middle at the centre of the stage**, the first time it is shown
@@ -1074,9 +1074,10 @@ that is one already, `learner_clear_destination`. Several may be active (file 02
 - **The route** is ringed in Azurite: each word and pattern on it, numbered in the
   route's own order, with the ring and the number that 4.6 gives. A sound on it is ringed
   on the sounds sheet.
-- **A character on the route** that is unmet and has no tile of its own (4.1) is ringed
-  inside each word of the route that is written with it, from the distance at which each
-  character's own colour shows (4.7) and at that strength. The ring stands where the
+- **A character on the route** that is unmet, and is not the character of a one-character
+  word that has a tile (4.1), is ringed inside each word of the route that is written with
+  it, from the distance at which each character's own colour shows (4.7) and at that
+  strength. The ring stands where the
   character's square would: it is 0.88 units on a side with corners of radius 0.1 units,
   and `clamp(0.03 p, 1.5, 2.5)` px wide. A part on the route is on no sheet, and is seen
   in the detail view (4.10).
