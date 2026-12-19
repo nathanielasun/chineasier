@@ -687,6 +687,10 @@ list takes is on the README's list for the build.
   as the cell. The neutral tone's cell is asked first, where the place has one, and it is
   under every point of its square and of its rim (the table below). A point in a quarter
   with no built sound, and on no neutral tone's cell, is on paper.
+- **A touch selects a cell at every distance**, and a rest plays its sound at every
+  distance. The rule of 4.8 that a tile is selected only where its characters can be
+  read does not hold here: the sheet has no regions to select from further out, and a
+  sound is heard whether or not its shape can be seen.
 - **A rest on a cell plays the sound**, after `look_ms`, met or not. For an unmet sound
   that is a look (4.9).
 - **A row or a column has no heading.** The sheet is read by ear.
@@ -705,9 +709,9 @@ list takes is on the README's list for the build.
   its left one. A quarter is at the upper end of `lod_char_px`, the least size at which
   the pitch shapes are in full. Where the furthest view is that size or nearer, the sheet
   opens in it, whole.
-- Sliding, pinching, selecting, "show more", "go on" and the destination key work as on
-  the meanings sheet, and so do the keys for nearer and further, on the size of a quarter
-  where 4.8 has `p`. Search does not.
+- Sliding, pinching, "show more", "go on" and the destination key work as on the meanings
+  sheet, and so does selecting, from every distance as said above. So do the keys for
+  nearer and further, on the size of a quarter where 4.8 has `p`. Search does not.
 
 **The measures of a cell** are shares of the side of a quarter, so they follow the
 distance, and the three in px are the least a width may be. They are the design's own
@@ -1678,8 +1682,9 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      the point. Further out it selects a region, whose mark is then ringed.
    - On the sounds sheet a touch in a quarter selects that quarter's cell, on the cell or
      on the paper beside it. A touch on a neutral tone's cell or on its rim selects that
-     cell, and one in a quarter with no built sound, off such a cell, selects nothing
-     (4.5).
+     cell, and one in a quarter with no built sound, off such a cell, selects nothing.
+     In the furthest view as in the nearest, a touch selects a cell and a rest of
+     `look_ms` plays its sound (4.5).
    - A second finger restores the selection the touch began with. Two fingers slide the
      sheet and a pinch changes the distance about the point between them.
    - With `map.pointer` on, `map_enter` does not call `pad_enter`, and the cursor shows.
