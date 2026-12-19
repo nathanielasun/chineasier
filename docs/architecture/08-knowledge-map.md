@@ -689,10 +689,13 @@ the usual table of Mandarin syllables, so the sheet matches any printed one.
 - **Distance on this sheet** is the size of a quarter on the screen, in px. The furthest
   view holds the whole table, and the nearest has one quarter fill the stage's square.
 - **The sheet opens on the top-left corner of the table**, the first time it is shown
-  after the program starts, as 4.7 has the other sheets open on their middle. The first
-  row and the first column stand at the top left of the stage's square, and a quarter is
-  at the upper end of `lod_char_px`, the least size at which the pitch shapes are in full.
-  Where the furthest view is that size or nearer, the sheet opens in it, whole.
+  after the program starts, as 4.7 has the other sheets open on their middle. The table's
+  corner stands on the top-left corner of the stage: of the whole stage, and not of its
+  square, which would leave bare paper to the left of the table on a stage wider than it
+  is high. So the first row runs along the stage's upper edge and the first column down
+  its left one. A quarter is at the upper end of `lod_char_px`, the least size at which
+  the pitch shapes are in full. Where the furthest view is that size or nearer, the sheet
+  opens in it, whole.
 - Sliding, pinching, selecting, "show more", "go on" and the destination key work as on
   the meanings sheet. Search does not.
 
@@ -1633,9 +1636,10 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      white on a value under `white_below`. A cell whose value is `inferred` is white with
      a band of the scale's colour. A cell smaller than the lower end of `lod_char_px` is
      its square alone, and an unmet one has nothing on it (4.5).
-   - The sounds sheet opens with its first row and first column at the top left of the
-     stage's square and a quarter at the upper end of `lod_char_px`. A made-up table
-     small enough for its furthest view to be that size or nearer opens whole (4.5).
+   - The sounds sheet opens with the corner of its table, where its first row and first
+     column begin, on the top-left corner of the stage, which is not that of the stage's
+     square, and with a quarter at the upper end of `lod_char_px`. A made-up table small
+     enough for its furthest view to be that size or nearer opens whole (4.5).
 4. **The hand.** With the pad taken:
    - A touch selects the tile under it, a slide moves the selection, and a lift keeps
      it. A lift over paper leaves nothing selected.
