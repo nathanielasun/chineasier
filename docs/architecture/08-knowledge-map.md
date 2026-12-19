@@ -1077,10 +1077,9 @@ that is one already, `learner_clear_destination`. Several may be active (file 02
 - **A character on the route** that is unmet, and is not the character of a one-character
   word that has a tile (4.1), is ringed inside each word of the route that is written with
   it, from the distance at which each character's own colour shows (4.7) and at that
-  strength. The ring stands where the
-  character's square would: it is 0.88 units on a side with corners of radius 0.1 units,
-  and `clamp(0.03 p, 1.5, 2.5)` px wide. A part on the route is on no sheet, and is seen
-  in the detail view (4.10).
+  strength. The ring stands where the character's square would: it is 0.88 units on a side
+  with corners of radius 0.1 units, and `clamp(0.03 p, 1.5, 2.5)` px wide. A part on the
+  route is on no sheet, and is seen in the detail view (4.10).
 - **Setting a destination** from the detail view closes the view and shows the sheet at
   the distance that holds the whole route. This is a cut with a fade over `fade_ms`, since
   nothing slides across the stage (file 07 section 4.20).
@@ -1179,9 +1178,9 @@ characters' own squares, 28,134 threads of which 376 were stitches, and 47 marks
   character is on the screen at every size from the lower end of `read_px` to `p_near`,
   and a glyph drawn far under its atlas size without them breaks up and flickers as the
   sheet moves. The trial of the first sheet showed it.
-- **Its size.** With a cell of about 100 px, a page of 4,096 by 4,096 px holds about 1,600
-  characters, so the 3,000 to 4,500 characters of a full vocabulary take two or three
-  pages. A page with its mipmaps is about 22 MB in one channel, against about 89 MB in
+- **Its size.** With about 100 px each way for a glyph, a page of 4,096 by 4,096 px holds
+  about 1,600 characters, so the 3,000 to 4,500 characters of a full vocabulary take two
+  or three pages. A page with its mipmaps is about 22 MB in one channel, against about 89 MB in
   four. These are worked out and not measured (section 7).
 - **Pictures** are few: the marks and one card. Each is drawn to a texture when first
   needed.
