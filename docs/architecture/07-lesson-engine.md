@@ -2338,6 +2338,7 @@ at, heard or written, and otherwise to keep out of the way.
 | Guide | `#C8CBC7` | What is there to be written over or looked past: the square's side lines, an outline to trace, the model's curve, a carrier syllable's box, a picture wrongly chosen. |
 | Azurite | `#1E5AA8` | The program's hand: the place under the finger, the dot that leads a stroke, the open microphone, what a correction points at. |
 | Ember to Leaf | `#8C2A1E` to `#A9D99C` | The confidence scale, and nothing else. |
+| Blank | `#FFFFFF` | On the map alone: the plate of a word that has no colour of the scale, and a character on the dark end of the scale (file 08 section 4.6). |
 
 The scale has seven stops, with values between them interpolated in OKLCH:
 
@@ -2352,8 +2353,9 @@ The scale has seven stops, with values between them interpolated in OKLCH:
   This was checked by calculation while the file was written, and is checked again with a
   colour library in the scaffold (section 7).
 - **Azurite is blue so that nobody can take it for a point on the scale.**
-- **Nothing the program draws uses a colour of the scale except a confidence square.** A
-  wrong answer is not red and a right one is not green. Pictures are the one exception to
+- **Nothing the program draws uses a colour of the scale except a confidence square**,
+  and on the map a plate, which shows the same value in another shape (file 08 section
+  4.6). A wrong answer is not red and a right one is not green. Pictures are the one exception to
   a screen of black, grey and blue: they keep the colours they were drawn in.
 - The light end of the scale is close to Paper, so every confidence square carries a thin
   outline of Ink at a quarter strength.
