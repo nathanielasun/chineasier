@@ -806,14 +806,14 @@ furthest and a nearest view of its own (4.5).
 **Everything that changes with distance is a fade, worked out from `p` alone.**
 
 - **Nothing appears or goes at one size.** A thing that did would blink whenever the sheet
-  came to rest at that size, which is what a first trial of a full sheet showed.
+  came to rest at that size. A sheet of an earlier design, drawn at full size, did so.
 - **Each thing that comes or goes has a range of sizes**, which is a setting of two
   numbers (4.16). Its **strength** is 0 at one end of the range and 1 at the other, and
   between them it is the smooth step `t²(3 − 2t)`, where `t` runs from 0 to 1 across the
   range. A thing is drawn at its strength: at 0 it is not there, at 1 it is there in
   full, and between them it shows through to what lies beneath it.
 - **No strength depends on where the sheet stands.** So while the sheet only slides,
-  nothing appears and nothing goes. In the same trial, characters came and went at the
+  nothing appears and nothing goes. On that earlier sheet, characters came and went at the
   edges of the stage as the sheet slid, because what was in view was worked out again as
   it moved (4.15).
 - **No strength depends on the clock**, but for the arrival of a family (4.18) and the
@@ -1218,7 +1218,7 @@ characters' own squares, 28,134 threads of which 376 were stitches, and 47 marks
   down, from which the scene draws a glyph that is shown smaller than it was drawn. A
   character is on the screen at every size from the lower end of `read_px` to `p_near`,
   and a glyph drawn far under its atlas size without them breaks up and flickers as the
-  sheet moves. The trial of the first sheet showed it.
+  sheet moves. The earlier sheet of 4.7 showed it.
 - **Its size.** With about 100 device px each way for a glyph, a page of 4,096 by 4,096
   device px holds about 1,600 characters, so the 3,000 to 4,500 characters of a full
   vocabulary take two or three pages. A page with its mipmaps is about 22 MB in one
@@ -1462,6 +1462,13 @@ height of a character and `unmet_ink` on the bundled face; a named tile found by
 finger; and the rest of `family_rest_ms` before a family lights. Until it has, the sheet
 is not built (section 8).
 
+**The trial** that this file quotes figures from, as those of a trial sheet or a trial
+placement, is one thing: made-up vocabularies, from the 667 words of a first day to
+80,000, placed by the rules of 4.3, of which the sheets of 667 and of 13,000 tiles were
+drawn for the eye while the design was made, and not by the program's scene. Its counts
+are of the placement, and hold however a sheet is drawn. Its sizes and times do not, and
+hands-on test 6 measures them again.
+
 ## 8. Build steps and acceptance checks
 
 The map is step 5 of the overview's build order. Its placement is built with step 1,
@@ -1573,7 +1580,7 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      to frame, and every tile whose block touches the stage is drawn in every frame.
    - Over a pinch from the furthest view to the nearest in steps of one per cent, no
      strength changes by more than a tenth of full strength in one step. On the trial
-     sheet the most was 0.055.
+     sheet of 13,000 tiles the most was 0.055 (4.7).
    - A sheet whose whole size is nearer than the upper end of `read_px` opens whole, and a
      larger one opens on its middle at that end. The furthest view of a small sheet is
      `p_far`, and of a large one its whole size.
@@ -1656,9 +1663,9 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
     offers 你好 once its spelling has been shown, and Space puts its tile at the centre,
     selected. A word that only a field brings is not offered, though its spelling has been
     shown. While the bar is open, `D` types a letter and sets no destination.
-11. **Size.** What hands-on test 6 showed of its trial holds of the sheet as built, on
-    60,000 made-up tiles: the frame times while it is slid and pinched, and that nothing
-    blinks, comes late, or goes while the sheet only slides.
+11. **Size.** What hands-on test 6 showed of its made-up sheets holds of the sheet as
+    built, on 60,000 made-up tiles: the frame times while it is slid and pinched, and that
+    nothing blinks, comes late, or goes while the sheet only slides.
 
 ## 9. Carried forward
 
