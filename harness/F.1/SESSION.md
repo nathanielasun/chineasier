@@ -1058,7 +1058,7 @@ chooses it and says which.
   more; `brush` lines of all three values of `full` (each one of the three, so that the application's `g` is worked at the value in force); and `brush_redrawn`
   lines (F is pressed with strokes on the stage at least once), each with a `redraw` from 1 to the number of presses of F, one of the three values for `full`, and
   one `full` for all the lines of a `redraw`. The made-up hand's forces span 0 to 400: of the `brush` lines that have a force, the least is at most 10 and the greatest at least 400, so that the hair
-  and the full width are both drawn; and its `g`, over the `brush` lines, has a value under 0.3 and a value over 0.5. The reckoning on the rehearsal's session, with
+  and the full width are both drawn; and its `g`, over the `brush` lines, has a value under 0.05 and a value over 0.5 (R12: the made-up force is held at 2 over the last three samples of one stroke in three, so that the hair is drawn; the bar was 0.3, which a stroke that was merely thin met). So the log of the rehearsal holds, among the `brush` lines of a stroke taken in the order of their `t`, three or more in a row whose `force` is at most 2 (and not -1). The reckoning on the rehearsal's session, with
   the rehearsal's flag taken out, still gives `g_mismatch` 0, now over the `brush_redrawn` lines as well, so that the page's rule and the application's and the
   reckoning's are one rule.
 - **A rehearsal is run with the display awake and the screen unlocked (N17).** A page that is not shown gets no frames from the web view
