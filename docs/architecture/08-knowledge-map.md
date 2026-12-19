@@ -1254,27 +1254,41 @@ with `read_px` and `unmet_ink` on the bundled face (section 7).
 
 - **Placing.** `layout place` runs on tier 1. The concept of 好, "good", hangs under a
   kept ancestor that holds eleven words, so it has a region, `r0031`, inside the region
-  of qualities. 好 is the commonest word of `r0031` and takes its cell nearest the
-  middle, at 2, -5. 你好 means a greeting, and stands in a region of things said, at
-  -4, 1. Both rows go into `registry/layout.tsv`.
+  of qualities. 好 is the commonest word of `r0031` and takes its free block nearest the
+  middle: the two steps that begin at step 2 of row -3. Its row holds `i` 2, `j` -3 and
+  `w` 2, and its one character has its centre 3 units to the right of the middle and 5
+  above it. 你好 means a greeting, and stands in a region of things said, on the three
+  steps that begin at step -5 of row 0. Both rows go into `registry/layout.tsv`.
 - **A later build** adds tier 2. Three new words fall in `r0031` and take the next free
-  cells outward. 好 is still at 2, -5.
-- **The first day.** The sheet shows about 650 pale tiles in a rough disc. From far out,
-  three pictures mark each region. Nothing is coloured.
+  blocks outward. 好 is still at step 2 of row -3.
+- **A thread.** 好 was placed before 你好, and no tile written with 好 that was placed
+  before 你好 stands nearer to it. So the hook writes a thread from slot 1 of 你好 to slot
+  0 of 好. The two slots are far more than a stitch apart, so nothing of the thread shows
+  at rest.
+- **The first day.** The sheet opens with its middle at the centre of the stage: about 650
+  white plates in wedges round the middle, with paper between them and lanes between the
+  kinds of meaning. Every word is in pale characters, but for the words the first loop
+  could teach, which are black inside a thin black edge. A few faint stitches join
+  neighbours that share a character. Nothing is coloured. Pinched out to the furthest
+  view, the words give way to one picture for each region.
 - **A look.** The learner rests a finger on 你好. After 600 ms its card shows two people
   greeting, and `map_looked` records a `looked` event for `word:你好:ni3hao3`. When the
   reading search next reaches 你好 on its ladder, it checks the next word along instead.
-- **After a loop** that taught 你好 and 好, both tiles stand on colour. Nearer in, 你好
-  divides into 你 and 好, each in its own colour, and the 好 inside it is the colour of
-  the tile 好. Nearer still, 好 shows 女 and 子 beneath it, and 你 shows 亻 beside its
-  one-off piece. 亻 is never asked on its own, so its square is hollow, and the piece
-  is in Ink on paper.
+- **After a loop** that taught 你好 and 好, both plates take their colours. When the
+  learner rests on 好, its family lights in blue after 180 ms: a thread runs beneath the
+  plates to 你好 and on to every other word written with 好, with a bar under the 好 in
+  each. Nearer in, from 28 px to a unit, 你 and 好 in 你好 each come to stand on a square
+  of their own colour, and the square behind 好 is the colour of the tile 好.
+- **The parts.** "Show more" on 好 opens its view, where 女 and 子 stand beneath it. In the
+  view of 你, 亻 stands beside the one-off piece. 亻 is never asked on its own, so its
+  square is hollow, and the piece is in Ink on paper. None of them is on the sheet.
 - **Trying.** In the writing view the learner selects 好 and presses Return. `map_try`
   takes `write` on `char:好`, file 07 asks for 好 by hand, and the answer is wrong. Back
   on the map the tile's colour moves toward red.
-- **A destination.** The learner finds the picture of a computer among the marks, goes
-  nearer, rests on 电脑 and presses `D`. Its tile is ringed. Nearer in, 电 and 脑 are
-  ringed inside it, since neither has been met.
+- **A destination.** The learner pinches out, finds the picture of a computer among the
+  marks, goes nearer, rests on 电脑 and presses `D`. Its plate is ringed and numbered.
+  Nearer in, from 28 px to a unit, 电 and 脑 are each ringed inside it, since neither has
+  been met and neither has a tile of its own here.
 
 ### 4.18 Threads
 
