@@ -810,7 +810,8 @@ furthest and a nearest view of its own (4.5).
   edges of the stage as the sheet slid, because what was in view was worked out again as
   it moved (4.15).
 - **No strength depends on the clock**, but for the arrival of a family (4.18) and the
-  move of a colour after an attempt (4.6).
+  move of a colour after an attempt (4.6). The fade of a cut (4.12) is of the whole stage,
+  and is no strength of a thing on the sheet.
 
 | What | Its strength | Across the range | Measured on |
 |---|---|---|---|
@@ -1179,8 +1180,11 @@ fields sheet. The sounds sheet is small, and the same scene draws it.
   the small program that the graphics chip runs for each thing of a batch, and not tile by
   tile in script. The marks are the exception: each mark's strength depends on the marks
   before it, so the script works them out and gives each mark one number.
-- **Only two things ask for frames by themselves**: a family arriving or leaving (4.18),
-  and a colour moving after an attempt (4.6), each for `fade_ms`.
+- **Only two things change a strength by the clock**: a family arriving or leaving (4.18),
+  and a colour moving after an attempt (4.6), each for `fade_ms`. Frames are also asked
+  for while a key, the search or a route moves the camera with no finger on the pad (4.8,
+  4.12, 4.14), and while a cut fades one view of the stage into another (4.12). In each of
+  those frames every strength follows from `p`, as in any other.
 
 **The batches.** A batch is many things of one kind that the scene draws in one call.
 
