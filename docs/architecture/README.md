@@ -42,7 +42,7 @@ planning pass that produces an architecture file in this folder.
 | In a lesson | No pointer: a choice is made by touching the trackpad where the thing is. Instructions are shown by example, never written. No sound effects: the only sounds are Mandarin. |
 | Introducing | Sound with picture first, then the character alone, then both. The first question comes a few turns later. A picture character is shown through its real earlier forms, with nothing invented. A new character is watched, traced, written with guidance, and then written only from memory. A guess comes first only where a word's parts are known, and never counts. |
 | The look | Paper, ink, one blue for the program's hand, and the confidence scale, whose colours mean nothing else. A brush-style script for Chinese and Gentium for Latin. The stage is the trackpad. |
-| The map | One sheet of words laid out by meaning, each drawn as its characters: on its confidence colour once met, pale until then. A word's place never changes. Pictures mark the regions and appear on a card. A second sheet holds the sounds, and a third the fields. No pointer, unless a setting gives the map one. The only steering from the map is a destination. |
+| The map | One sheet of words laid out by meaning, each a plate as long as its word, with paper between the plates: in its confidence colour once met, white with pale characters until then. Threads join the words that are written with a same character. A word's place never changes. A picture marks each region, and pictures appear on a card. A second sheet holds the sounds, and a third the fields. No pointer, unless a setting gives the map one. The only steering from the map is a destination. |
 | Fields | Computing, mathematics, physics with laser physics and with plasma and fusion, and daily speech. A technical term is a word that a field brought before any built tier of the syllabus listed it. Its English stands where a picture would, the opening screen apart, and it is offered only once the learner has set a destination in its field. Rude expressions are marked, and are on no route but their own. |
 | Passages | Once about 150 words are met, short texts made only of met words, but for the one new term that a passage of a field may introduce: read, asked about with one question that needs two sentences, read aloud, and heard through. A passage is given at most twice, each time with a different question. Models outside the program write and review them under written rules. The program checks only that the learner has met a passage's words. |
 
@@ -437,18 +437,28 @@ File 07 must settle:
 Designed in full in [08-knowledge-map.md](08-knowledge-map.md). In outline:
 
 - **A sheet of meanings.** Every built word and every pattern has a tile from the first
-  day, a word drawn as its characters. A word that only a field brings has its tile on the
-  fields sheet, and a name has none. A character or part has no place of its own: it
-  appears inside each word that uses it, on going nearer. A character and its
-  one-character word are one tile. Sounds have a second sheet, laid out as the usual table
-  of syllables.
+  day: a plate as long as its word, with its characters in one line and paper between it
+  and its neighbours. Every character on the sheet has one size, so a long word reads as
+  easily as a short one. A word that only a field brings has its tile on the fields sheet,
+  and a name has none. A character has no place of its own: it shows in each word written
+  with it. A character's parts are on no sheet, and show in one item's detail view. A
+  character and its one-character word are one tile. Sounds have a second sheet, laid out
+  as the usual table of syllables.
+- **Threads.** A thread joins two words written with a same character. At rest the short
+  ones between neighbours show faintly, and a selected word lights the whole family of
+  each of its characters in the program's blue.
 - **A place never changes.** A region of meaning is a wedge round the middle of the
-  sheet. Each word takes the free cell of its region nearest the middle, commonest first,
-  so the sheet grows outward and a later build moves nothing. The places are kept in git.
-- **What a tile shows.** A met word stands on its confidence colour, filled where it has
-  been answered and hollow where it is known by inference alone. An unmet word is pale,
-  and the words the next loop could teach are outlined. Four views: reading, writing,
-  oral and combined. Regions are marked by pictures and have no names.
+  sheet, and a lane of paper parts the regions of the top level. Each word takes the free
+  block of its region nearest the middle, commonest first, so the sheet grows outward and
+  a later build moves nothing. The places are kept in git.
+- **What a tile shows.** A met word's plate takes its confidence colour, filled where it
+  has been answered, and white with a band of the colour where it is known by inference
+  alone. An unmet word is a white plate with pale characters, and the words the next loop
+  could teach have black characters and a thin black edge. Four views: reading, writing,
+  oral and combined. One picture marks each region from far out, and regions have no
+  names.
+- **Distance.** Whatever comes or goes with distance fades across a range of sizes, and
+  nothing changes while the sheet only slides. A sheet opens on words that can be read.
 - **The hand.** No pointer: one finger chooses, and two fingers slide and pinch the
   sheet. A setting gives the map, and only the map, an ordinary pointer.
 - **Looking.** Resting on an unmet tile shows its picture, and opening it shows
