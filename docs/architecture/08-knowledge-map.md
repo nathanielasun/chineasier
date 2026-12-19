@@ -669,6 +669,8 @@ the usual table of Mandarin syllables, so the sheet matches any printed one.
 - **A spelling** is written under a cell's pitch shape, in the Latin face, for each
   sound that `map_spelled` lists. It comes in across `lod_chars_px`, as the pitch shape
   does across its own range.
+- **Distance on this sheet** is the size of a quarter on the screen, in px. The furthest
+  view holds the whole table, and the nearest has one quarter fill the stage's square.
 - Sliding, pinching, selecting, "show more", "go on" and the destination key work as on
   the meanings sheet. Search does not.
 
@@ -782,7 +784,8 @@ the others in Guide. The map opens in `combined`.
 
 How far the sheet is seen from is one number: `p`, the count of px that one unit takes on
 the screen (4.6). Nearer is a greater `p`. This section is of the meanings sheet and the
-fields sheet. The sounds sheet has two ranges of its own (4.5).
+fields sheet. The sounds sheet has its own measure of distance, with two ranges and a
+furthest and a nearest view of its own (4.5).
 
 **Everything that changes with distance is a fade, worked out from `p` alone.**
 
