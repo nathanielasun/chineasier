@@ -2354,9 +2354,11 @@ The scale has seven stops, with values between them interpolated in OKLCH:
   colour library in the scaffold (section 7).
 - **Azurite is blue so that nobody can take it for a point on the scale.**
 - **Nothing the program draws uses a colour of the scale except a confidence square**,
-  and on the map a plate, which shows the same value in another shape (file 08 section
-  4.6). A wrong answer is not red and a right one is not green. Pictures are the one exception to
-  a screen of black, grey and blue: they keep the colours they were drawn in.
+  and on the map the shapes that file 08 section 4.6 gives a value: a plate, the band of a
+  value that is inferred, and the square behind a character. Each shows the same value in
+  another shape. A wrong answer is not red and a right one is not green. Pictures are the
+  one exception to a screen of black, grey and blue: they keep the colours they were drawn
+  in.
 - The light end of the scale is close to Paper, so every confidence square carries a thin
   outline of Ink at a quarter strength.
 - Text is never set in Guide. Azurite on Paper has a contrast of 6.2 to 1.
@@ -3082,7 +3084,8 @@ could not be asked is owed as unasked once it can be.
 20. **The look** (step 3).
     - The seven stops rise in lightness under each simulated colour-vision deficiency,
       checked with a colour library.
-    - Nothing the program draws but a confidence square uses a colour of the scale.
+    - Nothing the program draws uses a colour of the scale but a confidence square, and
+      on the map the shapes that file 08 section 4.6 gives a value.
     - With the network off and no kai face installed in the system, Chinese text is in
       the bundled face.
     - A studied character on the stage lies exactly over its outline to trace.
