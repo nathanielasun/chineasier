@@ -255,9 +255,11 @@ M or Escape
    map_leave → the opening screen
 ```
 
-`learner_confidence_map` is asked for the tiles' nodes and the sounds when a sheet opens,
-and for the characters and parts of the words in view when the sheet comes near enough
-to draw them (4.7).
+`learner_confidence_map` is asked once when a sheet opens, and again when the view
+changes or the learner is back from an attempt: for the tiles' nodes and the sounds, and
+for every character that a slot of the sheet holds. So each character's own colour (4.6)
+is in hand before the sheet comes near enough to show it, and nothing is asked for while
+the sheet slides or is pinched (4.15).
 
 ## 4. Internal design
 
