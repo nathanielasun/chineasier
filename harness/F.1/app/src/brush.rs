@@ -36,8 +36,9 @@ pub const BRUSH_STEP_CAP_MS: f64 = 50.0;
 /// The time counted for a stroke's first point, where nothing is followed.
 pub const BRUSH_FIRST_DT_MS: f64 = 8.0;
 /// `force_full` as part 19 starts: the force, in the device's number, at which the raw share is
-/// whole. The key F steps it through `FORCE_FULLS`.
-pub const FORCE_FULL: f64 = 200.0;
+/// whole. The key F steps it through `FORCE_FULLS`, from here to 200 at its first press (round
+/// eight's second pass, R11: the owner's ordinary force with the brush was 111 at the median).
+pub const FORCE_FULL: f64 = 120.0;
 /// The three values of the force taken as full, in the order of the key F (round eight, R2).
 pub const FORCE_FULLS: [f64; 3] = [120.0, 200.0, 320.0];
 /// `brush_no_force`: the raw share of a stroke that has had no force. A share, not a force.
