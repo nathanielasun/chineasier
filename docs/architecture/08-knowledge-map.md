@@ -1636,9 +1636,11 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      Turning it on changes nothing in a lesson.
    - After a `released` event with the reason `focus`, the map works with the pointer,
      and the next key press takes the pad again.
-   - A press of nearer multiplies `p` by `zoom_step` and a press of further divides it.
-     The frame after the press draws the sheet at the new distance, no frame draws it at
-     one between the two, and nothing fades (4.8).
+   - On the meanings sheet, where the furthest view and the nearest leave room for it, a
+     press of nearer multiplies `p` by `zoom_step` and a press of further divides it, and
+     no press takes `p` past either. With nothing selected, a press of an arrow key slides
+     the sheet. The frame after any of these presses draws the sheet at its new distance
+     or in its new place, no frame draws it between the two, and nothing fades (4.8).
    - Escape closes the topmost of the key card, the bar, the detail view and a card,
      one at a time, and leaves the map only with none open.
 5. **The look.**
