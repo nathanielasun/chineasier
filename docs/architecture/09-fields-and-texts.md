@@ -752,18 +752,18 @@ region.
   changed. Lanes part the fields of the top level, as they part file 08's regions.
 - **Room for later fields.** At the first placement the last `field_reserve` ticks of the
   turn are kept as a reserve that holds no word, and the fields of the top level divide
-  what comes before it. The reserve is ruled at once into **slots**, each as wide as file
-  08's `top_span_min`, which makes six of them, and the lane along every slot's boundary
-  is made then: file 08 makes no lane across standing tiles (its section 4.3), so the
-  lanes of the fields to come have to be there before the first word is placed. Such a
-  lane begins where a wedge of a slot's width has room for it, 13 units from the middle.
-  A field of the top level that is added later takes the first free slot, whole, with the
-  `inner` that file 08 gives a slice (its section 4.4). It is recorded with no parent, and
-  divides its slot among its own sub-fields as a span is divided. A sub-field added later
-  takes its slice from its parent's free arc by file 08's rule for a later build (its
-  section 4.4). No span given before is narrowed. What becomes of a field for which no
-  slot is left, or of a sub-field for which its parent's free arc is too narrow, is on the
-  README's list for the build.
+  what comes before it. The reserve is ruled at once into wedges, each as wide as file
+  08's `top_span_min`, which makes six of them, and the lane along every such wedge's
+  boundary is made then: file 08 makes no lane across standing tiles (its section 4.3), so
+  the lanes of the fields to come have to be there before the first word is placed. Such a
+  lane begins where a wedge of that width has room for it, 13 units from the middle. A
+  field of the top level that is added later takes the first free wedge of the reserve,
+  whole, with the `inner` that file 08 gives a slice (its section 4.4). It is recorded
+  with no parent, and divides its wedge among its own sub-fields as a span is divided. A
+  sub-field added later takes its slice from its parent's free arc by file 08's rule for a
+  later build (its section 4.4). No span given before is narrowed. What becomes of a field
+  for which no wedge of the reserve is left, or of a sub-field for which its parent's free
+  arc is too narrow, is on the README's list for the build.
 - **A region's mark is its field's English name**, in the Latin face, where the meanings
   sheet marks a region with a picture. The name stands on a ground of Paper, as a picture
   stands on its disc, and it comes and goes with distance as a mark does (file 08 section
@@ -2012,7 +2012,7 @@ In `config.toml`:
 | Name | Starts at | Used in |
 |---|---|---|
 | `attest_min` | 2 | 4.3 |
-| `field_reserve` | 1,800 ticks, a quarter of the turn, which is six slots of file 08's `top_span_min` | 4.9 |
+| `field_reserve` | 1,800 ticks, a quarter of the turn, which is six wedges of file 08's `top_span_min` | 4.9 |
 | `reading_start`, `step_size` | 150, 50 | 4.11 |
 | `encounters_min` | 10 | 4.11 |
 | `target_share`, `chars_per_word` | 0.4, 1.6 | 4.11 |
@@ -2240,8 +2240,8 @@ for connected speech.
    - In a region, no word is nearer the middle than a word before it in the field's order,
      except at equal distance.
    - After the first placement `field_lanes.tsv` has a row for every boundary of the top
-     level, those of the reserve's six slots among them, and no block lies in a lane.
-   - A field of the top level added later takes the first free slot of the reserve, a
+     level, those of the reserve's six wedges among them, and no block lies in a lane.
+   - A field of the top level added later takes the first free wedge of the reserve, a
      sub-field added later a span inside its parent's, and no earlier row has changed, of
      the lanes either.
    - A region's mark is its field's name. A term's card shows its shown English, and a
