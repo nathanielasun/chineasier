@@ -510,6 +510,14 @@ has shown how much one builder holds.
 - needs: `03.1`
 - waits: `03.3`
 - class: hard, by hand
+- open: Section 4.1 keeps its rule for which touch is the pen until this unit has tried
+  it. In unit `F.1` a heel that landed first was the pen in 4 episodes of 20 where the
+  finger was asked to land first and in each of 19 where it was not, the system's mark of
+  resting told 1 heel touch of 20, and the system ended and began again a resting heel's
+  touch 12 times, the two events 0 to 17 ms apart at one place. How long the pad waits
+  after an `up` before it counts as a lift, how near the same place is, and whether a
+  touch at the rim that has not travelled may take the pen are this unit's to find. A dot
+  written beside a planted heel is the case to try.
 
 ### `03.6a` Scorer on synthetic traces
 
