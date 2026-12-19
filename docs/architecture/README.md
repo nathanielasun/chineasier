@@ -553,17 +553,24 @@ File 09 must settle:
 Each architecture file names its fallback in case its test fails.
 
 1. Absolute trackpad capture inside a Tauri window, with the cursor parked, frozen and
-   hidden: both capture paths logged side by side, the sample rate, the pressure value at
-   writing force, ink latency, the Shift tap, whether touches at the corners and edges
-   arrive as resting, choosing by touch on the ring of the stage (files 04 and 07),
-   choosing one word by touch in a paragraph of 150 characters set on the stage (file 09),
-   choosing a tile on the map by touch and whether scrolling and pinching still arrive
-   while the cursor is frozen (file 08), the trackpad held through a whole loop, the
-   window moved and resized from the keyboard while the pad is held, and recovery after
-   sleep or a crash: the app is killed outright while writing, and the cursor must be
-   visible and move. Its first measurement is the private framework's pressure during
-   light, moving strokes, which decides whether the ink can follow force. Decides module
-   3.
+   hidden. The test has been sat, and it decides module 3: the documented path captures,
+   and the private framework gives the force that the ink follows.
+   - Both capture paths, logged side by side, agree, at about 122 points a second.
+   - The documented path gives no pressure below a click. The private framework gives a
+     steady one during light, moving strokes, which was the test's first measurement.
+   - Ink keeps up with the finger, and a tap of Shift is reported cleanly.
+   - Touches at the corners and edges arrive as touches and not as resting.
+   - A place on the ring of the stage (files 04 and 07), one word in a paragraph of 150
+     characters set on the stage (file 09) and a tile on the map (file 08) are each
+     chosen by touch, slide and lift. A word or a tile is found by the slide, and not by
+     where the finger first lands.
+   - Scrolling and pinching still arrive while the cursor is frozen (file 08).
+   - The trackpad was held through a whole loop, and through the window being moved,
+     resized and taken to and from full screen from the keyboard.
+   - Touches arrived again after sleep, and after the app was killed outright while
+     writing the cursor was visible and moved.
+
+   The figures are in section 7 of the files named, and file 03 has most of them.
 2. Local speech models for Mandarin on an M1 with 16 GB: each candidate voice run over
    everything tier 1 needs, at both paces, and the share of its clips that pass the pitch
    and recognition checks. Also fits the tone bands on recordings whose tones are known,

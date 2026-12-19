@@ -277,8 +277,8 @@ AppKit delivers. Each touch carries a position from 0 to 1 across the trackpad, 
 that follows one finger from contact to lift, whether it is resting, and the device's
 physical size. The identity has one exception: the system can end a touch and begin a new
 one while the finger stays down (below). The research pass found that neither WebKit's view nor Tauri's wrapper
-handles these events, so they are not consumed before the layer sees them. That has been
-read in source, not run.
+handles these events, so they are not consumed before the layer sees them. That was read
+in source, and hands-on test 1 then ran it: the touches reach the layer (section 7).
 
 **The cursor.** AppKit sends touches to the view under the cursor. Hiding the cursor is
 therefore not enough. On entering write mode the pad:
@@ -394,6 +394,14 @@ came within a millisecond of the one before, and the rest about 16 ms apart, at 
 of the display. Read by receipt, a stroke's points would have false speeds and a choice a
 false time. The trace's `t` is the event's time counted from the attempt's first contact.
 
+**The start of a touch.** The system holds back the first move of every touch. In
+hands-on test 1 a written stroke's first move came a median 40 ms after the touch began,
+with the finger by then about 1.3 mm away, and under a touch made with the pad pressed
+it came later still. So a touch that moves at all has usually moved a millimetre before
+its second point, live ink begins that much behind the finger, and a light stays where
+the finger landed until then. The pad delivers what the system gives and makes up
+nothing for the gap.
+
 **Force on the documented path.** It reports no force per finger. It reports one pressure
 value for the whole pad, and that value exists only once the pad has been pressed down
 to a click. Hands-on test 1 measured it: of 3,271 moving samples of light strokes and
@@ -475,10 +483,10 @@ every case the cursor is restored first. A guard restores it if the pad's code f
 
 **If the process is killed**, no guard runs, and what was done to the cursor has to end
 with the process. Hiding belongs to the process that hid it, so the cursor shows again by
-itself. Detaching is expected to end the same way: Apple describes the call as acting
-while the calling application is in front. That reading rests on the documentation alone,
-so hands-on test 1 kills the app outright in write mode and checks that the cursor is
-visible and moves (section 7, which also gives the fallback). The app attaches the cursor
+itself. Detaching ends the same way: Apple describes the call as acting while the
+calling application is in front, and hands-on test 1 bore that reading out. The app was
+killed outright in write mode twice, and each time the cursor was visible and moved
+(section 7). The app attaches the cursor
 once every time it starts, which does nothing where it was never detached.
 
 **System gestures.** macOS gives an app no documented way to switch off system gestures.
@@ -1131,7 +1139,7 @@ been tested on real traces.
 
 | Choice | Why | Evidence | Fallback |
 |---|---|---|---|
-| AppKit touch events on a native layer above the web view | Documented, needs no permission, gives absolute positions and device size | Research pass: Apple's documentation; WebKit and Tauri source show the web view does not handle these events. One open-source demo combines them with a frozen, hidden cursor. Not run in Tauri. | The private multitouch framework behind a build switch; then mouse drag |
+| AppKit touch events on a native layer above the web view | Documented, needs no permission, gives absolute positions and device size | Research pass: Apple's documentation; WebKit and Tauri source show the web view does not handle these events. One open-source demo combines them with a frozen, hidden cursor. Run in a Tauri window in hands-on test 1 (section 7). | The private multitouch framework behind a build switch; then mouse drag |
 | A force reader on the private multitouch framework, through this project's own binding in Rust | The only known source of force below a click. Its interface is plain C, so no Swift or Objective-C is needed. | Read in source: TrackWeight and the library under it (both MIT) take one pressure value per finger from the framework's contact callback, with no click, and the functions they call are all listed in this machine's macOS 26.5 SDK. A published Rust crate binds the same record with the same layout. Run in hands-on test 1: the record's size and the place of its pressure held on this machine, and the value was steady during moving strokes (4.1). | Ink from speed alone |
 | `objc2` 0.6 and `objc2-app-kit` 0.3 for AppKit access | Already dependencies of Tauri 2.13 | Research pass: crate metadata | None needed |
 | Direct system calls for the cursor | Tauri's cursor-position call re-attaches the cursor | Research pass: Tauri's window source | None needed |
@@ -1152,7 +1160,7 @@ been tested on real traces.
 | The app loses focus while writing, as when a system gesture takes it | Write mode ends, the cursor returns, strokes are kept, and the answer is marked interrupted. |
 | A system gesture takes the fingers and leaves the focus | Write mode goes on, since the pad cannot see the gesture (4.1). A touch that the gesture left without an end is ended as the row "A touch never ends" has it. |
 | The window is moved or resized while the pad is held | The cursor is parked again at the centre of the capture layer, still detached and hidden. Touches keep arriving (4.1). |
-| The app crashes or is killed with the cursor hidden and detached | The guard restores it where it runs. Killed outright, the system is expected to show the cursor and attach it again, since both belong to the process (4.1). Untested. The app also attaches the cursor each time it starts. |
+| The app crashes or is killed with the cursor hidden and detached | The guard restores it where it runs. Killed outright, the system shows the cursor and attaches it again, since both belong to the process: hands-on test 1 found it so on two kills (4.1). The app also attaches the cursor each time it starts. |
 | A second finger or a palm touches the pad | Where it lands after the pen, or lands marked as resting, it is ignored and noted. A palm that lands first and is not so marked is the pen, and the finger after it is the one ignored (4.1). On the map, which asks for gestures, a second finger ends the pen's touch instead (4.1). |
 | The system ends a touch and begins it again while the finger stays down | The pad makes one touch of the two: no stroke is broken and no choice is made by the end (4.1). |
 | The force reader cannot start, or its first scans make no sense | It switches itself off for the session. Force is null and the ink follows speed. Nothing else changes, and the log says why. |
@@ -1170,21 +1178,21 @@ been tested on real traces.
 
 | Assumption | Test that settles it | If it fails |
 |---|---|---|
-| Touches reach a native layer above the web view in a Tauri window while the cursor is parked, frozen and hidden, and still do after sleep and after switching apps | Hands-on test 1 | The private framework, or mouse drag |
-| The trackpad delivers points fast enough to keep small hooks, and at a steady rate | Log the rate in the same test | Lower `resample_n`; lighter smoothing |
+| Touches reach a native layer above the web view in a Tauri window while the cursor is parked, frozen and hidden, and still do after sleep and after switching apps | Hands-on test 1 found it so. Touches arrived before and after a switch of apps, and through ten minutes of a loop with every prompt answered; the cursor did not move while held and was not seen. After a sleep the pad was taken again and touches arrived. One unbroken sleep of a minute, standby and a closed lid were not tried | The private framework, or mouse drag |
+| The trackpad delivers points fast enough to keep small hooks, and at a steady rate | Hands-on test 1 found it so: points came 8.2 ms apart at the median and 8.7 ms at the 95th in 100, about 122 a second, on both paths. The hooks drawn, at 34 to 138 mm/s, kept 4 to 13 points in their last 4 mm; faster hooks were not tried. The start of a touch is the exception (4.1) | Lower `resample_n`; lighter smoothing |
 | The pad-level pressure value is absent below a click | Hands-on test 1 found it so: none of 4,334 moving samples below a click carried a pressure, and no event of the pad's unpressed stage carried a value | Not needed |
 | The private framework reports a steady, usable pressure while a finger moves lightly, not only while it rests | Hands-on test 1 found it so: 998 moving samples in 1,000 carried a pressure, light, normal and firm strokes read 16, 139 and 715 at the median, and the value followed speed little (4.1) | Ink from speed alone, which is still what is drawn where the reader is off |
 | The force reader's contacts can be matched to the documented path's touches by position | Hands-on test 1 found it so: 997 points in 1,000 found a contact, 0.4 mm away at the median and 1.3 mm at the 95th point in 100, and every stroke was seen by both paths | Match by the scan's time of receipt as well; or take position from the reader too |
 | A resting palm does not change the pressure reported for the writing finger | Hands-on test 1 found it so for a light heel at the pad's right rim: the finger read 47 at the median with the heel down and 49 with it free. The manner of the hand moved the reading more than the heel did. A heavier palm, and a heel wholly on the glass, were not tried | Ignore force while a second contact is down |
 | The reader's checks on its first scans catch a changed record layout | Feed it records of a wrong size in a test | Tie the reader to system versions it has been run on |
 | Reading the private framework while a character is being written does not disturb system gestures or other apps | Use over a week | Leave the reader out |
-| The cursor comes back after the app is killed: visible, and moving with the trackpad. Hiding and detaching are both expected to end with the process (4.1). | Hands-on test 1: kill the app outright in write mode, once in a step that chooses and once in the middle of a character | A small watchdog process, which shows the cursor and attaches it when the app's process ends |
-| Parking the cursor again when the window moves keeps touches arriving, with no flash of the cursor | The same test: move and resize the window from the keyboard, and go to and from full screen, with the pad held | Give the pad back when the window moves, and take it again at the next touch on the stage |
-| Where gestures are asked for, the system's scroll and magnify events still reach the layer while the cursor is parked, frozen and hidden | Hands-on test 1 | The layer works both out from the two touches it sees, and sends the same `scroll` and `magnify` events |
+| The cursor comes back after the app is killed: visible, and moving with the trackpad. Hiding and detaching both end with the process (4.1). | Hands-on test 1 found it so: the app was killed outright in write mode, once in a step that chooses and once in the middle of a character, and each time the cursor was seen and moved with no help from a watcher | A small watchdog process, which shows the cursor and attaches it when the app's process ends. Not needed on this system |
+| Parking the cursor again when the window moves keeps touches arriving, with no flash of the cursor | Hands-on test 1 found it so, with the pad held, for a move and a change of size from the keyboard and for going to and from full screen, three times each: every touch asked for arrived, the cursor was parked again within 36 ms, and it was not seen. A change of screen was not tried | Give the pad back when the window moves, and take it again at the next touch on the stage |
+| Where gestures are asked for, the system's scroll and magnify events still reach the layer while the cursor is parked, frozen and hidden | Hands-on test 1 found it so: each of five slides sent 55 to 76 scroll events and coasted on after the lift, and each of five pinches sent 14 to 18 magnify events | The layer works both out from the two touches it sees, and sends the same `scroll` and `magnify` events. Not needed |
 | One-finger writing rarely triggers a system gesture | Count interruptions over a week of use | Suggest turning the gestures off in System Settings |
-| Ink through a channel to a canvas keeps up with the finger | Measure in the same test | Live ink in the native layer |
-| A tap of Shift is reported cleanly to the web view | Same test | Detect keys in the native layer |
-| The keys that act on the pad, which the web view reads (4.5), do not sound the system alert, and are read by position on any keyboard layout | Same test, with a second layout active | Detect keys in the native layer |
+| Ink through a channel to a canvas keeps up with the finger | Hands-on test 1 found it so: the owner saw no lag, with a plain line and with the brush drawn. Section 4.6 has the figures | Live ink in the native layer |
+| A tap of Shift is reported cleanly to the web view | Hands-on test 1 found it so: 62 taps of 62 were reported, held from 43 to 148 ms. It holds while the web view has the keyboard, which the pad sees to after full screen (4.1) | Detect keys in the native layer |
+| The keys that act on the pad, which the web view reads (4.5), do not sound the system alert, and are read by position on any keyboard layout | Hands-on test 1 found it so: under the usual layout, a French one and a pinyin input source, 105 presses of 105 were read at the same position, and no alert sounded | Detect keys in the native layer |
 | Thresholds made for a visible canvas work for a finger that lands unseen | Score a labelled set of the learner's own traces | Refit the thresholds; all are settings |
 | The lift-merge values tell an accidental lift from two strokes | The same labelled set | Tune, or drop merging |
 | A short mark that matches nothing is a stray, and one that matches a dot is a dot | The same labelled set, with the learner's real stray marks | Tune `noise_length`; require a stray to lie outside the character |
