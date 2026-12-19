@@ -563,14 +563,17 @@ Each architecture file names its fallback in case its test fails.
    - A place on the ring of the stage (files 04 and 07), one word in a paragraph of 150
      characters set on the stage (file 09) and a tile on the map (file 08) are each
      chosen by touch, slide and lift. A word or a tile is found by the slide, and not by
-     where the finger first lands.
+     where the finger first lands. Of tiles 2.6, 3.3, 5.2 and 6.6 mm wide on the pad, 29,
+     28, 29 and 30 in 30 were chosen right, in 1.4 to 1.8 s at the median, and every
+     choice was made by sliding.
    - Scrolling and pinching still arrive while the cursor is frozen (file 08).
    - The trackpad was held through a whole loop, and through the window being moved,
      resized and taken to and from full screen from the keyboard.
    - Touches arrived again after sleep, and after the app was killed outright while
      writing the cursor was visible and moved.
 
-   The figures are in section 7 of the files named, and file 03 has most of them.
+   The other figures are in section 7 of files 03, 04, 07 and 09. File 03 has most of
+   them, and those of scrolling and pinching are there.
 2. Local speech models for Mandarin on an M1 with 16 GB: each candidate voice run over
    everything tier 1 needs, at both paces, and the share of its clips that pass the pitch
    and recognition checks. Also fits the tone bands on recordings whose tones are known,
