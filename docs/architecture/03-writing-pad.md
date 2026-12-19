@@ -425,13 +425,13 @@ runs beside the documented path, as it did in hands-on test 1:
   lower left. With one finger writing there is one candidate; with a palm down beside it
   there are two, and the nearest is taken. If the nearest contact is farther than
   `force_match_max`, or the scan is older than `force_stale_ms`, the point's force is
-  null. The two limits are guards, and they go together: at `brush_fast` the finger
-  travels less than `force_match_max` in `force_stale_ms`. In hands-on test 1 they were
-  seldom reached: 997 points in 1,000 found a contact, 0.4 mm away at the median, in a
-  scan 4 ms old. A scan's age is counted from the moment the reader received it, since
-  the record's own time runs about 2 in 100 slow. The newest scan is often the later of
-  the two, because a point of the documented path reaches the core after its own time
-  (above).
+  null. The two limits are guards, and they go together: at `brush_fast`, the speed at
+  which the brush is thinned most (4.6), the finger travels less than `force_match_max`
+  in `force_stale_ms`. In hands-on test 1 they were seldom reached: 997 points in 1,000
+  found a contact, 0.4 mm away at the median, in a scan 4 ms old. A scan's age is counted
+  from the moment the reader received it, since the record's own time runs about 2 in
+  100 slow. The newest scan is often the later of the two, because a point of the
+  documented path reaches the core after its own time (above).
 - **Scale.** The trace stores the raw value as it is (2.1). The tool's author takes it
   to be grams, with less than full confidence. In hands-on test 1 it was a whole number
   from 0 to 1,710. What the brush makes of it rests on `force_full`, the force taken as
@@ -621,7 +621,8 @@ the filters tried took it out. A filter strong enough to be seen trails the fing
 
 **Brush width** follows force and, inversely, speed. It is worked out for the points of
 one stroke in order, from their own times (the trace's `t`), their places in millimetres
-of the pad, and their forces.
+of the pad, and their forces. Section 4.11 holds the value of `force_full` and of each
+name below that begins `brush_`.
 
 - **The share of force.** A point's raw share is its force divided by `force_full`, and
   never more than 1. A force of 0 is a reading like any other, and its share is 0. A
@@ -649,7 +650,7 @@ of the pad, and their forces.
 
 | | At rest | At `brush_fast` or faster |
 |---|---|---|
-| **Full force** | The weight's greatest width, `hi` | `brush_hair` and 0.6 of the rest of `hi` |
+| **Full force** | The weight's greatest width, `hi` | `brush_hair` plus 0.6 of the difference between `hi` and `brush_hair` |
 | **A light touch** | Thin | Thinnest |
 | **A force of 0** | A hair, `brush_hair` | A hair |
 
