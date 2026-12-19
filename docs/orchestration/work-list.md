@@ -832,6 +832,13 @@ has shown how much one builder holds.
 - writes: `crates/ink/`, `src-tauri/`, `crates/trackpad/`
 - needs: `03.1`, `03.3`, `03.4`
 - class: routine
+- open: In unit `F.1` a finger held still sent nothing for 5.5 s and then moved, and a
+  system gesture of four fingers left three touches with neither a lift nor a cancel
+  while write mode went on. So silence alone ends no touch, and section 6 ends a stale
+  one only when the next contact begins. What becomes of a pen that is held still for
+  longer than `stale_touch_ms` when a second contact begins is this unit's to try, and so
+  is a sleep whose two notices from the system span several short sleeps, as one pair did
+  in that test.
 
 ### `03.12` Real traces
 
