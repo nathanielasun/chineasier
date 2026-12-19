@@ -601,9 +601,18 @@ and for curiosity. Two learners who draw the same lines with different pressure,
 different settings, get the same result.
 
 **Latency.** A point travels from the touch event through Rust and a Tauri channel to the
-canvas. No published figure exists for this route. If the hands-on test finds the ink lags
-visibly, live ink moves into the native capture layer, which already sits above the web
-view, and the canvas draws only finished strokes.
+canvas. Hands-on test 1 measured this route, and the owner saw no lag on it.
+
+- With the brush drawn, on a page that painted thirty frames a second, the frame that
+  drew a point began 12 ms after the core received the point at the median, and 26 ms
+  after it at the 95th point in 100.
+- With a plain line, at sixty frames a second, the frame began 17.5 ms after the touch's
+  own time at the median and 25 ms after it at the 95th point in 100. About 11 ms of
+  that had passed before the core had the event.
+
+Neither figure counts the screen's own refresh. Live ink therefore stays in the web view.
+The native capture layer, which sits above the web view, remains the fallback, and could
+save only the part of the delay that comes after the core.
 
 ### 4.7 The three modes
 
