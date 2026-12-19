@@ -969,6 +969,8 @@ section 4.11).
 - **Pale characters on the sheet are not a look.** They say nothing of what a word means
   or how it is said.
 - **A region's mark is not a look.** Its picture stands beside no word.
+- **A lit family is not a look.** Its threads say which words are written with a same
+  character, which their characters already show.
 - **The look is of the node whose card or view it was.** For a one-character word that
   is the word.
 - A look teaches nothing in the model's eyes. The word is still unmet, and a loop still
