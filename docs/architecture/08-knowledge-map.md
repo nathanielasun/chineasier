@@ -823,8 +823,25 @@ fields sheet. The sounds sheet has two sizes of its own (4.5).
   the sheet is counted in step 3, on the stage or off it, so that sliding the sheet
   changes no mark. On a trial sheet of 13,000 tiles with 47 marks, the most that any
   mark's strength changed for one per cent of a pinch was 0.055 of full strength.
-- **The furthest view** holds the whole sheet, and the nearest has one cell fill the
-  stage's square.
+- **The whole sheet's size** is the greatest `p` at which, with the middle of the sheet at
+  the centre of the stage, every block is on the stage with one unit to spare on each
+  side.
+- **The furthest view** is the whole sheet's size, or `p_far` where that is further out.
+  So a small sheet can be seen from further out than holds it whole. The regions' marks
+  are in full only from the lower end of `marks_px`, and they never share the stage with
+  words, so on a sheet that is read whole they could not otherwise be reached. On the
+  first day the sheet is then about a quarter of the stage wide.
+- **The nearest view** is `p_near`, at which a character is 44 px high. There is nothing
+  more to show beyond it.
+- **A sheet opens with its middle at the centre of the stage**, the first time it is shown
+  after the program starts (2.3). It opens at the whole sheet's size, or at the upper end
+  of `read_px`, which is the least size at which characters are in full, where that is
+  nearer. So a sheet small enough to be read whole opens whole. A larger one opens on its
+  middle, where the commonest words stand, at the smallest size at which they read.
+  Either way the first sight is of words that can be read, and never of a blank sheet. A
+  trial sheet of the first day's size, 667 tiles, opened whole at 8.65 px to a unit on a
+  stage of 1,400 by 813 px. On a stage of 1,280 by 740 px the whole of it would have taken
+  7.87 px to a unit, so it opened at 8.
 - **How much is on the stage.** Further out than `read_px`, every plate: all of them, and
   on a sheet with more tiles than `draw_max`, the `draw_max` nearest the middle. With
   characters, on a stage of 1,400 by 813 px, a trial sheet of 13,000 tiles showed 3,708
@@ -1119,6 +1136,8 @@ under a camera that the map sets itself from the touches and events it receives.
 | `squares_px` | 28 to 40 px to a unit | 4.7 | Design: a square 27 px across is the least that reads as a colour behind a character |
 | `submark_px` | 96 to 144 px | 4.7 | Design: a sub-region's mark begins to come where its tiles take 96 px of the screen, three times the width of its disc |
 | `mark_cover` | 0.6 to 0.9 | 4.7 | Worked out on the furthest view of a trial sheet of the first day's size, where a range of 1.0 to 1.4 hid most of the marks |
+| `p_far` | 4 px to a unit | 4.7 | Design: the lower end of `marks_px`, where the marks are in full |
+| `p_near` | 48 px to a unit | 4.7 | Design: a character is then 44 px high, and nothing more is shown beyond |
 | `look_ms` | 600 ms | 4.5, 4.8 | Own guess. File 07's `tile_dwell_ms` is the like value for a sound tile |
 | `unmet_ink` | 0.5 | 4.6 | Design: plainly paler than Ink, and still a shape on a white plate at the smallest size at which characters are drawn. Set on the bundled face (section 7), where thin strokes look fainter. |
 | `white_below` | 1/3 | 4.6 | Design: the two darkest stops of the scale, on which Ink is hard to read |
