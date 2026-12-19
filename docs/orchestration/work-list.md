@@ -77,9 +77,11 @@ has shown how much one builder holds.
   next stroke began as soon as 49 ms later and never nearer than 3.4 mm. Of 286 taps, 18
   travelled 1 mm or more and one 4.2 mm, since the system holds back a touch's first move
   for about a millimetre, and no written stroke was shorter than 5.2 mm, so `tap_length`
-  was not tried. The raw line wavers by about 0.03 mm, and a filter that looks both ways
-  over 2 mm of path pulls a corner in by about 0.7 mm, so whether step 1 of section 4.8
-  keeps its light smoothing, and how strong, is this test's to say.
+  was not tried. Over a few points the raw line strays from a smooth path by 0.01 to
+  0.03 mm, and a slow plain stroke wavers by 0.26 mm over its whole length, which none of
+  the filters tried took out. A filter that looks both ways over 2 mm of path pulls a
+  corner in by about 0.7 mm, so whether step 1 of section 4.8 keeps its light smoothing,
+  and how strong, is this test's to say.
 
 ### `F.6` The map at full size
 

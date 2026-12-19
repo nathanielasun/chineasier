@@ -613,9 +613,12 @@ own place. Between two neighbouring points it is a disc at each, as wide as the 
 there, and the straight band that touches both. The pieces of a stroke are filled
 together as one shape, so its ends are round. No point is moved, filtered or held back,
 while the finger writes or after it lifts. What is steadied is the width, below, and
-never the path. This is the owner's decision, on what the test found: the raw line
-wavers sideways by 0.01 to 0.03 mm, which is the grain of the pad, and a filter
-strong enough to be seen trails the finger by 2 mm or more and pulls corners in.
+never the path. This is the owner's decision, on what the test found. Over a few points
+the raw line strays sideways from a smooth path by 0.01 to 0.03 mm, which is the grain
+of the pad. A slow stroke wavers more over a longer stretch: by 0.26 mm along plain
+strokes 64 mm long, drawn at about 30 mm a second. That waver is the hand's, and none of
+the filters tried took it out. A filter strong enough to be seen trails the finger by
+2 mm or more and pulls corners in.
 
 **Brush width** follows force and, inversely, speed. It is worked out for the points of
 one stroke in order, from their own times (the trace's `t`), their places in millimetres
