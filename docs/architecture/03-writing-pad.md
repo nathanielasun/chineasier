@@ -326,8 +326,10 @@ changes nothing: not a stroke, and not a choice (file 07 section 4.3). That is t
 owner's decision. The click that the system makes of a tap, where tap-to-click is on,
 comes after the lift and does nothing either.
 
-The layer also sets a plain pressure behaviour, which stops
-a hard press from opening Look Up.
+The layer also sets a plain pressure behaviour, which is meant to stop a hard press
+from opening Look Up. In hands-on test 1 the view reported the behaviour as set at every
+start, and the second stage of a press was still reported on this machine. The layer
+takes those events too, and nothing in the logs shows that anything opened.
 
 **Which touch is the pen.** The first touch that begins while no pen is down, and is not
 resting, is the pen. It stays the pen until it lifts or is cancelled. Any other touch
