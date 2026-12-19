@@ -614,7 +614,7 @@ there, and the straight band that touches both. The pieces of a stroke are fille
 together as one shape, so its ends are round. No point is moved, filtered or held back,
 while the finger writes or after it lifts. What is steadied is the width, below, and
 never the path. This is the owner's decision, on what the test found: the raw line
-wavers sideways by about 0.03 mm at most, which is the grain of the pad, and a filter
+wavers sideways by 0.01 to 0.03 mm, which is the grain of the pad, and a filter
 strong enough to be seen trails the finger by 2 mm or more and pulls corners in.
 
 **Brush width** follows force and, inversely, speed. It is worked out for the points of
