@@ -1405,18 +1405,28 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
 `build` and what copies the placement into the tables of `content.db`.
 
 1. **Placement** (with step 1 of the build order).
-   - `layout place` on tier 1 gives every built word and pattern one row, no two in one
-     cell, and each in a cell that its own region has by the rule of 4.3.
+   - `layout place` on tier 1 gives every built word and pattern one row. No two blocks
+     share a step, every block has at least one step that is its region's own by the rule
+     of 4.3, and no block lies in a lane. Whether one does is asked twice: by the test of
+     4.3, and by a second test written with angles and distances.
+   - A word's block is one step wider than its count of characters. A made-up word of
+     seven characters is placed whole, and the report lists it. A made-up pattern that
+     uses two words of three characters gets a block of eight steps, and one whose first
+     two words and a gap do not fit in `pattern_max` slots gets a block for its first word
+     and a gap.
    - The spans of the top level cover the full turn with no gap and no overlap, and so do
-     a region's sub-regions and its free arc within its span. No region's span is narrower
-     than `span_min`, and none has an `inner` less than its parent's. `rest` and the
-     grammar region have rows.
-   - After a first run, the tiles of each region fill exactly the first cells in the order
-     of 4.3: there is no free cell of the region nearer the middle than one of its tiles.
-     Outside the grammar region, no word is nearer the middle than a commoner word of its
-     region, except at equal distance.
+     a region's sub-regions and its free arc within its span. No span of the top level is
+     narrower than `top_span_min`, none below it is narrower than `span_min`, and none has
+     an `inner` less than its parent's. `rest` and the grammar region have rows. Every
+     boundary between two regions of the top level has a row in `lanes.tsv`, with the
+     `begins` that 4.3 works out.
+   - After a first run, a search written apart from the placement finds, for every tile,
+     no block of its width that its region could give, earlier in the order of 4.3 than
+     its own, that was free when the tile was placed. Outside the grammar region, no word
+     is nearer the middle than a commoner word of its region and of its length, except at
+     equal distance.
    - In a category, the patterns stand in the order of their `syllabus_number`, each with
-     its grammar words after it.
+     its grammar words after it, and `ord` counts them in that order.
    - A made-up word with no kept ancestor and one `near` link takes the region of that
      concept, and one with neither goes to `rest`. A made-up word with no meaning takes
      the deepest region above the closest concept to its vector that has one, and the
@@ -1427,41 +1437,91 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      the codes in `regions.tsv` have no gap. The grammar region is still there.
    - Run again, it adds no row. Run into empty registries twice, it writes the same files.
    - With twenty made-up words added under regions that exist, every earlier row is
-     unchanged, and the new words of each region stand in the cells of it that were free
-     and nearest the middle, the commonest nearest.
+     unchanged, each new word has an `ord` greater than every earlier one, and the search
+     written apart finds no earlier free block for any of them.
+   - A run begun from the registries as they stood before a later build writes that
+     build's rows, regions and spans again. Begun from them with one lane's row taken out,
+     it does not, which shows that the comparison can fail.
    - With `region_min` made-up words under one new ancestor, in a region whose free arc is
-     at least four times `span_min`, a new region appears with one new span that holds no
-     cell given before, and no earlier span row has changed. A second such group under the
-     same region gets a slice that does not overlap the first. With the same done under no
-     region at all, the new region is a sub-region of `rest`.
+     at least four times `span_min` and where the group's share of that arc, times
+     `slice_raise`, is at least `span_min`, a new region appears with one new span that
+     holds no step on which a word of its host's own stands, and no earlier span row has
+     changed. A second such group under the same region gets a slice that does not overlap
+     the first. With the same done under no region at all, the new region is a sub-region
+     of `rest`, and no lane is added.
+   - Where the group's share, times `slice_raise`, is under `span_min`, no region is made,
+     the report says so, and its words stand among the host's own.
    - A new region made inside one that a later build made has an `inner` no less than its
      host's.
    - Where the free arc is under twice `span_min`, no region is made and the report says
      so.
+   - A made-up pattern whose words a later run changes keeps its `w`, and the report names
+     it where its first word no longer fits.
+   - Made-up words to 60,000, added in several later runs, are placed with nothing amiss:
+     no two blocks share a step, no earlier row has changed, no block is without a step of
+     its region or lies in a lane, and no word is left without a block. That holds with
+     the later words spread among the regions as the first are, and with nine tenths of
+     them sent to one region.
    - `build` stops and names a built word that has no row on a sheet it belongs to.
-2. **The hook** (with step 1 of the build order). `layout` has one row for each built
-   word, pattern and sound on each sheet it belongs to (4.1), and none for a name. Every
-   `region` row has between one and `mark_count` marks, or none where no word of it has a
-   picture. No mark names a word without an approved picture. `build` stops for a sound
-   whose opening consonant is not in `layout.sound_rows`, or whose rest of syllable is not
-   in `layout.sound_columns`.
-3. **The sheet, drawn** (step 5). With the pointer on:
-   - On a new profile every tile is pale, the frontier's tiles are outlined, and nothing
-     has a colour of the scale.
-   - After a recorded loop is replayed, each met tile's ground is the scale's colour for
-     the value `learner_confidence_map` returns, in each of the four views.
-   - A node whose value is `inferred` is hollow. A node with no value in the view stands
-     on paper with a Guide outline: a pattern in the writing view does.
-   - A selected tile that is hollow, or on the frontier, or on a shown route, still
-     shows its own outline inside the line of the selection.
-   - At each of the four distances of 4.7 the sheet shows what the table says, and a
-     region's mark gives way to its sub-regions'. Further out than `lod_char_px` an unmet
-     tile is a dot of Guide. At `lod_char_px` a word of four characters shows them in two
-     lines, and a word of five does not show its characters yet. A pattern that uses two
-     words shows them one above the other between its corner marks, and from `lod_char_px`
-     until its characters are large enough it shows the marks alone.
-   - With the word 好 and its character both met, 好 inside 你好 has the colour of the tile 好
-     in every view.
+2. **The hook** (with step 1 of the build order).
+   - `layout` has one row for each built word, pattern and sound on each sheet it belongs
+     to (4.1), and none for a name. A pattern's `slots` are those of the first case of 4.6
+     that it meets: one gap for a pattern that uses no word, and for one that uses two
+     short words the characters of the first, a null, and the characters of the second.
+   - Every `region` row has between one and `mark_count` marks, or none where no word of
+     it has a picture. No mark names a word without an approved picture. Its `x` and `y`
+     are the centre of one of the region's built tiles. `lane` holds every row of the
+     lanes' registries.
+   - `thread` has, for each built tile and each character its slots hold, one row that
+     joins it to an earlier built tile with that character, unless the tile is the first
+     placed of that character's family or the nearest earlier one is not built. The slots
+     named hold that character. No earlier tile with the character is nearer than the one
+     joined, by the measure of 4.18. `stitch` is 1 exactly where the thread's length,
+     squared, is at most `stitch_max`. A gap has no thread. After a later build, every
+     thread row of the earlier one is unchanged.
+   - `build` stops for a sound whose opening consonant is not in `layout.sound_rows`, or
+     whose rest of syllable is not in `layout.sound_columns`.
+3. **The sheet, drawn** (step 5). It is built on the values that hands-on test 6 set
+   (section 7). With the pointer on:
+   - On a new profile every plate is white and nothing has a colour of the scale. The
+     characters of the frontier's tiles are in Ink at full strength, inside a thin edge of
+     Ink, and every other tile's are at `unmet_ink`.
+   - After a recorded loop is replayed, each met tile's plate is the scale's colour for
+     the value `learner_confidence_map` returns, in each of the four views. On a value
+     under `white_below` its characters are white.
+   - A tile whose value is `inferred` is a white plate with a band of the scale's colour.
+     A tile with no value in the view is a plate of Guide: a pattern in the writing view
+     is.
+   - A selected tile that is inferred, or on the frontier, still shows its own edge inside
+     the line of the selection. One on a shown route keeps its number and has no ring.
+   - Every character on the sheet has one height. A word of four characters has a plate
+     4.4 units long, and its characters are as high as a one-character word's.
+   - A pattern that uses two short words shows them in one line with the three dots of a
+     gap between them, inside its two corner marks.
+   - Each strength is what 4.7 gives for the `p` of the frame: nothing below the lower end
+     of its range, full above the upper end, and a half at the middle. In no frame is a
+     region's mark on the stage with a character.
+   - With the sheet slid across the stage at one distance, no strength changes from frame
+     to frame, and every tile whose block touches the stage is drawn in every frame.
+   - Over a pinch from the furthest view to the nearest in steps of one per cent, no
+     strength changes by more than a tenth of full strength in one step. On the trial
+     sheet the most was 0.055.
+   - A sheet whose whole size is nearer than the upper end of `read_px` opens whole, and a
+     larger one opens on its middle at that end. The furthest view of a small sheet is
+     `p_far`, and of a large one its whole size.
+   - A region's mark is one picture on its disc. A sub-region's comes, and its parent's
+     goes, across `submark_px`. Of two marks whose discs would lie on each other, the
+     later by code is the fainter.
+   - No part is drawn on the sheet, at any distance.
+   - A stitch shows only in the gutter between its two plates. Its strength is that of the
+     characters, times 0.6 where both its words are met and 0.3 otherwise.
+   - A tile selected for `family_rest_ms` lights the family of each of its characters:
+     every thread of it beneath the plates, a bar under the shared character in each other
+     tile, and a knot where a thread meets another plate. A selection that moves on sooner
+     lights none. With reduced motion a family comes and goes at once, after the same
+     rest.
+   - With the word 好 and its character both met, from `squares_px` the square behind 好 in
+     你好 has the colour of the tile 好 in every view.
    - The sounds sheet has no heading. With the pinyin tool off no cell shows a spelling.
      With it on, a cell shows one only where a word whose spelling has been shown is
      written with that sound: with 你好 shown, `sound:hao3` and `sound:ni3` have one and
@@ -1469,6 +1529,8 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
 4. **The hand.** With the pad taken:
    - A touch selects the tile under it, a slide moves the selection, and a lift keeps
      it. A lift over paper leaves nothing selected.
+   - A touch at the middle of `read_px` or nearer selects a tile, by the block that holds
+     the point. Further out it selects a region, whose mark is then ringed.
    - A second finger restores the selection the touch began with. Two fingers slide the
      sheet and a pinch changes the distance about the point between them.
    - With `map.pointer` on, `map_enter` does not call `pad_enter`, and the cursor shows.
@@ -1483,7 +1545,7 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
    - A touch and "go on" within `look_ms` appends none, and the attempt that follows is
      read as a cold check.
    - A rest on a met word appends none. Selecting a region, whose card shows its marks,
-     appends none.
+     appends none, and so does a family that lights.
    - After a look at a ladder word, a correct `free` answer on it does not move the edge
      (file 02).
 6. **The detail view.**
@@ -1496,6 +1558,9 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      skills of `char:好`.
    - "Show more" closes the view. A touch on the picture of a word with two meanings
      shows the second.
+   - The view of 好 shows 女 and 子 beneath it in their slots, each a square in its own
+     colour. In the view of 你, once it is met, the square of 亻, which is never asked on
+     its own, is hollow.
 7. **Trying.**
    - In the writing view "go on" on 好 starts a `write` question on `char:好`. In
      `combined` it starts the skill of lowest confidence, and never `spell`. In the
@@ -1505,10 +1570,12 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
    - On a node that is not ready the card shows the later mark, no run starts, and the
      map still holds the pad.
 8. **Destinations.** Setting one rings the tiles of its route and numbers them in the
-   order `learner_set_destination` returned. Dropping it removes the rings. A region's key
-   sets its concept. On a character that no ready word needs, or on a term that is held
-   back, the key leaves no destination set and no event in the record, and the card shows
-   the later mark. A sound on a route is ringed on the sounds sheet.
+   order `learner_set_destination` returned. Dropping it removes the rings. A tile of the
+   route that is selected keeps its number and has no ring. From `squares_px`, an unmet
+   character of the route that has no tile of its own is ringed inside its word. A
+   region's key sets its concept. On a character that no ready word needs, or on a term
+   that is held back, the key leaves no destination set and no event in the record, and
+   the card shows the later mark. A sound on a route is ringed on the sounds sheet.
 9. **Starting over.** A hold shorter than `restart_hold_ms` records nothing. A full hold
    in the writing view on 好 records one `restart` naming `char:好` and its writing
    skills. The tile then shows the lowest colour of the scale in the writing view and
@@ -1521,7 +1588,9 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
     offers 你好 once its spelling has been shown, and Space puts its tile at the centre,
     selected. A word that only a field brings is not offered, though its spelling has been
     shown. While the bar is open, `D` types a letter and sets no destination.
-11. **Size.** Hands-on test 6 passes on a sheet of 60,000 made-up tiles.
+11. **Size.** What hands-on test 6 showed of its trial holds of the sheet as built, on
+    60,000 made-up tiles: the frame times while it is slid and pinched, and that nothing
+    blinks, comes late, or goes while the sheet only slides.
 
 ## 9. Carried forward
 
