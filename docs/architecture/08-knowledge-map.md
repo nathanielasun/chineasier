@@ -1121,6 +1121,8 @@ drawn along the bottom edge of the stage (file 07 section 4.13).
   tile on the meanings sheet. A word that only a field brings has none (4.1), so it is
   left out even once its spelling has been shown. Taking one closes the bar, shows the
   sheet with that tile at the centre and its characters readable, and selects it.
+  Readable is the upper end of `read_px`, where characters are in full (4.7): a sheet seen
+  from nearer than that stays at its distance.
 - **With the tool off**, a word is found by browsing. The first time the search key is
   pressed, a card shows the tool's symbol and the "go on" key. "Go on" turns the tool
   on, and Escape leaves it off. Either way file 04's preference `pinyin.mentioned` is
