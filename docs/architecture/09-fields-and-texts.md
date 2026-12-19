@@ -235,17 +235,19 @@ The `domains` hook of file 01's `build` writes them (3.1).
 
 ### 2.5 The registries of the fields sheet
 
-Three files, kept in git beside those of file 08 section 2.1 and under its rule: a row is
+Four files, kept in git beside those of file 08 section 2.1 and under its rule: a row is
 never deleted and never changed once a build made from them has been installed for use.
 
 | File | Columns | Holds |
 |---|---|---|
 | `registry/field_regions.tsv` | `region`, `parent`, `anchor` | One row for each region of the fields sheet. `region` is a code, `f` and four digits. `anchor` is a field's slug. |
 | `registry/field_spans.tsv` | `region`, `from`, `to`, `inner` | As file 08's `spans.tsv`. |
-| `registry/field_layout.tsv` | `node`, `x`, `y`, `region` | The cell of each word on the fields sheet. |
+| `registry/field_lanes.tsv` | `tick`, `begins` | As file 08's `lanes.tsv`. |
+| `registry/field_layout.tsv` | `node`, `ord`, `i`, `j`, `w`, `region` | The block of each word on the fields sheet, as file 08's `layout.tsv` holds one. |
 
-In `content.db`, file 08's tables `layout` and `region` have a column `sheet`, which is
-`meanings`, `sounds` or `fields`, since one word may stand on two sheets. `region` has a
+In `content.db`, file 08's tables `layout`, `region`, `lane` and `thread` have a column
+`sheet`, which is `meanings`, `sounds` or `fields`, since one word may stand on two
+sheets. `region` has a
 column `domain`: the field's node, or null. The `layout` hook runs before the `domains`
 hook, and writes that ID before the node has its row: a field's ID follows from its slug
 in `fields.tsv`.
@@ -325,7 +327,7 @@ Two commands are this module's own:
 | Command | Does |
 |---|---|
 | `field_find(text)` | Returns a list of `{ english, nodes }`, at most `finder_max` long: the candidates that `find_english` finds, each with the shown English that its terms share and their word IDs. |
-| `map_sheet("fields")` (file 08) | Returns `{ content_version, tiles, regions, spans }` as for the meanings sheet. A tile's `kind` is `word`. A region is `{ region, parent, domain, name, x, y }`: the field's node and its English name. |
+| `map_sheet("fields")` (file 08) | Returns `{ content_version, tiles, regions, spans, lanes, threads }` as for the meanings sheet. A tile's `kind` is `word`. A region is `{ region, parent, domain, name, x, y }`: the field's node and its English name. |
 
 ### 3.4 What this module calls
 
@@ -743,22 +745,32 @@ region.
   whose own list holds it. Of two equally deep, it is the one named first.
 - **Where a word stands.** By file 08's rule of placement (its section 4.3), with one
   change: where that rule takes the commonest word first, the fields sheet takes words in
-  the field's order, each region in the order of its own field (4.7). A field's most basic
-  terms are then nearest the middle. A place once given is never changed.
+  the field's order, each region in the order of its own field (4.7). The order of placing
+  is one order over the whole sheet, as file 08 has it: the first word of every region,
+  the regions taken in the order of their codes, then the second of every region, and so
+  on. A field's most basic terms are then nearest the middle. A place once given is never
+  changed. Lanes part the fields of the top level, as they part file 08's regions.
 - **Room for later fields.** At the first placement the last `field_reserve` ticks of the
   turn are kept as a reserve that holds no word, and the fields of the top level divide
-  what comes before it. A field of the top level that is added later takes a slice from
-  the start of the reserve's free arc, by file 08's rule for a later build (its section
-  4.4): the reserve has no words of its own, so the slice is half of what is free. It is
-  recorded with no parent. A sub-field added later takes its slice from its parent's free
-  arc by the same rule. No span given before is narrowed. What becomes of a field for
-  which the reserve is too narrow, or of a sub-field for which its parent's free arc is,
-  is on the README's list for the build.
+  what comes before it. The reserve is ruled at once into **slots**, each as wide as file
+  08's `top_span_min`, which makes six of them, and the lane along every slot's boundary
+  is made then: file 08 makes no lane across standing tiles (its section 4.3), so the
+  lanes of the fields to come have to be there before the first word is placed. Such a
+  lane begins where a wedge of a slot's width has room for it, 13 units from the middle.
+  A field of the top level that is added later takes the first free slot, whole, with the
+  `inner` that file 08 gives a slice (its section 4.4). It is recorded with no parent, and
+  divides its slot among its own sub-fields as a span is divided. A sub-field added later
+  takes its slice from its parent's free arc by file 08's rule for a later build (its
+  section 4.4). No span given before is narrowed. What becomes of a field for which no
+  slot is left, or of a sub-field for which its parent's free arc is too narrow, is on the
+  README's list for the build.
 - **A region's mark is its field's English name**, in the Latin face, where the meanings
-  sheet marks a region with pictures. From nearer in, the sub-fields' names appear inside
-  it, as a sub-region's marks do in file 08. In the table `region` such a row has an empty
-  list for `marks`, and its `x` and `y` are the cell where the name stands, chosen as file
-  08 chooses the cell of a mark (its section 4.2).
+  sheet marks a region with a picture. The name stands on a ground of Paper, as a picture
+  stands on its disc, and it comes and goes with distance as a mark does (file 08 section
+  4.7): a sub-field's name takes over from its parent's as a sub-region's mark does. In
+  the table `region` such a row has an empty list for `marks`, and its `x` and `y` are the
+  centre of the tile on which the name stands, chosen as file 08 chooses the tile of a
+  mark (its section 4.2).
 - **A tile** shows its characters, as every tile does. A rude expression's tile is drawn
   like any other: the mark is on its card.
 - **A card** on the fields sheet is file 08's card. For a technical term it holds the row
@@ -2000,7 +2012,7 @@ In `config.toml`:
 | Name | Starts at | Used in |
 |---|---|---|
 | `attest_min` | 2 | 4.3 |
-| `field_reserve` | 1,800 ticks, a quarter of the turn | 4.9 |
+| `field_reserve` | 1,800 ticks, a quarter of the turn, which is six slots of file 08's `top_span_min` | 4.9 |
 | `reading_start`, `step_size` | 150, 50 | 4.11 |
 | `encounters_min` | 10 | 4.11 |
 | `target_share`, `chars_per_word` | 0.4, 1.6 | 4.11 |
@@ -2227,8 +2239,11 @@ for connected speech.
      turn free. Run again it adds nothing.
    - In a region, no word is nearer the middle than a word before it in the field's order,
      except at equal distance.
-   - A field of the top level added later takes a span inside the reserve, a sub-field
-     added later one inside its parent's, and no earlier row has changed.
+   - After the first placement `field_lanes.tsv` has a row for every boundary of the top
+     level, those of the reserve's six slots among them, and no block lies in a lane.
+   - A field of the top level added later takes the first free slot of the reserve, a
+     sub-field added later a span inside its parent's, and no earlier row has changed, of
+     the lanes either.
    - A region's mark is its field's name. A term's card shows its shown English, and a
      syllabus word's card its picture.
    - `field_find("las")` returns the terms whose English begins with it before those in
