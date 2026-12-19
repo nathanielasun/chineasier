@@ -957,6 +957,10 @@ made one space): only what this section fixes is tried, and the rest of the word
   to tell the lead, who copies the session's folder out of the repository and reckons it. The words are fixed by `test_s019_r7_*` in `test_page_brush.py`.
 - **The first screen of part 19 (R7)** names the key F, as the bullet of the keys above says, and holds the three sentences of a fair sitting and the heel's second half as
   before. The words of the weights and of the foot are those above.
+- **The closing section, `## The two sittings` (R14).** Which sitting decides statement 23 is said there in one sentence, in these words, whole (the plain text of the section holds it):
+  `The third sitting, part 19 alone, decided statement 23 by the rule of round seven: its result stands in harness/F.1/s023.json until the fourth sitting's result replaces it, and the third sitting's log is not reckoned by a later reckoning, whose rule for statement 23 is another.`
+  The section's older sentence `A third sitting, part 19 alone, decides statement 23.` is gone, and the section says nothing else of a third sitting that the sentence above does not. The section stays the sheet's last, and keeps what
+  `test_s019_z7_*` read of it.
 - Every other section of the sheet that gives the reckoning's command (an indented line that holds `reckon.py`: today those of "A rehearsal",
   "The second sitting" and "The results") has, before that command and in the same section,
   the sentence `The lead runs the reckoning now.`

@@ -30,6 +30,11 @@ COMMAND = "harness/F.1/app/target/debug/f1-harness --hold-the-pointer --session 
 COMMAND_4 = "harness/F.1/app/target/debug/f1-harness --hold-the-pointer --session session-4 --parts 19"
 OLD_WEIGHTS = ("0.8 to 2.9 mm", "1.1 to 3.8 mm", "1.4 to 5.0 mm")  # R1: gone from the page and from the fourth sitting's section
 NEW_WEIGHTS = ("up to 2.9 mm", "up to 3.8 mm", "up to 5.0 mm")
+CLOSING_SENTENCE = (  # R14, in the plain text (the backticks of the form's file are taken out by `plain`)
+    "The third sitting, part 19 alone, decided statement 23 by the rule of round seven: its result stands in harness/F.1/s023.json "
+    "until the fourth sitting's result replaces it, and the third sitting's log is not reckoned by a later reckoning, "
+    "whose rule for statement 23 is another."
+)
 F_SENTENCE = "If your ordinary strokes look too thin or too thick, press F: the foot shows the force taken as full."  # R11: the first screen and the fourth sitting, whole
 F_WORDS = "F steps the force taken as full through 120, 200 and 320"  # R2: the plain text of the key's element and its sentence
 
@@ -287,6 +292,17 @@ class Sheet(unittest.TestCase):
         for words in OLD_WEIGHTS:
             with self.subTest(words):
                 self.assertNotIn(words, text)
+
+    def test_s019_r14_the_closing_section_says_which_sitting_stands_for_statement_23(self) -> None:
+        # FAILS on the code as it stands (the section says that a third sitting "decides statement 23", which the fourth sitting's result will
+        # replace). The sentence is the form's, word for word (SESSION.md, "The closing section"): the third sitting's result stands in s023.json until the
+        # fourth's replaces it, and the third's log is not reckoned by a later reckoning, whose rule is another. The old sentence is gone.
+        text = plain(SHEET.read_text())
+        found = re.search(r"## The two sittings", text)
+        self.assertIsNotNone(found, "the sheet has no section `The two sittings`")
+        section = text[found.start():]
+        self.assertIn(CLOSING_SENTENCE, section)
+        self.assertNotIn("decides statement 23", section, "the old sentence on the third sitting is still there")
 
     def test_s019_n13_the_third_sitting_says_how_a_fair_sitting_is_written(self) -> None:
         # The same three sentences as the page's, in the third sitting's section. Catches a sheet that tells the owner less.
