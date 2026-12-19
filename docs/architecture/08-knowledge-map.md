@@ -251,6 +251,8 @@ M on the opening screen
    map_enter → map_sheet (once) → learner_confidence_map, learner_propose,
                                   learner_frontier, learner_destinations, learner_route
    a rest on a tile     → map_item → the card → map_looked, for an unmet item
+   "show more"          → map_item → learner_confidence_map, for what the sheet
+                          does not hold → the detail view
    "go on" on an item   → map_try → file 07's run → { offer, ended } → map_enter
                           → the same five calls again → the tile's colour moves
 M or Escape
@@ -262,6 +264,13 @@ changes or the learner is back from an attempt: for the tiles' nodes and the sou
 for every character that a slot of the sheet holds. So each character's own colour (4.6)
 is in hand before the sheet comes near enough to show it, and nothing is asked for while
 the sheet slides or is pinched (4.15).
+
+The detail view (4.10) draws nodes that the sheet does not hold: the parts of the item's
+characters, which are on no sheet, and any word of `used_in` that has no tile on the sheet
+that is open. When "show more" opens it, `learner_confidence_map` is asked for those
+nodes, once `map_item` has named them, and the detail view is laid when the reply has
+come. Where the view of 4.6 is changed while it is open, they are asked for again with the
+sheet's own.
 
 ## 4. Internal design
 
