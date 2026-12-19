@@ -1216,14 +1216,14 @@ A card and the detail view are laid over the sheet.
 | Setting | Start | Used in | Basis |
 |---|---|---|---|
 | `region_min` | 8 words | 4.2 | Own guess: a region smaller than this is a line of tiles too short to mark |
-| `span_min` | 80 ticks, which is 4 degrees | 4.3, 4.4 | Own guess: about one cell wide at the edge of tier 1's sheet |
-| `top_span_min` | 300 ticks, which is 15 degrees | 4.3 | Design: the narrowest wedge that reads as a region of its own, and wide enough to bear a lane from 13 units out |
+| `span_min` | 80 ticks, which is 4 degrees | 4.3, 4.4 | Own guess: about as wide as the block of a two-character word at the edge of the first day's sheet. It is the least width below the top level. |
+| `top_span_min` | 300 ticks, which is 15 degrees | 4.3, and file 09 section 4.9 | Design: the narrowest wedge that reads as a region of its own, and wide enough to bear a lane from 13 units out |
 | `lane` | 1.4 units | 4.3 | Design: the height of a plate, so that a lane reads as a row left out |
 | `slice_raise` | 4 | 4.4 | Counted on a trial placement of 13,000 made-up words: the sheet reached 213.9 units from the middle with 50 regions, against 245.6 units with 60 regions where a narrow slice was always widened, and 191.7 units with 29 regions where it never was. To be tuned on real later words (section 7). |
 | `pattern_max` | 7 slots | 4.6 | Design: two words of three characters and a gap |
 | `stitch_max` | 5 square units | 4.18 | Design: it joins neighbours in one row, in rows next to each other, and one step aslant |
 | `lane_room` | 3.4 units | 4.3 | Design: a wedge narrower than about two words and a lane cannot lose a strip |
-| `mark_count` | 3 | 4.2 | Design. The first is the mark on the sheet, and all three are on the region's card. |
+| `mark_count` | 3 | 4.2, 4.8 | Design. The first is the mark on the sheet, and all three are on the region's card. |
 | `layout.sound_rows`, `layout.sound_columns` | The order of the usual table of syllables | 4.5 | Design |
 | `read_px` | 6 to 8 px to a unit | 4.7 | Found with a face of the system, in which a character 7.4 px high could still be read. To be set with the bundled face before the sheet is built (section 7). |
 | `marks_px` | 4 to 6 px to a unit | 4.7 | Design: it ends where `read_px` begins, so that marks and words never share a view |
@@ -1236,16 +1236,19 @@ A card and the detail view are laid over the sheet.
 | `look_ms` | 600 ms | 4.5, 4.8 | Own guess. File 07's `tile_dwell_ms` is the like value for a sound tile |
 | `unmet_ink` | 0.5 | 4.6 | Design: plainly paler than Ink, and still a shape on a white plate at the smallest size at which characters are drawn. Set on the bundled face (section 7), where thin strokes look fainter. |
 | `white_below` | 1/3 | 4.6 | Design: the two darkest stops of the scale, on which Ink is hard to read |
-| `family_rest_ms` | 180 ms | 4.18 | Own guess. In a trial, a selection slid across the first day's sheet in 1.5 s lit no family. To be judged by hand (section 7). |
+| `family_rest_ms` | 180 ms | 4.8, 4.18 | Own guess. In a trial, a selection slid across the first day's sheet in 1.5 s lit no family. To be judged by hand (section 7). |
 | `frontier_cost` | The allowances in force, summed over the three kinds, as `learner_propose` returns them with the loop on offer (file 02 section 4.9) | 4.6 | What the next loop could teach |
 | `lod_char_px` | 28 px | 4.5 | Own guess: a pitch shape in a smaller quarter is no longer a shape |
 | `lod_chars_px` | 120 px | 4.5 | Design |
-| `lod_parts_px` | 320 px | 4.7 | Design |
-| `draw_max` | 60,000 squares | 4.7 | The size the sheet is designed for, with room |
+| `draw_max` | 60,000 plates | 4.7, 4.15 | The size the sheet is designed for, with room |
 | `zoom_step` | 1.5 times for each press | 4.8 | Design |
 | `restart_hold_ms` | 1,000 ms | 4.13 | Long enough not to happen by a slip |
 
-The first four are the pipeline's, in `config.toml`. `fade_ms` is file 07's.
+The first ten are the pipeline's, in `config.toml`, and the others are the interface's.
+`fade_ms` is file 07's. The measures of a plate and of what is drawn on and round it, which
+4.1, 4.6, 4.7, 4.12 and 4.18 give in units and in px, are the design's own and are not
+settings. One of them is set by eye all the same: the height of a character, 0.92 units,
+with `read_px` and `unmet_ink` on the bundled face (section 7).
 
 ### 4.17 The shared example
 
