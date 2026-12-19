@@ -711,7 +711,7 @@ look of this sheet.
 |---|---|
 | A tone's cell | A square of 0.8 on a side. It stands 0.16 in from the two sides of its quarter that are edges of the place, and 0.04 from the two that face the other quarters, so that the four cells of a place are read as one group. |
 | A cell's corners | A radius of 0.12 of the cell's own side |
-| The neutral tone's cell | A square of 0.42 on a side, with its centre on the point where the four quarters meet. It lies over the corners of the four cells, and a rim of Paper is kept clear round it, 0.05 wide and never under 1.5 px. |
+| The neutral tone's cell | A square of 0.42 on a side, with its centre on the point where the four quarters meet. It lies over the corners of the four cells, and a rim of Paper is kept clear round it, 0.05 wide and never under 1.5 px, with its corners rounded about the same centres as the cell's. The rim, the cell and what stands on the cell are drawn after the four cells of the place and what stands on them, and so cover whatever of a band or a pitch shape lies beneath them. In this alone the sheet leaves the order of 4.15, which draws every plate before any band or character. |
 | The neutral tone's pitch shape | A dot 0.176 across, with its centre 0.021 above the centre of its cell |
 | The box of every other pitch shape (file 07 section 4.15) | 0.54 on a side, centred across its cell, with its centre 0.04 above the cell's, which leaves room beneath it for a spelling |
 | The line of a pitch shape | 0.055 wide and never under 1.25 px, with round ends |
@@ -1302,7 +1302,8 @@ characters' own squares, 28,134 threads of which 376 were stitches, and 47 marks
 13. The numbers of a route.
 14. The regions' marks, and last the mark of a selected region.
 
-A card and the detail view are laid over the sheet.
+On the sounds sheet the neutral tone's cell is drawn out of this order, after the four
+cells of its place (4.5). A card and the detail view are laid over the sheet.
 
 ### 4.16 Settings and starting values
 
@@ -1656,7 +1657,9 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      sound's cell is the scale's colour for its value, with no outline, and its shape is
      white on a value under `white_below`. A cell whose value is `inferred` is white with
      a band of the scale's colour. A cell smaller than the lower end of `lod_char_px` is
-     its square alone, and an unmet one has nothing on it (4.5).
+     its square alone, and an unmet one has nothing on it. A neutral tone's cell and its
+     rim of Paper hide the band and the pitch shapes of the four cells of its place
+     wherever those lie beneath them (4.5).
    - The sounds sheet opens with the corner of its table, where its first row and first
      column begin, on the top-left corner of the stage, which is not that of the stage's
      square, and with a quarter at the upper end of `lod_char_px`. A made-up table small
