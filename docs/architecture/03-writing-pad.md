@@ -20,7 +20,7 @@ Decisions taken for this module:
 | Stroke order | One accepted order, the mainland standard. A right shape in the wrong order is a failed answer. |
 | Handwriting grade | Every character also gets a grade for how close it is to an acceptable read. |
 | Ink | The line runs through the points as they came and is not smoothed: it is drawn thick and steady instead. The brush is the one the owner approved in hands-on test 1 (4.6). Its weight, its ends and the force taken as full are the learner's to set, in the program's settings and with no key on the pad. |
-| Force | Never part of scoring. It shapes the ink only: brush width follows force and, inversely, speed, and falls to a hair where the force falls to nothing. The documented path is expected to give no force below a click, so force is to come from a second, optional reader on the private multitouch framework, used for ink and nothing else (4.1). Agreed after reading an open-source tool that reads force this way. It is built if hands-on test 1 finds steady pressure there during moving strokes, and none on the documented path. |
+| Force | Never part of scoring. It shapes the ink only: brush width follows force and, inversely, speed, and falls to a hair where the force falls to nothing. The documented path gives no force below a click, so force comes from a second, optional reader on the private multitouch framework, used for ink and nothing else (4.1). Agreed after reading an open-source tool that reads force this way. It was to be built if hands-on test 1 found steady pressure there during moving strokes, and none on the documented path. The test found both (section 7). |
 | Capture | Apple's documented touch events, through a native layer over the web view. No special permissions. The private multitouch framework stays a switchable fallback for capture as a whole. |
 | Stray gestures | Accepted. When one takes focus away the pad pauses and the answer is marked as interrupted. One that takes no focus is not seen by the pad (4.1). |
 
@@ -81,7 +81,7 @@ fixes every field.
 | `device.source` | `appkit-touch`, `multitouch-private` or `pointer`. |
 | `device.width_mm`, `height_mm` | Physical size of the surface, read from the device. With a mouse there is no surface, and this is the size the stage was laid out for (4.2). |
 | `device.rate_hz` | Median rate at which points arrived during this attempt. |
-| `device.force_source` | Where the force in the points came from, which is also what says the unit it is in: `none`, `appkit-pressure` (the documented pad-level value) or `multitouch-private` (the force reader of 4.1). |
+| `device.force_source` | Where the force in the points came from, which is also what says the unit it is in: `none`, or `multitouch-private` (the force reader of 4.1). The documented path's pressure is never stored as a force (4.1). |
 | `box` | The writing square, in pad coordinates. |
 | `chars` | One entry per character written, with the time it was marked done. |
 | `strokes[].char` | Which character the stroke belongs to. |
@@ -395,27 +395,35 @@ of the display. Read by receipt, a stroke's points would have false speeds and a
 false time. The trace's `t` is the event's time counted from the attempt's first contact.
 
 **Force on the documented path.** It reports no force per finger. It reports one pressure
-value for the whole pad, and that value is expected to exist only once the pad has been
-pressed down to a click. A finger writing lightly, with no click, is therefore expected to
-give no force at all. The pad reads pressure only from the events that carry it and
-records `force` as null otherwise. If the hands-on test finds pressure below the click
-after all, it is used.
+value for the whole pad, and that value exists only once the pad has been pressed down
+to a click. Hands-on test 1 measured it: of 3,271 moving samples of light strokes and
+1,063 of normal ones, none carried a pressure. The value begins at the click, counts
+from 0 within each of the pad's two stages, and starts from 0 again at the second. A
+finger writing lightly, with no click, therefore gives no force at all on this path, and
+the pressure of a click says nothing of the pressure of writing. The pad stores no force
+from this path.
 
 **The force reader.** Real force while writing lightly is available from the private
 multitouch framework. An open-source weighing tool, TrackWeight, reads it there, and its
 source and the library under it were read for this design. For every scan of the pad the
 framework hands over one record per finger in contact, with a position from 0 to 1, a
-timestamp and a pressure value, whether or not the pad is clicked. So a second reader is
-planned beside the documented path:
+timestamp and a pressure value, whether or not the pad is clicked. So a second reader
+runs beside the documented path, as it did in hands-on test 1:
 
 - **It is used for ink and nothing else.** Positions, the choice of the pen, the cursor
   and everything that is scored stay on the documented path. No scorer reads force.
 - **Matching.** For each point from the documented path, the reader's newest scan is
   searched for the contact nearest in position. Both paths measure from 0 to 1 from the
-  lower left. With one finger writing there is one candidate. If the nearest contact is
-  farther than `force_match_max`, or the scan is older than `force_stale_ms`, the point's
-  force is null. The two limits go together: at the fastest stroke the brush allows for,
-  a scan of that age is still within that distance of the pen.
+  lower left. With one finger writing there is one candidate; with a palm down beside it
+  there are two, and the nearest is taken. If the nearest contact is farther than
+  `force_match_max`, or the scan is older than `force_stale_ms`, the point's force is
+  null. The two limits are guards, and they go together: at `brush_fast` the finger
+  travels less than `force_match_max` in `force_stale_ms`. In hands-on test 1 they were
+  seldom reached: 997 points in 1,000 found a contact, 0.4 mm away at the median, in a
+  scan 4 ms old. A scan's age is counted from the moment the reader received it, since
+  the record's own time runs about 2 in 100 slow. The newest scan is often the later of
+  the two, because a point of the documented path reaches the core after its own time
+  (above).
 - **Scale.** The trace stores the raw value as it is (2.1), so nothing is lost; the brush
   divides it by `force_full`, the force taken as full, and caps the result at 1 when it
   draws (4.6). The tool's author takes the raw value to be grams, with less than full
@@ -434,13 +442,17 @@ planned beside the documented path:
   the private framework.
 - **It reads the device the pen is on.** It takes the device whose size matches the one
   the documented path reports for the pen's touch, whether that is the built-in trackpad
-  or an external one. With no match it stays off. The first device in the framework's
+  or an external one. The framework gives a surface's size in hundredths of a millimetre,
+  and its figure for this laptop's pad, 127.40 by 77.59 mm, is up to 0.8 in 100 larger
+  than the documented path's. A size therefore matches within 2 in 100, since an exact
+  match would leave the reader off. With no match it stays off. The first device in the framework's
   list is not trusted: on a laptop with a Touch Bar, as this one is, the Touch Bar has
   been reported to come first.
 - **It guards itself.** The binding is this project's own: about a dozen C declarations
   and one record of 96 bytes, with pressure at byte 52. Nothing in the framework says when
   that layout changes, and neither library read handles a change. So the reader checks its
-  first scans: positions between 0 and 1, time moving forward, pressure not negative. If
+  first scans: positions between 0 and 1, the time of receipt moving forward, pressure
+  not negative. If
   they fail, or a function is missing, it switches itself off for the session. Its
   callback is declared as returning a number and returns zero. One unconfirmed report says
   that a callback returning nothing stops the system's own swipes on a later system beta,
@@ -450,9 +462,12 @@ planned beside the documented path:
 The reader needs the app to run outside the system's sandbox, which it does. It asks for no
 permission that the tools read were seen to request.
 
-What no source shows is the pressure value while a finger moves. The weighing tool tells
-its user to keep the finger still. Whether a light, moving stroke gives a steady, usable
-value is the first thing hands-on test 1 measures.
+No source showed the pressure value while a finger moves: the weighing tool tells its
+user to keep the finger still. Hands-on test 1 measured it. Of the samples of moving
+strokes, 998 in 1,000 carried a pressure. The value was steady along a stroke, told
+light, normal and firm strokes apart, with medians of 16, 139 and 715, and followed the
+finger's speed little. In the owner's writing with the brush drawn, 98 moving points in
+100 carried a force.
 
 **Leaving write mode.** Write mode ends when the app or window loses focus, when the
 machine sleeps, when whoever took the pad gives it back (4.4), or when anything fails. In
@@ -1117,7 +1132,7 @@ been tested on real traces.
 | Choice | Why | Evidence | Fallback |
 |---|---|---|---|
 | AppKit touch events on a native layer above the web view | Documented, needs no permission, gives absolute positions and device size | Research pass: Apple's documentation; WebKit and Tauri source show the web view does not handle these events. One open-source demo combines them with a frozen, hidden cursor. Not run in Tauri. | The private multitouch framework behind a build switch; then mouse drag |
-| A force reader on the private multitouch framework, through this project's own binding in Rust | The only known source of force below a click. Its interface is plain C, so no Swift or Objective-C is needed. | Read in source, not run: TrackWeight and the library under it (both MIT) take one pressure value per finger from the framework's contact callback, with no click, and the functions they call are all listed in this machine's macOS 26.5 SDK. A published Rust crate binds the same record with the same layout. No source shows the value during a moving stroke. | Ink from speed alone |
+| A force reader on the private multitouch framework, through this project's own binding in Rust | The only known source of force below a click. Its interface is plain C, so no Swift or Objective-C is needed. | Read in source: TrackWeight and the library under it (both MIT) take one pressure value per finger from the framework's contact callback, with no click, and the functions they call are all listed in this machine's macOS 26.5 SDK. A published Rust crate binds the same record with the same layout. Run in hands-on test 1: the record's size and the place of its pressure held on this machine, and the value was steady during moving strokes (4.1). | Ink from speed alone |
 | `objc2` 0.6 and `objc2-app-kit` 0.3 for AppKit access | Already dependencies of Tauri 2.13 | Research pass: crate metadata | None needed |
 | Direct system calls for the cursor | Tauri's cursor-position call re-attaches the cursor | Research pass: Tauri's window source | None needed |
 | A Tauri channel for live points | Tauri's documentation describes channels as built for ordered, fast delivery, and events as not | Research pass | Draw live ink in the native layer |
@@ -1157,10 +1172,10 @@ been tested on real traces.
 |---|---|---|
 | Touches reach a native layer above the web view in a Tauri window while the cursor is parked, frozen and hidden, and still do after sleep and after switching apps | Hands-on test 1 | The private framework, or mouse drag |
 | The trackpad delivers points fast enough to keep small hooks, and at a steady rate | Log the rate in the same test | Lower `resample_n`; lighter smoothing |
-| The pad-level pressure value is absent below a click, as reported and not measured here | Same test | If it is present after all, use it and leave the force reader out |
-| The private framework reports a steady, usable pressure while a finger moves lightly, not only while it rests | The first measurement of the same test: log pressure against speed over real strokes | Ink from speed alone |
-| The force reader's contacts can be matched to the documented path's touches by position | Same test: share of points that find a contact within `force_match_max` | Match by time as well; or take position from the reader too |
-| A resting palm does not change the pressure reported for the writing finger | Same test, palm down and palm up | Ignore force while a second contact is down |
+| The pad-level pressure value is absent below a click | Hands-on test 1 found it so: none of 4,334 moving samples below a click carried a pressure, and no event of the pad's unpressed stage carried a value | Not needed |
+| The private framework reports a steady, usable pressure while a finger moves lightly, not only while it rests | Hands-on test 1 found it so: 998 moving samples in 1,000 carried a pressure, light, normal and firm strokes read 16, 139 and 715 at the median, and the value followed speed little (4.1) | Ink from speed alone, which is still what is drawn where the reader is off |
+| The force reader's contacts can be matched to the documented path's touches by position | Hands-on test 1 found it so: 997 points in 1,000 found a contact, 0.4 mm away at the median and 1.3 mm at the 95th point in 100, and every stroke was seen by both paths | Match by the scan's time of receipt as well; or take position from the reader too |
+| A resting palm does not change the pressure reported for the writing finger | Hands-on test 1 found it so for a light heel at the pad's right rim: the finger read 47 at the median with the heel down and 49 with it free. The manner of the hand moved the reading more than the heel did. A heavier palm, and a heel wholly on the glass, were not tried | Ignore force while a second contact is down |
 | The reader's checks on its first scans catch a changed record layout | Feed it records of a wrong size in a test | Tie the reader to system versions it has been run on |
 | Reading the private framework while a character is being written does not disturb system gestures or other apps | Use over a week | Leave the reader out |
 | The cursor comes back after the app is killed: visible, and moving with the trackpad. Hiding and detaching are both expected to end with the process (4.1). | Hands-on test 1: kill the app outright in write mode, once in a step that chooses and once in the middle of a character | A small watchdog process, which shows the cursor and attaches it when the app's process ends |
@@ -1324,8 +1339,8 @@ data. The rest follow at step 4.
     scored. The share of good characters refused and bad ones accepted is reported, and the
     thresholds are set from it. The same set gives the share of carefully written characters
     that were refused, by kind of error, which file 07 holds to `slip_max`.
-13. **Force reader.** Built only if hands-on test 1 finds usable pressure from the private
-    framework during moving strokes, and none on the documented path.
+13. **Force reader.** Built because hands-on test 1 found usable pressure from the private
+    framework during moving strokes, and none on the documented path (section 7).
     - It runs while a trace is open and at no other time. With the pad held through a
       step that only chooses, it is not running. It is running again for the next written
       answer, and after sleep once writing resumes.

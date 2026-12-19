@@ -224,8 +224,8 @@ Designed in full in [03-writing-pad.md](03-writing-pad.md). In outline:
   settings. Force is never scored.
 - **macOS approach:** a native layer above the web view reads absolute finger positions
   from Apple's documented touch events, with the cursor parked, frozen and hidden. The
-  private multitouch framework is a switchable fallback for capture, and the planned
-  source of force for the ink: the documented path gives none below a click. If that
+  private multitouch framework is a switchable fallback for capture, and the source of
+  force for the ink: the documented path gives none below a click. If that
   reader is absent or fails, the ink follows speed and nothing else changes.
 - **Scoring (Rust, replayable on saved traces):** written strokes are assigned to reference
   strokes as a set, and order is read off the assignment, so order errors are reported
