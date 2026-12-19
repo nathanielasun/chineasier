@@ -1,7 +1,8 @@
 // Part 19 (statement 23, round seven): the brush, drawn as the owner writes. With the pad held, the
 // page shows one example character at a time above the stage, and the owner writes it. Each point
 // of the pen comes with its two widths from the application (`brush.rs`, through `force.rs`): `g`
-// for ends that thin and `g_full` for ends that stay full, each from 0 to 1 of the weight's range.
+// for ends that thin and `g_full` for ends that stay full, each from 0 to 1 of the way from the
+// hair, 0.15 mm of the pad, to the weight's greatest width (round eight, R1).
 //
 // Drawing (N4). The stage has the pad's proportions (`h.padStage`), so a millimetre of the pad is
 // the same length across and down. A stroke is drawn as a filled outline through the raw points,
@@ -23,16 +24,20 @@ F1.register({
     // The eight characters, in the brief's order, and the ninth step's free writing (N5).
     const CHARACTERS = ['十', '三', '小', '口', '日', '永', '好', '我'];
     const STEPS = [...CHARACTERS, ''];
-    // The weights, in mm of the pad: the width at g 0 and at g 1.
+    // The weights, each its greatest width in mm of the pad, the width at g 1 (`WEIGHT_HI_MM`); the
+    // width at g 0 is the hair of every weight (`BRUSH_HAIR_MM`), so that a touch with almost no
+    // force still leaves a trace (round eight, R1).
+    const HAIR_MM = 0.15;
     const WEIGHTS = {
-      1: { lo: 0.8, hi: 2.9, words: '0.8 to 2.9 mm' },
-      2: { lo: 1.1, hi: 3.8, words: '1.1 to 3.8 mm' },
-      3: { lo: 1.4, hi: 5.0, words: '1.4 to 5.0 mm' },
+      1: { hi: 2.9, words: 'up to 2.9 mm' },
+      2: { hi: 3.8, words: 'up to 3.8 mm' },
+      3: { hi: 5.0, words: 'up to 5.0 mm' },
     };
     const ENDS = { thin: 'thinning', full: 'full' };
     // A point that came with no width: only where the reader does not run, so that the
-    // application wrote no `brush` line for it. Drawn at the rule's width for no force at rest.
-    const NO_WIDTH = 0.76;
+    // application wrote no `brush` line for it. Drawn at the rule's width for no force at rest,
+    // `brush_no_force` raised to `BRUSH_GAMMA`.
+    const NO_WIDTH = Math.pow(0.6, 0.7);
     const INK = '#1d1d1d';
     const KEYS = ['1', '2', '3', 'E', 'Space', 'Return'];
     const look = { weight: 2, ends: 'thin' };
@@ -42,11 +47,12 @@ F1.register({
 
     await h.setPart(19, 'brush');
     h.say(`<h1>Part 19: the brush</h1>
-      <p>The ink is drawn as a brush: its width comes from how firmly you press, and fast strokes are a little thinner.
+      <p>The ink is drawn as a brush: its width comes from how firmly you press, from a hair at the lightest touch to the
+      weight's full width, and fast strokes are a little thinner.
       A character is shown above the stage, eight in turn and then a free page. Write each with your finger, as you would.</p>
       <p>While a character stands, keys change how the same writing is drawn, and the strokes after it:</p>
-      <p><kbd>1</kbd> the light weight, 0.8 to 2.9 mm on the pad; <kbd>2</kbd> the middle weight, 1.1 to 3.8 mm (the start);
-      <kbd>3</kbd> the heavy weight, 1.4 to 5.0 mm.</p>
+      <p><kbd>1</kbd> the light weight, up to 2.9 mm on the pad; <kbd>2</kbd> the middle weight, up to 3.8 mm (the start);
+      <kbd>3</kbd> the heavy weight, up to 5.0 mm. Whatever the weight, the lightest touch draws a hair.</p>
       <p><kbd>E</kbd> the ends of the strokes: thinning as the finger lifts (the start), or full to the end.</p>
       <p><kbd>Space</kbd> clears the stage, to write the character again. <kbd>Return</kbd> goes on to the next.</p>
       <p>Write each character whole. Press <kbd>Return</kbd> while the writing is still on the stage.
@@ -102,10 +108,11 @@ F1.register({
       heads.height = s.h;
     };
     sizeHeads();
-    // The radius in pixels of the canvas of a point of width share `g`, at the weight that stands.
+    // The radius in pixels of the canvas of a point of width share `g`, at the weight that stands:
+    // half of `width_mm`, the hair plus the rest of the weight's greatest width times `g`.
     const radius = (g) => {
       const w = WEIGHTS[look.weight];
-      return ((w.lo + (w.hi - w.lo) * g) / 2) * (ink.width / mm[0]);
+      return ((HAIR_MM + (w.hi - HAIR_MM) * g) / 2) * (ink.width / mm[0]);
     };
     const share = (p) => (look.ends === 'thin' ? p.g : p.gf);
     const place = (p) => [p.x * ink.width, (1 - p.y) * ink.height];
