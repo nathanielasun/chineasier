@@ -803,7 +803,9 @@ fields sheet. The sounds sheet has two sizes of its own (4.5).
 - **Marks and words are never on the stage together.** `marks_px` ends where `read_px`
   begins, so the last mark is gone at the size at which the first character begins to
   show. A picture laid over faint words makes both hard to read. Whatever the two ranges
-  become, the upper end of `marks_px` is never over the lower end of `read_px`.
+  become, the upper end of `marks_px` is never over the lower end of `read_px`. One mark
+  is the exception: that of a region that is selected, which stays to show what is
+  selected and goes only as the characters come (4.8).
 - **Further out than `read_px`, a tile is its plate alone**, in the colour and with the
   edge of its state (4.6). The white plates of the unmet words show how far the sheet
   reaches, and the lanes show where one kind of meaning ends and the next begins (4.3). No
@@ -1520,7 +1522,8 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      gap between them, inside its two corner marks.
    - Each strength is what 4.7 gives for the `p` of the frame: nothing below the lower end
      of its range, full above the upper end, and a half at the middle. In no frame is a
-     region's mark on the stage with a character.
+     region's mark on the stage with a character, but for the mark of a selected region:
+     its strength and the characters' make 1 together in every frame (4.8).
    - With the sheet slid across the stage at one distance, no strength changes from frame
      to frame, and every tile whose block touches the stage is drawn in every frame.
    - Over a pinch from the furthest view to the nearest in steps of one per cent, no
