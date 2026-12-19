@@ -1298,7 +1298,7 @@ A card and the detail view are laid over the sheet.
 | `p_far` | 4 px to a unit | 4.7 | Design: the lower end of `marks_px`, where the marks are in full |
 | `p_near` | 48 px to a unit | 4.7 | Design: a character is then 44 px high, and nothing more is shown beyond |
 | `look_ms` | 600 ms | 4.5, 4.8 | Own guess. File 07's `tile_dwell_ms` is the like value for a sound tile |
-| `unmet_ink` | 0.5 | 4.5, 4.6 | Design: plainly paler than Ink, and still a shape on a white plate at the smallest size at which characters are drawn. Set on the bundled face (section 7), where thin strokes look fainter. |
+| `unmet_ink` | 0.5 | 4.5, 4.6 | Design: plainly paler than Ink, and still a shape on a white plate at the smallest size at which characters are drawn, as a pitch shape is on the paper of an unmet sound's cell. Set on the bundled face (section 7), where thin strokes look fainter. |
 | `white_below` | 1/3 | 4.6 | Design: the two darkest stops of the scale, on which Ink is hard to read |
 | `family_rest_ms` | 180 ms | 4.8, 4.18 | Own guess. In a trial, a selection slid across the first day's sheet in 1.5 s lit no family. To be judged by hand (section 7). |
 | `frontier_cost` | The allowances in force, summed over the three kinds, as `learner_propose` returns them with the loop on offer (file 02 section 4.9) | 4.6 | What the next loop could teach |
