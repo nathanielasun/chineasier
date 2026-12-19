@@ -1515,6 +1515,7 @@ def s018(s: Session):
 BRUSH_STEP_CAP_MS = 50.0  # brush_step_cap_ms
 BRUSH_FIRST_DT_MS = 8.0  # the first point's dt, which has no effect
 FORCE_FULL = 200.0  # force_full as the part starts; a point whose line has no `full` above 0 is reckoned at it
+FORCE_FULLS = (120.0, 200.0, 320.0)  # the values the key F steps the force taken as full through (R2)
 BRUSH_NO_FORCE = 0.6  # brush_no_force, a share and not a force
 BRUSH_RISE_MS = 10.0  # brush_rise_ms
 BRUSH_FALL_MS = 10.0  # brush_fall_ms, ends that thin
@@ -1668,6 +1669,8 @@ def s023(s: Session):
         per_scan[line.get("scan")] = per_scan.get(line.get("scan"), 0) + 1
     weights = {w: sum(1 for line in kept if num(line.get("weight")) == w) for w in (1, 2, 3)}
     ends = {e: sum(1 for line in kept if line.get("ends") == e) for e in ("thin", "full")}
+    # R6: the steps that ended on each force taken as full; a line with another `full`, or none, is in none of the three.
+    fulls = {f: sum(1 for line in kept if logged_full(line) == f) for f in FORCE_FULLS}
     ages = [num(line.get("age_ms")) for line in brush if num(line.get("age_ms"), -1.0) != -1]
     dists = [num(line.get("dist_mm")) for line in brush if num(line.get("dist_mm"), -1.0) != -1]
     numbers = {
@@ -1685,6 +1688,9 @@ def s023(s: Session):
         "kept_weight_3": float(weights[3]),
         "kept_ends_thin": float(ends["thin"]),
         "kept_ends_full": float(ends["full"]),
+        "kept_full_120": float(fulls[120.0]),
+        "kept_full_200": float(fulls[200.0]),
+        "kept_full_320": float(fulls[320.0]),
         "redrawn_points": float(len(redrawn)),
         "right": right,
         "seen": seen,
@@ -1713,6 +1719,9 @@ def s023(s: Session):
         weight = max((1, 2, 3), key=lambda w: (weights[w], -w))
         end = "full" if ends["full"] > ends["thin"] else "thin"
         notes.append(f"The weight kept most often was {weight} and the ends kept most often were {end}.")
+    if any(fulls.values()):
+        full_most = max(FORCE_FULLS, key=lambda f: (fulls[f], -f))  # the least on a tie
+        notes.append(f"The force taken as full kept most often was {full_most:g}.")
     return ("holds" if holds else "fails"), numbers, notes
 
 
