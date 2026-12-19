@@ -25,7 +25,7 @@
 // painted is logged as part 8 logs it (`ink` lines and a `clock` line).
 //
 // The force taken as full (round eight, R2). The application gives each point the force taken as
-// full that stands when it comes (200 at the start), and its widths for that value. The key F
+// full that stands when it comes (120 at the start), and its widths for that value. The key F
 // steps it through 120, 200 and 320: the page tells the application, works the widths of the
 // writing on the stage out again by its own copy of the rule, from the time, place and force it
 // holds of each point, draws the writing again, and logs each point it worked out again.
@@ -54,11 +54,12 @@ F1.register({
     // `brush_no_force` raised to `BRUSH_GAMMA`.
     const NO_WIDTH = Math.pow(0.6, 0.7);
     // The force taken as full, in the device's number, that the key F steps through, in order
-    // (`FORCE_FULLS`); the part starts at 200 (`FORCE_FULL`) (round eight, R2).
+    // (`FORCE_FULLS`); the part starts at 120 (`FORCE_FULL`), so that the first press gives 200
+    // (round eight, R2, and its second pass, R11).
     const FULLS = [120, 200, 320];
     const INK = '#1d1d1d';
     const KEYS = ['1', '2', '3', 'E', 'F', 'Space', 'Return'];
-    const look = { weight: 2, ends: 'thin', full: 200 };
+    const look = { weight: 2, ends: 'thin', full: 120 };
     // The presses of F in this part's start: the number of the page's redraw, on its lines.
     let presses = 0;
 
@@ -118,7 +119,8 @@ F1.register({
       <kbd>3</kbd> the heavy weight, up to 5.0 mm. Whatever the weight, the lightest touch draws a hair.</p>
       <p><kbd>E</kbd> the ends of the strokes: thinning as the finger lifts (the start), or full to the end.</p>
       <p><kbd>F</kbd> steps the force taken as full through 120, 200 and 320: how firmly you press for the weight's full
-      width, 200 at the start, 120 for a lighter hand and 320 for a firmer one.</p>
+      width, 120 at the start, for a lighter hand, and 200 and 320 for a firmer one.
+      If your ordinary strokes look too thin or too thick, press <kbd>F</kbd>: the foot shows the force taken as full.</p>
       <p><kbd>Space</kbd> clears the stage, to write the character again. <kbd>Return</kbd> goes on to the next.</p>
       <p>Write each character whole. Press <kbd>Return</kbd> while the writing is still on the stage.
       On the free page, write a good deal.</p>
