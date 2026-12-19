@@ -653,14 +653,13 @@ the usual table of Mandarin syllables, so the sheet matches any printed one.
   - An unmet sound's cell is paper with no outline, and its shape is Ink at `unmet_ink`.
   - A cell on a shown route, and the one under the finger or selected, have round them the
     lines that 4.6 draws round a plate.
-- **A small cell is plain.** The pitch shape is drawn once a quarter is `lod_char_px` on
-  the screen, and a smaller cell is a plain square in its colour and outline. An unmet
-  one, being paper, then has a dot of Guide a third of its width at its centre, so that
-  the table's extent can be seen.
-- **Neither size is a line that a thing appears at.** The pitch shape, and the spelling
-  below, come in by a fade, as everything on the map does (4.7): each has no strength
-  where a quarter is at its setting and full strength where it is a third larger, with the
-  smooth step between.
+- **A small cell is plain.** The pitch shape comes in across `lod_char_px`, which is a
+  range of two sizes of a quarter on the screen (4.16): it has no strength at the lower
+  end and its full strength at the upper, with the smooth step of 4.7 between. A cell
+  smaller than the lower end is a plain square in its colour and outline. An unmet one,
+  being paper, then has a dot of Guide a third of its width at its centre, so that the
+  table's extent can be seen, and the dot goes as the shape comes. Nothing on this sheet
+  appears at one size, for the reason 4.7 gives.
 - **The sheet has one view.** A sound has an oral value and no other, so the sheet is
   read, tried and started over in `oral`, whatever view another sheet was left in, and the
   view keys do nothing here.
@@ -668,7 +667,8 @@ the usual table of Mandarin syllables, so the sheet matches any printed one.
   that is a look (4.9).
 - **A row or a column has no heading.** The sheet is read by ear.
 - **A spelling** is written under a cell's pitch shape, in the Latin face, for each
-  sound that `map_spelled` lists, once a quarter is `lod_chars_px` on the screen.
+  sound that `map_spelled` lists. It comes in across `lod_chars_px`, as the pitch shape
+  does across its own range.
 - Sliding, pinching, selecting, "show more", "go on" and the destination key work as on
   the meanings sheet. Search does not.
 
@@ -782,7 +782,7 @@ the others in Guide. The map opens in `combined`.
 
 How far the sheet is seen from is one number: `p`, the count of px that one unit takes on
 the screen (4.6). Nearer is a greater `p`. This section is of the meanings sheet and the
-fields sheet. The sounds sheet has two sizes of its own (4.5).
+fields sheet. The sounds sheet has two ranges of its own (4.5).
 
 **Everything that changes with distance is a fade, worked out from `p` alone.**
 
@@ -1255,8 +1255,8 @@ A card and the detail view are laid over the sheet.
 | `white_below` | 1/3 | 4.6 | Design: the two darkest stops of the scale, on which Ink is hard to read |
 | `family_rest_ms` | 180 ms | 4.8, 4.18 | Own guess. In a trial, a selection slid across the first day's sheet in 1.5 s lit no family. To be judged by hand (section 7). |
 | `frontier_cost` | The allowances in force, summed over the three kinds, as `learner_propose` returns them with the loop on offer (file 02 section 4.9) | 4.6 | What the next loop could teach |
-| `lod_char_px` | 28 px | 4.5 | Own guess: a pitch shape in a smaller quarter is no longer a shape |
-| `lod_chars_px` | 120 px | 4.5 | Design |
+| `lod_char_px` | 28 to 37 px | 4.5 | Own guess: a pitch shape in a quarter under 28 px is no longer a shape. The upper end is a third over the lower, as that of `read_px` is. |
+| `lod_chars_px` | 120 to 160 px | 4.5 | Design, with its upper end a third over the lower as well |
 | `draw_max` | 60,000 plates | 4.7, 4.15 | The size the sheet is designed for, with room |
 | `zoom_step` | 1.5 times for each press | 4.8 | Design |
 | `restart_hold_ms` | 1,000 ms | 4.13 | Long enough not to happen by a slip |
