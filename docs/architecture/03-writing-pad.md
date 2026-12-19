@@ -998,7 +998,7 @@ The pad produces the signals of file 00 section 5.6 for a handwritten answer.
 |---|---|
 | `first_action_ms` | From the start of the prompt to the first contact. The pad does not see the prompt: the holder gives its time to `pad_finish`, and the trace keeps the figure (2.1). |
 | `active_ms` | For one character, from the first contact to the last lift, less any interruptions. For a word, the sum of its characters' working times; the gaps between characters are not working time. |
-| `pauses` | A gap longer than `pause_ms` between one stroke's lift and the next contact, or a stall inside a stroke: slower than `stall_speed` for longer than `stall_ms`. Count and total length. |
+| `pauses` | A gap longer than `pause_ms` between one stroke's lift and the next contact, or a stall inside a stroke: slower than `stall_speed` for longer than `stall_ms`. The pad sends no point while the finger is still, so a stall is read from two neighbouring points, by the time between them and the distance between them, and not from a run of slow points. Count and total length. |
 | `undos` | Strokes removed with the remove key. One per stroke. |
 | `restarts` | Uses of clear while at least one stroke was on the pad. |
 | `interruptions` | Times write mode ended and resumed during the answer, or the key card was opened. Count and total length. |
@@ -1095,7 +1095,7 @@ been tested on real traces.
 | `legible_pass` | 0.6 | 4.8 | Own guess |
 | `part_place_weight` | 0.3 | 4.8 | Own guess |
 | `part_fault_max` | 0.3 | 4.8 | Own guess. It must stay under one half, so that a part written wrongly loses credit in file 02 and never gains it; at 0.3 it loses a little more than a part about which nothing was reported |
-| `pause_ms`, `stall_speed`, `stall_ms` | 1000 ms, 2 mm/s, 400 ms | 4.9 | Own guess |
+| `pause_ms`, `stall_speed`, `stall_ms` | 1000 ms, 2 mm/s, 400 ms | 4.9 | Own guess. In hands-on test 1 the owner's strokes held 138 gaps of over 12 ms between points, the longest 1.1 s, with 0.06 mm moved across them |
 | `lookover_max_ms` | 1000 ms | 4.9 | Own guess, set equal to `pause_ms`: a look of a second is a look, and longer is thinking |
 | `stale_touch_ms` | 2000 ms | 6 | Own guess. It is acted on only when the next contact begins, since a finger held still is silent: for 5.5 s in hands-on test 1 |
 
