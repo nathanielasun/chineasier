@@ -690,15 +690,16 @@ impl Player {
     /// stage; Return otherwise. The page asks again after every key, with what then stands.
     ///
     /// Round eight (R8): F at the fourth, sixth and eighth steps, with the step's strokes on the
-    /// stage, so that the force taken as full goes 200, 320, 120 and back to 200, each value is
-    /// kept at a Return (steps 1 to 3 at 200, 4 and 5 at 320, 6 and 7 at 120, 8 and 9 at 200), the
-    /// strokes are written at each of the three, and the page's redraw is logged three times.
+    /// stage, so that the force taken as full goes from the part's start, 120 (its second pass,
+    /// R11), to 200, 320 and back to 120, each value is kept at a Return (steps 1 to 3 at 120, 4
+    /// and 5 at 200, 6 and 7 at 320, 8 and 9 at 120), the strokes are written at each of the
+    /// three, and the page's redraw is logged three times.
     fn brush(&mut self, detail: &Value) {
         let step = detail.get("step").and_then(Value::as_u64).unwrap_or(1);
         let on_stage = detail.get("strokes").and_then(Value::as_u64).unwrap_or(0);
         let weight = detail.get("weight").and_then(Value::as_i64).unwrap_or(2);
         let ends = detail.get("ends").and_then(Value::as_str).unwrap_or("thin");
-        let full = detail.get("full").and_then(Value::as_i64).unwrap_or(200);
+        let full = detail.get("full").and_then(Value::as_i64).unwrap_or(120);
         let cleared = detail.get("cleared").and_then(Value::as_bool).unwrap_or(false);
         if on_stage == 0 {
             let index = usize::try_from(step.saturating_sub(1)).unwrap_or(0);
@@ -710,9 +711,9 @@ impl Player {
         let key = match step {
             1 if !cleared => "Space",
             3 if ends == "thin" => "E",
-            4 if full == 200 => "F",
-            6 if full == 320 => "F",
-            8 if full == 120 => "F",
+            4 if full == 120 => "F",
+            6 if full == 200 => "F",
+            8 if full == 320 => "F",
             9 if weight == 2 => "1",
             _ => "Return",
         };
