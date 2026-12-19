@@ -653,8 +653,8 @@ the usual table of Mandarin syllables, so the sheet matches any printed one.
 
 - **A place in the table is divided in five.** The four tones fill its quarters, in the
   order first, second, fourth and third clockwise from the top left, and the neutral
-  tone is a smaller square laid over the point where they meet. A built sound fills its
-  fifth, and the rest is paper.
+  tone is a smaller square laid over the point where they meet. A built sound has its
+  cell in its fifth, and the rest is paper.
 - **A sound's cell is drawn as 4.6's table draws a plate**, for the sound's state in
   `oral`. Its pitch shape (file 07 section 4.15) stands where a plate has its characters,
   in the ink that the table gives them. So a cell and a tile are read alike:
@@ -687,7 +687,9 @@ the usual table of Mandarin syllables, so the sheet matches any printed one.
   sound that `map_spelled` lists. It comes in across `lod_chars_px`, as the pitch shape
   does across its own range.
 - **Distance on this sheet** is the size of a quarter on the screen, in px. The furthest
-  view holds the whole table, and the nearest has one quarter fill the stage's square.
+  view is the greatest size at which the whole table is on the stage with one quarter to
+  spare on each side, as 4.7 keeps one unit, and the nearest has one quarter fill the
+  stage's square.
 - **The sheet opens on the top-left corner of the table**, the first time it is shown
   after the program starts, as 4.7 has the other sheets open on their middle. The table's
   corner stands on the top-left corner of the stage: of the whole stage, and not of its
@@ -698,6 +700,24 @@ the usual table of Mandarin syllables, so the sheet matches any printed one.
   opens in it, whole.
 - Sliding, pinching, selecting, "show more", "go on" and the destination key work as on
   the meanings sheet. Search does not.
+
+**The measures of a cell** are shares of the side of a quarter, so they follow the
+distance, and the three in px are the least a width may be. They are the design's own
+and are not settings (4.16): they are those of the drawing on which the owner chose the
+look of this sheet.
+
+| What | Its measure, in quarters |
+|---|---|
+| A tone's cell | A square of 0.8 on a side. It stands 0.16 in from the two sides of its quarter that are edges of the place, and 0.04 from the two that face the other quarters, so that the four cells of a place are read as one group. |
+| A cell's corners | A radius of 0.12 of the cell's own side |
+| The neutral tone's cell | A square of 0.42 on a side, with its centre on the point where the four quarters meet. It lies over the corners of the four cells, and a rim of Paper is kept clear round it, 0.05 wide and never under 1.5 px. |
+| The neutral tone's pitch shape | A dot 0.176 across, with its centre 0.021 above the centre of its cell |
+| The box of every other pitch shape (file 07 section 4.15) | 0.54 on a side, centred across its cell, with its centre 0.04 above the cell's, which leaves room beneath it for a spelling |
+| The line of a pitch shape | 0.055 wide and never under 1.25 px, with round ends |
+| The third tone's dotted rise | Half the strength of the rest of the shape |
+| A spelling | Set at a size of 0.115 and centred across its cell, with its baseline 0.048 above the cell's lower edge. The neutral tone's is set at 0.075, beneath its dot, with its baseline 0.03 above its cell's lower edge. |
+| A spelling's ink | That of its cell's pitch shape, so an unmet sound's spelling is at `unmet_ink` |
+| The line round the neutral tone's cell, under the finger or selected | Never under 2 px wide, where 4.6 has 3 px for a plate |
 
 ### 4.6 What a tile shows
 
@@ -1318,11 +1338,11 @@ A card and the detail view are laid over the sheet.
 
 The first ten are the pipeline's, in `config.toml`, and the others are the interface's.
 `fade_ms` is file 07's. The measures of what is drawn, which 4.1, 4.5 to 4.8, 4.12, 4.15
-and 4.18 give in units and in px, are the design's own and are not settings. One of them
-is set by eye all the same: the height of a character, 0.92 units, with `read_px` and
-`unmet_ink` on the bundled face (section 7). Where it is changed, no other measure follows
-it: the lattice, the plate, the lane and the squares behind the characters stay as they
-are.
+and 4.18 give in units, in quarters of the sounds sheet and in px, are the design's own
+and are not settings. One of them is set by eye all the same: the height of a character,
+0.92 units, with `read_px` and `unmet_ink` on the bundled face (section 7). Where it is
+changed, no other measure follows it: the lattice, the plate, the lane and the squares
+behind the characters stay as they are.
 
 ### 4.17 The shared example
 
