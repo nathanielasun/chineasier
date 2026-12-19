@@ -505,7 +505,7 @@ for them. Section 6 says how the pad ends a touch that was left so.
 | Situation | What happens |
 |---|---|
 | External trackpad | Same path. The pad takes its shape from the device the first touch came from after `pad_enter`, and ignores touches from any other device until the pad is given back. Where that device is not the size the stage was laid out for, file 07 lays the stage out again, and that first touch counts for nothing. |
-| The documented path proves unreliable in the hands-on test | The private multitouch framework takes over capture as a whole, behind a build switch, through the same binding the force reader uses (4.1). It is undocumented, can break with a system update, captures touches whichever app is in front, and cannot be sandboxed. The pad would check that the app is in front before using any touch. |
+| The documented path proves unreliable, which it did not in hands-on test 1 | The private multitouch framework takes over capture as a whole, behind a build switch, through the same binding the force reader uses (4.1). It is undocumented, can break with a system update, captures touches whichever app is in front, and cannot be sandboxed. The pad would check that the app is in front before using any touch. |
 | No trackpad, or the capture layer cannot be created | Press and drag with a mouse inside the pad, cursor visible. The trace records `mouse` and `pointer`. |
 
 **A mouse has no surface to measure**, and several values in this file are in
