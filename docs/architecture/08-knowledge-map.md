@@ -310,6 +310,9 @@ centre of the next.
   corners of radius 0.2 units. So 0.6 units of paper lie between two plates in a row, and
   as much between two rows. That strip of paper is a **gutter**. It is the air that lets
   each word be read as one thing, and it is where the threads show (4.18).
+- **The middle** of the sheet is shown by a small dot of Guide, at every distance (4.15).
+  No plate can stand on that point, which lies in the gutter between the two rows that
+  meet there. It is the point round which the commonest words of every kind stand (4.3).
 - **Characters.** Slot `s`, counted from 0, has its centre `i + 1 + s` units across and at
   the middle of the block's height. A character is 0.92 units high. So every character on
   the sheet has one size, whatever the length of its word: a longer word has a longer
@@ -1227,8 +1230,8 @@ characters' own squares, 28,134 threads of which 376 were stitches, and 47 marks
 **The order of drawing**, from the bottom up:
 
 1. The sheet, in Paper.
-2. A dot of Guide at the middle of the sheet, with a radius of 0.16 units, or of 1.5 px
-   where that is more.
+2. The dot of Guide at the middle of the sheet (4.1), with a radius of 0.16 units, or of
+   1.5 px where that is more.
 3. The stitches.
 4. The threads of the families: those that are leaving, then those that are arriving.
 5. The plates.
