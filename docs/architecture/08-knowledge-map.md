@@ -644,10 +644,19 @@ the usual table of Mandarin syllables, so the sheet matches any printed one.
   tone is a smaller square laid over the point where they meet. A built sound fills its
   fifth, and the rest is paper.
 - **A sound's cell** shows its pitch shape (file 07 section 4.15) on its oral colour, or
-  pale where the sound is unmet. It takes the colours that 4.6 gives a plate in the same
-  state, with the pitch shape in the place of the characters: an unmet sound has a white
-  cell and a pale shape. The pitch shape is drawn once a quarter is `lod_char_px` on the
-  screen, and a smaller cell is its colour alone.
+  pale where the sound is unmet. A cell is a confidence square as file 07 draws one (its
+  section 4.20), and not a plate of 4.6:
+  - A met sound's cell is filled with the scale's colour for its value, inside a thin
+    outline of Ink at a quarter strength, and its shape is in Ink.
+  - Where the value rests on inference alone, the cell is paper inside an outline of the
+    scale's colour, three times as thick.
+  - An unmet sound's cell is paper with no outline, and its shape is Ink at `unmet_ink`.
+  - A cell on a shown route, and the one under the finger or selected, have round them the
+    lines that 4.6 draws round a plate.
+- **A small cell is plain.** The pitch shape is drawn once a quarter is `lod_char_px` on
+  the screen, and a smaller cell is a plain square in its colour and outline. An unmet
+  one, being paper, then has a dot of Guide a third of its width at its centre, so that
+  the table's extent can be seen.
 - **Neither size is a line that a thing appears at.** The pitch shape, and the spelling
   below, come in by a fade, as everything on the map does (4.7): each has no strength
   where a quarter is at its setting and full strength where it is a third larger, with the
@@ -1242,7 +1251,7 @@ A card and the detail view are laid over the sheet.
 | `p_far` | 4 px to a unit | 4.7 | Design: the lower end of `marks_px`, where the marks are in full |
 | `p_near` | 48 px to a unit | 4.7 | Design: a character is then 44 px high, and nothing more is shown beyond |
 | `look_ms` | 600 ms | 4.5, 4.8 | Own guess. File 07's `tile_dwell_ms` is the like value for a sound tile |
-| `unmet_ink` | 0.5 | 4.6 | Design: plainly paler than Ink, and still a shape on a white plate at the smallest size at which characters are drawn. Set on the bundled face (section 7), where thin strokes look fainter. |
+| `unmet_ink` | 0.5 | 4.5, 4.6 | Design: plainly paler than Ink, and still a shape on a white plate at the smallest size at which characters are drawn. Set on the bundled face (section 7), where thin strokes look fainter. |
 | `white_below` | 1/3 | 4.6 | Design: the two darkest stops of the scale, on which Ink is hard to read |
 | `family_rest_ms` | 180 ms | 4.8, 4.18 | Own guess. In a trial, a selection slid across the first day's sheet in 1.5 s lit no family. To be judged by hand (section 7). |
 | `frontier_cost` | The allowances in force, summed over the three kinds, as `learner_propose` returns them with the loop on offer (file 02 section 4.9) | 4.6 | What the next loop could teach |
