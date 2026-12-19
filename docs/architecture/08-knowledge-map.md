@@ -15,7 +15,7 @@ Decisions taken for this module:
 | What the map is of | Meanings. One sheet lays the words out by meaning. A character has no place of its own: it shows in each word written with it. A character's parts are on no sheet, and show in one item's detail view. Sounds have a sheet of their own, and so have the fields (file 09). |
 | One-character words | A character and its one-character word are one tile. |
 | What a tile is | A plate as long as its word, with paper between it and its neighbours. Its characters stand in one line, and every character on the sheet is of one size, whatever the length of its word. Every plate has one height, so how common a word is shows in one way alone: by how near the middle it stands. Every word that has a tile (4.1) has it from the first day. |
-| What a tile shows | A met word's plate takes its confidence colour. An unmet word is a white plate with pale characters. A word the program would teach next is a white plate with black characters and a thin black edge. |
+| What a tile shows | A met word's plate takes its confidence colour. An unmet word is a white plate with pale characters. A word the program would teach next is a white plate with black characters and a thin black edge. A sound's cell is drawn as a plate is, with its pitch shape where a plate has its characters (4.5). |
 | Threads | A thread joins two words written with a same character. At rest only the short ones between neighbours show, faintly. A selected word lights the whole family of each of its characters, which is every word written with that character, in the program's blue. |
 | Pictures | One picture marks a region from far out, and the region's card shows three. A picture appears on a card beside a tile. A region has no name. A field keeps its English name (file 09). |
 | Distance | Whatever comes or goes with distance fades across a range of sizes, and nothing changes while the sheet only slides. A sheet opens on words that can be read: whole where it is small enough for that, and otherwise on its middle. It can be seen from further out than holds it whole, so that the regions' pictures, which 4.7 keeps off the stage where words show, with one exception, can always be reached. The sounds sheet opens on the top-left corner of its table (4.5). |
@@ -655,23 +655,28 @@ the usual table of Mandarin syllables, so the sheet matches any printed one.
   order first, second, fourth and third clockwise from the top left, and the neutral
   tone is a smaller square laid over the point where they meet. A built sound fills its
   fifth, and the rest is paper.
-- **A sound's cell** shows its pitch shape (file 07 section 4.15) on its oral colour, or
-  pale where the sound is unmet. A cell is a confidence square as file 07 draws one (its
-  section 4.20), and not a plate of 4.6:
-  - A met sound's cell is filled with the scale's colour for its value, inside a thin
-    outline of Ink at a quarter strength, and its shape is in Ink.
-  - Where the value rests on inference alone, the cell is paper inside an outline of the
-    scale's colour, three times as thick.
-  - An unmet sound's cell is paper with no outline, and its shape is Ink at `unmet_ink`.
+- **A sound's cell is drawn as 4.6's table draws a plate**, for the sound's state in
+  `oral`. Its pitch shape (file 07 section 4.15) stands where a plate has its characters,
+  in the ink that the table gives them. So a cell and a tile are read alike:
+  - An unmet sound's cell is Blank, on the Paper of the sheet, and its shape is Ink at
+    `unmet_ink`.
+  - Where the value rests on inference alone, the cell is Blank with the table's band in
+    the scale's colour, and its shape is in Ink.
+  - A met sound's cell is the scale's colour for its value, with no outline, and its
+    shape is in Ink, or in Blank where the value is under `white_below`.
+  - The table's other two states do not arise on this sheet: its one view has a value for
+    every met sound, and the frontier holds words and patterns alone.
   - A cell on a shown route, and the one under the finger or selected, have round them the
     lines that 4.6 draws round a plate.
+  - What 4.6 gives in units and in `p`, a cell takes with its side for the height of a
+    plate, which is 1.4 units: for a cell, `p` is its side on the screen, in px, over 1.4.
 - **A small cell is plain.** The pitch shape comes in across `lod_char_px`, which is a
   range of two sizes of a quarter on the screen (4.16): it has no strength at the lower
   end and its full strength at the upper, with the smooth step of 4.7 between. A cell
-  smaller than the lower end is a plain square in its colour and outline. An unmet one,
-  being paper, then has a dot of Guide a third of its width at its centre, so that the
-  table's extent can be seen, and the dot goes as the shape comes. Nothing on this sheet
-  appears at one size, for the reason 4.7 gives.
+  smaller than the lower end is a plain square, in its colour or in Blank with its band.
+  An unmet one is then a white square and nothing more, and the white squares show how
+  far the table reaches, as the white plates do on the other sheets (4.7). Nothing on this
+  sheet appears at one size, for the reason 4.7 gives.
 - **The sheet has one view.** A sound has an oral value and no other, so the sheet is
   read, tried and started over in `oral`, whatever view another sheet was left in, and the
   view keys do nothing here.
@@ -1298,8 +1303,8 @@ A card and the detail view are laid over the sheet.
 | `p_far` | 4 px to a unit | 4.7 | Design: the lower end of `marks_px`, where the marks are in full |
 | `p_near` | 48 px to a unit | 4.7 | Design: a character is then 44 px high, and nothing more is shown beyond |
 | `look_ms` | 600 ms | 4.5, 4.8 | Own guess. File 07's `tile_dwell_ms` is the like value for a sound tile |
-| `unmet_ink` | 0.5 | 4.5, 4.6 | Design: plainly paler than Ink, and still a shape on a white plate at the smallest size at which characters are drawn, as a pitch shape is on the paper of an unmet sound's cell. Set on the bundled face (section 7), where thin strokes look fainter. |
-| `white_below` | 1/3 | 4.6 | Design: the two darkest stops of the scale, on which Ink is hard to read |
+| `unmet_ink` | 0.5 | 4.5, 4.6 | Design: plainly paler than Ink, and still a shape on a white plate at the smallest size at which characters are drawn, as a pitch shape is on the white cell of an unmet sound. Set on the bundled face (section 7), where thin strokes look fainter. |
+| `white_below` | 1/3 | 4.5, 4.6 | Design: the two darkest stops of the scale, on which Ink is hard to read |
 | `family_rest_ms` | 180 ms | 4.8, 4.18 | Own guess. In a trial, a selection slid across the first day's sheet in 1.5 s lit no family. To be judged by hand (section 7). |
 | `frontier_cost` | The allowances in force, summed over the three kinds, as `learner_propose` returns them with the loop on offer (file 02 section 4.9) | 4.6 | What the next loop could teach |
 | `lod_char_px` | 28 to 37 px | 4.5 | Own guess: a pitch shape in a quarter under 28 px is no longer a shape. The upper end is a third over the lower, as that of `read_px` is. |
@@ -1622,6 +1627,12 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      With it on, a cell shows one only where a word whose spelling has been shown is
      written with that sound: with 你好 shown, `sound:hao3` and `sound:ni3` have one and
      `sound:ni2` has none.
+   - On the sounds sheet a cell is drawn as a plate is. On a new profile every cell is
+     white, with its pitch shape at `unmet_ink`. After a recorded loop is replayed, a met
+     sound's cell is the scale's colour for its value, with no outline, and its shape is
+     white on a value under `white_below`. A cell whose value is `inferred` is white with
+     a band of the scale's colour. A cell smaller than the lower end of `lod_char_px` is
+     its square alone, and an unmet one has nothing on it (4.5).
    - The sounds sheet opens with its first row and first column at the top left of the
      stage's square and a quarter at the upper end of `lod_char_px`. A made-up table
      small enough for its furthest view to be that size or nearer opens whole (4.5).
