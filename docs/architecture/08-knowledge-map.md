@@ -891,8 +891,10 @@ furthest and a nearest view of its own (4.5).
   tiles with 7,976 characters at 7 px to a unit, where characters are half way in, 2,860
   tiles with 6,156 characters at 8 px, and 544 tiles at 20 px. Section 4.15 holds the
   renderer to both.
-- **Pinching and the keys** change the distance continuously, about the point between
-  the fingers or the centre of the stage.
+- **Pinching and the keys** change the distance about the point between the fingers or
+  the centre of the stage. The distance has no fixed stops: `p` may be any number from the
+  furthest view to the nearest. A pinch changes it as the fingers move, and a key by one
+  step for each press (4.8).
 
 ### 4.8 The hand and the keys
 
@@ -971,6 +973,15 @@ common:
   of its direction. A selection moved by a key brings no card: "show more" opens the
   item. The arrow keys are also how a tile of a thin sub-region near the middle is reached
   without a fine finger.
+- **Nearer and further** multiply and divide `p` by `zoom_step` at each press, about the
+  centre of the stage.
+- **A key that moves the camera does it by a step**: the frame after the press draws the
+  sheet at its new distance or in its new place. Nothing is eased between the two, since a
+  sheet that grows or slides with no finger on the pad is not among the things that file
+  07 lets move by themselves (its section 4.20). A step has no fade either: it shows the
+  same part of the sheet, larger, smaller or moved along, so the eye keeps its place. A
+  cut, which shows another part of the sheet, has one (4.12). This holds of nearer and
+  further, and of an arrow key that slides the sheet.
 - **Escape** closes one thing at a time, the topmost first: the key card, the candidate
   bar or the card that mentions the pinyin tool, the detail view, which first goes back
   one item (4.10), and a tile's card. The tile stays selected when its card closes.
@@ -1157,7 +1168,8 @@ drawn along the bottom edge of the stage (file 07 section 4.13).
   left out even once its spelling has been shown. Taking one closes the bar, shows the
   sheet with that tile at the centre and its characters readable, and selects it.
   Readable is the upper end of `read_px`, where characters are in full (4.7): a sheet seen
-  from nearer than that stays at its distance.
+  from nearer than that stays at its distance. The sheet is shown there by a cut with a
+  fade, as a route's view is, and for the same reason (4.12).
 - **With the tool off**, a word is found by browsing. The first time the search key is
   pressed, a card shows the tool's symbol and the "go on" key. "Go on" turns the tool
   on, and Escape leaves it off. Either way file 04's preference `pinyin.mentioned` is
@@ -1189,10 +1201,13 @@ fields sheet. The sounds sheet is small, and the same scene draws it.
   tile in script. The marks are the exception: each mark's strength depends on the marks
   before it, so the script works them out and gives each mark one number.
 - **Only two things change a strength by the clock**: a family arriving or leaving (4.18),
-  and a colour moving after an attempt (4.6), each for `fade_ms`. Frames are also asked
-  for while a key, the search or a route moves the camera with no finger on the pad (4.8,
-  4.12, 4.14), and while a cut fades one view of the stage into another (4.12). In each of
-  those frames every strength follows from `p`, as in any other.
+  and a colour moving after an attempt (4.6), each for `fade_ms`. One thing more runs on
+  the clock, and it changes no strength: the fade of a cut, in which one view of the whole
+  stage gives way to another over `fade_ms` (4.7). A route set from the detail view is
+  shown by a cut (4.12), and so is a tile taken from the search (4.14). A key that moves
+  the camera does it by a step, which is one frame and has no fade (4.8). So nothing moves
+  the camera by the clock. Each of the two views of a cut, and the frame of a step, has
+  the strengths that its own `p` gives, as any other frame has.
 
 **The batches.** A batch is many things of one kind that the scene draws in one call.
 
