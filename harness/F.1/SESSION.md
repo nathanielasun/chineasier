@@ -704,7 +704,7 @@ field `full`, and added `FORCE_FULLS`, `BRUSH_GAMMA`, `BRUSH_HAIR_MM`, `WEIGHT_H
 
     pub const BRUSH_STEP_CAP_MS: f64 = 50.0;    // brush_step_cap_ms
     pub const BRUSH_FIRST_DT_MS: f64 = 8.0;     // the time counted for a stroke's first point
-    pub const FORCE_FULL: f64 = 200.0;          // force_full as the part starts (was 85 up to round seven)
+    pub const FORCE_FULL: f64 = 120.0;          // force_full as the part starts (R11; was 85 up to round seven and 200 in round eight's first build)
     pub const FORCE_FULLS: [f64; 3] = [120.0, 200.0, 320.0];  // the three values of force_full, in the order of the key F
     pub const BRUSH_NO_FORCE: f64 = 0.6;        // brush_no_force, a SHARE and not a force
     pub const BRUSH_RISE_MS: f64 = 10.0;        // brush_rise_ms
@@ -786,7 +786,7 @@ Worked at point 5, a fall: the raw share 0.1275 is below `F` 0.784019, so for th
 `v` is 1.0 mm over 100 ms, 10 mm/s (20 over the capped time would be wrong), and `V` falls toward it over the capped 50 ms:
 `V = 211.1867 + (1 - e^(-5/3)) x (10 - 211.1867) = 47.9993`.
 
-**The same stroke with the force taken as full changed halfway.** The owner pressed F between the points 4 and 5: `full` is 200 at
+**The same stroke with the force taken as full changed halfway** (an example of the rule, which takes any `full` at each point, and not of the key's order: the key goes from 120 to 200 to 320). `full` is 200 at
 points 0 to 4 and 120 at points 5 to 8. Points 0 to 4 are as above. From point 5 each raw share is the force (or the last force, 17
 at point 7) over 120.
 
@@ -854,7 +854,7 @@ force 0 at every point (g 0); the force taken as full changing halfway (the seco
 
 **Where the page works the widths out again, and how `g_mismatch` counts it (R2).** The application gives each point the `full` that stood
 when the point came and sends the page its `g` and `g_full`. When the owner presses F, the page takes `full` to the next of `FORCE_FULLS`
-(120 to 200 to 320, and from 320 back to 120), writes a `brush_set` line, and works the widths of every point of every stroke on the stage
+(120 to 200 to 320, and from 320 back to 120; the part starts at 120, `FORCE_FULL`, so that the first press gives 200), writes a `brush_set` line, and works the widths of every point of every stroke on the stage
 out again with its own copy of the rule, from the forces it holds and the new `full` for every point, and draws the stage again with them; it keeps
 the new `full` for the strokes that follow, and the application is told it, so that the `full` of its next point and its `g` are the new one's.
 A redraw by the key 1, 2, 3 or E works no width again (the page holds both `g` and `g_full` and the weight is a width) and logs no `brush_redrawn` line.
@@ -864,7 +864,7 @@ The page writes, for each point it works out again, one `brush_redrawn` line (ab
 fresh reckoning of every stroke of the stage and no stroke's points of one redraw are mixed with another's. In each group the points are in the order of the
 reckoning and the rule is applied to their logged `t`, `x`, `y` (in mm, as everywhere) and `force` (-1 for none), each point with the `full` of its own line (so a stroke whose `full`
 changed between two points is reckoned with the two). A point is also a mismatch where its line lacks `full`, where `full` is no number or is not above 0
-(the point is then reckoned at 200, and the points after it in its stroke follow from that), or where `g` or `g_full` is missing or no number; a point counts once whatever it lacks. A
+(the point is then reckoned at 120, the start `FORCE_FULL`, and the points after it in its stroke follow from that), or where `g` or `g_full` is missing or no number; a point counts once whatever it lacks. A
 `brush_redrawn` line is no touch and no point: `brush_points`, `brush_strokes`, `force_share` and the other numbers of statement 23 are over the `brush` lines alone, and
 `redrawn_points` (the `brush_redrawn` lines of the part) is a number of its own.
 
@@ -900,11 +900,12 @@ made one space): only what this section fixes is tried, and the rest of the word
 - The screen names each key in a `<kbd>` element: `1`, `2`, `3`, `E`, `F` (round eight, R2), `Space` and `Return`, with what each does in words (weight, ends,
   the force taken as full, clears the stage, goes on). The sentence of `F` is, in these words, after its element: `steps the force taken as full through 120, 200 and 320`
   (so that the plain text reads `F steps the force taken as full through 120, 200 and 320`).
+- **The first screen says what F is for (R11).** After the sentence of `F`, the first screen holds, whole and in these words, `If your ordinary strokes look too thin or too thick, press F: the foot shows the force taken as full.`
 - The three weights are written in millimetres of the pad, in these words and no others (round eight, R1: a weight is its greatest width alone, so the
   words `0.8 to 2.9 mm`, `1.1 to 3.8 mm` and `1.4 to 5.0 mm` are gone from the page and from the fourth sitting's section of the sheet; the third sitting's section is the
   record of that sitting and keeps them): `up to 2.9 mm`, `up to 3.8 mm`, `up to 5.0 mm`.
 - The foot shows the weight, the ends and the force taken as full, all in force, in words: its text holds `Weight`, `Ends` and `Full at` (round eight, R2:
-  the number follows `Full at`, which is 120, 200 or 320, 200 at the start), and names the ends `thinning` and `full`. The three values 120, 200 and 320 stand in `p19.js`.
+  the number follows `Full at`, which is 120, 200 or 320, 120 at the start), and names the ends `thinning` and `full`. The three values 120, 200 and 320 stand in `p19.js`.
 - The character is shown through the text section (`h.say`, or the prompt that `h.padStage` is given), which stands above the stage in
   `index.html` (the section `text` before the section `stage`), and never as a mark or any element inside the stage: nothing of it
   can lie under the ink. The element of the character carries `lang="zh-Hans"` (or `zh`), so that the system's own Chinese font is
@@ -943,7 +944,7 @@ made one space): only what this section fixes is tried, and the rest of the word
 - **The fourth sitting (round eight, R7).** A section whose heading begins `## The fourth sitting` follows the third sitting's, which stays as the record of
   that sitting and is not changed. It gives, in this order: that it is part 19 alone and takes about five minutes (`five minutes`); that the adapter is to be
   plugged in (`adapter`); to sit as you write (`sit`); what is new, in these words after the element of its key, `F steps the force taken as full through 120, 200
-  and 320` (the plain text of `<kbd>F</kbd>` and the sentence); the keys of the part, each in a
+  and 320` (the plain text of `<kbd>F</kbd>` and the sentence); then, whole, `If your ordinary strokes look too thin or too thick, press F: the foot shows the force taken as full.` (R11); the keys of the part, each in a
   `<kbd>` element or in backticks (`1`, `2`, `3`, `E`, `F`, `Space`, `Return`); the three sentences of a fair sitting and the sentence of the heel, whole and
   in the third sitting's words (`Write each character whole.` `Press Return while the writing is still on the stage.` `On the free page, write a good deal.` and
   `Sit and hold your hand as you did in the earlier sittings, with the heel of your hand off the trackpad; if no ink comes, lift the whole hand and touch again.`);
@@ -1052,7 +1053,7 @@ chooses it and says which.
   `holds` or `fails` for statements 1 to 18 **and 23**, and writes no file; with the rehearsal's flag taken out of a copy of the
   session's `build.json`, it gives `g_mismatch` 0 for statement 23, the application's `g` and the reckoning's being one rule.
   **Round eight (R8).** The made-up hand presses F too, so that each of the three values of the force taken as full is kept at a Return at least once and the
-  rehearsal's log holds, for part 19: `brush_set` lines of the key F whose `full` follows the order of `FORCE_FULLS` from the start (each press moves it to the next
+  rehearsal's log holds, for part 19: `brush_set` lines of the key F whose `full` follows the order of `FORCE_FULLS` from the start, 120 (R11: the first press gives 200, then 320, then 120; each press moves it to the next
   of 120, 200, 320 and from 320 to 120; a `brush_set` of another key keeps the `full` it had); `brush_kept` lines whose `full` is 120 at one step or more, 200 at one or more and 320 at one or
   more; `brush` lines of all three values of `full` (each one of the three, so that the application's `g` is worked at the value in force); and `brush_redrawn`
   lines (F is pressed with strokes on the stage at least once), each with a `redraw` from 1 to the number of presses of F, one of the three values for `full`, and
