@@ -609,8 +609,9 @@ file 07 section 4.1, and the trackpad is the stage, as in a lesson.
    no longer is.
 2. Slide. The selection follows the finger.
 3. Rest for `look_ms` on one tile. Its card appears beside it (4.9).
-4. Lift. The tile stays selected, and its card stays if it had appeared. A lift over
-   paper leaves nothing selected.
+4. Lift. What was selected just before the lift stays selected, and its card stays if it
+   had appeared. Where that was paper, nothing is selected. The lift's own position is
+   not read, as in a lesson (file 07 section 4.3).
 
 - **Two fingers slide the sheet, and a pinch brings it nearer or further.** File 03's
   capture layer passes both on as `scroll` and `magnify` events (its section 4.1), since
@@ -1032,6 +1033,8 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      it. A lift over paper leaves nothing selected.
    - A second finger restores the selection the touch began with. Two fingers slide the
      sheet and a pinch changes the distance about the point between them.
+   - A touch whose last point lies inside a tile, and whose `up` carries a position half
+     a millimetre outside it, leaves that tile selected.
    - With `map.pointer` on, `map_enter` does not call `pad_enter`, and the cursor shows.
      Turning it on changes nothing in a lesson.
    - After a `released` event with the reason `focus`, the map works with the pointer,

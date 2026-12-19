@@ -153,8 +153,8 @@ example the learner hears 女 and chooses its picture.
 
 | Field | Meaning |
 |---|---|
-| `place` | Where the finger lifted to choose. |
-| `touches` | Every touch of the answer in order: when it began, in milliseconds from the start of the prompt, the places it lit, and where it lifted. A click or a digit key is listed like a touch, with the one place it chose as both. A touch lifted on the centre chose nothing. A touch the system cancelled is listed with `lift` set to `cancelled`, and counts for nothing (4.3). For sound tiles a touch also lists, as `heard`, the places whose clips it played (4.3). |
+| `place` | The place that was lit when the finger lifted to choose (4.3). |
+| `touches` | Every touch of the answer in order: when it began, in milliseconds from the start of the prompt, the places it lit, and as `lift` the place that was lit when it lifted. A click or a digit key is listed like a touch, with the one place it chose as both. A touch lifted on the centre chose nothing. A touch the system cancelled is listed with `lift` set to `cancelled`, and counts for nothing (4.3). For sound tiles a touch also lists, as `heard`, the places whose clips it played (4.3). |
 
 "Don't know" is `{ "dont_know": true }`. The attempt then has `correct` 0, with no score
 and no scorer. A handwritten or spoken "don't know" is recorded by the pad and the
@@ -585,6 +585,12 @@ As file 04 section 4.5 defines it for tiles, so for every choice:
 3. Lift. The lit place is chosen.
 
 - Nothing is chosen without being seen first.
+- **A lift has no place of its own.** What is chosen is the place that was lit when the
+  finger lifted: the place under the touch's last sample before the lift. The position
+  that the system gives with the lift itself is not read. In hands-on test 1 it lay
+  0.14 mm from the last sample at the median and up to 1.1 mm from it, and in 4 lifts of
+  284 it lay on a place that had never been lit. Read by the lit place, the same touches
+  chose what was meant.
 - **Lifting on the centre, or on a place with nothing in it, chooses nothing.** That is how
   a touch is taken back. It is counted, as the `changes` signal: a choice considered and
   withdrawn. Building is the exception. A touch taken back there is not counted, because
@@ -600,8 +606,8 @@ As file 04 section 4.5 defines it for tiles, so for every choice:
   `cancel` and not as `up`. Nothing is chosen by it, and it is not counted as a choice
   withdrawn. It is kept in `touches`, marked as cancelled.
 - **The core decides what a touch chose.** It receives the touches (file 03), knows the
-  layout of the step in hand, and works out which place is lit and where the finger
-  lifted, on its own clock. The web view lights the place under each point it is sent on
+  layout of the step in hand, and works out which place is lit, and so which was lit at
+  the lift, on its own clock. The web view lights the place under each point it is sent on
   the pad's channel. That is drawing, and decides nothing.
 - **A touch counts for a step only if it began after the web view reported that step as
   shown** (`lesson_shown`). One that began earlier chooses nothing. So nothing is chosen
@@ -2719,6 +2725,8 @@ could not be asked is owed as unasked once it can be.
    - A touch in a corner of the trackpad lights the ring place in that corner. Sliding
      moves the light. Lifting chooses. Lifting on the centre chooses nothing, and the
      attempt's `changes` is 1. A second finger chooses nothing.
+   - A touch whose last sample lies inside one place, and whose `up` carries a position
+     half a millimetre inside the next, chooses the first.
    - A sound tile plays only once the finger has rested `tile_dwell_ms`. Its plays are in
      the response's `touches` and not in `replays`.
    - With a mouse a click chooses, and the attempt's `device` is `mouse`. A digit key

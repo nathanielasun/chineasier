@@ -218,7 +218,8 @@ when neither applies.
 delivered inside the core to its holder, and a stray touch (4.1) is not: `down`, `move`,
 and then `up` or `cancel`, each with its point and its time on the core's clock, whether
 or not a trace is open. File 07 reads its choices there (its section 4.3), so that what a
-touch chose does not depend on the web view. The channel of `pad_stream` carries a copy of
+touch chose does not depend on the web view. It reads them from the samples before the
+`up` and not from the position the `up` carries, as that section lays down. The channel of `pad_stream` carries a copy of
 the same events for drawing.
 
 **A `cancel` is not a lift.** AppKit reports a touch as cancelled when the system stops
@@ -227,8 +228,7 @@ ended (section 6). Both arrive as `cancel`.
 
 - For writing nothing changes: the stroke ends where it was and is marked `cut` in the
   trace.
-- A holder that reads a choice from where a finger lifted must read none from a
-  `cancel`. Delivered as `up`, a cancelled touch would choose whatever lay under it. File
+- A holder that reads a choice at a lift must read none from a `cancel`. Delivered as `up`, a cancelled touch would choose whatever lay under it. File
   07 treats it as a touch that did not happen: nothing is chosen and nothing is counted.
 
 ### 3.2 Scoring commands

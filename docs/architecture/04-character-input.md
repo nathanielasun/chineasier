@@ -311,7 +311,9 @@ a spot on the trackpad is the same spot on the stage.
 
 Nothing is committed without being seen first. A second finger is ignored, as on the pad.
 A touch that the system cancels, which file 03 delivers as `cancel` and not as a lift,
-chooses no tile and no diagram, as file 07 lays down for every choice.
+chooses no tile and no diagram, as file 07 lays down for every choice. The lit tile is
+the one under the touch's last sample before the lift: the lift's own position is not
+read (file 07 section 4.3).
 
 Keys, matching the pad's wherever the action is the same:
 
