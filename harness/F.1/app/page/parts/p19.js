@@ -5,15 +5,22 @@
 // hair, 0.15 mm of the pad, to the weight's greatest width (round eight, R1).
 //
 // Drawing (N4). The stage has the pad's proportions (`h.padStage`), so a millimetre of the pad is
-// the same length across and down. A stroke is drawn as a filled outline through the raw points,
-// none moved: between two points, the outline of the two discs of their widths and of the band
-// that joins them, so that the stroke is round at both ends and at every join. Each frame paints
-// only the points that came since the frame before, one outline each, whatever is on the stage;
-// the whole writing is drawn again only at a key that changes the weight or the ends, and when
-// the stage's canvas is cleared by the window. A stroke's first point is drawn on a canvas of its
-// own above the ink, since its width is settled only when the second point comes (it takes the
-// second point's force); it then moves to the ink. The time each point is first painted is logged
-// as part 8 logs it (`ink` lines and a `clock` line).
+// the same length across and down. A stroke is drawn as one filled outline through the raw points,
+// none moved: the discs of the points' widths and the band tangent to each two that follow one
+// another, filled together, so that the stroke is round at both ends and at every join.
+//
+// A width near nothing (round eight). The hair, 0.15 mm of the pad, is under a pixel on a small
+// stage. So no disc or band is drawn narrower than one point of the screen (two pixels on a Retina
+// display), where its outline would otherwise fill nothing that can be seen, or a pixel here and
+// none there; and every stroke is filled once, as one outline, so that where two pieces meet their
+// soft edges are not laid over each other, which darkens each join of a thin stroke into a bead.
+// For that, the stroke being written is drawn whole, at each frame that brings it a point, on a
+// canvas of its own above the ink, and goes to the ink, drawn whole once more, when it ends. The
+// whole writing is drawn again at a key that changes the weight, the ends or the force taken as
+// full, and when the stage's canvas is cleared by the window. A stroke's first point is drawn at
+// its own width until the second point comes, which settles it (it takes the second point's
+// force). The time each point is first painted is logged as part 8 logs it (`ink` lines and a
+// `clock` line).
 'use strict';
 
 F1.register({
@@ -85,16 +92,18 @@ F1.register({
     await h.padStage(mm, prompt(0));
     const stage = h.$('stage');
     const ink = h.$('ink');
-    // The canvas of the first points that wait for their second.
-    const heads = document.createElement('canvas');
-    stage.insertBefore(heads, h.$('marks'));
+    // The canvas of the strokes being written, above the ink.
+    const wet = document.createElement('canvas');
+    stage.insertBefore(wet, h.$('marks'));
 
-    // Every stroke on the stage, in order, with its points and both widths of each.
+    // Every stroke on the stage, in order, with its points and both widths of each. A stroke is
+    // `ended` once its touch has ended, and `dry` once it is drawn on the ink.
     let strokes = [];
+    // The strokes being written, by their number: those not ended.
     const byStroke = new Map();
     // Strokes the owner cleared while the finger was down: the rest of them is not drawn.
     const cleared = new Set();
-    // The points that came since the last frame, painted at the next.
+    // The points that came since the last frame, painted at the next, and the strokes that ended.
     let queue = [];
     const timing = { frames: 0, paint: [], paint_ms_max: 0, redraws: 0, redraw_ms_max: 0, redraw_points_max: 0, no_width: 0 };
 
@@ -102,17 +111,22 @@ F1.register({
       const r = h.stage();
       return { w: Math.round(r.width * devicePixelRatio), h: Math.round(r.height * devicePixelRatio) };
     };
-    const sizeHeads = () => {
+    // The part of the canvas of strokes being written that holds ink, in whole pixels, as
+    // [left, top, right, bottom], or null for none: each frame clears that part alone.
+    let wetBox = null;
+    const sizeWet = () => {
       const s = size();
-      heads.width = s.w;
-      heads.height = s.h;
+      wet.width = s.w;
+      wet.height = s.h;
+      wetBox = null;
     };
-    sizeHeads();
+    sizeWet();
     // The radius in pixels of the canvas of a point of width share `g`, at the weight that stands:
-    // half of `width_mm`, the hair plus the rest of the weight's greatest width times `g`.
+    // half of `width_mm`, the hair plus the rest of the weight's greatest width times `g`, and never
+    // under half a point of the screen, so that no piece is narrower than one point.
     const radius = (g) => {
       const w = WEIGHTS[look.weight];
-      return ((HAIR_MM + (w.hi - HAIR_MM) * g) / 2) * (ink.width / mm[0]);
+      return Math.max(((HAIR_MM + (w.hi - HAIR_MM) * g) / 2) * (ink.width / mm[0]), devicePixelRatio / 2);
     };
     const share = (p) => (look.ends === 'thin' ? p.g : p.gf);
     const place = (p) => [p.x * ink.width, (1 - p.y) * ink.height];
@@ -148,21 +162,38 @@ F1.register({
       draw();
       ctx.fill('nonzero');
     };
-    // The canvas of first points, drawn again from the strokes that have one point and go on.
-    const drawHeads = () => {
-      const ctx = heads.getContext('2d');
-      ctx.clearRect(0, 0, heads.width, heads.height);
-      const waiting = strokes.filter((s) => s.points.length === 1 && !s.settled);
-      if (waiting.length) fill(ctx, () => { for (const s of waiting) disc(ctx, s.points[0]); });
-    };
-    // A stroke drawn whole on the ink.
+    // A stroke drawn whole, as one outline filled once: a disc where it has one point.
     const drawStroke = (ctx, s) => {
       fill(ctx, () => {
         if (s.points.length === 1) disc(ctx, s.points[0]);
         for (let i = 1; i < s.points.length; i += 1) piece(ctx, s.points[i - 1], s.points[i]);
       });
     };
-    // The whole writing drawn again, at a key or after the canvas was cleared.
+    // The box in whole pixels around a stroke's outline, two pixels wider each way for its soft edge.
+    const boxOf = (s, box) => {
+      let out = box;
+      for (const p of s.points) {
+        const [x, y] = place(p);
+        const r = radius(share(p)) + 2;
+        const b = [Math.floor(x - r), Math.floor(y - r), Math.ceil(x + r), Math.ceil(y + r)];
+        out = out ? [Math.min(out[0], b[0]), Math.min(out[1], b[1]), Math.max(out[2], b[2]), Math.max(out[3], b[3])] : b;
+      }
+      return out;
+    };
+    // The canvas of the strokes being written drawn again: what it held is cleared, and each stroke
+    // being written is drawn there whole.
+    const drawWet = () => {
+      const ctx = wet.getContext('2d');
+      if (wetBox) ctx.clearRect(wetBox[0], wetBox[1], wetBox[2] - wetBox[0], wetBox[3] - wetBox[1]);
+      wetBox = null;
+      for (const s of byStroke.values()) {
+        if (!s.points.length) continue;
+        drawStroke(ctx, s);
+        wetBox = boxOf(s, wetBox);
+      }
+    };
+    // The whole writing drawn again, at a key or after the canvas was cleared: the strokes that
+    // ended on the ink, those being written on their own canvas.
     const redraw = () => {
       const began = performance.now();
       const ctx = ink.getContext('2d');
@@ -170,15 +201,27 @@ F1.register({
       let points = 0;
       for (const s of strokes) {
         points += s.points.length;
-        if (s.points.length > 1 || s.settled) drawStroke(ctx, s);
+        if (s.ended) {
+          if (s.points.length) drawStroke(ctx, s);
+          s.dry = true;
+        }
       }
-      drawHeads();
+      wet.getContext('2d').clearRect(0, 0, wet.width, wet.height);
+      wetBox = null;
+      drawWet();
       const spent = performance.now() - began;
       timing.redraws += 1;
       if (spent > timing.redraw_ms_max) timing.redraw_ms_max = spent;
       if (points > timing.redraw_points_max) timing.redraw_points_max = points;
     };
 
+    // A stroke's touch ended: at the next frame it leaves the canvas of strokes being written for
+    // the ink.
+    const end = (s) => {
+      s.ended = true;
+      byStroke.delete(s.id);
+      queue.push({ s, end: true });
+    };
     // The points of the pen, as they come; painted at the next frame.
     const offTouch = h.listen((m) => {
       if (m.type !== 'touch' || !m.pen) return;
@@ -189,12 +232,14 @@ F1.register({
       }
       let s = byStroke.get(m.stroke);
       if (m.phase === 'cancel') {
-        if (s && !s.settled) queue.push({ s, settle: true });
-        if (s) byStroke.delete(m.stroke);
+        if (s) end(s);
         return;
       }
       if (!s) {
-        s = { id: m.stroke, points: [], settled: false };
+        // The pen is one touch at a time: a stroke still being written here lost its end (its touch
+        // was forgotten at an end of write mode), and goes to the ink as it stands.
+        for (const open of [...byStroke.values()]) end(open);
+        s = { id: m.stroke, points: [], ended: false, dry: false };
         strokes.push(s);
         byStroke.set(m.stroke, s);
       }
@@ -207,42 +252,30 @@ F1.register({
         s.points[0].gf = m.g0_full;
       }
       queue.push({ s, index: s.points.length - 1, t: m.t, rx: m.rx });
-      if (ended) {
-        if (s.points.length === 1) queue.push({ s, settle: true });
-        byStroke.delete(m.stroke);
-      }
+      if (ended) end(s);
     });
 
-    // Each frame paints what came since the last, and records when each point was first painted.
+    // Each frame paints what came since the last, and records when each point was first painted:
+    // the strokes that ended go to the ink, drawn whole, and the strokes being written are drawn
+    // whole again on their own canvas, both in the one frame.
     let live = true;
     const paint = (frameTime) => {
       if (!live) return;
       if (queue.length) {
         const began = performance.now();
         const ctx = ink.getContext('2d');
-        let headsChanged = false;
         for (const q of queue) {
           const { s } = q;
           if (!strokes.includes(s)) continue;
-          if (q.settle) {
-            s.settled = true;
-            if (s.points.length === 1) fill(ctx, () => disc(ctx, s.points[0]));
-            headsChanged = true;
+          if (q.end) {
+            if (!s.dry && s.points.length) drawStroke(ctx, s);
+            s.dry = true;
             continue;
-          }
-          if (q.index === 0) {
-            headsChanged = true;
-          } else if (q.index === 1) {
-            // The first point leaves its own canvas for the ink, at its settled width.
-            headsChanged = true;
-            fill(ctx, () => { disc(ctx, s.points[0]); piece(ctx, s.points[0], s.points[1]); });
-          } else {
-            fill(ctx, () => piece(ctx, s.points[q.index - 1], s.points[q.index]));
           }
           h.ink.frames.push({ stroke: s.id, t: q.t, rx: q.rx, frame: frameTime - clock.offset });
         }
         queue = [];
-        if (headsChanged) drawHeads();
+        drawWet();
         timing.frames += 1;
         const spent = performance.now() - began;
         timing.paint.push(spent);
@@ -257,7 +290,7 @@ F1.register({
 
     // The window's canvas is cleared when the window changes size: the writing is drawn again.
     const again = () => {
-      sizeHeads();
+      sizeWet();
       redraw();
     };
     window.addEventListener('resize', again);
@@ -352,7 +385,7 @@ F1.register({
         visibility: document.visibilityState,
       });
       await h.ink.flush();
-      heads.remove();
+      wet.remove();
       h.ink.clear();
       h.foot('');
       h.freeStage();
