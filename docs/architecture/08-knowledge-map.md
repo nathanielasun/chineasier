@@ -997,6 +997,11 @@ opening it is a look.
 | The right wing | The met words of `used_in`, as small tiles in their colours, commonest first, as many as fit. |
 | The band | The four marks, and the keys that act. |
 
+- **A character's parts show here and nowhere else** (4.1). Each part's square is drawn as
+  4.6 draws a plate for the state of the part's node in the view. A part that no question
+  can reach is only ever hollow: white, with a band of its colour. A part that tracks no
+  skill at all has no value, and its square is in Guide (file 02 section 4.8). A one-off
+  piece is drawn in Ink on paper, since it is tracked nowhere.
 - **The four marks** are the ear, the eye, the hand and the microphone, each over four
   segments in Ink. Here the ear stands for `listen` and the eye for `read`, the two that
   need no voice. The hand stands for `write` and `assemble`, and the microphone for
@@ -1022,7 +1027,8 @@ opening it is a look.
 - **A route** to an unmet item is shown along the bottom of the square: the unmet nodes
   of `learner_route`, in order, as small pale tiles. The last is the item itself, or,
   for a character, a part or a sound, the word the route goes through (file 02 section
-  4.14). Where `learner_route` returns no route, the later mark stands there instead.
+  4.14). Where `learner_route` returns no route, the later mark stands there instead. A
+  part on a route is seen here alone, since no sheet shows it.
 
 ### 4.11 Trying an item
 
@@ -1065,8 +1071,14 @@ that is one already, `learner_clear_destination`. Several may be active (file 02
 - **Where there is no way to it yet**, `learner_set_destination` returns no route and sets
   no destination (file 02 section 4.14), and the card shows the later mark.
 - **The route** is ringed in Azurite: each word and pattern on it, numbered in the
-  route's own order. A character or part on the route has no tile, and is ringed inside
-  its word once the sheet is near enough. A sound on it is ringed on the sounds sheet.
+  route's own order, with the ring and the number that 4.6 gives. A sound on it is ringed
+  on the sounds sheet.
+- **A character on the route** that is unmet and has no tile of its own (4.1) is ringed
+  inside each word of the route that is written with it, from the distance at which each
+  character's own colour shows (4.7) and at that strength. The ring stands where the
+  character's square would: it is 0.88 units on a side with corners of radius 0.1 units,
+  and `clamp(0.03 p, 1.5, 2.5)` px wide. A part on the route is on no sheet, and is seen
+  in the detail view (4.10).
 - **Setting a destination** from the detail view closes the view and shows the sheet at
   the distance that holds the whole route. This is a cut with a fade over `fade_ms`, since
   nothing slides across the stage (file 07 section 4.20).
