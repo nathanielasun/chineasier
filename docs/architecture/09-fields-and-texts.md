@@ -746,10 +746,13 @@ region.
 - **Where a word stands.** By file 08's rule of placement (its section 4.3), with one
   change: where that rule takes the commonest word first, the fields sheet takes words in
   the field's order, each region in the order of its own field (4.7). The order of placing
-  is one order over the whole sheet, as file 08 has it: the first word of every region,
-  the regions taken in the order of their codes, then the second of every region, and so
-  on. A field's most basic terms are then nearest the middle. A place once given is never
-  changed. Lanes part the fields of the top level, as they part file 08's regions.
+  is one order over the whole sheet, as file 08 has it. It takes the first of every
+  region's own words, which are those in none of its sub-regions (file 08 section 4.2),
+  with the regions in the order of their codes, then the second of each, and so on. A
+  sub-field's region counts for itself here, since its field has an order of its own. A
+  later run takes the words it places in the same way. A field's most basic terms are then
+  nearest the middle. A place once given is never changed. Lanes part the fields of the
+  top level, as they part file 08's regions.
 - **Room for later fields.** At the first placement the last `field_reserve` ticks of the
   turn are kept as a reserve that holds no word, and the fields of the top level divide
   what comes before it. The reserve is ruled at once into wedges, each as wide as file
