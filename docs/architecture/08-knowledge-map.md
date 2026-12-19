@@ -1286,10 +1286,10 @@ A card and the detail view are laid over the sheet.
 | `restart_hold_ms` | 1,000 ms | 4.13 | Long enough not to happen by a slip |
 
 The first ten are the pipeline's, in `config.toml`, and the others are the interface's.
-`fade_ms` is file 07's. The measures of a plate and of what is drawn on and round it, which
-4.1, 4.6, 4.7, 4.12 and 4.18 give in units and in px, are the design's own and are not
-settings. One of them is set by eye all the same: the height of a character, 0.92 units,
-with `read_px` and `unmet_ink` on the bundled face (section 7).
+`fade_ms` is file 07's. The measures of what is drawn, which 4.1, 4.5 to 4.8, 4.12, 4.15
+and 4.18 give in units and in px, are the design's own and are not settings. One of them
+is set by eye all the same: the height of a character, 0.92 units, with `read_px` and
+`unmet_ink` on the bundled face (section 7).
 
 ### 4.17 The shared example
 
