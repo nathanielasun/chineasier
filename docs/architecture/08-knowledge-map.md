@@ -680,6 +680,11 @@ the usual table of Mandarin syllables, so the sheet matches any printed one.
 - **The sheet has one view.** A sound has an oral value and no other, so the sheet is
   read, tried and started over in `oral`, whatever view another sheet was left in, and the
   view keys do nothing here.
+- **The cell under a point** is that of the quarter which holds the point, as a tile is
+  that of the block which holds it (4.1): the paper round a cell inside its quarter counts
+  as the cell. The neutral tone's cell is asked first, where the place has one, and it is
+  under every point of its square and of its rim (the table below). A point in a quarter
+  with no built sound, and on no neutral tone's cell, is on paper.
 - **A rest on a cell plays the sound**, after `look_ms`, met or not. For an unmet sound
   that is a look (4.9).
 - **A row or a column has no heading.** The sheet is read by ear.
@@ -1669,6 +1674,10 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      it. A lift over paper leaves nothing selected.
    - A touch at the middle of `read_px` or nearer selects a tile, by the block that holds
      the point. Further out it selects a region, whose mark is then ringed.
+   - On the sounds sheet a touch in a quarter selects that quarter's cell, on the cell or
+     on the paper beside it. A touch on a neutral tone's cell or on its rim selects that
+     cell, and one in a quarter with no built sound, off such a cell, selects nothing
+     (4.5).
    - A second finger restores the selection the touch began with. Two fingers slide the
      sheet and a pinch changes the distance about the point between them.
    - With `map.pointer` on, `map_enter` does not call `pad_enter`, and the cursor shows.
