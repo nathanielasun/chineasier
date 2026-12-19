@@ -1637,9 +1637,15 @@ def s023(s: Session):
     if 10 * len(inks) < 9 * len(brush):
         raise Missing(f"part {BRUSH_PART} painted fewer points than it drew")
     grouped = strokes(s, brush)
-    # The rule written again over the points of each stroke, in the order of the reckoning, from the logged t, x and y in
-    # mm, force and full (`brush_mismatches`).
-    mismatch = brush_mismatches(list(grouped.values()))
+    # The page's redraw at each press of F (R2): its `brush_redrawn` lines, grouped by (`redraw`, `stroke`) so that each
+    # press is a fresh reckoning of every stroke on the stage. They are no point of the part and are in no other number.
+    redrawn = s.of("brush_redrawn", BRUSH_PART)
+    redraws: OrderedDict[object, list[Sample]] = OrderedDict()
+    for line in redrawn:
+        redraws.setdefault((line.get("redraw"), line.get("stroke")), []).append(Sample(line, s.mm(line)))
+    # The rule written again over the points of each group, in the order of the reckoning, from the logged t, x and y in
+    # mm, force and full (`brush_mismatches`): the application's `brush` lines and the page's `brush_redrawn` lines.
+    mismatch = brush_mismatches([*grouped.values(), *redraws.values()])
     moving = [x for samples in grouped.values() for x in samples if x.moves]
     forces = [f for f in (logged_force(x.line) for x in moving) if f is not None]
     force_share = share(len(forces), len(moving))
@@ -1679,6 +1685,7 @@ def s023(s: Session):
         "kept_weight_3": float(weights[3]),
         "kept_ends_thin": float(ends["thin"]),
         "kept_ends_full": float(ends["full"]),
+        "redrawn_points": float(len(redrawn)),
         "right": right,
         "seen": seen,
         "force_median": median(forces),
