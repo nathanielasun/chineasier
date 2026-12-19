@@ -450,10 +450,10 @@ runs beside the documented path, as it did in hands-on test 1:
   the private framework.
 - **It reads the device the pen is on.** It takes the device whose size matches the one
   the documented path reports for the pen's touch, whether that is the built-in trackpad
-  or an external one. The framework gives a surface's size in hundredths of a millimetre,
-  and its figure for this laptop's pad, 127.40 by 77.59 mm, is up to 0.8 in 100 larger
-  than the documented path's. A size therefore matches within 2 in 100, since an exact
-  match would leave the reader off. With no match it stays off. The first device in the framework's
+  or an external one. The framework gives a surface's size in a unit of its own, which
+  reads as hundredths of a millimetre: its figure for this laptop's pad is 12,740 by
+  7,759, up to 0.8 in 100 larger than the documented path's 127.0 by 77.0 mm. A size
+  therefore matches within 2 in 100, since an exact match would leave the reader off. With no match it stays off. The first device in the framework's
   list is not trusted: on a laptop with a Touch Bar, as this one is, the Touch Bar has
   been reported to come first.
 - **It guards itself.** The binding is this project's own: about a dozen C declarations
