@@ -22,7 +22,7 @@ Decisions taken for this module:
 | Ink | The line runs through the points as they came and is not smoothed: it is drawn thick and steady instead. The brush is the one the owner approved in hands-on test 1 (4.6). Its weight, its ends and the force taken as full are the learner's to set, in the program's settings and with no key on the pad. |
 | Force | Never part of scoring. It shapes the ink only: brush width follows force and, inversely, speed, and falls to a hair where the force falls to nothing. The documented path is expected to give no force below a click, so force is to come from a second, optional reader on the private multitouch framework, used for ink and nothing else (4.1). Agreed after reading an open-source tool that reads force this way. It is built if hands-on test 1 finds steady pressure there during moving strokes, and none on the documented path. |
 | Capture | Apple's documented touch events, through a native layer over the web view. No special permissions. The private multitouch framework stays a switchable fallback for capture as a whole. |
-| Stray gestures | Accepted. When one takes focus away the pad pauses and the answer is marked as interrupted. |
+| Stray gestures | Accepted. When one takes focus away the pad pauses and the answer is marked as interrupted. One that takes no focus is not seen by the pad (4.1). |
 
 ## 1. Purpose and boundaries
 
@@ -460,6 +460,12 @@ once every time it starts, which does nothing where it was never detached.
 One finger writing does not trigger them. An accidental second finger can. The pad asks for
 no extra permission to prevent this. If a gesture takes focus away, write mode ends, the
 strokes so far are kept, and the answer is marked as interrupted (4.9).
+
+A gesture can also take the fingers and leave the focus where it was, and the pad cannot
+see that. In hands-on test 1 four fingers landed together and a system gesture stood
+open for about 5 s. The window kept focus, so write mode went on with the cursor hidden,
+and three of the four touches never ended: the system sent neither a lift nor a cancel
+for them. Section 6 says how the pad ends a touch that was left so.
 
 ### 4.2 Other devices and the fallbacks
 
@@ -1058,7 +1064,7 @@ been tested on real traces.
 | `part_fault_max` | 0.3 | 4.8 | Own guess. It must stay under one half, so that a part written wrongly loses credit in file 02 and never gains it; at 0.3 it loses a little more than a part about which nothing was reported |
 | `pause_ms`, `stall_speed`, `stall_ms` | 1000 ms, 2 mm/s, 400 ms | 4.9 | Own guess |
 | `lookover_max_ms` | 1000 ms | 4.9 | Own guess, set equal to `pause_ms`: a look of a second is a look, and longer is thinking |
-| `stale_touch_ms` | 2000 ms | 6 | Own guess |
+| `stale_touch_ms` | 2000 ms | 6 | Own guess. It is acted on only when the next contact begins, since a finger held still is silent: for 5.5 s in hands-on test 1 |
 
 ### 4.12 The shared example
 
@@ -1116,9 +1122,10 @@ been tested on real traces.
 |---|---|
 | The capture layer cannot be created | The pad works by mouse drag, with a notice. Traces record the device. |
 | Touches stop arriving, as one report describes after sleep | Sleep ends write mode. Re-entering it rebuilds the layer. |
-| A touch never ends | A touch with no update for `stale_touch_ms` is ended when the next contact begins. It is delivered as `cancel`, and its stroke is marked `cut`. |
+| A touch never ends, as after a system gesture that takes the fingers and no focus (4.1) | A touch with no update for `stale_touch_ms` is ended when the next contact begins. It is delivered as `cancel`, and its stroke is marked `cut`. Silence alone ends nothing, because a finger held still sends nothing: in hands-on test 1 a live touch was silent for 5.5 s and then moved on. The pad also forgets every touch it holds each time write mode begins or ends, so that a finger still down then is not carried over. |
 | The system cancels a touch | It is delivered as `cancel` and not as `up`. A stroke in hand ends there, marked `cut`. A choice is not made (file 07). |
-| The app loses focus, or a system gesture fires, while writing | Write mode ends, the cursor returns, strokes are kept, and the answer is marked interrupted. |
+| The app loses focus while writing, as when a system gesture takes it | Write mode ends, the cursor returns, strokes are kept, and the answer is marked interrupted. |
+| A system gesture takes the fingers and leaves the focus | Write mode goes on, since the pad cannot see the gesture (4.1). A touch that the gesture left without an end is ended as the row "A touch never ends" has it. |
 | The window is moved or resized while the pad is held | The cursor is parked again at the centre of the capture layer, still detached and hidden. Touches keep arriving (4.1). |
 | The app crashes or is killed with the cursor hidden and detached | The guard restores it where it runs. Killed outright, the system is expected to show the cursor and attach it again, since both belong to the process (4.1). Untested. The app also attaches the cursor each time it starts. |
 | A second finger or a palm touches the pad | Where it lands after the pen, or lands marked as resting, it is ignored and noted. A palm that lands first and is not so marked is the pen, and the finger after it is the one ignored (4.1). On the map, which asks for gestures, a second finger ends the pen's touch instead (4.1). |
