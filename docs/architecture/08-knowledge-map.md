@@ -1134,21 +1134,82 @@ drawn along the bottom edge of the stage (file 07 section 4.13).
 
 ### 4.15 Drawing
 
-The sheet is drawn by one scene: squares, glyphs and pictures as textured rectangles,
-under a camera that the map sets itself from the touches and events it receives.
+The sheet is drawn by one scene, under a camera that the map sets itself from the touches
+and events it receives. What is said here of batches is of the meanings sheet and the
+fields sheet. The sounds sheet is small, and the same scene draws it.
 
-- **Squares** are one batch of coloured rectangles. A view change or an answer rewrites
-  colours and moves nothing.
-- **Glyphs** come from an atlas that the web view draws once, from the bundled Chinese
-  face, at two sizes: one for a cell near `lod_char_px` and one four times larger. Past
-  `lod_chars_px` the few characters on screen are drawn from their strokes, as file 07
-  draws a studied character.
-- **Pictures** are few: the marks in view and one card. Each is drawn to a texture when
-  first needed.
-- **Which cell is under a point** is a division, since the tiles stand on a grid. No
-  index is needed.
-- **Only what is in view is drawn** past `lod_char_px`. Further out everything is, as
-  plain squares.
+**What moves the sheet rebuilds nothing.**
+
+- **What stands on a sheet is built once**, when the sheet opens, from what `map_sheet`
+  returned. Nothing is made again while the sheet slides or is pinched: a list of what is
+  in view that is worked out anew as the sheet moves is what lets characters come and go
+  at the edges of the stage (4.7).
+- **A slide** changes where the camera stands, and nothing else.
+- **A pinch** changes the camera and `p`. Every strength of 4.7, and every width given in
+  px, follows from `p` in the frame that draws it. It is worked out by the batch's shader,
+  the small program that the graphics chip runs for each thing of a batch, and not tile by
+  tile in script. The marks are the exception: each mark's strength depends on the marks
+  before it, so the script works them out and gives each mark one number.
+- **Only two things ask for frames by themselves**: a family arriving or leaving (4.18),
+  and a colour moving after an attempt (4.6), each for `fade_ms`.
+
+**The batches.** A batch is many things of one kind that the scene draws in one call.
+
+| Batch | Holds | Changes when |
+|---|---|---|
+| Plates | A rounded rectangle for each tile: its place, its size, its colour, and the colour and width of its edge. The shader rounds the corners, from the size. | A view change or an answer rewrites colours, and moves nothing |
+| Characters | A glyph for each slot that holds a character: its place, its glyph in the atlas, and two inks, the one it has on its plate and the one it has on its own square, so that the move from one to the other (4.6) rebuilds nothing | As the plates do |
+| Characters' own squares | A small rounded rectangle for each character of a word of two characters or more | As the plates do |
+| Stitches | A line for each stitch | Never |
+| Pattern signs | The corner marks and the dots of a gap, as lines and points with widths in px. They are not glyphs. | Never |
+| What follows the selection and the route | A family's threads, bars and knots, the rings and numbers of a route, the line round the selected tile, and the regions' marks. They are few. | The selection or the route changes |
+
+A trial sheet of 13,000 tiles held 13,000 plates, 29,089 characters, at most 28,237
+characters' own squares, 28,134 threads of which 376 were stitches, and 47 marks.
+
+- **Glyphs** come from one atlas that the web view draws once, from the bundled Chinese
+  face, at the size a character has in the nearest view: `p_near` times a character's
+  height in units, times the screen's px to a point, which is 88 px on a screen of two.
+- **The atlas has one channel**, which holds how much of each pixel a stroke covers. The
+  ink is applied as a glyph is drawn, so one glyph serves every ink.
+- **The atlas has mipmaps**: copies of each page at half the size, a quarter, and so on
+  down, from which the scene draws a glyph that is shown smaller than it was drawn. A
+  character is on the screen at every size from the lower end of `read_px` to `p_near`,
+  and a glyph drawn far under its atlas size without them breaks up and flickers as the
+  sheet moves. The trial of the first sheet showed it.
+- **Its size.** With a cell of about 100 px, a page of 4,096 by 4,096 px holds about 1,600
+  characters, so the 3,000 to 4,500 characters of a full vocabulary take two or three
+  pages. A page with its mipmaps is about 22 MB in one channel, against about 89 MB in
+  four. These are worked out and not measured (section 7).
+- **Pictures** are few: the marks and one card. Each is drawn to a texture when first
+  needed.
+- **Which tiles are drawn.** The tiles are sorted once into squares of 16 units on a side,
+  and a frame looks only at the squares that the stage touches. What is held to is that
+  every tile whose block touches the stage is drawn, and not that only those are: a tile
+  drawn just off the stage costs nothing, and one left out at its edge is the fault.
+  Further out than `read_px` every plate is drawn, up to `draw_max` (4.7).
+- **Which tile is under a point** is a division, which gives the step the point lies in,
+  and then a look in a table, built once from the rows, of which tile holds each step.
+
+**The order of drawing**, from the bottom up:
+
+1. The sheet, in Paper.
+2. A dot of Guide at the middle of the sheet, with a radius of 0.16 units, or of 1.5 px
+   where that is more.
+3. The stitches.
+4. The threads of the families: those that are leaving, then those that are arriving.
+5. The plates.
+6. The edges inside the plates: the frontier's, and the band of an inferred value.
+7. Further out than `read_px`, the families' threads once more, over the plates (4.18).
+8. Each character's own square.
+9. The characters, the dots of a gap and the corner marks.
+10. A family's bars, then its knots.
+11. The rings of a route, and the rings of its characters (4.12).
+12. The line round the selected tile.
+13. The numbers of a route.
+14. The regions' marks, and last the mark of a selected region.
+
+A card and the detail view are laid over the sheet.
 
 ### 4.16 Settings and starting values
 
