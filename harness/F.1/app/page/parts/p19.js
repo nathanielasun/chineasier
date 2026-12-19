@@ -17,10 +17,12 @@
 // For that, the stroke being written is drawn whole, at each frame that brings it a point, on a
 // canvas of its own above the ink, and goes to the ink, drawn whole once more, when it ends. The
 // whole writing is drawn again at a key that changes the weight, the ends or the force taken as
-// full, and when the stage's canvas is cleared by the window. A stroke's first point is drawn at
-// its own width until the second point comes, which settles it (it takes the second point's
-// force). The time each point is first painted is logged as part 8 logs it (`ink` lines and a
-// `clock` line).
+// full, and when the stage's canvas is cleared by the window. A stroke of one point that has not
+// ended, a landing, is drawn at the hair until the second point comes, which settles the first (it
+// takes the second point's force). A stroke that has ended is drawn as its points' widths have
+// it: one of a single point at that point's own width, and a tap, whose points carry no force, as a
+// disc at the share of no force (round eight's second pass, R10). The time each point is first
+// painted is logged as part 8 logs it (`ink` lines and a `clock` line).
 //
 // The force taken as full (round eight, R2). The application gives each point the force taken as
 // full that stands when it comes (200 at the start), and its widths for that value. The key F
@@ -190,10 +192,10 @@ F1.register({
     // The outline of a point alone, and of a piece between two points: the two discs and the band
     // tangent to both, one closed path that turns the same way as every other, so that the
     // pieces of a stroke, filled together, are one shape.
-    const disc = (ctx, p) => {
+    const disc = (ctx, p, r = radius(share(p))) => {
       const [x, y] = place(p);
-      ctx.moveTo(x + radius(share(p)), y);
-      ctx.arc(x, y, radius(share(p)), 0, 2 * Math.PI, false);
+      ctx.moveTo(x + r, y);
+      ctx.arc(x, y, r, 0, 2 * Math.PI, false);
     };
     const piece = (ctx, a, b) => {
       const [x0, y0] = place(a);
@@ -218,10 +220,13 @@ F1.register({
       draw();
       ctx.fill('nonzero');
     };
-    // A stroke drawn whole, as one outline filled once: a disc where it has one point.
+    // A stroke drawn whole, as one outline filled once: a disc where it has one point. A stroke of
+    // one point that has not ended is a landing, which has no force of its own: it is drawn at the
+    // hair, whatever its point's width, until its second point comes and settles the first (R10).
+    // A stroke of one point that has ended is drawn at its point's own width.
     const drawStroke = (ctx, s) => {
       fill(ctx, () => {
-        if (s.points.length === 1) disc(ctx, s.points[0]);
+        if (s.points.length === 1) disc(ctx, s.points[0], s.ended ? radius(share(s.points[0])) : radius(0));
         for (let i = 1; i < s.points.length; i += 1) piece(ctx, s.points[i - 1], s.points[i]);
       });
     };
