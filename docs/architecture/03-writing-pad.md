@@ -58,7 +58,7 @@ fixes every field.
   "prompt_ms": 900,
   "device": { "kind": "trackpad", "source": "appkit-touch",
               "width_mm": 132.0, "height_mm": 82.0, "rate_hz": 90,
-              "force_source": "none", "force_full": null },
+              "force_source": "none" },
   "box": { "x": 0.189, "y": 0.0, "w": 0.621, "h": 1.0 },
   "chars": [ { "done_at": 5230 } ],
   "strokes": [
@@ -80,20 +80,22 @@ fixes every field.
 | `device.source` | `appkit-touch`, `multitouch-private` or `pointer`. |
 | `device.width_mm`, `height_mm` | Physical size of the surface, read from the device. With a mouse there is no surface, and this is the size the stage was laid out for (4.2). |
 | `device.rate_hz` | Median rate at which points arrived during this attempt. |
-| `device.force_source` | Where the force in the points came from: `none`, `appkit-pressure` (the documented pad-level value) or `multitouch-private` (the force reader of 4.1). |
-| `device.force_full` | The raw reading that is stored as a force of 1. A point's raw reading is its force times this. Null when there is no force. |
+| `device.force_source` | Where the force in the points came from, which is also what says the unit it is in: `none`, `appkit-pressure` (the documented pad-level value) or `multitouch-private` (the force reader of 4.1). |
 | `box` | The writing square, in pad coordinates. |
 | `chars` | One entry per character written, with the time it was marked done. |
 | `strokes[].char` | Which character the stroke belongs to. |
 | `strokes[].removed_at` | When the learner removed the stroke, or null. Removed strokes stay in the file. |
 | `strokes[].cut` | True when the touch ended without a lift: the system cancelled it, or the pad ended one that never ended (section 6). Such a touch is delivered as `cancel`, not as `up` (3.1). |
-| `strokes[].points` | `[x, y, t, force]` as in file 00: pad coordinates from 0 to 1, top-left origin, milliseconds since the attempt's first contact, and force as a share of `device.force_full`, or null. A hard press may pass 1. |
+| `strokes[].points` | `[x, y, t, force]` as in file 00: pad coordinates from 0 to 1, top-left origin, milliseconds since the attempt's first contact, and force as its source gave it, or null. |
 | `events` | Everything that happened besides strokes: `undo`, `clear`, `done`, `pause`, `resume`, `help_open`, `help_close`, `stray_touch`, `dont_know`, `abort`. A `pause` and its `resume` are write mode ending and starting again, which the signal `interruptions` counts. The signal `pauses` is something else, a gap or a stall while writing (4.9), and has no event. |
 
 Points are stored exactly as the device delivered them: no smoothing, no resampling, no
 merging. The file is the record; all processing happens in the scorer and can be redone.
-Force is the one exception. It may be matched in from a second reader (4.1), and it is
-stored as the reading divided by `device.force_full`, without a cap.
+Force is the one value that does not come with its point: it may be matched in from a
+second reader (4.1). It too is stored as that reader gave it, in the reader's own unit,
+neither scaled nor capped. How hard a press counts as a full one is a setting of the
+drawing (4.6). The trace holds no setting of the drawing, so changing one changes how ink
+is drawn and nothing that is stored or scored.
 
 ### 2.2 The scorer's result
 
@@ -343,11 +345,11 @@ planned beside the documented path:
   farther than `force_match_max`, or the scan is older than `force_stale_ms`, the point's
   force is null. The two limits go together: at the fastest stroke the brush allows for,
   a scan of that age is still within that distance of the pen.
-- **Scale.** The raw value is divided by `force_full`. The trace stores the result as it
-  is, so a press harder than `force_full` is stored above 1 and nothing is lost; the brush
-  caps it at 1 when it draws. The tool's author takes the raw value to be grams, with less
-  than full confidence, and reports nothing on its range in writing. `force_full` is
-  therefore set in the hands-on test, from the learner's own firm strokes.
+- **Scale.** The trace stores the raw value as it is (2.1), so nothing is lost; the brush
+  divides it by `force_full` and caps the result at 1 when it draws (4.6). The tool's
+  author takes the raw value to be grams, with less than full confidence, and reports
+  nothing on its range in writing. `force_full` is therefore set in the hands-on test,
+  from the learner's own firm strokes.
 - **It runs only while a trace is open.** The framework delivers touches whichever app is
   in front, and force is wanted for ink alone. In a lesson write mode lasts a whole run
   (4.4), and most of a run is choosing. So the reader is started by `pad_begin` and
@@ -502,8 +504,9 @@ shape of a stroke is a filled outline of varying width.
 
 **Brush width** follows force and, inversely, speed, blended smoothly:
 
-- `F` is the point's force, capped at 1. A point with no force, inside a stroke that has
-  some, takes the last force the stroke had. In a stroke with none at all, `F` is 0.5.
+- `F` is the point's force divided by `force_full`, capped at 1. A point with no force,
+  inside a stroke that has some, takes the last force the stroke had. In a stroke with
+  none at all, `F` is 0.5.
 - `S` is the finger's speed across the pad in millimetres per second, divided by
   `brush_fast` and capped at 1.
 - `g = 0.5 × F + 0.5 × (1 − S)`, then smoothed along the stroke (`brush_smoothing`).
@@ -1160,7 +1163,8 @@ data. The rest follow at step 4.
       force with `force_source` set to `multitouch-private`.
     - With the reader switched off, or fed a record of the wrong size, write mode works as
       before, force is null and no score changes.
-    - A press harder than `force_full` is stored above 1 and drawn at full width.
+    - A press harder than `force_full` is stored as the reader gave it and drawn as a
+      press of `force_full` is.
     - The same trace scored with and without its force values gives the same result.
 
 ## 9. Carried forward

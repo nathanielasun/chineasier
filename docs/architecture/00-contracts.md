@@ -545,7 +545,7 @@ File `{attempt_id}.strokes.json`:
   "device": { "kind": "trackpad", "source": "appkit-touch", "width_mm": 132.0, "height_mm": 82.0,
               "force_source": "multitouch-private" },
   "strokes": [
-    { "char": 0, "removed_at": null, "points": [[0.412, 0.233, 0, 0.31], [0.42, 0.245, 11, 0.36]] }
+    { "char": 0, "removed_at": null, "points": [[0.412, 0.233, 0, 37], [0.42, 0.245, 11, 43]] }
   ]
 }
 ```
@@ -562,12 +562,13 @@ events between strokes.
   downward. The two axes are normalised separately, so the device size is recorded to recover
   true proportions.
 - `t` is milliseconds since the first contact of the attempt.
-- `force` is null if nothing reports it. Otherwise it is the reading divided by a constant
-  the trace records, so ordinary writing runs from 0 to 1 and a harder press may pass 1.
-  It is recorded for drawing the ink, which caps it. No scorer reads it.
+- `force` is null if nothing reports it. Otherwise it is the reading as its source gave
+  it, in that source's own unit, neither scaled nor capped. It is recorded for drawing
+  the ink, and how hard a press counts as a full one is a setting of the drawing, which
+  no trace holds (file 03 section 4.6). No scorer reads it.
 - One stroke is one continuous contact. Points are stored at the rate the device delivers
-  them, with no smoothing or resampling. Force is the one value that is not the device's
-  own: it may be matched in from a second reader (file 03).
+  them, with no smoothing or resampling. Force is the one value that does not come with
+  its point: it may be matched in from a second reader (file 03).
 - Strokes the learner removed stay in the file, marked as removed, so that undone work can
   be analysed.
 
