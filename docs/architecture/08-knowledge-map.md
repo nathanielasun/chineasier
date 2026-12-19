@@ -718,9 +718,9 @@ look of this sheet.
 | A cell's corners | A radius of 0.12 of the cell's own side |
 | The neutral tone's cell | A square of 0.42 on a side, with its centre on the point where the four quarters meet. It lies over the corners of the four cells, and a rim of Paper is kept clear round it, 0.05 wide and never under 1.5 px, with its corners rounded about the same centres as the cell's. The rim, the cell and what stands on the cell are drawn after the four cells of the place and what stands on them, and so cover whatever of a band or a pitch shape lies beneath them. In this alone the sheet leaves the order of 4.15, which draws every plate before any band or character. |
 | The neutral tone's pitch shape | A dot 0.176 across, with its centre 0.021 above the centre of its cell |
-| The box of every other pitch shape (file 07 section 4.15) | 0.54 on a side, centred across its cell, with its centre 0.04 above the cell's, which leaves room beneath it for a spelling |
+| The box of every other pitch shape (file 07 section 4.15) | 0.54 on a side, centred across its cell, with its centre 0.04 above the cell's, which leaves room beneath it for a spelling. What is drawn in the box is file 07's shape, the one drawing that a lesson has too, and where its lines run is on the README's list for the build. |
 | The line of a pitch shape | 0.055 wide and never under 1.25 px, with round ends |
-| The third tone's dotted rise | Half the strength of the rest of the shape |
+| The third tone's dotted rise | Round dots as wide as the line, with their centres about two of its widths apart, at half the strength of the rest of the shape |
 | A spelling | Set at a size of 0.115 and centred across its cell, with its baseline 0.048 above the cell's lower edge. The neutral tone's is set at 0.075, beneath its dot, with its baseline 0.03 above its cell's lower edge. |
 | A spelling's ink | That of its cell's pitch shape, so an unmet sound's spelling is at `unmet_ink` |
 | The line round the neutral tone's cell, under the finger or selected | Never under 2 px wide, where 4.6 has 3 px for a plate |
