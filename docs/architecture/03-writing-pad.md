@@ -19,7 +19,8 @@ Decisions taken for this module:
 | What is judged | Order, direction and stroke count strictly. The shape of each stroke firmly. Placement and proportion loosely. Size and position on the pad not at all, with two exceptions: ink too small to be a character is wrong, and a character of one stroke is compared at the size it was written (4.8). |
 | Stroke order | One accepted order, the mainland standard. A right shape in the wrong order is a failed answer. |
 | Handwriting grade | Every character also gets a grade for how close it is to an acceptable read. |
-| Force | Never part of scoring. It shapes the ink only: brush width follows force and, inversely, speed. The documented path is expected to give no force below a click, so force is to come from a second, optional reader on the private multitouch framework, used for ink and nothing else (4.1). Agreed after reading an open-source tool that reads force this way. It is built if hands-on test 1 finds steady pressure there during moving strokes, and none on the documented path. |
+| Ink | The line runs through the points as they came and is not smoothed: it is drawn thick and steady instead. The brush is the one the owner approved in hands-on test 1 (4.6). Its weight, its ends and the force taken as full are the learner's to set, in the program's settings and with no key on the pad. |
+| Force | Never part of scoring. It shapes the ink only: brush width follows force and, inversely, speed, and falls to a hair where the force falls to nothing. The documented path is expected to give no force below a click, so force is to come from a second, optional reader on the private multitouch framework, used for ink and nothing else (4.1). Agreed after reading an open-source tool that reads force this way. It is built if hands-on test 1 finds steady pressure there during moving strokes, and none on the documented path. |
 | Capture | Apple's documented touch events, through a native layer over the web view. No special permissions. The private multitouch framework stays a switchable fallback for capture as a whole. |
 | Stray gestures | Accepted. When one takes focus away the pad pauses and the answer is marked as interrupted. |
 
@@ -346,10 +347,14 @@ planned beside the documented path:
   force is null. The two limits go together: at the fastest stroke the brush allows for,
   a scan of that age is still within that distance of the pen.
 - **Scale.** The trace stores the raw value as it is (2.1), so nothing is lost; the brush
-  divides it by `force_full` and caps the result at 1 when it draws (4.6). The tool's
-  author takes the raw value to be grams, with less than full confidence, and reports
-  nothing on its range in writing. `force_full` is therefore set in the hands-on test,
-  from the learner's own firm strokes.
+  divides it by `force_full`, the force taken as full, and caps the result at 1 when it
+  draws (4.6). The tool's author takes the raw value to be grams, with less than full
+  confidence. In hands-on test 1 it was a whole number from 0 to 1,710. `force_full`
+  cannot be taken from firm strokes: pressed firmly on request, the owner's strokes read
+  977, which is past the pad's second click, while the owner's writing read between 50
+  and 80 at the median. At 977 the ink would not follow force at all. So `force_full` is
+  the learner's to set (4.6), and it starts at the value the owner chose by eye with the
+  brush drawn.
 - **It runs only while a trace is open.** The framework delivers touches whichever app is
   in front, and force is wanted for ink alone. In a lesson write mode lasts a whole run
   (4.4), and most of a run is choosing. So the reader is started by `pad_begin` and
@@ -405,7 +410,8 @@ strokes so far are kept, and the answer is marked as interrupted (4.9).
 | No trackpad, or the capture layer cannot be created | Press and drag with a mouse inside the pad, cursor visible. The trace records `mouse` and `pointer`. |
 
 **A mouse has no surface to measure**, and several values in this file are in
-millimetres: `tap_length`, `lift_gap_dist`, `brush_fast`, `stall_speed`. With a mouse the
+millimetres: `tap_length`, `lift_gap_dist`, `brush_fast`, `stall_speed` and the brush's
+widths. With a mouse the
 trace records, as the device's size, the size the stage was laid out for: the trackpad
 last used, or 132 by 82 mm where there never was one (file 07). A millimetre is then a
 millimetre of that pad as it is drawn on the screen, which is the same share of the stage
@@ -500,28 +506,83 @@ an interruption, so reading it is not timed against the learner. Its look is for
 ### 4.6 Ink
 
 Live ink is drawn in the web view on a canvas, from the points arriving on the channel. The
-shape of a stroke is a filled outline of varying width.
+shape of a stroke is a filled outline of varying width. The brush is the one the owner
+approved as hands-on test 1 drew it.
 
-**Brush width** follows force and, inversely, speed, blended smoothly:
+**The line is not smoothed.** The ink runs through the points as they came, each at its
+own place. Between two neighbouring points it is a disc at each, as wide as the brush is
+there, and the straight band that touches both. The pieces of a stroke are filled
+together as one shape, so its ends are round. No point is moved, filtered or held back,
+while the finger writes or after it lifts. What is steadied is the width, below, and
+never the path. This is the owner's decision, on what the test found: the raw line
+wavers sideways by about 0.03 mm at most, which is the grain of the pad, and a filter
+strong enough to be seen trails the finger by 2 mm or more and pulls corners in.
 
-- `F` is the point's force divided by `force_full`, capped at 1. A point with no force,
-  inside a stroke that has some, takes the last force the stroke had. In a stroke with
-  none at all, `F` is 0.5.
-- `S` is the finger's speed across the pad in millimetres per second, divided by
-  `brush_fast` and capped at 1.
-- `g = 0.5 × F + 0.5 × (1 − S)`, then smoothed along the stroke (`brush_smoothing`).
-- width is `brush_min + (brush_max − brush_min) × g`.
+**Brush width** follows force and, inversely, speed. It is worked out for the points of
+one stroke in order, from their own times (the trace's `t`), their places in millimetres
+of the pad, and their forces.
 
-| | Slow | Fast |
+- **The share of force.** A point's raw share is its force divided by `force_full`, and
+  never more than 1. A force of 0 is a reading like any other, and its share is 0. A
+  point whose force is null takes the last force the stroke had, or, in a stroke that has
+  had none, the raw share `brush_no_force`. A stroke's first point is read before the
+  finger has settled, so once the second point has come the first takes the second's raw
+  share.
+- **`F` follows the raw share.** At a stroke's first point `F` is the raw share. At each
+  later point it moves toward the raw share by `1 − exp(−dt / τ)` of the difference
+  between them, where `dt` is the time since the point before, in milliseconds. `τ` is
+  `brush_rise_ms` where the raw share is above `F`, and `brush_fall_ms` where it is
+  below.
+- **`S` is the speed.** `V` starts at 0 at the first point and follows the finger's speed
+  across the pad, in millimetres a second, in the same way, with `brush_speed_ms` for
+  `τ`. `S` is `V` divided by `brush_fast`, and never more than 1.
+- **A pause.** The pad sends nothing while the finger is still, so a pause is one long
+  `dt`. In the two steps above `dt` is counted as `brush_step_cap_ms` at most, so that
+  after a pause the width picks up where it left off. The speed itself is the distance
+  from the point before over the whole of the time between the two.
+- `g = F^brush_gamma × (1 − brush_thin × S)`. The power is under 1, so that light
+  pressure already shows: a tenth of the full force is a fifth of the way up.
+- The width, in millimetres of the pad, is `brush_hair + (hi − brush_hair) × g`, where
+  `hi` is the greatest width of the weight in use.
+
+| | At rest | At `brush_fast` or faster |
 |---|---|---|
-| **Strong** | Thickest | Medium |
-| **Weak** | Medium | Thinnest |
+| **Full force** | The weight's greatest width, `hi` | `brush_hair` and 0.6 of the rest of `hi` |
+| **A light touch** | Thin | Thinnest |
+| **A force of 0** | A hair, `brush_hair` | A hair |
 
-Without force the same formula varies width by speed alone, around the middle of the range.
+A stroke therefore swells as the finger presses and tapers to nearly nothing where it
+leaves the glass. In the test the pressure fell over about the last 4 mm of every stroke,
+flicked or not.
 
-**Force and scoring.** The scorer never reads force. It exists in the trace for drawing and
-for curiosity. Two learners who draw the same lines with different pressure get the same
-result.
+**Three values are the learner's**, set in the program's settings and by no key on the
+pad. That is the owner's decision. Section 4.11 gives the values each can take and the
+one it starts at.
+
+- **The weight** chooses `hi`.
+- **The ends** choose `brush_fall_ms`. With thin ends the width follows a falling force
+  at once, so a lift tapers. With full ends it follows slowly, so a lift stays wide.
+- **The force taken as full** is `force_full`.
+
+**What a landing draws.** A stroke that has one point and has not ended is a dot as wide
+as `brush_hair`: the finger has landed and its force is not yet known. When the second
+point comes, the first is drawn by the rule. A stroke that ends with no point carrying a
+force, as a tap does, is a dot at the share `brush_no_force`. Nothing is drawn narrower
+than one point of the screen, so a hair can be seen.
+
+**Without force**, where the reader is off or finds no contact (4.1), every point has the
+raw share `brush_no_force`, and the width varies with speed alone.
+
+**The width is of the drawing alone.** It follows from a stroke's saved points, the
+pad's size and the three values above, and from nothing else: not from when a point was
+received, and not from what was drawn before. So a trace drawn again under the same
+settings gives the ink as it was written, whether after the web view reloads
+(`pad_strokes`) or in a replay (4.10).
+
+**Force and scoring.** The scorer reads the saved points and never the drawn line: not
+force, not width and not a setting of the brush. Force exists in the trace for drawing
+and for curiosity. Two learners who draw the same lines with different pressure, or under
+different settings, get the same result.
 
 **Latency.** A point travels from the touch event through Rust and a Tauri channel to the
 canvas. No published figure exists for this route. If the hands-on test finds the ink lags
@@ -897,10 +958,14 @@ been tested on real traces.
 | Setting | Start | Used in | Where it comes from |
 |---|---|---|---|
 | `shift_tap_max` | 800 ms | 4.5 | Own guess |
-| `brush_min`, `brush_max` | 0.025 and 0.075 of the square's side | 4.6 | The width of the reference strokes; set by eye |
-| `brush_fast`, `brush_smoothing` | 300 mm/s, 0.5 | 4.6 | Own guess |
-| `force_match_max`, `force_stale_ms` | 8 mm, 25 ms | 4.1 | Own guess. They go together: at `brush_fast`, 300 mm/s, the finger travels 7.5 mm in 25 ms |
-| `force_full` | Set in the hands-on test, from the learner's own firm strokes | 4.1 | No source gives the raw range while writing |
+| The weights' greatest widths, `hi` | 2.9, 3.8 and 5.0 mm on the pad, for the weights 1, 2 and 3. It starts at weight 2 | 4.6 | The owner's choice in hands-on test 1. Reckoned at weight 2, the owner's strokes there were 2.0 mm wide at their middle at the median, and from 0.9 to 2.9 mm between the 5th stroke in 100 and the 95th |
+| `brush_fall_ms` | 10 ms for thin ends and 80 ms for full ends. It starts at thin | 4.6 | The owner's choice in the same test: force thins the lift |
+| `force_full` | 120, 200 or 320, in the force reader's unit. It starts at 120 | 4.1, 4.6 | The owner's choice in the same test, by eye, with the brush drawn. Firm strokes are no measure of it (4.1) |
+| `brush_hair` | 0.15 mm on the pad | 4.6 | The owner's decision in the same test: where the force falls to nothing, the width falls to nearly nothing |
+| `brush_gamma`, `brush_thin` | 0.7, 0.4 | 4.6 | Hands-on test 1, as the owner approved the brush |
+| `brush_fast`, `brush_speed_ms` | 250 mm/s, 30 ms | 4.6 | Hands-on test 1: the owner's writing moved at 90 mm/s at the median, and at 233 mm/s at the 95th point in 100 |
+| `brush_rise_ms`, `brush_step_cap_ms`, `brush_no_force` | 10 ms, 50 ms, 0.6 | 4.6 | Hands-on test 1, as the owner approved the brush |
+| `force_match_max`, `force_stale_ms` | 8 mm, 25 ms | 4.1 | Own guess. They go together: at `brush_fast`, 250 mm/s, the finger travels 6.25 mm in 25 ms |
 | `resample_n` | 32 | 4.8 | Surveyed tools use 22, 30 and 64 |
 | `tap_length` | 1 mm | 4.8 | Own guess: above the drift of a finger that is not moving, and under the shortest dot of the smallest character still fitted, which is about 1.6 mm on this pad |
 | `noise_length` | 1/32 | 4.8 | Inkstone. A share of the character, never of the pad: of the ink's larger span when its box is measured, and of the fitted frame when unmatched strokes are set aside |
@@ -933,7 +998,8 @@ been tested on real traces.
   and hidden. Had the learner paused, a tap of left Shift would bring them back.
 - **Writing 你.** Eight contacts for its seven strokes, one of them undone below, the pen
   being whichever finger touched first. Each point goes into the trace in Rust and, as a
-  copy, to the canvas, where the brush thickens as the finger slows. A thumb brushing the
+  copy, to the canvas, where the brush thickens as the finger presses and slows, and
+  thins to a hair where it lifts. A thumb brushing the
   pad's edge is noted as a stray touch and draws nothing.
 - **An undo.** The fourth stroke goes wrong. The learner presses `Z`; the stroke disappears
   from the pad and stays in the trace with `removed_at` set. That is one undone stroke.
@@ -1069,7 +1135,19 @@ data. The rest follow at step 4.
    No key pressed on the pad makes the system's alert sound.
 5. **Ink.** At fixed force, a slow stroke is wider than a fast one. At fixed speed, a strong
    stroke is wider than a weak one. With no force reported, width varies with speed alone.
-   Changing force changes no score.
+   - At each of the three weights, a point at `force_full` and at rest is as wide as the
+     weight's `hi`, and one with a force of 0 is as wide as `brush_hair`.
+   - Where the force falls before a lift, the stroke's last point is narrower than its
+     body with thin ends, and with full ends it is wider than with thin.
+   - A stroke's first point is drawn at its second point's share of force. A stroke of
+     one point that has not ended is a dot as wide as `brush_hair`.
+   - A gap of a second between two points leaves the next width where a gap of
+     `brush_step_cap_ms` leaves it.
+   - The drawn line passes through every point of the trace, and none is moved.
+   - A trace drawn twice under the same settings gives the same widths.
+   - Changing a point's force, or any of the three settings of the learner, changes no
+     score. A trace written under one `force_full` holds the same forces as one written
+     under another.
 6. **Scorer on synthetic traces**, made by sampling the reference centre lines.
    - Unchanged: correct, grade near 1.
    - Half size and moved to a corner: the same result, for a flat character (二), a

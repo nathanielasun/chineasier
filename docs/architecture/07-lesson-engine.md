@@ -2148,9 +2148,8 @@ asked again in the same loop. How often a character written with care is refused
 known. Hands-on test 5 measures it against `slip_max`, which is a share of the times a
 character is written, and section 7 says what changes if it is too high.
 
-**Ink** is black on the paper ground. File 03's `brush_min` and `brush_max` are set so
-that a stroke at middle force and speed is about as thick as the reference character's
-own, by eye in the scaffold.
+**Ink** is black on the paper ground. How wide it is drawn, and which of its values the
+learner sets, is file 03's (its section 4.6).
 
 **Building.** The stage is the rows and then the ring, one after the other. A building
 question opens on the rows alone. When a diagram is chosen the rows leave, and the ring
@@ -2496,7 +2495,6 @@ Kept in other files and read or set here:
 |---|---|---|
 | `sound_hint_min` | 01 | Read in 4.7. File 01 keeps it, with its starting value, and its report reads it. |
 | `session_gap`, `phrase_new_words`, `fluent_min`, `think_floor` | 02 | Reads or cites them (4.4, 4.10, 4.11, 4.22). |
-| `brush_min`, `brush_max` | 03 | Says what they are set by (4.16). |
 | `shift_tap_max`, `legible_pass`, `pause_ms` | 03 | Reads them (4.2, 4.4). |
 | `spell_new_max` | 04 | Reads it (4.13). |
 | `timing_tolerance` | 05 | Holds its clocks to it (section 7). |

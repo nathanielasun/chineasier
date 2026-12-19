@@ -219,7 +219,9 @@ Designed in full in [03-writing-pad.md](03-writing-pad.md). In outline:
   The keyboard does everything else, with a key on each side for either hand: Shift for
   done, Delete or `Z` to remove a stroke, `/` or `Q` for "don't know". A key card shows
   the keys.
-- Ink width follows force and, inversely, speed. Force is never scored.
+- Ink width follows force and, inversely, speed, and the line itself is not smoothed.
+  The learner sets the stroke's weight, its ends and the force taken as full in the
+  settings. Force is never scored.
 - **macOS approach:** a native layer above the web view reads absolute finger positions
   from Apple's documented touch events, with the cursor parked, frozen and hidden. The
   private multitouch framework is a switchable fallback for capture, and the planned
