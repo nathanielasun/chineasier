@@ -315,7 +315,18 @@ lie outside the layer, and touches would go to whatever view was under it.
 **Clicks.** A physical click or tap-to-click still lands where the cursor is parked. The
 capture layer takes every mouse, scroll and gesture event, so no button in the interface
 can be pressed by accident while writing. It does nothing with them, except with the two
-that the map asks for (below). The layer also sets a plain pressure behaviour, which stops
+that the map asks for (below).
+
+**A touch with the pad pressed is a touch like any other.** A learner may press the pad
+down to a click while touching it. In hands-on test 1 the owner chose that way in 277
+choices of 284 in one sitting and in 208 of 286 in the other, and held the press through
+the slide. The touch goes on as it was, with the same samples and the same lift, and the
+click is one of the events that the layer takes and does nothing with. So a press
+changes nothing: not a stroke, and not a choice (file 07 section 4.3). That is the
+owner's decision. The click that the system makes of a tap, where tap-to-click is on,
+comes after the lift and does nothing either.
+
+The layer also sets a plain pressure behaviour, which stops
 a hard press from opening Look Up.
 
 **Which touch is the pen.** The first touch that begins while no pen is down, and is not

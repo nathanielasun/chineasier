@@ -601,6 +601,9 @@ As file 04 section 4.5 defines it for tiles, so for every choice:
 - **A sound tile can be chosen only once it has been heard.** A lift before its clip has
   started chooses nothing.
 - A second finger is ignored, as on the pad.
+- **A touch made with the pad pressed down** is a touch like any other, as file 03 has it
+  (its section 4.1). It lights as it slides and chooses at its lift, and the attempt's
+  `device` is `trackpad`.
 - **A touch the system cancels** is as if it had not been made. A palm, or a gesture that
   takes the fingers over, ends a touch without a lift, and file 03 reports that as
   `cancel` and not as `up`. Nothing is chosen by it, and it is not counted as a choice
