@@ -980,7 +980,7 @@ common:
   item. The arrow keys are also how a tile of a thin sub-region near the middle is reached
   without a fine finger.
 - **Nearer and further** multiply and divide `p` by `zoom_step` at each press, about the
-  centre of the stage.
+  centre of the stage, and never past the furthest view or the nearest (4.7).
 - **A key that moves the camera does it by a step**: the frame after the press draws the
   sheet at its new distance or in its new place. Nothing is eased between the two, since a
   sheet that grows or slides with no finger on the pad is not among the things that file
