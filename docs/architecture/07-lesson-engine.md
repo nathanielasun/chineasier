@@ -2448,8 +2448,9 @@ opens no database (file 00), so the core hands the page what it shows.
 
 ### 4.22 Time
 
-- **One clock: the core's.** Touches are stamped there (file 03), and so is the microphone
-  (file 06).
+- **One clock: the core's.** A touch has the system's own time for it, which file 03 puts
+  on that clock (its section 4.1): it is not the moment the core heard of the touch. The
+  microphone is stamped on the same clock (file 06).
 - **The web view's times are converted to it.** When a prompt reached the screen, when a
   clip started and ended (file 05 section 4.11) and when a key went down are reported by
   the web view in its own time. The difference between the two clocks is measured as each

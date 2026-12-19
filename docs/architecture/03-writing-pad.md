@@ -199,7 +199,7 @@ a round trip through the interface.
 
 | `kind` | Also carries | Sent when |
 |---|---|---|
-| `down`, `move`, `up` | `x`, `y` and `force` as a point of the trace has them, and `at`, the time on the core's clock in milliseconds. The trace's `t` is the same time, counted from the answer's first contact. | The pen touches, moves and lifts. |
+| `down`, `move`, `up` | `x`, `y` and `force` as a point of the trace has them, and `at`, the sample's time on the core's clock in milliseconds. It is the touch event's own time, not the moment the core received the event (4.1). The trace's `t` is the same time, counted from the answer's first contact. | The pen touches, moves and lifts. |
 | `cancel` | The same | A touch ends without a lift (below). |
 | `scroll` | `dx` and `dy`, how far the system says the content moves, in points, and `at` | Two fingers slide, where `pad_enter` asked for gestures (4.1). |
 | `magnify` | `by`, the system's change of size since the last such event, so that the new size is the old one times 1 + `by`. `x` and `y`, the point midway between the two touches, as a point of the trace has them. `at`. | Two fingers pinch, where `pad_enter` asked for gestures. |
@@ -338,7 +338,12 @@ With `gestures` false, as in every lesson, nothing here applies.
 
 **Coordinates and time.** AppKit's position has its origin at the lower left; the pad flips
 `y` to match file 00. The device size arrives in points and is converted to millimetres.
-Time is the event's own timestamp, re-based to the attempt's first contact.
+Time is the event's own timestamp, put on the core's clock, and never the moment at
+which the core received the event. In hands-on test 1 an event reached the core a median
+10 ms after its own time and up to 37 ms after it, and in bursts: about half the points
+came within a millisecond of the one before, and the rest about 16 ms apart, at the pace
+of the display. Read by receipt, a stroke's points would have false speeds and a choice a
+false time. The trace's `t` is the event's time counted from the attempt's first contact.
 
 **Force on the documented path.** It reports no force per finger. It reports one pressure
 value for the whole pad, and that value is expected to exist only once the pad has been
