@@ -384,7 +384,7 @@ is submitted.
 | `undos` | Strokes or parts removed. |
 | `restarts` | Times the whole answer was cleared and begun again. |
 | `replays` | Times the prompt audio or animation was played again. Each replay counts once, whichever recording it played (file 05). |
-| `interruptions` | Times the answer was suspended and resumed: the pad lost focus, or a help card was opened. Count and total length. The timing of an interrupted answer is not used. |
+| `interruptions` | Times the answer was suspended and resumed: write mode ended, as when the pad lost focus or the machine slept (file 03), or a help card was opened. Count and total length. The timing of an interrupted answer is not used. |
 | `retakes` | Times a spoken answer was recorded again because the recording could not be judged: too quiet, too noisy, cut off (file 06). A retake uses up no try, and file 02 counts no mark for it. Like an interruption, it sets the answer's timing aside. |
 | `device` | What the answer was given with, when it was given by hand: `trackpad`, `mouse`, or `keys` for an answer typed or chosen from the keyboard. Null for a spoken answer. Handwriting and building are slower with a mouse, so file 02 keeps a pace for each of the two; it reads the signal for those skills only. A simulated attempt states it like any other. |
 

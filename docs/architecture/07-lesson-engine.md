@@ -2472,7 +2472,11 @@ opens no database (file 00), so the core hands the page what it shows.
   time is the system's own time for the press, not the time the page heard of it.
   Thinking times run to hundreds of milliseconds and file 02's `think_floor` is 150 ms,
   so this is fine enough.
-- Both clocks stop while the machine sleeps. A step that spans a sleep is an
+- Both clocks stop while the machine sleeps, and only for as long as it is halted. That
+  can be much less than the time between the system's notice of sleep and its notice of
+  waking: in hands-on test 1 one pair of notices lay 84 s apart and the clock stood still
+  for 15.5 s of them, the machine having woken in the dark six times. So the length of a
+  sleep is never taken from the core's clock. A step that spans a sleep is an
   interruption, and on waking the time away is tested as 4.11 says. The time away is
   the one thing counted on the wall clock, which runs through sleep: a machine asleep
   for an hour has been away for an hour.

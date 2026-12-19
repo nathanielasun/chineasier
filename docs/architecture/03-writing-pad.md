@@ -525,9 +525,9 @@ already.
 ### 4.4 Write mode
 
 ```
-idle ──click on pad, or Shift──▶ writing ──Escape, focus lost──▶ paused
-  ▲                                 │  ▲                            │
-  └────── writing step ends ────────┘  └──click on pad, or Shift────┘
+idle ──click on pad, or Shift──▶ writing ──Escape, focus lost, sleep──▶ paused
+  ▲                                 │  ▲                                   │
+  └────── writing step ends ────────┘  └──click on pad, or Shift───────────┘
 ```
 
 - **Idle.** The pad is visible and the cursor is free.
