@@ -330,11 +330,12 @@ can be pressed by accident while writing. It does nothing with them, except with
 that the map asks for (below).
 
 **A touch with the pad pressed is a touch like any other.** A learner may press the pad
-down to a click while touching it. In hands-on test 1 the owner chose that way in 277
-choices of 284 in one sitting and in 208 of 286 in the other, and held the press through
-the slide. The touch goes on as it was, with the same samples and the same lift, and the
-click is one of the events that the layer takes and does nothing with. So a press
-changes nothing: not a stroke, and not a choice (file 07 section 4.3). That is the
+down to a click while touching it. In hands-on test 1 the owner chose that way in 208
+choices of 286 in the first sitting, nearly all by a short click in place, and in 277 of
+284 in the second, where three presses in four were held along a slide and the rest were
+clicks in place. The touch goes on as it was, with the same samples and the same lift,
+and the click is one of the events that the layer takes and does nothing with. So a
+press changes nothing: not a stroke, and not a choice (file 07 section 4.3). That is the
 owner's decision. The click that the system makes of a tap, where tap-to-click is on,
 comes after the lift and does nothing either.
 
