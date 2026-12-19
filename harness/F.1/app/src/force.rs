@@ -115,7 +115,8 @@ pub fn point(stroke: u64, phase: Phase, t: f64, rx: f64, (x, y): (f64, f64), dev
         }
         _ => (None, -1.0, -1.0),
     };
-    let here = Point { t, x_mm: x * device_mm.0, y_mm: y * device_mm.1, force };
+    let full = brush::FORCE_FULL;
+    let here = Point { t, x_mm: x * device_mm.0, y_mm: y * device_mm.1, force, full };
     let mut lines = Vec::new();
     let mut held = STROKE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     // A stroke not ended (its touch forgotten at an end of write mode) gives way to the next, and
@@ -132,7 +133,7 @@ pub fn point(stroke: u64, phase: Phase, t: f64, rx: f64, (x, y): (f64, f64), dev
     let width = widths[index];
     let mut line = fields! {
         "t" => t, "rx" => rx, "stroke" => stroke, "x" => x, "y" => y,
-        "force" => force.unwrap_or(-1.0), "age_ms" => age_ms, "dist_mm" => dist_mm,
+        "force" => force.unwrap_or(-1.0), "age_ms" => age_ms, "dist_mm" => dist_mm, "full" => full,
     };
     let mut message = fields! {"force" => force.unwrap_or(-1.0), "g" => width.g, "g_full" => width.g_full};
     if index == 0 && phase != Phase::Ended {
