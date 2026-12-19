@@ -699,7 +699,8 @@ the usual table of Mandarin syllables, so the sheet matches any printed one.
   the pitch shapes are in full. Where the furthest view is that size or nearer, the sheet
   opens in it, whole.
 - Sliding, pinching, selecting, "show more", "go on" and the destination key work as on
-  the meanings sheet. Search does not.
+  the meanings sheet, and so do the keys for nearer and further, on the size of a quarter
+  where 4.8 has `p`. Search does not.
 
 **The measures of a cell** are shares of the side of a quarter, so they follow the
 distance, and the three in px are the least a width may be. They are the design's own
