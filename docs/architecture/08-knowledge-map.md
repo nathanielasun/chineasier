@@ -759,24 +759,59 @@ the others in Guide. The map opens in `combined`.
 
 ### 4.7 Distance
 
-What is drawn depends on how large a cell is on the screen.
+How far the sheet is seen from is one number: `p`, the count of px that one unit takes on
+the screen (4.6). Nearer is a greater `p`. This section is of the meanings sheet and the
+fields sheet. The sounds sheet has two sizes of its own (4.5).
 
-| A cell's side | What is drawn |
-|---|---|
-| Under `lod_char_px` | Each tile as a plain square in its ground and outline. An unmet tile has paper for its ground, so a dot of Guide a third of the cell wide stands at its centre, and the sheet's extent can be seen. The marks of the regions. A thin line of Guide along the cell edges between two tiles whose regions of the top level differ. |
-| From `lod_char_px` | Each tile's characters, where they are large enough (4.6). Marks are no longer drawn. |
-| From `lod_chars_px` | A word of several characters shows each character as a square of its own, in that character's colour. |
-| From `lod_parts_px` | Each character shows its parts beneath it, each a square in its own colour, laid out as the character's slots are (file 01's `slots`). A one-off piece is drawn in Ink on paper, since it is tracked nowhere. |
+**Everything that changes with distance is a fade, worked out from `p` alone.**
 
+- **Nothing appears or goes at one size.** A thing that did would blink whenever the sheet
+  came to rest at that size, which is what a first trial of a full sheet showed.
+- **Each thing that comes or goes has a range of sizes**, which is a setting of two
+  numbers (4.16). Its **strength** is 0 at one end of the range and 1 at the other, and
+  between them it is the smooth step `t²(3 − 2t)`, where `t` runs from 0 to 1 across the
+  range. A thing is drawn at its strength: at 0 it is not there, at 1 it is there in
+  full, and between them it shows through to what lies beneath it.
+- **No strength depends on where the sheet stands.** So while the sheet only slides,
+  nothing appears and nothing goes. In the same trial, characters came and went at the
+  edges of the stage as the sheet slid, because what was in view was worked out again as
+  it moved (4.15).
+- **No strength depends on the clock**, but for the arrival of a family (4.18) and the
+  move of a colour after an attempt (4.6).
+
+| What | Its strength | Across the range | Measured on |
+|---|---|---|---|
+| The regions' marks (4.2) | Falls from 1 to 0 | `marks_px` | `p` |
+| Characters, corner marks, the dots of a gap (4.6), and stitches (4.18) | Rises from 0 to 1 | `read_px` | `p` |
+| The numbers of a route (4.6) | Rises from 0 to 1 | `numbers_px` | `p` |
+| Each character's own colour (4.6) | Rises from 0 to 1 | `squares_px` | `p` |
+
+- **Marks and words are never on the stage together.** `marks_px` ends where `read_px`
+  begins, so the last mark is gone at the size at which the first character begins to
+  show. A picture laid over faint words makes both hard to read. Whatever the two ranges
+  become, the upper end of `marks_px` is never over the lower end of `read_px`.
+- **Further out than `read_px`, a tile is its plate alone**, in the colour and with the
+  edge of its state (4.6). The white plates of the unmet words show how far the sheet
+  reaches, and the lanes show where one kind of meaning ends and the next begins (4.3). No
+  line is drawn between regions. At the furthest view of a sheet of 13,000 tiles a plate
+  is under 3 px tall, and a tile on the frontier, or one whose value is inferred, can
+  hardly be told there from an unmet one. They are told apart from nearer.
+- **`read_px` is a starting value.** Its range was found with a face of the system, in
+  which a character 7.4 px high, as one is at the upper end of the range, could still be
+  read. The sheet is set in the bundled Chinese face of file 07, whose strokes are finer.
+  So the range is set with that face, by eye, before the sheet is built (section 7), and
+  `unmet_ink` and the height of a character with it.
 - **A region's mark** is drawn where the box round the region's built cells is at least
   `mark_px` on its shorter side. A region's mark gives way to its sub-regions' once one
   of them is that large.
 - **The furthest view** holds the whole sheet, and the nearest has one cell fill the
   stage's square.
-- **How much is on screen.** Plain squares: all of them, and on a sheet with more tiles
-  than `draw_max`, the `draw_max` nearest the middle. Tiles with characters: at most the
-  stage's area divided by a cell of `lod_char_px`, about 1,600 on a stage of 1,400 by
-  900 points. Section 4.15 holds the renderer to both.
+- **How much is on the stage.** Further out than `read_px`, every plate: all of them, and
+  on a sheet with more tiles than `draw_max`, the `draw_max` nearest the middle. With
+  characters, on a stage of 1,400 by 813 px, a trial sheet of 13,000 tiles showed 3,708
+  tiles with 7,976 characters at 7 px to a unit, where characters are half way in, 2,860
+  tiles with 6,156 characters at 8 px, and 544 tiles at 20 px. Section 4.15 holds the
+  renderer to both.
 - **Pinching and the keys** change the distance continuously, about the point between
   the fingers or the centre of the stage.
 
@@ -1059,6 +1094,10 @@ under a camera that the map sets itself from the touches and events it receives.
 | `lane_room` | 3.4 units | 4.3 | Design: a wedge narrower than about two words and a lane cannot lose a strip |
 | `mark_count` | 3 | 4.2 | Design. The first is the mark on the sheet, and all three are on the region's card. |
 | `layout.sound_rows`, `layout.sound_columns` | The order of the usual table of syllables | 4.5 | Design |
+| `read_px` | 6 to 8 px to a unit | 4.7 | Found with a face of the system, in which a character 7.4 px high could still be read. To be set with the bundled face before the sheet is built (section 7). |
+| `marks_px` | 4 to 6 px to a unit | 4.7 | Design: it ends where `read_px` begins, so that marks and words never share a view |
+| `numbers_px` | 5 to 8 px to a unit | 4.7 | Design: a route's numbers are in full where its words can be read |
+| `squares_px` | 28 to 40 px to a unit | 4.7 | Design: a square 27 px across is the least that reads as a colour behind a character |
 | `mark_px` | 96 px | 4.7 | Design: three pictures of 32 px |
 | `look_ms` | 600 ms | 4.5, 4.8 | Own guess. File 07's `tile_dwell_ms` is the like value for a sound tile |
 | `unmet_ink` | 0.5 | 4.6 | Design: plainly paler than Ink, and still a shape on a white plate at the smallest size at which characters are drawn. Set on the bundled face (section 7), where thin strokes look fainter. |
