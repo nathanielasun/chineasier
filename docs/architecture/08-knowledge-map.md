@@ -1041,7 +1041,8 @@ opening it is a look.
   segments in Ink. Here the ear stands for `listen` and the eye for `read`, the two that
   need no voice. The hand stands for `write` and `assemble`, and the microphone for
   `speak` and `read_aloud`. In the band of the sheet, and on file 07's closing screen,
-  the ear and the eye stand for their whole families.
+  the ear and the eye stand for their whole skill families (file 00 section 4), which are
+  not the families of 4.18.
   - The segments filled are one to four for the `step` that `learner_confidence` gives:
     `new`, `shaky`, `steady`, `fluent`. A skill with no step, one not yet practised or
     known by inference alone, fills none.
