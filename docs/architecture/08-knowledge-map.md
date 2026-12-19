@@ -640,8 +640,14 @@ the usual table of Mandarin syllables, so the sheet matches any printed one.
   tone is a smaller square laid over the point where they meet. A built sound fills its
   fifth, and the rest is paper.
 - **A sound's cell** shows its pitch shape (file 07 section 4.15) on its oral colour, or
-  pale where the sound is unmet. A quarter smaller than `lod_char_px` on the screen is
-  drawn as a tile of that size is (4.7).
+  pale where the sound is unmet. It takes the colours that 4.6 gives a plate in the same
+  state, with the pitch shape in the place of the characters: an unmet sound has a white
+  cell and a pale shape. The pitch shape is drawn once a quarter is `lod_char_px` on the
+  screen, and a smaller cell is its colour alone.
+- **Neither size is a line that a thing appears at.** The pitch shape, and the spelling
+  below, come in by a fade, as everything on the map does (4.7): each has no strength
+  where a quarter is at its setting and full strength where it is a third larger, with the
+  smooth step between.
 - **The sheet has one view.** A sound has an oral value and no other, so the sheet is
   read, tried and started over in `oral`, whatever view another sheet was left in, and the
   view keys do nothing here.
@@ -1159,8 +1165,8 @@ under a camera that the map sets itself from the touches and events it receives.
 | `white_below` | 1/3 | 4.6 | Design: the two darkest stops of the scale, on which Ink is hard to read |
 | `family_rest_ms` | 180 ms | 4.18 | Own guess. In a trial, a selection slid across the first day's sheet in 1.5 s lit no family. To be judged by hand (section 7). |
 | `frontier_cost` | The allowances in force, summed over the three kinds, as `learner_propose` returns them with the loop on offer (file 02 section 4.9) | 4.6 | What the next loop could teach |
-| `lod_char_px` | 28 px | 4.6, 4.7 | A word of two to four characters then has characters 14 px high, the smallest at which the face is still a character. Longer words show theirs from nearer (4.6). |
-| `lod_chars_px` | 120 px | 4.5, 4.7 | Design |
+| `lod_char_px` | 28 px | 4.5 | Own guess: a pitch shape in a smaller quarter is no longer a shape |
+| `lod_chars_px` | 120 px | 4.5 | Design |
 | `lod_parts_px` | 320 px | 4.7 | Design |
 | `draw_max` | 60,000 squares | 4.7 | The size the sheet is designed for, with room |
 | `zoom_step` | 1.5 times for each press | 4.8 | Design |
