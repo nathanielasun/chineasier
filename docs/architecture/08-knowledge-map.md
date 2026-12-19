@@ -132,7 +132,7 @@ has no crate of its own: it works nothing out that needs testing without a windo
 |---|---|
 | `map_enter(rect)` | Opens the map over the stage's rectangle. Unless the pointer is in use (4.8), it takes the trackpad with file 03's `pad_enter(rect, true)`. |
 | `map_leave()` | Gives the trackpad back with `pad_leave`. |
-| `map_sheet(sheet)` | Everything about a sheet that the content fixes: its tiles and regions, or its sound cells. The web view asks once for each sheet and content version. |
+| `map_sheet(sheet)` | Everything about a sheet that the content fixes: its tiles, regions, lanes and threads, or its sound cells. The web view asks once for each sheet and content version. |
 | `map_item(node)` | One item for its card and its detail view: what it is made of, how the learner stands on it, and what may be shown of it now (4.10). |
 | `map_looked(node)` | Reports a look (4.9). Calls `learner_mark_looked` with a list of that one node. |
 | `map_spelled()` | The sounds whose spelling may be written on the sounds sheet now (4.5). |
