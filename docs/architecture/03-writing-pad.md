@@ -320,8 +320,9 @@ lie outside the layer, and touches would go to whatever view was under it.
   stayed hidden and frozen, and a press on the pad could not mend it. The cause lies in
   the window library and not in the system, so it comes back at every such exit. Each
   time the window leaves full screen, the pad therefore makes the web view the receiver
-  of keys again, once the exit has ended. With that done, in the second sitting, every
-  key reached the page.
+  of keys again, once the exit has ended. With that done, in the second sitting, the one
+  key pressed after the return reached the page. The build tries it again (section 8,
+  step 1).
 
 **Clicks.** A physical click or tap-to-click still lands where the cursor is parked. The
 capture layer takes every mouse, scroll and gesture event, so no button in the interface
