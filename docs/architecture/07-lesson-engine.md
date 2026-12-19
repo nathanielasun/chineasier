@@ -154,7 +154,7 @@ example the learner hears 女 and chooses its picture.
 | Field | Meaning |
 |---|---|
 | `place` | The place that was lit when the finger lifted to choose (4.3). |
-| `touches` | Every touch of the answer in order: when it began, in milliseconds from the start of the prompt, the places it lit, and as `lift` the place that was lit when it lifted. A click or a digit key is listed like a touch, with the one place it chose as both. A touch lifted on the centre chose nothing. A touch the system cancelled is listed with `lift` set to `cancelled`, and counts for nothing (4.3). For sound tiles a touch also lists, as `heard`, the places whose clips it played (4.3). |
+| `touches` | Every touch of the answer in order: when it began, in milliseconds from the start of the prompt, the places it lit, and as `lift` the place under its last sample before the lift (4.3). That is the place lit at that moment, or `centre`, which is never among the places lit, since it is never a choice (4.1). A touch whose `lift` is `centre`, or a place with nothing in it, chose nothing. A click or a digit key is listed like a touch, with the one place it chose as both. A touch the system cancelled is listed with `lift` set to `cancelled`, and counts for nothing (4.3). For sound tiles a touch also lists, as `heard`, the places whose clips it played (4.3). |
 
 "Don't know" is `{ "dont_know": true }`. The attempt then has `correct` 0, with no score
 and no scorer. A handwritten or spoken "don't know" is recorded by the pad and the
@@ -591,10 +591,12 @@ As file 04 section 4.5 defines it for tiles, so for every choice:
   0.14 mm from the last sample at the median and up to 1.1 mm from it, and in 4 lifts of
   284 it lay on a place that had never been lit. Read by the lit place, the same touches
   chose what was meant.
-- **Lifting on the centre, or on a place with nothing in it, chooses nothing.** That is how
-  a touch is taken back. It is counted, as the `changes` signal: a choice considered and
-  withdrawn. Building is the exception. A touch taken back there is not counted, because
-  a change of mind in building shows as a piece removed (file 04 section 4.6).
+- **Lifting on the centre, or on a place with nothing in it, chooses nothing.** By the
+  rule above, that is a touch whose last sample before the lift lies there, wherever the
+  lift's own position falls. That is how a touch is taken back. It is counted, as the
+  `changes` signal: a choice considered and withdrawn. Building is the exception. A touch
+  taken back there is not counted, because a change of mind in building shows as a piece
+  removed (file 04 section 4.6).
 - A sound tile plays when the finger has rested on it for `tile_dwell_ms`, so sliding
   across several does not set them all off. Those plays are part of answering. They are
   kept in the response's `touches`, and are neither prompt clips nor replays.
