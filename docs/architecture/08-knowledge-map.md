@@ -18,7 +18,7 @@ Decisions taken for this module:
 | What a tile shows | A met word's plate takes its confidence colour. An unmet word is a white plate with pale characters. A word the program would teach next is a white plate with black characters and a thin black edge. |
 | Threads | A thread joins two words written with a same character. At rest only the short ones between neighbours show, faintly. A selected word lights the whole family of each of its characters, which is every word written with that character, in the program's blue. |
 | Pictures | One picture marks a region from far out, and the region's card shows three. A picture appears on a card beside a tile. A region has no name. A field keeps its English name (file 09). |
-| Distance | Whatever comes or goes with distance fades across a range of sizes, and nothing changes while the sheet only slides. A sheet opens on words that can be read: whole where it is small enough for that, and otherwise on its middle. It can be seen from further out than holds it whole, so that the regions' pictures, which 4.7 keeps off the stage where words show, with one exception, can always be reached. |
+| Distance | Whatever comes or goes with distance fades across a range of sizes, and nothing changes while the sheet only slides. A sheet opens on words that can be read: whole where it is small enough for that, and otherwise on its middle. It can be seen from further out than holds it whole, so that the regions' pictures, which 4.7 keeps off the stage where words show, with one exception, can always be reached. The sounds sheet opens on the top-left corner of its table (4.5). |
 | Looking | Resting on an unmet tile shows its picture, and opening it shows everything. Either is a look. A look is recorded, and a word that was looked at is never used to find the learner's edge. |
 | The hand | No pointer, as in a lesson: one finger chooses, two fingers slide and pinch the sheet. A setting gives the map an ordinary pointer. It applies to the map alone. |
 | Trying | "Go on" on a selected item asks one question on it and comes back to the map. |
@@ -683,6 +683,11 @@ the usual table of Mandarin syllables, so the sheet matches any printed one.
   does across its own range.
 - **Distance on this sheet** is the size of a quarter on the screen, in px. The furthest
   view holds the whole table, and the nearest has one quarter fill the stage's square.
+- **The sheet opens on the top-left corner of the table**, the first time it is shown
+  after the program starts, as 4.7 has the other sheets open on their middle. The first
+  row and the first column stand at the top left of the stage's square, and a quarter is
+  at the upper end of `lod_char_px`, the least size at which the pitch shapes are in full.
+  Where the furthest view is that size or nearer, the sheet opens in it, whole.
 - Sliding, pinching, selecting, "show more", "go on" and the destination key work as on
   the meanings sheet. Search does not.
 
@@ -800,8 +805,8 @@ the others in Guide. The map opens in `combined`.
 
 How far the sheet is seen from is one number: `p`, the count of px that one unit takes on
 the screen (4.6). Nearer is a greater `p`. This section is of the meanings sheet and the
-fields sheet. The sounds sheet has its own measure of distance, with two ranges and a
-furthest and a nearest view of its own (4.5).
+fields sheet. The sounds sheet has its own measure of distance, with two ranges, a
+furthest and a nearest view and an opening of its own (4.5).
 
 **Everything that changes with distance is a fade, worked out from `p` alone.**
 
