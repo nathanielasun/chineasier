@@ -327,17 +327,18 @@ press firmly.
 - **Build the harness again first**, with the command in "Build the harness" above.
 
 What is new is one key: <kbd>F</kbd> steps the force taken as full through 120, 200 and 320.
-That is how firmly you press for the brush to reach the weight's full width: 200 at the start,
-120 for a lighter hand and 320 for a firmer one. Like the other keys, it draws the writing on the
-stage again and holds for the strokes after it, and the foot of the screen shows it, after
-`Full at`, beside the weight and the ends.
+That is how firmly you press for the brush to reach the weight's full width: 120 at the start,
+for a lighter hand, and 200 and 320 for a firmer one. Like the other keys, it draws the writing
+on the stage again and holds for the strokes after it, and the foot of the screen shows it,
+after `Full at`, beside the weight and the ends. If your ordinary strokes look too thin or too
+thick, press <kbd>F</kbd>: the foot shows the force taken as full.
 
 The keys of the part, while a character stands:
 
 - <kbd>1</kbd>, <kbd>2</kbd> and <kbd>3</kbd>: the brush's weight, up to 2.9 mm, up to 3.8 mm
   (the start) and up to 5.0 mm wide on the trackpad.
 - <kbd>E</kbd>: the strokes' ends, thinning as the finger lifts (the start), or full to the end.
-- <kbd>F</kbd>: the force taken as full, 120, 200 (the start) or 320.
+- <kbd>F</kbd>: the force taken as full, 120 (the start), 200 or 320.
 - <kbd>Space</kbd>: clears the stage, to write the character again.
 - <kbd>Return</kbd>: goes on to the next character. After the eighth, a ninth step asks you to
   write anything you like, and Return ends it too.
