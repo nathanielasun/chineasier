@@ -1622,6 +1622,9 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      With it on, a cell shows one only where a word whose spelling has been shown is
      written with that sound: with 你好 shown, `sound:hao3` and `sound:ni3` have one and
      `sound:ni2` has none.
+   - The sounds sheet opens with its first row and first column at the top left of the
+     stage's square and a quarter at the upper end of `lod_char_px`. A made-up table
+     small enough for its furthest view to be that size or nearer opens whole (4.5).
 4. **The hand.** With the pad taken:
    - A touch selects the tile under it, a slide moves the selection, and a lift keeps
      it. A lift over paper leaves nothing selected.
@@ -1633,6 +1636,9 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      Turning it on changes nothing in a lesson.
    - After a `released` event with the reason `focus`, the map works with the pointer,
      and the next key press takes the pad again.
+   - A press of nearer multiplies `p` by `zoom_step` and a press of further divides it.
+     The frame after the press draws the sheet at the new distance, no frame draws it at
+     one between the two, and nothing fades (4.8).
    - Escape closes the topmost of the key card, the bar, the detail view and a card,
      one at a time, and leaves the map only with none open.
 5. **The look.**
@@ -1682,7 +1688,8 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
 10. **Search.** With the tool off, the first press shows the card once and never again,
     and not at all where `pinyin.mentioned` is already set. With the tool on, typing `nih`
     offers 你好 once its spelling has been shown, and Space puts its tile at the centre,
-    selected. A word that only a field brings is not offered, though its spelling has been
+    selected. With motion on, the sheet is shown there by a cut with a fade over `fade_ms`
+    (4.14). A word that only a field brings is not offered, though its spelling has been
     shown. While the bar is open, `D` types a letter and sets no destination.
 11. **Size.** What hands-on test 6 showed of its made-up sheets holds of the sheet as
     built, on 60,000 made-up tiles: the frame times while it is slid and pinched, and that
