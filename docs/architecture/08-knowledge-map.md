@@ -649,7 +649,9 @@ rest of syllable. The order of both is fixed by two lists in `config.toml`,
 `layout.sound_rows` and `layout.sound_columns`, which hold the values of file 01's
 `sound.initial`, the empty value first, and of `sound.final`. Consonants are listed by
 where in the mouth they are made, and the rests by their main vowel. It is the order of
-the usual table of Mandarin syllables, so the sheet matches any printed one.
+the usual table of Mandarin syllables, so the sheet is laid out as a printed one is.
+Printed tables do not all put the columns in one order, and which of their orders the
+list takes is on the README's list for the build.
 
 - **A place in the table is divided in five.** The four tones fill its quarters, in the
   order first, second, fourth and third clockwise from the top left, and the neutral
@@ -1323,7 +1325,7 @@ cells of its place (4.5). A card and the detail view are laid over the sheet.
 | `stitch_max` | 5 square units | 4.18 | Design: it joins neighbours in one row, in rows next to each other, and one step aslant |
 | `lane_room` | 3.4 units | 4.3 | Design: a wedge narrower than about two words and a lane cannot lose a strip |
 | `mark_count` | 3 | 4.2, 4.8 | Design. The first is the mark on the sheet, and all three are on the region's card. |
-| `layout.sound_rows`, `layout.sound_columns` | The order of the usual table of syllables | 4.5 | Design |
+| `layout.sound_rows`, `layout.sound_columns` | The order of the usual table of syllables, with its columns in the printed order that the build settles on | 4.5 | Design |
 | `read_px` | 6 to 8 px to a unit | 4.7 | Found with a face of the system, in which a character 7.4 px high could still be read. To be set with the bundled face before the sheet is built (section 7). |
 | `marks_px` | 4 to 6 px to a unit | 4.7 | Design: it ends where `read_px` begins, which is how 4.7 keeps marks and words apart, with the one exception it names |
 | `numbers_px` | 5 to 8 px to a unit | 4.7 | Design: a route's numbers are in full where its words can be read |
