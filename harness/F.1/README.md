@@ -314,6 +314,54 @@ then prints the session folder's full path as its last line in the terminal. Mak
 run nothing else: tell the lead that the part is done, with that path, and the lead copies the
 session's folder out of the repository and reckons it.
 
+## The fourth sitting: the brush again, its width from nearly nothing
+
+The fourth sitting is part 19 alone again, and takes about five minutes. Since the third
+sitting the brush's width follows how firmly you press from nearly nothing: the lightest touch
+draws a hair, 0.15 mm on the trackpad, and the weight is now the width the brush reaches when you
+press firmly.
+
+- **Plug in the power adapter** before you start: the machine runs on mains power, not on the
+  battery.
+- **Sit as you write**: at a table, the trackpad in front of you.
+- **Build the harness again first**, with the command in "Build the harness" above.
+
+What is new is one key: <kbd>F</kbd> steps the force taken as full through 120, 200 and 320.
+That is how firmly you press for the brush to reach the weight's full width: 200 at the start,
+120 for a lighter hand and 320 for a firmer one. Like the other keys, it draws the writing on the
+stage again and holds for the strokes after it, and the foot of the screen shows it, after
+`Full at`, beside the weight and the ends.
+
+The keys of the part, while a character stands:
+
+- <kbd>1</kbd>, <kbd>2</kbd> and <kbd>3</kbd>: the brush's weight, up to 2.9 mm, up to 3.8 mm
+  (the start) and up to 5.0 mm wide on the trackpad.
+- <kbd>E</kbd>: the strokes' ends, thinning as the finger lifts (the start), or full to the end.
+- <kbd>F</kbd>: the force taken as full, 120, 200 (the start) or 320.
+- <kbd>Space</kbd>: clears the stage, to write the character again.
+- <kbd>Return</kbd>: goes on to the next character. After the eighth, a ninth step asks you to
+  write anything you like, and Return ends it too.
+
+Write each character whole. Press <kbd>Return</kbd> while the writing is still on the stage.
+On the free page, write a good deal. Sit and hold your hand as you did in the earlier sittings,
+with the heel of your hand off the trackpad; if no ink comes, lift the whole hand and touch
+again.
+
+Then start it from the top folder of the repository, with this one command as it stands:
+
+    harness/F.1/app/target/debug/f1-harness --hold-the-pointer --session session-4 --parts 19
+
+The trial comes first, as at every start. Then press T once and let go: the pad is held. Try
+each key, and go on from each character with the weight, the ends and the force taken as full
+that look right to you: the record keeps them. Three questions follow, with the pad still held:
+whether the ink trailed behind your finger, whether this is how the brush should look, and
+whether you saw the pointer. Answer each with Y or N.
+
+When the page says that the session is complete, close the window with Command-Q. The harness
+then prints the session folder's full path as its last line in the terminal. Make no folder and
+run nothing else: tell the lead that the part is done, with that path, and the lead copies the
+session's folder out of the repository and reckons it.
+
 ## The results
 
 The lead runs the reckoning now. The command stays here as the record of how the first
