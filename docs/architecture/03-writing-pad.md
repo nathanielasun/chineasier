@@ -1076,7 +1076,7 @@ been tested on real traces.
 | Setting | Start | Used in | Where it comes from |
 |---|---|---|---|
 | `shift_tap_max` | 800 ms | 4.5 | Own guess |
-| The weights' greatest widths, `hi` | 2.9, 3.8 and 5.0 mm on the pad, for the weights 1, 2 and 3. It starts at weight 2 | 4.6 | The owner's choice in hands-on test 1. Reckoned at weight 2, the owner's strokes there were 2.0 mm wide at their middle at the median, and from 0.9 to 2.9 mm between the 5th stroke in 100 and the 95th |
+| The weights' greatest widths, `hi` | 2.9, 3.8 and 5.0 mm on the pad, for the weights 1, 2 and 3. It starts at weight 2 | 4.6 | The owner's choice in hands-on test 1. The strokes of the fourth sitting were drawn under several settings. Each reckoned as at weight 2 with thin ends, and with the force taken as full that stood when it was drawn (120 for three strokes in four, 320 for the rest), a stroke was 2.0 mm wide at its middle at the median, and from 0.9 to 2.9 mm between the 5th stroke in 100 and the 95th. That is not the width at the starting values alone |
 | `brush_fall_ms` | 10 ms for thin ends and 80 ms for full ends. It starts at thin | 4.6 | The owner's choice in the same test: force thins the lift |
 | `force_full` | 120, 200 or 320, in the force reader's unit. It starts at 120 | 4.1, 4.6 | The owner's choice in the same test, by eye, with the brush drawn. Firm strokes are no measure of it (4.1) |
 | `brush_hair` | 0.15 mm on the pad | 4.6 | The owner's decision in the same test: where the force falls to nothing, the width falls to nearly nothing |
