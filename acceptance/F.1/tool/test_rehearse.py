@@ -167,7 +167,19 @@ class Rehearsal(unittest.TestCase):
         self.assertLessEqual(min(forces), 10, "the made-up hand's forces do not reach down to 0 (the hair)\n" + said)
         self.assertGreaterEqual(max(forces), 400, "the made-up hand's forces do not reach up to 400\n" + said)
         gs = [line["g"] for line in brush if isinstance(line.get("g"), (int, float))]
-        self.assertLess(min(gs), 0.3, "no point is drawn thin: the hair is not drawn\n" + said)
+        # R12: the bar is 0.05 (it was 0.3, which a merely thin stroke met): the made-up force is held at 2 over the last three samples of one
+        # stroke in three, so the hair is drawn. FAILS on the build at ed49e06, whose forces fall to 2 at the last sample only.
+        self.assertLess(min(gs), 0.05, "no point is drawn at the hair: the least g among the `brush` lines is not under 0.05\n" + said)
+        by_stroke: dict[object, list[dict]] = {}
+        for line in brush:
+            by_stroke.setdefault(line.get("stroke"), []).append(line)
+        held = False
+        for points in by_stroke.values():
+            run = 0
+            for line in sorted(points, key=lambda row: row.get("t", 0)):
+                run = run + 1 if isinstance(line.get("force"), (int, float)) and 0 <= line["force"] <= 2 else 0
+                held = held or run >= 3
+        self.assertTrue(held, "no stroke has three `brush` lines in a row with a force of at most 2: the made-up force is not held at 2\n" + said)
         self.assertGreater(max(gs), 0.5, "no point is drawn broad\n" + said)
         redrawn = of("brush_redrawn")
         self.assertTrue(redrawn, "F was pressed with no stroke on the stage each time: no `brush_redrawn` line\n" + said)
