@@ -785,6 +785,8 @@ fields sheet. The sounds sheet has two sizes of its own (4.5).
 | Characters, corner marks, the dots of a gap (4.6), and stitches (4.18) | Rises from 0 to 1 | `read_px` | `p` |
 | The numbers of a route (4.6) | Rises from 0 to 1 | `numbers_px` | `p` |
 | Each character's own colour (4.6) | Rises from 0 to 1 | `squares_px` | `p` |
+| A sub-region's mark, as it takes over from its parent's | Rises from 0 to 1 | `submark_px` | The shorter side of the box round the blocks of the sub-region's built tiles, its own sub-regions' included, in units, times `p` |
+| The room between two marks, by which the later gives way to the earlier | Rises from 0 to 1 | `mark_cover` | The distance between the two marks on the screen, over the sum of the radii of their discs |
 
 - **Marks and words are never on the stage together.** `marks_px` ends where `read_px`
   begins, so the last mark is gone at the size at which the first character begins to
@@ -801,9 +803,26 @@ fields sheet. The sounds sheet has two sizes of its own (4.5).
   read. The sheet is set in the bundled Chinese face of file 07, whose strokes are finer.
   So the range is set with that face, by eye, before the sheet is built (section 7), and
   `unmet_ink` and the height of a character with it.
-- **A region's mark** is drawn where the box round the region's built cells is at least
-  `mark_px` on its shorter side. A region's mark gives way to its sub-regions' once one
-  of them is that large.
+- **A region's mark** is one picture, the first of the region's marks (4.2), on a disc of
+  Paper. A region of the top level has a picture about 30 px across on a disc with a
+  radius of 23 px, and a sub-region one about 22 px across on a disc of 16 px. A mark has
+  that size on the screen at every distance, and stands on the centre of the tile that 4.2
+  names.
+- **A mark's strength** is the strength of all marks, by `marks_px`, times its own. Its
+  own is worked out for one mark after another, in the order of the regions' codes:
+  1. A region of the top level begins at 1, and a sub-region at its strength by
+     `submark_px`.
+  2. For each of its sub-regions that has a mark, that is multiplied by one less the
+     sub-region's strength by `submark_px`. So a region's mark goes as its sub-regions'
+     marks come.
+  3. For each mark before it in the order, it is then multiplied by one less the product
+     of two numbers: that earlier mark's own strength, as these steps left it, and one
+     less the two marks' strength by `mark_cover`. So where two discs would lie on each
+     other the later gives way, as far as the earlier is there to be covered.
+- **A mark gives way by a fade and never by a jump**, as everything does. Every mark of
+  the sheet is counted in step 3, on the stage or off it, so that sliding the sheet
+  changes no mark. On a trial sheet of 13,000 tiles with 47 marks, the most that any
+  mark's strength changed for one per cent of a pinch was 0.055 of full strength.
 - **The furthest view** holds the whole sheet, and the nearest has one cell fill the
   stage's square.
 - **How much is on the stage.** Further out than `read_px`, every plate: all of them, and
@@ -1098,7 +1117,8 @@ under a camera that the map sets itself from the touches and events it receives.
 | `marks_px` | 4 to 6 px to a unit | 4.7 | Design: it ends where `read_px` begins, so that marks and words never share a view |
 | `numbers_px` | 5 to 8 px to a unit | 4.7 | Design: a route's numbers are in full where its words can be read |
 | `squares_px` | 28 to 40 px to a unit | 4.7 | Design: a square 27 px across is the least that reads as a colour behind a character |
-| `mark_px` | 96 px | 4.7 | Design: three pictures of 32 px |
+| `submark_px` | 96 to 144 px | 4.7 | Design: a sub-region's mark begins to come where its tiles take 96 px of the screen, three times the width of its disc |
+| `mark_cover` | 0.6 to 0.9 | 4.7 | Worked out on the furthest view of a trial sheet of the first day's size, where a range of 1.0 to 1.4 hid most of the marks |
 | `look_ms` | 600 ms | 4.5, 4.8 | Own guess. File 07's `tile_dwell_ms` is the like value for a sound tile |
 | `unmet_ink` | 0.5 | 4.6 | Design: plainly paler than Ink, and still a shape on a white plate at the smallest size at which characters are drawn. Set on the bundled face (section 7), where thin strokes look fainter. |
 | `white_below` | 1/3 | 4.6 | Design: the two darkest stops of the scale, on which Ink is hard to read |
