@@ -1257,8 +1257,9 @@ data. The rest follow at step 4.
      body with thin ends, and with full ends it is wider than with thin.
    - A stroke's first point is drawn at its second point's share of force. A stroke of
      one point that has not ended is a dot as wide as `brush_hair`.
-   - A gap of a second between two points leaves the next width where a gap of
-     `brush_step_cap_ms` leaves it.
+   - Between two points at one place, a gap of a second leaves the next width where a
+     gap of `brush_step_cap_ms` leaves it. Between two points a millimetre apart it does
+     not, since the speed is taken over the whole of the gap.
    - The drawn line passes through every point of the trace, and none is moved.
    - A trace drawn twice under the same settings gives the same widths.
    - Changing a point's force, or any of the three settings of the learner, changes no
