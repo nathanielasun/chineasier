@@ -138,6 +138,20 @@ Error kinds, kept apart so that the correction can address the right thing:
 All scorer thresholds and pad settings are named values in one table (section 4.11),
 versioned as `params_version`. A result records the version it used.
 
+**Three values of the brush are the learner's to choose** (4.6). Each choice is a
+preference of the profile, read and changed through file 02's preference commands as
+`lesson.grid` is, and file 07's settings screen shows the three (its section 4.21).
+
+| Key | Values |
+|---|---|
+| `ink.weight` | `1`, `2` (the default) or `3`: the weight, which is the greatest width the brush has. |
+| `ink.ends` | `thin` (the default) or `full`: how fast the width follows a falling force, which is `brush_fall_ms`. |
+| `ink.full` | `120` (the default), `200` or `320`: the force taken as full, `force_full`. |
+
+Section 4.11 holds the widths and the times that these choose between. A preference
+belongs to a profile (file 00 section 8.1), so each learner on a machine has a brush of
+their own, and the choice is no part of a trace (2.1).
+
 ## 3. Interfaces
 
 ### 3.1 Pad commands (UI to Rust)
@@ -233,7 +247,9 @@ old attempt is a call to `score` with newer parameters.
 
 The `graph` crate (file 01): `strokes`, `parts`, `pieces`, `lookalikes`, and
 `content_version`, which identifies the reference in each result (2.2). The lesson engine
-carries the result from `ink_score` to `learner_record_attempt`.
+carries the result from `ink_score` to `learner_record_attempt`. The web view reads the
+three preferences of the brush (2.3) with file 02's `learner_preference_get` before it
+draws ink.
 
 ### 3.4 Order of work for one answer
 
@@ -556,8 +572,8 @@ leaves the glass. In the test the pressure fell over about the last 4 mm of ever
 flicked or not.
 
 **Three values are the learner's**, set in the program's settings and by no key on the
-pad. That is the owner's decision. Section 4.11 gives the values each can take and the
-one it starts at.
+pad. That is the owner's decision. Section 2.3 gives the preference that keeps each, and
+section 4.11 the values each can take and the one it starts at.
 
 - **The weight** chooses `hi`.
 - **The ends** choose `brush_fall_ms`. With thin ends the width follows a falling force

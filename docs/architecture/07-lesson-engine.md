@@ -191,8 +191,8 @@ profile.
 | `lesson.grid` | `off` (the default) or `on`. On, the writing square shows a practice grid (file 03 section 4.3). |
 | `lesson.motion` | `system` (the default) or `reduced`. |
 
-The settings screen also shows the preferences of files 04, 05, 06, 08 and 09, which stay
-theirs (4.21). A night theme, when it is designed, adds a preference of its own (4.20).
+The settings screen also shows the preferences of files 03, 04, 05, 06, 08 and 09, which
+stay theirs (4.21). A night theme, when it is designed, adds a preference of its own (4.20).
 
 ### 2.4 Inside the app
 
@@ -2430,6 +2430,9 @@ Settings are the one part of the program written in English. They open with Comm
 | | Voice check: ten seconds of talking, in any language, sets the scale at once. It shows the level ring while it records, and afterwards only whether the scale is set, from `speech_calibration`. | A calibration row, through `voice_check_begin` and `voice_check_end` |
 | | Judge consonants and vowels. Greyed until `speech_status` says the scorer is ready. The proof's report is shown beside it, because the choice is the learner's. | `speech.sounds`, through `speech_set_sounds` |
 | Writing | Practice grid in the square | `lesson.grid` |
+| | Stroke weight: 1, 2 or 3 | `ink.weight` (file 03 section 2.3) |
+| | Stroke ends: thin or full | `ink.ends` |
+| | Force taken as full: 120, 200 or 320 | `ink.full` |
 | Lessons | A guess first, where a word's parts are known | `lesson.guess` |
 | | Motion: as the system, or reduced | `lesson.motion` |
 | Pinyin | The pinyin tool. The map's search offers it as well, once (file 08 section 4.14). | `pinyin.use` (file 04) |

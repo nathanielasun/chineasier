@@ -765,9 +765,10 @@ has shown how much one builder holds.
 
 ### `03.5` Ink
 
-- reads: 03: 3.1, 4.6, 4.11, 5
+- reads: 03: 2.3, 3.1, 4.6, 4.11, 5; 02: 3.2
+- calls: 02: `learner_preference_get`
 - writes: `app/`
-- needs: `03.1`
+- needs: `02.14`, `03.1`
 - waits: `03.6b`
 - class: routine
 
