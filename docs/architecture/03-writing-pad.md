@@ -640,7 +640,8 @@ of the pad, and their forces.
 - **A pause.** The pad sends nothing while the finger is still, so a pause is one long
   `dt`. In the two steps above `dt` is counted as `brush_step_cap_ms` at most, so that
   after a pause the width picks up where it left off. The speed itself is the distance
-  from the point before over the whole of the time between the two.
+  from the point before over the whole of the time between the two, and 0 where no time
+  lies between them.
 - `g = F^brush_gamma × (1 − brush_thin × S)`. The power is under 1, so that light
   pressure already shows: a tenth of the full force is a fifth of the way up.
 - The width, in millimetres of the pad, is `brush_hair + (hi − brush_hair) × g`, where
@@ -667,7 +668,8 @@ section 4.11 the values each can take and the one it starts at.
 
 **What a landing draws.** A stroke that has one point and has not ended is a dot as wide
 as `brush_hair`: the finger has landed and its force is not yet known. When the second
-point comes, the first is drawn by the rule. A stroke that ends with no point carrying a
+point comes, the first is drawn by the rule. A stroke that ends with one point is drawn
+by the rule too, at that point's own share. A stroke that ends with no point carrying a
 force, as a tap does, is a dot at the share `brush_no_force`. Nothing is drawn narrower
 than one point of the screen, so a hair can be seen.
 
