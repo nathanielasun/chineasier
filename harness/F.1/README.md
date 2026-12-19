@@ -401,8 +401,7 @@ lead reads the results and decides what goes into the repository.
 
 The results of statements 1 to 18 come from two sittings. The first, all eighteen parts on commit `f819e81`,
 decides statements 1, 2, 3, 4, 6, 7, 8, 9, 10, 14 and 18. The second, eight parts on commit
-`fe41af3`, decides statements 5, 11, 12, 13, 15, 16 and 17. A third sitting, part 19 alone,
-decides statement 23. Each result names the commit its
+`fe41af3`, decides statements 5, 11, 12, 13, 15, 16 and 17. Each result names the commit its
 sitting was made on, and both sittings are reckoned by the reckoning of the head, the
 `reckon.py` of the branch's latest commit. Nothing between the two commits changed how the
 first sitting's eleven were measured, but that the private framework's contacts are now read
@@ -411,3 +410,7 @@ in write mode alone, which is what made statement 4 hold.
 The second sitting adds to statement 3 its ten `click` lines: the first pressure line of each
 click is of stage 1 and value 0, 8 to 22 ms before the mouse-down. It left untried a heavy
 palm, or one wholly on the glass, for statement 5, and one long sleep for statement 17.
+
+The third sitting, part 19 alone, decided statement 23 by the rule of round seven: its result
+stands in `harness/F.1/s023.json` until the fourth sitting's result replaces it, and the third
+sitting's log is not reckoned by a later reckoning, whose rule for statement 23 is another.
