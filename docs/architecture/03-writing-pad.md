@@ -224,7 +224,9 @@ the same events for drawing.
 
 **A `cancel` is not a lift.** AppKit reports a touch as cancelled when the system stops
 tracking it without the finger having lifted. The pad itself ends a touch that never
-ended (section 6). Both arrive as `cancel`.
+ended (section 6). Both arrive as `cancel`. A touch that the system ends and begins again
+under a finger that stays down is neither: the pad makes one touch of the two and
+delivers no end (4.1).
 
 - For writing nothing changes: the stroke ends where it was and is marked `cut` in the
   trace.
@@ -271,7 +273,8 @@ The trace is on disk before anything is scored or stored, as file 02 requires.
 lasts. It opts in to indirect touches and to resting touches, and reads every touch event
 AppKit delivers. Each touch carries a position from 0 to 1 across the trackpad, an identity
 that follows one finger from contact to lift, whether it is resting, and the device's
-physical size. The research pass found that neither WebKit's view nor Tauri's wrapper
+physical size. The identity has one exception: the system can end a touch and begin a new
+one while the finger stays down (below). The research pass found that neither WebKit's view nor Tauri's wrapper
 handles these events, so they are not consumed before the layer sees them. That has been
 read in source, not run.
 
@@ -333,8 +336,25 @@ takes those events too, and nothing in the logs shows that anything opened.
 
 **Which touch is the pen.** The first touch that begins while no pen is down, and is not
 resting, is the pen. It stays the pen until it lifts or is cancelled. Any other touch
-during that time is ignored and noted as a `stray_touch`. A resting palm is therefore
-harmless, and two fingers can never both draw.
+during that time is ignored and noted as a `stray_touch`. So two fingers can never both
+draw, and a palm or the heel of the hand is harmless where it lands after the pen, or
+lands marked as resting.
+
+It is not harmless where it lands first. The system's mark of a resting touch does not
+tell a heel: in hands-on test 1 the heel of the owner's hand began as resting in 1 touch
+of 20. A heel that lands first and is not so marked is the pen, and the finger that
+follows it is the stray and draws nothing. That happened in 4 episodes of 20 where the
+finger was asked to land first, and in each of the 19 where it was not. The heel was on
+the pad only where the test asked for it, so how often a learner's own writing meets the
+case is not known. The rule stays as it is, and the build tries it (unit 03.2).
+
+**A touch the system ends and begins again.** Where a heel rested on the pad and a finger
+landed beside it, the system ended the heel's touch and began a new one at the same
+place 0 to 17 ms later, though the heel had not left the pad: 12 times in the two
+sittings. An `up` followed within a few milliseconds by a `down` at the same place is
+therefore one touch. What was the pen stays the pen, what was a stray stays a stray, a
+stroke is not broken, and a holder is given one touch, which can make one choice and not
+two.
 
 **Two fingers, for the map.** File 08's map is held as a lesson holds the pad, and also
 needs the sheet slid and pinched. Where `pad_enter` was called with `gestures` true:
@@ -1042,8 +1062,9 @@ been tested on real traces.
 - **Writing 你.** Eight contacts for its seven strokes, one of them undone below, the pen
   being whichever finger touched first. Each point goes into the trace in Rust and, as a
   copy, to the canvas, where the brush thickens as the finger presses and slows, and
-  thins to a hair where it lifts. A thumb brushing the
-  pad's edge is noted as a stray touch and draws nothing.
+  thins to a hair where it lifts. A thumb that
+  brushes the pad's edge while the finger is down is noted as a stray touch and draws
+  nothing.
 - **An undo.** The fourth stroke goes wrong. The learner presses `Z`; the stroke disappears
   from the pad and stays in the trace with `removed_at` set. That is one undone stroke.
 - **Done, twice.** A tap of Shift shrinks 你 to a mark in the right wing. The learner writes 好
@@ -1094,7 +1115,8 @@ been tested on real traces.
 | The app loses focus, or a system gesture fires, while writing | Write mode ends, the cursor returns, strokes are kept, and the answer is marked interrupted. |
 | The window is moved or resized while the pad is held | The cursor is parked again at the centre of the capture layer, still detached and hidden. Touches keep arriving (4.1). |
 | The app crashes or is killed with the cursor hidden and detached | The guard restores it where it runs. Killed outright, the system is expected to show the cursor and attach it again, since both belong to the process (4.1). Untested. The app also attaches the cursor each time it starts. |
-| A second finger or a palm touches the pad | Ignored and noted. On the map, which asks for gestures, a second finger ends the pen's touch instead (4.1). |
+| A second finger or a palm touches the pad | Where it lands after the pen, or lands marked as resting, it is ignored and noted. A palm that lands first and is not so marked is the pen, and the finger after it is the one ignored (4.1). On the map, which asks for gestures, a second finger ends the pen's touch instead (4.1). |
+| The system ends a touch and begins it again while the finger stays down | The pad makes one touch of the two: no stroke is broken and no choice is made by the end (4.1). |
 | The force reader cannot start, or its first scans make no sense | It switches itself off for the session. Force is null and the ink follows speed. Nothing else changes, and the log says why. |
 | The force reader's scan is stale, or no contact lies near the pen | That point's force is null, and the ink carries on from the stroke's last force. |
 | A system update changes the private framework | The same as the reader failing to start. Capture and scoring do not depend on it. |
@@ -1153,8 +1175,10 @@ data. The rest follow at step 4.
    held, touches still arrive and the cursor stays hidden. The app attaches the cursor
    once at every start: started with the cursor left detached, by a test hook, it moves
    again.
-2. **Pen and strays.** With a palm resting on the pad, one finger still draws one stroke
-   per contact, and the palm appears only as stray touches. A touch the system cancels
+2. **Pen and strays.** With a palm set down after the finger, or marked as resting, one
+   finger still draws one stroke per contact, and the palm appears only as stray touches.
+   A touch that is ended and begun again at the same place within a few milliseconds
+   gives one touch: one stroke, and inside the core one `down` and one `up`. A touch the system cancels
    arrives as `cancel` and never as `up`, on the channel and inside the core, and a stroke
    it ends is marked `cut`. So does a touch that never ends: with no update for
    `stale_touch_ms`, it is ended as `cancel` when the next contact begins. With `gestures`

@@ -604,9 +604,9 @@ As file 04 section 4.5 defines it for tiles, so for every choice:
 - **A touch made with the pad pressed down** is a touch like any other, as file 03 has it
   (its section 4.1). It lights as it slides and chooses at its lift, and the attempt's
   `device` is `trackpad`.
-- **A touch the system cancels** is as if it had not been made. A palm, or a gesture that
-  takes the fingers over, ends a touch without a lift, and file 03 reports that as
-  `cancel` and not as `up`. Nothing is chosen by it, and it is not counted as a choice
+- **A touch the system cancels** is as if it had not been made. A gesture that takes the
+  fingers over ends a touch without a lift, and file 03 reports that as `cancel` and not
+  as `up`. Nothing is chosen by it, and it is not counted as a choice
   withdrawn. It is kept in `touches`, marked as cancelled.
 - **The core decides what a touch chose.** It receives the touches (file 03), knows the
   layout of the step in hand, and works out which place is lit, and so which was lit at
@@ -2740,6 +2740,9 @@ could not be asked is owed as unasked once it can be.
    - A touch that began before `lesson_shown` was reported for its step chooses nothing.
    - A touch that file 03 reports as cancelled chooses nothing, leaves `changes` as it
      was, and is listed in `touches` as cancelled.
+   - A touch that rests on a ring place and is ended and begun again there within a few
+     milliseconds, as the system does under a resting hand (file 03 section 4.1), chooses
+     nothing by that end and leaves `changes` as it was.
    - The window cannot be made smaller than `window_min`.
 2. **Keys** (step 3; the typing keys at step 9). Every action of 4.2 works from either
    side, and Return goes on as a tap of Shift does. Under another keyboard layout the same
