@@ -21,6 +21,12 @@
 // its own width until the second point comes, which settles it (it takes the second point's
 // force). The time each point is first painted is logged as part 8 logs it (`ink` lines and a
 // `clock` line).
+//
+// The force taken as full (round eight, R2). The application gives each point the force taken as
+// full that stands when it comes (200 at the start), and its widths for that value. The key F
+// steps it through 120, 200 and 320: the page tells the application, works the widths of the
+// writing on the stage out again by its own copy of the rule, from the time, place and force it
+// holds of each point, draws the writing again, and logs each point it worked out again.
 'use strict';
 
 F1.register({
@@ -45,12 +51,60 @@ F1.register({
     // application wrote no `brush` line for it. Drawn at the rule's width for no force at rest,
     // `brush_no_force` raised to `BRUSH_GAMMA`.
     const NO_WIDTH = Math.pow(0.6, 0.7);
+    // The force taken as full, in the device's number, that the key F steps through, in order
+    // (`FORCE_FULLS`); the part starts at 200 (`FORCE_FULL`) (round eight, R2).
+    const FULLS = [120, 200, 320];
     const INK = '#1d1d1d';
-    const KEYS = ['1', '2', '3', 'E', 'Space', 'Return'];
-    const look = { weight: 2, ends: 'thin' };
+    const KEYS = ['1', '2', '3', 'E', 'F', 'Space', 'Return'];
+    const look = { weight: 2, ends: 'thin', full: 200 };
+    // The presses of F in this part's start: the number of the page's redraw, on its lines.
+    let presses = 0;
+
+    // The rule of the brush's width, the page's own copy of `brush.rs` (SESSION.md, "The brush's
+    // width"), by which the page works the widths out again when the key F changes the force taken
+    // as full. For the points of one stroke in order, each { t (ms), x and y (mm of the pad), force
+    // (null for none), full }, it gives each point's { g, gf }: `g` for ends that thin and `gf` for
+    // ends that stay full. The reckoning holds this copy to the rule by the `brush_redrawn` lines.
+    const RULE = { capMs: 50, noForce: 0.6, riseMs: 10, fallMs: 10, fallFullMs: 80, speedMs: 30, fast: 250, gamma: 0.7 };
+    const follow = (f, raw, dt, fallMs) => {
+      if (raw > f) return f + (1 - Math.exp(-dt / RULE.riseMs)) * (raw - f);
+      if (raw < f) return f + (1 - Math.exp(-dt / fallMs)) * (raw - f);
+      return f;
+    };
+    const widthsOf = (points) => {
+      // The raw share, over the point's own `full`; a point with no force takes the stroke's last
+      // force over its own `full`, or `noForce` where the stroke has had none; the first point
+      // takes the second's.
+      let last = null;
+      const raws = points.map((p) => {
+        if (p.force !== null) last = p.force;
+        return last === null ? RULE.noForce : Math.min(1, last / p.full);
+      });
+      if (raws.length >= 2) raws[0] = raws[1];
+      let thin = 0;
+      let full = 0;
+      let speed = 0;
+      return points.map((p, i) => {
+        if (i === 0) {
+          thin = raws[0];
+          full = raws[0];
+          speed = 0;
+        } else {
+          const b = points[i - 1];
+          const gap = p.t - b.t;
+          const dt = Math.min(gap, RULE.capMs);
+          thin = follow(thin, raws[i], dt, RULE.fallMs);
+          full = follow(full, raws[i], dt, RULE.fallFullMs);
+          const v = gap > 0 ? (Math.hypot(p.x - b.x, p.y - b.y) / gap) * 1000 : 0;
+          speed += (1 - Math.exp(-dt / RULE.speedMs)) * (v - speed);
+        }
+        const slow = 1 - 0.4 * Math.min(1, speed / RULE.fast);
+        return { g: Math.pow(thin, RULE.gamma) * slow, gf: Math.pow(full, RULE.gamma) * slow };
+      });
+    };
 
     const KEYS_HTML = `<kbd>1</kbd>, <kbd>2</kbd> and <kbd>3</kbd> set the weight; <kbd>E</kbd> changes the ends;
-      <kbd>Space</kbd> clears the stage; <kbd>Return</kbd> goes on.`;
+      <kbd>F</kbd> steps the force taken as full; <kbd>Space</kbd> clears the stage; <kbd>Return</kbd> goes on.`;
 
     await h.setPart(19, 'brush');
     h.say(`<h1>Part 19: the brush</h1>
@@ -61,6 +115,8 @@ F1.register({
       <p><kbd>1</kbd> the light weight, up to 2.9 mm on the pad; <kbd>2</kbd> the middle weight, up to 3.8 mm (the start);
       <kbd>3</kbd> the heavy weight, up to 5.0 mm. Whatever the weight, the lightest touch draws a hair.</p>
       <p><kbd>E</kbd> the ends of the strokes: thinning as the finger lifts (the start), or full to the end.</p>
+      <p><kbd>F</kbd> steps the force taken as full through 120, 200 and 320: how firmly you press for the weight's full
+      width, 200 at the start, 120 for a lighter hand and 320 for a firmer one.</p>
       <p><kbd>Space</kbd> clears the stage, to write the character again. <kbd>Return</kbd> goes on to the next.</p>
       <p>Write each character whole. Press <kbd>Return</kbd> while the writing is still on the stage.
       On the free page, write a good deal.</p>
@@ -85,7 +141,7 @@ F1.register({
     };
     const showFoot = () => {
       const w = WEIGHTS[look.weight];
-      h.foot(`Weight ${look.weight} (${w.words}), Ends ${ENDS[look.ends]}. ${KEYS_HTML}`);
+      h.foot(`Weight ${look.weight} (${w.words}), Ends ${ENDS[look.ends]}, Full at ${look.full}. ${KEYS_HTML}`);
     };
     // The foot is shown before the stage is fixed, so that the room is measured with it.
     showFoot();
@@ -245,7 +301,10 @@ F1.register({
       }
       const hasWidth = typeof m.g === 'number' && typeof m.g_full === 'number';
       if (!hasWidth) timing.no_width += 1;
-      s.points.push({ x: m.x, y: m.y, g: hasWidth ? m.g : NO_WIDTH, gf: hasWidth ? m.g_full : NO_WIDTH });
+      // Each point keeps its own time and force (-1 for none), from which the key F works its widths
+      // out again.
+      const force = hasWidth && typeof m.force === 'number' ? m.force : -1;
+      s.points.push({ x: m.x, y: m.y, t: m.t, force, g: hasWidth ? m.g : NO_WIDTH, gf: hasWidth ? m.g_full : NO_WIDTH });
       // The second point settles the first's width.
       if (s.points.length === 2 && typeof m.g0 === 'number' && typeof m.g0_full === 'number') {
         s.points[0].g = m.g0;
@@ -315,8 +374,37 @@ F1.register({
       redraw();
     };
 
+    // The key F (round eight, R2): the force taken as full steps to the next of FULLS. The
+    // application is told first, so that the points after are given the new value; then every
+    // point of every stroke on the stage is worked out again by the page's rule at the new value,
+    // and the writing is drawn again. One `brush_redrawn` line is written for each point worked
+    // out again, with the widths drawn, so that the reckoning holds the page's rule to the form's.
+    const refull = async () => {
+      look.full = FULLS[(FULLS.indexOf(look.full) + 1) % FULLS.length];
+      presses += 1;
+      const redrawNumber = presses;
+      const full = look.full;
+      await h.invoke('brush_full', { full });
+      const lines = [];
+      for (const s of strokes) {
+        const worked = widthsOf(s.points.map((p) => ({
+          t: p.t, x: p.x * mm[0], y: p.y * mm[1], force: p.force === -1 ? null : p.force, full,
+        })));
+        s.points.forEach((p, i) => {
+          p.g = worked[i].g;
+          p.gf = worked[i].gf;
+          lines.push({ stroke: s.id, t: p.t, x: p.x, y: p.y, force: p.force, g: p.g, g_full: p.gf });
+        });
+      }
+      redraw();
+      showFoot();
+      if (lines.length) await h.invoke('brush_redrawn', { redraw: redrawNumber, full, points: lines });
+    };
+
     let passed = false;
     try {
+      // The application's force taken as full is the part's own from its beginning.
+      await h.invoke('brush_full', { full: look.full });
       await h.invoke('reader', { on: true });
       h.ink.clear();
       again();
@@ -331,7 +419,9 @@ F1.register({
             break;
           }
           showFoot();
-          const detail = { step, char: STEPS[index], strokes: strokes.length, weight: look.weight, ends: look.ends, cleared: wiped };
+          const detail = {
+            step, char: STEPS[index], strokes: strokes.length, weight: look.weight, ends: look.ends, full: look.full, cleared: wiped,
+          };
           const m = await h.next((x) => (x.type === 'key' && KEYS.includes(x.name)) || (x.type === 'mode' && !x.on), 0, 'brush', detail);
           if (m === h.PASSED) {
             passed = true;
@@ -339,7 +429,9 @@ F1.register({
           }
           if (m.type === 'mode') continue;
           if (m.name === 'Return') {
-            await h.put('brush_kept', { step, char: STEPS[index], weight: look.weight, ends: look.ends, strokes: strokes.length });
+            await h.put('brush_kept', {
+              step, char: STEPS[index], weight: look.weight, ends: look.ends, full: look.full, strokes: strokes.length,
+            });
             // The next step begins on a clear stage; the last step's writing stays for the questions.
             if (step !== STEPS.length) clear();
             break;
@@ -350,11 +442,16 @@ F1.register({
             await h.put('brush_clear', {});
             continue;
           }
-          if (m.name === 'E') look.ends = look.ends === 'thin' ? 'full' : 'thin';
-          else look.weight = Number(m.name);
-          redraw();
-          showFoot();
-          await h.put('brush_set', { weight: look.weight, ends: look.ends });
+          if (m.name === 'F') {
+            await refull();
+          } else {
+            // The weight and the ends change no width: the page holds both `g` and `g_full`.
+            if (m.name === 'E') look.ends = look.ends === 'thin' ? 'full' : 'thin';
+            else look.weight = Number(m.name);
+            redraw();
+            showFoot();
+          }
+          await h.put('brush_set', { weight: look.weight, ends: look.ends, full: look.full });
         }
       }
       if (passed) return;
