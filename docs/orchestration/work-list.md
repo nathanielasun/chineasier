@@ -74,7 +74,8 @@ has shown how much one builder holds.
 
 ### `F.6` The map at full size
 
-- reads: README: "Feasibility tests"; 08: 4.1, 4.3, 4.6, 4.7, 4.15, 4.16, 4.18, 7
+- reads: README: "Feasibility tests"; 07: 4.20; 08: 4.1, 4.2, 4.3, 4.6, 4.7, 4.8, 4.15,
+  4.16, 4.18, 5, 7
 - writes: `harness/F.6/`
 - needs: `00.a`
 - class: hard, by hand
@@ -899,7 +900,8 @@ has shown how much one builder holds.
 
 ### `08.4` The hand
 
-- reads: 08: 3.2, 3.4, 4.3, 4.7, 4.8, 4.18, 6, 7; 02: 3.2; 03: 3.1, 4.1, 4.2; 07: 4.1, 4.2
+- reads: 08: 3.2, 3.4, 4.1, 4.3, 4.7, 4.8, 4.15, 4.18, 6, 7; 02: 3.2; 03: 3.1, 4.1, 4.2;
+  07: 4.1, 4.2
 - builds: `map_enter`, `map_leave`
 - calls: 02: `learner_preference_get`, `learner_preference_set`; 03: `pad_enter`,
   `pad_leave`, `pad_stream`
@@ -960,7 +962,7 @@ has shown how much one builder holds.
 
 ### `08.10` Search
 
-- reads: 08: 3.3, 4.8, 4.14; 02: 3.2; 04: 3.2, 4.9, 4.12
+- reads: 08: 3.3, 4.7, 4.8, 4.14; 02: 3.2; 04: 3.2, 4.9, 4.12
 - calls: 02: `learner_preference_get`, `learner_preference_set`; 04: `spell_candidates`
 - writes: `app/`
 - needs: `02.14`, `08.4`
@@ -969,7 +971,7 @@ has shown how much one builder holds.
 
 ### `08.11` Size
 
-- reads: 08: 3.2, 4.7, 4.15, 5, 7
+- reads: 08: 3.2, 4.7, 4.15, 4.18, 5, 7
 - writes: `app/`, `harness/08.11/`
 - needs: `F.6`, `08.3`, `08.4`
 - class: routine, by hand
@@ -1255,7 +1257,7 @@ has shown how much one builder holds.
 ### `09.5` The fields sheet
 
 - reads: 09: 2.5, 3.1, 3.2, 3.3, 4.3, 4.6, 4.7, 4.9, 4.25; 02: 4.11; 04: 4.12; 08: 2.1,
-  2.2, 3.1, 3.2, 4.2, 4.3, 4.4, 4.9, 4.14
+  2.2, 3.1, 3.2, 4.1, 4.2, 4.3, 4.4, 4.7, 4.9, 4.14
 - builds: `find_english`, `field_find`
 - calls: 02: `learner_mark_looked`; 08: `map_sheet`, `map_item`, `map_looked`, `layout
   place`
