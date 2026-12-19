@@ -19,7 +19,7 @@ Decisions taken for this module:
 | Keys | The program is worked from the keyboard and from the surface of the trackpad. That also keeps English off the screen. |
 | The unit of study | The loop. There is no daily goal and no session length. A short closing screen shows the loop's items in their colours, and then the next offer. |
 | Length | A loop is about ten minutes: about three words early on, five later. The real times are worked out from the record. |
-| Choosing | No pointer in a lesson. A choice is made by touching the trackpad where the thing is: touch, slide, lift. Keys do the rest. A click is the fallback. |
+| Choosing | No pointer in a lesson. A choice is made by touching the trackpad where the thing is: touch, slide, lift. Keys do the rest. A click of a mouse is the fallback. |
 | Instructions | Shown, never written. Each way of answering is played once as an example, and one key plays it again. |
 | Sound | No sound effects. The only sounds are Mandarin. |
 | Coming back | A loop left unfinished resumes within half an hour (`session_gap`). After that it is closed and its loose ends open the next one. What was taught before the break may have gone, so the loop asks before it goes on, shows again what was missed, and takes on nothing new if most of it was (4.11). To be looked at again in use. |
