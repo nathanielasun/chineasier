@@ -210,7 +210,9 @@ An undo, a clear and a "done" have no event: whoever made the call tells the web
 (in a lesson, file 07's step).
 
 **The pad reads no key.** The keyboard stays with the web view (4.5), so Escape reaches
-whoever holds the pad, and it is the holder that calls `pad_leave`. In a lesson that is
+whoever holds the pad, and it is the holder that calls `pad_leave`. That rests on the web
+view having the keyboard, which the pad sees to after the window leaves full screen
+(4.1). In a lesson that is
 file 07, which first lets Escape close a card or clear what was typed, and pauses only
 when neither applies.
 
@@ -314,6 +316,14 @@ lie outside the layer, and touches would go to whatever view was under it.
   cursor, and the cursor does not move, so the layer need not follow the stage exactly
   once the pad is taken. Where a touch falls on the stage comes from its place on the
   trackpad, not from any rectangle on the screen.
+- **Leaving full screen needs one thing more: the keyboard.** In hands-on test 1, after
+  the window left full screen, the window itself and not the web view was left as the
+  one that receives keys. The page then heard none of 52 key presses, while the cursor
+  stayed hidden and frozen, and a press on the pad could not mend it. The cause lies in
+  the window library and not in the system, so it comes back at every such exit. Each
+  time the window leaves full screen, the pad therefore makes the web view the receiver
+  of keys again, once the exit has ended. With that done, in the second sitting, every
+  key reached the page.
 
 **Clicks.** A physical click or tap-to-click still lands where the cursor is parked. The
 capture layer takes every mouse, scroll and gesture event, so no button in the interface
@@ -555,8 +565,8 @@ neither a right-handed nor a left-handed writer has to reach across.
 - The key card is on `` ` `` and not on Tab, because Tab is the tone key when typing (file
   04).
 - Outside write mode, a tap of Shift on a visible pad enters it, as a click on the pad does.
-- The keyboard stays with the web view throughout; the capture layer takes touches and
-  mouse events only. So the pad reads none of these keys itself (3.1). The web view hears
+- The keyboard stays with the web view throughout, and is given back to it after the
+  window leaves full screen (4.1); the capture layer takes touches and mouse events only. So the pad reads none of these keys itself (3.1). The web view hears
   a key and whoever holds the pad makes the call it stands for: `pad_next` or
   `pad_finish`, `pad_undo`, `pad_clear`, `pad_give_up`, `pad_help`, and for Escape
   `pad_leave`.
@@ -1185,7 +1195,8 @@ data. The rest follow at step 4.
    switching apps and sleep. Clicking while writing presses nothing. Killing the app
    outright in write mode leaves a cursor that is visible and moves. With the window moved
    and resized from the keyboard, and taken to full screen and back, while the pad is
-   held, touches still arrive and the cursor stays hidden. The app attaches the cursor
+   held, touches still arrive and the cursor stays hidden, and a key pressed after the
+   return from full screen reaches the web view. The app attaches the cursor
    once at every start: started with the cursor left detached, by a test hook, it moves
    again.
 2. **Pen and strays.** With a palm set down after the finger, or marked as resting, one
