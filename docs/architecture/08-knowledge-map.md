@@ -1326,9 +1326,13 @@ are built of shared characters.
 - **A family** is every tile written with one character. Its threads form a tree: each
   tile of the family but the first placed has exactly one thread for that character, to
   its nearest earlier relative. So a family of eighty words is seventy-nine threads, each
-  to a relative as near as could be had, and not eighty lines from one point. A later
-  build adds threads and changes none, since a thread depends only on rows that were there
-  before its tile.
+  to a relative as near as could be had, and not eighty lines from one point.
+- **A later build adds threads between words and changes none.** A word's thread depends
+  only on rows that were there before its tile, and the characters of a word never change.
+  A pattern is the one exception. Its tile is written with what its slots show, which a
+  later build may change (4.6), and a pattern that has left the build shows nothing. For
+  each character that such a tile showed or now shows, that build may change the threads
+  of the tile and of the tiles placed after it.
 - **Where they are worked out.** By the `layout` hook (3.1), for each sheet apart, over
   the rows of its registry in the order of `ord`. A word's characters are those of its
   written form, which its ID holds (file 00). A row whose node the build no longer holds
@@ -1512,8 +1516,11 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      placed of that character's family or the nearest earlier one is not built. The slots
      named hold that character. No earlier tile with the character is nearer than the one
      joined, by the measure of 4.18. `stitch` is 1 exactly where the thread's length,
-     squared, is at most `stitch_max`. A gap has no thread. After a later build, every
-     thread row of the earlier one is unchanged.
+     squared, is at most `stitch_max`. A gap has no thread. After a later build that
+     takes no word or pattern away and changes no pattern's words, every thread row of the
+     earlier one is unchanged. After one that changes a made-up pattern's words, every
+     row that changed joins two tiles by a character that the pattern's tile showed or
+     now shows.
    - `build` stops for a sound whose opening consonant is not in `layout.sound_rows`, or
      whose rest of syllable is not in `layout.sound_columns`.
 3. **The sheet, drawn** (step 5). It is built on the values that hands-on test 6 set
