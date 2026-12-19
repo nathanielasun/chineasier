@@ -361,10 +361,11 @@ case is not known. The rule stays as it is, and the build tries it (unit 03.2).
 **A touch the system ends and begins again.** Where a heel rested on the pad and a finger
 landed beside it, the system ended the heel's touch and began a new one at the same
 place 0 to 17 ms later, though the heel had not left the pad: 12 times in the two
-sittings. An `up` followed within a few milliseconds by a `down` at the same place is
-therefore one touch. What was the pen stays the pen, what was a stray stays a stray, a
-stroke is not broken, and a holder is given one touch, which can make one choice and not
-two.
+sittings. An `up` followed soon after by a `down` at the same place is therefore one
+touch. How long the pad waits for that `down`, which must cover the 17 ms seen, and how
+near the same place is, the build finds (unit 03.2). What was the pen stays the pen,
+what was a stray stays a stray, a stroke is not broken, and a holder is given one touch,
+which can make one choice and not two.
 
 **Two fingers, for the map.** File 08's map is held as a lesson holds the pad, and also
 needs the sheet slid and pinched. Where `pad_enter` was called with `gestures` true:
@@ -1239,8 +1240,8 @@ data. The rest follow at step 4.
    again.
 2. **Pen and strays.** With a palm set down after the finger, or marked as resting, one
    finger still draws one stroke per contact, and the palm appears only as stray touches.
-   A touch that is ended and begun again at the same place within a few milliseconds
-   gives one touch: one stroke, and inside the core one `down` and one `up`. A touch the system cancels
+   A touch that is ended and begun again at the same place 17 ms later gives one touch:
+   one stroke, and inside the core one `down` and one `up`. A touch the system cancels
    arrives as `cancel` and never as `up`, on the channel and inside the core, and a stroke
    it ends is marked `cut`. So does a touch that never ends: with no update for
    `stale_touch_ms`, it is ended as `cancel` when the next contact begins. With `gestures`

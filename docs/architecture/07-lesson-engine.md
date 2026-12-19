@@ -2752,9 +2752,9 @@ could not be asked is owed as unasked once it can be.
    - A touch that began before `lesson_shown` was reported for its step chooses nothing.
    - A touch that file 03 reports as cancelled chooses nothing, leaves `changes` as it
      was, and is listed in `touches` as cancelled.
-   - A touch that rests on a ring place and is ended and begun again there within a few
-     milliseconds, as the system does under a resting hand (file 03 section 4.1), chooses
-     nothing by that end and leaves `changes` as it was.
+   - A touch that rests on a ring place and is ended and begun again there 17 ms later,
+     as the system does under a resting hand (file 03 section 4.1), chooses nothing by
+     that end and leaves `changes` as it was.
    - The window cannot be made smaller than `window_min`.
 2. **Keys** (step 3; the typing keys at step 9). Every action of 4.2 works from either
    side, and Return goes on as a tap of Shift does. Under another keyboard layout the same
