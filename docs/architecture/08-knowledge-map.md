@@ -1325,9 +1325,10 @@ are built of shared characters.
   thread.
 - **A family** is every tile written with one character. Its threads form a tree: each
   tile of the family but the first placed has exactly one thread for that character, to
-  its nearest earlier relative. So a family of eighty words is seventy-nine short threads,
-  and not eighty lines from one point. A later build adds threads and changes none, since
-  a thread depends only on rows that were there before its tile.
+  its nearest earlier relative. So a family of eighty words is seventy-nine threads, each
+  to a relative as near as could be had, and not eighty lines from one point. A later
+  build adds threads and changes none, since a thread depends only on rows that were there
+  before its tile.
 - **Where they are worked out.** By the `layout` hook (3.1), for each sheet apart, over
   the rows of its registry in the order of `ord`. A word's characters are those of its
   written form, which its ID holds (file 00). A row whose node the build no longer holds
