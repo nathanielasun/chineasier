@@ -687,18 +687,23 @@ and for curiosity. Two learners who draw the same lines with different pressure,
 different settings, get the same result.
 
 **Latency.** A point travels from the touch event through Rust and a Tauri channel to the
-canvas. Hands-on test 1 measured this route, and the owner saw no lag on it.
+canvas. Hands-on test 1 measured this route, and the owner saw no lag on it. Both figures
+below run from the moment the core received a point to the start of the frame that drew
+it.
 
-- With the brush drawn, on a page that painted thirty frames a second, the frame that
-  drew a point began 12 ms after the core received the point at the median, and 26 ms
-  after it at the 95th point in 100.
-- With a plain line, at sixty frames a second, the frame began 17.5 ms after the touch's
-  own time at the median and 25 ms after it at the 95th point in 100. About 11 ms of
-  that had passed before the core had the event.
+- With a plain line, on a page that painted sixty frames a second: 7 ms at the median,
+  and 9 ms at the 95th point in 100.
+- With the brush drawn, on a page that painted thirty frames a second: 12 ms at the
+  median, and 26 ms at the 95th point in 100. The longer wait is the frame's and not the
+  brush's. Painting a frame of the brush took 2 ms at most, and thirty frames a second is
+  what a page is given on the battery in Low Power Mode (file 07 section 4.22).
 
-Neither figure counts the screen's own refresh. Live ink therefore stays in the web view.
-The native capture layer, which sits above the web view, remains the fallback, and could
-save only the part of the delay that comes after the core.
+Before the core has a point, its event has been on the way for about 10 ms (4.1). From
+the touch's own time, the plain line's frame began 17.5 ms later at the median and 25 ms
+later at the 95th point in 100. No figure counts the screen's own refresh. Live ink
+therefore stays in the web view. The native capture layer, which sits above the web
+view, remains the fallback, and could save only the part of the delay that comes after
+the core.
 
 ### 4.7 The three modes
 
