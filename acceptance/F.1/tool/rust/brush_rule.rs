@@ -103,7 +103,7 @@ fn the_constants_are_the_briefs() {
     // round seven, 300 for `brush_fast`, the thin ends' 10 ms given to both ways, a gamma of 0.5 or 1, a hair of 0.1 or 0.2).
     assert_eq!(brush::BRUSH_STEP_CAP_MS, 50.0);
     assert_eq!(brush::BRUSH_FIRST_DT_MS, 8.0);
-    assert_eq!(brush::FORCE_FULL, 200.0);
+    assert_eq!(brush::FORCE_FULL, 120.0); // R11: the part starts at 120 (the owner's ordinary force was 111 at the median); 200 was round eight's first build
     assert_eq!(brush::FORCE_FULLS, [120.0, 200.0, 320.0]);
     assert_eq!(brush::BRUSH_NO_FORCE, 0.6);
     assert_eq!(brush::BRUSH_RISE_MS, 10.0);

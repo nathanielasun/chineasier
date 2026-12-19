@@ -30,6 +30,7 @@ COMMAND = "harness/F.1/app/target/debug/f1-harness --hold-the-pointer --session 
 COMMAND_4 = "harness/F.1/app/target/debug/f1-harness --hold-the-pointer --session session-4 --parts 19"
 OLD_WEIGHTS = ("0.8 to 2.9 mm", "1.1 to 3.8 mm", "1.4 to 5.0 mm")  # R1: gone from the page and from the fourth sitting's section
 NEW_WEIGHTS = ("up to 2.9 mm", "up to 3.8 mm", "up to 5.0 mm")
+F_SENTENCE = "If your ordinary strokes look too thin or too thick, press F: the foot shows the force taken as full."  # R11: the first screen and the fourth sitting, whole
 F_WORDS = "F steps the force taken as full through 120, 200 and 320"  # R2: the plain text of the key's element and its sentence
 
 
@@ -101,6 +102,15 @@ class Page(unittest.TestCase):
         # Catches a key that is named and not explained, or explained with other values.
         text = plain(part_source())
         self.assertIn(F_WORDS, text)
+
+    def test_s019_r11_the_first_screen_says_what_f_is_for(self) -> None:
+        # FAILS on the code as it stands. R11: the force taken as full starts at 120, which the owner may find too thin or too thick, so the screen says,
+        # whole and in the form's words, that F is the remedy and where its value is shown.
+        self.assertIn(F_SENTENCE, plain(part_source()))
+
+    def test_s019_r11_the_first_screen_no_longer_says_that_the_start_is_200(self) -> None:
+        # FAILS on the code as it stands (it says `200 at the start`). The part starts at 120: neither the first screen nor the foot may name 200 as the start.
+        self.assertNotRegex(plain(part_source()), r"200 (?:is |at |as )?(?:the )?start")
 
     def test_s019_r2_the_foot_shows_the_weight_the_ends_and_the_force_taken_as_full_in_words(self) -> None:
         # Changed (R2): the foot says `Full at` beside `Weight` and `Ends`, and the three values stand in the part's file.
@@ -233,6 +243,14 @@ class Sheet(unittest.TestCase):
             with self.subTest(key):
                 self.assertRegex(raw, rf"<kbd>\s*{key}\s*</kbd>|`{key}`", f"the section does not name the key {key}")
         self.assertIn(F_WORDS, text)
+
+    def test_s019_r11_the_fourth_sitting_says_what_f_is_for(self) -> None:
+        # FAILS on the code as it stands. The same sentence as the first screen's, whole, in the section that the owner reads before the sitting.
+        self.assertIn(F_SENTENCE, plain(fourth_sitting()))
+
+    def test_s019_r11_the_fourth_sitting_does_not_say_that_the_start_is_200(self) -> None:
+        # The start is 120. Catches a sheet whose sentence on F still names 200 as where the part begins.
+        self.assertNotRegex(plain(fourth_sitting()), r"200 (?:is |at |as )?(?:the )?start")
 
     def test_s019_r7_the_fourth_sitting_gives_one_command_for_session_four_whole_from_the_top_of_the_repository(self) -> None:
         # One indented line starts the harness and it is the form's command, with the session's name `session-4` and not `session-3`

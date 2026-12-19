@@ -386,16 +386,17 @@ class Round8(ReckonCase):
         self.check(self.reckon23(log), 23, "fails", values={"g_mismatch": 4})
 
     def test_s019_r2_a_line_with_no_full_or_a_full_that_is_no_number_above_zero_is_a_mismatch_counted_once(self) -> None:
-        # Point 3 of an extra worked stroke (all else right at 200): its line lacks `full`, or holds 0, a negative number,
-        # or the word `wide`. Each is one mismatch though g and g_full are right at 200 (the point is reckoned at 200, which is this
-        # stroke's own `full`, so the points after it stay right). Catches a reckoning that skips what it cannot compare, one that stops at the first, and a
-        # `full` of 0 that divides by nothing.
+        # Point 3 of an extra worked stroke at `full` 120 (all else right at 120): its line lacks `full`, or holds 0, a negative number,
+        # or the word `wide`. Each is one mismatch though g and g_full are right at 120 (R11: the point is reckoned at 120, the start `FORCE_FULL`,
+        # which is this stroke's own `full`, so the points after it stay right; at the old default, 200, the points after it would be wrong too and the
+        # count would be more than one). Catches a reckoning that skips what it cannot compare, one that stops at the first, a default that is not the
+        # start, and a `full` of 0 that divides by nothing.
         for name, keywords in (
             ("lacks full", {"gone": {3: "full"}}), ("zero", {"fulls": {3: 0}}), ("negative", {"fulls": {3: -120}}),
             ("a word", {"fulls": {3: "wide"}}),
         ):
             with self.subTest(name):
-                log, _ = self.with_stroke(WORKED, **keywords)
+                log, _ = self.with_stroke(WORKED_120, full=120, **keywords)
                 self.check(self.reckon23(log), 23, "fails", values={"g_mismatch": 1})
 
     def test_s019_r2_the_pages_redraw_after_f_is_reckoned_in_groups_of_one_press_and_one_stroke(self) -> None:
@@ -412,7 +413,7 @@ class Round8(ReckonCase):
     def test_s019_r2_a_redrawn_point_that_the_rule_does_not_give_is_counted(self) -> None:
         # Point 4 of a redraw at 320 carries g 0.01 above the rule; point 5 of a redraw at 120 carries a g_full 0.01 under it;
         # one line lacks `g_full` and the last point of another lacks `full` (two more redraws, 4 points in all; the point with no `full` is
-        # the stroke's last, so that no later point follows from the 200 that the form has it reckoned at). Four lines, four mismatches. Catches a
+        # the stroke's last, so that no later point follows from the 120 that the form has it reckoned at). Four lines, four mismatches. Catches a
         # reckoning that checks the `brush` lines alone, that skips a line it cannot compare, or one that checks `g` and not `g_full`.
         log, sid = self.with_stroke(WORKED)
         redrawn(log, 31000, WORKED_320, sid, 1, 320, g={4: 0.474788398})

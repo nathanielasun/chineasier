@@ -150,7 +150,7 @@ class Rehearsal(unittest.TestCase):
         of = lambda kind: [line for line in lines if line.get("kind") == kind and line.get("part") == 19]  # noqa: E731
         cycle = {120: 200, 200: 320, 320: 120}
         sets = of("brush_set")
-        before, presses = 200, 0
+        before, presses = 120, 0  # R11: the part starts at 120, so the first press gives 200, then 320, then 120
         for line in sets:
             self.assertIn(line.get("full"), cycle, f"a `brush_set` line without a `full` of 120, 200 or 320: {line}\n" + said)
             if line["full"] != before:

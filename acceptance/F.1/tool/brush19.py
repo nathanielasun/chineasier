@@ -2,7 +2,7 @@
 statement 23. Standard library only, and nothing here starts the application.
 
 Round eight (R1 to R6) changed the rule and so every `g` below, and gave each `brush` line a `full`: the force taken as full that
-stood at its point (200 where nothing is said). Every stroke is one of made-up shapes, whose `g` and `g_full` at each point are the
+stood at its point (200 where nothing is said: a made-up value, not the start of the part, which is 120 since round eight's second pass). Every stroke is one of made-up shapes, whose `g` and `g_full` at each point are the
 literals of the form's worked table (not computed here): `WORKED`, the form's nine points at `full` 200, `MIXED`, the same points
 with `full` 200 at points 0 to 4 and 120 at points 5 to 8 (the form's second worked stroke), and `PLAIN`, eleven points at a steady
 1 mm in 10 ms (100 mm/s) at force 85 (a raw share of 0.425), whose `g` is `0.425^0.7 x (1 - 0.4 S)` with `V = 100 (1 - e^(-n/3))`
@@ -17,7 +17,7 @@ from f1 import Log
 
 PART = 19
 LAG = {"s023_lag": 0, "s023_right": 1, "s023_seen": 0}
-FULL = 200  # the force taken as full where a stroke is given none: the start of the part
+FULL = 200  # the force taken as full where a made-up stroke is given none. It is one of the three values of the key and is NOT the part's start (120, R11): the made-up strokes' widths are the form's worked ones at 200
 
 # (t ms, x mm, y mm, force or -1, g, g_full), each at `full` 200
 WORKED = [
