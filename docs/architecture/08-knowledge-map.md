@@ -709,11 +709,12 @@ nor too thick to bear.
 | Unmet | Blank | Ink at `unmet_ink` of full strength | None |
 | Unmet, and on the frontier | Blank | Ink | Ink, `clamp(0.08 p, 1, 2)` px wide |
 
-Two more lines are drawn outside the plate, so that neither hides what is on it:
+Two more lines are drawn outside the plate, so that neither hides what is on it. Only the
+disc of a route's number, which comes with the first, laps over a corner of the plate:
 
 | Line | Drawn |
 |---|---|
-| On a route that is shown (4.12) | A ring of Azurite 0.11 units outside the plate, `clamp(0.045 p, 1.5, 3)` px wide, and the tile's number on the route in a disc of Azurite at the plate's upper right corner. The disc has a radius of `clamp(0.3 p, 7.5, 14)` px, and the number is in Blank, in the Latin face. |
+| On a route that is shown (4.12) | A ring of Azurite 0.11 units outside the plate, `clamp(0.045 p, 1.5, 3)` px wide, and the tile's number on the route in a disc of Azurite whose centre is the plate's upper right corner. The disc has a radius of `clamp(0.3 p, 7.5, 14)` px, and the number is in Blank, in the Latin face. |
 | Under the finger, or selected | A line of Azurite `clamp(0.11 p, 3, 6)` px wide, whose inner edge is 0.07 units outside the plate. Where the tile is on a shown route too, its ring is not drawn, since the thicker line stands in its place, and its number stays. |
 
 - **Each state is told from every other at a glance**, and not by a thin outline alone. A
