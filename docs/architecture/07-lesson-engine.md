@@ -447,7 +447,7 @@ A capture is on disk before anything is scored or stored, as file 02 requires.
 ### 4.1 The stage
 
 Everything in a lesson happens on one rectangle, the **stage**. It has the proportions of
-the trackpad, read from the device: 132 by 82 mm on this laptop. It is the pad of file 03,
+the trackpad, read from the device: 127 by 77 mm on this laptop. It is the pad of file 03,
 in use for the whole of a lesson and not only for writing. A spot on the trackpad is the
 same spot on the stage.
 
@@ -462,7 +462,7 @@ The stage is laid out in one of three ways, and never two at once.
 │  wing   │                              │  wing   │
 │         │                              │         │
 └─────────┴──────────────────────────────┴─────────┘
-   0.19                 0.62                0.19
+   0.197                0.606               0.197
 ```
 
 - **The square** is the largest centred square, where a character is written (file 03
@@ -2709,7 +2709,7 @@ could not be asked is owed as unasked once it can be.
 
 1. **The stage and touch** (step 3).
    - The stage has the device's proportions. The square's place on it equals the `box` a
-     trace records: `x` 0.189 and `w` 0.621 on this pad.
+     trace records: `x` 0.197 and `w` 0.606 on this pad.
    - `lesson_offer` returns the proportions last known, and the stage is laid out from
      them. With another trackpad attached, the first touch of the run lays the stage out
      again, the new size is kept in `settings.json`, and that touch chooses nothing.

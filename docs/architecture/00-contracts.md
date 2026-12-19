@@ -542,10 +542,10 @@ File `{attempt_id}.strokes.json`:
 ```json
 {
   "format": 1,
-  "device": { "kind": "trackpad", "source": "appkit-touch", "width_mm": 132.0, "height_mm": 82.0,
+  "device": { "kind": "trackpad", "source": "appkit-touch", "width_mm": 127.0, "height_mm": 77.0,
               "force_source": "multitouch-private" },
   "strokes": [
-    { "char": 0, "removed_at": null, "points": [[0.412, 0.233, 0, 37], [0.42, 0.245, 11, 43]] }
+    { "char": 0, "removed_at": null, "points": [[0.412, 0.233, 0, 37], [0.42, 0.245, 8, 43]] }
   ]
 }
 ```

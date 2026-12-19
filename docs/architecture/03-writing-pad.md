@@ -58,15 +58,15 @@ fixes every field.
   "first_action_ms": 2140,
   "prompt_ms": 900,
   "device": { "kind": "trackpad", "source": "appkit-touch",
-              "width_mm": 132.0, "height_mm": 82.0, "rate_hz": 90,
+              "width_mm": 127.0, "height_mm": 77.0, "rate_hz": 122,
               "force_source": "none" },
-  "box": { "x": 0.189, "y": 0.0, "w": 0.621, "h": 1.0 },
+  "box": { "x": 0.197, "y": 0.0, "w": 0.606, "h": 1.0 },
   "chars": [ { "done_at": 5230 } ],
   "strokes": [
     { "char": 0, "removed_at": 3100, "cut": false,
-      "points": [[0.412, 0.233, 0, null], [0.42, 0.245, 11, null]] },
+      "points": [[0.412, 0.233, 0, null], [0.42, 0.245, 8, null]] },
     { "char": 0, "removed_at": null, "cut": false,
-      "points": [[0.41, 0.24, 3700, null], [0.42, 0.24, 3711, null]] }
+      "points": [[0.41, 0.24, 3700, null], [0.42, 0.24, 3708, null]] }
   ],
   "events": [ { "t": 3100, "kind": "undo" }, { "t": 5230, "kind": "done" } ]
 }
@@ -429,10 +429,10 @@ strokes so far are kept, and the answer is marked as interrupted (4.9).
 millimetres: `tap_length`, `lift_gap_dist`, `brush_fast`, `stall_speed` and the brush's
 widths. With a mouse the
 trace records, as the device's size, the size the stage was laid out for: the trackpad
-last used, or 132 by 82 mm where there never was one (file 07). A millimetre is then a
+last used, or 127 by 77 mm where there never was one (file 07). A millimetre is then a
 millimetre of that pad as it is drawn on the screen, which is the same share of the stage
 whichever device draws. On a stage 750 points wide, `tap_length` comes to under 6 points
-and `lift_gap_dist` to about 14. The scorer converts a mouse's points with that size
+and `lift_gap_dist` to about 15. The scorer converts a mouse's points with that size
 exactly as it converts a finger's.
 
 Windows and Linux both expose absolute touchpad positions at a lower level. They are out of
@@ -444,8 +444,8 @@ for each kind of device (file 02).
 ### 4.3 The pad and the square
 
 - The pad on screen has the proportions of the trackpad, read from the device. On this
-  laptop that is about 132 by 82 mm.
-- The writing square is the largest centred square, about 82 mm a side here. Two faint lines
+  laptop that is 127 by 77 mm.
+- The writing square is the largest centred square, 77 mm a side here. Two faint lines
   mark its sides. Nothing else is drawn in the square during recall: no grid, no outline,
   no cursor, no stroke count. The margins beside it are the wings of file 07's stage: the
   left one holds the picture that prompts the answer, and the right one what has already
@@ -992,7 +992,7 @@ been tested on real traces.
 | `brush_rise_ms`, `brush_step_cap_ms`, `brush_no_force` | 10 ms, 50 ms, 0.6 | 4.6 | Hands-on test 1, as the owner approved the brush |
 | `force_match_max`, `force_stale_ms` | 8 mm, 25 ms | 4.1 | Own guess. They go together: at `brush_fast`, 250 mm/s, the finger travels 6.25 mm in 25 ms |
 | `resample_n` | 32 | 4.8 | Surveyed tools use 22, 30 and 64 |
-| `tap_length` | 1 mm | 4.8 | Own guess: above the drift of a finger that is not moving, and under the shortest dot of the smallest character still fitted, which is about 1.6 mm on this pad |
+| `tap_length` | 1 mm | 4.8 | Own guess: above the drift of a finger that is not moving, and under the shortest dot of the smallest character still fitted, which is about 1.5 mm on this pad |
 | `noise_length` | 1/32 | 4.8 | Inkstone. A share of the character, never of the pad: of the ink's larger span when its box is measured, and of the fitted frame when unmatched strokes are set aside |
 | `lift_gap_ms`, `lift_gap_dist`, `lift_gap_angle` | 120 ms, 2.5 mm, 30° | 4.8 | Research agent's guess; no published source. The distance is on the pad, as `tap_length` is |
 | `place_max` | 0.35 | 4.8 | Own guess, looser than Hanzi Writer's 0.24 |
