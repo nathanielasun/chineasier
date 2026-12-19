@@ -923,10 +923,10 @@ has shown how much one builder holds.
 
 ### `08.6` The detail view
 
-- reads: 08: 3.2, 4.6, 4.9, 4.10; 00: 4; 01: 3.3; 02: 3.5, 4.8; 04: 3.2, 4.9; 07: 4.18,
-  4.20
+- reads: 08: 3.2, 3.4, 4.6, 4.9, 4.10; 00: 4; 01: 3.3; 02: 3.5, 4.8; 04: 3.2, 4.9; 07:
+  4.18, 4.20
 - calls: 01: `graph_get_strokes`, `graph_get_assets`; 02: `learner_confidence`,
-  `learner_route`, `learner_flag`; 04: `spell_show`
+  `learner_confidence_map`, `learner_route`, `learner_flag`; 04: `spell_show`
 - writes: `app/`, `src-tauri/`
 - needs: `01.10`, `02.10`, `02.11`, `02.14`, `08.5`
 - waits: `04.8`
