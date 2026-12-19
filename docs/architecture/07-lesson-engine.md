@@ -2338,7 +2338,7 @@ at, heard or written, and otherwise to keep out of the way.
 | Guide | `#C8CBC7` | What is there to be written over or looked past: the square's side lines, an outline to trace, the model's curve, a carrier syllable's box, a picture wrongly chosen. |
 | Azurite | `#1E5AA8` | The program's hand: the place under the finger, the dot that leads a stroke, the open microphone, what a correction points at. |
 | Ember to Leaf | `#8C2A1E` to `#A9D99C` | The confidence scale, and nothing else. |
-| Blank | `#FFFFFF` | On the map alone: the plate of a word that has no colour of the scale, and a character on the dark end of the scale (file 08 section 4.6). |
+| Blank | `#FFFFFF` | On the map alone (file 08 section 4.6): the ground of a word that is unmet, and of a word or a character known by inference alone; a character on the dark end of the scale; and the number on a route's disc. |
 
 The scale has seven stops, with values between them interpolated in OKLCH:
 
