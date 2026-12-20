@@ -19,7 +19,7 @@ Decisions taken for this module:
 | What is judged | Order, direction and stroke count strictly. The shape of each stroke firmly. Placement and proportion loosely. Size and position on the pad not at all, with two exceptions: ink too small to be a character is wrong, and a character of one stroke is compared at the size it was written (4.8). |
 | Stroke order | One accepted order, the mainland standard. A right shape in the wrong order is a failed answer. |
 | Handwriting grade | Every character also gets a grade for how close it is to an acceptable read. |
-| Ink | The line runs through the points as they came and is not smoothed: it is drawn thick and steady instead. The brush is the one the owner approved in hands-on test 1 (4.6). Its weight, its ends and the force taken as full are the learner's to set, in the program's settings and with no key on the pad. |
+| Ink | The line runs through the points as they came and is not smoothed: it is drawn thick and steady instead. The brush is the one the owner approved in hands-on test 1 (4.6). Its weight, its ends and the force taken as full are the learner's to set, in the program's settings and with no key on the pad. The grey reference of a character, to trace or behind a right answer, is drawn with the same brush at the learner's weight (4.6). |
 | Force | Never judged: no result is better or worse for a hard press or a light one. It shapes the ink: brush width follows force and, inversely, speed, and falls to a hair where the force falls to nothing. The ink is asked one thing when a character is scored, whether a stroke that the hand broke was seen as one (4.8). The documented path gives no force below a click, so force comes from a second, optional reader on the private multitouch framework, used for ink and nothing else (4.1). Agreed after reading an open-source tool that reads force this way. It was to be built if hands-on test 1 found steady pressure there during moving strokes, and none on the documented path. The test found both (section 7). |
 | Capture | Apple's documented touch events, through a native layer over the web view. No special permissions. The private multitouch framework stays a switchable fallback for capture as a whole. |
 | Stray gestures | Accepted. When one takes focus away the pad pauses and the answer is marked as interrupted. One that takes no focus is not seen by the pad (4.1). |
@@ -247,7 +247,7 @@ delivers no end (4.1).
 | Command | Returns |
 |---|---|
 | `ink_score(capture_path, expected)` | `{ score, correct, detail, parts }` for a saved trace: the attempt's fields of those names and its attempt parts (2.2). `expected` takes the same ordered IDs as `pad_begin`, including the part's own ID when a writable part was asked on its own. The trace supplies the timing (2.1). To rescore, the caller supplies the expected IDs again and the scorer looks up their reference strokes. Where a reference is missing, the result is unscored: `score` and `correct` are null, `parts` is empty, and `detail` is `{ reason, missing }`, with the reason `no_reference` and the expected IDs whose strokes are missing. |
-| `ink_reference(char)` | For a character or writable part ID, its reference strokes prepared for drawing an outline and animating stroke order: a list, in stroke order, of `{ outline, median }` as file 01's `stroke` table has them, in coordinates from 0 to 1. |
+| `ink_reference(char)` | For a character or writable part ID, its reference strokes prepared for drawing: a list, in stroke order, of `{ outline, median }` as file 01's `stroke` table has them, in coordinates from 0 to 1. The pad draws the grey reference along `median` with the brush (4.6). File 07 draws a studied character, and the animation of its stroke order, from the two. |
 
 Inside the `ink` crate the same work is three pure functions: `prepare(reference)`,
 `score(trace, references, params)` and `check_stroke(stroke, references, state, params)`.
@@ -541,8 +541,8 @@ for each kind of device (file 02).
 - The pad on screen has the proportions of the trackpad, read from the device. On this
   laptop that is 127 by 77 mm.
 - The writing square is the largest centred square, 77 mm a side here. Two faint lines
-  mark its sides. Nothing else is drawn in the square during recall: no grid, no outline,
-  no cursor, no stroke count. The margins beside it are the wings of file 07's stage: the
+  mark its sides. Nothing else is drawn in the square during recall: no grid, no
+  reference, no cursor, no stroke count. The margins beside it are the wings of file 07's stage: the
   left one holds the picture that prompts the answer, and the right one what has already
   been written. A traditional practice grid is a setting, off by default, kept as
   `lesson.grid` (file 07).
@@ -691,6 +691,35 @@ than one point of the screen, so a hair can be seen.
 **Without force**, where the reader is off or finds no contact (4.1), every point has the
 raw share `brush_no_force`, and the width varies with speed alone.
 
+**The grey reference is drawn with the same brush.** Where the pad shows a character in
+grey for the learner's ink to be written over or held against, it draws the character
+from the centre lines of its reference strokes (`ink_reference`, 3.2) with the brush, and
+not from their printed outlines. That is the character to trace (4.7), the reference
+that fades in behind a right answer, and the whole character under the ink that ends a
+correction (4.10). This is the owner's decision.
+
+- **Its weight is the learner's own**: `hi`, as the preference stands.
+- **It has no force and no speed.** Every point takes the share that a stroke without
+  force takes, `brush_no_force`, and `S` is 0. So `g` is `brush_no_force` to the power
+  `brush_gamma`, which is 0.70 at the starting values, and the reference is 2.7 mm wide
+  on the pad at the starting weight, 2.1 mm at the least and 3.5 mm at the greatest.
+- **It is one width from end to end, with round ends.** A taper is made by a hand, and
+  the reference has none. Neither the ends nor the force taken as full changes it.
+- **It is measured as the ink is**, in millimetres of the pad, so the two keep their
+  widths beside each other in a window of any size. Where ink is shown smaller, as the
+  mark of a finished character is (4.3), the reference behind it is made smaller with
+  it.
+- Its colour is file 07's (its section 4.20).
+
+A printed outline is as wide as its typeface cut it, whatever brush the learner writes
+with. Drawn with the brush, the reference is about as wide as a firm stroke of the
+learner's own, at every weight. Grey that shows round the ink then says one of two
+things: the line was off its place, or the stroke was pressed thinner than the
+reference. The owner's strokes in hands-on test 1 were 2.0 mm wide at the middle, at the
+median (4.11), against a reference of 2.7 mm. Whether a grey of that width reads well
+under such ink, as a guide to trace and as the grade behind a right answer, has not been
+tried: it is judged by eye in the first build (section 7).
+
 **A trace keeps the brush it was drawn with.** Changing a setting of the brush changes
 how ink is drawn from then on, and nothing in a trace already written.
 
@@ -734,12 +763,13 @@ the core.
 
 | Mode | Pad shows | Checked | Counts as an answer |
 |---|---|---|---|
-| **Trace** | The character's outline. | Each stroke as it is written. | No |
+| **Trace** | The character in grey, drawn with the brush (4.6). | Each stroke as it is written. | No |
 | **Guided** | Nothing. | Each stroke as it is written. | No |
 | **Recall** | Nothing. | Nothing until done; then the whole character. | Yes |
 
 - **Trace** is how a character and its stroke order are introduced, and what follows a third
-  wrong try. An accepted stroke settles into the outline. A wrong one fades.
+  wrong try. An accepted stroke settles onto its stroke of the grey reference. A wrong
+  one fades.
 - **Guided** is practice straight after an introduction. A wrong stroke fades and the
   learner tries again. After two misses the stroke is drawn for them, in its direction, and
   they write over it.
@@ -754,8 +784,8 @@ from them.
 **Checking one stroke** (`check_stroke`). The expected stroke is the next one in order. The
 written stroke is accepted when its direction and shape match, and its length where
 length can be judged (4.8, step 5), and it sits roughly where it should. In trace mode
-"where it should" is the outline. In guided mode there is no outline, so the frame is
-found as the learner writes:
+"where it should" is the grey reference on the pad. In guided mode there is none, so the
+frame is found as the learner writes:
 
 - **The first stroke** is judged on direction and shape alone. Where it lands is where the
   character is. The frame, which starts at the size of the writing square, is moved to put
@@ -1142,7 +1172,7 @@ was wrong, by kind, on the learner's own ink:
 
 | Kind | Shown |
 |---|---|
-| Correct | The ink stays as written. The reference character fades in behind it and out again, so that how much of it shows round the ink is the grade, with no number (file 07). |
+| Correct | The ink stays as written. The reference character, drawn with the brush (4.6), fades in behind it and out again, so that how much of it shows round the ink is the grade, with no number (file 07). |
 | `order` or `direction` | Their own strokes replayed up to the first one out of place, which is marked. Then the right order, stroke by stroke. |
 | `count` | A missing stroke appears faintly in its place. An extra stroke is marked. A join is marked at the point where the lift should have been. |
 | `shape` | The weak strokes are picked out, with the reference stroke laid over each at its true length, which is what shows a stroke that was too short or too long. Where every stroke was accepted and the character still fell under the pass mark, the strokes with the lowest shape scores are the ones picked out. Where the whole character was too small to judge, no stroke is picked out: the character is shown at full size over the ink. |
@@ -1155,11 +1185,12 @@ the break there was no error, and nothing is drawn for it.
 
 When several kinds apply, the first in this order is shown: `misread`, `count`, `order` or
 `direction`, `shape`. Whatever the kind, the correction ends with the whole character in
-outline under the ink (file 07). Then the question allows its second and third tries,
-blank each time, and after a third wrong try the pad switches to trace mode (file 00
-section 5.3). What was wrong is drawn in grey and what is right in blue: nothing on the
-pad is marked in red, which file 07 keeps for the confidence scale. For a word of several
-characters, file 07 says in what order its characters are brought back and corrected.
+grey under the ink, drawn as the character to trace is (4.6, and file 07). Then the
+question allows its second and third tries, blank each time, and after a third wrong try
+the pad switches to trace mode (file 00 section 5.3). What was wrong is drawn in grey and
+what is right in blue: nothing on the pad is marked in red, which file 07 keeps for the
+confidence scale. For a word of several characters, file 07 says in what order its
+characters are brought back and corrected.
 
 ### 4.11 Settings and starting values
 
@@ -1294,6 +1325,7 @@ been tested on real traces.
 | Parking the cursor again when the window moves keeps touches arriving, with no flash of the cursor | Hands-on test 1 found it so, with the pad held, for a move and a change of size from the keyboard and for going to and from full screen, three times each: every touch asked for arrived, the cursor was parked again within 36 ms, and it was not seen. A change of screen was not tried | Give the pad back when the window moves, and take it again at the next touch on the stage |
 | Where gestures are asked for, the system's scroll and magnify events still reach the layer while the cursor is parked, frozen and hidden | Hands-on test 1 found it so: each of five slides sent 55 to 76 scroll events and coasted on after the lift, and each of five pinches sent 14 to 18 magnify events | The layer works both out from the two touches it sees, and sends the same `scroll` and `magnify` events. Not needed |
 | One-finger writing rarely triggers a system gesture | Count interruptions over a week of use | Suggest turning the gestures off in System Settings |
+| The grey reference drawn with the brush, at the learner's weight and at the share `brush_no_force` (4.6), reads well under the ink: as a guide to trace, and as the grade behind a right answer | The owner's eye in the first build that draws it, with strokes pressed lightly and firmly at the least weight, the starting one and the greatest | Draw the reference at a share of its own, apart from `brush_no_force`; or go back to the printed outline |
 | Ink through a channel to a canvas keeps up with the finger | Hands-on test 1 found it so: the owner saw no lag, with a plain line and with the brush drawn. Section 4.6 has the figures | Live ink in the native layer |
 | A tap of Shift is reported cleanly to the web view | Hands-on test 1 found it so: 62 taps of 62 were reported, held from 43 to 148 ms. It holds while the web view has the keyboard, which the pad sees to after full screen (4.1) | Detect keys in the native layer |
 | The keys that act on the pad, which the web view reads (4.5), do not sound the system alert, and are read by position on any keyboard layout | Hands-on test 1 found it so: under the usual layout, a French one and a pinyin input source, 105 presses of 105 were read at the same position, and no alert sounded | Detect keys in the native layer |
@@ -1368,6 +1400,11 @@ data. The rest follow at step 4.
      gap of `brush_step_cap_ms` leaves it. Between two points a millimetre apart it does
      not, since the speed is taken over the whole of the gap.
    - The drawn line passes through every point of the trace, and none is moved.
+   - The grey reference of a character runs along its reference strokes' centre lines
+     at one width from end to end: `brush_hair` plus the share `brush_no_force` to the
+     power `brush_gamma` of what lies between `brush_hair` and `hi`, which is 2.7 mm at
+     the starting weight. It changes with the weight, and with neither the ends nor the
+     force taken as full.
    - A trace drawn twice from its own `brush` gives the same widths, whatever the
      profile's preferences have become in between.
    - Changing any of the learner's three preferences changes nothing in a trace already
