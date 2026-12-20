@@ -1,0 +1,22 @@
+{
+  "unit": "F.6",
+  "statement": 11,
+  "verdict": "holds",
+  "commit": "868ef0bfe70cec8633575e0617191a998a15f70a",
+  "numbers": {
+    "uploads_max": 0,
+    "corner_diff": 0,
+    "corner_ok": 1,
+    "inside_diff": 0,
+    "inside_ok": 1,
+    "s20_diff": 0,
+    "s20_ok": 1,
+    "s25_diff": 0,
+    "s25_ok": 1,
+    "s30_diff": 0,
+    "s30_ok": 1,
+    "s40_diff": 0,
+    "s40_ok": 1,
+    "shader_ok_count": 6
+  }
+}

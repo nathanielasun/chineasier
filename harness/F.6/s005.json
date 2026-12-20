@@ -1,0 +1,26 @@
+{
+  "unit": "F.6",
+  "statement": 5,
+  "verdict": "holds",
+  "commit": "868ef0bfe70cec8633575e0617191a998a15f70a",
+  "numbers": {
+    "reply_median_ms": 136,
+    "reply_longest_ms": 156,
+    "reply_bytes": 23220968,
+    "reply_rust_ms": 59.1305,
+    "binary_median_ms": 65,
+    "binary_longest_ms": 71,
+    "binary_bytes": 5153111,
+    "binary_rust_ms": 39.014,
+    "mid_reply_median_ms": 52.5,
+    "mid_reply_longest_ms": 54,
+    "mid_reply_bytes": 5010825,
+    "mid_reply_rust_ms": 19.966,
+    "mid_binary_median_ms": 23,
+    "mid_binary_longest_ms": 32,
+    "mid_binary_bytes": 1123878,
+    "mid_binary_rust_ms": 10.5645,
+    "mismatches": 0
+  },
+  "note": "The sheet full is made from the widened pool of characters, and mid and day are not."
+}

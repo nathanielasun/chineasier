@@ -1,0 +1,19 @@
+{
+  "unit": "F.6",
+  "statement": 4,
+  "verdict": "holds",
+  "commit": "868ef0bfe70cec8633575e0617191a998a15f70a",
+  "numbers": {
+    "context_lost": 0,
+    "context_restored": 0,
+    "context_renewed": 0,
+    "renewed_ok": 1,
+    "pixel_ok": 1,
+    "lock_screen": 0,
+    "no_context": 0,
+    "sheet_back": 1,
+    "wake_median_ms": 17,
+    "wake_over_20_share": 0,
+    "wake_longest_ms": 19
+  }
+}
