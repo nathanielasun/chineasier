@@ -2468,11 +2468,21 @@ pressure for a full stroke, by the owner's decision. Its two ends are named in w
 it shows no number, since the sample stroke beside it is what shows the learner where it
 stands.
 
+- **Its left end is the least value of its preference and its right end the greatest**
+  (file 03 section 4.11). The weight runs from thin to thick. The pressure for a full
+  stroke runs from light, where a light press already draws a stroke at its full width,
+  to firm, where only a firm press does.
 - Settings are outside every run, so the cursor is free on this screen (file 03 section
   4.4), and a slider is dragged with the pointer.
 - From the keyboard, Tab moves from one control to the next, as it moves between the
-  offers of the opening screen (4.2). The left and right arrow keys move the slider in
-  hand, by a twentieth of its length at each press.
+  offers of the opening screen (4.2). The right arrow key moves the slider in hand
+  toward its right end and the left arrow key toward its left, one step at each press
+  and never past an end. A step is a tenth of a millimetre of weight, or 10 of the force
+  reader's unit of pressure, counted from the value as it stands. That is about a
+  twentieth of either slider's length.
+- **The value written has the shape that file 03 gives its preference** (its section
+  2.3): the weight is rounded to two decimal places, and the pressure to a whole
+  number. The slider then stands where the value that was written puts it.
 - The preference is written when a drag is let go, and at each press of an arrow key.
   File 02 then records one change for a drag, and not one for every place the slider
   passed. While a drag lasts, the sample stroke is drawn from where the slider is.
@@ -3130,7 +3140,11 @@ could not be asked is owed as unasked once it can be.
     sample stroke again before the preference is written: a heavier weight widens its
     middle, a greater pressure for a full stroke thins it, and full ends leave its lift
     wider than thin ends do. A drag writes its preference once, when it is let go, and
-    an arrow key moves the slider in hand by a twentieth of its length.
+    an arrow key moves the slider in hand by one step, the right arrow toward the
+    greater value, and not past an end. The left end of each slider writes the least
+    value of its preference and the right end the greatest. Wherever a drag is let go,
+    the value written is one that `learner_preference_set` takes: a weight with two
+    decimal places at most, and a whole number for the pressure.
 20. **The look** (step 3).
     - The seven stops rise in lightness under each simulated colour-vision deficiency,
       checked with a colour library.
