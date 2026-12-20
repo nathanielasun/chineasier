@@ -1,151 +1,33 @@
-// The atlas of characters (file 08 section 4.15): drawn once by Canvas 2D from a Chinese
-// face, at two sizes, one for a cell near `lod_char_px` and one four times larger.
+// The atlas of characters (file 08 section 4.15): one channel, which holds how much of each
+// pixel a stroke covers, drawn once by Canvas 2D from the bundled face at the size a character
+// has in the nearest view, and sent as textures of `r8unorm` with mipmaps that the web view
+// makes. Every character of the three sheets has a glyph, and one cell more is filled whole,
+// for statement 11.
 //
-// The lead's reading from round four (the brief of F.6, P1): a glyph of the smaller size is
-// 14 points high, the height of the character that most words have in a cell of 28 px, and
-// one of the larger 56, each times the screen's pixel ratio, with two pixels between glyphs.
-// The atlas has mipmaps, so that a glyph drawn smaller than the size it is taken from is
-// brought down through them and not by the linear filter alone. The first build's reading,
-// 28 and 112 points, is worked out beside it as "the other reading", and decides nothing.
-// Glyphs are laid out in rows, the larger first and the smaller after them, filling each
-// texture from the top.
+// As PixiJS 8.23 makes such a texture (read in its source): a `BufferImageSource` of format
+// `r8unorm` is sent by `glUploadBufferImageResource` as `texImage2D(TEXTURE_2D, 0, R8, w, h, 0,
+// RED, UNSIGNED_BYTE, data)`; with `autoGenerateMipmaps` `GlTextureSystem` gives it the whole
+// chain of levels and calls `generateMipmap` after the upload, and with `scaleMode` linear the
+// minifying filter is `LINEAR_MIPMAP_LINEAR` (`applyStyleParams`).
 
-export const COUNT = 8105;
-export const FIRST = 0x4e00;
-export const GAP = 2;
-export const SMALL_PT = 14;
-export const LARGE_PT = 56;
-export const SMALL_ALT_PT = 28;
-export const LARGE_ALT_PT = 112;
-/**
- * The font's size as a share of a glyph's box, the same at both sizes so that a character
- * does not change its size where it passes from one to the other. The ink of the face's 8,105
- * characters reaches 0.486 of the font's size from the box's middle (PingFang SC, measured
- * through CoreText by a reader of round four), so at this share it stays within 0.413 of the
- * box from the middle: clear of a tile's thin outline at a box half a cell wide, which takes
- * the outer 1/14 of such a box (0.429 from the middle), and at least 2 px clear of the gap
- * between glyphs.
- */
-export const FONT_SHARE = 0.85;
-/** The side of a page of the drawing's atlas at most: WebKit makes no canvas of more pixels than its square. */
-const PAGE_MAX = 16384;
-
-/** The faces tried, in order: Chinese faces that macOS has. */
-const FACES = ["PingFang SC", "Hiragino Sans GB", "Heiti SC", "STHeiti", "Songti SC", "Hiragino Sans"];
-
-/**
- * The first face of `FACES` that the system has. A face that is there draws a mixed line
- * alike whatever comes after it in the list; one that is not falls through to the generic
- * face, and a serif and a monospace face differ in the Latin letters.
- */
-export function chooseFace() {
-  const context = document.createElement("canvas").getContext("2d");
-  const sample = "中国人的 mmmmmmmmmmlli 一二三";
-  const width = (font) => {
-    context.font = font;
-    return context.measureText(sample).width;
-  };
-  for (const face of FACES) {
-    if (width(`40px "${face}", serif`) === width(`40px "${face}", monospace`)) return face;
-  }
-  return "sans-serif";
-}
-
-/**
- * The bytes of a square RGBA texture of `side` pixels with its whole chain of mipmaps, as
- * WebGL 2 makes it: each level half the side of the one above, rounded down, to one pixel.
- */
-export function chainBytes(side) {
-  let bytes = 0;
-  for (let s = side; s >= 1; s = s === 1 ? 0 : Math.max(1, Math.floor(s / 2))) bytes += s * s * 4;
-  return bytes;
-}
-
-/** The side of a square that holds `COUNT` glyphs of `glyph` pixels in rows. */
-export function squareSide(glyph) {
-  const perRow = Math.ceil(Math.sqrt(COUNT));
-  return perRow * (glyph + GAP);
-}
-
-/**
- * Lays out every glyph of both sizes in textures of `side` pixels a side: the larger in rows
- * first, then the smaller. Returns the textures' heights and, for each size, where each
- * glyph stands as `[texture, x, y]`.
- */
-export function layout(side, small, large) {
-  const heights = [0];
-  let texture = 0;
-  let y = 0;
-  const place = (glyph) => {
-    const step = glyph + GAP;
-    const perRow = Math.floor(side / step);
-    const at = new Int32Array(COUNT * 3);
-    if (perRow < 1) return null;
-    for (let i = 0; i < COUNT; i += perRow) {
-      if (y + step > side) {
-        texture += 1;
-        heights.push(0);
-        y = 0;
-      }
-      for (let k = 0; k < perRow && i + k < COUNT; k++) {
-        at[(i + k) * 3] = texture;
-        at[(i + k) * 3 + 1] = k * step;
-        at[(i + k) * 3 + 2] = y;
-      }
-      y += step;
-      heights[texture] = y;
-    }
-    return at;
-  };
-  const largeAt = place(large);
-  const smallAt = place(small);
-  if (!largeAt || !smallAt) return null;
-  return { side, heights, large: largeAt, small: smallAt };
-}
-
-/** The least side of one square texture that holds both sizes as `layout` lays them out. */
-export function bothSide(small, large) {
-  const fits = (side) => {
-    const laid = layout(side, small, large);
-    return laid !== null && laid.heights.length === 1;
-  };
-  let low = Math.floor(Math.sqrt(COUNT * ((small + GAP) ** 2 + (large + GAP) ** 2)));
-  let high = 2 * low + large;
-  while (!fits(high)) high *= 2;
-  while (low < high) {
-    const middle = Math.floor((low + high) / 2);
-    if (fits(middle)) high = middle;
-    else low = middle + 1;
-  }
-  return low;
-}
-
-/** Draws the glyphs of `texture` from `laid` into a 2D context, white on nothing. */
-function drawGlyphs(context, laid, texture, small, large, face) {
-  context.fillStyle = "#ffffff";
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  for (const [glyph, at] of [
-    [large, laid.large],
-    [small, laid.small],
-  ]) {
-    // Not rounded: the share is the same at both sizes.
-    context.font = `${glyph * FONT_SHARE}px "${face}"`;
-    for (let i = 0; i < COUNT; i++) {
-      if (at[i * 3] !== texture) continue;
-      context.fillText(String.fromCharCode(FIRST + i), at[i * 3 + 1] + glyph / 2, at[i * 3 + 2] + glyph / 2);
-    }
-  }
-}
+/** p_near (file 08 section 4.16), and the starting height of a character (4.1), in units. */
+export const P_NEAR = 48;
+export const HEIGHT = 0.92;
+/** The side of a page in device px, where the largest texture allows it. */
+export const PAGE_SIDE = 4096;
+/** The side of a glyph's cell in device px at most, so that 4,501 glyphs take three pages. */
+const CELL_MAX = 105;
+/** A cell's side over the glyph's size: 105 device px round a glyph of 88.32. */
+const CELL_SHARE = 105 / 88.32;
 
 /** A canvas of `width` by `height` with a 2D context that holds pixels, or null. */
-function makeCanvas(width, height) {
+export function makeCanvas(width, height) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   let context = null;
   try {
-    context = canvas.getContext("2d");
+    context = canvas.getContext("2d", { willReadFrequently: true });
   } catch {
     context = null;
   }
@@ -162,272 +44,331 @@ function makeCanvas(width, height) {
   return { canvas, context };
 }
 
-function release(canvas) {
+export function release(canvas) {
   canvas.width = 0;
   canvas.height = 0;
 }
 
 /**
- * Draws a glyph of the texture through WebGL 2 into a small canvas and reads it back.
- * Returns 1 where some pixel of it is not blank.
+ * The bytes of a square texture of one channel of `side` pixels with its whole chain of
+ * mipmaps, as WebGL 2 makes it: each level half the side of the one above, rounded down, to
+ * one pixel.
  */
-function readGlyph(gl, size, rect, side) {
+export function chainBytes(side) {
+  let bytes = 0;
+  for (let s = side; s >= 1; s = s === 1 ? 0 : Math.max(1, Math.floor(s / 2))) bytes += s * s;
+  return bytes;
+}
+
+/** The sizes of the atlas on a screen of `ratio` and a largest texture of `maxTexture`. */
+export function atlasSizes(ratio, maxTexture) {
+  const glyphPx = P_NEAR * HEIGHT * ratio;
+  const pageSide = Math.min(PAGE_SIDE, maxTexture);
+  const cell = Math.min(CELL_MAX, Math.ceil(glyphPx * CELL_SHARE));
+  const perRow = Math.floor(pageSide / cell);
+  return { glyphPx, pageSide, cell, perRow, perPage: perRow * perRow };
+}
+
+/**
+ * Draws a page of `sizes.pageSide` with Canvas 2D, white on nothing: each of `cells`, a list of
+ * `{ cell, glyph }`, where `glyph` is a character drawn in the face `family`, centred in its
+ * cell, or null for the solid cell, filled whole. Returns the canvas's alpha, one byte a pixel,
+ * and the time of the drawing.
+ */
+export function drawPage(cells, sizes, family) {
+  const { pageSide, cell, perRow, glyphPx } = sizes;
+  const made = makeCanvas(pageSide, pageSide);
+  if (!made.context) throw new Error("no canvas of a page of the atlas could be made");
+  const started = performance.now();
+  const context = made.context;
+  made.canvas.lang = "zh-Hans";
+  context.fillStyle = "#ffffff";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.font = `${glyphPx}px "${family}"`;
+  for (const { cell: at, glyph } of cells) {
+    const x = (at % perRow) * cell;
+    const y = Math.floor(at / perRow) * cell;
+    if (glyph === null) {
+      context.fillRect(x, y, cell, cell);
+    } else {
+      context.fillText(glyph, x + cell / 2, y + cell / 2);
+    }
+  }
+  const image = context.getImageData(0, 0, pageSide, pageSide).data;
+  const alpha = new Uint8Array(pageSide * pageSide);
+  for (let i = 0, j = 3; i < alpha.length; i++, j += 4) alpha[i] = image[j];
+  const drawMs = performance.now() - started;
+  release(made.canvas);
+  return { alpha, drawMs };
+}
+
+/** A page's texture: one channel, with mipmaps made by the web view, filtered between levels. */
+export function pageSource(PIXI, alpha, side, label) {
+  return new PIXI.BufferImageSource({
+    resource: alpha,
+    width: side,
+    height: side,
+    format: "r8unorm",
+    alphaMode: "no-premultiply-alpha",
+    scaleMode: "linear",
+    mipmapFilter: "linear",
+    autoGenerateMipmaps: true,
+    label,
+  });
+}
+
+/**
+ * Draws a rectangle of a texture's level `level` (in texels of that level) through a small
+ * program of WebGL 2, as `vec4(textureLod(atlas, uv, level).r)`, into a framebuffer of its own,
+ * and reads it back. Returns the red channel, one byte a texel, rows from the top of the
+ * texture's data. The texture is a PixiJS source, sent if it was not yet.
+ */
+export function readLevel(renderer, source, level, x, y, width, height) {
+  const gl = renderer.gl;
+  renderer.texture.bind(source, 0);
+  const texture = renderer.texture.getGlSource(source).texture;
+  const side = source.pixelWidth >> level;
+  const sideY = source.pixelHeight >> level;
   const vertex = `#version 300 es
 in vec2 corner;
 uniform vec4 rect;
 out vec2 uv;
 void main() {
-  uv = mix(rect.xy, rect.zw, vec2(corner.x, 1.0 - corner.y));
+  uv = mix(rect.xy, rect.zw, corner);
   gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
 }`;
   const fragment = `#version 300 es
 precision highp float;
+precision highp sampler2D;
 in vec2 uv;
 uniform sampler2D atlas;
+uniform float level;
 out vec4 colour;
-void main() { colour = texture(atlas, uv); }`;
-  const shader = (type, source) => {
+void main() { colour = vec4(textureLod(atlas, uv, level).r); }`;
+  const shader = (type, text) => {
     const s = gl.createShader(type);
-    gl.shaderSource(s, source);
+    gl.shaderSource(s, text);
     gl.compileShader(s);
     return s;
   };
   const program = gl.createProgram();
-  gl.attachShader(program, shader(gl.VERTEX_SHADER, vertex));
-  gl.attachShader(program, shader(gl.FRAGMENT_SHADER, fragment));
+  const vs = shader(gl.VERTEX_SHADER, vertex);
+  const fs = shader(gl.FRAGMENT_SHADER, fragment);
+  gl.attachShader(program, vs);
+  gl.attachShader(program, fs);
   gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return 0;
+  const out = new Uint8Array(width * height);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    renderer.resetState();
+    return null;
+  }
+  const target = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, target);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  const framebuffer = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target, 0);
   gl.useProgram(program);
+  gl.bindVertexArray(null);
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
   const corner = gl.getAttribLocation(program, "corner");
   gl.enableVertexAttribArray(corner);
   gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
-  gl.uniform4f(
-    gl.getUniformLocation(program, "rect"),
-    rect[0] / side,
-    rect[1] / side,
-    (rect[0] + size) / side,
-    (rect[1] + size) / side,
-  );
+  // Each pixel of the framebuffer samples the centre of one texel of the level.
+  gl.uniform4f(gl.getUniformLocation(program, "rect"), x / side, y / sideY, (x + width) / side, (y + height) / sideY);
+  gl.uniform1f(gl.getUniformLocation(program, "level"), level);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.uniform1i(gl.getUniformLocation(program, "atlas"), 0);
-  gl.viewport(0, 0, size, size);
-  gl.clearColor(0, 0, 0, 0);
-  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.disable(gl.BLEND);
+  gl.disable(gl.SCISSOR_TEST);
+  gl.viewport(0, 0, width, height);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  const pixels = new Uint8Array(size * size * 4);
-  gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-  for (let i = 3; i < pixels.length; i += 4) if (pixels[i] !== 0) return 1;
-  return 0;
+  const pixels = new Uint8Array(width * height * 4);
+  gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+  for (let i = 0; i < out.length; i++) out[i] = pixels[i * 4];
+  gl.disableVertexAttribArray(corner);
+  gl.deleteBuffer(buffer);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.deleteFramebuffer(framebuffer);
+  gl.deleteTexture(target);
+  gl.deleteProgram(program);
+  gl.deleteShader(vs);
+  gl.deleteShader(fs);
+  // PixiJS keeps its own record of what is bound, which the reading has changed.
+  renderer.resetState();
+  return out;
 }
 
 /**
- * Statement 3: the atlas of both sizes drawn once into one canvas, put into one WebGL 2
- * texture with its mipmaps, and a glyph of its last row drawn and read back. Returns the
- * numbers of the `atlas` line, and the canvas where one texture held the atlas, so that the
- * drawing may use it as it stands, with the time its drawing took in `drawMs`, and the bytes
- * of the texture without its mipmaps in `baseBytes` (`texture_bytes` counts the whole chain,
- * since the atlas as drawn has it).
- *
- * `draw_ms` is left for the caller: it is the time of the atlas that the drawing uses, drawn
- * and sent to the GPU (harness/F.6/SESSION.md), which is this drawing and its sending by
- * `Atlas` where one texture holds the atlas, and the pages of `Atlas` alone where it does not.
+ * The largest difference between a rectangle of level 0 read back and the canvas's alpha, and
+ * the mean differences of the same rectangle's levels 1 and 2 from the means of the alpha over
+ * squares of 2 and 4: `{ exact, mean1, mean2 }`. The rectangle is in device px of level 0.
  */
-export function measure(maxTexture, ratio, face) {
-  const small = Math.round(SMALL_PT * ratio);
-  const large = Math.round(LARGE_PT * ratio);
-  const smallAlt = Math.round(SMALL_ALT_PT * ratio);
-  const largeAlt = Math.round(LARGE_ALT_PT * ratio);
-  const side = bothSide(small, large);
-  const numbers = {
-    max_texture: maxTexture,
-    side_small: squareSide(small),
-    side_large: squareSide(large),
-    side_both: side,
-    side_small_alt: squareSide(smallAlt),
-    side_large_alt: squareSide(largeAlt),
-    side_both_alt: bothSide(smallAlt, largeAlt),
-    canvas_made: 0,
-    upload_error: 1,
-    texture_bytes: chainBytes(side),
-    glyph_ok: 0,
-    pages: 1,
-    draw_ms: 0,
-    ratio,
-  };
-  const laid = layout(side, small, large);
-  const started = performance.now();
-  const { canvas, context } = makeCanvas(side, side);
-  if (context) {
-    numbers.canvas_made = 1;
-    drawGlyphs(context, laid, 0, small, large, face);
-    // A 2D canvas may put off its drawing until it is read: one pixel read makes it draw now.
-    context.getImageData(0, 0, 1, 1);
+export function compareLevels(renderer, source, alpha, side, x, y, width, height) {
+  const result = { exact: 255, mean1: 255, mean2: 255 };
+  const zero = readLevel(renderer, source, 0, x, y, width, height);
+  if (zero) {
+    let most = 0;
+    for (let r = 0; r < height; r++) {
+      for (let c = 0; c < width; c++) {
+        most = Math.max(most, Math.abs(zero[r * width + c] - alpha[(y + r) * side + x + c]));
+      }
+    }
+    result.exact = most;
   }
-  const drawMs = performance.now() - started;
+  for (const level of [1, 2]) {
+    const n = 1 << level;
+    const lx = Math.floor(x / n);
+    const ly = Math.floor(y / n);
+    const lw = Math.max(1, Math.floor((x + width) / n) - lx);
+    const lh = Math.max(1, Math.floor((y + height) / n) - ly);
+    const read = readLevel(renderer, source, level, lx, ly, lw, lh);
+    if (!read) continue;
+    let sum = 0;
+    for (let r = 0; r < lh; r++) {
+      for (let c = 0; c < lw; c++) {
+        let mean = 0;
+        for (let dy = 0; dy < n; dy++) {
+          const row = ((ly + r) * n + dy) * side + (lx + c) * n;
+          for (let dx = 0; dx < n; dx++) mean += alpha[row + dx];
+        }
+        sum += Math.abs(read[r * lw + c] - mean / (n * n));
+      }
+    }
+    result[`mean${level}`] = sum / (lw * lh);
+  }
+  return result;
+}
 
-  const target = document.createElement("canvas");
-  target.width = small;
-  target.height = small;
-  const gl = target.getContext("webgl2", { alpha: true, premultipliedAlpha: false, antialias: false });
-  if (gl) {
-    const texture = gl.createTexture();
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+/**
+ * The atlas the drawing uses: every character of the three sheets (`characters`, each an ID
+ * `char:X`, in that order), and the solid cell. The solid cell stands in the first page's upper
+ * left corner, and the three cells beside it and below it are left empty, so that no mipmap
+ * level mixes its full coverage into a glyph's cell; the glyphs fill the other cells in order.
+ * Each page is drawn, kept as its alpha so that a lost context can send it again, and given to
+ * PixiJS, which sends it with its mipmaps when it is first bound; `upload` binds every page at
+ * once and waits for the graphics chip.
+ */
+export class Atlas {
+  constructor(PIXI, renderer, characters, family, ratio, maxTexture) {
+    this.PIXI = PIXI;
+    this.renderer = renderer;
+    this.family = family;
+    this.ratio = ratio;
+    this.sizes = atlasSizes(ratio, maxTexture);
+    const { perRow, perPage } = this.sizes;
+    const empty = new Set([1, perRow, perRow + 1]);
+    // Where each glyph stands, in order: the solid cell first, then each character.
+    this.at = [];
+    for (let k = 0; this.at.length < characters.length + 1; k++) {
+      if (!empty.has(k)) this.at.push({ page: Math.floor(k / perPage), cell: k % perPage });
+    }
+    this.solidAt = this.at[0];
+    this.cellOf = new Map();
+    characters.forEach((id, k) => this.cellOf.set(id, k + 1));
+    /** The glyphs drawn, the solid cell included. */
+    this.count = characters.length + 1;
+    this.pages = this.at[this.at.length - 1].page + 1;
+    const cells = Array.from({ length: this.pages }, () => []);
+    this.at.forEach(({ page, cell }, k) => {
+      const id = k === 0 ? null : characters[k - 1];
+      cells[page].push({ cell, glyph: id === null ? null : String.fromCodePoint(id.codePointAt(id.length - 1)) });
+    });
+    this.cells = cells;
+    this.alpha = [];
+    this.sources = [];
+    const started = performance.now();
+    for (let page = 0; page < this.pages; page++) this.alpha.push(drawPage(cells[page], this.sizes, family).alpha);
+    this.drawMs = performance.now() - started;
+    this.makeSources();
+  }
+
+  makeSources() {
+    this.sources = this.alpha.map((alpha, page) => pageSource(this.PIXI, alpha, this.sizes.pageSide, `atlas-${page}`));
+  }
+
+  /** Where a character's glyph stands: `{ page, cell }`, or null where it has none. */
+  where(id) {
+    const k = this.cellOf.get(id);
+    return k === undefined ? null : this.at[k];
+  }
+
+  /**
+   * Sends every page with its mipmaps, and waits for the graphics chip. Returns the time and
+   * whether WebGL's `getError` gave none after each page.
+   */
+  upload() {
+    const gl = this.renderer.gl;
     while (gl.getError() !== gl.NO_ERROR) {
       // what came before is not the upload's
     }
-    try {
-      if (numbers.canvas_made === 1) {
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
-      } else {
-        // No canvas holds the atlas, so nothing of it can be sent: the texture alone is asked
-        // for, at the atlas's side and with no pixels, to see whether WebGL would hold it.
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, side, side, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      }
-      // The atlas as drawn has mipmaps: they are made here too, so that a texture that holds
-      // the atlas and not its chain is caught as an error of the upload.
-      gl.generateMipmap(gl.TEXTURE_2D);
-      numbers.upload_error = gl.getError() === gl.NO_ERROR ? 0 : 1;
-    } catch {
-      numbers.upload_error = 1;
-    }
-    if (numbers.upload_error === 0 && numbers.canvas_made === 1) {
-      // The last glyph laid out is the last of the smaller size, in the last row.
-      const last = COUNT - 1;
-      numbers.glyph_ok = readGlyph(gl, small, [laid.small[last * 3 + 1], laid.small[last * 3 + 2]], side);
-    }
-    gl.deleteTexture(texture);
-    gl.getExtension("WEBGL_lose_context")?.loseContext();
-  }
-  release(target);
-  const holds =
-    numbers.canvas_made === 1 && numbers.upload_error === 0 && numbers.glyph_ok === 1 && side <= maxTexture;
-  const baseBytes = side * side * 4;
-  if (!holds) {
-    const paged = layout(maxTexture, small, large);
-    numbers.pages = paged ? paged.heights.length : 0;
-    release(canvas);
-    return { numbers, held: null, drawMs, baseBytes };
-  }
-  return { numbers, held: { canvas, laid, small, large }, drawMs, baseBytes };
-}
-
-/**
- * The atlas the drawing uses: the one texture where it held the atlas, and otherwise pages,
- * textures of the largest size that both sizes need, the fallback the text names. Each page
- * is drawn, handed to PixiJS and sent to the GPU, and then its canvas is let go, so that the
- * pixels are not held twice. `rebuild` draws them again, after a lost context.
- */
-export class Atlas {
-  constructor(PIXI, renderer, face, ratio, maxTexture, held) {
-    this.PIXI = PIXI;
-    this.renderer = renderer;
-    this.face = face;
-    this.small = Math.round(SMALL_PT * ratio);
-    this.large = Math.round(LARGE_PT * ratio);
-    this.ratio = ratio;
-    this.laid = held ? held.laid : layout(Math.min(maxTexture, PAGE_MAX), this.small, this.large);
-    // Each page keeps the size it was first made at, so that a page drawn again after a lost
-    // context matches the frames of its glyphs.
-    this.heights = this.laid.heights.map((height, page) => (page === 0 && held ? this.laid.side : height));
-    this.sources = [];
-    this.textures = { small: new Array(COUNT), large: new Array(COUNT) };
-    this.pageOf = { small: new Uint8Array(COUNT), large: new Uint8Array(COUNT) };
-    this.build(held ? held.canvas : null);
-  }
-
-  get pages() {
-    return this.sources.length;
-  }
-
-  /**
-   * Draws the pages that are not `given` and sends every page to the GPU with its mipmaps.
-   * `drawMs` is the time from the start to the end of the upload and of the making of the
-   * mipmaps, which `finish` waits for.
-   */
-  build(given) {
-    const { PIXI, laid } = this;
     const started = performance.now();
-    for (let page = 0; page < laid.heights.length; page++) {
-      let canvas = page === 0 ? given : null;
-      if (!canvas) {
-        const made = makeCanvas(laid.side, this.heights[page]);
-        if (!made.context) throw new Error(`no canvas could be made for page ${page} of the atlas`);
-        drawGlyphs(made.context, laid, page, this.small, this.large, this.face);
-        canvas = made.canvas;
-      }
-      let source = this.sources[page];
-      if (!source) {
-        // Mipmaps, as PixiJS 8.23.0 asks for them: with `autoGenerateMipmaps` the WebGL renderer
-        // gives a source of WebGL 2 its whole chain of levels and makes them with
-        // `generateMipmap` on every upload (GlTextureSystem), and with `mipmapFilter` linear as
-        // well as `scaleMode` it sets the minifying filter to LINEAR_MIPMAP_LINEAR
-        // (applyStyleParams): a glyph drawn smaller than its size is taken from the two levels
-        // nearest its size, each filtered.
-        source = new PIXI.CanvasSource({
-          resource: canvas,
-          scaleMode: "linear",
-          mipmapFilter: "linear",
-          autoGenerateMipmaps: true,
-        });
-        this.sources.push(source);
-      } else {
-        source.resource = canvas;
-        source.update();
-      }
-      this.renderer.texture.initSource(source);
-      release(canvas);
+    let ok = 1;
+    for (const source of this.sources) {
+      this.renderer.texture.bind(source, 0);
+      if (gl.getError() !== gl.NO_ERROR) ok = 0;
     }
-    this.renderer.gl?.finish();
-    this.drawMs = performance.now() - started;
-    for (const [name, glyph, at] of [
-      ["small", this.small, laid.small],
-      ["large", this.large, laid.large],
-    ]) {
-      for (let i = 0; i < COUNT; i++) {
-        const page = at[i * 3];
-        this.pageOf[name][i] = page;
-        if (!this.textures[name][i]) {
-          this.textures[name][i] = new PIXI.Texture({
-            source: this.sources[page],
-            frame: new PIXI.Rectangle(at[i * 3 + 1], at[i * 3 + 2], glyph, glyph),
-          });
-        }
-      }
-    }
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    this.renderer.resetState();
+    return { ms: performance.now() - started, ok };
+  }
+
+  /** The bytes sent for every page with its mipmaps, from the format and the sizes. */
+  get bytes() {
+    return this.pages * chainBytes(this.sizes.pageSide);
   }
 
   /**
-   * The glyph whose cell begins nearest `top`, from `top` and before `bottom`, on `page`, as
-   * `{ name, index }` (`name` the size, "small" or "large"), or null where none does: for
-   * reading back a glyph from each quarter of a page (P10).
+   * The glyphs read back: one from each quarter of each page, the first glyph whose cell lies
+   * wholly in it. Returns `{ read, exactMost, mipDiff }`.
    */
-  glyphIn(page, top, bottom) {
-    let best = null;
-    for (const name of ["large", "small"]) {
-      const at = this.laid[name];
-      for (let i = 0; i < COUNT; i++) {
-        const y = at[i * 3 + 2];
-        if (at[i * 3] === page && y >= top && y < bottom && (best === null || y < best.y)) best = { name, index: i, y };
+  check() {
+    const { pageSide, cell, perRow } = this.sizes;
+    const half = pageSide / 2;
+    let read = 0;
+    let exactMost = 0;
+    let mipDiff = 0;
+    for (let page = 0; page < this.pages; page++) {
+      for (const [qx, qy] of [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [1, 1],
+      ]) {
+        let found = -1;
+        for (const { cell: k, glyph } of this.cells[page]) {
+          if (glyph === null) continue;
+          const x = (k % perRow) * cell;
+          const y = Math.floor(k / perRow) * cell;
+          if (x >= qx * half && x + cell <= (qx + 1) * half && y >= qy * half && y + cell <= (qy + 1) * half) {
+            found = k;
+            break;
+          }
+        }
+        if (found < 0) continue;
+        const x = (found % perRow) * cell;
+        const y = Math.floor(found / perRow) * cell;
+        const result = compareLevels(this.renderer, this.sources[page], this.alpha[page], pageSide, x, y, cell, cell);
+        read += 1;
+        exactMost = Math.max(exactMost, result.exact);
+        mipDiff = Math.max(mipDiff, result.mean1, result.mean2);
       }
     }
-    return best;
+    return { read, exactMost, mipDiff };
   }
 
-  /** Draws every page again into fresh canvases and sends them to the GPU. */
-  rebuild() {
-    this.build(null);
+  /** Makes the sources again from the kept pages, for a renewed context. */
+  renew(renderer) {
+    this.renderer = renderer;
+    this.makeSources();
   }
 
-  /** Lets go of the textures and their pages. */
   destroy() {
-    for (const name of ["small", "large"]) for (const texture of this.textures[name]) texture?.destroy(false);
     for (const source of this.sources) source.destroy();
     this.sources = [];
   }
