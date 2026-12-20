@@ -86,9 +86,12 @@ has shown how much one builder holds.
   touched, by the owner's answer, and this test holds the cases: two contacts whose ink
   touches, at the least weight, the starting one and the greatest, and the same two with
   paper between them; a box whose corners the ink closes beside one whose corner shows
-  paper, for what the placement part takes from each; and a small character at the
-  greatest weight whose lookalike differs by a gap, as 己, 已 and 巳 do, since step 7
-  reads centre lines and the ink of one can look like another.
+  paper, for what the placement part takes from each; a turning stroke written as two
+  strokes whose ink meets at the corner, as the second stroke of 口 written as a 横 and
+  a 竖, which the section counts as one, for how often a learner writes it so and how
+  long after the first the second begins; and a small character at the greatest weight
+  whose lookalike differs by a gap, as 己, 已 and 巳 do, since step 7 reads centre lines
+  and the ink of one can look like another.
 
 ### `F.6` The map at full size
 
