@@ -3928,10 +3928,23 @@ async function startLines() {
   await flush();
 }
 
+/**
+ * What the window says where, in the owner's sitting of 5b, the application's key monitor is not in
+ * place (`pad_hello`): T, which only the monitor reads, would reach nothing, and no panel would say why.
+ */
+const NO_MONITOR =
+  "The keys' monitor could not be put in place, so the key T can hold nothing and the session cannot go on. " +
+  "The pointer was never held. Command-Q closes the window. Tell the lead what this says.";
+
 async function main() {
   await openChannel();
   plan = await invoke("harness_plan", { width: window.innerWidth, height: window.innerHeight });
   await startLines();
+  // The owner's sitting of 5b alone, before any panel asks for anything: never a scripted run or 5a.
+  if (plan.round === "5b" && !plan.scripted && hello.monitor !== true) {
+    await failed(NO_MONITOR);
+    return;
+  }
   if (!PIXI || !PIXI.Application) {
     throw new Error("PixiJS is not on the page: run the sheet's set-up command, then build again");
   }
