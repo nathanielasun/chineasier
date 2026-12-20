@@ -42,6 +42,12 @@ const OWNER_S = 30;
 const STEADY_S = 60;
 /** The reading part's leg ends by the key Return, or after this. */
 const READ_S = 600;
+/**
+ * A Return in the first this many ms of the leg `owner-read` does nothing, so that a Return
+ * pressed by habit after the one that began the reading does not end it (decision 6 of the
+ * repair of round 5a). The ms are counted from the leg's first frame, as a `frame` line's `at`.
+ */
+const EARLY_RETURN_MS = 2000;
 /** The leg `wake`, of the sleep part. */
 const WAKE_S = 10;
 /** How long a scripted run shows a panel before it passes it. */
@@ -1334,8 +1340,10 @@ async function readingPart() {
        <li><kbd>R</kbd> brings the sheet to the size at which characters are first in full.</li>
        <li><kbd>Q</kbd> changes between the first day's sheet and a sheet of 13,000 words.</li>
      </ul>
-     <p>The band beneath the sheet shows the values. When they are as you want them, press
-     <kbd>Return</kbd>: they are kept for the rest of the session. You have up to ten
+     <p>The band beneath the sheet shows the values. The first <kbd>Return</kbd> begins the
+     reading. A later <kbd>Return</kbd> keeps the values for the rest of the session, so press
+     it when they are as you want them. A <kbd>Return</kbd> in the first two seconds of the
+     reading does nothing, so that a press by habit does not end it. You have up to ten
      minutes.</p>
      <p>Press <kbd>Return</kbd> to begin.</p>`,
   );
@@ -1357,7 +1365,13 @@ async function readingPart() {
     if (k === null || (event.repeat && !valueKey)) return;
     if (k === "Enter") {
       event.preventDefault();
-      ended = true;
+      const at = sinceLegBegan();
+      if (at < EARLY_RETURN_MS) {
+        // A line that the form does not list: a Return that did nothing, too early in the leg.
+        line("early", { key: "Enter", leg: "owner-read", at });
+      } else {
+        ended = true;
+      }
     } else if (k === "[" || k === "]") {
       const next = stepped(values.readLow, READ_LOW, k === "]" ? 1 : -1);
       if (next !== values.readLow) {
@@ -1387,14 +1401,19 @@ async function readingPart() {
   hands.slides = 0;
   hands.pinches = 0;
   hands.on = true;
-  if (plan.scripted) {
-    PLAYED.forEach((k, n) =>
+  /**
+   * A scripted run's presses, timed from the leg's first frame, the clock by which a Return in
+   * the first EARLY_RETURN_MS does nothing, so that the played Return ends the leg.
+   */
+  const playFrom = (k) => {
+    if (!plan.scripted || k !== 0) return;
+    PLAYED.forEach((pressed, n) =>
       setTimeout(() => {
-        tell(`the key ${k} played in the reading part`);
-        play(k);
+        tell(`the key ${pressed} played in the reading part`);
+        play(pressed);
       }, PLAYED_FROM_MS + n * PLAYED_EVERY_MS),
     );
-  }
+  };
   // The leg's least `p`, as planned: the furthest view of either sheet at the least `read_px`.
   const least = { readLow: READ_LOW.least };
   const pFrom = Math.min(furthestP(scenes.day, least), furthestP(scenes.mid, least));
@@ -1404,6 +1423,7 @@ async function readingPart() {
     pFrom,
     pTo: P_NEAR,
     path: () => (ended ? null : { ...hands.camera }),
+    after: playFrom,
     band: (camera) => readingBand(camera, sheet),
   });
   hands.on = false;

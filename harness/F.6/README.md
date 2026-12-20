@@ -111,8 +111,10 @@ nearer or go further. The keys `=` and `-` bring it nearer and further by a step
   draws every character of the sheets in the bundled face and sends them to the graphics
   card, asks the application for the largest sheets ten times as text and ten times as
   bytes, and checks a few pixels of its own drawing.
-- **Part 1 of 5: reading.** The first day's sheet, with the panel low on the screen. Press Return to begin, then read it as you like, for up to ten minutes. Set three
-  values by eye, so that the smallest characters can still be read:
+- **Part 1 of 5: reading.** The first day's sheet, with the panel low on the screen. Press
+  Return to begin: this first Return begins the reading. Then read the sheet as you like, for
+  up to ten minutes. Set three values by eye, so that the smallest characters can still be
+  read:
   - `[` and `]` lower and raise the size at which characters begin to show, by a quarter
     of a pixel to a unit of the sheet. They are drawn in full a third above that size.
   - `;` and `'` make each character smaller and larger.
@@ -122,7 +124,9 @@ nearer or go further. The keys `=` and `-` bring it nearer and further by a step
     keeps its place when you leave it.
 
   The band beneath the sheet shows the three values and how near the sheet is. When they
-  are as you want them, press Return: they are kept for the rest of the session. Then two
+  are as you want them, press Return again: this later Return keeps them for the rest of the
+  session. A Return in the first two seconds after the one that began the reading does
+  nothing, so a second press by habit does not end the reading. Then two
   questions, each answered with Y for yes or N for no. First: at the size where the range
   you set draws characters in full, they can be read. Second: at that size, the pale
   characters of an unmet word are plainly paler than the black ones, and can still be read.
