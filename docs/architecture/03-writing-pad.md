@@ -759,12 +759,17 @@ how ink is drawn from then on, and nothing in a trace already written.
   a stroke that the hand broke and the ink joined is one stroke (4.8). Two learners who
   draw the same lines get the same result under any pressure and any settings, unless
   one of their strokes was written in two contacts.
-- **It can be drawn again.** The width follows from a stroke's saved points, the pad's
-  size and the trace's `brush`, and from nothing else: not from when a point was
-  received, not from what was drawn before, and not from a preference as it stands
-  later. So a trace drawn again from what it holds gives the ink as it was written,
-  whether after the web view reloads (`pad_strokes`), in a replay (4.10), or long after
-  the learner has chosen another brush.
+- **Its widths can be worked out again.** The width follows from a stroke's saved
+  points, the pad's size and the trace's `brush`, and from nothing else: not from when a
+  point was received, not from what was drawn before, and not from a preference as it
+  stands later. So the scorer, which works the widths out from the trace (4.8), finds
+  the ink as it was written, however long after and whatever brush the learner has
+  chosen since.
+- **The web view is not handed the trace's `brush`.** It draws the answer in hand from
+  the preferences it read, which are that brush for as long as the answer is open
+  (3.3): as the points arrive, again after it reloads (`pad_strokes`), and in the replay
+  of a correction (4.10). Nothing in the program draws the trace of an earlier answer.
+  Whatever comes to do so takes the brush from that trace.
 
 **Latency.** A point travels from the touch event through Rust and a Tauri channel to the
 canvas. Hands-on test 1 measured this route, and the owner saw no lag on it. Both figures
@@ -1465,8 +1470,8 @@ data. The rest follow at step 4.
      power `brush_gamma` of what lies between `brush_hair` and `hi`, which is 2.7 mm at
      the starting weight. It changes with the weight, and with neither the ends nor the
      force taken as full.
-   - A trace drawn twice from its own `brush` gives the same widths, whatever the
-     profile's preferences have become in between.
+   - The widths worked out twice from a trace and its own `brush` are the same,
+     whatever the profile's preferences have become in between.
    - Changing any of the learner's three preferences changes nothing in a trace already
      written, and the trace scores as it did. A trace written under one `force_full`
      holds the same forces as one written under another, and differs from it in its
