@@ -1379,9 +1379,11 @@ owner's decision.
 - **Done, twice.** A tap of Shift shrinks 你 to a mark in the right wing. The learner writes 好
   in six strokes and taps Shift again. `pad_finish` writes the trace and returns the signals.
 - **Scoring 好.** The six strokes are cleaned, fitted over the reference and assigned. All
-  six match in rising order and none is reversed. Suppose the three strokes of 女 are
-  crisp and the three of 子 are cramped: their shapes are accepted, but 子 sits too small.
-  The grade is 0.74, above `legible_pass`. Parts: 女 scores 0.9, 子 scores 0.4.
+  six match in rising order and none is reversed, and where two of them should meet, as
+  the first stroke of 子 ends where its second begins, their ink does. Suppose the three
+  strokes of 女 are crisp and the three of 子 are cramped: their shapes are accepted, but 子
+  sits too small. The grade is 0.74, above `legible_pass`. Parts: 女 scores 0.9, 子 scores
+  0.4.
 - **The result.** The attempt is about `word:你好:ni3hao3`, `write`, and is correct. Its
   score is the lower of the two characters' grades. Its parts are listed in a fixed
   order: `char:你`, marked `whole`, then 亻, its one tracked part, since a one-off piece
