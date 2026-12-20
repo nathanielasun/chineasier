@@ -88,7 +88,8 @@ has shown how much one builder holds.
   whose corners show paper, at the least weight, the starting one and the greatest, with
   thin ends and with full. `meet_slack`, which the owner sets by eye as the widest gap
   that is not seen. For the meetings of two ends and for those on a side, how often the
-  owner's own careful writing shows paper there, so that a meeting which ordinary good
+  owner's own careful writing shows paper there, first at the corners where two strokes
+  both end, since each end tapers (section 4.8), so that a meeting which ordinary good
   writing leaves open is found, for a line of file 01's `meetings.tsv` to take out, before
   the test counts against a learner. The settings of the form, which section 4.11 names,
   are set on the lenient side: a character that the owner judges well written with the

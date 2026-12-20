@@ -1187,25 +1187,38 @@ order, direction and count, a meeting is judged apart from the grade, and strict
 Every meeting that was asked is in the result with its paper, open or not (2.2), so that
 `meet_slack` can be tried against saved answers.
 
-**Three corners, at the starting values.** Take the last corner of 口, where the end of
-the third stroke lies on the end of the second. Let the third stroke stop with its last
-point 1.2 mm from the second's centre line.
+**Four corners, at the starting values.** Take the last corner of 口, where the end of
+the third stroke lies on the end of the second. Let the second stroke end at the corner,
+and the third stop with its last point 1.2 mm from the second's centre line. Both are
+drawn at 90 mm a second, with their points 0.72 mm and 8 ms apart, and with a force of 57
+in the reader's unit along their bodies.
 
-- **Ordinary ink.** Both strokes are drawn at 90 mm a second with a force of 57 in the
-  reader's unit, held to the lift. The share of force is 0.475, and `g` is 0.475 to the
+- **The force held to the lift.** The share of force is 0.475, and `g` is 0.475 to the
   power 0.7, times 1 − 0.4 × 90 / 250, which is 0.51. The ink is 0.15 + 3.65 × 0.51 =
-  2.0 mm wide. The paper is 1.2 − 1.0 − 1.0 = −0.8 mm: the ink overlaps, and the
-  strokes meet.
+  2.0 mm wide to the last point. The paper is 1.2 − 1.0 − 1.0 = −0.8 mm: the ink
+  overlaps, and the strokes meet.
 - **The same ink, 3.5 mm away.** The paper is 3.5 − 2.0 = 1.5 mm. The meeting is open,
   and the character is wrong.
+- **1.2 mm again, with the force falling before each lift as a hand's does.** Over its
+  last nine points each stroke's force goes to 1.03, 0.97, 0.85, 0.69, 0.51, 0.29, 0.15,
+  0.04 and 0 of what it was along the body, which is the course of the owner's strokes
+  in hands-on test 1 at the median. With thin ends the width follows it down: the last
+  point of each stroke is 0.43 mm wide, the one before it 0.64 mm. The least paper is
+  between the two last points, 1.2 − 0.215 − 0.215 = 0.77 mm, and the meeting is open.
+  With full ends the last point is 1.53 mm wide, the paper is −0.33 mm, and the strokes
+  meet.
 - **1.2 mm again, written so lightly that both ends are a hair**, 0.15 mm wide. The
-  paper is 1.2 − 0.15 = 1.05 mm, and the meeting is open. The centre lines are where
-  they were in the first case, and the learner saw paper.
+  paper is 1.2 − 0.15 = 1.05 mm, and the meeting is open.
 
-A hand lets its force fall before it lifts (4.6), so the ends of written strokes are
-thinner than their bodies, and with thin ends more so. It is the ink at the corner that
-is asked. How often careful writing leaves paper there is for hands-on test 5 to count
-(section 7).
+The centre lines are the same in the first, third and fourth corners, and each verdict
+is what the learner saw. So where two strokes both end at a corner, as here, their ink
+meets only where the ends come close: at the starting values, within about 0.6 mm of
+each other with thin ends, and within about 1.7 mm with full ends. A tapered end that
+meets the body of another stroke, or its start, which is drawn wide (4.6), meets it with
+thin ends while its last point is within about 1.4 to 1.5 mm of that stroke's centre
+line. The ends of strokes are therefore where careful writing is likeliest to show
+paper. Hands-on test 5 counts how often, with thin ends and with full, and looks first at
+the corners where two strokes both end (section 7).
 
 **The ink is asked nothing else.**
 
@@ -1467,7 +1480,7 @@ owner's decision.
 | The keys that act on the pad, which the web view reads (4.5), do not sound the system alert, and are read by position on any keyboard layout | Hands-on test 1 found it so: under the usual layout, a French one and a pinyin input source, 105 presses of 105 were read at the same position, and no alert sounded | Detect keys in the native layer |
 | Thresholds made for a visible canvas work for a finger that lands unseen | Score a labelled set of the learner's own traces | Refit the thresholds; all are settings |
 | The lift-merge values tell an accidental lift from two strokes | The same labelled set | Tune, or drop merging |
-| The ink worked out from a trace is the ink that was on the screen, and careful writing closes the meetings that the reference has, so that no character the owner judges well written fails with `apart` (4.8) | The same labelled set, with the cases of unit `F.5`: boxes whose corners the ink closes and boxes whose corners show paper, at the least weight, the starting one and the greatest; `meet_slack` set by the owner's eye; and, for the meetings of two ends and for those on a side, how often the owner's careful writing shows paper | Take out the meetings that good writing leaves open, by lines in file 01's `meetings.tsv` or a kind as a whole; raise `meet_slack`; or hold an open meeting against the grade and not against the answer, which is the owner's to say |
+| The ink worked out from a trace is the ink that was on the screen, and careful writing closes the meetings that the reference has, so that no character the owner judges well written fails with `apart` (4.8) | The same labelled set, with the cases of unit `F.5`: boxes whose corners the ink closes and boxes whose corners show paper, at the least weight, the starting one and the greatest, with thin ends and with full; `meet_slack` set by the owner's eye; and, for the meetings of two ends and for those on a side, how often the owner's careful writing shows paper, first at the corners where two strokes both end, since each end tapers (4.8) | Take out the meetings that good writing leaves open, by lines in file 01's `meetings.tsv` or a kind as a whole; raise `meet_slack`; or hold an open meeting against the grade and not against the answer, which is the owner's to say |
 | A short mark that matches nothing is a stray, and one that matches a dot is a dot | The same labelled set, with the learner's real stray marks | Tune `noise_length`; require a stray to lie outside the character |
 | The order tie-break stops false order errors on parallel strokes (三) without hiding real ones | Synthetic and real traces of such characters | Tune; compare timing as a second signal |
 | The frame fit survives a missing or badly misplaced stroke | Synthetic traces with one stroke removed or moved | Fit the frame without the worst-fitting stroke |
@@ -1610,6 +1623,10 @@ data. The rest follow at step 4.
      with `apart` and no other error, at the grade it has when scored with `meet_slack`
      set above 1.5 mm. With 1.2 mm again and every force 0: the ink is as wide as
      `brush_hair`, `paper` is 1.05 mm, and the meeting is open.
+   - The same 口 at 1.2 mm, with the second stroke ending at the corner and each
+     stroke's force falling over its last nine points as in the third of 4.8's four
+     corners: with thin ends each last point is 0.43 mm wide, `paper` is 0.77 mm, and the
+     meeting is open; with full ends `paper` is −0.33 mm, and the strokes meet.
    - The same 口 with the last point 2.1 mm from the centre line: `paper` is 0.1 mm, and
      the strokes meet. At 2.3 mm they do not.
    - The same 口 with no force in its trace: the ink is 2.3 mm wide, from
