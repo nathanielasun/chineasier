@@ -1128,14 +1128,15 @@ stroke as it is written.
 - **A lift made on purpose is not told from a slip.** The test has no condition of time
   or of heading: a learner who lifted, waited and went on saw one stroke, as one whose
   finger skipped did. So it reaches a turning stroke written as two. The second stroke
-  of 口 turns its corner in one contact. Written as a 横 and then a 竖 that begins where
-  the 横 ended, it is found by step 3 to be that one stroke, the ink of the two meets at
-  the corner, and they are one stroke: the character is correct, with no `count` error.
-  Stroke count is judged more loosely here than anywhere else in this section. That
-  follows from the rule above, since nothing on the pad shows the learner two strokes.
-  Where each stroke is checked as it is written, a 横 alone is still refused for the
-  turning stroke (below), so the stroke is taught and practised as one. Section 7 holds
-  what this rests on.
+  of 口 runs across and turns down in one contact. Written as a stroke across and then
+  a stroke down that begins where the first ended, it is found by step 3 to be that one
+  stroke, the ink of the two meets at the corner, and they are one stroke: the
+  character is correct, with no `count` error. Stroke count is judged more loosely here
+  than anywhere else in this section. That follows from the rule above, since nothing
+  on the pad shows the learner two strokes. Where each stroke is checked as it is
+  written, the stroke across alone is still refused for the turning stroke, since it
+  has no turn (4.7), so the stroke is taught and practised as one. Section 7 holds what
+  this rests on.
 - **Step 1's merge is left as it is.** It joins two contacts before any reference is
   consulted, on time, distance and heading. Asking the ink there would add nothing: a
   pair that it would join comes to step 3 as two strokes, and there the reference says
@@ -1397,7 +1398,7 @@ been tested on real traces.
 | The keys that act on the pad, which the web view reads (4.5), do not sound the system alert, and are read by position on any keyboard layout | Hands-on test 1 found it so: under the usual layout, a French one and a pinyin input source, 105 presses of 105 were read at the same position, and no alert sounded | Detect keys in the native layer |
 | Thresholds made for a visible canvas work for a finger that lands unseen | Score a labelled set of the learner's own traces | Refit the thresholds; all are settings |
 | The lift-merge values tell an accidental lift from two strokes | The same labelled set | Tune, or drop merging |
-| Counting a break that the ink covered as one stroke lets through no fault that matters. It counts as one a stroke that was lifted on purpose and gone on with, as a turning stroke written as a 横 and a 竖 (4.8). That is taken to be rare in a learner whom trace and guided mode have held to one contact. And the widths worked out from a trace are those that were on the screen | The same labelled set, with the cases of unit `F.5`: two contacts whose ink touches, at the least weight, the starting one and the greatest; a box whose corner the ink closes beside one whose corner shows paper; and every turning stroke that was written in two contacts, with the time between the two | Ask also that the second contact begin within a set time of the first. A break that the ink covered and that came later is then a `count` error again, and needs a mark of its own in 4.10, since no gap shows it |
+| Counting a break that the ink covered as one stroke lets through no fault that matters. It counts as one a stroke that was lifted on purpose and gone on with, as a turning stroke written as one stroke across and one down (4.8). That is taken to be rare in a learner whom trace and guided mode have held to one contact. And the widths worked out from a trace are those that were on the screen | The same labelled set, with the cases of unit `F.5`: two contacts whose ink touches, at the least weight, the starting one and the greatest; a box whose corner the ink closes beside one whose corner shows paper; and every turning stroke that was written in two contacts, with the time between the two | Ask also that the second contact begin within a set time of the first. A break that the ink covered and that came later is then a `count` error again, and needs a mark of its own in 4.10, since no gap shows it |
 | A short mark that matches nothing is a stray, and one that matches a dot is a dot | The same labelled set, with the learner's real stray marks | Tune `noise_length`; require a stray to lie outside the character |
 | The order tie-break stops false order errors on parallel strokes (三) without hiding real ones | Synthetic and real traces of such characters | Tune; compare timing as a second signal |
 | The frame fit survives a missing or badly misplaced stroke | Synthetic traces with one stroke removed or moved | Fit the frame without the worst-fitting stroke |
@@ -1531,10 +1532,11 @@ data. The rest follow at step 4.
      the trace the width comes from `brush_no_force`, and the two are one stroke.
    - The same two contacts with another stroke written between them: a broken stroke,
      whatever their ink.
-   - 口 with its second stroke written as a 横 and then, a second later, a 竖 that
-     begins where the 横 ended: their ink touches at the corner, so three strokes, one
-     of them flagged `merged`, no `count` error, and correct. With the 竖 begun far
-     enough under the corner that paper shows: a broken stroke, and `count`.
+   - 口 with its second stroke written as a stroke across and then, a second later, a
+     stroke down that begins where the first ended: their ink touches at the corner, so
+     three strokes, one of them flagged `merged`, no `count` error, and correct. With
+     the stroke down begun far enough under the corner that paper shows: a broken
+     stroke, and `count`.
    - 口 with its last stroke stopped 1.2 mm short of the corner, once with ink that
      closes the gap and once with paper showing: three strokes, no `count` error and no
      `merged` stroke, correct both times, and with the same grade both times.
