@@ -9,8 +9,9 @@
 //    off, a screen says so first and waits for Return. Where the bundled face is missing in a
 //    session by hand, a plain screen says so and the session ends.
 // 1. Reading (`owner-read`): the owner reads the first day's sheet, sets `read_px`, the height
-//    of a character and `unmet_ink` by eye, keeps them, and answers two questions. Every later
-//    leg runs on the values kept.
+//    of a character and `unmet_ink` by eye, keeps them, and answers two questions, asked on
+//    `mid` drawn still at the kept upper end of `read_px`. Every later leg runs on the values
+//    kept.
 // 2. Speed: five legs that run by themselves, then the owner's `owner-far` and `owner-most`.
 // 3. Steadiness: four legs that run by themselves, then the owner's `owner-steady`.
 // 4. The marks (`owner-marks`).
@@ -1296,8 +1297,9 @@ function readingBand(camera, sheet) {
  * sheet to the upper end of `read_px`, and Q changes between `day` and `mid`; each sheet opens
  * as 4.7 has it the first time it is shown, and keeps its place after. Every change of a value
  * takes effect in the next frame, since all three are uniforms, and is written as a `set` line.
- * Return keeps the values for the rest of the session, as `answer` lines and two `open` lines.
- * A scripted run plays the presses of PLAYED.
+ * Return keeps the values for the rest of the session, as `answer` lines and two `open` lines,
+ * and the two questions are then asked on the view of `look`. A scripted run plays the presses
+ * of PLAYED.
  */
 async function readingPart() {
   part = "reading";
@@ -1417,6 +1419,7 @@ async function readingPart() {
   open("mid", 1);
   await flush();
   tell(`the values kept: read_px ${num(values.readLow)} to ${num(values.readHigh)}, height ${num(values.height)}, unmet_ink ${num(values.unmet)}`);
+  await look();
   await question(
     "readable",
     title,
@@ -1427,6 +1430,25 @@ async function readingPart() {
     title,
     "<p>At that size, the pale characters of an unmet word are plainly paler than the black ones, and can still be read. Is that so?</p>",
   );
+}
+
+/**
+ * The view the reading part's two questions are asked on (decision 5 of the repair of round 5a,
+ * and the form's `look` line): once the leg `owner-read` has ended and the values are kept, the
+ * sheet `mid` on its middle at the kept upper end of `read_px`, with the kept values, drawn in
+ * one frame and then left still while the questions stand, their panel low beneath it. It is
+ * drawn outside any leg, so nothing of it is counted in `owner-read`, and a scripted run draws
+ * it as a session by hand does.
+ */
+async function look() {
+  const scene = scenes.mid;
+  const camera = { cx: 0, cy: 0, p: values.readHigh };
+  drawStill(scene, camera);
+  await painted();
+  line("look", { sheet: scene.name, p: camera.p });
+  await flush();
+  const d = scene.drawn;
+  tell(`the look: ${scene.name} on its middle at p ${num(camera.p)}, characters at strength ${num(scene.strengths.sr)}, ${d.chars} characters and ${d.plates} plates drawn`);
 }
 
 // ---------------------------------------------------------------- parts 2 to 4

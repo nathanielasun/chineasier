@@ -188,6 +188,8 @@ class Session:
         self.replies: dict[tuple[str, str], list[dict[str, Decimal]]] = {}
         #: The last `open sheet=day kept=1` line: its numbers and its `how`.
         self.open_day: tuple[dict[str, Decimal], str] | None = None
+        #: The `p` of the last `look` line: the sheet shown for the reading part's two questions.
+        self.look_p: Decimal | None = None
         self.legs: list[Leg] = []
         self.shaders: dict[str, dict[str, Decimal]] = {}
         self.answers: dict[str, Decimal] = {}
@@ -232,6 +234,11 @@ class Session:
                 how = found.get("how")
                 if found.get("sheet") == "day" and found.get("kept") == "1" and opened is not None and how in ("whole", "middle"):
                     self.open_day = (opened, how)
+            elif keyword == "look":
+                # Its `sheet` is in no rule; a line whose `p` is no number is left out.
+                look_p = number(found.get("p", ""))
+                if look_p is not None:
+                    self.look_p = look_p
             elif keyword == "leg":
                 spare_next = False
                 if "name" in found:
@@ -707,6 +714,9 @@ def statement_12(session: Session) -> Reckoning:
         r.numbers["open_day_whole_p"] = values["whole_p"]
         r.numbers["open_day_read_high"] = values["read_high"]
         r.numbers["open_day_middle"] = 1 if how == "middle" else 0
+    # The sheet shown for the two questions: its `p` is held to the answer read_px_high, and adds no number.
+    if session.look_p is None:
+        r.lack("look", "no look line is in the session")
     if not r.missing:
         values, how = opened
         whole, high = plain(values["whole_p"]), plain(values["read_high"])
@@ -736,7 +746,11 @@ def statement_12(session: Session) -> Reckoning:
                 " program will draw its atlas at the height that is set."
             ),
         ]
-        r.holds = session.answers["readable"] == 1 and session.answers["pale_readable"] == 1
+        r.holds = (
+            session.answers["readable"] == 1
+            and session.answers["pale_readable"] == 1
+            and change(session.look_p, session.answers["read_px_high"]) == 0
+        )
     return r
 
 
