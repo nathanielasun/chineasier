@@ -251,7 +251,8 @@ class Statement2(Reckoned):
         s2 = self.form(out, "s002", "holds")
         self.numbers_are(s2, slide_read_median_ms=100, slide_read_over_20_share=1, slide_read_over_42_frames=100)
         absent = self.both(session(slide_read=None))
-        self.form(absent, "s002", "holds", NAMES["s002"])
+        # Statement 2 gives the nine `slide_read_*` numbers only where that leg is present; two sessions add `sessions`.
+        self.form(absent, "s002", "holds", S2 | {"sessions"})
 
     def test_s006_s002_each_leg_needs_a_cover_line(self) -> None:
         # Wrong if: a leg with no cover line passes for one with every _missing 0.
