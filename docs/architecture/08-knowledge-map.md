@@ -1292,8 +1292,8 @@ characters' own squares, the threads and the marks the same.
   character is on the screen at every size from the lower end of `read_px` to `p_near`,
   and a glyph drawn far under its atlas size without them breaks up and flickers as the
   sheet moves. The earlier sheet of 4.7 showed it.
-- **Its size.** With about 100 device px each way for a glyph, a page of 4,096 by 4,096
-  device px holds about 1,600 characters, so the 3,000 to 4,500 characters of a full
+- **Its size.** With about 90 device px each way for a glyph, a page of 4,096 by 4,096
+  device px holds about 2,000 characters, so the 3,000 to 4,500 characters of a full
   vocabulary take two or three pages. A page with its mipmaps is about 22 MB in one
   channel, against about 89 MB in four. These are worked out and not measured (section 7).
 - **Pictures** are few: the marks and one card. The marks' pictures are drawn to textures
