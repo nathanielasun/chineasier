@@ -4,7 +4,8 @@
 //! ignores, or for a scripted run started with `--into DIR` under `DIR`, so that a test writes
 //! nothing under `data/`. It is named by the moment it began in UTC, with `-scripted` after it
 //! for an agent's run, and holds one file, `session.log`. The application writes into its first
-//! line the commit it was built on, as it starts, and appends what the page sends.
+//! line the commit it was built on, whether the run is scripted and the round it is of, as it
+//! starts, and appends what the page sends.
 
 use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
@@ -34,8 +35,8 @@ pub struct Session {
 
 impl Session {
     /// Makes the session's folder, under `into` where it is given, and writes the first line of
-    /// its log.
-    pub fn start(scripted: bool, into: Option<&Path>) -> io::Result<Self> {
+    /// its log: the session's `round` is `5a`, `5b`, `both` (a scripted run's alone) or `sleep`.
+    pub fn start(round: &str, scripted: bool, into: Option<&Path>) -> io::Result<Self> {
         let parent = match into {
             Some(folder) => std::path::absolute(folder)?,
             None => repository().join("data").join("harness").join("F.6"),
@@ -58,11 +59,7 @@ impl Session {
             .create_new(true)
             .append(true)
             .open(folder.join("session.log"))?;
-        writeln!(
-            file,
-            "session commit={COMMIT} scripted={}",
-            u8::from(scripted)
-        )?;
+        writeln!(file, "{}", first_line(round, scripted))?;
         // A line of a keyword that the form does not list, which the reckoning leaves out:
         // whether the build's tree was clean, for whoever reads the log.
         writeln!(file, "build tree_clean={TREE_CLEAN}")?;
@@ -87,6 +84,15 @@ impl Session {
         self.file.write_all(text.as_bytes())?;
         self.file.flush()
     }
+}
+
+/// The first line of a session's log (harness/F.6/SESSION.md): `session commit=<commit>
+/// scripted=<0|1> round=<round>`.
+fn first_line(round: &str, scripted: bool) -> String {
+    format!(
+        "session commit={COMMIT} scripted={} round={round}",
+        u8::from(scripted)
+    )
 }
 
 /// The moment as `2026-12-13T09-41-07Z`: UTC, with no colon, so that it can name a folder.
@@ -122,5 +128,17 @@ mod tests {
         let moment = UNIX_EPOCH + Duration::from_secs(1_797_160_867);
         assert_eq!(utc_stamp(moment), "2026-12-13T11-21-07Z");
         assert_eq!(utc_stamp(UNIX_EPOCH), "1970-01-01T00-00-00Z");
+    }
+
+    #[test]
+    fn the_first_line_names_the_round() {
+        assert_eq!(
+            first_line("both", true),
+            format!("session commit={COMMIT} scripted=1 round=both")
+        );
+        assert_eq!(
+            first_line("5b", false),
+            format!("session commit={COMMIT} scripted=0 round=5b")
+        );
     }
 }

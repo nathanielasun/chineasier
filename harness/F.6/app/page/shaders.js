@@ -298,6 +298,109 @@ void main() {
   finalColor = vec4(vec3(0xC8, 0xCB, 0xC7) / 255.0 * a, a);
 }`;
 
+/** Azurite of file 07 section 4.20, `#1E5AA8`, the program's hand, as GLSL's colour. */
+const AZURITE = "vec3(30.0, 90.0, 168.0) / 255.0";
+
+/**
+ * A line of Azurite round one tile's plate, drawn from uniforms alone, so that moving it writes no
+ * buffer (round 5b): the line round the selected tile (4.15 item 12), whose inner edge is 0.07
+ * units outside the plate and which is `clamp(0.11 p, 3, 6)` px wide, and the ring of a route's
+ * tile (item 11), which the named tile is shown by, 0.11 units outside the plate and
+ * `clamp(0.045 p, 1.5, 3)` px wide (file 08 section 4.6). `uBox` is the tile's block (i, j, w) and
+ * 1 where the line is drawn; `uLine` the distance of the line's inner edge outside the plate, in
+ * units, and the width's `clamp(k p, least, most)` as (k, least, most). The plate stands 0.3 units
+ * inside its block with corners of radius 0.2 units, and the line follows it at its distance, so
+ * that its corners are rounded by that much more. The one instance reads no data of its own.
+ */
+export const MARKER_VERTEX = `
+uniform vec4 uBox;
+uniform vec4 uLine;
+out vec2 vLocal;
+flat out vec2 vHalf;
+flat out float vRadius;
+flat out vec2 vBand;
+void main() {
+  fetch();
+  float width = clamp(uLine.y * uP, uLine.z, uLine.w);
+  float off = uLine.x * uP;
+  vec2 lo = toStage(vec2(uBox.x + 0.3, 2.0 * uBox.y + 0.3));
+  vec2 hi = toStage(vec2(uBox.x + uBox.z - 0.3, 2.0 * uBox.y + 1.7));
+  float out_ = off + width + 1.0 / uRatio;
+  if (uBox.w < 0.5 || offStage(lo - out_, hi + out_)) { gl_Position = OUTSIDE; return; }
+  vec2 s = mix(lo - out_, hi + out_, aCorner);
+  gl_Position = toClip(s);
+  vLocal = s - (lo + hi) * 0.5;
+  vHalf = (hi - lo) * 0.5;
+  vRadius = 0.2 * uP;
+  vBand = vec2(off, width);
+}`;
+
+export const MARKER_FRAGMENT = `${FRAGMENT_HEAD}
+in vec2 vLocal;
+flat in vec2 vHalf;
+flat in float vRadius;
+flat in vec2 vBand;
+${ROUND_BOX}
+void main() {
+  // The distance from the plate's edge, in px, outside it; the line lies from vBand.x to vBand.x
+  // plus its width.
+  float d = roundBox(vLocal, vHalf, vRadius);
+  float ring = abs(d - vBand.x - 0.5 * vBand.y) - 0.5 * vBand.y;
+  float a = clamp(0.5 - ring * uRatio, 0.0, 1.0);
+  if (a <= 0.0) discard;
+  finalColor = vec4(${AZURITE} * a, a);
+}`;
+
+/**
+ * A selected word's families (4.18), all in Azurite: its threads, its bars and its knots, in one
+ * batch of lines with round ends, built when the selection has rested and written to the graphics
+ * chip once. Two texels an instance: (ax, ay, bx, by), the line's two ends in units, and
+ * (share, kind, 0, 0). Kind 0 is a thread, from the centre of one slot to the centre of the other,
+ * `clamp(0.1 p, 1.5, 2.5)` px wide, at `share` of full strength (0.9 where both its words are met,
+ * 0.5 otherwise); kind 1 a bar under a shared character, `clamp(0.07 p, 1.5, 3)` px wide; kind 2 a
+ * knot, a dot of radius `clamp(0.09 p, 1.75, 3)` px at one point. `uFam` is the families' strength,
+ * which the fade gives each frame; then 1 where the lines are drawn over the plates (4.15 item 7),
+ * where they are drawn at the strength by which the characters are absent as well, one less theirs;
+ * then the lowest and the highest kind that the draw is of, so that a scene drawn whole (where a
+ * run from an offset cannot be drawn) still draws threads, bars and knots each in its place.
+ */
+export const FAMILY_VERTEX = `
+uniform vec4 uFam;
+out vec2 vLocal;
+flat out vec2 vHalf;
+flat out float vAlpha;
+void main() {
+  fetch();
+  float kind = I1.y;
+  float half_ = kind < 0.5 ? 0.5 * clamp(0.1 * uP, 1.5, 2.5) : kind < 1.5 ? 0.5 * clamp(0.07 * uP, 1.5, 3.0) : clamp(0.09 * uP, 1.75, 3.0);
+  vAlpha = kind < uFam.z - 0.5 || kind > uFam.w + 0.5 ? 0.0 : I1.x * uFam.x * (uFam.y > 0.5 ? 1.0 - readStrength() : 1.0);
+  vec2 a = toStage(I0.xy);
+  vec2 b = toStage(I0.zw);
+  float out_ = half_ + 1.0 / uRatio;
+  if (vAlpha <= 0.0 || offStage(min(a, b) - out_, max(a, b) + out_)) { gl_Position = OUTSIDE; return; }
+  vec2 d = b - a;
+  float len = length(d);
+  vec2 u = len > 0.0 ? d / len : vec2(1.0, 0.0);
+  vec2 n = vec2(-u.y, u.x);
+  float t = mix(-out_, len + out_, aCorner.x);
+  float s = mix(-out_, out_, aCorner.y);
+  gl_Position = toClip(a + u * t + n * s);
+  vLocal = vec2(t - 0.5 * len, s);
+  vHalf = vec2(0.5 * len, half_);
+}`;
+
+export const FAMILY_FRAGMENT = `${FRAGMENT_HEAD}
+in vec2 vLocal;
+flat in vec2 vHalf;
+flat in float vAlpha;
+void main() {
+  // A line with round ends: the distance from the segment, less the half width.
+  float d = length(vec2(max(abs(vLocal.x) - vHalf.x, 0.0), vLocal.y)) - vHalf.y;
+  float a = clamp(0.5 - d * uRatio, 0.0, 1.0) * vAlpha;
+  if (a <= 0.0) discard;
+  finalColor = vec4(${AZURITE} * a, a);
+}`;
+
 /** The most marks a sheet may have: the size of the array of their strengths. */
 export const MARKS_MAX = 64;
 

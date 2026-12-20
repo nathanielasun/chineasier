@@ -1,21 +1,35 @@
 #!/usr/bin/env python3
-"""The reckoning of unit F.6 (round 5a): each statement's result from a session's log.
+"""The reckoning of unit F.6: each statement's result from the logs of one session or several.
 
-    python3 harness/F.6/reckon.py --session <folder of the session> --results <folder for the results>
+    python3 harness/F.6/reckon.py --session <folder> [--session <folder> ...] --results <folder> [--replace N[,N...]]
 
-It reads `<session>/session.log`, in the form that `harness/F.6/SESSION.md` sets, works out the
-numbers of statements 1 to 5, 9, 11, 12 and 16, applies each statement's rule, and writes
-`sNNN.json` into the results folder, in the form of `acceptance/README.md`. A statement that lacks
-a part of the session has no result, and one line `sNNN no result <part> (...)` names the first
-part missing in the order the statement lists them. A session by hand that was not on mains power
-with Low Power Mode off has no result for statements 1 and 2. A session marked as scripted gives
-no result at all: its numbers are printed, one line `sNNN <name> <value>` each, with a line for
-each part that is missing.
+It reads `<session>/session.log` of each session given, in the form that `harness/F.6/SESSION.md`
+sets, works out the numbers of statements 1 to 5, 9 and 11 to 16, applies each statement's rule,
+and writes `sNNN.json` into the results folder, in the form of `acceptance/README.md`.
 
-Both folders are given; nothing is read or written anywhere else. With either left out the
-command writes nothing and ends with status 2. It ends with status 0 where it read the log,
-whatever the verdicts, and with 1 where there was no log to read. Python's standard library
-alone.
+Each session's `session` line names its round (`5a` where it names none): `5a`, `5b`, `both` (a
+scripted run, which goes through the parts of both) or `sleep`. Each statement takes its parts
+from the rounds its rule names: 3, 5, 11, 12 and 16 from round 5a; 4 from the session of `sleep`
+where one is given, else from round 5a; 1, 2 and 9 from round 5a and round 5b, each leg and answer
+from the session of its own round; 13, 14 and 15 from round 5b. A statement whose round was not
+given has no result, and says which. Two sessions of one round, a scripted session beside any
+other, and a session of `both` that is not scripted are refused with status 2, and nothing is
+written.
+
+A statement that lacks a part has no result, and one line `sNNN no result <part> (...)` names the
+first part missing in the order the statement lists them. A session by hand that was not on mains
+power with Low Power Mode off has no result for those of statements 1, 2 and 15 that draw on it.
+Of each leg's name the reckoning reads the last leg that is present and was not cut short. A
+result is written where no file was there, or where the statement is named in `--replace`; a file
+whose JSON equals the result is left and told `unchanged`, and one that differs is left and told
+`kept`. A scripted session gives no result at all: its numbers are printed, one line
+`sNNN <name> <value>` each, with a line for each part that is missing. Last come the lines
+`read <name> <value>` that no statement reads and the lead does.
+
+The folders are given; nothing is read or written anywhere else. With `--session` or `--results`
+left out the command writes nothing and ends with status 2. It ends with status 0 where it read
+the logs, whatever the verdicts, and with 1 where a log could not be read. Python's standard
+library alone.
 """
 
 from __future__ import annotations
@@ -24,18 +38,19 @@ import argparse
 import itertools
 import json
 import math
+import os
 import re
 import sys
 from decimal import Decimal
 from pathlib import Path
 
 UNIT = "F.6"
-STATEMENTS = (1, 2, 3, 4, 5, 9, 11, 12, 16)
+STATEMENTS = (1, 2, 3, 4, 5, 9, 11, 12, 13, 14, 15, 16)
 NUMBER = re.compile(r"^-?\d+(\.\d+)?$")
 
-#: The legs that the reckoning reads, by the plan's names (section 3); a leg of another name is
-#: read for no number.
-LEGS = (
+#: The legs that the reckoning reads, by the plans' names (section 3 of each); a leg of another
+#: name is read for no number. Those of round 5a, then those of round 5b.
+LEGS_A = (
     "shader-check",
     "owner-read",
     "far-60k",
@@ -53,6 +68,18 @@ LEGS = (
     "owner-marks",
     "wake",
 )
+LEGS_B = (
+    "events-60k",
+    "family-near",
+    "family-far",
+    "family-max",
+    "pad-far",
+    "pad-most",
+    "owner-named",
+    "owner-named-12",
+    "owner-family",
+)
+LEGS = LEGS_A + LEGS_B
 LEG_STATS = (
     "median_ms",
     "p95_ms",
@@ -66,6 +93,8 @@ LEG_STATS = (
 )
 #: The fields of a `frame` line that the reckoning reads; a line without one of them is left out.
 FRAME_FIELDS = ("at", "ms", "p", "plates", "chars", "uploads", "sr", "sm", "sq", "mk", "mkd", "mk_on", "mk_mid")
+#: Round 5b's fields of a `frame` line, read as 0 where a line has none, so that 5a's lines stay valid.
+FRAME_FIELDS_B = ("events", "touches", "sel", "fam", "lag")
 #: The kinds of a `cover` line, each with its `_need` and `_missing`.
 COVER_KINDS = ("tiles", "chars", "squares", "stitches")
 COVER_FIELDS = tuple(f"{kind}_{side}" for kind in COVER_KINDS for side in ("need", "missing"))
@@ -96,6 +125,39 @@ SEEN_KINDS = ("flicker", "late")
 SLIDE_LEGS = ("slide-far", "slide-read", "slide-near")
 #: The answers of statement 12, in the order its parts are listed.
 READING_ANSWERS = ("read_px_low", "read_px_high", "char_height", "unmet_ink", "readable", "pale_readable")
+#: The rounds a `session` line may name, and the round of a line that names none.
+ROUNDS = ("5a", "5b", "both", "sleep")
+ROUND_UNNAMED = "5a"
+#: The round or rounds each statement draws on, in the order a missing one is named; statement 4
+#: draws on the session of `sleep` instead of round 5a's where one is given.
+DRAWS_ON = {
+    1: ("5a", "5b"),
+    2: ("5a", "5b"),
+    3: ("5a",),
+    4: ("5a",),
+    5: ("5a",),
+    9: ("5a", "5b"),
+    11: ("5a",),
+    12: ("5a",),
+    13: ("5b",),
+    14: ("5b",),
+    15: ("5b",),
+    16: ("5a",),
+}
+#: The statements that the power line bars, each with the rounds whose sessions it reads for it.
+POWER_BARS = {1: ("5a", "5b"), 2: ("5a", "5b"), 15: ("5b",)}
+#: Statement 13: the choices of a leg of named tiles, the share of them right, and the median time.
+NAMED_CHOICES = 20
+RIGHT_IN_10 = 9
+NAMED_MEDIAN_UNDER = 3000
+#: Statement 14: `family_rest_ms` as file 08 section 4.16 starts it, where the session has no answer.
+FAMILY_REST_MS = Decimal(180)
+#: Statement 15: the lightings of each of the two legs, the least words and the longest arrival.
+LIGHTINGS_A_LEG = 5
+WORDS_LEAST = 90
+ARRIVE_MOST = 175
+#: A frame of an arrival that is lost: its `ms` over this.
+LOST_OVER = 20
 
 #: The frame rule: the median at most 17 ms, at most 5 in 100 frames over 20 ms, and at most 2
 #: frames over 42 ms.
@@ -155,30 +217,64 @@ def change(a: Decimal, b: Decimal) -> Decimal:
     return abs(b - a).quantize(PLACES)
 
 
-class Leg:
-    """A leg: its `leg` line's fields, and the `frame`, `cover` and `slid` lines that belong to it."""
+def frame_of(found: dict[str, str]) -> dict[str, Decimal] | None:
+    """A `frame` line's numbers: 5a's fields, each needed, and 5b's, each 0 where the line has none."""
+    frame = numbers_of(found, FRAME_FIELDS)
+    if frame is None:
+        return None
+    for name in FRAME_FIELDS_B:
+        value = number(found.get(name, "0"))
+        if value is None:
+            return None
+        frame[name] = value
+    return frame
 
-    def __init__(self, name: str, found: dict[str, str]) -> None:
+
+class Leg:
+    """A leg: its `leg` line's fields, and every line that belongs to it, from its `leg` line to the
+    next `leg` line or `done`, whatever field `leg=` a line carries."""
+
+    def __init__(self, name: str, found: dict[str, str], stage: dict[str, Decimal] | None) -> None:
         self.name = name
         self.read_low = number(found.get("read_low", ""))
+        self.height = number(found.get("height", ""))
+        self.p_from = number(found.get("p_from", ""))
+        #: The last `stage` line before the leg's `leg` line: its `width` and `height`.
+        self.stage = stage
         self.frames: list[dict[str, Decimal]] = []
         #: The places in `frames` of the frames spared by a change of sheet (`owner-read` alone).
         self.spared: set[int] = set()
         self.covers: list[dict[str, Decimal]] = []
         self.slids: list[dict[str, Decimal]] = []
+        #: Round 5b's lines among the leg's: each kept with its fields as written.
+        self.selects: list[dict[str, str]] = []
+        self.targets: list[dict[str, str]] = []
+        self.choices: list[dict[str, str]] = []
+        self.families: list[dict[str, str]] = []
+        self.sets: list[dict[str, str]] = []
+        #: A `pad` line with `on=0`, a number for `at` and a cause other than `page` stands among its lines.
+        self.cut = False
 
     @property
     def counted(self) -> list[dict[str, Decimal]]:
         """The frames from the leg's first second on: `at` of 1000 and more."""
         return [f for f in self.frames if f["at"] >= COUNTED_FROM]
 
+    @property
+    def present(self) -> bool:
+        """It has at least one frame counted."""
+        return any(f["at"] >= COUNTED_FROM for f in self.frames)
+
 
 class Session:
     """What a log holds, line by line, as SESSION.md reads it."""
 
-    def __init__(self, text: str) -> None:
+    def __init__(self, text: str, stamp: str = "") -> None:
+        #: The name of the session's folder, the moment it began.
+        self.stamp = stamp
         self.commit: str | None = None
         self.scripted = False
+        self.round = ROUND_UNNAMED
         self.power: dict[str, str] | None = None
         self.face_name: str | None = None
         self.face: dict[str, Decimal] | None = None
@@ -193,11 +289,18 @@ class Session:
         self.legs: list[Leg] = []
         self.shaders: dict[str, dict[str, Decimal]] = {}
         self.answers: dict[str, Decimal] = {}
-        self.seen: dict[tuple[str, str], int] = {}
+        #: Each answer's value as it is written in the log.
+        self.answers_written: dict[str, str] = {}
+        #: Each `seen` line of a listed kind: its kind, the leg it names, and the leg it stands among.
+        self.seen: list[tuple[str, str, Leg | None]] = []
+        #: The `gap_ms` of every `first` line.
+        self.first_gaps: list[Decimal] = []
         self.context: dict[str, Decimal] | None = None
         #: Whether the session was the sleep part alone: `alone part=sleep`.
         self.alone = False
         leg: Leg | None = None
+        #: The last `stage` line so far, which a `leg` line keeps.
+        stage: dict[str, Decimal] | None = None
         spare_next = False
         for raw in text.splitlines():
             line = raw.strip()
@@ -209,6 +312,9 @@ class Session:
                 if self.commit is None:
                     self.commit = found.get("commit", "")
                     self.scripted = found.get("scripted") == "1"
+                    self.round = found.get("round", ROUND_UNNAMED)
+            elif keyword == "stage":
+                stage = numbers_of(found, ("width", "height")) or stage
             elif keyword == "power":
                 self.power = found
             elif keyword == "face":
@@ -242,7 +348,7 @@ class Session:
             elif keyword == "leg":
                 spare_next = False
                 if "name" in found:
-                    leg = Leg(found["name"], found)
+                    leg = Leg(found["name"], found, stage)
                     self.legs.append(leg)
                 else:
                     leg = None
@@ -250,7 +356,7 @@ class Session:
                 leg = None
                 spare_next = False
             elif keyword == "frame":
-                frame = numbers_of(found, FRAME_FIELDS)
+                frame = frame_of(found)
                 if leg is not None and frame is not None:
                     if spare_next:
                         leg.spared.add(len(leg.frames))
@@ -260,6 +366,22 @@ class Session:
                 # The first frame after a change of sheet in the reading part may write to the chip.
                 if found.get("name") == "sheet" and leg is not None and leg.name == "owner-read":
                     spare_next = True
+                if leg is not None:
+                    leg.sets.append(found)
+            elif keyword in ("select", "target", "choice", "family"):
+                if leg is not None:
+                    {"select": leg.selects, "target": leg.targets, "choice": leg.choices, "family": leg.families}[
+                        keyword
+                    ].append(found)
+            elif keyword == "pad":
+                # Only a let-go with a time in a leg, by anything but the page itself, cuts the leg short.
+                at = number(found.get("at", ""))
+                if leg is not None and found.get("on") == "0" and at is not None and found.get("cause") != "page":
+                    leg.cut = True
+            elif keyword == "first":
+                gap = number(found.get("gap_ms", ""))
+                if gap is not None:
+                    self.first_gaps.append(gap)
             elif keyword == "cover":
                 cover = numbers_of(found, COVER_FIELDS)
                 if leg is not None and cover is not None:
@@ -276,11 +398,11 @@ class Session:
                 value = number(found.get("value", ""))
                 if "name" in found and value is not None:
                     self.answers[found["name"]] = value
+                    self.answers_written[found["name"]] = found["value"]
             elif keyword == "seen":
-                # A line of another kind, or of a leg that is none of the sixteen, is left out.
+                # A line of another kind, or of a leg that is none of the twenty-five, is left out.
                 if found.get("what") in SEEN_KINDS and found.get("leg") in LEGS:
-                    key = (found["what"], found["leg"])
-                    self.seen[key] = self.seen.get(key, 0) + 1
+                    self.seen.append((found["what"], found["leg"], leg))
             elif keyword == "context":
                 self.context = numbers_of(found, CONTEXT_FIELDS) or self.context
             elif keyword == "alone" and found.get("part") == "sleep":
@@ -288,18 +410,31 @@ class Session:
                 self.alone = True
 
     def leg(self, name: str) -> Leg | None:
-        """The leg of that name that is present: the last that has a frame from its first second on."""
+        """The leg of that name that is taken: the last that is present and was not cut short."""
         for leg in reversed(self.legs):
-            if leg.name == name and leg.counted:
+            if leg.name == name and leg.present and not leg.cut:
                 return leg
         return None
 
     def any_leg(self, name: str, frames: int = 0) -> Leg | None:
-        """The last leg of that name with at least `frames` frame lines of any `at`."""
+        """The last leg of that name not cut short with at least `frames` frame lines of any `at`."""
         for leg in reversed(self.legs):
-            if leg.name == name and len(leg.frames) >= frames:
+            if leg.name == name and not leg.cut and len(leg.frames) >= frames:
                 return leg
         return None
+
+    def read(self, name: str) -> Leg | None:
+        """The leg of that name whose lines a rule of every frame reads: the one taken, or where none of
+        that name is present, the last not cut short, whose frames are all of its first second."""
+        return self.leg(name) or self.any_leg(name)
+
+    def dropped(self, leg: Leg | None) -> bool:
+        """Whether a leg is as if it were not in the log: cut short, or not the one read of its name."""
+        return leg is not None and (leg.cut or self.read(leg.name) is not leg)
+
+    def seen_count(self, kind: str, name: str) -> int:
+        """The `seen` lines of that kind that name that leg, but those among the lines of a leg dropped."""
+        return sum(1 for what, named, among in self.seen if what == kind and named == name and not self.dropped(among))
 
     @property
     def on_mains(self) -> bool:
@@ -368,8 +503,6 @@ class Reckoning:
         self.missing: list[tuple[str, str]] = []
         self.holds = False
         self.notes: list[str] = []
-        #: Where set, the statement has no result whatever its parts: a session by hand off mains power.
-        self.barred: tuple[str, str] | None = None
 
     def lack(self, part: str, reason: str) -> None:
         self.missing.append((part, reason))
@@ -380,7 +513,7 @@ def legs_part(session: Session, r: Reckoning, names: tuple[str, ...]) -> dict[st
     for name in names:
         leg = session.leg(name)
         if leg is None:
-            r.lack(name, "the leg is not in the session, or has no frame from 1000 ms on")
+            r.lack(name, "the leg is not in the session, or has no frame from 1000 ms on, or every run of it was cut short")
             continue
         present[name] = leg
         r.numbers.update(named(name, leg_numbers(leg.counted)))
@@ -400,40 +533,47 @@ def cover_missing(legs: list[Leg]) -> int | Decimal:
     return sum((c[f"{kind}_missing"] for leg in legs for c in leg.covers for kind in COVER_KINDS), Decimal(0))
 
 
-def power_notes(session: Session, r: Reckoning) -> None:
-    """The notes of statements 1 and 2: mains power, and the fallback of the cull where it was taken."""
+def power_notes(sessions: tuple[Session, ...], r: Reckoning) -> None:
+    """The notes of statements 1 and 2: mains power, and the fallback of the cull where a session that the
+    statement draws on took it."""
     r.notes.append("The speed was measured on mains power with Low Power Mode off.")
-    if session.trials.get("range") == 0:
+    if any(session.trials.get("range") == 0 for session in sessions):
         r.notes.append(
             "No run of a batch could be drawn from an offset, so the batches were drawn whole and culled in the"
             " shader, which is not 4.15's means (file 08 section 4.15); the lead tells the owner."
         )
 
 
-def bar_off_mains(session: Session, r: Reckoning) -> None:
-    if not session.scripted and not session.on_mains:
-        r.barred = ("power", "the session was not on mains power with Low Power Mode off, or its power line is missing")
+def far_frames(r: Reckoning, leg: Leg | None) -> None:
+    """The counted frames of a pinch whose `p` is under the `read_low` of its `leg` line, and their least plates."""
+    if leg is None:
+        return
+    base = leg.name.replace("-", "_")
+    far = [f for f in leg.counted if leg.read_low is not None and f["p"] < leg.read_low]
+    r.numbers[f"{base}_far_frames"] = len(far)
+    r.numbers[f"{base}_far_plates_min"] = min((f["plates"] for f in far), default=0)
 
 
-def statement_1(session: Session) -> Reckoning:
+def statement_1(a: Session, b: Session) -> Reckoning:
     r = Reckoning(1)
-    bar_off_mains(session, r)
-    legs = legs_part(session, r, ("far-60k", "pinch-60k", "owner-far"))
-    pinch = legs.get("pinch-60k")
-    if pinch is not None:
-        bound = pinch.read_low
-        far = [f for f in pinch.counted if bound is not None and f["p"] < bound]
-        r.numbers["pinch_60k_far_frames"] = len(far)
-        r.numbers["pinch_60k_far_plates_min"] = min((f["plates"] for f in far), default=0)
-    stutter = answer_part(session, r, "stutter_far")
-    power_notes(session, r)
+    legs = legs_part(a, r, ("far-60k", "pinch-60k", "owner-far"))
+    far_frames(r, legs.get("pinch-60k"))
+    stutter = answer_part(a, r, "stutter_far")
+    legs.update(legs_part(b, r, ("events-60k", "pad-far")))
+    far_frames(r, legs.get("events-60k"))
+    stutter_pad = answer_part(b, r, "stutter_pad_far")
+    power_notes((a, b), r)
     if not r.missing:
+        n = r.numbers
         r.holds = (
-            all(meets_rule(legs[name].counted) for name in ("far-60k", "pinch-60k", "owner-far"))
-            and r.numbers["far_60k_plates_min"] == SHEET_TILES
-            and r.numbers["pinch_60k_far_frames"] >= 1
-            and r.numbers["pinch_60k_far_plates_min"] == SHEET_TILES
+            all(meets_rule(legs[name].counted) for name in ("far-60k", "pinch-60k", "owner-far", "events-60k", "pad-far"))
+            and n["far_60k_plates_min"] == SHEET_TILES
+            and n["pinch_60k_far_frames"] >= 1
+            and n["pinch_60k_far_plates_min"] == SHEET_TILES
+            and n["events_60k_far_frames"] >= 1
+            and n["events_60k_far_plates_min"] == SHEET_TILES
             and stutter == 0
+            and stutter_pad == 0
         )
     return r
 
@@ -452,11 +592,11 @@ def wide_note(numbers: dict[str, Decimal | int | float]) -> str:
     )
 
 
-def statement_2(session: Session) -> Reckoning:
+def statement_2(a: Session, b: Session) -> Reckoning:
     r = Reckoning(2)
-    bar_off_mains(session, r)
-    names = ("most-13k", "most-60k", "most-wide", "owner-most")
-    legs = legs_part(session, r, names)
+    names = ("most-13k", "most-60k", "most-wide", "owner-most", "pad-most")
+    legs = legs_part(a, r, names[:4])
+    legs.update(legs_part(b, r, names[4:]))
     for name, leg in legs.items():
         if leg.covers:
             base = name.replace("-", "_")
@@ -470,15 +610,21 @@ def statement_2(session: Session) -> Reckoning:
     bare = [name for name, leg in legs.items() if not leg.covers]
     if bare:
         r.lack("cover", f"no cover line in the leg {', '.join(bare)}")
-    stutter = answer_part(session, r, "stutter_most")
+    stutter = answer_part(a, r, "stutter_most")
+    stutter_pad = answer_part(b, r, "stutter_pad_most")
     # The leg slide-read is given beside, in no rule, and its absence is no part missing.
-    slide_read = session.leg("slide-read")
+    slide_read = a.leg("slide-read")
     if slide_read is not None:
         r.numbers.update(named("slide-read", leg_numbers(slide_read.counted)))
-    power_notes(session, r)
+    power_notes((a, b), r)
     r.notes.append(wide_note(r.numbers))
     if not r.missing:
-        r.holds = all(meets_rule(legs[name].counted) for name in names) and r.numbers["cover_missing"] == 0 and stutter == 0
+        r.holds = (
+            all(meets_rule(legs[name].counted) for name in names)
+            and r.numbers["cover_missing"] == 0
+            and stutter == 0
+            and stutter_pad == 0
+        )
     return r
 
 
@@ -566,6 +712,11 @@ def statement_4(session: Session) -> Reckoning:
                 f"The context was lost and not restored, so the page made a new one and drew the sheet again from"
                 f" what it keeps, which {ok}: the fallback of file 08 section 7."
             )
+    if context is not None and context["lost"] == 0:
+        r.notes.append(
+            "No context was lost in the session, so that the coming back of a lost one rests on the scripted run's"
+            " forced loss."
+        )
     if session.alone:
         r.notes.append("The machine slept with the squares alone and no atlas held: the sleep part was made alone.")
     if not r.missing:
@@ -620,9 +771,23 @@ def legs_part_quiet(session: Session, r: Reckoning, names: tuple[str, ...]) -> l
     return present
 
 
-def statement_9(session: Session) -> Reckoning:
+def upload_frames(session: Session, names: tuple[str, ...]) -> int:
+    """Statement 9: the frames of the legs of those names that write to the chip, every frame of each leg read
+    counted, but the first frame after a change of sheet in `owner-read` and the frames with `sel=1` or `fam=1`."""
+    count = 0
+    for name in names:
+        leg = session.read(name)
+        if leg is None or name == "wake":
+            continue
+        for k, f in enumerate(leg.frames):
+            if f["uploads"] > 0 and k not in leg.spared and f["sel"] != 1 and f["fam"] != 1:
+                count += 1
+    return count
+
+
+def statement_9(a: Session, b: Session) -> Reckoning:
     r = Reckoning(9)
-    slides = legs_part_quiet(session, r, SLIDE_LEGS)
+    slides = legs_part_quiet(a, r, SLIDE_LEGS)
     changed = 0
     for leg in slides:
         frames = leg.counted
@@ -639,26 +804,22 @@ def statement_9(session: Session) -> Reckoning:
     if bare:
         r.lack("slid", f"no slid line in the leg {', '.join(bare)}")
     r.numbers["cover_missing"] = cover_missing(slides)
-    r.numbers["upload_frames"] = sum(
-        1
-        for leg in session.legs
-        if leg.name in LEGS and leg.name != "wake"
-        for k, f in enumerate(leg.frames)
-        if f["uploads"] > 0 and k not in leg.spared
-    )
-    pinch = session.any_leg("pinch-steps", frames=2)
+    # The legs of 5a from the session of 5a and those of 5b from the session of 5b.
+    r.numbers["upload_frames"] = upload_frames(a, LEGS_A) + upload_frames(b, LEGS_B)
+    pinch = a.any_leg("pinch-steps", frames=2)
     if pinch is None:
         r.lack("pinch-steps", "the leg is not in the session, or has fewer than two frame lines")
     else:
         frames = pinch.frames
         r.numbers["pinch_steps_change_max"] = max(
-            change(a[k], b[k]) for a, b in itertools.pairwise(frames) for k in ("sr", "sm", "sq")
+            change(x[k], y[k]) for x, y in itertools.pairwise(frames) for k in ("sr", "sm", "sq")
         )
         r.numbers["pinch_steps_mkd_max"] = max(f["mkd"] for f in frames)
-    steady = answer_part(session, r, "steady")
+    steady = answer_part(a, r, "steady")
     for kind in SEEN_KINDS:
         for name in LEGS:
-            r.numbers[f"seen_{kind}_{name.replace('-', '_')}"] = session.seen.get((kind, name), 0)
+            session = a if name in LEGS_A else b
+            r.numbers[f"seen_{kind}_{name.replace('-', '_')}"] = session.seen_count(kind, name)
     if not r.missing:
         n = r.numbers
         r.holds = (
@@ -692,6 +853,14 @@ def statement_11(session: Session) -> Reckoning:
     if not r.missing:
         r.holds = r.numbers["shader_ok_count"] == len(SHADER_WHATS) and r.numbers["uploads_max"] == 0
     return r
+
+
+def atlas_height(session: Session) -> str:
+    """Statement 12's sentence of the height the atlas was drawn at, as its `atlas` line writes it."""
+    tail = "a height set by eye scaled the glyph's quad, where the program will draw its atlas at the height that is set."
+    if session.atlas is None:
+        return f"The atlas line is not in the session, so the height the atlas was drawn at is not known; {tail}"
+    return f"The atlas was drawn at {plain(session.atlas['height'])} units, and {tail}"
 
 
 def statement_12(session: Session) -> Reckoning:
@@ -741,15 +910,174 @@ def statement_12(session: Session) -> Reckoning:
                 "The lower end of marks_px at two thirds of its upper end is a reading, since file 08 section 4.16"
                 " ties only the upper end."
             ),
-            (
-                "The atlas was drawn at 0.92 units, and a height set by eye scaled the glyph's quad, where the"
-                " program will draw its atlas at the height that is set."
-            ),
+            atlas_height(session),
         ]
         r.holds = (
             session.answers["readable"] == 1
             and session.answers["pale_readable"] == 1
             and change(session.look_p, session.answers["read_px_high"]) == 0
+        )
+    return r
+
+
+def median_or_0(values: list[Decimal]) -> Decimal | int:
+    return median(values) if values else 0
+
+
+def share(count: int, of: int) -> Decimal | int:
+    return Decimal(count) / Decimal(of) if of else 0
+
+
+def numbers_in(lines: list[dict[str, str]], name: str) -> list[Decimal]:
+    """The values of a field over the lines where it is a number."""
+    return [v for v in (number(line.get(name, "")) for line in lines) if v is not None]
+
+
+def named_numbers(leg: Leg) -> dict[str, Decimal | int]:
+    """Statement 13's eleven numbers of a leg of named tiles, from its `choice` and `target` lines alone."""
+    choices = leg.choices
+    lifts = [c for c in choices if c.get("how") == "lift"]
+    right = sum(1 for c in choices if c.get("right") == "1")
+    stats: dict[str, Decimal | int] = {
+        "choices": len(choices),
+        "right": right,
+        "right_share": share(right, len(choices)),
+        "lifts": len(lifts),
+        "median_ms": median_or_0(numbers_in(lifts, "time_ms")),
+        "slid_share": share(sum(1 for c in choices if c.get("slid") == "1"), len(choices)),
+        "off_units_median": median_or_0(numbers_in(choices, "off_units")),
+        "off_mm_median": median_or_0(numbers_in(choices, "off_mm")),
+        "mm_w_median": median_or_0(numbers_in(leg.targets, "mm_w")),
+        "mm_h_median": median_or_0(numbers_in(leg.targets, "mm_h")),
+        "char_height_pt": leg.height * leg.p_from if leg.height is not None and leg.p_from is not None else 0,
+    }
+    base = leg.name.replace("-", "_")
+    return {f"{base}_{key}": value for key, value in stats.items()}
+
+
+def statement_13(b: Session) -> Reckoning:
+    r = Reckoning(13)
+    leg = b.leg("owner-named")
+    if leg is None:
+        r.lack("owner-named", "the leg is not in the session, or has no frame from 1000 ms on, or every run of it was cut short")
+    else:
+        r.numbers.update(named_numbers(leg))
+        if leg.stage is not None:
+            r.numbers["stage_width"] = leg.stage["width"]
+            r.numbers["stage_height"] = leg.stage["height"]
+        if len(leg.choices) != NAMED_CHOICES:
+            r.lack("choices", f"{len(leg.choices)} choice lines in the leg, not {NAMED_CHOICES}")
+    # The leg at 12 px to a unit is given beside, in no rule, and its absence is no part missing.
+    twelve = b.leg("owner-named-12")
+    if twelve is not None:
+        r.numbers.update(named_numbers(twelve))
+    if not r.missing:
+        n = r.numbers
+        r.holds = (
+            n["owner_named_choices"] == NAMED_CHOICES
+            and n["owner_named_right"] * 10 >= RIGHT_IN_10 * n["owner_named_choices"]
+            and n["owner_named_median_ms"] < NAMED_MEDIAN_UNDER
+        )
+    return r
+
+
+def statement_14(b: Session) -> Reckoning:
+    r = Reckoning(14)
+    kept = b.answers.get("family_rest_ms")
+    r.numbers["rest_kept"] = FAMILY_REST_MS if kept is None else kept
+    leg = b.leg("owner-family")
+    if leg is None:
+        r.lack("owner-family", "the leg is not in the session, or has no frame from 1000 ms on, or every run of it was cut short")
+    else:
+        fingers = [x for x in leg.selects if x.get("what") == "tile" and x.get("by") in ("down", "move")]
+        touches = [x for x in leg.families if x.get("by") == "touch"]
+        r.numbers["rest_presses"] = sum(1 for x in leg.sets if x.get("name") == "family_rest_ms")
+        r.numbers["select_moves"] = sum(1 for x in leg.selects if x.get("by") == "move")
+        r.numbers["finger_selects"] = len(fingers)
+        r.numbers["touch_families"] = len(touches)
+        r.numbers["touch_share"] = share(len(touches), len(fingers))
+        if r.numbers["select_moves"] == 0:
+            r.lack("slide", "no select line with by=move in the leg: the finger never slid")
+        if not touches:
+            r.lack("touch-family", "no family line with by=touch in the leg: no family was lit by the finger")
+    late = answer_part(b, r, "rest_not_late")
+    slid = answer_part(b, r, "slide_lit_nothing")
+    if kept is not None and kept != FAMILY_REST_MS:
+        r.notes.append(
+            f"The wait kept at the end of the leg was {b.answers_written['family_rest_ms']} ms: file 08 section 4.16's"
+            " family_rest_ms is to become the value kept, the fallback that section 7 names."
+        )
+    if not r.missing:
+        r.holds = late == 1 and slid == 1
+    return r
+
+
+def lightings(lines: list[dict[str, str]]) -> list[dict[str, Decimal | None]]:
+    """The `family` lines of a leg as numbers: `arrive_ms` None where it is `none`. A line whose `lit_at`,
+    `build_ms` or `words` is no number, or whose `arrive_ms` is neither a number nor `none`, is left out."""
+    out = []
+    for line in lines:
+        values = numbers_of(line, ("lit_at", "build_ms", "words"))
+        arrive = line.get("arrive_ms", "")
+        if values is None or (arrive != "none" and number(arrive) is None):
+            continue
+        out.append({**values, "arrive_ms": None if arrive == "none" else number(arrive)})
+    return out
+
+
+def arrival_lost(leg: Leg, light: dict[str, Decimal | None]) -> int:
+    """The frames of a lighting's arrival that are lost: every frame of the leg whose `at` is over `lit_at` and at
+    most `lit_at` plus `arrive_ms`, on the decimals as written, with `ms` over 20."""
+    if light["arrive_ms"] is None:
+        return 0
+    end = light["lit_at"] + light["arrive_ms"]
+    return sum(
+        1
+        for f in leg.frames
+        if f["at"] > light["lit_at"] and (f["at"] - end).quantize(PLACES) <= 0 and f["ms"] > LOST_OVER
+    )
+
+
+def statement_15(b: Session) -> Reckoning:
+    """The lightings read every frame of their legs, those of the first second among them, so a family leg is
+    taken by `Session.read`: the last that is present and not cut short, or where none of its name is present,
+    the last not cut short, whose frames are all of its first second."""
+    r = Reckoning(15)
+    legs = []
+    for name in ("family-near", "family-far"):
+        leg = b.read(name)
+        if leg is None:
+            r.lack(name, "the leg is not in the session, or every run of it was cut short")
+        else:
+            legs.append(leg)
+    lit = [(leg, light) for leg in legs for light in lightings(leg.families)]
+    short = [leg.name for leg in legs if len(lightings(leg.families)) != LIGHTINGS_A_LEG]
+    if short:
+        r.lack("lightings", f"the leg {', '.join(short)} has not {LIGHTINGS_A_LEG} family lines")
+    arrivals = [light["arrive_ms"] for _, light in lit if light["arrive_ms"] is not None]
+    r.numbers["lightings"] = len(lit)
+    if lit:
+        r.numbers["words_min"] = min(light["words"] for _, light in lit)
+    r.numbers["arrive_max_ms"] = max(arrivals, default=0)
+    if lit:
+        r.numbers["build_max_ms"] = max(light["build_ms"] for _, light in lit)
+    r.numbers["never_arrived"] = sum(1 for _, light in lit if light["arrive_ms"] is None)
+    r.numbers["lost_frames"] = sum(arrival_lost(leg, light) for leg, light in lit)
+    # The largest family is given beside, in no rule, and its absence is no part missing.
+    largest = b.read("family-max")
+    if largest is not None:
+        most = lightings(largest.families)
+        r.numbers["max_lightings"] = len(most)
+        r.numbers["max_arrive_max_ms"] = max((x["arrive_ms"] for x in most if x["arrive_ms"] is not None), default=0)
+        r.numbers["max_build_max_ms"] = max((x["build_ms"] for x in most), default=0)
+    if not r.missing:
+        n = r.numbers
+        r.holds = (
+            n["lightings"] == 2 * LIGHTINGS_A_LEG
+            and n["words_min"] >= WORDS_LEAST
+            and n["arrive_max_ms"] <= ARRIVE_MOST
+            and n["never_arrived"] == 0
+            and n["lost_frames"] == 0
         )
     return r
 
@@ -776,64 +1104,225 @@ def shown(value: float) -> str:
     return repr(value) if isinstance(value, float) else str(value)
 
 
+class Refused(Exception):
+    """Sessions that the reckoning does not take together, with the sentence that says why."""
+
+
+class Given:
+    """The sessions given, by round: `a` stands for round 5a, `b` for round 5b, `sleep` for the sleep part
+    alone; a scripted run of `both` stands for 5a and 5b at once."""
+
+    def __init__(self, sessions: list[Session]) -> None:
+        by_round: dict[str, Session] = {}
+        for session in sessions:
+            if session.round not in ROUNDS:
+                raise Refused(f"the session {session.stamp} names the round {session.round}, which is none of {', '.join(ROUNDS)}")
+            if session.round == "both" and not session.scripted:
+                raise Refused(f"the session {session.stamp} is of both rounds and was not scripted: only a scripted run is")
+            if session.scripted and len(sessions) > 1:
+                raise Refused(f"the session {session.stamp} is scripted, and a scripted session is reckoned alone")
+            if session.round in by_round:
+                raise Refused(
+                    f"the sessions {by_round[session.round].stamp} and {session.stamp} are both of round {session.round},"
+                    " and the reckoning takes one session of each round"
+                )
+            by_round[session.round] = session
+        both = by_round.get("both")
+        self.a = by_round.get("5a") or both
+        self.b = by_round.get("5b") or both
+        self.sleep = by_round.get("sleep")
+        self.scripted = any(session.scripted for session in sessions)
+        self.sessions = sessions
+
+    def of(self, round_: str) -> Session | None:
+        return {"5a": self.a, "5b": self.b}[round_]
+
+    def lacking(self, statement: int) -> str | None:
+        """The first round the statement draws on that was not given."""
+        if statement == 4 and self.sleep is not None:
+            return None
+        return next((round_ for round_ in DRAWS_ON[statement] if self.of(round_) is None), None)
+
+    def reckon(self, statement: int) -> Reckoning:
+        a, b = self.a, self.b
+        if statement == 4:
+            return statement_4(self.sleep or a)
+        return {
+            1: lambda: statement_1(a, b),
+            2: lambda: statement_2(a, b),
+            3: lambda: statement_3(a),
+            5: lambda: statement_5(a),
+            9: lambda: statement_9(a, b),
+            11: lambda: statement_11(a),
+            12: lambda: statement_12(a),
+            13: lambda: statement_13(b),
+            14: lambda: statement_14(b),
+            15: lambda: statement_15(b),
+            16: lambda: statement_16(a),
+        }[statement]()
+
+    def commit(self, statement: int) -> str:
+        """The commit of the session of round 5b where the statement draws on one, else of the one session it draws on."""
+        if statement == 4 and self.sleep is not None:
+            return self.sleep.commit
+        if "5b" in DRAWS_ON[statement]:
+            return self.b.commit
+        return self.a.commit
+
+    def two(self, statement: int) -> bool:
+        """Whether the statement draws on two sessions: one of round 5a and another of round 5b."""
+        return DRAWS_ON[statement] == ("5a", "5b") and self.a is not self.b
+
+    def power(self, statement: int) -> str | None:
+        """Where a session by hand that the statement draws on bars it, which: the round named in the reason."""
+        for round_ in POWER_BARS.get(statement, ()):
+            session = self.of(round_)
+            if not session.scripted and not session.on_mains:
+                return round_
+        return None
+
+
+def replaced(text: str | None) -> set[int]:
+    """The statements named in `--replace`: numbers separated by commas, each with or without leading zeros."""
+    if text is None:
+        return set()
+    named = set()
+    for word in text.split(","):
+        if not re.fullmatch(r"\d+", word.strip()) or int(word) not in STATEMENTS:
+            raise Refused(f"--replace takes the numbers of statements with a result ({', '.join(map(str, STATEMENTS))}), not `{word}`")
+        named.add(int(word))
+    return named
+
+
+def result_of(given: Given, r: Reckoning) -> dict:
+    numbers = {k: plain(v) for k, v in r.numbers.items()}
+    notes = list(r.notes)
+    if given.two(r.statement):
+        a, b = given.a, given.b
+        notes.insert(
+            0,
+            f"Its parts come from two sessions: round 5a's of {a.stamp} on {a.commit} and round 5b's of {b.stamp} on"
+            f" {b.commit}.",
+        )
+        numbers["sessions"] = 2
+    result = {
+        "unit": UNIT,
+        "statement": r.statement,
+        "verdict": "holds" if r.holds else "fails",
+        "commit": given.commit(r.statement),
+        "numbers": {k: v for k, v in numbers.items() if math.isfinite(v)},
+    }
+    if notes:
+        result["note"] = " ".join(notes)
+    return result
+
+
+def write(path: Path, result: dict, named: bool) -> str:
+    """Writes the result where no file is there, or where the statement is named and the file differs; says what it did."""
+    name = f"s{result['statement']:03d}"
+    text = json.dumps(result, indent=2, ensure_ascii=False) + "\n"
+    if path.exists():
+        try:
+            same = json.loads(path.read_text(encoding="utf-8")) == json.loads(text)
+        except (OSError, ValueError):
+            same = False
+        if same:
+            return f"{name} unchanged {path} ({result['verdict']})"
+        if not named:
+            return f"{name} kept {path} (it differs from this reckoning; give --replace {name[1:]} to write it)"
+    path.write_text(text, encoding="utf-8")
+    return f"{name} {result['verdict']} {path}"
+
+
+def for_the_lead(given: Given) -> list[str]:
+    """The lines `read <name> <value>`, which no statement reads and no result holds."""
+    lines = []
+    asked = [given.b, given.a, given.sleep]
+    for name in ("readable_kept", "marks_far_clear"):
+        holder = next((s for s in asked if s is not None and name in s.answers_written), None)
+        if holder is not None:
+            lines.append(f"read {name} {holder.answers_written[name]}")
+    gaps = [gap for session in given.sessions for gap in session.first_gaps]
+    if gaps:
+        lines.append(f"read first_gap_max_ms {shown(plain(max(gaps)))}")
+    if given.b is not None:
+        for name in LEGS_B:
+            leg = given.b.leg(name)
+            if leg is not None:
+                lag = max((f["lag"] for f in leg.frames), default=Decimal(0))
+                lines.append(f"read lag_max_ms_{name.replace('-', '_')} {shown(plain(lag))}")
+    return lines
+
+
 def main(words: list[str]) -> int:
     parser = argparse.ArgumentParser(
         prog="reckon.py",
-        description="The results of statements 1 to 5, 9, 11, 12 and 16 of unit F.6 from a session's log.",
+        description="The results of statements 1 to 5, 9 and 11 to 16 of unit F.6 from the logs of one session or several.",
     )
-    parser.add_argument("--session", required=True, type=Path, help="the folder of the session, which holds session.log")
+    parser.add_argument(
+        "--session",
+        required=True,
+        type=Path,
+        action="append",
+        help="the folder of a session, which holds session.log; once for each session, one of each round at most",
+    )
     parser.add_argument("--results", required=True, type=Path, help="the folder the results are written into")
+    parser.add_argument("--replace", help="the statements whose results are written over a file that differs, as 1,13")
     told = parser.parse_args(words)
-    log = told.session / "session.log"
     try:
-        text = log.read_text(encoding="utf-8")
-    except OSError as error:
-        print(f"reckon.py: the log could not be read: {error}", file=sys.stderr)
-        return 1
-    session = Session(text)
-    if session.commit is None:
+        named = replaced(told.replace)
+    except Refused as why:
+        print(f"reckon.py: {why}.", file=sys.stderr)
+        return 2
+    sessions = []
+    for folder in told.session:
+        try:
+            text = (folder / "session.log").read_text(encoding="utf-8")
+        except OSError as error:
+            print(f"reckon.py: the log could not be read: {error}", file=sys.stderr)
+            return 1
+        sessions.append(Session(text, Path(os.path.abspath(folder)).name))
+    if any(session.commit is None for session in sessions):
         for statement in STATEMENTS:
             print(f"s{statement:03d} no result session (the log has no session line)")
         return 0
-    reckonings = [
-        statement_1(session),
-        statement_2(session),
-        statement_3(session),
-        statement_4(session),
-        statement_5(session),
-        statement_9(session),
-        statement_11(session),
-        statement_12(session),
-        statement_16(session),
-    ]
-    if session.scripted:
-        for r in reckonings:
-            name = f"s{r.statement:03d}"
+    try:
+        given = Given(sessions)
+    except Refused as why:
+        print(f"reckon.py: {why}. Nothing was written.", file=sys.stderr)
+        return 2
+    if not given.scripted:
+        told.results.mkdir(parents=True, exist_ok=True)
+    for statement in STATEMENTS:
+        name = f"s{statement:03d}"
+        lacking = given.lacking(statement)
+        if lacking is not None:
+            print(f"{name} no result round-{lacking} (no session of round {lacking} was given)")
+            continue
+        r = given.reckon(statement)
+        if given.scripted:
             for key, value in r.numbers.items():
                 print(f"{name} {key} {shown(plain(value))}")
+            told_parts = []
             for part, reason in r.missing:
-                print(f"{name} no result {part} ({reason})")
-        return 0
-    told.results.mkdir(parents=True, exist_ok=True)
-    for r in reckonings:
-        name = f"s{r.statement:03d}"
-        if r.barred is not None or r.missing:
-            part, reason = r.barred or r.missing[0]
+                if part not in told_parts:
+                    told_parts.append(part)
+                    print(f"{name} no result {part} ({reason})")
+            continue
+        off = given.power(statement)
+        if off is not None:
+            print(
+                f"{name} no result power (the session of round {off} was not on mains power with Low Power Mode off,"
+                " or its power line is missing)"
+            )
+            continue
+        if r.missing:
+            part, reason = r.missing[0]
             print(f"{name} no result {part} ({reason})")
             continue
-        numbers = {k: plain(v) for k, v in r.numbers.items()}
-        result = {
-            "unit": UNIT,
-            "statement": r.statement,
-            "verdict": "holds" if r.holds else "fails",
-            "commit": session.commit,
-            "numbers": {k: v for k, v in numbers.items() if math.isfinite(v)},
-        }
-        if r.notes:
-            result["note"] = " ".join(r.notes)
-        path = told.results / f"{name}.json"
-        path.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        print(f"{name} {result['verdict']} {path}")
+        print(write(told.results / f"{name}.json", result_of(given, r), statement in named))
+    for line in for_the_lead(given):
+        print(line)
     return 0
 
 

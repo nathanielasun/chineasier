@@ -6,6 +6,9 @@ the application is built there from its lock file with the network unused and wi
 (nothing is installed in the copy), and where `F6_FACE_DIR` is set the prepared face is copied into
 the copy's `page/face/` first; nothing is fetched. Then:
 
+- the package builds three executables from round 5b's code on, `f6-harness`, `f6-watcher` and `f6-restore`
+  (none of the last two is started by any test), and the test takes `f6-harness`'s path among them; every
+  run of every test is under `F6_CURSOR_TRAP=1`;
 - `f6-harness --sheets-out DIR` writes `day.json`, `mid.json` and `full.json` into DIR, writes nothing
   under the copy's `data/`, makes no session, and ends with status 0. That no window is opened cannot
   be seen from outside, but a run that opened one would be a session, with a log under `data/`, and
@@ -21,7 +24,7 @@ import json
 import unittest
 from pathlib import Path
 
-from f6_support import SCRIPTED_LIMIT, SHEETS, built, said
+from f6_support import EXECUTABLES, SCRIPTED_LIMIT, SHEETS, TRAP, built, environment_without_network, said
 
 REPLY = {"content_version", "tiles", "regions", "spans", "lanes", "threads"}
 TILE = {"node", "kind", "ord", "i", "j", "w", "region", "written", "slots", "technical"}
@@ -41,6 +44,18 @@ class BuildAndSheets(unittest.TestCase):
         self.assertEqual([], list(tree.rglob("node_modules")), "PixiJS is to be absent")
         self.assertTrue(Path(built().executable).is_file())
         self.assertEqual("f6-harness", Path(built().executable).name)
+
+    def test_s007_the_package_builds_the_three_executables_and_the_tests_run_under_the_trap(self) -> None:
+        # Wrong if: the package builds f6-harness alone (the watcher and the restore are not there), or any of the three
+        # is not a file, or a run of a test is not under the cursor's trap.
+        built().ready()
+        self.assertEqual(set(EXECUTABLES), set(built().executables), "the package is to build f6-harness, f6-watcher and f6-restore")
+        for name, path in built().executables.items():
+            self.assertTrue(Path(path).is_file(), name)
+            self.assertEqual(name, Path(path).name)
+        self.assertEqual(built().executables["f6-harness"], built().executable)
+        self.assertEqual("1", environment_without_network().get(TRAP))
+        self.assertEqual("1", built().env.get(TRAP))
 
     def test_s007_sheets_out_writes_the_three_sheets_in_the_form_of_the_plan(self) -> None:
         # Wrong if: a file is missing or another is written, a key of a reply is not file 08 section 3.2's, or a window's session is made.

@@ -12,15 +12,16 @@ from __future__ import annotations
 import sys
 import unittest
 
-from f6_reckon_case import NAMES, RESULT_FILES, S2, S3, S4, S4_WAKE, S9, S11, Reckoned, leg_names, session
-from f6_sessions import ATLAS, CONTEXT, FACE, cover, fields, frame, leg, leg_line, replies, scripted, slide as slide_lines
+from f6_reckon_case import NAMES, RESULT_FILES, ROUND_A_ONLY, S2, S3, S4, S4_WAKE, S9, S11, Reckoned, leg_names, session
+from f6_sessions import ATLAS, CONTEXT, FACE, cover, fields, frame, leg, leg_line, replies, slide as slide_lines
+from f6_sessions_b import scripted
 from f6_support import RECKON, run, said
 
 
 class Holds(Reckoned):
     def test_s006_a_session_that_holds_gives_nine_results_that_hold(self) -> None:
         # Wrong if: a result is not written for each statement, or a number is not what the lines give.
-        out = self.reckon(session())
+        out = self.both(session())
         self.assertEqual([f"{name}.json" for name in RESULT_FILES], out.files)
         s1 = self.form(out, "s001", "holds")
         self.numbers_are(s1, far_60k_median_ms=16, far_60k_p95_ms=16, far_60k_p99_ms=16, far_60k_over_20_share=0,
@@ -58,7 +59,7 @@ class Holds(Reckoned):
 
     def test_s006_the_notes_say_what_the_form_says(self) -> None:
         # Wrong if: a note is missing its words, or the words of a fallback stand where no fallback was taken.
-        out = self.reckon(session())
+        out = self.both(session())
         self.form(out, "s001", "holds")
         self.assertIn("mains power", self.note(out, "s001"))
         self.assertIn("mains power", self.note(out, "s002"))
@@ -71,7 +72,7 @@ class Holds(Reckoned):
         broken = ["trial what=r8 ok=1 how=none ms=0 frames=0", "trial what=mipmaps ok=1 how=none ms=0 frames=0",
                   "trial what=instanced ok=1 how=none ms=12.1 frames=120", "trial what=range ok=0 how=none ms=0 frames=0",
                   "trial what=cull ok=1 how=none ms=15.2 frames=120"]  # fmt: skip
-        out = self.reckon(session(trial=broken))
+        out = self.both(session(trial=broken))
         self.form(out, "s001", "holds")
         for name in ("s001", "s002"):
             self.assertIn("culled in the shader", self.note(out, name))
@@ -89,7 +90,7 @@ class Numbers(Reckoned):
             pinch_60k=leg("pinch-60k", [50, 10, 30, 20, 40], sheet="full", plates=60000),
             owner_far=leg("owner-far", [10, 1, 3, 2], sheet="full", hand=1, plates=60000),
         )
-        s1 = self.form(self.reckon(parts), "s001", "fails")
+        s1 = self.form(self.both(parts), "s001", "fails")
         self.numbers_are(s1, far_60k_median_ms=50.5, far_60k_p95_ms=95, far_60k_p99_ms=99, far_60k_over_20_share=0.8,
                          far_60k_over_42_frames=58, far_60k_longest_ms=100, far_60k_frames=100)  # fmt: skip
         self.numbers_are(s1, pinch_60k_median_ms=30, pinch_60k_p95_ms=50, pinch_60k_p99_ms=50, pinch_60k_over_20_share=0.6,
@@ -106,7 +107,7 @@ class Numbers(Reckoned):
             frame(1000, 50, p=4, plates=60000, chars=7),
             frame(1017, 10, p=4, plates=60001, chars=5),
         ]
-        s1 = self.form(self.reckon(session(far_60k=far)), "s001", "fails")
+        s1 = self.form(self.both(session(far_60k=far)), "s001", "fails")
         self.numbers_are(s1, far_60k_frames=2, far_60k_longest_ms=50, far_60k_median_ms=30, far_60k_plates_min=60000,
                          far_60k_chars_max=7, far_60k_over_42_frames=1, far_60k_over_20_share=0.5)  # fmt: skip
 
@@ -115,7 +116,7 @@ class Numbers(Reckoned):
         far = [leg_line("far-60k", sheet="full", p_from=4, p_to=4, extra=1)]
         far += [frame(1000 + 17 * i, 16, plates=60000, chars=0) + " unlisted=zz" for i in range(2)]
         far.insert(2, "window width=1400 height=900")
-        s1 = self.form(self.reckon(session(far_60k=far)), "s001", "holds")
+        s1 = self.form(self.both(session(far_60k=far)), "s001", "holds")
         self.numbers_are(s1, far_60k_frames=2, far_60k_median_ms=16)
 
 
@@ -137,7 +138,7 @@ class Statement1(Reckoned):
             for times, verdict, share, over42, why in self.RULE:
                 with self.subTest(leg=leg_name, why=why):
                     key = leg_name.replace("-", "_")
-                    s1 = self.form(self.reckon(session(**{key: leg(leg_name, times, **extra)})), "s001", verdict)
+                    s1 = self.form(self.both(session(**{key: leg(leg_name, times, **extra)})), "s001", verdict)
                     self.numbers_are(s1, **{f"{key}_over_20_share": share, f"{key}_over_42_frames": over42})
 
     def test_s006_s001_each_of_the_three_legs_is_in_the_rule(self) -> None:
@@ -148,12 +149,12 @@ class Statement1(Reckoned):
             ("owner_far", "owner-far", dict(sheet="full", hand=1, plates=60000)),
         ):
             with self.subTest(leg=name):
-                s1 = self.form(self.reckon(session(**{key: leg(name, [18] * 100, **extra)})), "s001", "fails")
+                s1 = self.form(self.both(session(**{key: leg(name, [18] * 100, **extra)})), "s001", "fails")
                 self.numbers_are(s1, **{f"{key}_median_ms": 18})
 
     def test_s006_s001_every_counted_frame_of_the_far_leg_has_all_60000_plates(self) -> None:
         # Wrong if: the plates of the leg are judged by their median or their most, not their least.
-        out = self.reckon(session(far_60k=leg("far-60k", [16] * 100, sheet="full", plates=[60000] * 99 + [59999])))
+        out = self.both(session(far_60k=leg("far-60k", [16] * 100, sheet="full", plates=[60000] * 99 + [59999])))
         self.numbers_are(self.form(out, "s001", "fails"), far_60k_plates_min=59999)
 
     def test_s006_s001_the_plates_of_the_pinch_count_only_under_the_lower_end_of_read_px(self) -> None:
@@ -168,23 +169,23 @@ class Statement1(Reckoned):
         for p, plates, verdict, frames, least in cases:
             with self.subTest(frames=frames):
                 parts = session(pinch_60k=leg("pinch-60k", [16] * 100, p=p, plates=plates, **base))
-                s1 = self.form(self.reckon(parts), "s001", verdict)
+                s1 = self.form(self.both(parts), "s001", verdict)
                 self.numbers_are(s1, pinch_60k_far_frames=frames, pinch_60k_far_plates_min=least)
 
     def test_s006_s001_the_lower_end_of_read_px_is_the_one_the_leg_line_gives(self) -> None:
         # Wrong if: the bound is a constant of 6, or the owner-set value is not read.
         parts = session(pinch_60k=leg("pinch-60k", [16] * 100, sheet="full", read_low=3.5, read_high=4.7, p=[3] * 50 + [4] * 50,
                                       plates=[60000] * 50 + [100] * 50))  # fmt: skip
-        s1 = self.form(self.reckon(parts), "s001", "holds")
+        s1 = self.form(self.both(parts), "s001", "holds")
         self.numbers_are(s1, pinch_60k_far_frames=50, pinch_60k_far_plates_min=60000)
 
     def test_s006_s001_a_stutter_fails_it(self) -> None:
         # Wrong if: the owner's answer is read as 1 meaning that it was smooth.
-        s1 = self.form(self.reckon(session(stutter_far=["answer name=stutter_far value=1"])), "s001", "fails")
+        s1 = self.form(self.both(session(stutter_far=["answer name=stutter_far value=1"])), "s001", "fails")
         self.assertEqual(1, s1["stutter_far"])
 
     def test_s006_s001_a_failing_session_leaves_the_other_results_as_they_were(self) -> None:
-        out = self.reckon(session(stutter_far=["answer name=stutter_far value=1"]))
+        out = self.both(session(stutter_far=["answer name=stutter_far value=1"]))
         self.others_hold(out, "s001")
 
 
@@ -201,7 +202,7 @@ class Statement2(Reckoned):
             name = key.replace("_", "-")
             with self.subTest(leg=name):
                 parts = session(**{key: leg(name, [18] * 100, **more) + [cover("1500.2", 100, 200)]})
-                s2 = self.form(self.reckon(parts), "s002", "fails")
+                s2 = self.form(self.both(parts), "s002", "fails")
                 self.numbers_are(s2, **{f"{key}_median_ms": 18, f"{key}_tiles_need_max": 100})
 
     def test_s006_s002_every_cover_line_of_the_four_legs_needs_all_its_missing_0(self) -> None:
@@ -213,14 +214,14 @@ class Statement2(Reckoned):
             for kind in ("tiles", "chars", "squares", "stitches"):
                 with self.subTest(leg=name, kind=kind):
                     parts = session(**{key: leg(name, [16] * 30, **more) + [cover("500.1", 4000, 9000), cover("1500.2", 4000, 9000, {kind: 1})]})
-                    out = self.reckon(parts)
+                    out = self.both(parts)
                     s2 = self.form(out, "s002", "fails")
                     self.assertEqual(1, s2["cover_missing"])
                     # Wrong if: every cover line of the session is summed: statement 9's is over the three slide legs.
                     self.assertEqual(0, self.form(out, "s009", "holds")["cover_missing"])
         parts = session(most_wide=leg("most-wide", [16] * 100, sheet="mid", plates=13000, chars=7900) + [
             cover("500.1", 3700, 7900, dict(squares=2, stitches=1)), cover("1500.2", 3800, 8100, dict(tiles=4))])  # fmt: skip
-        out = self.reckon(parts)
+        out = self.both(parts)
         self.assertEqual(7, self.form(out, "s002", "fails")["cover_missing"])
         self.assertEqual(0, self.form(out, "s009", "holds")["cover_missing"])
 
@@ -228,7 +229,7 @@ class Statement2(Reckoned):
         # Wrong if: the sum is over every cover line of the session, or over a leg that statement 2 does not name.
         stray = leg("far-60k", [16] * 100, sheet="full", plates=60000) + [cover("500.1", 10, 20, dict(tiles=5, chars=6))]
         slide = slide_lines("slide-read", 0.5, 0, 0, 0, [2, 3], gone={"stitches": 3})
-        out = self.reckon(session(far_60k=stray, slide_read=slide))
+        out = self.both(session(far_60k=stray, slide_read=slide))
         self.assertEqual(0, self.form(out, "s002", "holds")["cover_missing"])
         self.assertEqual(3, self.form(out, "s009", "fails")["cover_missing"])
 
@@ -236,25 +237,26 @@ class Statement2(Reckoned):
         # Wrong if: the wide stage's need is the most of its lines, or the first of the file's last leg.
         parts = session(most_wide=leg("most-wide", [16] * 100, sheet="mid", plates=13000, chars=7900) + [
             cover("500.1", 3600, 7700), cover("1500.2", 3900, 8300), cover("2500.3", 3800, 8000)])  # fmt: skip
-        s2 = self.form(self.reckon(parts), "s002", "holds")
+        s2 = self.form(self.both(parts), "s002", "holds")
         self.numbers_are(s2, most_wide_need=3600, most_wide_chars_need=7700, most_wide_tiles_need_max=3900, most_wide_chars_need_max=8300)
 
     def test_s006_s002_a_stutter_fails_it(self) -> None:
-        s2 = self.form(self.reckon(session(stutter_most=["answer name=stutter_most value=1"])), "s002", "fails")
+        s2 = self.form(self.both(session(stutter_most=["answer name=stutter_most value=1"])), "s002", "fails")
         self.assertEqual(1, s2["stutter_most"])
 
     def test_s006_s002_the_leg_slide_read_is_given_and_in_no_rule(self) -> None:
         # Wrong if: the slide-read leg's times decide the verdict, or its absence costs the result.
         slow = session(slide_read=leg("slide-read", [100] * 100, sr=0.5, sm=0, sq=0, mk=0, plates=5000))
-        out = self.reckon(slow)
+        out = self.both(slow)
         s2 = self.form(out, "s002", "holds")
         self.numbers_are(s2, slide_read_median_ms=100, slide_read_over_20_share=1, slide_read_over_42_frames=100)
-        absent = self.reckon(session(slide_read=None))
-        self.form(absent, "s002", "holds", S2)
+        absent = self.both(session(slide_read=None))
+        # Statement 2 gives the nine `slide_read_*` numbers only where that leg is present; two sessions add `sessions`.
+        self.form(absent, "s002", "holds", S2 | {"sessions"})
 
     def test_s006_s002_each_leg_needs_a_cover_line(self) -> None:
         # Wrong if: a leg with no cover line passes for one with every _missing 0.
-        out = self.reckon(session(most_13k=leg("most-13k", [16] * 100, sheet="mid", plates=13000, chars=8000)))
+        out = self.both(session(most_13k=leg("most-13k", [16] * 100, sheet="mid", plates=13000, chars=8000)))
         self.lacks(out, "s002", "cover")
 
 
@@ -459,9 +461,9 @@ class Lacking(Reckoned):
         ]
         for name, part, change in cases:
             with self.subTest(statement=name, part=part, change=list(change)):
-                out = self.reckon(session(**change))
+                out = self.both(session(**change)) if name in ("s001", "s002") else self.reckon(session(**change))
                 self.lacks(out, name, part)
-                for other in RESULT_FILES:
+                for other in out.expected_files():
                     if other not in (name, "s003" if "face" in change else name, "s012" if "face" in change else name):
                         self.form(out, other, "holds")
 
@@ -480,7 +482,7 @@ class Lacking(Reckoned):
         ]
         for name, part, change in cases:
             with self.subTest(statement=name, part=part, dropped=sorted(change)):
-                out = self.reckon(session(**change))
+                out = self.both(session(**change)) if name in ("s002", "s009") else self.reckon(session(**change))
                 self.lacks(out, name, part)
                 self.assertEqual(1, len([x for x in out.stdout.splitlines() if x.startswith(f"{name} no result ")]), out.stdout)
 
@@ -509,57 +511,73 @@ class Power(Reckoned):
                 parts["head"] = [x for x in parts["head"] if not x.startswith("power ")]
                 if line:
                     parts["head"].insert(1, line)
-                out = self.reckon(parts)
+                out = self.both(parts)
                 self.assertEqual(["power"], out.missing.get("s001"), out.stdout)
                 self.assertEqual(["power"], out.missing.get("s002"), out.stdout)
                 self.assertEqual([f"{n}.json" for n in RESULT_FILES if n not in ("s001", "s002")], out.files)
-                for name in ("s003", "s004", "s005", "s009", "s011", "s012", "s016"):
+                for name in ("s003", "s004", "s005", "s009", "s011", "s012", "s013", "s014", "s015", "s016"):
                     self.form(out, name, "holds")
 
     def test_s006_power_is_told_before_a_part_that_is_missing(self) -> None:
         # Wrong if: a session off mains power and short of a part names the part.
         parts = session(far_60k=None)
         parts["head"] = [x.replace("source=ac", "source=battery") for x in parts["head"]]
-        out = self.reckon(parts)
+        out = self.both(parts)
         self.assertEqual(["power"], out.missing.get("s001"), out.stdout)
 
 
 class Scripted(Reckoned):
     def test_s006_a_scripted_session_gives_no_result_file_and_prints_its_numbers(self) -> None:
         # Wrong if: a result file is written, a number of a present line is not printed because another part is
-        # missing, or a missing part is not named.
+        # missing, a leg of 5b is left out of 1, 2 or 9, or a missing part is not named.
         out = self.reckon(scripted())
         self.assertEqual([], out.files)
+        self.assertEqual([], [line for line in out.stdout.splitlines() if " holds " in line or " fails " in line], out.stdout)
         s1 = out.printed["s001"]
-        self.assertEqual(leg_names("far_60k", "pinch_60k") | {"pinch_60k_far_frames", "pinch_60k_far_plates_min"}, set(s1))
-        self.numbers_are(s1, far_60k_median_ms=16, pinch_60k_p95_ms=18, pinch_60k_far_frames=50, pinch_60k_plates_min=8000)
+        legs = ("far_60k", "pinch_60k", "events_60k", "pad_far")
+        near = {"pinch_60k_far_frames", "pinch_60k_far_plates_min", "events_60k_far_frames", "events_60k_far_plates_min"}
+        self.assertEqual(leg_names(*legs) | near, set(s1))
+        self.numbers_are(s1, far_60k_median_ms=16, pinch_60k_p95_ms=18, pinch_60k_far_frames=50, pinch_60k_plates_min=8000,
+                         events_60k_far_frames=50, events_60k_far_plates_min=60000, pad_far_p95_ms=19, pad_far_frames=50)  # fmt: skip
         s2 = out.printed["s002"]
-        legs = ("most_13k", "most_60k", "most_wide")
+        legs = ("most_13k", "most_60k", "most_wide", "pad_most")
         want = leg_names(*legs, "slide_read") | {f"{leg}_{k}_need_max" for leg in legs for k in ("tiles", "chars")}
         self.assertEqual(want | {"most_wide_need", "most_wide_chars_need", "cover_missing"}, set(s2))
-        self.numbers_are(s2, most_wide_need=3700, most_13k_chars_max=9100, cover_missing=0)
+        self.numbers_are(s2, most_wide_need=3700, most_13k_chars_max=9100, pad_most_chars_max=8300, pad_most_tiles_need_max=4100, cover_missing=0)
         self.assertEqual(S3, set(out.printed["s003"]))
         self.numbers_are(out.printed["s003"], max_texture=16384, bytes_per_page=22369621)
         self.assertNotIn("s004", out.printed)
         self.assertEqual(NAMES["s005"], set(out.printed["s005"]))
         self.numbers_are(out.printed["s005"], reply_longest_ms=200, binary_rust_ms=1)
         # Statements 9 and 11 (plan section 8, step 8): their numbers are printed on a scripted session too, the
-        # 32 `seen_*` zeros among them, and `steady`, which is an answer, is not.
+        # 50 `seen_*` zeros among them (the 25 legs of both rounds), and `steady`, which is an answer, is not.
         s9 = out.printed["s009"]
         self.assertEqual(S9 - {"steady"}, set(s9))
         self.numbers_are(s9, slide_changed_frames=0, slid_lines=30, slid_not_ok=0, slid_diff_max=3, cover_missing=0,
                          upload_frames=0, pinch_steps_change_max=0.06, pinch_steps_mkd_max=0.055)  # fmt: skip
-        self.assertEqual(32, len([n for n in s9 if n.startswith("seen_")]))
+        self.assertEqual(50, len([n for n in s9 if n.startswith("seen_")]))
         self.assertEqual([], [n for n, v in s9.items() if n.startswith("seen_") and v != 0])
         s11 = out.printed["s011"]
         self.assertEqual(S11, set(s11))
         self.numbers_are(s11, corner_diff=0, inside_diff=1, s40_diff=3, corner_ok=1, s40_ok=1, shader_ok_count=6, uploads_max=0)
         # Statement 12 has no answer in a scripted session, but its `open` line gives four numbers.
         self.numbers_are(out.printed["s012"], open_day_p=7.67, open_day_whole_p=6.84, open_day_read_high=7.67, open_day_middle=1)
+        # Statements 13 to 15 print what four named tiles, the hand's leg and two lightings a leg give, worked out
+        # by hand from the made-up lines of `f6_sessions_b` (the plan's section 8 names the reasons of no result).
+        self.numbers_are(out.printed["s013"], owner_named_choices=4, owner_named_right=4, owner_named_right_share=1,
+                         owner_named_lifts=4, owner_named_median_ms=1250, owner_named_slid_share=0.5,
+                         owner_named_off_units_median=2.5, owner_named_off_mm_median=1.75, stage_width=1083.6)  # fmt: skip
+        self.numbers_are(out.printed["s014"], rest_kept=180, rest_presses=2, select_moves=4, finger_selects=5,
+                         touch_families=2, touch_share=0.4)  # fmt: skip
+        self.assertEqual({"rest_kept", "rest_presses", "select_moves", "finger_selects", "touch_families", "touch_share"}, set(out.printed["s014"]))
+        self.numbers_are(out.printed["s015"], lightings=4, words_min=100, arrive_max_ms=165, build_max_ms=3.1, never_arrived=0,
+                         lost_frames=0, max_lightings=2, max_arrive_max_ms=172, max_build_max_ms=9.5)  # fmt: skip
         self.assertEqual(
-            {"s001": sorted(["owner-far", "stutter_far"]), "s002": sorted(["owner-most", "stutter_most"]),
+            {"s001": sorted(["owner-far", "stutter_far", "stutter_pad_far"]),
+             "s002": sorted(["owner-most", "stutter_most", "stutter_pad_most"]),
              "s004": sorted(["context", "sheet_back", "wake"]), "s009": ["steady"],
              "s012": sorted(["pale_readable", "read_px_high", "read_px_low", "readable", "char_height", "unmet_ink"]),
+             "s013": ["choices"], "s014": sorted(["rest_not_late", "slide_lit_nothing"]), "s015": ["lightings"],
              "s016": sorted(["marks_clear", "owner-marks"])},
             {k: sorted(v) for k, v in out.missing.items()},
             out.stdout,
@@ -587,7 +605,7 @@ class Scripted(Reckoned):
 
 class Told(Reckoned):
     def test_s006_both_folders_are_given_and_nothing_is_assumed(self) -> None:
-        self.assertEqual([f"{n}.json" for n in RESULT_FILES], self.reckon(session()).files)
+        self.assertEqual([f"{n}.json" for n in ROUND_A_ONLY], self.reckon(session()).files)
         from f6_sessions import text
 
         session_dir = self.folder("f6-session-")

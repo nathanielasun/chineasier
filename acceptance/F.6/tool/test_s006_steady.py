@@ -30,7 +30,7 @@ def pinch(sr=None, sm=None, sq=None, mkd=None) -> list[str]:
 class Holds(Reckoned):
     def test_s006_s009_a_session_that_holds_gives_the_numbers_the_form_names(self) -> None:
         # Wrong if: a number is worked out over the wrong frames, or a seen line of an unlisted kind or leg is counted.
-        out = self.reckon(session())
+        out = self.both(session())
         s9 = self.form(out, "s009", "holds")
         self.numbers_are(
             s9,
@@ -45,7 +45,7 @@ class Holds(Reckoned):
             steady=1,
         )
         counted = {name: value for name, value in s9.items() if name.startswith("seen_")}
-        self.assertEqual(32, len(counted))
+        self.assertEqual(50, len(counted))
         expected = {"seen_late_owner_steady": 2, "seen_flicker_owner_steady": 1, "seen_flicker_pinch_steps": 1}
         for name, value in counted.items():
             self.assertEqual(expected.get(name, 0), value, name)
@@ -53,13 +53,13 @@ class Holds(Reckoned):
     def test_s006_s009_the_seen_lines_are_reported_and_in_no_rule(self) -> None:
         # Wrong if: a flicker or a late press turns the verdict, or the counts are not by leg and kind.
         many = [f"seen what=flicker leg=slide-read at={i} p=7 cx=0 cy=0" for i in range(50)]
-        s9 = self.form(self.reckon(session(seen=many)), "s009", "holds")
+        s9 = self.form(self.both(session(seen=many)), "s009", "holds")
         self.numbers_are(s9, seen_flicker_slide_read=50, seen_late_slide_read=0, seen_flicker_owner_steady=0)
-        s9 = self.form(self.reckon(session(seen=[])), "s009", "holds")
+        s9 = self.form(self.both(session(seen=[])), "s009", "holds")
         self.assertEqual(0, sum(v for k, v in s9.items() if k.startswith("seen_")))
 
     def test_s006_s009_a_failing_session_leaves_the_other_results_as_they_were(self) -> None:
-        out = self.reckon(session(steady=["answer name=steady value=0"]))
+        out = self.both(session(steady=["answer name=steady value=0"]))
         self.numbers_are(self.form(out, "s009", "fails"), steady=0)
         self.others_hold(out, "s009")
 
@@ -79,20 +79,20 @@ class Slides(Reckoned):
                     base = dict(sr=sr, sm=sm, sq=sq, mk=mk, mkd=0)
                     base[field] = [base[field]] * 99 + [base[field] + 0.01]
                     lines = slide(name, base["sr"], base["sm"], base["sq"], base["mk"], diff, mkd=base["mkd"])
-                    s9 = self.form(self.reckon(session(**{key: lines})), "s009", "fails")
+                    s9 = self.form(self.both(session(**{key: lines})), "s009", "fails")
                     self.assertEqual(1, s9["slide_changed_frames"])
 
     def test_s006_s009_a_slow_drift_that_every_frame_follows_still_fails_it(self) -> None:
         # Wrong if: a frame is compared with the one before, so that a drift of 0.001 a frame passes.
         drift = [0.5 + 0.001 * i for i in range(100)]
         lines = slide("slide-read", drift, 0, 0, 0, [2, 3])
-        s9 = self.form(self.reckon(session(slide_read=lines)), "s009", "fails")
+        s9 = self.form(self.both(session(slide_read=lines)), "s009", "fails")
         self.assertEqual(99, s9["slide_changed_frames"])
 
     def test_s006_s009_the_first_second_is_not_compared_and_the_first_counted_frame_is_the_pattern(self) -> None:
         # Wrong if: the warm-up frames set the pattern, or are counted as differing from it.
         lines = slide("slide-read", 0.3, 0, 0, 0, [2, 3], warm=dict(sr=0.9, sm=0.7, mk=5, mkd=0.5))
-        s9 = self.form(self.reckon(session(slide_read=lines)), "s009", "holds")
+        s9 = self.form(self.both(session(slide_read=lines)), "s009", "holds")
         self.numbers_are(s9, slide_changed_frames=0)
 
     def test_s006_s009_a_readback_that_is_not_ok_fails_it(self) -> None:
@@ -100,13 +100,13 @@ class Slides(Reckoned):
         for key, (sr, sm, sq, mk, diff) in SLIDES.items():
             with self.subTest(leg=key):
                 lines = slide(key.replace("_", "-"), sr, sm, sq, mk, diff, bad=3)
-                s9 = self.form(self.reckon(session(**{key: lines})), "s009", "fails")
+                s9 = self.form(self.both(session(**{key: lines})), "s009", "fails")
                 self.numbers_are(s9, slid_not_ok=1, slid_lines=30)
 
     def test_s006_s009_the_diff_alone_does_not_fail_it(self) -> None:
         # Wrong if: the reckoning works ok out again from diff_max and its own bound.
         lines = slide("slide-read", 0.5, 0, 0, 0, [90, 91])
-        s9 = self.form(self.reckon(session(slide_read=lines)), "s009", "holds")
+        s9 = self.form(self.both(session(slide_read=lines)), "s009", "holds")
         self.numbers_are(s9, slid_diff_max=91, slid_not_ok=0)
 
     def test_s006_s009_a_cover_line_with_something_missing_fails_it_on_each_slide_leg(self) -> None:
@@ -115,7 +115,7 @@ class Slides(Reckoned):
             for kind in ("tiles", "chars", "squares", "stitches"):
                 with self.subTest(leg=key, kind=kind):
                     lines = slide(key.replace("_", "-"), sr, sm, sq, mk, diff, gone={kind: 2})
-                    out = self.reckon(session(**{key: lines}))
+                    out = self.both(session(**{key: lines}))
                     s9 = self.form(out, "s009", "fails")
                     self.assertEqual(2, s9["cover_missing"])
                     # Wrong if: every cover line is summed for statement 2 too: its sum is over its four legs.
@@ -126,7 +126,7 @@ class Slides(Reckoned):
         for key, (sr, sm, sq, mk, diff) in SLIDES.items():
             with self.subTest(leg=key):
                 lines = [x for x in slide(key.replace("_", "-"), sr, sm, sq, mk, diff) if not x.startswith("slid ")]
-                self.lacks(self.reckon(session(**{key: lines})), "s009", "slid")
+                self.lacks(self.both(session(**{key: lines})), "s009", "slid")
 
 
 class Uploads(Reckoned):
@@ -145,14 +145,14 @@ class Uploads(Reckoned):
                 lines = leg(name, [16] * len(fields.get("uploads", [])), **fields)
                 if name == "slide-read":
                     lines = slide(name, 0.5, 0, 0, 0, [2, 3], uploads=fields["uploads"])
-                s9 = self.form(self.reckon(session(**{key: lines})), "s009", "fails")
+                s9 = self.form(self.both(session(**{key: lines})), "s009", "fails")
                 self.assertEqual(1, s9["upload_frames"])
 
     def test_s006_s009_a_frame_of_the_first_second_counts_for_the_uploads(self) -> None:
         # Wrong if: the uploads are read from the frames counted alone.
         lines = leg("pinch-60k", [16] * 100, sheet="full", read_low=5.75, p=[3] * 50 + [12] * 50,
                     plates=[60000] * 50 + [8000] * 50, warm=dict(uploads=6))  # fmt: skip
-        s9 = self.form(self.reckon(session(pinch_60k=lines)), "s009", "fails")
+        s9 = self.form(self.both(session(pinch_60k=lines)), "s009", "fails")
         self.assertEqual(4, s9["upload_frames"])
 
     def test_s006_s009_an_upload_in_each_leg_but_wake_counts_and_in_wake_does_not(self) -> None:
@@ -166,12 +166,12 @@ class Uploads(Reckoned):
                 at = next(k for k, x in enumerate(lines) if x.startswith("frame at=") and float(x.split()[1][3:]) >= 1000)
                 self.assertIn(" uploads=0 ", lines[at])
                 lines[at] = lines[at].replace(" uploads=0 ", " uploads=1 ")
-                s9 = self.form(self.reckon(session(**{name.replace("-", "_"): lines})), "s009", "fails")
+                s9 = self.form(self.both(session(**{name.replace("-", "_"): lines})), "s009", "fails")
                 self.assertEqual(1, s9["upload_frames"])
 
     def test_s006_s009_the_leg_after_waking_may_write(self) -> None:
         # Wrong if: wake is held to the rule, which is for a leg that only slides or pinches.
-        out = self.reckon(session(wake=leg("wake", [16] * 100, secs=10, uploads=5)))
+        out = self.both(session(wake=leg("wake", [16] * 100, secs=10, uploads=5)))
         self.numbers_are(self.form(out, "s009", "holds"), upload_frames=0)
 
     def test_s006_s009_the_first_frame_after_a_change_of_sheet_may_write_and_no_other(self) -> None:
@@ -188,14 +188,14 @@ class Uploads(Reckoned):
         ]
         for why, lines, count in cases:
             with self.subTest(why=why):
-                s9 = self.form(self.reckon(session(owner_read=lines)), "s009", "fails" if count else "holds")
+                s9 = self.form(self.both(session(owner_read=lines)), "s009", "fails" if count else "holds")
                 self.assertEqual(count, s9["upload_frames"])
 
     def test_s006_s009_a_sheet_change_spares_no_frame_of_another_leg(self) -> None:
         # Wrong if: the sparing of owner-read is taken for every leg.
         lines = leg("owner-steady", [16] * 20, hand=1, secs=60, uploads=[0, 0, 3] + [0] * 17)
         lines.insert(7, "set name=sheet value=mid at=1 p=7")
-        s9 = self.form(self.reckon(session(owner_steady=lines)), "s009", "fails")
+        s9 = self.form(self.both(session(owner_steady=lines)), "s009", "fails")
         self.assertEqual(1, s9["upload_frames"])
 
 
@@ -208,21 +208,21 @@ class Pinch(Reckoned):
             for after, verdict, change in ((0.8, "holds", 0.1), (0.8001, "fails", 0.1001)):
                 with self.subTest(field=field, after=after):
                     parts = session(pinch_steps=pinch(**{field: [0.7] + [after] * 7}))
-                    s9 = self.form(self.reckon(parts), "s009", verdict)
+                    s9 = self.form(self.both(parts), "s009", verdict)
                     self.numbers_are(s9, pinch_steps_change_max=change)
 
     def test_s006_s009_the_largest_change_is_the_largest_of_the_three_strengths(self) -> None:
         # Wrong if: only sr is read, or the change is signed (a fall is a change as a rise is).
-        s9 = self.form(self.reckon(session(pinch_steps=pinch(sm=[0.9, 0.9, 0.82, 0.82, 0.82, 0.82, 0.82, 0.82]))), "s009", "holds")
+        s9 = self.form(self.both(session(pinch_steps=pinch(sm=[0.9, 0.9, 0.82, 0.82, 0.82, 0.82, 0.82, 0.82]))), "s009", "holds")
         self.numbers_are(s9, pinch_steps_change_max=0.08)
-        s9 = self.form(self.reckon(session(pinch_steps=pinch(sq=[0.0, 0.0, 0.2, 0.0, 0.0, 0.0, 0.0, 0.0]))), "s009", "fails")
+        s9 = self.form(self.both(session(pinch_steps=pinch(sq=[0.0, 0.0, 0.2, 0.0, 0.0, 0.0, 0.0, 0.0]))), "s009", "fails")
         self.numbers_are(s9, pinch_steps_change_max=0.2)
 
     def test_s006_s009_a_mark_that_changes_by_more_than_0_1_in_a_frame_fails_it(self) -> None:
         # Wrong if: mkd is read on the slides alone.
         for mkd, verdict in (([0, 0, 0.1, 0, 0, 0, 0, 0], "holds"), ([0, 0, 0.1001, 0, 0, 0, 0, 0], "fails")):
             with self.subTest(mkd=mkd[2]):
-                s9 = self.form(self.reckon(session(pinch_steps=pinch(mkd=mkd))), "s009", verdict)
+                s9 = self.form(self.both(session(pinch_steps=pinch(mkd=mkd))), "s009", verdict)
                 self.numbers_are(s9, pinch_steps_mkd_max=mkd[2])
 
     def test_s006_s009_the_frames_of_the_first_second_are_in_the_pinchs_changes(self) -> None:
@@ -231,24 +231,24 @@ class Pinch(Reckoned):
         last_of_first_second = next(k for k, x in enumerate(lines) if x.startswith("frame at=999 "))
         self.assertIn(" sr=0 ", lines[last_of_first_second])
         lines[last_of_first_second] = lines[last_of_first_second].replace(" sr=0 ", " sr=0.4 ")
-        s9 = self.form(self.reckon(session(pinch_steps=lines)), "s009", "fails")
+        s9 = self.form(self.both(session(pinch_steps=lines)), "s009", "fails")
         self.numbers_are(s9, pinch_steps_change_max=0.4, pinch_steps_mkd_max=0.055)
         lines = pinch()
         self.assertIn(" mkd=0 ", lines[last_of_first_second])
         lines[last_of_first_second] = lines[last_of_first_second].replace(" mkd=0 ", " mkd=0.3 ")
-        s9 = self.form(self.reckon(session(pinch_steps=lines)), "s009", "fails")
+        s9 = self.form(self.both(session(pinch_steps=lines)), "s009", "fails")
         self.numbers_are(s9, pinch_steps_mkd_max=0.3, pinch_steps_change_max=0.06)
 
     def test_s006_s009_the_pinch_needs_two_frames(self) -> None:
         # Wrong if: a leg of one frame passes for a pinch with no change.
         one = [leg_line("pinch-steps", secs=0), frame(1000, 16)]
-        self.lacks(self.reckon(session(pinch_steps=one)), "s009", "pinch-steps")
+        self.lacks(self.both(session(pinch_steps=one)), "s009", "pinch-steps")
 
 
 class Answer(Reckoned):
     def test_s006_s009_a_session_that_does_not_say_it_was_steady_fails_it(self) -> None:
         # Wrong if: the answer is not read, or 0 is taken as yes.
-        s9 = self.form(self.reckon(session(steady=["answer name=steady value=0"])), "s009", "fails")
+        s9 = self.form(self.both(session(steady=["answer name=steady value=0"])), "s009", "fails")
         self.assertEqual(0, s9["steady"])
 
 
@@ -263,7 +263,7 @@ class Lacking(Reckoned):
             ("steady", "steady"),
         ):
             with self.subTest(part=part):
-                out = self.reckon(session(**{key: None}))
+                out = self.both(session(**{key: None}))
                 self.lacks(out, "s009", part)
                 names = NAMES["s002"] - {n for n in NAMES["s002"] if n.startswith("slide_read_")} if key == "slide_read" else None
                 for other in RESULT_FILES:
@@ -272,7 +272,7 @@ class Lacking(Reckoned):
 
     def test_s006_s009_a_slide_leg_with_only_a_first_second_is_missing(self) -> None:
         # Wrong if: a leg with no frame counted passes with every change 0.
-        out = self.reckon(session(slide_near=leg("slide-near", [], sr=1, sm=0, sq=0.5, mk=0)))
+        out = self.both(session(slide_near=leg("slide-near", [], sr=1, sm=0, sq=0.5, mk=0)))
         self.lacks(out, "s009", "slide-near")
 
 

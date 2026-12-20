@@ -1,8 +1,15 @@
 // The harness's page. It leads a session through its parts in order, draws the sheets of file
 // 08 as design C2 has them, moves the camera along the legs, and writes the log in the form of
-// harness/F.6/SESSION.md (round 5a).
+// harness/F.6/SESSION.md. The application says which round the session is of (`plan.round`):
+// `5a` (`--sitting 5a`), `5b` (`--sitting 5b`), `both` (`--scripted`, the parts of 5a and then
+// those of 5b) or `sleep` (`--sleep`).
 //
-// The session, part by part (the plan of round five, section 2):
+// Round 5b (the plan of round 5b, section 2) begins with its own start: the start lines, the
+// trial, the atlas at the height kept, the `kept` line, one reply each of `mid` and `full`, and
+// their scenes drawn once. Its parts follow, from `ROUND_B_PARTS`; every one runs on `KEPT`.
+// A scripted run writes the `kept` line once 5a's parts are done, and goes on to the same parts.
+//
+// Round 5a's session, part by part (the plan of round five, section 2):
 // 0. The start: the start lines, the trial of the scene's means, the face and the atlas, the
 //    replies of `mid` and `full`, the scenes of the three sheets built and drawn once, and the
 //    leg `shader-check`. Where the `power` line does not say mains power with Low Power Mode
@@ -26,14 +33,41 @@
 import { reading } from "./count.js";
 import { invoke, line, raw, flush, num } from "./log.js";
 import { ask, sameSheet } from "./reply.js";
-import { makeApplication, readPixel, channels, strength, PAPER, BLANK } from "./draw.js";
-import { Atlas } from "./atlas.js";
+import { makeApplication, readPixel, channels, strength, clamp, PAPER, BLANK } from "./draw.js";
+import { Atlas, HEIGHT as ATLAS_HEIGHT } from "./atlas.js";
+import { KEPT, FAMILY_REST_MS, FADE_MS, marksOf } from "./kept.js";
 import { drawPictures, pictureSource } from "./marks.js";
 import { Scene, P_NEAR, SQUARES_PX, SLID_KINDS } from "./scene.js";
 import { frameUniforms } from "./batch.js";
 import { runTrials, aimAt } from "./trial.js";
+import { HitTable, Finger, touchSelects, padToSheet, sheetToPad, offBlock } from "./select.js";
+import { showNamed } from "./named.js";
+import { chooseTargets, onStage, apart } from "./choices.js";
+import { FamilyIndex } from "./families.js";
 
 const PIXI = window.PIXI;
+
+/**
+ * Keys in a run with the pad (the plan of round 5b, section 6, "Keys"). There the application's key
+ * monitor sees every key-down of the application first and sends every one but T on the pad's
+ * channel as a `key` message, and the web view would hear each key twice. This listener, the
+ * page's first on `window` and in the capture phase, stops every trusted key-down there once the
+ * application has said that its monitor is in place (`pad_hello`), and the page hears each key
+ * once, from the channel (`onKeyMessage`). A key held with Command keeps its default, so that the
+ * menu's Command-Q still closes the window: unit F.1's page kept it for that reason, since a
+ * key-down whose default the page prevents is not handed on to the menu. In every other run
+ * nothing is stopped, and a scripted run's keys go through `play` as in round 5a.
+ */
+const nativeKeys = { on: false };
+window.addEventListener(
+  "keydown",
+  (event) => {
+    if (!nativeKeys.on || !event.isTrusted) return;
+    event.stopImmediatePropagation();
+    if (!event.metaKey) event.preventDefault();
+  },
+  true,
+);
 
 /** The legs' lengths, in seconds. */
 const LEG_S = 20;
@@ -308,10 +342,10 @@ function layoutStage(kind) {
   canvas.style.left = `${left}px`;
   canvas.style.top = `${top}px`;
   app.renderer.resize(width, height);
-  const band = element("note");
+  const band = element("band");
   band.style.left = `${Math.max(left, 0)}px`;
   band.style.top = `${top + height + 8}px`;
-  band.style.maxWidth = `${Math.max(width, 320) - 22}px`;
+  band.style.maxWidth = `${Math.max(width, 320)}px`;
   if (changed) {
     line("stage", {
       kind,
@@ -327,20 +361,49 @@ function layoutStage(kind) {
 
 // ---------------------------------------------------------------- the owner's hands
 
-/** The camera of an owner's leg, moved by two fingers on the trackpad. */
-const hands = { on: false, camera: null, min: 0, max: 0, slides: 0, pinches: 0, gesture: null, scene: null };
+/**
+ * The camera of an owner's leg, moved by two fingers on the trackpad. `on`: the web view's own
+ * slides and pinches move it, and `=` and `-` (round 5a's legs). `keys`: `=` and `-` alone, in round
+ * 5b's legs with the pad, whose slides and pinches come on the pad's channel. `disc`: where not
+ * null, the radius in units within which the stage's centre is held of the sheet's middle, in
+ * place of the box of round 5a's legs.
+ */
+const hands = { on: false, keys: false, disc: null, camera: null, min: 0, max: 0, slides: 0, pinches: 0, gesture: null, scene: null };
 
 /**
  * Gives the owner's hands `scene` with the camera `camera` (kept by reference, so that a sheet
- * left and shown again keeps its place), `p` held between `min` and `max`.
+ * left and shown again keeps its place), `p` held between `min` and `max`. With `disc`, the
+ * stage's centre is held within the sheet's reach of its middle (decision 5 of round 5b's brief).
  */
-function setHands(scene, camera, min, max) {
+function setHands(scene, camera, min, max, disc = false) {
   hands.scene = scene;
   hands.camera = camera;
   hands.min = min;
   hands.max = max;
+  hands.disc = disc ? sheetReach(scene) : null;
   hands.gesture = null;
   zoomAt(camera.p);
+}
+
+/** Each scene's reach, worked out once. */
+const reaches = new Map();
+
+/**
+ * The sheet's reach, as the application's `sheet` line gives it: the greatest distance from the
+ * sheet's middle of a block's furthest corner, in units, each corner taken with the larger
+ * `|x|` of its block and the larger `|y|`.
+ */
+function sheetReach(scene) {
+  if (!reaches.has(scene.name)) {
+    let most = 0;
+    for (let k = 0; k < scene.count; k++) {
+      const x = Math.max(Math.abs(scene.ti[k]), Math.abs(scene.ti[k] + scene.tw[k]));
+      const y = Math.max(Math.abs(2 * scene.tj[k]), Math.abs(2 * scene.tj[k] + 2));
+      most = Math.max(most, Math.hypot(x, y));
+    }
+    reaches.set(scene.name, most);
+  }
+  return reaches.get(scene.name);
 }
 
 /** A pinch to `p` about a point of the window (`sx`, `sy`, in px), or about the stage's centre. */
@@ -356,10 +419,21 @@ function zoomAt(p, sx, sy) {
   holdOnSheet();
 }
 
-/** The stage's centre is kept on the sheet. */
+/**
+ * The stage's centre is kept on the sheet: within the box of the sheet's reach across and down, or
+ * where the hands have a disc, within it.
+ */
 function holdOnSheet() {
   const s = hands.scene;
   const c = hands.camera;
+  if (hands.disc !== null) {
+    const d = Math.hypot(c.cx, c.cy);
+    if (d > hands.disc) {
+      c.cx *= hands.disc / d;
+      c.cy *= hands.disc / d;
+    }
+    return;
+  }
   c.cx = Math.min(s.reachX, Math.max(-s.reachX, c.cx));
   c.cy = Math.min(s.reachY, Math.max(-s.reachY, c.cy));
 }
@@ -399,7 +473,7 @@ window.addEventListener("gestureend", (event) => {
 });
 // The keys `=` and `-` bring the sheet nearer and further by `zoom_step` (file 08 section 4.8).
 window.addEventListener("keydown", (event) => {
-  if (!hands.on || event.metaKey || event.ctrlKey || event.altKey) return;
+  if ((!hands.on && !hands.keys) || event.metaKey || event.ctrlKey || event.altKey) return;
   const k = keyOf(event.code);
   if (k === "=") zoomAt(hands.camera.p * ZOOM_STEP);
   else if (k === "-") zoomAt(hands.camera.p / ZOOM_STEP);
@@ -432,6 +506,278 @@ window.addEventListener("keydown", (event) => {
   const c = running.camera;
   line("seen", { what, leg: running.name, at: sinceLegBegan(), p: c.p, cx: c.cx, cy: c.cy });
 });
+
+// ---------------------------------------------------------------- the finger (round 5b)
+
+/**
+ * What round 5b's start builds for each of `mid` and `full` once their scenes are made (the plan of
+ * round 5b, section 6): `hit`, the table of which tile holds each step. Kept by sheet, apart from
+ * the scene, so that a scene made again from what the page keeps needs only its batches again.
+ */
+const indexes = {};
+
+/** The application's clock, on which the channel's messages give their `at` (file 03 section 4.1). */
+const coreNow = () => invoke("now");
+
+/** `family_rest_ms` in force (file 08 section 4.16): 180 ms, which only the owner's `[` and `]` change. */
+let familyRestMs = FAMILY_REST_MS;
+
+/** The leg whose finger's touches the page takes now, or null: `{ scene, select, hook }`. */
+let touchLeg = null;
+/** Whether the leg that runs moves its camera, the owner's hands', by the channel's slides and pinches. */
+let movesLeg = false;
+/** The channel's scroll and magnify messages and the pen's messages applied since the frame before. */
+const applied = { events: 0, touches: 0 };
+const finger = new Finger();
+/**
+ * A scripted run's check outside the legs, which takes the pen's messages or the channel's slides
+ * in their place while it waits for them: `{ pen(event) }` or `{ move(event) }`, or null.
+ */
+let probe = null;
+/** The part of the plan of round 5b's section 2 in hand, 0 to 6, which `pad.jsonl` is told with each leg. */
+let padPart = 0;
+
+/**
+ * Changes the selection of `scene` to `tile` (by `ord`, or -1 for none) where it differs, and
+ * writes its `select` line where a leg runs: `by` is the pen's `down`, `move` or `cancel`, or the
+ * page's own `script`; `at` is the leg's time, which the page's script gives from its frame.
+ * Returns whether the selection changed.
+ */
+function select(scene, tile, by, at = sinceLegBegan()) {
+  if (scene.selected === tile) return false;
+  scene.selected = tile;
+  scene.selectedAt = at;
+  scene.selectedBy = by === "script" ? "script" : "touch";
+  if (running) {
+    line("select", {
+      at,
+      leg: running.name,
+      what: tile >= 0 ? "tile" : "none",
+      tile: tile >= 0 ? scene.reply.tiles[tile].node : "none",
+      by,
+      p: running.camera ? running.camera.p : 0,
+    });
+  }
+  return true;
+}
+
+/**
+ * One of the pen's messages, `{ kind, x, y, at }` in file 03's form: `x` and `y` from 0 to 1 from
+ * the trackpad's upper left, `at` on the application's clock. Where a leg takes the finger's
+ * touches it goes through the finger's rule of the lift over that leg's scene, at the camera of the
+ * frame on the stage, and then to the leg's own hook; anywhere else it is left.
+ */
+function onPen(event) {
+  if (probe && probe.pen) {
+    probe.pen(event);
+    return;
+  }
+  const taking = touchLeg;
+  if (!taking || !running || !running.camera) return;
+  applied.touches += 1;
+  const scene = taking.scene;
+  const camera = running.camera;
+  const hit = indexes[scene.name].hit;
+  const under = (x, y) => {
+    if (!taking.select || !touchSelects(camera.p, values)) return null;
+    const point = padToSheet(x, y, camera, stage);
+    return hit.at(point.x, point.y);
+  };
+  const before = scene.selected;
+  finger.take(event, under, () => scene.selected, (tile, by) => select(scene, tile, by));
+  if (taking.hook) taking.hook(event, before);
+}
+
+/**
+ * One of the channel's slides or pinches, `{ kind: "scroll", dx, dy, at }` or `{ kind: "magnify",
+ * by, x, y, at }` (file 03 section 3.1). Where the leg that runs moves its camera by them (the
+ * played `events-60k`, and the owner's legs with the pad), a `scroll` moves the camera by `-dx / p`
+ * and `-dy / p` units, since `dx` and `dy` are how far the system says the content moves, and a
+ * `magnify` sets `p` to `p * (1 + by)` about the stage's point `(x * width, y * height)`, both
+ * through the owner's hands' `zoomAt` and `holdOnSheet`; in every other leg it is left.
+ */
+function onMove(event) {
+  if (probe && probe.move) {
+    probe.move(event);
+    return;
+  }
+  if (!movesLeg || !hands.camera) return;
+  applied.events += 1;
+  const c = hands.camera;
+  if (event.kind === "scroll") {
+    hands.slides += 1;
+    c.cx -= event.dx / c.p;
+    c.cy -= event.dy / c.p;
+    holdOnSheet();
+  } else {
+    hands.pinches += 1;
+    zoomAt(c.p * (1 + event.by), stage.left + event.x * stage.width, stage.top + event.y * stage.height);
+  }
+}
+
+/**
+ * A key from the application's key monitor, `{ code, repeat, shift, meta, control, option }`, in a
+ * run with the pad: dispatched on `window` as an untrusted key-down of the same code, repeat and
+ * modifier keys, as a scripted run's `play` dispatches its keys, so that every listener of the page
+ * hears it as it would hear the web view's own and chooses as it does now: the panels and F and G
+ * take no repeat, and `=`, `-`, `[` and `]` step at each.
+ */
+function onKeyMessage(message) {
+  if (!nativeKeys.on) return;
+  window.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      code: message.code,
+      key: keyOf(message.code) ?? "",
+      repeat: message.repeat === true,
+      shiftKey: message.shift === true,
+      metaKey: message.meta === true,
+      ctrlKey: message.control === true,
+      altKey: message.option === true,
+    }),
+  );
+}
+
+/**
+ * The pad as the page knows it from the application's `mode` messages: whether it is held, and
+ * whether the hold is the trial; whether the page asks for a hold now (`pad_ask`); what waits for
+ * the next hold and the next let-go; the last let-go's message; whether an owner's leg holds the pad
+ * now (`leg`, from its hold to its last frame); and the cause that let the pad go meanwhile, which
+ * cuts that leg short.
+ */
+const hold = { on: false, trial: false, asked: false, onHeld: null, onLetGo: null, last: null, leg: false, cut: null };
+
+/**
+ * The application says the pad was held or let go (`{ kind: "mode", on, trial, cause }`), or that a
+ * hold was refused (with `refused`, which its own `refused` message writes). Each change writes a
+ * `pad` line, its `at` the leg's time where a leg runs and `none` otherwise. A let-go with a cause
+ * other than the page's own while an owner's leg holds the pad cuts that leg short. A hold that the
+ * page did not ask for is let go at once (the plan of round 5b, section 2).
+ */
+function onMode(message) {
+  if (message.refused !== undefined) return;
+  const at = running ? sinceLegBegan() : "none";
+  if (message.on) {
+    hold.on = true;
+    hold.trial = message.trial === true;
+    line("pad", { on: 1, cause: "key", trial: hold.trial ? 1 : 0, at });
+    showHold();
+    if (!hold.asked) {
+      invoke("leave_write_mode").catch(() => {});
+      return;
+    }
+    hold.asked = false;
+    if (hold.onHeld) hold.onHeld("held");
+  } else {
+    hold.on = false;
+    hold.last = message;
+    line("pad", { on: 0, cause: message.cause ?? "none", trial: message.trial === true ? 1 : 0, at });
+    showHold();
+    if (hold.leg && message.cause !== "page" && hold.cut === null) hold.cut = message.cause ?? "none";
+    if (hold.onLetGo) hold.onLetGo(message);
+  }
+}
+
+/** Whether the band shows the pad's line: from round 5b's start on. */
+const padBand = { on: false };
+
+/**
+ * The band's line of the pad, in every part of round 5b (the plan of round 5b, section 2): whether
+ * it is held, and while it is, the first three steps of the way out.
+ */
+function showHold() {
+  const band = element("pad");
+  if (!padBand.on) {
+    band.className = "";
+    return;
+  }
+  band.textContent = hold.on
+    ? "The pad is held. Escape gives the pointer back. Or wait 60 seconds without touching. Or press Option-Shift-Command-Escape."
+    : "The pad is free: the pointer is yours.";
+  band.className = hold.on ? "shown held" : "shown";
+}
+
+/** What the application sends on the pad's channel, by its `kind`. */
+function onChannel(message) {
+  switch (message.kind) {
+    case "down":
+    case "move":
+    case "up":
+    case "cancel":
+      onPen(message);
+      break;
+    case "scroll":
+    case "magnify":
+      onMove(message);
+      break;
+    case "refused":
+      onRefused(message);
+      break;
+    case "mode":
+      onMode(message);
+      break;
+    case "key":
+      onKeyMessage(message);
+      break;
+    default:
+      break;
+  }
+}
+
+/**
+ * Opens the pad's channel (file 03 section 3.1, `pad_stream`), in every session with a window,
+ * before anything else: the pen's messages and the slides and pinches come on it, the trackpad's
+ * in the owner's sitting of 5b and the played ones in a scripted run, and in the owner's sitting the
+ * keys of the application's key monitor and the pad's holds and let-goes. The web view's own keys
+ * are stopped only where the application says that its monitor is in place.
+ */
+async function openChannel() {
+  const channel = new window.__TAURI__.core.Channel();
+  channel.onmessage = onChannel;
+  hello = await invoke("pad_hello", { channel });
+  nativeKeys.on = hello.sitting === "5b" && hello.monitor === true;
+}
+
+/** What the application said of this start as the channel opened (`pad_hello`): its durations among it. */
+let hello = null;
+
+/** Tells the application the part in hand and the leg's name, which every line of `pad.jsonl` is given. */
+function setPadPart(n, tag = "") {
+  padPart = n;
+  return invoke("pad_part", { part: n, tag });
+}
+
+/**
+ * Touches that a scripted run plays, as the trackpad's would come: each step `{ at, id, phase, x,
+ * y }` at a time of the leg, the touch `id` beginning, moving or ending at (x, y) of the trackpad
+ * from its upper left. The steps due by a frame of the leg are sent together, by the first frame
+ * at or after their time, to the application (`play_touches`), given from the trackpad's lower left
+ * as AppKit gives a touch, so that the application's flip of `y` is walked through; there they go
+ * through the application's rule of the pen, and its messages come back on the channel as the
+ * trackpad's would. Each batch is sent once the one before has been taken, so none overtakes another.
+ */
+class Player {
+  constructor(leg) {
+    this.leg = leg;
+    this.steps = [];
+    this.sent = Promise.resolve();
+  }
+
+  /** Adds a batch of steps, each `at` in ms of the leg, and writes its `played` line. */
+  add(steps) {
+    this.steps.push(...steps);
+    this.steps.sort((a, b) => a.at - b.at);
+    line("played", { what: "touches", leg: this.leg, n: steps.length });
+  }
+
+  /** Sends every step due by the leg's time `at`. */
+  frame(at) {
+    const due = [];
+    while (this.steps.length > 0 && this.steps[0].at <= at) due.push(this.steps.shift());
+    if (due.length === 0) return;
+    const touches = due.map((step) => ({ id: step.id, phase: step.phase, x: step.x, y: 1 - step.y }));
+    this.sent = this.sent.then(() => invoke("play_touches", { touches }));
+  }
+}
 
 // ---------------------------------------------------------------- the legs
 
@@ -563,8 +909,18 @@ function slidReader(scene, kinds) {
  * values in force, or is a function that gives them for each frame, as in `shader-check`.
  * `band(camera)`, where given, is the band's text for each frame; otherwise the band counts the
  * seconds left. The lines are sent after the leg.
+ *
+ * Round 5b's legs give `roundB`: their frame lines gain `events`, `touches`, `sel` and `fam`
+ * (harness/F.6/SESSION.md), and the application is told the leg's name for `pad.jsonl`. `touch`,
+ * where given (`{ select, hook }`), makes the leg take the finger's touches over its scene; `moves`
+ * makes the channel's slides and pinches move the owner's hands' camera, which `path` then gives;
+ * `before(k, at, camera)` runs before a frame is drawn, for what the page's script changes in
+ * it; `families` makes a selection that rests light its families
+ * (file 08 section 4.18), in that frame, before it is drawn; `extra` holds fields that the leg line
+ * gains. Each leg of round 5b writes its `first` line at its second frame, and its frame lines
+ * gain `lag`, the time from the frame's timestamp to its callback.
  */
-async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = false, slid = null, after = null, about = "", band = null }) {
+async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = false, slid = null, after = null, about = "", band = null, roundB = false, touch = null, before: ahead = null, families = false, moves = false, extra = {} }) {
   hide();
   const ratio = window.devicePixelRatio;
   const valuesOf = typeof v === "function" ? v : () => v;
@@ -582,9 +938,11 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
     p_from: pFrom,
     p_to: pTo,
     secs,
+    ...extra,
   });
   await flush();
   tell(`leg ${name}`);
+  if (roundB) await setPadPart(padPart, name);
   activate(current);
   current.restartMarks();
   const total = secs * 1000;
@@ -593,6 +951,37 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
   let nextRead = null;
   let shown = null;
   running = { name, start: null, camera: null };
+  applied.events = 0;
+  applied.touches = 0;
+  if (touch) {
+    finger.reset();
+    touchLeg = { scene: current, ...touch };
+  }
+  movesLeg = moves;
+  /** The selection the frame before drew, for the frame's `sel`. */
+  let lastSelected = current.selected;
+  if (roundB && current.lights) current.lights.reset(current.selected);
+  /** The callback's beginning and the script's time in the leg's first frame, for its `first` line. */
+  let firstBegan = 0;
+  let firstScript = 0;
+  /** Writes a `family` line in the form's order, with the leg's name. */
+  const family = (f) =>
+    line("family", {
+      lit_at: f.lit_at,
+      arrive_ms: f.arrive_ms,
+      build_ms: f.build_ms,
+      leg: name,
+      tile: f.tile,
+      families: f.families,
+      words: f.words,
+      threads: f.threads,
+      bars: f.bars,
+      knots: f.knots,
+      rest_ms: f.rest_ms,
+      p: f.p,
+      by: f.by,
+      whole: f.whole,
+    });
   await new Promise((resolve, reject) => {
     let k = 0;
     let start = null;
@@ -607,7 +996,8 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
           running.start = now;
         }
         const at = now - start;
-        const camera = path(k, at);
+        // An owner's leg of round 5b ends at once where the pad was let go during it (`hold.cut`).
+        const camera = roundB && hand && hold.cut !== null ? null : path(k, at);
         if (camera === null) {
           resolve();
           return;
@@ -619,17 +1009,42 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
           current.restartMarks();
         }
         running.camera = camera;
+        if (ahead) ahead(k, at, camera);
+        const lights = roundB ? current.lights : null;
+        const fam = lights
+          ? lights.frame(at, {
+              scene: current,
+              since: current.selectedAt ?? 0,
+              by: current.selectedBy ?? "script",
+              on: families,
+              rest: familyRestMs,
+              p: camera.p,
+              write: family,
+            })
+          : 0;
         const m = current.prepare(camera, valuesOf(), stage, ratio);
         app.render();
         const counted = reading();
         const scriptMs = performance.now() - began;
         const st = current.strengths;
         const d = current.drawn;
+        const sel = current.selected !== lastSelected ? 1 : 0;
+        lastSelected = current.selected;
+        if (k === 0) {
+          firstBegan = began;
+          firstScript = scriptMs;
+        } else if (k === 1 && roundB) {
+          line("first", { leg: name, gap_ms: began - firstBegan, script_ms: firstScript });
+        }
         if (k > 0) {
+          const lag = Math.round((began - now) * 10) / 10;
+          const more = roundB ? ` events=${applied.events} touches=${applied.touches} sel=${sel} fam=${fam} lag=${num(lag)}` : "";
           raw(
-            `frame at=${num(at)} ms=${num(now - before)} p=${num(camera.p)} cx=${num(camera.cx)} cy=${num(camera.cy)} calls=${counted.calls - last.calls} plates=${d.plates} chars=${d.chars} squares=${d.squares} stitches=${d.stitches} signs=${d.signs} marks=${d.marks} uploads=${counted.uploads - last.uploads} script_ms=${num(scriptMs)} sr=${num(st.sr)} sm=${num(st.sm)} sq=${num(st.sq)} mk=${num(m.mk)} mkd=${num(m.mkd)} mk_on=${m.mkOn} mk_mid=${m.mkMid}`,
+            `frame at=${num(at)} ms=${num(now - before)} p=${num(camera.p)} cx=${num(camera.cx)} cy=${num(camera.cy)} calls=${counted.calls - last.calls} plates=${d.plates} chars=${d.chars} squares=${d.squares} stitches=${d.stitches} signs=${d.signs} marks=${d.marks} uploads=${counted.uploads - last.uploads} script_ms=${num(scriptMs)} sr=${num(st.sr)} sm=${num(st.sm)} sq=${num(st.sq)} mk=${num(m.mk)} mkd=${num(m.mkd)} mk_on=${m.mkOn} mk_mid=${m.mkMid}${more}`,
           );
         }
+        applied.events = 0;
+        applied.touches = 0;
         if (k % COVER_EVERY === 0) {
           kept.push({ scene: current, at, camera: { ...camera }, runs: current.keepRuns(), sr: st.sr, sq: st.sq });
         }
@@ -662,9 +1077,12 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
     requestAnimationFrame(step);
   });
   running = null;
+  touchLeg = null;
+  movesLeg = false;
   note("");
   for (const each of kept) line("cover", { at: each.at, p: each.camera.p, ...each.scene.cover(each, stage) });
   await flush();
+  if (roundB) await setPadPart(padPart);
 }
 
 /** The legs' length, by the session. */
@@ -1032,7 +1450,7 @@ async function makeAtlas() {
     page_side: atlas.sizes.pageSide,
     cell: atlas.sizes.cell,
     glyph_px: atlas.sizes.glyphPx,
-    height: 0.92,
+    height: ATLAS_HEIGHT,
     pages: atlas.pages,
     glyphs: atlas.count,
     bytes: atlas.bytes,
@@ -1053,6 +1471,14 @@ function makePictures() {
   pictures = { ...drawPictures(window.devicePixelRatio) };
   pictures.source = pictureSource(PIXI, pictures);
   pictures.cellPx = pictures.cell / window.devicePixelRatio;
+}
+
+/**
+ * Round 5b's start: each of `sheets` asked for once as JSON, and written into no `reply` line,
+ * since statement 5 stays round 5a's.
+ */
+async function replyOnce(sheets) {
+  for (const sheet of sheets) replies[sheet] = (await ask(sheet, "json")).reply;
 }
 
 /** Statement 5: each of `mid` and `full` asked for ten times as JSON and ten times as bytes. */
@@ -1087,10 +1513,13 @@ function buildScene(sheet) {
   return new Scene(PIXI, { name: sheet, reply: replies[sheet], states: states[sheet], atlas, pictures, frame, means });
 }
 
-/** Builds the scene of every sheet, sends everything to the graphics chip and draws each once. */
-async function makeScenes() {
+/**
+ * Builds the scene of each of `sheets`, sends everything to the graphics chip and draws each
+ * once: the three sheets, in round 5a and in round 5b alike.
+ */
+async function makeScenes(sheets = ["day", "mid", "full"]) {
   const ratio = window.devicePixelRatio;
-  for (const sheet of ["day", "mid", "full"]) {
+  for (const sheet of sheets) {
     states[sheet] = await invoke("map_states", { sheet });
     const started = performance.now();
     scenes[sheet] = buildScene(sheet);
@@ -1196,6 +1625,12 @@ async function renew() {
     for (const sheet of Object.keys(scenes)) {
       scenes[sheet] = buildScene(sheet);
       scenes[sheet].prime(app.renderer);
+      if (indexes[sheet]) addRoundB(scenes[sheet]);
+    }
+    // The new context has made none of round 5b's programs yet: each scene with an index is drawn
+    // once with them, as 5b's start draws it, so that the first family lit after costs no frame.
+    for (const sheet of Object.keys(scenes)) {
+      if (indexes[sheet]) warmRoundB(scenes[sheet]);
     }
     drawStill(scenes.mid, wakeCamera());
     return 1;
@@ -1812,10 +2247,10 @@ async function startParts(face) {
 }
 
 /**
- * A session, the owner's or a scripted run's, in the parts of the plan's section 2. A scripted
- * run shows each panel for a moment and passes it through the same function as the key; it
- * makes no leg of the owner's, writes no answer, never goes to full screen and never sleeps,
- * and ends by itself.
+ * Round 5a's session (`--sitting 5a`), or a scripted run's, in the parts of the plan of round
+ * five, section 2; a scripted run then goes on to round 5b's parts. A scripted run shows each
+ * panel for a moment and passes it through the same function as the key; it makes no leg of
+ * the owner's, writes no answer, never goes to full screen and never sleeps, and ends by itself.
  */
 async function session(face) {
   const { scripted } = plan;
@@ -1856,6 +2291,1630 @@ async function session(face) {
   await steadinessPart();
   await marksPart();
   await sleepPart(partTitle(5, "sleep"));
+  if (plan.round === "both") {
+    beginRoundB();
+    await makeIndexes();
+    if (!(await roundBParts())) return;
+  }
+  await done();
+}
+
+// ---------------------------------------------------------------- round 5b
+
+/**
+ * The parts of round 5b after its start, in the order of the plan of round 5b, section 2: each
+ * an async function, run in turn in the owner's session of 5b and, after 5a's parts, in a
+ * scripted run. A part that gives `false` has ended the session itself (the trial's pointer, or
+ * Escape's, did not come back), and no part follows it.
+ */
+const ROUND_B_PARTS = [looksPart, familiesPart, wayOutPart, movingPart, namedPart, familyPart];
+
+/**
+ * Round 5b begins: the `kept` line, once, and every leg from here on runs on `KEPT`, whatever
+ * the reading part of 5a set in a scripted run.
+ */
+function beginRoundB() {
+  const { marksLow, marksHigh, pFar } = marksOf(KEPT);
+  line("kept", {
+    read_low: KEPT.readLow,
+    read_high: KEPT.readHigh,
+    height: KEPT.height,
+    unmet: KEPT.unmet,
+    marks_low: marksLow,
+    marks_high: marksHigh,
+    p_far: pFar,
+    family_rest_ms: FAMILY_REST_MS,
+    fade_ms: FADE_MS,
+  });
+  Object.assign(values, KEPT);
+  padBand.on = true;
+  showHold();
+}
+
+/** Round 5b's parts, in turn. Gives whether they all came to their end. */
+async function roundBParts() {
+  await flush();
+  for (const each of ROUND_B_PARTS) {
+    if ((await each()) === false) return false;
+  }
+  return true;
+}
+
+/**
+ * Round 5b's start, once the scenes of `sheets` stand: for each, the table of which tile holds each
+ * step (file 08 section 4.15, "Which tile is under a point"), and the scene's lines round a tile.
+ */
+async function makeIndexes(sheets = ["mid", "full"]) {
+  for (const sheet of sheets) {
+    const scene = scenes[sheet];
+    const hit = new HitTable(scene.ti, scene.tj, scene.tw);
+    const family = new FamilyIndex(scene, states[sheet]);
+    indexes[sheet] = { hit, family };
+    const buffersMs = addRoundB(scene);
+    const node = (t) => (t >= 0 ? scene.reply.tiles[t].node : "none");
+    line("index", {
+      sheet,
+      steps: hit.steps,
+      hit_ms: hit.ms,
+      chars: family.chars,
+      family_ms: family.ms,
+      capacity: family.capacity,
+      buffers_ms: buffersMs,
+      near: family.near,
+      near_tile: node(family.nearTile),
+      max: family.max,
+      max_tile: node(family.maxTile),
+    });
+  }
+  for (const sheet of sheets) warmRoundB(scenes[sheet]);
+  await flush();
+}
+
+/**
+ * Draws one frame of `scene` with every program that round 5b adds, before any leg: the families
+ * at a strength that shows nothing, threads under and over the plates and bars and knots, and the
+ * ring and the selection line round tiles off the stage. The graphics chip makes what it needs to
+ * draw with a program the first time it draws with it, and a leg's frame should not be that time.
+ */
+function warmRoundB(scene) {
+  const index = indexes[scene.name].family;
+  const tile = index.nearTile >= 0 ? index.nearTile : 0;
+  const camera = onTile(scene, tile, values.readLow);
+  // The tile whose block stands furthest from the camera, which is off the stage at this size.
+  let far = 0;
+  let most = -1;
+  for (let k = 0; k < scene.count; k++) {
+    const d = Math.abs(scene.ti[k] - camera.cx) + Math.abs(2 * scene.tj[k] - camera.cy);
+    if (d > most) {
+      most = d;
+      far = k;
+    }
+  }
+  scene.lights.warm(tile);
+  scene.selected = far;
+  scene.named = far;
+  drawStill(scene, camera);
+  // The ring is not drawn on the tile selected: a second frame with it on the tile alone.
+  scene.selected = -1;
+  drawStill(scene, camera);
+  scene.lights.reset(-1);
+  scene.named = -1;
+}
+
+/** The camera with `tile` of `scene` at the stage's centre, at `p`. */
+function onTile(scene, tile, p) {
+  return { cx: scene.ti[tile] + scene.tw[tile] / 2, cy: 2 * scene.tj[tile] + 1, p };
+}
+
+/**
+ * What round 5b adds to a scene that has an index: its lines round a tile, and its families'
+ * buffers, made at the index's capacity. Returns the time to make the buffers, in ms.
+ */
+function addRoundB(scene) {
+  scene.addMarkers(app.renderer);
+  return scene.addFamilies(app.renderer, indexes[scene.name].family, FADE_MS);
+}
+
+// ---------------------------------------------------------------- the looks (round 5b, part 0)
+
+/**
+ * The two looks that end part 0 (the plan of round 5b, section 2, with the lead's decisions 2 and
+ * 4), each drawn still, outside any leg, with its panel low beneath it: `mid` on its middle at 7 px
+ * to a unit, the upper end of `read_px`, drawn from the atlas of 0.8, and the answer
+ * `readable_kept` (question O5); then the first day's sheet on its middle at `p_far`, 3.5 px to a
+ * unit, and the answer `marks_far_clear`. A scripted run draws both and passes their questions.
+ */
+async function looksPart() {
+  part = "looks";
+  await setPadPart(0);
+  const title = "Two looks before the parts";
+  const p = KEPT.readHigh;
+  drawStill(scenes.mid, { cx: 0, cy: 0, p });
+  await painted();
+  line("look", { sheet: "mid", p });
+  await flush();
+  await question(
+    "readable_kept",
+    title,
+    "<p>The characters are now drawn at the height you kept, and no longer scaled down to it. Can they still be read?</p>",
+  );
+  const { pFar } = marksOf(KEPT);
+  drawStill(scenes.day, { cx: 0, cy: 0, p: pFar });
+  await painted();
+  line("look", { sheet: "day", p: pFar });
+  await flush();
+  await question(
+    "marks_far_clear",
+    title,
+    "<p>This is the first day's sheet from as far out as it can be seen. Are the regions' pictures clear, and not crowded together?</p>",
+  );
+  return true;
+}
+
+// ---------------------------------------------------------------- the families (round 5b, part 1)
+
+/** Azurite of file 07 section 4.20, `#1E5AA8`, as its three channels. */
+const AZURITE = [30, 90, 168];
+
+/** How long a family leg keeps a family in full before it lets the tile go, in ms. */
+const KEPT_IN_FULL_MS = 600;
+/** How long a family leg then stands with nothing selected, in ms. */
+const NONE_SELECTED_MS = 400;
+/** The size of `family-near` and of `family-max`'s first cycles: 12 px to a unit. */
+const FAMILY_P = 12;
+
+/**
+ * A family leg (the plan of round 5b, section 3): `full`, still, with its tile selected by the
+ * page's script, held for `family_rest_ms` until its families light, kept 600 ms after they are
+ * in full, then nothing selected for 400 ms, and again. `stages` are `{ camera, cycles }`, in turn;
+ * the camera changes by a step, in one frame, from one to the next. The selection is made and let
+ * go in the frame's script before the frame is drawn, so the rest is timed on the frames' own
+ * clock, as a finger's would be.
+ */
+async function familyLeg(name, tile, stages) {
+  const scene = scenes.full;
+  const lights = scene.lights;
+  let s = 0;
+  let cycle = 0;
+  /** `select`, `lighting` (until the families are in full), `kept`, or `none`. */
+  let phase = "select";
+  let since = 0;
+  const ahead = (k, at) => {
+    if (phase === "select") {
+      select(scene, tile, "script", at);
+      phase = "lighting";
+    } else if (phase === "lighting" && lights.inFull(tile)) {
+      phase = "kept";
+      since = at;
+    } else if (phase === "kept" && at - since >= KEPT_IN_FULL_MS) {
+      select(scene, -1, "script", at);
+      phase = "none";
+      since = at;
+    } else if (phase === "none" && at - since >= NONE_SELECTED_MS) {
+      cycle += 1;
+      if (cycle === stages[s].cycles) {
+        s += 1;
+        cycle = 0;
+      }
+      phase = s === stages.length ? "done" : "select";
+    }
+  };
+  // A scripted run reads back, once a leg, the middle of a bar in the first frame that draws the
+  // families in full where one is on the stage: it is to be Azurite. A line the form does not list.
+  let checked = false;
+  const after = (k, at, camera) => {
+    if (!plan.scripted || checked || phase !== "kept") return;
+    checked = true;
+    const bar = lights.barOnStage(stage, camera, 8);
+    if (!bar) {
+      line("family-check", { leg: name, what: "bar", got: "none" });
+      return;
+    }
+    const got = readPixel(app.renderer, bar.sx, bar.sy);
+    const diff = Math.max(...AZURITE.map((c, q) => Math.abs(got[q] - c)));
+    line("family-check", { leg: name, what: "bar", p: camera.p, got: Array.from(got.subarray(0, 3)).join(","), diff });
+  };
+  scene.selected = -1;
+  await leg(name, scene, {
+    secs: 0,
+    pFrom: stages[0].camera.p,
+    pTo: stages[stages.length - 1].camera.p,
+    roundB: true,
+    families: true,
+    before: ahead,
+    after,
+    path: () => (phase === "done" ? null : stages[s].camera),
+    band: () => null,
+  });
+  scene.selected = -1;
+}
+
+/**
+ * `family-near`, `family-far` and `family-max` (the plan of round 5b, section 3): the family
+ * nearest a hundred words, at 12 px to a unit with its tile at the centre and at the furthest
+ * view on the sheet's middle, five cycles each; and the largest family, two cycles at 12 px to a
+ * unit with its tile at the centre and then two at the furthest view. A scripted run gives the
+ * first two two cycles each and the last one at each size.
+ */
+async function familyLegs() {
+  const scene = scenes.full;
+  const index = indexes.full.family;
+  const far = { cx: 0, cy: 0, p: furthestP(scene) };
+  const cycles = plan.scripted ? 2 : 5;
+  const maxCycles = plan.scripted ? 1 : 2;
+  await familyLeg("family-near", index.nearTile, [{ camera: onTile(scene, index.nearTile, FAMILY_P), cycles }]);
+  await familyLeg("family-far", index.nearTile, [{ camera: far, cycles }]);
+  await familyLeg("family-max", index.maxTile, [
+    { camera: onTile(scene, index.maxTile, FAMILY_P), cycles: maxCycles },
+    { camera: far, cycles: maxCycles },
+  ]);
+}
+
+// ---------------------------------------------------------------- the events (round 5b, part 1)
+
+/** The channel's events of `events-60k` in a second, scroll and magnify by turns (the plan of round 5b, section 3). */
+const EVENTS_PER_S = 120;
+/** The slide a scripted run plays to check its sign, in points (the plan of round 5b, section 6). */
+const SCROLL_CHECK_PT = 100;
+
+/**
+ * The made-up events of `events-60k`, for `play_events`: over `secs`, 120 a second, a slide and a
+ * pinch by turns, each at its time in ms from the first. The pinches bring `p` from `from` to `to`,
+ * `p_near` unless given, and back as `pinch-60k`'s path does (`p = from * (to / from) ^ there(at /
+ * total)`), each `by` the step from the size the pinch before reached, about the stage's middle,
+ * which the application gives a pinch with no two touches; the slides move the sheet round a circle
+ * a quarter of the stage across, each the step in points of the content from where the slide before
+ * left it. A scripted run's `pad-far` and `pad-most` are moved by the same, within their own sizes.
+ */
+function eventsOf(from, secs, to = P_NEAR) {
+  const total = secs * 1000;
+  const n = Math.round(secs * EVENTS_PER_S);
+  const r = stage.width / 8;
+  const pAt = (t) => from * (to / from) ** there(Math.min(t / total, 1));
+  const offsetAt = (t) => {
+    const a = (2 * Math.PI * t) / total;
+    return { x: r * (Math.cos(a) - 1), y: r * Math.sin(a) };
+  };
+  const events = [];
+  let p = from;
+  let o = { x: 0, y: 0 };
+  for (let i = 0; i < n; i++) {
+    const t = ((i + 1) * 1000) / EVENTS_PER_S;
+    if (i % 2 === 0) {
+      const next = offsetAt(t);
+      events.push({ after_ms: t, kind: "scroll", dx: next.x - o.x, dy: next.y - o.y });
+      o = next;
+    } else {
+      const next = pAt(t);
+      events.push({ after_ms: t, kind: "magnify", by: next / p - 1 });
+      p = next;
+    }
+  }
+  return events;
+}
+
+/**
+ * `events-60k` (the plan of round 5b, section 3): `full` moved by the channel's events alone, made
+ * up by the application (`play_events`) on the main thread and sent on the channel as the
+ * trackpad's would be, from the furthest view to `p_near` and back while the sheet slides round a
+ * circle. The camera of each frame is what the events made of it. Hands off.
+ */
+async function events60k() {
+  const scene = scenes.full;
+  const from = furthestP(scene);
+  const secs = legSecs();
+  const camera = { cx: 0, cy: 0, p: from };
+  setHands(scene, camera, from, P_NEAR);
+  const events = eventsOf(from, secs);
+  let played = false;
+  await leg("events-60k", scene, {
+    secs,
+    pFrom: from,
+    pTo: P_NEAR,
+    roundB: true,
+    moves: true,
+    before: () => {
+      if (played) return;
+      played = true;
+      invoke("play_events", { events }).then((n) => line("played", { what: "events", leg: "events-60k", n }), failed);
+    },
+    path: () => ({ ...hands.camera }),
+  });
+}
+
+/**
+ * Plays one slide or pinch, `{ kind: "scroll", dx, dy }` or `{ kind: "magnify", by }`, through the
+ * application (`play_events`, then `take_scroll` or `take_magnify`), and applies it when it comes back
+ * on the channel as `events-60k` applies its own, to the owner's hands' camera. The pen's messages that
+ * come meanwhile go to `pen`, where given, and the probe is left with it. Gives 1 where the event came
+ * back within two seconds, else 0.
+ */
+async function playMove(event, pen = null) {
+  let came = 0;
+  const arrived = new Promise((resolve) => {
+    probe = {
+      pen,
+      move: (message) => {
+        probe = { pen, move: null };
+        came = 1;
+        movesLeg = true;
+        onMove(message);
+        movesLeg = false;
+        resolve();
+      },
+    };
+  });
+  const n = await invoke("play_events", { events: [{ after_ms: 0, ...event }] });
+  line("played", { what: "events", leg: "none", n });
+  await Promise.race([arrived, wait(2000)]);
+  probe = pen ? { pen, move: null } : null;
+  return came;
+}
+
+/**
+ * A scripted run's checks of a slide's sign (the plan of round 5b, section 6, "The pad's moves";
+ * harness/F.6/SESSION.md, "The lines of a scripted run alone"): one scroll of +100 points across, then
+ * one of +100 points down, each played by the application and applied as `events-60k` applies its
+ * slides. A slide moves the content with the fingers by what the system says (file 08 section 4.8,
+ * file 03 section 3.1), so the first moves the sheet's middle right on the stage and the second moves
+ * it down. Each writes its `scroll-check` line, with how far the middle moved, in px.
+ */
+async function scrollChecks() {
+  const scene = scenes.full;
+  const camera = { cx: 0, cy: 0, p: FAMILY_P };
+  setHands(scene, camera, furthestP(scene), P_NEAR);
+  const middleX = () => stage.width / 2 - camera.cx * camera.p;
+  const middleY = () => stage.height / 2 - camera.cy * camera.p;
+  const left = middleX();
+  const across = await playMove({ kind: "scroll", dx: SCROLL_CHECK_PT, dy: 0 });
+  const right = middleX() - left;
+  line("scroll-check", { dx: SCROLL_CHECK_PT, came: across, moved_px: right, right: right > 0 ? 1 : 0 });
+  const top = middleY();
+  const downward = await playMove({ kind: "scroll", dx: 0, dy: SCROLL_CHECK_PT });
+  const down = middleY() - top;
+  line("scroll-check", { dx: 0, dy: SCROLL_CHECK_PT, came: downward, moved_px: down, down: down > 0 ? 1 : 0 });
+  await flush();
+}
+
+/**
+ * The pinch-check's point, as fractions of the stage from its upper left: a quarter of the stage's
+ * width and of its height from its middle. Its two fingers lie an eighth of the trackpad's width to
+ * either side of it, and its pinch makes `p` half as large again.
+ */
+const PINCH_CHECK_AT = { x: 0.75, y: 0.75 };
+const PINCH_CHECK_SPREAD = 0.125;
+const PINCH_CHECK_BY = 0.5;
+
+/**
+ * A scripted run's check of a pinch's point (the plan of round 5b, section 6, "The pad's moves", and its
+ * risk 10; harness/F.6/SESSION.md, "The lines of a scripted run alone"). Two fingers are played down
+ * about a point of the trackpad off its middle, given from its lower left as AppKit gives a touch; one
+ * magnify is played through the application, which takes its point midway between them, flipped as a
+ * touch's is; and the pinch is applied as `events-60k` applies its own. The point of the sheet that lay
+ * under the fingers is to lie under them still. The fingers' pen messages (the first's `down`, the
+ * `cancel` that the second brings) are taken here and select nothing. Its `pinch-check` line gives the
+ * point, `p` before and after, and how far that point of the sheet moved on the stage, in px.
+ */
+async function pinchCheck() {
+  const scene = scenes.full;
+  const camera = { cx: 0, cy: 0, p: FAMILY_P };
+  setHands(scene, camera, furthestP(scene), P_NEAR);
+  const at = PINCH_CHECK_AT;
+  const fingers = (phase) => [
+    { id: 1, phase, x: at.x - PINCH_CHECK_SPREAD, y: 1 - at.y },
+    { id: 2, phase, x: at.x + PINCH_CHECK_SPREAD, y: 1 - at.y },
+  ];
+  let bothDown = null;
+  const cancelled = new Promise((resolve) => {
+    bothDown = resolve;
+  });
+  const pen = (event) => {
+    if (event.kind === "cancel") bothDown();
+  };
+  probe = { pen, move: null };
+  let n = await invoke("play_touches", { touches: fingers("began") });
+  line("played", { what: "touches", leg: "none", n });
+  // The second finger's `cancel` says that both are down in the application, where the pinch takes its point.
+  await Promise.race([cancelled, wait(2000)]);
+  const before = { ...camera };
+  const under = padToSheet(at.x, at.y, before, stage);
+  await playMove({ kind: "magnify", by: PINCH_CHECK_BY }, pen);
+  const now = sheetToPad(under.x, under.y, camera, stage);
+  const moved = Math.hypot((now.x - at.x) * stage.width, (now.y - at.y) * stage.height);
+  n = await invoke("play_touches", { touches: fingers("ended") });
+  line("played", { what: "touches", leg: "none", n });
+  probe = null;
+  line("pinch-check", {
+    x: at.x,
+    y: at.y,
+    p_before: before.p,
+    p_after: camera.p,
+    moved_px: moved,
+    held: moved < 1 && camera.p !== before.p ? 1 : 0,
+  });
+  await flush();
+}
+
+/**
+ * Part 1, the families and the events by themselves (the plan of round 5b, section 2), hands
+ * off: `events-60k`, then the family legs. The panel's words are the sitting's to settle (step 8),
+ * and a scripted run passes it by Return and, before `events-60k`, checks the sign of a slide across
+ * and down and the point of a pinch.
+ */
+async function familiesPart() {
+  part = "families";
+  await setPadPart(1);
+  const title = partTitle(1, "families and events");
+  show(
+    title,
+    `<p>Nothing to do for about a minute. First the page moves the largest sheet by itself. Then
+     the sheet stands still and the words of one family light up in blue and go out again, over
+     and over: that coming and going is meant. Watch it all, and press <kbd>F</kbd> if something
+     flickers, and <kbd>G</kbd> if something comes late, or comes or goes while the sheet only
+     slides, other than those blue lines.</p>
+     <p>Press <kbd>Return</kbd> to begin.</p>`,
+    "low",
+  );
+  await key(["Enter"], "Enter");
+  if (plan.scripted) {
+    await scrollChecks();
+    await pinchCheck();
+  }
+  await events60k();
+  await familyLegs();
+}
+
+
+// ---------------------------------------------------------------- the way out (round 5b, part 2)
+
+/** The virtual key codes of T and Escape, as AppKit gives them (`keys.rs`). */
+const KEY_T = 17;
+const KEY_ESCAPE = 53;
+
+/** What waits for the application's next refusal of a hold, or null. */
+let refusedWaiter = null;
+
+/** The application refused a hold, with its reason: a `refused` line (harness/F.6/SESSION.md). */
+function onRefused(message) {
+  line("refused", { why: message.why });
+  if (refusedWaiter) refusedWaiter(message);
+}
+
+// ---------------------------------------------------------------- the pad held (round 5b)
+
+/** Text from the application, written into a panel as text and never as markup. */
+function plain(text) {
+  return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/** What let the pad go, as the panel that follows says it, from the cause of its `mode` message. */
+function causeWords(cause) {
+  switch (cause) {
+    case "escape":
+      return "Escape";
+    case "idle":
+      return "sixty seconds without a touch or a key";
+    case "focus":
+      return "the window losing the keyboard";
+    case "sleep":
+      return "the machine going to sleep";
+    case "trial":
+      return "the trial's end";
+    case "watcher_lost":
+      return "the watcher stopping";
+    default:
+      return `"${plain(cause ?? "nothing said")}"`;
+  }
+}
+
+/**
+ * Waits for one of `keys` (as `keyOf` names them), as `key` does, but may be given up: gives the
+ * promise of the key and `cancel`, which takes the listener away. It shows no panel and passes
+ * nothing in a scripted run.
+ */
+function keyWait(keys) {
+  let on = null;
+  const promise = new Promise((resolve) => {
+    on = (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const k = keyOf(event.code);
+      if (!keys.includes(k) || event.repeat) return;
+      event.preventDefault();
+      window.removeEventListener("keydown", on);
+      resolve(k);
+    };
+    window.addEventListener("keydown", on);
+  });
+  return { promise, cancel: () => window.removeEventListener("keydown", on) };
+}
+
+/** The application's next hold, as `onMode` hears it. */
+function nextHold() {
+  return new Promise((resolve) => {
+    hold.onHeld = (value) => {
+      hold.onHeld = null;
+      resolve(value);
+    };
+  });
+}
+
+/** The pad's let-go: its `mode` message, at once where the pad is not held. */
+function letGoHeard() {
+  if (!hold.on) return Promise.resolve(hold.last);
+  return new Promise((resolve) => {
+    hold.onLetGo = (message) => {
+      hold.onLetGo = null;
+      resolve(message);
+    };
+  });
+}
+
+/**
+ * The page lets the pad go where it is held (`leave_write_mode`), and waits, three seconds at most,
+ * until the application says so, so that its `pad on=0 cause=page` line stands before what follows.
+ */
+async function letGo() {
+  if (!hold.on) return;
+  const gone = letGoHeard();
+  await invoke("leave_write_mode");
+  await Promise.race([gone, wait(3000)]);
+  hold.onLetGo = null;
+}
+
+/**
+ * A panel that asks for T (the plan of round 5b, section 2, "How the pad is held across the
+ * parts"): it shows `html`, which says "Press T", tells the application that the page asks for a
+ * hold (`pad_ask`), and waits for the hold. One ask allows one hold, and the ask is withdrawn as the
+ * panel is left. A refused T changes the panel to say why, and offers the way on: N to leave the
+ * leg out where `leave`, else Return to close the harness. Where `leave` and `offered`, N is offered
+ * from the first. Gives `held`, `left` (N) or `close` (Return). A scripted run shows the panel, passes
+ * it by T with its `panel` line, asks for nothing and holds nothing, and gives `held`.
+ */
+async function askHold(title, html, { leave = false, offered = false } = {}) {
+  const leaveText = leave && offered ? "<p>Or press <kbd>N</kbd> to leave it out.</p>" : "";
+  show(title, `${html}${leaveText}`, "low");
+  if (plan.scripted) {
+    await wait(PANEL_MS);
+    line("panel", { title, key: "T" });
+    tell(`the panel "${title}" passed by the key T, which holds nothing in a scripted run`);
+    return "held";
+  }
+  const otherKey = leave ? "n" : "Enter";
+  let keyed = null;
+  let other = null;
+  const otherPressed = new Promise((resolve) => {
+    other = resolve;
+  });
+  const listen = () => {
+    if (keyed) return;
+    keyed = keyWait([otherKey]);
+    keyed.promise.then(other);
+  };
+  if (leave && offered) listen();
+  refusedWaiter = (message) => {
+    listen();
+    const then = leave
+      ? "press <kbd>T</kbd> to try again, or <kbd>N</kbd> to leave it out"
+      : "press <kbd>T</kbd> to try again, or <kbd>Return</kbd> to close the harness";
+    show(title, `${html}<p class="warn">The pad was not held: ${plain(message.why)}. Tell the lead what this says, and ${then}.</p>`, "low");
+  };
+  hold.asked = true;
+  const held = nextHold();
+  await invoke("pad_ask", { on: true });
+  const got = await Promise.race([held, otherPressed]);
+  refusedWaiter = null;
+  if (keyed) keyed.cancel();
+  hold.onHeld = null;
+  hold.asked = false;
+  await invoke("pad_ask", { on: false });
+  if (got === "held") return "held";
+  return got === "n" ? "left" : "close";
+}
+
+/**
+ * An owner's leg with the pad held (the plan of round 5b, section 2): the panel that asks for T,
+ * then `run`, the leg, once the pad is held, and the pad let go by the page after the leg's last
+ * frame. Where the pad was let go by anything else between the hold and the leg's last frame, the
+ * leg is cut short (it ends at once, `leg`), and the panel says what let it go: T runs it again from
+ * its beginning, whole, or N leaves it out. Gives whether a run of the leg came to its end.
+ */
+async function padLeg(title, html, run) {
+  let cut = null;
+  for (;;) {
+    const said = cut === null ? "" : `<p class="warn">The pad was let go by ${causeWords(cut)} before the leg ended, so the leg was left.</p>`;
+    const got = await askHold(title, `${said}${html}`, { leave: true, offered: cut !== null });
+    if (got !== "held") return false;
+    hold.cut = null;
+    hold.leg = true;
+    if (plan.scripted || hold.on) await run();
+    else hold.cut = (hold.last && hold.last.cause) || "none";
+    hold.leg = false;
+    cut = hold.cut;
+    hold.cut = null;
+    await letGo();
+    if (cut === null) return true;
+  }
+}
+
+/** The way out, whole, as the sheet gives it (harness/F.6/README.md, "The way out"). */
+const WAY_OUT = `<ol>
+  <li>Press <kbd>Escape</kbd>. The harness lets the pad go and gives the pointer back, at every press.</li>
+  <li>Wait 60 seconds without touching the trackpad or pressing a key: the harness lets go by itself.</li>
+  <li>While the harness's window is in front, press <kbd>Option-Shift-Command-Escape</kbd> and hold it
+    for about three seconds: it quits the application in front at once.</li>
+  <li>Press <kbd>Command-Tab</kbd> to the terminal that started the harness (the harness lets go when its
+    window is no longer in front), and press <kbd>Control-C</kbd> there.</li>
+  <li>Press <kbd>Option-Command-Escape</kbd>, which opens the Force Quit window.</li>
+  <li>In the terminal, from the top folder of the repository, run
+    <code>harness/F.6/app/target/release/f6-restore</code>, which attaches and shows the pointer.</li>
+  <li>Press <kbd>Option-Shift-Command-Q</kbd>, which logs you out at once and closes every application.</li>
+  <li>Hold the power button until the machine turns off.</li>
+</ol>`;
+
+/**
+ * Where the owner said that the pointer did not come back (after the trial, or after Escape): the
+ * application refuses every later hold in this start and tells the watcher to watch the pointer
+ * once the harness ends (`trial_not_back`), no other part begins, and the screen gives the keys that
+ * close the harness, as unit F.1's did. Return closes it.
+ */
+async function notBack(title) {
+  await invoke("trial_not_back");
+  await flush();
+  show(
+    title,
+    `<p>The harness will not hold the pad again, and no other part begins. Close the harness now:
+     press <kbd>Return</kbd>, or <kbd>Command-Q</kbd>.</p>
+     <p>If the pointer is still gone, the watcher beside the harness watches it for ten seconds
+     once the harness has closed, and gives it back itself if it does not move; it says so in the
+     terminal. If the harness does not close, press <kbd>Option-Shift-Command-Escape</kbd> and hold
+     it for about three seconds, or press <kbd>Command-Tab</kbd> to the terminal and
+     <kbd>Control-C</kbd> there, and go on down the sheet's way out from its fifth step.</p>
+     <p>Tell the lead what happened.</p>`,
+  );
+  await key(["Enter"]);
+  await closeHarness();
+}
+
+/** Closes the harness before the session's end: out of full screen, and the application finished. */
+async function closeHarness() {
+  await letGo();
+  await flush();
+  await invoke("set_full", { on: false }).catch(() => {});
+  await invoke("finish", { code: 0 });
+}
+
+/**
+ * A scripted run's walk through the hold's refusal and Escape (the plan of round 5b, section 6,
+ * "The trap"): T and Escape played into the key monitor's own function (`play_key`), under the
+ * trap. T is refused, with a `refused` line, since a scripted run holds no permit, and Escape's
+ * attach goes to what stands behind the switch in a run without the pad, which calls nothing. A
+ * run that reached the cursor would end with 87.
+ */
+async function playedTAndEscape() {
+  const refused = new Promise((resolve) => {
+    refusedWaiter = resolve;
+  });
+  line("played", { what: "key", leg: "none", n: 2 });
+  await invoke("play_key", { code: KEY_T });
+  await invoke("play_key", { code: KEY_ESCAPE });
+  const answer = await Promise.race([refused, wait(2000).then(() => null)]);
+  refusedWaiter = null;
+  if (!answer) tell("no refusal came after the played T");
+  await flush();
+}
+
+/**
+ * The trial (the plan of round 5b, section 2, carried from unit F.1's): the first hold of the start,
+ * which the application ends by itself after five seconds. Once the pad is held the screen asks for
+ * one touch near the trackpad's lower left corner; a touch in the first second after that screen is
+ * not judged, and the first judged one is written in a `trial-touch` line, which the form does not
+ * list. Then two questions apart. Gives whether the pointer came back, or null where a Return on a
+ * refused T has closed the harness.
+ */
+async function trial(title) {
+  const got = await askHold(
+    title,
+    `<p>A trial of five seconds. When you press <kbd>T</kbd> once and let go, the pointer jumps to the
+     middle of the window, stops and vanishes. After five seconds it comes back by itself. While it
+     is gone, touch the trackpad once, near its lower left corner.</p>`,
+  );
+  if (got !== "held") {
+    await closeHarness();
+    return null;
+  }
+  show(title, "<p>Touch the trackpad once, near its lower left corner. The pointer comes back by itself.</p>");
+  const shownAt = await coreNow();
+  const grace = hello.durations.trial_grace_ms;
+  let touched = null;
+  probe = {
+    pen: (event) => {
+      if (touched === null && event.kind === "down" && event.at - shownAt >= grace) touched = event;
+    },
+  };
+  await letGoHeard();
+  probe = null;
+  line(
+    "trial-touch",
+    touched === null ? { touched: 0 } : { touched: 1, x: touched.x, y: touched.y, after_ms: touched.at - shownAt },
+  );
+  await flush();
+  await question("trial_vanished", title, "<p>Did the pointer vanish while the pad was held?</p>", "middle");
+  return (await question("trial_back", title, "<p>Did the pointer come back when the trial ended?</p>", "middle")) === 1;
+}
+
+/**
+ * The second short hold (question O2, which the lead has made a part of the sitting): T, and then
+ * Escape, which gives the pointer back at once. A hold let go by anything but Escape is asked for
+ * again. Gives whether Escape gave the pointer back; a Return on a refused T closes the harness.
+ */
+async function escapeHold(title) {
+  let said = "";
+  for (;;) {
+    const got = await askHold(
+      title,
+      `${said}<p>A second short hold. Press <kbd>T</kbd>, and then press <kbd>Escape</kbd>: the pointer
+       comes back at once.</p>`,
+    );
+    if (got !== "held") {
+      await closeHarness();
+      return null;
+    }
+    show(title, "<p>The pad is held. Press <kbd>Escape</kbd>.</p>");
+    const gone = await letGoHeard();
+    if (gone && gone.cause === "escape") break;
+    said = `<p class="warn">The pad was let go by ${causeWords(gone && gone.cause)}, and not by Escape. Once more.</p>`;
+  }
+  return (await question("escape_back", title, "<p>Did Escape give the pointer back?</p>", "middle")) === 1;
+}
+
+/**
+ * Part 2, the way out walked through and the trial (the plan of round 5b, section 2): the way out
+ * shown whole, after which the page tells the application so (`way_out_shown`), without which no
+ * hold is allowed; the trial; and the second short hold ended by Escape. Where the owner says that
+ * the pointer did not come back, the part ends the session. A scripted run passes the way out by
+ * Return, and on the trial's panel plays T and Escape into the key monitor's function in place of
+ * a hold, and asks nothing.
+ */
+async function wayOutPart() {
+  part = "way out";
+  await setPadPart(2);
+  const title = partTitle(2, "the way out, and a trial");
+  show(
+    title,
+    `<p>Before the pad is held for the first time, here is the way out, as the sheet gives it. While
+     the pad is held the pointer is frozen and hidden. If one step does not give it back, take the
+     next.</p>
+     ${WAY_OUT}
+     <p>An external mouse does not help: while the pad is held the pointer is detached from every
+     pointing device. The first three steps stand in the band beneath the map whenever the pad is
+     held.</p>
+     <p>Press <kbd>Return</kbd> when you have read it.</p>`,
+  );
+  await key(["Enter"], "Enter");
+  await invoke("way_out_shown");
+  if (plan.scripted) {
+    show(title, "<p>A trial of five seconds: a scripted run plays T and Escape, and the pad is not held.</p>", "low");
+    await playedTAndEscape();
+    line("panel", { title, key: "T" });
+    await flush();
+    return true;
+  }
+  const back = await trial(title);
+  if (back === null) return false;
+  if (!back) {
+    await notBack(title);
+    return false;
+  }
+  const escaped = await escapeHold(title);
+  if (escaped === null) return false;
+  if (!escaped) {
+    await notBack(title);
+    return false;
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------- moving with the pad (round 5b, part 3)
+
+/**
+ * A leg of the owner's two fingers with the pad held, `pad-far` or `pad-most` (the plan of round 5b,
+ * sections 2 and 3): `full` from `start`, `p` held between `min` and `max`, the stage's centre within
+ * the sheet's reach of its middle (the lead's decision 5), moved for thirty seconds by the channel's
+ * slides and pinches and by `=` and `-`; one finger selects nothing, and its messages are counted in
+ * the `input` line, which the form does not list, with the slides and the pinches. After the leg the
+ * page lets the pad go and asks `asked`. A scripted run moves the sheet for three seconds by played
+ * events within the leg's sizes and plays one touch at the stage's centre, which selects nothing.
+ */
+async function padMoveLeg(name, title, start, min, max, html, asked) {
+  const scene = scenes.full;
+  drawStill(scene, start);
+  let touches = 0;
+  const ran = await padLeg(title, html, async () => {
+    hands.slides = 0;
+    hands.pinches = 0;
+    touches = 0;
+    setHands(scene, { ...start }, min, max, true);
+    hands.keys = true;
+    const secs = plan.scripted ? SCRIPTED_LEG_S : OWNER_S;
+    const player = plan.scripted ? new Player(name) : null;
+    let played = false;
+    try {
+      await leg(name, scene, {
+        secs,
+        hand: true,
+        pFrom: min,
+        pTo: max,
+        roundB: true,
+        moves: true,
+        touch: {
+          select: false,
+          hook: () => {
+            touches += 1;
+          },
+        },
+        before: (k, at) => {
+          if (!player) return;
+          if (!played) {
+            played = true;
+            const events = eventsOf(start.p, secs, max);
+            invoke("play_events", { events }).then((n) => line("played", { what: "events", leg: name, n }), failed);
+            player.add([
+              { at: at + 500, id: 1, phase: "began", x: 0.5, y: 0.5 },
+              { at: at + 600, id: 1, phase: "ended", x: 0.5, y: 0.5 },
+            ]);
+          }
+          player.frame(at);
+        },
+        path: () => ({ ...hands.camera }),
+        about: "Slide and pinch with two fingers; = and - nearer and further; F for a flicker, G for something late.",
+      });
+    } finally {
+      hands.keys = false;
+      hands.disc = null;
+    }
+  });
+  if (!ran) return;
+  // A line that the form does not list: what the fingers gave in the run of the leg that ended.
+  line("input", { leg: name, slides: hands.slides, pinches: hands.pinches, touches });
+  await flush();
+  await question(asked, title, "<p>Did the sheet stutter?</p>");
+}
+
+/**
+ * Part 3, moving with the pad held (the plan of round 5b, section 2): `pad-far` on `full` from its
+ * furthest view to the lower end of `read_px`, and `pad-most` from `p_most` within `read_px`, each
+ * with its question.
+ */
+async function movingPart() {
+  part = "moving";
+  await setPadPart(3);
+  const title = partTitle(3, "moving with the pad held");
+  const full = scenes.full;
+  const far = furthestP(full);
+  await padMoveLeg(
+    "pad-far",
+    title,
+    { cx: 0, cy: 0, p: far },
+    far,
+    KEPT.readLow,
+    `<p>The largest sheet, of 60,000 words, at its furthest view. Press <kbd>T</kbd> to hold the pad.
+     Then, for thirty seconds, move about the sheet with two fingers: slide to move, and pinch to come
+     nearer, as far as the page lets you, and further again. One finger does nothing here.
+     <kbd>=</kbd> and <kbd>-</kbd> bring the sheet nearer and further too.</p>`,
+    "stutter_pad_far",
+  );
+  const pMost = KEPT.readLow * MOST_OVER_LOW;
+  await padMoveLeg(
+    "pad-most",
+    title,
+    { cx: 0, cy: 0, p: pMost },
+    KEPT.readLow,
+    KEPT.readHigh,
+    `<p>The same sheet, at the size that puts the most characters on the screen. Press <kbd>T</kbd> to
+     hold the pad. Then, for thirty seconds, slide the sheet with two fingers, and pinch a little.
+     One finger does nothing here.</p>`,
+    "stutter_pad_most",
+  );
+  return true;
+}
+
+// ---------------------------------------------------------------- the named tiles (round 5b, part 4)
+
+/** The middle of `read_px`, where a touch begins to select a tile (file 08 section 4.8): 6.125 px to a unit. */
+const MIDDLE_OF_READ = (KEPT.readLow + KEPT.readHigh) / 2;
+/** The named tiles of a leg: twenty, and four in a scripted run (the plan of round 5b, section 8). */
+const TARGETS = 20;
+const SCRIPTED_TARGETS = 4;
+/** A touch whose `down` comes less than this long after the tile was shown is no choice, in ms. */
+const EARLY_MS = 300;
+/** After a choice, how long the sheet stands without a ring before the next tile is named, in ms. */
+const AFTER_CHOICE_MS = 500;
+/** What the band says beneath the named word from an `early-touch` line until the next touch comes down. */
+const TOO_SOON = "Too soon to count: lift, and touch again.";
+
+/**
+ * Puts the band's words for a touch that came too soon beneath the named word (`on`), or takes them
+ * away, which leaves the band as it was. The leg's frames call it after their counted work, as they
+ * write the band of every leg.
+ */
+function sayTooSoon(on) {
+  const band = element("note");
+  const said = band.querySelector(".soon");
+  if (on && !said) {
+    const words = document.createElement("span");
+    words.className = "soon";
+    words.textContent = TOO_SOON;
+    band.appendChild(words);
+    band.className = "shown";
+  } else if (!on && said) {
+    said.remove();
+    if (!band.firstChild) band.className = "";
+  }
+}
+
+/** The tiles of `mid` named in this session, so that a leg run again names none of them again. */
+const namedBefore = new Set();
+/** How many runs of each leg of named tiles have begun: the attempt's number of the next. */
+const attempts = {};
+
+/** The tile whose block holds a point of the sheet, found by testing every tile: the check of the table. */
+function tileByTest(scene, x, y) {
+  for (let k = 0; k < scene.count; k++) {
+    const i = scene.ti[k];
+    const j2 = 2 * scene.tj[k];
+    if (x >= i && x < i + scene.tw[k] && y >= j2 && y < j2 + 2) return k;
+  }
+  return -1;
+}
+
+/**
+ * What a scripted run plays for its four named tiles (the plan of round 5b, section 8), as the steps
+ * of a `Player` from the moment each tile's clock came: one found by a slide from three blocks away,
+ * one whose lift comes half a millimetre of the trackpad outside its block over paper and is right,
+ * one with a touch inside 300 ms of the showing and then a right one, and one cancelled by a second
+ * touch, which goes back to nothing and is not right. The lift outside goes to the first of the four
+ * that has paper half a millimetre beyond one side of its block; where none has, the second target
+ * is replaced by the first tile that may be named and has, far enough from the first and the third
+ * (on the middle of `mid` the blocks stand close, and four tiles drawn by the rule may have none).
+ * Returns `steps(n, at)` for the tile `n` from 1, given at the leg's time `at`, and whether a target
+ * with paper beside it was found.
+ */
+function playedChoices(scene, hit, camera, targets) {
+  const half = (0.5 * stage.width) / (plan.pad_width_mm * camera.p);
+  const pad = (x, y) => sheetToPad(x, y, camera, stage);
+  const block = (t) => ({ i: scene.ti[t], j2: 2 * scene.tj[t], w: scene.tw[t] });
+  const centre = (t) => {
+    const b = block(t);
+    return { x: b.i + b.w / 2, y: b.j2 + 1 };
+  };
+  const beside = (t) => {
+    const b = block(t);
+    const sides = [
+      [b.i - half, b.j2 + 1],
+      [b.i + b.w + half, b.j2 + 1],
+      [b.i + b.w / 2, b.j2 - half],
+      [b.i + b.w / 2, b.j2 + 2 + half],
+    ];
+    const found = sides.find(([x, y]) => hit.at(x, y) === -1);
+    return found ? { x: found[0], y: found[1] } : null;
+  };
+  const roles = ["slide", "outside", "early", "cancel"];
+  let paper = targets.slice(0, roles.length).findIndex((t) => beside(t) !== null);
+  if (paper < 0 && targets.length >= 3) {
+    const instead = onStage(scene, stage, camera, namedBefore).find(
+      (t) => beside(t) !== null && apart(scene, t, targets[0]) && apart(scene, t, targets[2]),
+    );
+    if (instead !== undefined) {
+      namedBefore.delete(targets[1]);
+      namedBefore.add(instead);
+      targets[1] = instead;
+      paper = 1;
+    }
+  }
+  if (paper >= 0) [roles[1], roles[paper]] = [roles[paper], roles[1]];
+  const steps = (n, at) => {
+    const t = targets[n - 1];
+    const c = centre(t);
+    const touch = (after, id, phase, x, y) => ({ at: at + after, id, phase, ...pad(x, y) });
+    switch (roles[n - 1]) {
+      case "slide": {
+        const toward = c.x > camera.cx ? -1 : 1;
+        const from = { x: c.x + toward * 3 * block(t).w, y: c.y };
+        const out = [touch(400, 1, "began", from.x, from.y)];
+        for (let s = 1; s <= 10; s++) out.push(touch(400 + 30 * s, 1, "moved", from.x + ((c.x - from.x) * s) / 10, c.y));
+        out.push(touch(760, 1, "ended", c.x, c.y));
+        return out;
+      }
+      case "outside": {
+        const o = beside(t) ?? { x: block(t).i + block(t).w + half, y: c.y };
+        return [touch(400, 1, "began", c.x, c.y), touch(500, 1, "ended", o.x, o.y)];
+      }
+      case "early":
+        return [
+          touch(100, 1, "began", c.x, c.y),
+          touch(160, 1, "ended", c.x, c.y),
+          touch(500, 1, "began", c.x, c.y),
+          touch(600, 1, "ended", c.x, c.y),
+        ];
+      default:
+        return [
+          touch(400, 1, "began", c.x, c.y),
+          touch(500, 2, "began", c.x + 1.5, c.y),
+          touch(600, 1, "ended", c.x, c.y),
+          touch(650, 2, "ended", c.x + 1.5, c.y),
+        ];
+    }
+  };
+  return { steps, paper: paper >= 0 };
+}
+
+/**
+ * A leg of named tiles (statement 13; the plan of round 5b, section 6, "The named tile"): `mid`
+ * still on its middle at `p`, with its targets named one at a time by `showNamed`. Before each is
+ * shown the page clears the selection, so that the thick line of the last choice does not stand
+ * beside the new ring. Once the frame that shows it has been presented, the page asks the
+ * application's clock, which is the tile's `shown_at`, and writes its `target` line. A touch whose
+ * `down` comes before `shown_at` and 300 ms, or a pen already down then, is an early touch, and the
+ * tile waits; the next touch is the choice's, which ends at its lift, keeping what was selected
+ * just before it, or at a cancel. Then the `choice` line, 500 ms of the sheet without a ring, and
+ * the next tile. Families do not light here (the plan's O3). A scripted run plays its touches.
+ */
+async function namedLeg(name, p) {
+  const scene = scenes.mid;
+  const hit = indexes.mid.hit;
+  const tiles = scene.reply.tiles;
+  const camera = { cx: 0, cy: 0, p };
+  attempts[name] = (attempts[name] ?? 0) + 1;
+  const targets = chooseTargets(scene, stage, camera, plan.scripted ? SCRIPTED_TARGETS : TARGETS, attempts[name], namedBefore);
+  for (const t of targets) namedBefore.add(t);
+  const mmAcross = plan.pad_width_mm / stage.width;
+  const mmDown = plan.pad_height_mm / stage.height;
+  const node = (t) => (t >= 0 ? tiles[t].node : "none");
+  const player = plan.scripted ? new Player(name) : null;
+  const played = player ? playedChoices(scene, hit, camera, targets) : null;
+  const checked = { points: 0, agree: 0 };
+  let n = 0;
+  /** `next` (the sheet without a ring until `restUntil`), `showing`, `asking` (the clock asked) or `waiting`. */
+  let phase = "next";
+  let shownFrame = -1;
+  let shownAt = null;
+  let restUntil = 0;
+  let finished = false;
+  /** The touch in hand: its `down`, where it was, what the down selected, and how it is judged. */
+  let touch = null;
+  /**
+   * Whether the band is to say that a touch came too soon: from an `early-touch` line until the next
+   * touch comes down. `tooSoonShown` is what the band says now; the leg's frames bring it to `tooSoon`.
+   */
+  let tooSoon = false;
+  let tooSoonShown = false;
+
+  const endChoice = () => {
+    const target = targets[n - 1];
+    const selected = scene.selected;
+    const off = offBlock(touch.point.x, touch.point.y, scene.ti[target], scene.tj[target], scene.tw[target]);
+    line("choice", {
+      n,
+      leg: name,
+      target: node(target),
+      selected: node(selected),
+      right: touch.how === "lift" && selected === target ? 1 : 0,
+      how: touch.how,
+      shown_at: shownAt,
+      first_at: touch.downAt,
+      end_at: touch.endAt,
+      time_ms: touch.endAt - shownAt,
+      slid: touch.changes > 0 ? 1 : 0,
+      first: node(touch.first),
+      off_units: off,
+      off_mm: off * p * mmAcross,
+      p,
+    });
+    touch = null;
+    showNamed(scene, -1, family);
+    phase = "next";
+    restUntil = sinceLegBegan() + AFTER_CHOICE_MS;
+  };
+
+  /** Judges the touch in hand once the tile's clock is known: an early touch, the choice's, or neither. */
+  const judge = () => {
+    touch.judged = true;
+    if (touch.ended && touch.endAt < shownAt) {
+      // Begun and ended before the tile was shown: neither a choice nor down when it was shown.
+      touch = null;
+    } else if (touch.downAt < shownAt + EARLY_MS) {
+      line("early-touch", { n, leg: name, down_at: touch.downAt, shown_at: shownAt, why: touch.downAt < shownAt ? "down" : "soon" });
+      tooSoon = true;
+      if (touch.ended) touch = null;
+    } else {
+      touch.choice = true;
+      if (touch.ended) endChoice();
+    }
+  };
+
+  const shown = (asked, at) => {
+    if (asked !== n || phase !== "asking") return;
+    shownAt = at;
+    const t = targets[n - 1];
+    const w = scene.tw[t];
+    line("target", {
+      n,
+      leg: name,
+      tile: node(t),
+      chars: tiles[t].slots.filter((slot) => slot !== null).length,
+      w,
+      h: 2,
+      mm_w: w * p * mmAcross,
+      mm_h: 2 * p * mmDown,
+      shown_at: shownAt,
+      p,
+    });
+    phase = "waiting";
+    if (touch && !touch.judged) judge();
+    if (player) player.add(played.steps(n, sinceLegBegan()));
+  };
+
+  const ahead = (k, at) => {
+    if (phase === "next" && at >= restUntil) {
+      if (n === targets.length) {
+        finished = true;
+        return;
+      }
+      n += 1;
+      select(scene, -1, "script", at);
+      showNamed(scene, targets[n - 1], family);
+      phase = "showing";
+      shownFrame = k;
+    } else if (phase === "showing" && k > shownFrame) {
+      // This frame's callback comes after the frame that drew the tile was presented.
+      phase = "asking";
+      const asked = n;
+      coreNow().then((t) => shown(asked, t));
+    }
+    if (player) player.frame(at);
+  };
+
+  /**
+   * A scripted run reads back, once each, a pixel in the middle of the ring's width on the right
+   * side of the first named tile, in the frame that first draws it, and one in the middle of the line
+   * round the first tile selected: each is to be Azurite. Lines that the form does not list.
+   */
+  const marked = { ring: false, selected: false };
+  const readMarker = (what, t, off, width) => {
+    const x = scene.ti[t] + scene.tw[t] - 0.3 + off;
+    const sx = stage.width / 2 + (x - camera.cx) * p + width / 2;
+    const sy = stage.height / 2 + (2 * scene.tj[t] + 1 - camera.cy) * p;
+    const got = readPixel(app.renderer, sx, sy);
+    const diff = Math.max(...AZURITE.map((c, q) => Math.abs(got[q] - c)));
+    line("marker-check", { what, tile: node(t), got: Array.from(got.subarray(0, 3)).join(","), expect: AZURITE.join(","), diff });
+  };
+  const after = (k) => {
+    if (!plan.scripted) return;
+    if (!marked.ring && phase === "showing" && k === shownFrame && scene.selected !== targets[n - 1]) {
+      marked.ring = true;
+      readMarker("ring", targets[n - 1], 0.11, clamp(0.045 * p, 1.5, 3));
+    }
+    if (!marked.selected && scene.selected >= 0) {
+      marked.selected = true;
+      readMarker("selected", scene.selected, 0.07, clamp(0.11 * p, 3, 6));
+    }
+  };
+
+  const hook = (event, before) => {
+    if (player && (event.kind === "down" || event.kind === "move")) {
+      const point = padToSheet(event.x, event.y, running.camera, stage);
+      checked.points += 1;
+      if (hit.at(point.x, point.y) === tileByTest(scene, point.x, point.y)) checked.agree += 1;
+    }
+    if (event.kind === "down") {
+      tooSoon = false;
+      touch = {
+        downAt: event.at,
+        point: padToSheet(event.x, event.y, running.camera, stage),
+        first: scene.selected,
+        changes: 0,
+        judged: false,
+        choice: false,
+        ended: false,
+      };
+      if (phase === "waiting") judge();
+    } else if (event.kind === "move") {
+      if (touch && scene.selected !== before) touch.changes += 1;
+    } else if (touch) {
+      touch.ended = true;
+      touch.how = event.kind === "up" ? "lift" : "cancel";
+      touch.endAt = event.at;
+      if (touch.choice) endChoice();
+      else if (touch.judged) touch = null;
+    }
+  };
+
+  showNamed(scene, -1, family);
+  scene.selected = -1;
+  await leg(name, scene, {
+    secs: 0,
+    hand: true,
+    pFrom: p,
+    pTo: p,
+    roundB: true,
+    touch: { select: true, hook },
+    before: ahead,
+    after,
+    path: () => (finished ? null : camera),
+    // The band keeps the named word that `showNamed` writes; it gains, and then loses, the words of
+    // a touch too soon, after the frame's counted work.
+    band: () => {
+      if (tooSoon !== tooSoonShown) {
+        tooSoonShown = tooSoon;
+        sayTooSoon(tooSoon);
+      }
+      return null;
+    },
+  });
+  showNamed(scene, -1, family);
+  if (player) {
+    // Lines that the form does not list: the table's tile under every played point, against every
+    // tile tested, and whether a tile with paper beside it took the lift outside.
+    line("hit-check", { leg: name, points: checked.points, agree: checked.agree });
+    line("played-outside", { leg: name, paper: played.paper ? 1 : 0 });
+    await flush();
+  }
+}
+
+/**
+ * A scripted run's check of the flip of `y` (the plan of round 5b, section 7, step 5): a touch
+ * played low on the trackpad, given from its lower left as AppKit gives it, comes back from the
+ * application's rule of the pen as a `down` from the upper left, and the tile under it on `mid` at
+ * the named tiles' size lies below the stage's centre. Its `flip-check` line, which the form does
+ * not list, gives the `y` sent and the `y` that came back, the tile, and whether it lies below.
+ */
+async function flipCheck() {
+  const scene = scenes.mid;
+  const hit = indexes.mid.hit;
+  const camera = { cx: 0, cy: 0, p: MIDDLE_OF_READ };
+  /** How far down the trackpad the touch is, from its upper left. */
+  const low = 0.85;
+  const under = (x, y) => {
+    const point = padToSheet(x, y, camera, stage);
+    return hit.at(point.x, point.y);
+  };
+  // The point low on the trackpad nearest its middle across that has a tile under it.
+  let x = 0.5;
+  search: for (let k = 0; k <= 40; k++) {
+    for (const side of [1, -1]) {
+      if (under(0.5 + side * k * 0.01, low) >= 0) {
+        x = 0.5 + side * k * 0.01;
+        break search;
+      }
+    }
+  }
+  const down = new Promise((resolve) => {
+    probe = { pen: (event) => event.kind === "down" && resolve(event) };
+  });
+  const touches = [
+    { id: 1, phase: "began", x, y: 1 - low },
+    { id: 1, phase: "ended", x, y: 1 - low },
+  ];
+  const n = await invoke("play_touches", { touches });
+  line("played", { what: "touches", leg: "none", n });
+  const event = await Promise.race([down, wait(2000).then(() => null)]);
+  probe = null;
+  const tile = event && touchSelects(camera.p, values) ? under(event.x, event.y) : -1;
+  const below = tile >= 0 && 2 * scene.tj[tile] + 1 > camera.cy ? 1 : 0;
+  line("flip-check", {
+    sent_y: 1 - low,
+    got_y: event ? event.y : "none",
+    tile: tile >= 0 ? scene.reply.tiles[tile].node : "none",
+    below,
+  });
+  await flush();
+}
+
+/** The size of `owner-named-12`, question O1's twenty more: 12 px to a unit. */
+const NAMED_LARGER_P = 12;
+
+/**
+ * Part 4, the named tiles (the plan of round 5b, section 2): `owner-named` at the middle of
+ * `read_px`, an owner's leg with the pad held; a run cut short and run again names twenty new tiles.
+ * Then, by question O1, which the lead has made a part of the sitting, `owner-named-12`, twenty more
+ * at 12 px to a unit. A scripted run passes the panel by T, checks the flip of a touch before the
+ * leg, plays its four, and makes no `owner-named-12`.
+ */
+async function namedPart() {
+  part = "named";
+  await setPadPart(4);
+  const title = partTitle(4, "the named tiles");
+  const count = { 4: "four", 20: "twenty" };
+  const words = (n) =>
+    `Press <kbd>T</kbd> to hold the pad. A word is named ${count[n] ?? n} times, one after another: its tile gets a
+     thin blue ring on the sheet, and the word is written beneath the sheet. Touch the trackpad: the
+     tile under your finger gets a thick blue line round it. Slide until the thick line is on the
+     ringed tile, where it takes the ring's place, and lift. Two fingers and the keys do not move the
+     sheet here, and a second finger on the pad ends that word's try as missed. Keep your finger off
+     the trackpad until the ring is there. A finger that is already down when the ring comes, or that
+     comes down in its first third of a second, is not counted, and the band beneath the sheet says
+     so. If a lift seems to have done nothing, touch again.`;
+  drawStill(scenes.mid, { cx: 0, cy: 0, p: MIDDLE_OF_READ });
+  let checked = false;
+  await padLeg(title, `<p>${words(plan.scripted ? SCRIPTED_TARGETS : TARGETS)}</p>`, async () => {
+    if (plan.scripted && !checked) {
+      checked = true;
+      await flipCheck();
+    }
+    await namedLeg("owner-named", MIDDLE_OF_READ);
+  });
+  if (plan.scripted) return true;
+  drawStill(scenes.mid, { cx: 0, cy: 0, p: NAMED_LARGER_P });
+  await padLeg(
+    title,
+    `<p>Twenty more, now at a larger size, as before. ${words(TARGETS)}</p>`,
+    () => namedLeg("owner-named-12", NAMED_LARGER_P),
+  );
+  return true;
+}
+
+
+// ---------------------------------------------------------------- families by hand (round 5b, part 5)
+
+/** `owner-family`'s length, and a scripted run's, in s (the plan of round 5b, section 3). */
+const FAMILY_S = 90;
+const SCRIPTED_FAMILY_S = 5;
+/** `family_rest_ms` as `[` and `]` move it in `owner-family`: from 60 to 600 ms in steps of 30. */
+const REST = { least: 60, most: 600, step: 30 };
+/** Whether `[` and `]` change `family_rest_ms` now: in `owner-family` alone. */
+const restKeys = { on: false };
+
+/**
+ * The keys of `family_rest_ms` (the plan of round 5b, section 6, "Keys"): `[` makes the rest before a
+ * word's families light shorter by 30 ms, and `]` longer, within 60 to 600; each press that changes
+ * it writes a `set` line, with the leg's time and `p`, and a press at either end writes none. Its
+ * repeats count, as a held key's do in round 5a.
+ */
+window.addEventListener("keydown", (event) => {
+  if (!restKeys.on || event.metaKey || event.ctrlKey || event.altKey) return;
+  const k = keyOf(event.code);
+  const by = k === "[" ? -1 : k === "]" ? 1 : 0;
+  if (by === 0) return;
+  const next = Math.min(REST.most, Math.max(REST.least, familyRestMs + by * REST.step));
+  if (next === familyRestMs) return;
+  familyRestMs = next;
+  const camera = running && running.camera ? running.camera : hands.camera;
+  line("set", { name: "family_rest_ms", value: next, at: sinceLegBegan(), p: camera ? camera.p : 0 });
+});
+
+/**
+ * Up to `n` tiles of `scene` that hold a character, in one row, left to right, each block on the
+ * stage at `camera` at least two units in from its edge: of the rows nearest the stage's centre, the
+ * first that has `n`, taking the `n` nearest its middle, or else the row that has the most.
+ */
+function rowOfTiles(scene, camera, n) {
+  const hw = stage.width / 2 / camera.p - 2;
+  const hh = stage.height / 2 / camera.p - 2;
+  const tiles = scene.reply.tiles;
+  const middle = Math.floor(camera.cy / 2);
+  let best = [];
+  for (let d = 0; d <= 8; d++) {
+    for (const j of d === 0 ? [middle] : [middle + d, middle - d]) {
+      if (2 * j < camera.cy - hh || 2 * j + 2 > camera.cy + hh) continue;
+      const row = [];
+      for (let k = 0; k < scene.count; k++) {
+        if (scene.tj[k] !== j) continue;
+        if (scene.ti[k] < camera.cx - hw || scene.ti[k] + scene.tw[k] > camera.cx + hw) continue;
+        if (!tiles[k].slots.some((slot) => slot !== null)) continue;
+        row.push(k);
+      }
+      row.sort((a, b) => scene.ti[a] - scene.ti[b]);
+      if (row.length >= n) {
+        const first = Math.floor((row.length - n) / 2);
+        return row.slice(first, first + n);
+      }
+      if (row.length > best.length) best = row;
+    }
+  }
+  return best;
+}
+
+/**
+ * What a scripted run plays in `owner-family` (the plan of round 5b, section 8), from the leg's
+ * frames: a slide across twelve tiles of one row, one tile each 50 ms, which lights nothing; a rest
+ * of 500 ms on the last, which lights its families, and a lift; `[` twice (150, then 120 ms); three
+ * tiles rested in turn, each let go 130 ms after its selection came, so that each lights at 120 ms
+ * and is left before its families are in full (`whole=0`, `arrive_ms=none`); and `]` twice (150,
+ * then 180). The touches go through a `Player` and the application's rule of the pen; the keys
+ * through `play`, as a scripted run's keys do. Gives the function the leg calls before each frame.
+ */
+function familyScript(scene, camera) {
+  const row = rowOfTiles(scene, camera, 12);
+  const player = new Player("owner-family");
+  const touch = (at, phase, t) => ({ at, id: 1, phase, ...sheetToPad(scene.ti[t] + scene.tw[t] / 2, 2 * scene.tj[t] + 1, camera, stage) });
+  const three = row.length >= 12 ? [row[1], row[4], row[7]] : [];
+  if (row.length < 12) tell(`owner-family: only ${row.length} tiles in one row, and the played slide is left out`);
+  let phase = row.length >= 12 ? "wait" : "done";
+  let nextAt = 0;
+  let rested = 0;
+  return (k, at) => {
+    switch (phase) {
+      case "wait": {
+        if (at < 300) break;
+        const steps = [touch(at, "began", row[0])];
+        for (let s = 1; s < row.length; s++) steps.push(touch(at + 50 * s, "moved", row[s]));
+        const last = at + 50 * (row.length - 1);
+        steps.push(touch(last + 500, "ended", row[row.length - 1]));
+        player.add(steps);
+        nextAt = last + 600;
+        phase = "shorter";
+        break;
+      }
+      case "shorter":
+        if (at < nextAt) break;
+        play("[");
+        nextAt = at + 100;
+        phase = "shortest";
+        break;
+      case "shortest":
+        if (at < nextAt) break;
+        play("[");
+        nextAt = at + 150;
+        phase = "three";
+        break;
+      case "three":
+        if (at < nextAt) break;
+        player.add([touch(at, "began", three[0])]);
+        rested = 0;
+        phase = "resting";
+        break;
+      case "resting": {
+        const t = three[rested];
+        if (scene.selected !== t || at - scene.selectedAt < 130) break;
+        rested += 1;
+        if (rested < three.length) {
+          player.add([touch(at, "moved", three[rested])]);
+        } else {
+          player.add([touch(at, "ended", t)]);
+          nextAt = at + 300;
+          phase = "longer";
+        }
+        break;
+      }
+      case "longer":
+        if (at < nextAt) break;
+        play("]");
+        nextAt = at + 100;
+        phase = "longest";
+        break;
+      case "longest":
+        if (at < nextAt) break;
+        play("]");
+        phase = "done";
+        break;
+      default:
+        break;
+    }
+    player.frame(at);
+  };
+}
+
+/**
+ * Part 5, families by hand (the plan of round 5b, section 2): `owner-family`, an owner's leg with the
+ * pad held, on `mid` opening at 12 px to a unit, moved by two fingers within 6.125 to 48 and held
+ * within the sheet's reach of its middle; one finger selects, and a selection that rests lights its
+ * families; `[` and `]` change the rest, which the band shows. Its leg line gains `rest_ms`, the
+ * rest in force as it begins. After the leg the page lets the pad go, writes the rest kept as the
+ * answer `family_rest_ms`, and asks two questions apart, each naming it. A scripted run plays its
+ * five seconds (`familyScript`).
+ */
+async function familyPart() {
+  part = "family";
+  await setPadPart(5);
+  const title = partTitle(5, "families by hand");
+  const scene = scenes.mid;
+  const start = { cx: 0, cy: 0, p: FAMILY_P };
+  drawStill(scene, start);
+  const ran = await padLeg(
+    title,
+    `<p>Press <kbd>T</kbd> to hold the pad. For ninety seconds, use the sheet as you like: touch a word,
+     slide across words, rest on one, lift; slide and pinch with two fingers. When a finger rests on
+     a word, the words that share its characters light up in blue after a moment. <kbd>[</kbd> and
+     <kbd>]</kbd> make that moment shorter and longer; the band shows it.</p>`,
+    async () => {
+      hands.slides = 0;
+      hands.pinches = 0;
+      setHands(scene, { ...start }, MIDDLE_OF_READ, P_NEAR, true);
+      hands.keys = true;
+      restKeys.on = true;
+      select(scene, -1, "script", 0);
+      const secs = plan.scripted ? SCRIPTED_FAMILY_S : FAMILY_S;
+      const script = plan.scripted ? familyScript(scene, start) : null;
+      try {
+        await leg("owner-family", scene, {
+          secs,
+          hand: true,
+          pFrom: MIDDLE_OF_READ,
+          pTo: P_NEAR,
+          roundB: true,
+          moves: true,
+          families: true,
+          touch: { select: true, hook: null },
+          before: script,
+          path: () => ({ ...hands.camera }),
+          band: () =>
+            `Rest a finger on a word: its families light after ${familyRestMs} ms. [ shorter, ] longer. ` +
+            `F for a flicker, G for something late. ${Math.max(Math.ceil(secs - sinceLegBegan() / 1000), 0)} s left.`,
+          extra: { rest_ms: familyRestMs },
+        });
+      } finally {
+        hands.keys = false;
+        hands.disc = null;
+        restKeys.on = false;
+      }
+    },
+  );
+  scene.selected = -1;
+  scene.lights.reset(-1);
+  if (!ran) return true;
+  const kept = familyRestMs;
+  answer("family_rest_ms", kept);
+  await flush();
+  await question(
+    "rest_not_late",
+    title,
+    `<p>With the wait at ${kept} ms: when you rested a finger on a word, did its families come without keeping you waiting?</p>`,
+  );
+  await question(
+    "slide_lit_nothing",
+    title,
+    `<p>With the wait at ${kept} ms: when you slid a finger across words, did no family light?</p>`,
+  );
+  return true;
+}
+
+/**
+ * The owner's session of round 5b (`--sitting 5b`): its start, as the plan of round 5b's
+ * section 2 has it in part 0, and then its parts. No `reply` line and no `shader-check` leg is
+ * written in it.
+ */
+async function sessionB(face) {
+  if (!onMains(plan.power)) {
+    show("Mains power", powerScreen(plan.power));
+    await key(["Enter"], "Enter");
+  }
+  show(
+    "F.6, round 5b: touch, selection and the families",
+    `<p>This session measures the rest of the map's test on this laptop: whether the largest
+     sheet still moves at 60 frames a second when the trackpad is held and the sheet is moved
+     through the program's own path; whether a named word can be found by the finger at the
+     smallest size at which a touch selects a tile; whether the rest before a word's families
+     light is right; and whether a family of about a hundred words comes in without a lost
+     frame. It takes about fifteen minutes. Much of it needs nothing but waiting; the page says
+     when it needs you.</p>
+     <p>At times the pointer will be frozen and hidden while the page reads the trackpad. The way
+     out is on the sheet, and while the trackpad is held the band beneath the map gives its first
+     steps: <kbd>Escape</kbd> gives the pointer back.</p>
+     <p>Whenever the map moves, press <kbd>F</kbd> the moment something blinks or flickers, and
+     <kbd>G</kbd> the moment something comes late, or appears or goes while the sheet only
+     slides.</p>
+     <p>Before you begin: the laptop on mains power with Low Power Mode off, on its own display,
+     other applications closed, what cannot be lost saved, and the terminal that started the
+     harness left open behind its window.</p>
+     <p>Press <kbd>Return</kbd> to begin. The window goes to full screen.</p>`,
+  );
+  await key(["Enter"], "Enter");
+  if (!plan.scripted) {
+    await invoke("set_full", { on: true });
+    await settle();
+  }
+  await startParts(face);
+  part = "start";
+  show("Starting", "<p>Nothing to do: wait while the page prepares the sheets, about half a minute.</p>");
+  await painted();
+  beginRoundB();
+  await flush();
+  // The first day's sheet as well, for the second look of part 0; it has no index.
+  await replyOnce(["day", "mid", "full"]);
+  await makeScenes(["day", "mid", "full"]);
+  await makeIndexes();
+  hide();
+  if (!(await roundBParts())) return;
   await done();
 }
 
@@ -1866,6 +3925,7 @@ async function session(face) {
  */
 async function done() {
   part = "done";
+  await letGo();
   await flush();
   show(
     "The session is done",
@@ -1888,9 +3948,24 @@ async function done() {
 
 let failing = false;
 
+/** A command whose failure, or the channel's to the application, is let pass: it never throws. */
+async function quietly(command, args) {
+  try {
+    await invoke(command, args);
+  } catch {
+    // Nothing more can be done from a page that is failing.
+  }
+}
+
 async function failed(error) {
   if (failing) return;
   failing = true;
+  // The pad first: the page's ask is withdrawn, so that a T pressed over the panel below holds
+  // nothing (and a hold reported after it is let go at once, by `onMode`), and a hold is given back,
+  // before anything else is said.
+  hold.asked = false;
+  await quietly("pad_ask", { on: false });
+  if (hold.on) await quietly("leave_write_mode");
   const text = error && error.stack ? `${error} ${error.stack.split("\n")[1] ?? ""}` : String(error);
   line("error", { part, text });
   await flush().catch(() => {});
@@ -1943,9 +4018,23 @@ async function startLines() {
   await flush();
 }
 
+/**
+ * What the window says where, in the owner's sitting of 5b, the application's key monitor is not in
+ * place (`pad_hello`): T, which only the monitor reads, would reach nothing, and no panel would say why.
+ */
+const NO_MONITOR =
+  "The keys' monitor could not be put in place, so the key T can hold nothing and the session cannot go on. " +
+  "The pointer was never held. Command-Q closes the window. Tell the lead what this says.";
+
 async function main() {
+  await openChannel();
   plan = await invoke("harness_plan", { width: window.innerWidth, height: window.innerHeight });
   await startLines();
+  // The owner's sitting of 5b alone, before any panel asks for anything: never a scripted run or 5a.
+  if (plan.round === "5b" && !plan.scripted && hello.monitor !== true) {
+    await failed(NO_MONITOR);
+    return;
+  }
   if (!PIXI || !PIXI.Application) {
     throw new Error("PixiJS is not on the page: run the sheet's set-up command, then build again");
   }
@@ -1964,7 +4053,8 @@ async function main() {
     await invoke("finish", { code: 1 });
     return;
   }
-  await session(face);
+  if (plan.round === "5b") await sessionB(face);
+  else await session(face);
 }
 
 main().catch(failed);
