@@ -1756,7 +1756,8 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
     (4.14). A word that only a field brings is not offered, though its spelling has been
     shown. While the bar is open, `D` types a letter and sets no destination.
 11. **Size.** What hands-on test 6 showed of its made-up sheets holds of the sheet as
-    built, on 60,000 made-up tiles: the frame times while it is slid and pinched, and that
+    built, on 60,000 made-up tiles and, as that test was sat, on mains power with Low
+    Power Mode off (section 7): the frame times while it is slid and pinched, and that
     nothing blinks, comes late, or goes while the sheet only slides.
 
 ## 9. Carried forward
