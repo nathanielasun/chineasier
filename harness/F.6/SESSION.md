@@ -322,7 +322,8 @@ and this comes before any part that is missing. The other statements do not read
 line.
 
 **A scripted session** (`scripted=1`) gives no result file at all and has no owner's part: it
-runs no owner's leg, writes no answer, and does not sleep. The command prints the numbers of
+runs no owner's leg but `owner-read`, which it plays by presses that write the `set` lines and
+the `open` lines (plan section 9), and it writes no answer and does not sleep. The command prints the numbers of
 every statement as far as the lines present give them, one line for each number, `sNNN <name>
 <value>`, as `s001 far_60k_median_ms 16.0`, whatever the `power` line says and whether or not
 the statement is lacking some other part: where a number is worked out over several legs or
