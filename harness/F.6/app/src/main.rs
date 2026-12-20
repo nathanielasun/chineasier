@@ -19,6 +19,7 @@ mod place;
 mod power;
 mod session;
 mod sheet;
+mod states;
 mod words;
 
 use std::path::{Path, PathBuf};
@@ -325,6 +326,15 @@ fn reply_measure(state: State<'_, Harness>) -> Result<ReplyMeasure, String> {
     Ok(*state.last_reply.lock().map_err(poisoned)?)
 }
 
+/// The states of file 08 section 4.6 for a sheet's tiles and characters, in place of file 02's
+/// `learner_confidence_map`; asked once for each sheet, and in no measure.
+#[tauri::command]
+async fn map_states(state: State<'_, Harness>, sheet: String) -> Result<Response, String> {
+    let made = state.sheet(&sheet)?;
+    let text = serde_json::to_string(&states::of(made)).map_err(|error| error.to_string())?;
+    Ok(Response::new(InvokeResponseBody::Json(text)))
+}
+
 /// Where the session is and where the legs are shown, from the screen and from the page's
 /// drawing area as the page gives it (`width`, `height`, in points). Measured when the page
 /// first asks, since macOS gives a window the size it can show only once the window is on
@@ -466,6 +476,7 @@ fn run(scripted: bool, sleep: bool) -> tauri::Result<i32> {
         .manage(harness)
         .invoke_handler(tauri::generate_handler![
             map_sheet,
+            map_states,
             reply_measure,
             harness_plan,
             log_lines,
