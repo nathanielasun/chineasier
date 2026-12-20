@@ -1230,10 +1230,10 @@ point takes the share of its second (4.6), meets it with thin ends while its las
 is within about 1.4 to 1.5 mm of that stroke's centre line. The ends of strokes are
 therefore where careful writing is likeliest to show paper. Hands-on test 5 counts how
 often, with thin ends and with full, and looks first at the corners where two strokes
-both end (section 7). The owner has decided that the rule stands as it is until that test
-has counted, with thin ends as with full, and that an end which should lie on another
-stroke's side is held as a corner is: 人 written with its two strokes apart is wrongly
-written, as 口 with an open corner is.
+both end (section 7). The owner has decided that the test above stands as it is until
+hands-on test 5 has counted, with no allowance for thin ends, and that an end which
+should lie on another stroke's side is held as strictly as a corner: 人 written with its
+two strokes apart is wrongly written.
 
 **The ink is asked nothing else.** It joins no two contacts into one stroke (step 3).
 The reading against lookalikes compares centre lines, in step 7 and in the distinctness
@@ -1355,8 +1355,9 @@ is the owner's decision.
   place and its form and still be matched as the stroke meant (step 3). Set leniently,
   they match a stroke that is far off its place or its form where it would otherwise have
   been counted missing and extra. That is the form judged loosely: the rule of count is
-  the same, and fewer distorted strokes fall under it. The owner has confirmed this for
-  now: if characters written carelessly come to be read as right, these two are made
+  the same, and fewer distorted strokes fall under it. The owner has confirmed, for now,
+  that a stroke far off its place or its form may be matched so: if hands-on test 5 or
+  the first build's use shows carelessly written characters accepted, these two are made
   stricter.
 
 | Setting | Start | Used in | Where it comes from |
