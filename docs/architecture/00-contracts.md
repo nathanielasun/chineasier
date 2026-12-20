@@ -400,9 +400,10 @@ A handwritten answer says much more than right or wrong. The handwriting scorer'
 therefore has a fixed outline (exact fields in file 03):
 
 - **Per character:** the score, whether it passed, strokes expected and strokes written,
-  each place where two strokes should meet with whether they did, the time before its
-  first contact, the time from that contact to its last lift, and how long it was looked
-  over before being marked done.
+  each place where two strokes should meet and both were written rightly enough to be
+  asked, with whether they did (file 03 section 4.8), the time before its first contact,
+  the time from that contact to its last lift, and how long it was looked over before
+  being marked done.
 - **Per part:** a score for each part of the character, keyed by the part's path in file 01.
   This is what lets one handwritten character credit or debit each of its parts separately,
   as attempt parts. A one-off piece is scored and shown like any part and makes no
