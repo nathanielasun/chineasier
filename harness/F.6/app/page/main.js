@@ -40,6 +40,7 @@ import { drawPictures, pictureSource } from "./marks.js";
 import { Scene, P_NEAR, SQUARES_PX, SLID_KINDS } from "./scene.js";
 import { frameUniforms } from "./batch.js";
 import { runTrials, aimAt } from "./trial.js";
+import { HitTable, Finger, touchSelects, padToSheet } from "./select.js";
 
 const PIXI = window.PIXI;
 
@@ -441,6 +442,137 @@ window.addEventListener("keydown", (event) => {
   line("seen", { what, leg: running.name, at: sinceLegBegan(), p: c.p, cx: c.cx, cy: c.cy });
 });
 
+// ---------------------------------------------------------------- the finger (round 5b)
+
+/**
+ * What round 5b's start builds for each of `mid` and `full` once their scenes are made (the plan of
+ * round 5b, section 6): `hit`, the table of which tile holds each step. Kept by sheet, apart from
+ * the scene, so that a scene made again from what the page keeps needs only its batches again.
+ */
+const indexes = {};
+
+/**
+ * The application's clock, on which the pen's messages give their `at` (file 03 section 4.1). Until
+ * the channel is carried (step 5 of the plan of round 5b), the page plays its touches itself,
+ * straight into its handler, and stamps them with its own clock: this stands in for the
+ * application's `now`, and the two change together.
+ */
+const coreNow = async () => performance.now();
+
+/** The leg whose finger's touches the page takes now, or null: `{ scene, select, hook }`. */
+let touchLeg = null;
+/** The channel's scroll and magnify messages and the pen's messages applied since the frame before. */
+const applied = { events: 0, touches: 0 };
+const finger = new Finger();
+
+/**
+ * Changes the selection of `scene` to `tile` (by `ord`, or -1 for none) where it differs, and
+ * writes its `select` line where a leg runs: `by` is the pen's `down`, `move` or `cancel`, or the
+ * page's own `script`; `at` is the leg's time, which the page's script gives from its frame.
+ * Returns whether the selection changed.
+ */
+function select(scene, tile, by, at = sinceLegBegan()) {
+  if (scene.selected === tile) return false;
+  scene.selected = tile;
+  scene.selectedSince = performance.now();
+  scene.selectedBy = by === "script" ? "script" : "touch";
+  if (running) {
+    line("select", {
+      at,
+      leg: running.name,
+      what: tile >= 0 ? "tile" : "none",
+      tile: tile >= 0 ? scene.reply.tiles[tile].node : "none",
+      by,
+      p: running.camera ? running.camera.p : 0,
+    });
+  }
+  return true;
+}
+
+/**
+ * One of the pen's messages, `{ kind, x, y, at }` in file 03's form: `x` and `y` from 0 to 1 from
+ * the trackpad's upper left, `at` on the application's clock. Where a leg takes the finger's
+ * touches it goes through the finger's rule of the lift over that leg's scene, at the camera of the
+ * frame on the stage, and then to the leg's own hook; anywhere else it is left.
+ */
+function onPen(event) {
+  const taking = touchLeg;
+  if (!taking || !running || !running.camera) return;
+  applied.touches += 1;
+  const scene = taking.scene;
+  const camera = running.camera;
+  const hit = indexes[scene.name].hit;
+  const under = (x, y) => {
+    if (!taking.select || !touchSelects(camera.p, values)) return null;
+    const point = padToSheet(x, y, camera, stage);
+    return hit.at(point.x, point.y);
+  };
+  const before = scene.selected;
+  finger.take(event, under, () => scene.selected, (tile, by) => select(scene, tile, by));
+  if (taking.hook) taking.hook(event, before);
+}
+
+/**
+ * Touches that the page plays itself in a scripted run, as the trackpad's would come: each step
+ * `{ at, id, phase, x, y }` at a time of the leg, the touch `id` beginning, moving or ending at
+ * (x, y) of the trackpad from its upper left. A step is dispatched by the first frame of the leg at
+ * or after its time, so that what it does is timed against the frames as the owner's touches are.
+ * Until the channel is carried (step 5 of the plan of round 5b), a stand-in of the pen's rule of
+ * file 03 section 4.1 turns them into the pen's messages here and hands them straight to `onPen`:
+ * the first touch is the pen, a second touch while the pen is down cancels it, and no touch is the
+ * pen again until all have lifted. Step 5 sends the same steps through the application's own rule.
+ */
+class Player {
+  constructor(leg) {
+    this.leg = leg;
+    this.steps = [];
+    this.down = new Set();
+    this.pen = null;
+    this.last = null;
+    this.held = false;
+  }
+
+  /** Adds a batch of steps, each `at` in ms of the leg, and writes its `played` line. */
+  add(steps) {
+    this.steps.push(...steps);
+    this.steps.sort((a, b) => a.at - b.at);
+    line("played", { what: "touches", leg: this.leg, n: steps.length });
+  }
+
+  /** Dispatches every step due by the leg's time `at`. */
+  frame(at) {
+    while (this.steps.length > 0 && this.steps[0].at <= at) this.dispatch(this.steps.shift());
+  }
+
+  dispatch(step) {
+    const send = (kind, x, y) => onPen({ kind, x, y, at: performance.now() });
+    if (step.phase === "began") {
+      this.down.add(step.id);
+      if (this.pen === null && !this.held && this.down.size === 1) {
+        this.pen = step.id;
+        this.last = step;
+        send("down", step.x, step.y);
+      } else if (this.pen !== null) {
+        send("cancel", this.last.x, this.last.y);
+        this.pen = null;
+        this.held = true;
+      }
+    } else if (step.phase === "moved") {
+      if (step.id === this.pen) {
+        this.last = step;
+        send("move", step.x, step.y);
+      }
+    } else if (step.phase === "ended") {
+      this.down.delete(step.id);
+      if (step.id === this.pen) {
+        send("up", step.x, step.y);
+        this.pen = null;
+      }
+      if (this.down.size === 0) this.held = false;
+    }
+  }
+}
+
 // ---------------------------------------------------------------- the legs
 
 /** From 0 to 1 and back to 0 over the leg, smoothly. */
@@ -571,8 +703,13 @@ function slidReader(scene, kinds) {
  * values in force, or is a function that gives them for each frame, as in `shader-check`.
  * `band(camera)`, where given, is the band's text for each frame; otherwise the band counts the
  * seconds left. The lines are sent after the leg.
+ *
+ * Round 5b's legs give `roundB`: their frame lines gain `events`, `touches`, `sel` and `fam`
+ * (harness/F.6/SESSION.md). `touch`, where given (`{ select, hook }`), makes the leg take the
+ * finger's touches over its scene; `before(k, at, camera)` runs before a frame is drawn, for what
+ * the page's script changes in it; `extra` holds fields that the leg line gains.
  */
-async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = false, slid = null, after = null, about = "", band = null }) {
+async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = false, slid = null, after = null, about = "", band = null, roundB = false, touch = null, before: ahead = null, extra = {} }) {
   hide();
   const ratio = window.devicePixelRatio;
   const valuesOf = typeof v === "function" ? v : () => v;
@@ -590,6 +727,7 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
     p_from: pFrom,
     p_to: pTo,
     secs,
+    ...extra,
   });
   await flush();
   tell(`leg ${name}`);
@@ -601,6 +739,14 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
   let nextRead = null;
   let shown = null;
   running = { name, start: null, camera: null };
+  applied.events = 0;
+  applied.touches = 0;
+  if (touch) {
+    finger.reset();
+    touchLeg = { scene: current, ...touch };
+  }
+  /** The selection the frame before drew, for the frame's `sel`. */
+  let lastSelected = current.selected;
   await new Promise((resolve, reject) => {
     let k = 0;
     let start = null;
@@ -627,17 +773,23 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
           current.restartMarks();
         }
         running.camera = camera;
+        if (ahead) ahead(k, at, camera);
         const m = current.prepare(camera, valuesOf(), stage, ratio);
         app.render();
         const counted = reading();
         const scriptMs = performance.now() - began;
         const st = current.strengths;
         const d = current.drawn;
+        const sel = current.selected !== lastSelected ? 1 : 0;
+        lastSelected = current.selected;
         if (k > 0) {
+          const more = roundB ? ` events=${applied.events} touches=${applied.touches} sel=${sel} fam=0` : "";
           raw(
-            `frame at=${num(at)} ms=${num(now - before)} p=${num(camera.p)} cx=${num(camera.cx)} cy=${num(camera.cy)} calls=${counted.calls - last.calls} plates=${d.plates} chars=${d.chars} squares=${d.squares} stitches=${d.stitches} signs=${d.signs} marks=${d.marks} uploads=${counted.uploads - last.uploads} script_ms=${num(scriptMs)} sr=${num(st.sr)} sm=${num(st.sm)} sq=${num(st.sq)} mk=${num(m.mk)} mkd=${num(m.mkd)} mk_on=${m.mkOn} mk_mid=${m.mkMid}`,
+            `frame at=${num(at)} ms=${num(now - before)} p=${num(camera.p)} cx=${num(camera.cx)} cy=${num(camera.cy)} calls=${counted.calls - last.calls} plates=${d.plates} chars=${d.chars} squares=${d.squares} stitches=${d.stitches} signs=${d.signs} marks=${d.marks} uploads=${counted.uploads - last.uploads} script_ms=${num(scriptMs)} sr=${num(st.sr)} sm=${num(st.sm)} sq=${num(st.sq)} mk=${num(m.mk)} mkd=${num(m.mkd)} mk_on=${m.mkOn} mk_mid=${m.mkMid}${more}`,
           );
         }
+        applied.events = 0;
+        applied.touches = 0;
         if (k % COVER_EVERY === 0) {
           kept.push({ scene: current, at, camera: { ...camera }, runs: current.keepRuns(), sr: st.sr, sq: st.sq });
         }
@@ -670,6 +822,7 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
     requestAnimationFrame(step);
   });
   running = null;
+  touchLeg = null;
   note("");
   for (const each of kept) line("cover", { at: each.at, p: each.camera.p, ...each.scene.cover(each, stage) });
   await flush();
@@ -1215,6 +1368,7 @@ async function renew() {
     for (const sheet of Object.keys(scenes)) {
       scenes[sheet] = buildScene(sheet);
       scenes[sheet].prime(app.renderer);
+      if (indexes[sheet]) addRoundB(scenes[sheet]);
     }
     drawStill(scenes.mid, wakeCamera());
     return 1;
@@ -1877,6 +2031,7 @@ async function session(face) {
   await sleepPart(partTitle(5, "sleep"));
   if (plan.round === "both") {
     beginRoundB();
+    await makeIndexes();
     await roundBParts();
   }
   await done();
@@ -1915,6 +2070,24 @@ function beginRoundB() {
 async function roundBParts() {
   await flush();
   for (const each of ROUND_B_PARTS) await each();
+}
+
+/**
+ * Round 5b's start, once the scenes of `sheets` stand: for each, the table of which tile holds each
+ * step (file 08 section 4.15, "Which tile is under a point"), and the scene's lines round a tile.
+ */
+async function makeIndexes(sheets = ["mid", "full"]) {
+  for (const sheet of sheets) {
+    const scene = scenes[sheet];
+    indexes[sheet] = { hit: new HitTable(scene.ti, scene.tj, scene.tw) };
+    addRoundB(scene);
+  }
+  await flush();
+}
+
+/** What round 5b adds to a scene that has an index: its lines round a tile. */
+function addRoundB(scene) {
+  scene.addMarkers(app.renderer);
 }
 
 /**
@@ -1960,6 +2133,7 @@ async function sessionB(face) {
   await flush();
   await replyOnce(["mid", "full"]);
   await makeScenes(["mid", "full"]);
+  await makeIndexes();
   hide();
   await roundBParts();
   await done();
