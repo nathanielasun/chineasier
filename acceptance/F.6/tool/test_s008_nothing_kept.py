@@ -1,7 +1,9 @@
-"""Statement 8 of unit F.6: the harness keeps no log and no installed package in git.
+"""Statement 8 of unit F.6: the harness keeps no log, no installed package and no face in git.
 
-Passes on empty code: a folder that holds only the form of a session (`SESSION.md`) holds
-neither. Where the harness has an application, it is held to the rest of the statement.
+Passes on empty code: a folder that holds only the form of a session (`SESSION.md`) holds none of
+them. Where the harness has an application, it is held to the rest of the statement: nothing of
+`node_modules`, `target` or `gen`; neither copy of PixiJS in `page/`; nothing under `page/face/`;
+no file whose name ends in `.ttf`, `.ttc` or `.otf`; and no address of a host in its sources.
 """
 
 from __future__ import annotations
@@ -28,7 +30,9 @@ NAMESPACES = (
 )
 ADDRESS = re.compile(r"\b(?:https?|wss?|ftps?)://([^\s/'\"`)<>\\]*)[^\s'\"`)<>\\]*", re.IGNORECASE)
 LINK = re.compile(r"\]\(")
-RESULT = re.compile(r"^s00[1-8]\.json$")
+RESULT = re.compile(r"^s0(?:0[1-9]|1[0-7])\.json$")
+FONT = (".ttf", ".ttc", ".otf")
+PIXI = ("pixi.js", "pixi-unsafe-eval.js")
 MADE_UP = "0123456789abcdef0123456789abcdef01234567"  # the commit of the tests of statement 6
 
 
@@ -60,6 +64,12 @@ def faults(root: Path) -> list[str]:
             found.append(f"tracked, and left by an install or a build: {path}")
         if name == "session.log" or name.endswith(".log") or "sessions" in parts:
             found.append(f"tracked, and a session's log: {path}")
+        if name.lower().endswith(FONT):
+            found.append(f"tracked, and a face: {path}")
+        if parts[2:3] == ("app",) and parts[3:5] == ("page", "face"):
+            found.append(f"tracked, and under page/face/, where the prepared face is copied: {path}")
+        if parts[2:3] == ("app",) and parts[3:4] == ("page",) and name in PIXI:
+            found.append(f"tracked, and a copy of PixiJS in page/: {path}")
         if len(parts) != 3 and RESULT.match(name):
             found.append(f"tracked, and a result that is not directly in harness/F.6/: {path}")
         if len(parts) == 3 and RESULT.match(name):
@@ -171,6 +181,12 @@ class Nothing(unittest.TestCase):
             ("harness/F.6/app/node_modules/pixi.js/index.js", "x\n", "install"),
             ("harness/F.6/app/src-tauri/target/debug/a.rs", "x\n", "install"),
             ("harness/F.6/sessions/one/session.log", "leg\n", "log"),
+            ("harness/F.6/app/page/pixi.js", "x\n", "PixiJS"),
+            ("harness/F.6/app/page/pixi-unsafe-eval.js", "x\n", "PixiJS"),
+            ("harness/F.6/app/page/face/covered.txt", "x\n", "page/face"),
+            ("harness/F.6/app/page/face/ukai-cn.ttf", "x\n", "face"),
+            ("harness/F.6/app/src/ukai.ttc", "x\n", "face"),
+            ("harness/F.6/app/page/other.OTF", "x\n", "face"),
             ("harness/F.6/app/page/main.js", "fetch('https://example.org/data')\n", "address"),
             ("harness/F.6/README.md", "[the page](harness/F.6/app)\n", "link"),
         ]:
