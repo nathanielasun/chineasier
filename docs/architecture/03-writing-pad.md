@@ -1328,9 +1328,11 @@ form and still be well written, and a form judged strictly would fail good writi
 is the owner's decision.
 
 - **Which settings.** Those of a stroke's shape and length: `shape_max`, `angle_first`,
-  `angle_later`, `length_min` and `length_max`, and how the turns of a stroke are
-  counted (4.8, step 5). Those of its place: `place_max` and `miss_cost`. And those of
-  the grade: its weights, `legible_pass` and `part_place_weight`.
+  `angle_later`, `length_min` and `length_max`. Those of its place: `place_max` and
+  `miss_cost`. And those of the grade: its weights, `legible_pass` and
+  `part_place_weight`. The rule by which step 1 finds the turns of a written stroke,
+  which step 5 counts, is held to the same side, but this file gives it no value: unit
+  `03.6b` writes it, and hands-on test 5 sets what values it has.
 - **No value is changed for it.** Each keeps its starting value until hands-on test 5
   has traces to set it on. What the decision fixes is the side to err on: wherever that
   test leaves a choice, the value is taken at which a character that the owner judges
