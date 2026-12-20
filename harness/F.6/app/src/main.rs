@@ -21,6 +21,10 @@
 //!
 //! A session's last line on the standard output, at every end of the window, is the full
 //! path of the session's folder and nothing else.
+//!
+//! The pad, carried from unit F.1, is the library `f6_harness` (`src/lib.rs`, `src/pad/`). What
+//! the process is, a run with the pad (`--sitting 5b`) or without it (every other start), is set
+//! first thing (`pad/run.rs`).
 
 mod panel;
 mod place;
@@ -111,7 +115,14 @@ fn mode(words: &[String]) -> Result<Mode, String> {
 
 fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();
-    match mode(&words) {
+    let mode = mode(&words);
+    // What the process is, first thing, and once: a run with the pad is the owner's sitting of
+    // round 5b alone (`pad/run.rs`).
+    f6_harness::run::set(match &mode {
+        Ok(Mode::Window { round: Round::B, .. }) => f6_harness::run::Run::Pad,
+        _ => f6_harness::run::Run::NoPad,
+    });
+    match mode {
         Ok(Mode::SheetsOut(folder)) => match sheets_out(&folder) {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
