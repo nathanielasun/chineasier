@@ -1323,7 +1323,12 @@ owner's decision.
   reference.
 - **What is not loosened.** The meetings are held strictly and not the form, so
   `meet_slack` is not one of these settings. Neither is `read_margin`, which tells one
-  character from another, nor anything of order, direction or count.
+  character from another. Nor are the rules of order, direction and count: each stroke
+  of the character written once, in one contact, in its place in the order and in its
+  direction. `place_max` and `miss_cost` decide only how far a stroke may stray from its
+  place and its form and still be matched as the stroke meant (step 3). Set leniently,
+  they match a distorted stroke that would otherwise be counted missing and extra: the
+  form is judged more loosely, and the count by the same rule.
 
 | Setting | Start | Used in | Where it comes from |
 |---|---|---|---|
