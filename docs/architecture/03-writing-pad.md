@@ -722,7 +722,11 @@ grey for the learner's ink to be written over or held against, it draws the char
 from the centre lines of its reference strokes (`ink_reference`, 3.2) with the brush, and
 not from their printed outlines. That is the character to trace (4.7), the reference
 that fades in behind a right answer, and the whole character under the ink that ends a
-correction (4.10). This is the owner's decision.
+correction (4.10). This is the owner's decision. A single reference stroke that the pad
+shows is drawn in the same way, along its own centre line: the stroke drawn for the
+learner in guided mode after two misses (4.7), and in a correction a missing stroke and
+a reference stroke laid over a weak one (4.10). Each keeps the colour and the strength
+that its own section gives it.
 
 - **Its weight is the learner's own**: `hi`, as the preference stands.
 - **It has no force and no speed.** Every point takes the share that a stroke without
