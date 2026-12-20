@@ -17,6 +17,8 @@ mod panel;
 mod power;
 mod session;
 mod sheet;
+#[allow(dead_code)]
+mod words;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
