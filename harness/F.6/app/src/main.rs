@@ -22,6 +22,7 @@ mod sheet;
 mod states;
 mod words;
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Mutex;
@@ -135,13 +136,19 @@ fn sheets_out(folder: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// The drawing area that the verdicts rest on, in points.
-const AREA_WIDTH: f64 = 1_400.0;
-const AREA_HEIGHT: f64 = 900.0;
+/// The window's size, in points, before macOS fits it to the screen: this laptop's screen.
+const WINDOW_WIDTH: f64 = 1_440.0;
+const WINDOW_HEIGHT: f64 = 900.0;
 /// A scripted run ends by the clock after this, whether or not frames came.
 const SCRIPTED_LIMIT: Duration = Duration::from_secs(420);
 /// The status of a scripted run that the clock ended.
 const ENDED_BY_THE_CLOCK: i32 = 3;
+/// The stage of file 07 section 4.1: the trackpad's proportions, this laptop's own since the
+/// harness of round 5a reads no pad, and the share of the window's width it takes
+/// (`stage_width`, file 07 section 4.23).
+const PAD_WIDTH_MM: f64 = 127.0;
+const PAD_HEIGHT_MM: f64 = 77.0;
+const STAGE_WIDTH: f64 = 0.78;
 /// The status asked for by `finish` or by the clock. Tauri's event loop on macOS does not
 /// hand back the code that a request to exit carried, so the application keeps it here.
 static STATUS: AtomicI32 = AtomicI32::new(0);
@@ -163,6 +170,70 @@ fn say(text: &str) {
     }
 }
 
+/// What the page is told of the bundled face: what `face.txt` and `covered.txt` hold, and how
+/// many distinct characters of the three sheets the face lacks.
+#[derive(Serialize, Clone)]
+struct Face {
+    /// The face's name, its count of glyphs and the digest of its file, from `face.txt`; null
+    /// where there is no `face.txt`.
+    name: Option<String>,
+    glyphs: Option<u64>,
+    sha256: Option<String>,
+    /// The code points from U+3400 to U+9FFF of `covered.txt`, and the distinct characters of
+    /// the three sheets that are not among them; each -1 where there is no `covered.txt`.
+    covered: i64,
+    missing: i64,
+    /// The distinct characters of the three sheets, every one the atlas draws.
+    characters: Vec<String>,
+}
+
+impl Face {
+    fn read(sheets: &[Made], covered: Option<&Covered>) -> Self {
+        let note = std::fs::read_to_string(face_folder().join("face.txt")).ok();
+        let field = |name: &str| {
+            note.as_deref().and_then(|text| {
+                text.lines()
+                    .find_map(|line| line.strip_prefix(name)?.strip_prefix('='))
+                    .map(|value| value.trim().to_owned())
+            })
+        };
+        let mut seen = HashSet::new();
+        let mut characters = Vec::new();
+        for made in sheets {
+            for tile in &made.reply.tiles {
+                for slot in tile.slots.iter().flatten() {
+                    if seen.insert(slot.as_str()) {
+                        characters.push(slot.clone());
+                    }
+                }
+            }
+        }
+        let (count, missing) = match covered {
+            Some(covered) => {
+                let codes: HashSet<u32> = covered.codes.iter().copied().collect();
+                let lacking = characters
+                    .iter()
+                    .filter(|id| {
+                        id.chars()
+                            .last()
+                            .is_none_or(|c| !codes.contains(&u32::from(c)))
+                    })
+                    .count();
+                (covered.codes.len() as i64, lacking as i64)
+            }
+            None => (-1, -1),
+        };
+        Self {
+            name: field("name"),
+            glyphs: field("glyphs").and_then(|g| g.parse().ok()),
+            sha256: field("sha256"),
+            covered: count,
+            missing,
+            characters,
+        }
+    }
+}
+
 /// What the application holds while it runs.
 struct Harness {
     /// Started with `--scripted`: it never sleeps the machine and never goes to full screen.
@@ -171,11 +242,12 @@ struct Harness {
     sleep: bool,
     /// The three made-up sheets, made before the first asking.
     sheets: Vec<Made>,
+    face: Face,
     /// What Rust measured of the last asking for a sheet.
     last_reply: Mutex<ReplyMeasure>,
     /// The session's log.
     session: Mutex<Session>,
-    /// Where the legs are shown, measured when the page first asks.
+    /// What the page is told as it starts, measured when the page first asks.
     plan: Mutex<Option<Plan>>,
     /// The power source and Low Power Mode, read as the harness started.
     power: Power,
@@ -192,7 +264,7 @@ impl Harness {
     }
 }
 
-/// What the page is told as it starts: where the session is and where the legs are shown.
+/// What the page is told as it starts.
 #[derive(Serialize, Clone)]
 struct Plan {
     scripted: bool,
@@ -200,89 +272,81 @@ struct Plan {
     sleep: bool,
     /// The session's folder, its full path.
     session: String,
-    /// Where the legs of the rule are shown: `window`, where the screen shows the window's
-    /// 1,400 by 900 points under its menu bar, and otherwise `full`, at full screen.
-    screen: &'static str,
-    /// Whether the legs are made again at full screen, outside the rule: where the screen
-    /// shows both, and never in a scripted run.
-    again: bool,
     /// The screen's area under its menu bar, what the window's frame adds to its content as
-    /// macOS reports them, and the drawing area that the page was given, in points.
+    /// macOS reports them, and the page's own size as the page gave it, in points.
     work_width: f64,
     work_height: f64,
     frame_width: f64,
     frame_height: f64,
     shown_width: f64,
     shown_height: f64,
-    /// Whether the screen shows the window's drawing area whole: where it does not, the
-    /// owner's session draws its legs at full screen.
-    fits: bool,
-    /// The power source and Low Power Mode, read as the harness started, which the
-    /// introduction names where either is not as the sheet asks.
+    /// The stage of file 07 section 4.1: the trackpad's proportions in mm, and the share of
+    /// the window's width it takes, from which the page lays the stage out as unit F.1's does.
+    pad_width_mm: f64,
+    pad_height_mm: f64,
+    stage_width: f64,
+    /// The power source and Low Power Mode, read as the harness started.
     power: Power,
-    /// The panel's own size in pixels, read as the harness started, 0 where it could not be:
-    /// the page writes it into the `display` line beside the screen's points and pixel ratio.
+    /// The panel's own size in pixels, 0 where it could not be read, for the `display` line.
     panel_width: u32,
     panel_height: u32,
+    /// The three `sheet` lines, in the order day, mid, full, as Rust made the sheets.
+    sheets: Vec<String>,
+    /// The bundled face, as `face.txt` and `covered.txt` give it.
+    face: Face,
 }
 
 impl Plan {
-    /// Measures the screen the window stands on. The window asks for a drawing area of 1,400
-    /// by 900 points, and macOS makes it smaller where the screen cannot show it whole; the
-    /// page's own size, `shown`, says what it was given, since the window's content as Tauri
-    /// reports it on macOS takes in the title bar.
+    /// Measures the screen the window stands on.
     fn measure(
         window: &WebviewWindow,
-        scripted: bool,
-        sleep: bool,
+        harness: &Harness,
         session: String,
         shown: (f64, f64),
-        power: Power,
-        panel: Panel,
     ) -> tauri::Result<Self> {
-        let monitor = match window.current_monitor()? {
-            Some(monitor) => Some(monitor),
-            None => window.primary_monitor()?,
-        };
-        let monitor = monitor.ok_or_else(|| {
-            tauri::Error::Anyhow(std::io::Error::other("the window stands on no screen").into())
-        })?;
-        let scale = monitor.scale_factor();
-        let work = monitor.work_area().size;
-        let work_width = f64::from(work.width) / scale;
-        let work_height = f64::from(work.height) / scale;
-        let outer = window.outer_size()?;
-        let inner = window.inner_size()?;
-        let frame_width = f64::from(outer.width.saturating_sub(inner.width)) / scale;
-        let frame_height = f64::from(outer.height.saturating_sub(inner.height)) / scale;
-        let (shown_width, shown_height) = shown;
-        let fits = work_width >= AREA_WIDTH + frame_width
-            && work_height >= AREA_HEIGHT + frame_height
-            && shown_width >= AREA_WIDTH
-            && shown_height >= AREA_HEIGHT;
-        let (screen, again) = match (scripted, fits) {
-            (true, _) => ("window", false),
-            (false, true) => ("window", true),
-            (false, false) => ("full", false),
-        };
+        let (work_width, work_height, frame_width, frame_height) = screen(window)?;
         Ok(Self {
-            scripted,
-            sleep,
+            scripted: harness.scripted,
+            sleep: harness.sleep,
             session,
-            screen,
-            again,
             work_width,
             work_height,
             frame_width,
             frame_height,
-            shown_width,
-            shown_height,
-            fits,
-            power,
-            panel_width: panel.width,
-            panel_height: panel.height,
+            shown_width: shown.0,
+            shown_height: shown.1,
+            pad_width_mm: PAD_WIDTH_MM,
+            pad_height_mm: PAD_HEIGHT_MM,
+            stage_width: STAGE_WIDTH,
+            power: harness.power,
+            panel_width: harness.panel.width,
+            panel_height: harness.panel.height,
+            sheets: harness.sheets.iter().map(Made::line).collect(),
+            face: harness.face.clone(),
         })
     }
+}
+
+/// The screen's area under its menu bar and what the window's frame adds to its content, in
+/// points.
+fn screen(window: &WebviewWindow) -> tauri::Result<(f64, f64, f64, f64)> {
+    let monitor = match window.current_monitor()? {
+        Some(monitor) => Some(monitor),
+        None => window.primary_monitor()?,
+    };
+    let monitor = monitor.ok_or_else(|| {
+        tauri::Error::Anyhow(std::io::Error::other("the window stands on no screen").into())
+    })?;
+    let scale = monitor.scale_factor();
+    let work = monitor.work_area().size;
+    let outer = window.outer_size()?;
+    let inner = window.inner_size()?;
+    Ok((
+        f64::from(work.width) / scale,
+        f64::from(work.height) / scale,
+        f64::from(outer.width.saturating_sub(inner.width)) / scale,
+        f64::from(outer.height.saturating_sub(inner.height)) / scale,
+    ))
 }
 
 /// The time in Rust from the command entered to its reply handed to Tauri, in ms, and the
@@ -340,11 +404,11 @@ async fn map_states(state: State<'_, Harness>, sheet: String) -> Result<Response
     Ok(Response::new(InvokeResponseBody::Json(text)))
 }
 
-/// Where the session is and where the legs are shown, from the screen and from the page's
-/// drawing area as the page gives it (`width`, `height`, in points). Measured when the page
-/// first asks, since macOS gives a window the size it can show only once the window is on
-/// the screen; the measure is written to the log in a line that the form does not list,
-/// which the reckoning leaves out.
+/// What the page is told as it starts, from the screen and from the page's own size as the
+/// page gives it (`width`, `height`, in points). Measured when the page first asks, since
+/// macOS gives a window the size it can show only once the window is on the screen; the
+/// measure is written to the log in a line that the form does not list, which the reckoning
+/// leaves out.
 #[tauri::command]
 fn harness_plan(
     window: WebviewWindow,
@@ -359,25 +423,19 @@ fn harness_plan(
     let mut session = state.session.lock().map_err(poisoned)?;
     let plan = Plan::measure(
         &window,
-        state.scripted,
-        state.sleep,
+        &state,
         session.folder.display().to_string(),
         (width, height),
-        state.power,
-        state.panel,
     )
     .map_err(|error| error.to_string())?;
     let screen = format!(
-        "screen work_width={} work_height={} frame_width={} frame_height={} shown_width={} shown_height={} fits={} legs={} again={}",
+        "screen work_width={} work_height={} frame_width={} frame_height={} shown_width={} shown_height={}",
         plan.work_width,
         plan.work_height,
         plan.frame_width,
         plan.frame_height,
         plan.shown_width,
         plan.shown_height,
-        u8::from(plan.fits),
-        plan.screen,
-        u8::from(plan.again)
     );
     say(&screen);
     session
@@ -455,7 +513,7 @@ fn run(scripted: bool, sleep: bool, into: Option<PathBuf>) -> tauri::Result<i32>
     let name = session.name.clone();
     let folder = session.folder.clone();
     println!("f6-harness: the session is {name}");
-    // Read once, as the harness starts, and written into a line that the form does not list.
+    // Read once, as the harness starts, and written into the `power` line.
     let power = Power::read();
     let line = power.line();
     println!("f6-harness: {line}");
@@ -467,10 +525,12 @@ fn run(scripted: bool, sleep: bool, into: Option<PathBuf>) -> tauri::Result<i32>
     for made in &sheets {
         say(&made.line());
     }
+    let face = Face::read(&sheets, covered.as_ref());
     let harness = Harness {
         scripted,
         sleep,
         sheets,
+        face,
         last_reply: Mutex::new(ReplyMeasure::default()),
         session: Mutex::new(session),
         plan: Mutex::new(None),
@@ -497,27 +557,18 @@ fn run(scripted: bool, sleep: bool, into: Option<PathBuf>) -> tauri::Result<i32>
                 tauri::WebviewUrl::App("index.html".into()),
             )
             .title("F.6: the map at full size")
-            .inner_size(AREA_WIDTH, AREA_HEIGHT)
+            .inner_size(WINDOW_WIDTH, WINDOW_HEIGHT)
             .center()
             .build()?;
             if scripted {
-                // A scripted run's window is kept inside the screen's area under the menu bar.
-                let first = Plan::measure(
-                    &window,
-                    scripted,
-                    sleep,
-                    String::new(),
-                    (AREA_WIDTH, AREA_HEIGHT),
-                    power,
-                    panel,
-                )?;
+                // A scripted run's window takes the screen's area under the menu bar, and goes
+                // to no full screen.
+                let (work_width, work_height, frame_width, frame_height) = screen(&window)?;
                 window.set_size(LogicalSize::new(
-                    AREA_WIDTH.min(first.work_width - first.frame_width),
-                    AREA_HEIGHT.min(first.work_height - first.frame_height),
+                    WINDOW_WIDTH.min(work_width - frame_width),
+                    WINDOW_HEIGHT.min(work_height - frame_height),
                 ))?;
                 window.center()?;
-            }
-            if scripted {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
                     std::thread::sleep(SCRIPTED_LIMIT);
