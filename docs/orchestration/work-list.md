@@ -759,15 +759,17 @@ has shown how much one builder holds.
 ### `07.19a` Settings and credits
 
 - part: all but the speaking controls
-- reads: 07: 2.3, 2.5, 3.1, 4.19, 4.21, 6; 00: 8; 01: 3.2; 02: 3.1, 3.2; 05: 3.3
+- reads: 07: 2.3, 2.5, 3.1, 4.19, 4.21, 6; 00: 8; 01: 3.2; 02: 3.1, 3.2, 3.5; 03: 2.3,
+  3.2, 4.6, 4.11; 05: 3.3
 - builds: `lesson_credits`
 - calls: 01: `credits`, `content_version`; 02: `learner_preference_get`,
   `learner_preference_set`, `profile_list`, `profile_create`, `profile_rename`,
   `profile_open`, `profile_duplicate`, `profile_import`, `profile_export`,
-  `profile_archive`, `profile_delete`, `profile_guest_start`, `profile_guest_end`; 05:
-  `audio_credits`, `audio_voices`
+  `profile_archive`, `profile_delete`, `profile_guest_start`, `profile_guest_end`; 03:
+  `ink_reference`; 05: `audio_credits`, `audio_voices`
 - writes: `src-tauri/`, `app/`
-- needs: `01.10`, `02.1`, `02.14`, `05.11`, `07.1`, `07.9`
+- needs: `01.10`, `02.1`, `02.14`, `03.6a`, `05.11`, `07.1`, `07.9`
+- waits: `03.5`
 - class: routine
 
 ## Stage 4
