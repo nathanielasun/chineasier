@@ -125,7 +125,7 @@ word the `score` is the lowest of its characters' grades (4.8, step 9).
 | Whole answer | `scorer`, `scorer_version`, `params_version`, and the `content_version` of the reference it was scored against. |
 | Per character | `node`, `score` (the handwriting grade), `correct`, `errors` (kinds, below), `read_as`, `strokes_expected`, `strokes_written`, `thinking_ms`, `working_ms`, `lookover_ms` (4.9), the fitted frame (scale and offset), and lists of `missing`, `extra`, `joined`, `broken` and `noise` strokes. |
 | Per part | `path`, `node`, `score`, `correct` (4.8, step 10). For a one-off piece `node` is its `piece:` name; it is scored and shown in feedback like any part, and produces no attempt part, since it has no node. |
-| Per stroke | `written` (its index as written), `reference` (the stroke it matched), `order_ok`, `direction` (`forward`, `reversed`, `unclear`), `shape` (0 to 1), `length` (`ok`, `short` or `long`), `accepted`, `offset` (how far it sits from its place), `pause_before_ms`, `merged` (it was joined from two contacts: an accidental lift, or a break that the ink covered, 4.8). |
+| Per stroke | `written` (its index as written), `reference` (the stroke it matched), `order_ok`, `direction` (`forward`, `reversed`, `unclear`), `shape` (0 to 1), `length` (`ok`, `short` or `long`), `accepted`, `offset` (how far it sits from its place), `pause_before_ms`, `merged` (it was joined from an accidental lift, 4.8). |
 
 Error kinds, kept apart so that the correction can address the right thing:
 
@@ -133,7 +133,7 @@ Error kinds, kept apart so that the correction can address the right thing:
 |---|---|
 | `order` | Strokes written in the wrong sequence. |
 | `direction` | A stroke written backwards. |
-| `count` | A stroke missing, extra, joined to another, or broken in two with paper showing between the pieces (4.8). |
+| `count` | A stroke missing, extra, joined to another, or broken in two. |
 | `shape` | A stroke too far from its form, or of the wrong length for its place. Or the whole character too far from its form: too small to judge, or under the pass mark with every stroke accepted (4.8, step 9). |
 | `misread` | The character reads as a different one. |
 
@@ -966,9 +966,14 @@ of the cost as written and the cost reversed.
   An assignment of a hundred strokes, each at `forbid_cost`, still sums to far less than
   a 64-bit number holds.
 - Joined and broken strokes are then tested: one written stroke against two reference
-  strokes end to end, and two written strokes against one reference stroke. Two that are
-  found to be one reference stroke are a broken stroke only where paper shows between
-  them. Where their ink touches they are one stroke ("The ink the learner saw", below).
+  strokes end to end, and two written strokes against one reference stroke.
+- **A stroke lifted and gone on with is a broken stroke, whatever its ink.** Two written
+  strokes that are found to be one reference stroke are not made one because their ink
+  touches. The second stroke of 口 runs across and turns down in one contact. Written
+  as a stroke across, a lift, and a stroke down from where the first ended, it is the
+  first stroke wrongly gone on with, or a second stroke that the character does not
+  have, and a `count` error (step 4). This is the owner's decision. The one joining of
+  two contacts is step 1's, of an accidental lift.
 
 **Step 4. Count.** Unmatched reference strokes are `missing`. Unmatched written strokes are
 `extra`. Strokes set aside as noise in step 2 are neither: they are reported and not held
@@ -1012,12 +1017,11 @@ written. The order is right when those numbers only rise.
 
 A reversed stroke is a `direction` error.
 
-**Step 7. Does it read as the right character?** The strokes as step 3 left them, a
-joined one as one and noise left out, are compared, without regard to order, against the
-target and against each of the target's lookalikes (file 01). If a lookalike fits better
-than the target by `read_margin`, the character is `misread`, `read_as` names what it
-reads as, and the learner model records a mix-up. This is the direct form of "would
-someone read this as what was meant".
+**Step 7. Does it read as the right character?** The same strokes, noise left out, are
+compared, without regard to order, against the target and against each of the target's
+lookalikes (file 01). If a lookalike fits better than the target by `read_margin`, the
+character is `misread`, `read_as` names what it reads as, and the learner model records a
+mix-up. This is the direct form of "would someone read this as what was meant".
 
 **Step 8. The handwriting grade.** A number from 0 to 1 for how close the character is to an
 acceptable read. It is the attempt's `score`.
@@ -1086,12 +1090,8 @@ An extra stroke belongs to no part and lowers none.
 These become the attempt parts that move each part's credit in the learner model, in the
 order of 2.2.
 
-**The ink the learner saw.** The ink is paint. A learner who saw two pieces of their
-writing joined must not be told that they were apart. So before the scorer reports two
-pieces of writing as apart, it asks whether their ink touched, and not whether their
-centre lines met. This is the owner's decision. It loosens the judging and never
-tightens it: ink that touched can make a connection count, and it makes no fault where
-there was none.
+**The ink of a stroke, worked out from its trace.** The scorer can find the ink that the
+learner saw, since the width of 4.6 follows from the trace alone.
 
 - **The ink of a stroke** is the shape that 4.6 draws: a disc at each saved point, as
   wide as the brush was there, and the band between neighbours. The scorer works the
@@ -1114,68 +1114,9 @@ there was none.
   takes the width as the rule gives it. On a stage 750 points wide a point is 0.17 mm of
   the pad, so the floor touches a hair alone, and by 0.02 mm.
 
-The scorer reports two pieces as apart in one place, the broken stroke of step 3, and
-the rule is applied there. Two other places are named below because a gap can decide
-them, and neither asks the ink: the reading against lookalikes, and the check of a
-stroke as it is written.
-
-- **A break that the ink covered is no break.** Take two written strokes that step 3
-  finds to be one reference stroke broken in two, written one after the other with no
-  standing stroke between them. Where their ink touches, the learner saw one stroke, and
-  they are one stroke. The two are joined as step 1 joins an accidental lift: the
-  second's points follow the first's, and the one stroke is then resampled, smoothed
-  and searched for its turns as step 1 does with any stroke. It is flagged `merged`
-  and judged in step 5 against that reference stroke, with nothing held against it,
-  and neither piece is listed as `broken` or as `extra`. In the order of step 6 it
-  stands where its first piece stood. The frame of step 2 is not fitted again. Where
-  paper shows between the two they are a broken stroke, as before, and a `count` error
-  (step 4).
-- **A lift made on purpose is not told from a slip.** The test has no condition of time
-  or of heading: a learner who lifted, waited and went on saw one stroke, as one whose
-  finger skipped did. So it reaches a turning stroke written as two. The second stroke
-  of 口 runs across and turns down in one contact. Written as a stroke across and then
-  a stroke down that begins where the first ended, it is found by step 3 to be that one
-  stroke, the ink of the two meets at the corner, and they are one stroke: the
-  character is correct, with no `count` error. Stroke count is judged more loosely here
-  than anywhere else in this section. That follows from the rule above, since nothing
-  on the pad shows the learner two strokes. Where each stroke is checked as it is
-  written, the stroke across alone is still refused for the turning stroke, since it
-  has no turn (4.7), so the stroke is taught and practised as one. Section 7 holds what
-  this rests on.
-- **Step 1's merge is left as it is.** It joins two contacts before any reference is
-  consulted, on time, distance and heading. Asking the ink there would add nothing: a
-  pair that it would join comes to step 3 as two strokes, and there the reference says
-  whether they were one. And without the reference, touching ink is no sign of one
-  stroke. Two strokes that run side by side, as those of 三 do, head the same way, and a
-  quick hand begins the second within `lift_gap_ms` of the first. Written small under
-  the heaviest brush, their ink can touch along their length, since two strokes at full
-  force touch across 5 mm. Joined in step 1 they would be a `count` error that is not
-  made today.
-- **Two strokes of the reference stay two.** The ink is asked only of a pair that
-  the reference shows to be one stroke. Strokes whose ink touches at a corner or at a
-  crossing, as those of 口 and of 十 do, are matched each to its own reference stroke,
-  and nothing is asked of their ink.
-- **Ends that should meet**, as at the corners of 口. The scorer has no test of whether
-  the ends of two strokes meet, so an open corner is no error of any kind, and no result
-  says that two strokes were apart. A stroke that stops short of a corner is measured as
-  any stroke is, against its own reference stroke: a little short, and a little off its
-  place (step 5). That can lower the placement part of the grade, loosely, and placement
-  never fails a character (step 8). It is a measure of the stroke's place and not of a
-  gap, so it is the same whether the ink closed the corner or not. A learner who saw a
-  corner closed is therefore not told that it was open. A test of ends, were one added,
-  would ask the ink as this passage has it.
-- **The reading against lookalikes compares centre lines.** Step 7 fits the strokes to
-  the target and to each lookalike, and the distinctness part of the grade rests on the
-  same fits (step 8). Neither asks the ink. Where a lookalike differs from the target
-  by a gap alone, as 己, 已 and 巳 differ from one another, the two are told apart by
-  the lines, and under a heavy brush the ink of one can look like the other. A
-  `misread` could then name a character that the learner did not see on the pad.
-  Whether step 7 should ask the ink in such a pair is left to unit `F.5`, which holds
-  the case.
-- **A stroke checked as it is written is one contact.** In trace and guided mode
-  `check_stroke` judges each contact when it ends (4.7), before any second contact
-  exists. It joins nothing, by step 1's merge or by the ink, and those modes give no
-  answer.
+**The ink does not make two contacts one stroke.** Step 1 joins an accidental lift on
+time, distance and heading, and step 3 finds a broken stroke by the reference. Neither
+asks whether the ink of the two pieces touched.
 
 **Same input, same result.** The scorer must give identical output on any machine. Rust
 documents its trigonometric functions as varying in precision between platforms, so the
@@ -1249,11 +1190,6 @@ was wrong, by kind, on the learner's own ink:
 | `count` | A missing stroke appears faintly in its place. An extra stroke is marked. A join is marked at the point where the lift should have been. |
 | `shape` | The weak strokes are picked out, with the reference stroke laid over each at its true length, which is what shows a stroke that was too short or too long. Where every stroke was accepted and the character still fell under the pass mark, the strokes with the lowest shape scores are the ones picked out. Where the whole character was too small to judge, no stroke is picked out: the character is shown at full size over the ink. |
 | `misread` | The character it reads as, beside the one that was asked. |
-
-**A break is shown by the ink itself.** A stroke written in two contacts is a `count`
-error only where paper showed between the two pieces (4.8). The gap is then on the pad
-for the learner to see, and the table gives it no mark of its own. Where the ink covered
-the break there was no error, and nothing is drawn for it.
 
 When several kinds apply, the first in this order is shown: `misread`, `count`, `order` or
 `direction`, `shape`. Whatever the kind, the correction ends with the whole character in
@@ -1403,7 +1339,6 @@ been tested on real traces.
 | The keys that act on the pad, which the web view reads (4.5), do not sound the system alert, and are read by position on any keyboard layout | Hands-on test 1 found it so: under the usual layout, a French one and a pinyin input source, 105 presses of 105 were read at the same position, and no alert sounded | Detect keys in the native layer |
 | Thresholds made for a visible canvas work for a finger that lands unseen | Score a labelled set of the learner's own traces | Refit the thresholds; all are settings |
 | The lift-merge values tell an accidental lift from two strokes | The same labelled set | Tune, or drop merging |
-| Counting a break that the ink covered as one stroke lets through no fault that matters. It counts as one a stroke that was lifted on purpose and gone on with, as a turning stroke written as one stroke across and one down (4.8). That is taken to be rare in a learner whom trace and guided mode have held to one contact. And the widths worked out from a trace are those that were on the screen | The same labelled set, with the cases of unit `F.5`: two contacts whose ink touches, at the least weight, the starting one and the greatest; a box whose corner the ink closes beside one whose corner shows paper; and every turning stroke that was written in two contacts, with the time between the two | Ask also that the second contact begin within a set time of the first. A break that the ink covered and that came later is then a `count` error again, and needs a mark of its own in 4.10, since no gap shows it |
 | A short mark that matches nothing is a stray, and one that matches a dot is a dot | The same labelled set, with the learner's real stray marks | Tune `noise_length`; require a stray to lie outside the character |
 | The order tie-break stops false order errors on parallel strokes (三) without hiding real ones | Synthetic and real traces of such characters | Tune; compare timing as a second signal |
 | The frame fit survives a missing or badly misplaced stroke | Synthetic traces with one stroke removed or moved | Fit the frame without the worst-fitting stroke |
@@ -1530,24 +1465,12 @@ data. The rest follow at step 4.
      `shape` score.
    - One stroke split by a short gap in line: merged, and correct.
    - One stroke written in two contacts whose ends lie 0.6 mm apart, the second begun
-     later than `lift_gap_ms` after the first: with forces under which the ink of the
-     two touches, one stroke, flagged `merged`, and correct; with forces so light that
-     paper shows between them, a broken stroke, and the character fails with `count`.
-     The same at the least weight, the starting one and the greatest. With no force in
-     the trace the width comes from `brush_no_force`, and the two are one stroke.
-   - The same two contacts with another stroke written between them: a broken stroke,
-     whatever their ink.
+     later than `lift_gap_ms` after the first: a broken stroke, and the character fails
+     with `count`, with forces under which the ink of the two touches as with forces so
+     light that paper shows between them.
    - 口 with its second stroke written as a stroke across and then, a second later, a
-     stroke down that begins where the first ended: their ink touches at the corner, so
-     three strokes, one of them flagged `merged`, no `count` error, and correct. With
-     the stroke down begun far enough under the corner that paper shows: a broken
-     stroke, and `count`.
-   - 口 with its last stroke stopped 1.2 mm short of the corner, once with ink that
-     closes the gap and once with paper showing: three strokes, no `count` error and no
-     `merged` stroke, correct both times, and with the same grade both times.
-   - The ink never turns a right answer wrong: a character that is correct when its
-     trace is scored as though no ink touched is correct when the trace is scored as it
-     is, with the same grade.
+     stroke down that begins where the first ended, so that their ink touches at the
+     corner: the character fails with `count`, and no stroke is flagged `merged`.
    - One stroke moved by a tenth of the box: correct, with a lower grade.
    - 土 written for 士: fails with `misread`, `read_as` 土.
 7. **Repeatable.** The same trace scored twice gives byte-identical detail. Results are
