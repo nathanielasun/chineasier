@@ -23,6 +23,14 @@ RECKON = HARNESS / "reckon.py"
 MINUTE = 60
 FACE_ENV = "F6_FACE_DIR"
 FACE_UNSET = "F6_FACE_DIR is unset: the prepared face is needed"
+TRAP = "F6_CURSOR_TRAP"  # set to 1 for every run of every test, so that no run can reach the pointer
+EXECUTABLES = ("f6-harness", "f6-watcher", "f6-restore")  # what the package builds from round 5b's code on
+PIXI = ("pixi.js", "pixi-unsafe-eval.js")
+MISSING_PIXI = (
+    "PixiJS is not in harness/F.6/app/page/ of the working tree, so that the test cannot copy it in: install it with "
+    "`pnpm --dir harness/F.6/app install --frozen-lockfile` and the two cp commands under 'Installing, building and "
+    "starting' in harness/F.6/README.md (they copy the two browser files into page/), then run the test again"
+)
 SCRIPTED_LIMIT = 420  # seconds, as the plan's section 5 and SESSION.md have it
 SHEETS = ("day", "mid", "full")
 
@@ -61,6 +69,7 @@ def environment_without_network() -> dict[str, str]:
         env[key] = "http://127.0.0.1:9"
     env["CARGO_NET_OFFLINE"] = "true"
     env["npm_config_offline"] = "true"
+    env[TRAP] = "1"  # the cursor's trap: any call on the pointer by a run without the pad ends the run with status 87
     return env
 
 
@@ -139,14 +148,29 @@ def app_manifest(tree: Path) -> Path:
     return found[0]
 
 
-def build(tree: Path, env: dict[str, str]) -> str:
-    """Builds the application in the copy from its lock file, offline, with PixiJS absent, and returns
-    its executable. Raises where anything is not as it should be."""
+def copy_pixi(tree: Path) -> None:
+    """Copies PixiJS's two browser files from the working tree's `page/` (where the sheet's commands put them) into
+    the copy's. Fails with the sentence that names the commands where they are not there: a test that skips itself
+    counts as failed."""
+    source = ROOT / "harness" / "F.6" / "app" / "page"
+    missing = [name for name in PIXI if not (source / name).is_file()]
+    if missing:
+        raise AssertionError(MISSING_PIXI + " (missing: " + ", ".join(missing) + ")")
+    for name in PIXI:
+        shutil.copy2(source / name, tree / "harness" / "F.6" / "app" / "page" / name)
+
+
+def build_all(tree: Path, env: dict[str, str], pixi: bool = False) -> dict[str, str]:
+    """Builds the application in the copy from its lock file, offline, with PixiJS absent (or copied in, where `pixi`
+    is set), and returns the package's executables by name. Raises where anything is not as it should be: the
+    package builds `f6-harness` alone (round 5a's code) or the three of round 5b's."""
     manifest = app_manifest(tree)
     if not (manifest.parent / "Cargo.lock").is_file():
         raise RuntimeError("no lock file of its own beside the manifest")
     if list(tree.rglob("node_modules")):
         raise RuntimeError("PixiJS is to be absent from the copy")
+    if pixi:
+        copy_pixi(tree)
     copy_face(tree)
     done = run(
         ["cargo", "build", "--locked", "--offline", "--message-format=json", "--manifest-path", str(manifest)],
@@ -156,7 +180,7 @@ def build(tree: Path, env: dict[str, str]) -> str:
     )
     if done.returncode != 0:
         raise RuntimeError("the build ended with status " + said(done)[-3000:])
-    executables = []
+    found: list[str] = []
     for line in done.stdout.splitlines():
         try:
             message = json.loads(line)
@@ -167,10 +191,16 @@ def build(tree: Path, env: dict[str, str]) -> str:
             and message.get("executable")
             and Path(message["manifest_path"]) == manifest
         ):
-            executables.append(message["executable"])
-    if len(executables) != 1 or Path(executables[0]).name != "f6-harness":
-        raise RuntimeError("the package is to build one executable, f6-harness: " + repr(executables))
-    return executables[0]
+            found.append(message["executable"])
+    executables = {Path(path).name: path for path in found}
+    if len(found) != len(executables) or set(executables) not in ({"f6-harness"}, set(EXECUTABLES)):
+        raise RuntimeError("the package is to build f6-harness, with f6-watcher and f6-restore: " + repr(found))
+    return executables
+
+
+def build(tree: Path, env: dict[str, str]) -> str:
+    """`build_all` with PixiJS absent, and the executable of `f6-harness`, which every test of 7 and 10 starts."""
+    return build_all(tree, env)["f6-harness"]
 
 
 _scratch: list[Path] = []
@@ -205,10 +235,12 @@ class Built:
         self.error: str | None = None
         self.tree: Path | None = None
         self.executable = ""
+        self.executables: dict[str, str] = {}
         self._runs: dict[str, object] = {}
         try:
             self.tree = make_copy()
-            self.executable = build(self.tree, self.env)
+            self.executables = build_all(self.tree, self.env)
+            self.executable = self.executables["f6-harness"]
         except Exception as error:  # noqa: BLE001 - kept to be told
             self.error = f"{type(error).__name__}: {error}"
 
