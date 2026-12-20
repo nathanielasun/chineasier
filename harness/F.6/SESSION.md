@@ -479,7 +479,9 @@ ends where `read_px` begins), `marks_px_low`, which is two thirds of it, and `p_
 each `_` a space; says whether the first day's sheet opens whole or on its middle at the kept values, in the
 words `opens whole` where the `open` line's `how` is `whole` and `opens on its middle` where it is
 `middle` (the other phrase is not in the note), with its whole size against the upper end of
-`read_px`; says that `marks_px` and `p_far` followed `read_px`; and says that the
+`read_px`; says that `marks_px` and `p_far` followed `read_px`; says, in the words `two thirds`
+and `a reading`, that the lower end of `marks_px` at two thirds of its upper end is a reading,
+since file 08 section 4.16 ties only the upper end; and says that the
 atlas was drawn at `0.92 units` and that a height set by eye scaled the glyph's quad, where the
 program will draw its atlas at the height that is set.
 

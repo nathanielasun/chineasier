@@ -114,7 +114,7 @@ class Reading(Reckoned):
         # Wrong if: the name keeps its underscores, a phrase is missing, or both phrases of the opening stand.
         out = self.reckon(session())
         note = self.note(out, "s012")
-        for words in ("AR PL UKai CN", "marks_px", "p_far", "0.92 units", "opens on its middle"):
+        for words in ("AR PL UKai CN", "marks_px", "p_far", "0.92 units", "opens on its middle", "two thirds", "a reading"):
             self.assertIn(words, note)
         self.assertNotIn("opens whole", note)
         self.assertNotIn("AR_PL_UKai_CN", note)
