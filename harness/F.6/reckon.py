@@ -566,6 +566,11 @@ def statement_4(session: Session) -> Reckoning:
                 f"The context was lost and not restored, so the page made a new one and drew the sheet again from"
                 f" what it keeps, which {ok}: the fallback of file 08 section 7."
             )
+    if context is not None and context["lost"] == 0:
+        r.notes.append(
+            "No context was lost in the session, so that the coming back of a lost one rests on the scripted run's"
+            " forced loss."
+        )
     if session.alone:
         r.notes.append("The machine slept with the squares alone and no atlas held: the sleep part was made alone.")
     if not r.missing:
