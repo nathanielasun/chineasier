@@ -1012,11 +1012,12 @@ written. The order is right when those numbers only rise.
 
 A reversed stroke is a `direction` error.
 
-**Step 7. Does it read as the right character?** The same strokes, noise left out, are
-compared, without regard to order, against the target and against each of the target's
-lookalikes (file 01). If a lookalike fits better than the target by `read_margin`, the
-character is `misread`, `read_as` names what it reads as, and the learner model records a
-mix-up. This is the direct form of "would someone read this as what was meant".
+**Step 7. Does it read as the right character?** The strokes as step 3 left them, a
+joined one as one and noise left out, are compared, without regard to order, against the
+target and against each of the target's lookalikes (file 01). If a lookalike fits better
+than the target by `read_margin`, the character is `misread`, `read_as` names what it
+reads as, and the learner model records a mix-up. This is the direct form of "would
+someone read this as what was meant".
 
 **Step 8. The handwriting grade.** A number from 0 to 1 for how close the character is to an
 acceptable read. It is the attempt's `score`.
