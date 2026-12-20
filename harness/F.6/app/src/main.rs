@@ -1,28 +1,27 @@
-//! The harness of unit F.6: one window that draws a made-up sheet of 60,000 tiles with the
-//! page under `page/`, with the content security policy of the program's own window.
+//! The harness of unit F.6: one window that draws the made-up sheets of file 08 with the page
+//! under `page/`, with the content security policy of the program's own window.
 //!
 //! ```text
 //! f6-harness              the owner's session
 //! f6-harness --sleep      the owner's session of the sleep part alone, as the key S on the
 //!                         introduction gives it
 //! f6-harness --scripted   an agent's short run, which gives no result
-//! f6-harness --sheet FILE writes the made-up sheet's reply to FILE as JSON and ends,
-//!                         opening no window
+//! f6-harness --sheets-out DIR
+//!                         writes the three made-up sheets into DIR as day.json, mid.json
+//!                         and full.json, and ends, opening no window
 //! ```
 //!
 //! A session's last line on the standard output, at every end of the window, is the full
 //! path of the session's folder and nothing else.
 
 mod panel;
-#[allow(dead_code)]
 mod place;
 mod power;
 mod session;
 mod sheet;
-#[allow(dead_code)]
 mod words;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
@@ -35,15 +34,18 @@ use tauri::{AppHandle, LogicalSize, State, WebviewWindow};
 use panel::Panel;
 use power::Power;
 use session::Session;
-use sheet::Sheet;
+use sheet::{Covered, Made};
 
-const USAGE: &str = "usage: f6-harness [--scripted | --sleep | --sheet FILE]";
+const USAGE: &str = "usage: f6-harness [--scripted | --sleep | --sheets-out DIR]";
 
 enum Mode {
     /// A window: an agent's scripted run, or the owner's session, of the sleep part alone
     /// where `sleep`.
-    Window { scripted: bool, sleep: bool },
-    Sheet(PathBuf),
+    Window {
+        scripted: bool,
+        sleep: bool,
+    },
+    SheetsOut(PathBuf),
 }
 
 fn mode(words: &[String]) -> Result<Mode, String> {
@@ -60,7 +62,7 @@ fn mode(words: &[String]) -> Result<Mode, String> {
             scripted: false,
             sleep: true,
         }),
-        [flag, path] if flag == "--sheet" => Ok(Mode::Sheet(PathBuf::from(path))),
+        [flag, dir] if flag == "--sheets-out" => Ok(Mode::SheetsOut(PathBuf::from(dir))),
         _ => Err(USAGE.to_owned()),
     }
 }
@@ -68,13 +70,10 @@ fn mode(words: &[String]) -> Result<Mode, String> {
 fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();
     match mode(&words) {
-        Ok(Mode::Sheet(path)) => match std::fs::write(&path, Sheet::made_up().to_json()) {
+        Ok(Mode::SheetsOut(folder)) => match sheets_out(&folder) {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
-                eprintln!(
-                    "f6-harness: the sheet could not be written to {}: {error}",
-                    path.display()
-                );
+                eprintln!("f6-harness: {error}");
                 ExitCode::FAILURE
             }
         },
@@ -91,6 +90,43 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
     }
+}
+
+/// The prepared face, copied into the page's folder before the build (harness/F.6/README.md):
+/// read at run time from the tree the harness was built in.
+fn face_folder() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("page")
+        .join("face")
+}
+
+/// The three sheets, made at once, each by its own run of the placement.
+fn make_sheets(covered: Option<&Covered>) -> Vec<Made> {
+    std::thread::scope(|scope| {
+        let runs: Vec<_> = sheet::SHEETS
+            .iter()
+            .map(|&(name, counts)| {
+                scope.spawn(move || sheet::make(name, counts, covered.filter(|_| name == "full")))
+            })
+            .collect();
+        runs.into_iter()
+            .map(|run| run.join().expect("a sheet was made"))
+            .collect()
+    })
+}
+
+/// `--sheets-out DIR`: the three sheets' files, and nothing else; no window and no session.
+fn sheets_out(folder: &Path) -> Result<(), String> {
+    let covered = Covered::read(&face_folder());
+    std::fs::create_dir_all(folder)
+        .map_err(|error| format!("{} could not be made: {error}", folder.display()))?;
+    for made in make_sheets(covered.as_ref()) {
+        let path = folder.join(format!("{}.json", made.name));
+        std::fs::write(&path, made.file(&made.reply_json()))
+            .map_err(|error| format!("{} could not be written: {error}", path.display()))?;
+        println!("f6-harness: {}", made.line());
+    }
+    Ok(())
 }
 
 /// The drawing area that the verdicts rest on, in points.
@@ -127,9 +163,9 @@ struct Harness {
     scripted: bool,
     /// Started with `--sleep`: the session is the sleep part alone.
     sleep: bool,
-    /// The made-up sheet, worked out once before the first asking.
-    sheet: Sheet,
-    /// What Rust measured of the last asking for the sheet.
+    /// The three made-up sheets, made before the first asking.
+    sheets: Vec<Made>,
+    /// What Rust measured of the last asking for a sheet.
     last_reply: Mutex<ReplyMeasure>,
     /// The session's log.
     session: Mutex<Session>,
@@ -139,6 +175,15 @@ struct Harness {
     power: Power,
     /// The panel's own size in pixels, read as the harness started.
     panel: Panel,
+}
+
+impl Harness {
+    fn sheet(&self, name: &str) -> Result<&Made, String> {
+        self.sheets
+            .iter()
+            .find(|made| made.name == name)
+            .ok_or_else(|| format!("the harness has the sheets day, mid and full, not `{name}`"))
+    }
 }
 
 /// What the page is told as it starts: where the session is and where the legs are shown.
@@ -246,24 +291,20 @@ fn poisoned<T>(_: T) -> String {
     "a lock was poisoned".to_owned()
 }
 
-/// The sheet's reply, in the shape of file 08 section 3.2's `map_sheet("meanings")`: as JSON
-/// (`form` "json"), or as bytes through Tauri's binary reply (`form` "bytes"), which the page
-/// reads into the same object.
+/// A made-up sheet's reply, in the shape of file 08 section 3.2's `map_sheet("meanings")`:
+/// as JSON (`form` "json"), or as bytes through Tauri's binary reply (`form` "bytes"), which
+/// the page reads into the same object. `sheet` is `day`, `mid` or `full`.
 #[tauri::command]
 async fn map_sheet(
     state: State<'_, Harness>,
     sheet: String,
     form: String,
 ) -> Result<Response, String> {
-    if sheet != "meanings" {
-        return Err(format!(
-            "the harness has the sheet `meanings` alone, not `{sheet}`"
-        ));
-    }
     let entered = Instant::now();
+    let made = state.sheet(&sheet)?;
     let body = match form.as_str() {
-        "json" => InvokeResponseBody::Json(state.sheet.to_json()),
-        "bytes" => InvokeResponseBody::Raw(state.sheet.to_bytes()),
+        "json" => InvokeResponseBody::Json(made.reply_json()),
+        "bytes" => InvokeResponseBody::Raw(made.to_bytes()),
         _ => return Err(format!("no form `{form}`: `json` or `bytes`")),
     };
     let bytes = match &body {
@@ -278,7 +319,7 @@ async fn map_sheet(
     Ok(Response::new(body))
 }
 
-/// What Rust measured of the last asking for the sheet.
+/// What Rust measured of the last asking for a sheet.
 #[tauri::command]
 fn reply_measure(state: State<'_, Harness>) -> Result<ReplyMeasure, String> {
     Ok(*state.last_reply.lock().map_err(poisoned)?)
@@ -406,10 +447,15 @@ fn run(scripted: bool, sleep: bool) -> tauri::Result<i32> {
     session.append(&[line])?;
     // Read once, as the harness starts, and written by the page into the `display` line.
     let panel = Panel::read();
+    let covered = Covered::read(&face_folder());
+    let sheets = make_sheets(covered.as_ref());
+    for made in &sheets {
+        say(&made.line());
+    }
     let harness = Harness {
         scripted,
         sleep,
-        sheet: Sheet::made_up(),
+        sheets,
         last_reply: Mutex::new(ReplyMeasure::default()),
         session: Mutex::new(session),
         plan: Mutex::new(None),
