@@ -20,7 +20,7 @@ Decisions taken for this module:
 | Stroke order | One accepted order, the mainland standard. A right shape in the wrong order is a failed answer. |
 | Handwriting grade | Every character also gets a grade for how close it is to an acceptable read. |
 | Ink | The line runs through the points as they came and is not smoothed: it is drawn thick and steady instead. The brush is the one the owner approved in hands-on test 1 (4.6). Its weight, its ends and the force taken as full are the learner's to set, in the program's settings and with no key on the pad. |
-| Force | Never part of scoring. It shapes the ink only: brush width follows force and, inversely, speed, and falls to a hair where the force falls to nothing. The documented path gives no force below a click, so force comes from a second, optional reader on the private multitouch framework, used for ink and nothing else (4.1). Agreed after reading an open-source tool that reads force this way. It was to be built if hands-on test 1 found steady pressure there during moving strokes, and none on the documented path. The test found both (section 7). |
+| Force | Never judged: no result is better or worse for a hard press or a light one. It shapes the ink: brush width follows force and, inversely, speed, and falls to a hair where the force falls to nothing. The ink is asked one thing when a character is scored, whether a stroke that the hand broke was seen as one (4.8). The documented path gives no force below a click, so force comes from a second, optional reader on the private multitouch framework, used for ink and nothing else (4.1). Agreed after reading an open-source tool that reads force this way. It was to be built if hands-on test 1 found steady pressure there during moving strokes, and none on the documented path. The test found both (section 7). |
 | Capture | Apple's documented touch events, through a native layer over the web view. No special permissions. The private multitouch framework stays a switchable fallback for capture as a whole. |
 | Stray gestures | Accepted. When one takes focus away the pad pauses and the answer is marked as interrupted. One that takes no focus is not seen by the pad (4.1). |
 
@@ -125,7 +125,7 @@ word the `score` is the lowest of its characters' grades (4.8, step 9).
 | Whole answer | `scorer`, `scorer_version`, `params_version`, and the `content_version` of the reference it was scored against. |
 | Per character | `node`, `score` (the handwriting grade), `correct`, `errors` (kinds, below), `read_as`, `strokes_expected`, `strokes_written`, `thinking_ms`, `working_ms`, `lookover_ms` (4.9), the fitted frame (scale and offset), and lists of `missing`, `extra`, `joined`, `broken` and `noise` strokes. |
 | Per part | `path`, `node`, `score`, `correct` (4.8, step 10). For a one-off piece `node` is its `piece:` name; it is scored and shown in feedback like any part, and produces no attempt part, since it has no node. |
-| Per stroke | `written` (its index as written), `reference` (the stroke it matched), `order_ok`, `direction` (`forward`, `reversed`, `unclear`), `shape` (0 to 1), `length` (`ok`, `short` or `long`), `accepted`, `offset` (how far it sits from its place), `pause_before_ms`, `merged` (it was joined from an accidental lift). |
+| Per stroke | `written` (its index as written), `reference` (the stroke it matched), `order_ok`, `direction` (`forward`, `reversed`, `unclear`), `shape` (0 to 1), `length` (`ok`, `short` or `long`), `accepted`, `offset` (how far it sits from its place), `pause_before_ms`, `merged` (it was joined from two contacts: an accidental lift, or a break that the ink covered, 4.8). |
 
 Error kinds, kept apart so that the correction can address the right thing:
 
@@ -133,14 +133,16 @@ Error kinds, kept apart so that the correction can address the right thing:
 |---|---|
 | `order` | Strokes written in the wrong sequence. |
 | `direction` | A stroke written backwards. |
-| `count` | A stroke missing, extra, joined to another, or broken in two. |
+| `count` | A stroke missing, extra, joined to another, or broken in two with paper showing between the pieces (4.8). |
 | `shape` | A stroke too far from its form, or of the wrong length for its place. Or the whole character too far from its form: too small to judge, or under the pass mark with every stroke accepted (4.8, step 9). |
 | `misread` | The character reads as a different one. |
 
 ### 2.3 Settings
 
 All scorer thresholds and pad settings are named values in one table (section 4.11),
-versioned as `params_version`. A result records the version it used.
+versioned as `params_version`. A result records the version it used. The brush is the
+exception when a trace is scored: the scorer takes it from the trace (2.1), and not from
+the table.
 
 **Three values of the brush are the learner's to choose** (4.6). Each choice is a
 preference of the profile, read and changed through file 02's preference commands as
@@ -429,7 +431,8 @@ timestamp and a pressure value, whether or not the pad is clicked. So a second r
 runs beside the documented path, as it did in hands-on test 1:
 
 - **It is used for ink and nothing else.** Positions, the choice of the pen, the cursor
-  and everything that is scored stay on the documented path. No scorer reads force.
+  and every point that is scored stay on the documented path. The scorer reads force for
+  the ink's width alone, where it asks whether a broken stroke was seen as one (4.8).
 - **Matching.** For each point from the documented path, the reader's newest scan is
   searched for the contact nearest in position. Both paths measure from 0 to 1 from the
   lower left. With one finger writing there is one candidate; with a palm down beside it
@@ -695,10 +698,12 @@ how ink is drawn from then on, and nothing in a trace already written.
   once, apart from the points, as it stood when the trace was opened (2.1). No width is
   stored. The force is divided by `force_full` and held to 1 only when a width is worked
   out, so a press harder than `force_full` is whole in the record.
-- **Nothing of it is scored.** The scorer reads the saved points and never the drawn
-  line: not force, not width and not a setting of the brush. Force exists in the trace
-  for drawing and for curiosity. Two learners who draw the same lines with different
-  pressure, or under different settings, get the same result.
+- **One thing of it is scored.** Pressure is never judged: no result is better or worse
+  for a hard press or a light one, or for a heavy brush or a thin one. The scorer works
+  the widths out again from the trace for one question, whether two pieces of writing
+  touched, and a stroke that the hand broke and the ink joined is one stroke (4.8). Two
+  learners who draw the same lines get the same result under any pressure and any
+  settings, unless one of their strokes was written in two contacts.
 - **It can be drawn again.** The width follows from a stroke's saved points, the pad's
   size and the trace's `brush`, and from nothing else: not from when a point was
   received, not from what was drawn before, and not from a preference as it stands
@@ -892,7 +897,9 @@ of the cost as written and the cost reversed.
   An assignment of a hundred strokes, each at `forbid_cost`, still sums to far less than
   a 64-bit number holds.
 - Joined and broken strokes are then tested: one written stroke against two reference
-  strokes end to end, and two written strokes against one reference stroke.
+  strokes end to end, and two written strokes against one reference stroke. Two that are
+  found to be one reference stroke are a broken stroke only where paper shows between
+  them. Where their ink touches they are one stroke ("The ink the learner saw", below).
 
 **Step 4. Count.** Unmatched reference strokes are `missing`. Unmatched written strokes are
 `extra`. Strokes set aside as noise in step 2 are neither: they are reported and not held
@@ -1009,14 +1016,78 @@ An extra stroke belongs to no part and lowers none.
 These become the attempt parts that move each part's credit in the learner model, in the
 order of 2.2.
 
+**The ink the learner saw.** The ink is paint. A learner who saw two pieces of their
+writing joined must not be told that they were apart. So wherever the scorer turns on
+whether two pieces of writing are connected, it asks whether their ink touched, and not
+whether their centre lines met. This is the owner's decision. It loosens the judging and
+never tightens it: ink that touched can make a connection count, and it makes no fault
+where there was none.
+
+- **The ink of a stroke** is the shape that 4.6 draws: a disc at each saved point, as
+  wide as the brush was there, and the band between neighbours. The scorer works the
+  widths out by the rule of 4.6 from the trace and nothing else: the stroke's points as
+  they were saved, before step 1 cleans them, with their times and their forces; the
+  device's size; and the trace's `brush` (2.1). It takes no value of the brush from its
+  parameters or from a preference, so a trace scored again later gives the same answer
+  whatever the settings have become.
+- **Two pieces touch** where their shapes have a point in common. That is so where a
+  point of one centre line and a point of the other lie no farther apart, in millimetres
+  of the pad, than the two half widths there added together. Between two saved points
+  the centre line is straight, and the width runs evenly from the one point's to the
+  other's. A stroke's round ends are the discs at its first and last points, and count
+  like the rest.
+- **Without force** the rule gives a width all the same, from the share `brush_no_force`
+  (4.6), and that is the ink that was on the screen. A trace with no force, a mouse's
+  among them, is read so.
+- **The screen's floor is left out.** Nothing was drawn narrower than one point of the
+  screen (4.6), and the stage's size on the screen is no part of a trace. The scorer
+  takes the width as the rule gives it. On a stage 750 points wide a point is 0.17 mm of
+  the pad, so the floor touches a hair alone, and by 0.02 mm.
+
+One test of the scorer turns on a connection, the test of a broken stroke in step 3, and
+the rule is applied there.
+
+- **A break that the ink covered is no break.** Take two written strokes that step 3
+  finds to be one reference stroke broken in two, written one after the other with no
+  standing stroke between them. Where their ink touches, the learner saw one stroke, and
+  they are one stroke. The two are joined as step 1 joins an accidental lift, and the
+  stroke is flagged `merged` and judged in step 5 against that reference stroke, with
+  nothing held against it. In the order of step 6 it stands where its first piece
+  stood. The frame of step 2 is not fitted again. Where paper shows between the two
+  they are a broken stroke, as before, and a `count` error (step 4).
+- **Step 1's merge is not widened by it.** That merge is made before any reference is
+  consulted, from time, distance and heading alone. At the heavier weights the ink
+  reaches as far as the next stroke can begin: in hands-on test 1 a true next stroke
+  began as near as 3.4 mm to the last, and at the greatest weight the ink of two strokes
+  can touch across 5 mm. Taken as nearness in step 1, touching ink would join strokes
+  that were meant as two, and so make a `count` error that is not made today.
+- **Two strokes that are meant as two stay two.** The ink is asked only of a pair that
+  the reference shows to be one stroke. Strokes whose ink touches at a corner or at a
+  crossing, as those of 口 and of 十 do, are matched each to its own reference stroke,
+  and nothing is asked of their ink.
+- **Ends that should meet**, as at the corners of 口. The scorer has no test of whether
+  the ends of two strokes meet, so an open corner is no error of any kind, and no result
+  says that two strokes were apart. A stroke that stops short of a corner is measured as
+  any stroke is, against its own reference stroke: a little short, and a little off its
+  place (step 5). That can lower the placement part of the grade, loosely, and placement
+  never fails a character (step 8). It is a measure of the stroke's place and not of a
+  gap, so it is the same whether the ink closed the corner or not. A learner who saw a
+  corner closed is therefore not told that it was open. A test of ends, were one added,
+  would ask the ink as this passage has it.
+
 **Same input, same result.** The scorer must give identical output on any machine. Rust
 documents its trigonometric functions as varying in precision between platforms, so the
 scorer avoids them: directions are compared through products of coordinates, angle limits
 are stored as cosines, and assignment costs are whole numbers (step 3). What comes before
 the rounding uses only addition, subtraction, multiplication, division and square roots
 on 64-bit numbers, each done as its own step and never fused with another. Those give
-the same bits on every machine. Each result records the scorer version, the parameter
-version and the content version of the reference.
+the same bits on every machine. The width of the ink needs a power and an exponential
+(4.6), which Rust documents as varying in the same way. The scorer therefore works both
+out itself from those five operations, in a fixed number of steps, and calls the
+platform's for neither. The web view may call its own when it draws: the two widths then
+differ by far less than a screen can show, and the scorer's alone decides. Each result
+records the scorer version, the parameter version and the content version of the
+reference.
 
 ### 4.9 Signals and timing
 
@@ -1193,7 +1264,7 @@ been tested on real traces.
 | The system ends a touch and begins it again while the finger stays down | The pad makes one touch of the two: no stroke is broken and no choice is made by the end (4.1). |
 | The force reader cannot start, or its first scans make no sense | It switches itself off for the session. Force is null and the ink follows speed. Nothing else changes, and the log says why. |
 | The force reader's scan is stale, or no contact lies near the pen | That point's force is null, and the ink carries on from the stroke's last force. |
-| A system update changes the private framework | The same as the reader failing to start. Capture and scoring do not depend on it. |
+| A system update changes the private framework | The same as the reader failing to start. Capture does not depend on it, and the scorer reads the ink as it was drawn without force (4.8). |
 | A touch arrives from a different device than the one the run began with | Ignored until the pad is given back. |
 | The learner pauses in the middle of an answer and is away | The answer stays open while the lesson is paused. Back within file 07's `recap_after`, it is as it was, and carries the interruption. Back later, or on leaving the lesson, file 07 drops it: `pad_abort` saves whatever was written as an unfinished trace, and no attempt is recorded. A lesson left alone without a pause pauses itself after the same time (file 07), so the same holds for a learner who simply walks away. |
 | Nothing the learner wrote matches any stroke of the character | The answer is wrong with a `count` error, a grade of 0 and no part scores. Nothing is read against lookalikes (4.8, step 2). |
@@ -1223,6 +1294,7 @@ been tested on real traces.
 | The keys that act on the pad, which the web view reads (4.5), do not sound the system alert, and are read by position on any keyboard layout | Hands-on test 1 found it so: under the usual layout, a French one and a pinyin input source, 105 presses of 105 were read at the same position, and no alert sounded | Detect keys in the native layer |
 | Thresholds made for a visible canvas work for a finger that lands unseen | Score a labelled set of the learner's own traces | Refit the thresholds; all are settings |
 | The lift-merge values tell an accidental lift from two strokes | The same labelled set | Tune, or drop merging |
+| Counting a break that the ink covered as one stroke lets no real fault through, and the widths worked out from a trace are those that were on the screen | The same labelled set, with the cases of unit `F.5`: two contacts whose ink touches, at the least weight, the starting one and the greatest, and a box whose corner the ink closes beside one whose corner shows paper | Ask also that the second contact begin within a set time of the first |
 | A short mark that matches nothing is a stray, and one that matches a dot is a dot | The same labelled set, with the learner's real stray marks | Tune `noise_length`; require a stray to lie outside the character |
 | The order tie-break stops false order errors on parallel strokes (三) without hiding real ones | Synthetic and real traces of such characters | Tune; compare timing as a second signal |
 | The frame fit survives a missing or badly misplaced stroke | Synthetic traces with one stroke removed or moved | Fit the frame without the worst-fitting stroke |
@@ -1293,9 +1365,10 @@ data. The rest follow at step 4.
    - The drawn line passes through every point of the trace, and none is moved.
    - A trace drawn twice from its own `brush` gives the same widths, whatever the
      profile's preferences have become in between.
-   - Changing a point's force, or any of the three settings of the learner, changes no
-     score. A trace written under one `force_full` holds the same forces as one written
-     under another, and differs from it in its `brush` alone.
+   - Changing any of the learner's three preferences changes nothing in a trace already
+     written, and the trace scores as it did. A trace written under one `force_full`
+     holds the same forces as one written under another, and differs from it in its
+     `brush` alone.
 6. **Scorer on synthetic traces**, made by sampling the reference centre lines.
    - Unchanged: correct, grade near 1.
    - Half size and moved to a corner: the same result, for a flat character (二), a
@@ -1334,6 +1407,20 @@ data. The rest follow at step 4.
      fails with `count`, and the shapes part of its grade is a quarter of that stroke's
      `shape` score.
    - One stroke split by a short gap in line: merged, and correct.
+   - One stroke written in two contacts whose ends lie 0.6 mm apart, the second begun
+     later than `lift_gap_ms` after the first: with forces under which the ink of the
+     two touches, one stroke, flagged `merged`, and correct; with forces so light that
+     paper shows between them, a broken stroke, and the character fails with `count`.
+     The same at the least weight, the starting one and the greatest, and with no force
+     in the trace, where the width comes from `brush_no_force`.
+   - The same two contacts with another stroke written between them: a broken stroke,
+     whatever their ink.
+   - 口 with its last stroke stopped 1.2 mm short of the corner, once with ink that
+     closes the gap and once with paper showing: three strokes, no `count` error and no
+     `merged` stroke, correct both times, and with the same grade both times.
+   - The ink never turns a right answer wrong: a character that is correct when its
+     trace is scored as though no ink touched is correct when the trace is scored as it
+     is, with the same grade.
    - One stroke moved by a tenth of the box: correct, with a lower grade.
    - 土 written for 士: fails with `misread`, `read_as` 土.
 7. **Repeatable.** The same trace scored twice gives byte-identical detail. Results are
@@ -1388,10 +1475,13 @@ data. The rest follow at step 4.
     - A harder stroke at the same speed draws wider ink, and the trace's points carry
       force with `force_source` set to `multitouch-private`.
     - With the reader switched off, or fed a record of the wrong size, write mode works as
-      before, force is null and no score changes.
+      before and force is null. The ink is drawn from `brush_no_force`, and the scorer
+      reads that ink.
     - A press harder than `force_full` is stored as the reader gave it and drawn as a
       press of `force_full` is.
-    - The same trace scored with and without its force values gives the same result.
+    - A trace in which no stroke was written in two contacts gives the same result with
+      its force values and without them: force reaches a score only through the ink over
+      a break (4.8).
 
 ## 9. Carried forward
 

@@ -16,7 +16,7 @@ planning pass that produces an architecture file in this folder.
 | Backend | Rust for the app core; Python for content preparation and speech scoring. |
 | Network | Fully local. Neither the program nor a build of its content calls a hosted service or a model. Two things may be made elsewhere, and both arrive as files that are checked before use (file 09): the text of the passages, which models outside the program write and review, and a field's list of terms, which a model may draft and which only proposes. |
 | Writing | Trackpad handwriting is a primary skill, on a cursor-free pad that maps the trackpad 1:1. One character at a time; either Shift marks it done. |
-| Handwriting judged | Stroke order, direction and count strictly; the shape of each stroke firmly; placement loosely; size and position not at all, except that ink too small to be a character is wrong and a one-stroke character is compared at the size written. A grade says how close the character is to an acceptable read. Force shapes the ink and is never scored. |
+| Handwriting judged | Stroke order, direction and count strictly; the shape of each stroke firmly; placement loosely; size and position not at all, except that ink too small to be a character is wrong and a one-stroke character is compared at the size written. A grade says how close the character is to an acceptable read. Force shapes the ink and is never judged; a stroke that the hand broke and the ink joined is one stroke. |
 | Typing | Build characters from their pieces first, choosing tiles with the trackpad. Building counts only as building, never as handwriting. |
 | Pinyin | Kept out of the way until it is needed in practice. The program never proposes it on its default path. Once the learner turns it on, a word's spelling appears only when that word has high oral confidence, or, for a grammar word, when a pattern that uses it does. Tones are chosen by shape, not typed as digits. |
 | English | Never for everyday vocabulary. Shown for technical terms. |
@@ -221,7 +221,8 @@ Designed in full in [03-writing-pad.md](03-writing-pad.md). In outline:
   the keys.
 - Ink width follows force and, inversely, speed, and the line itself is not smoothed.
   The learner sets the stroke's weight, its ends and the force taken as full in the
-  settings. Force is never scored.
+  settings. Force is never judged. Connection is judged by the ink the learner saw: a
+  stroke written in two contacts whose ink touched is one stroke.
 - **macOS approach:** a native layer above the web view reads absolute finger positions
   from Apple's documented touch events, with the cursor parked, frozen and hidden. The
   private multitouch framework is a switchable fallback for capture, and the source of

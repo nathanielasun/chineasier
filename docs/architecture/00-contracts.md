@@ -412,7 +412,9 @@ therefore has a fixed outline (exact fields in file 03):
 acceptable read: the shape of its strokes, how they sit together, and how clearly it is the
 intended character and not a lookalike. Order, direction and stroke count are judged
 apart from the grade, and strictly. The scorer names the kind of each error: order,
-direction, count, shape, or misread. Force is never judged; it shapes the ink only.
+direction, count, shape, or misread. Force is never judged. It shapes the ink, and the
+ink is asked one thing: whether a stroke written in two contacts was seen as one (file
+03 section 4.8).
 
 **Stroke order is part of being right.** A character whose finished shape is correct but
 whose strokes were written in the wrong order or direction is not a correct answer. The
@@ -566,7 +568,8 @@ that ended without a lift, and the events between strokes.
   it, in that source's own unit, neither scaled nor capped. It is recorded for drawing
   the ink. How hard a press counts as a full one is a setting of the drawing, which the
   trace holds once, apart from the points, with the rest of the brush that drew its ink
-  (file 03 sections 2.1 and 4.6). No scorer reads it.
+  (file 03 sections 2.1 and 4.6). The handwriting scorer reads it for the width of the
+  ink alone (file 03 section 4.8).
 - One stroke is one continuous contact. Points are stored at the rate the device delivers
   them, with no smoothing or resampling. Force is the one value that does not come with
   its point: it may be matched in from a second reader (file 03).
