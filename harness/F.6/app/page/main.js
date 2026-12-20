@@ -454,13 +454,8 @@ window.addEventListener("keydown", (event) => {
  */
 const indexes = {};
 
-/**
- * The application's clock, on which the pen's messages give their `at` (file 03 section 4.1). Until
- * the channel is carried (step 5 of the plan of round 5b), the page plays its touches itself,
- * straight into its handler, and stamps them with its own clock: this stands in for the
- * application's `now`, and the two change together.
- */
-const coreNow = async () => performance.now();
+/** The application's clock, on which the channel's messages give their `at` (file 03 section 4.1). */
+const coreNow = () => invoke("now");
 
 /** `family_rest_ms` in force (file 08 section 4.16): 180 ms, which only the owner's `[` and `]` change. */
 let familyRestMs = FAMILY_REST_MS;
@@ -470,6 +465,13 @@ let touchLeg = null;
 /** The channel's scroll and magnify messages and the pen's messages applied since the frame before. */
 const applied = { events: 0, touches: 0 };
 const finger = new Finger();
+/**
+ * A scripted run's check outside the legs, which takes the pen's messages in their place while it
+ * waits for them: `{ pen(event) }`, or null.
+ */
+let probe = null;
+/** The part of the plan of round 5b's section 2 in hand, 0 to 6, which `pad.jsonl` is told with each leg. */
+let padPart = 0;
 
 /**
  * Changes the selection of `scene` to `tile` (by `ord`, or -1 for none) where it differs, and
@@ -502,6 +504,10 @@ function select(scene, tile, by, at = sinceLegBegan()) {
  * frame on the stage, and then to the leg's own hook; anywhere else it is left.
  */
 function onPen(event) {
+  if (probe && probe.pen) {
+    probe.pen(event);
+    return;
+  }
   const taking = touchLeg;
   if (!taking || !running || !running.camera) return;
   applied.touches += 1;
@@ -518,24 +524,51 @@ function onPen(event) {
   if (taking.hook) taking.hook(event, before);
 }
 
+/** What the application sends on the pad's channel, by its `kind`. */
+function onChannel(message) {
+  switch (message.kind) {
+    case "down":
+    case "move":
+    case "up":
+    case "cancel":
+      onPen(message);
+      break;
+    default:
+      break;
+  }
+}
+
 /**
- * Touches that the page plays itself in a scripted run, as the trackpad's would come: each step
- * `{ at, id, phase, x, y }` at a time of the leg, the touch `id` beginning, moving or ending at
- * (x, y) of the trackpad from its upper left. A step is dispatched by the first frame of the leg at
- * or after its time, so that what it does is timed against the frames as the owner's touches are.
- * Until the channel is carried (step 5 of the plan of round 5b), a stand-in of the pen's rule of
- * file 03 section 4.1 turns them into the pen's messages here and hands them straight to `onPen`:
- * the first touch is the pen, a second touch while the pen is down cancels it, and no touch is the
- * pen again until all have lifted. Step 5 sends the same steps through the application's own rule.
+ * Opens the pad's channel (file 03 section 3.1, `pad_stream`), in every session with a window,
+ * before anything else: the pen's messages and the slides and pinches come on it, the trackpad's
+ * in the owner's sitting of 5b and the played ones in a scripted run.
+ */
+function openChannel() {
+  const channel = new window.__TAURI__.core.Channel();
+  channel.onmessage = onChannel;
+  return invoke("pad_hello", { channel });
+}
+
+/** Tells the application the part in hand and the leg's name, which every line of `pad.jsonl` is given. */
+function setPadPart(n, tag = "") {
+  padPart = n;
+  return invoke("pad_part", { part: n, tag });
+}
+
+/**
+ * Touches that a scripted run plays, as the trackpad's would come: each step `{ at, id, phase, x,
+ * y }` at a time of the leg, the touch `id` beginning, moving or ending at (x, y) of the trackpad
+ * from its upper left. The steps due by a frame of the leg are sent together, by the first frame
+ * at or after their time, to the application (`play_touches`), given from the trackpad's lower left
+ * as AppKit gives a touch, so that the application's flip of `y` is walked through; there they go
+ * through the application's rule of the pen, and its messages come back on the channel as the
+ * trackpad's would. Each batch is sent once the one before has been taken, so none overtakes another.
  */
 class Player {
   constructor(leg) {
     this.leg = leg;
     this.steps = [];
-    this.down = new Set();
-    this.pen = null;
-    this.last = null;
-    this.held = false;
+    this.sent = Promise.resolve();
   }
 
   /** Adds a batch of steps, each `at` in ms of the leg, and writes its `played` line. */
@@ -545,37 +578,13 @@ class Player {
     line("played", { what: "touches", leg: this.leg, n: steps.length });
   }
 
-  /** Dispatches every step due by the leg's time `at`. */
+  /** Sends every step due by the leg's time `at`. */
   frame(at) {
-    while (this.steps.length > 0 && this.steps[0].at <= at) this.dispatch(this.steps.shift());
-  }
-
-  dispatch(step) {
-    const send = (kind, x, y) => onPen({ kind, x, y, at: performance.now() });
-    if (step.phase === "began") {
-      this.down.add(step.id);
-      if (this.pen === null && !this.held && this.down.size === 1) {
-        this.pen = step.id;
-        this.last = step;
-        send("down", step.x, step.y);
-      } else if (this.pen !== null) {
-        send("cancel", this.last.x, this.last.y);
-        this.pen = null;
-        this.held = true;
-      }
-    } else if (step.phase === "moved") {
-      if (step.id === this.pen) {
-        this.last = step;
-        send("move", step.x, step.y);
-      }
-    } else if (step.phase === "ended") {
-      this.down.delete(step.id);
-      if (step.id === this.pen) {
-        send("up", step.x, step.y);
-        this.pen = null;
-      }
-      if (this.down.size === 0) this.held = false;
-    }
+    const due = [];
+    while (this.steps.length > 0 && this.steps[0].at <= at) due.push(this.steps.shift());
+    if (due.length === 0) return;
+    const touches = due.map((step) => ({ id: step.id, phase: step.phase, x: step.x, y: 1 - step.y }));
+    this.sent = this.sent.then(() => invoke("play_touches", { touches }));
   }
 }
 
@@ -711,9 +720,10 @@ function slidReader(scene, kinds) {
  * seconds left. The lines are sent after the leg.
  *
  * Round 5b's legs give `roundB`: their frame lines gain `events`, `touches`, `sel` and `fam`
- * (harness/F.6/SESSION.md). `touch`, where given (`{ select, hook }`), makes the leg take the
- * finger's touches over its scene; `before(k, at, camera)` runs before a frame is drawn, for what
- * the page's script changes in it; `families` makes a selection that rests light its families
+ * (harness/F.6/SESSION.md), and the application is told the leg's name for `pad.jsonl`. `touch`,
+ * where given (`{ select, hook }`), makes the leg take the finger's touches over its scene;
+ * `before(k, at, camera)` runs before a frame is drawn, for what the page's script changes in
+ * it; `families` makes a selection that rests light its families
  * (file 08 section 4.18), in that frame, before it is drawn; `extra` holds fields that the leg line
  * gains. Each leg of round 5b writes its `first` line at its second frame, and its frame lines
  * gain `lag`, the time from the frame's timestamp to its callback.
@@ -740,6 +750,7 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
   });
   await flush();
   tell(`leg ${name}`);
+  if (roundB) await setPadPart(padPart, name);
   activate(current);
   current.restartMarks();
   const total = secs * 1000;
@@ -876,6 +887,7 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
   note("");
   for (const each of kept) line("cover", { at: each.at, p: each.camera.p, ...each.scene.cover(each, stage) });
   await flush();
+  if (roundB) await setPadPart(padPart);
 }
 
 /** The legs' length, by the session. */
@@ -2303,6 +2315,7 @@ async function familyLegs() {
  */
 async function familiesPart() {
   part = "families";
+  await setPadPart(1);
   const title = partTitle(1, "families and events");
   show(
     title,
@@ -2625,11 +2638,62 @@ async function namedLeg(name, p) {
 }
 
 /**
+ * A scripted run's check of the flip of `y` (the plan of round 5b, section 7, step 5): a touch
+ * played low on the trackpad, given from its lower left as AppKit gives it, comes back from the
+ * application's rule of the pen as a `down` from the upper left, and the tile under it on `mid` at
+ * the named tiles' size lies below the stage's centre. Its `flip-check` line, which the form does
+ * not list, gives the `y` sent and the `y` that came back, the tile, and whether it lies below.
+ */
+async function flipCheck() {
+  const scene = scenes.mid;
+  const hit = indexes.mid.hit;
+  const camera = { cx: 0, cy: 0, p: MIDDLE_OF_READ };
+  /** How far down the trackpad the touch is, from its upper left. */
+  const low = 0.85;
+  const under = (x, y) => {
+    const point = padToSheet(x, y, camera, stage);
+    return hit.at(point.x, point.y);
+  };
+  // The point low on the trackpad nearest its middle across that has a tile under it.
+  let x = 0.5;
+  search: for (let k = 0; k <= 40; k++) {
+    for (const side of [1, -1]) {
+      if (under(0.5 + side * k * 0.01, low) >= 0) {
+        x = 0.5 + side * k * 0.01;
+        break search;
+      }
+    }
+  }
+  const down = new Promise((resolve) => {
+    probe = { pen: (event) => event.kind === "down" && resolve(event) };
+  });
+  const touches = [
+    { id: 1, phase: "began", x, y: 1 - low },
+    { id: 1, phase: "ended", x, y: 1 - low },
+  ];
+  const n = await invoke("play_touches", { touches });
+  line("played", { what: "touches", leg: "none", n });
+  const event = await Promise.race([down, wait(2000).then(() => null)]);
+  probe = null;
+  const tile = event && touchSelects(camera.p, values) ? under(event.x, event.y) : -1;
+  const below = tile >= 0 && 2 * scene.tj[tile] + 1 > camera.cy ? 1 : 0;
+  line("flip-check", {
+    sent_y: 1 - low,
+    got_y: event ? event.y : "none",
+    tile: tile >= 0 ? scene.reply.tiles[tile].node : "none",
+    below,
+  });
+  await flush();
+}
+
+/**
  * Part 4, the named tiles (the plan of round 5b, section 2): `owner-named`. The panel and the asking
- * for the pad are the sitting's (step 8 of the plan); here a scripted run passes the panel by Return.
+ * for the pad are the sitting's (step 8 of the plan); here a scripted run passes the panel by Return,
+ * and checks the flip of a touch before the leg.
  */
 async function namedPart() {
   part = "named";
+  await setPadPart(4);
   const title = partTitle(4, "the named tiles");
   drawStill(scenes.mid, { cx: 0, cy: 0, p: MIDDLE_OF_READ });
   show(
@@ -2642,6 +2706,7 @@ async function namedPart() {
     "low",
   );
   await key(["Enter"], "Enter");
+  if (plan.scripted) await flipCheck();
   await namedLeg("owner-named", MIDDLE_OF_READ);
 }
 
@@ -2781,6 +2846,7 @@ async function startLines() {
 }
 
 async function main() {
+  await openChannel();
   plan = await invoke("harness_plan", { width: window.innerWidth, height: window.innerHeight });
   await startLines();
   if (!PIXI || !PIXI.Application) {
