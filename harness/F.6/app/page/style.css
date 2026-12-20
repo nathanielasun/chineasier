@@ -117,3 +117,10 @@ body {
   font-size: 28px;
   line-height: 1.2;
 }
+
+/* A touch that came too soon to count: said on a line of its own beneath the word, marked as a warning is. */
+#note .soon {
+  display: block;
+  padding-left: 8px;
+  border-left: 4px solid #9e4602;
+}

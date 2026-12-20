@@ -3139,6 +3139,29 @@ const SCRIPTED_TARGETS = 4;
 const EARLY_MS = 300;
 /** After a choice, how long the sheet stands without a ring before the next tile is named, in ms. */
 const AFTER_CHOICE_MS = 500;
+/** What the band says beneath the named word from an `early-touch` line until the next touch comes down. */
+const TOO_SOON = "Too soon to count: lift, and touch again.";
+
+/**
+ * Puts the band's words for a touch that came too soon beneath the named word (`on`), or takes them
+ * away, which leaves the band as it was. The leg's frames call it after their counted work, as they
+ * write the band of every leg.
+ */
+function sayTooSoon(on) {
+  const band = element("note");
+  const said = band.querySelector(".soon");
+  if (on && !said) {
+    const words = document.createElement("span");
+    words.className = "soon";
+    words.textContent = TOO_SOON;
+    band.appendChild(words);
+    band.className = "shown";
+  } else if (!on && said) {
+    said.remove();
+    if (!band.firstChild) band.className = "";
+  }
+}
+
 /** The tiles of `mid` named in this session, so that a leg run again names none of them again. */
 const namedBefore = new Set();
 /** How many runs of each leg of named tiles have begun: the attempt's number of the next. */
@@ -3269,6 +3292,12 @@ async function namedLeg(name, p) {
   let finished = false;
   /** The touch in hand: its `down`, where it was, what the down selected, and how it is judged. */
   let touch = null;
+  /**
+   * Whether the band is to say that a touch came too soon: from an `early-touch` line until the next
+   * touch comes down. `tooSoonShown` is what the band says now; the leg's frames bring it to `tooSoon`.
+   */
+  let tooSoon = false;
+  let tooSoonShown = false;
 
   const endChoice = () => {
     const target = targets[n - 1];
@@ -3305,6 +3334,7 @@ async function namedLeg(name, p) {
       touch = null;
     } else if (touch.downAt < shownAt + EARLY_MS) {
       line("early-touch", { n, leg: name, down_at: touch.downAt, shown_at: shownAt, why: touch.downAt < shownAt ? "down" : "soon" });
+      tooSoon = true;
       if (touch.ended) touch = null;
     } else {
       touch.choice = true;
@@ -3387,6 +3417,7 @@ async function namedLeg(name, p) {
       if (hit.at(point.x, point.y) === tileByTest(scene, point.x, point.y)) checked.agree += 1;
     }
     if (event.kind === "down") {
+      tooSoon = false;
       touch = {
         downAt: event.at,
         point: padToSheet(event.x, event.y, running.camera, stage),
@@ -3420,7 +3451,15 @@ async function namedLeg(name, p) {
     before: ahead,
     after,
     path: () => (finished ? null : camera),
-    band: () => null,
+    // The band keeps the named word that `showNamed` writes; it gains, and then loses, the words of
+    // a touch too soon, after the frame's counted work.
+    band: () => {
+      if (tooSoon !== tooSoonShown) {
+        tooSoonShown = tooSoon;
+        sayTooSoon(tooSoon);
+      }
+      return null;
+    },
   });
   showNamed(scene, -1, family);
   if (player) {
