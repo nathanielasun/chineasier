@@ -47,6 +47,28 @@ import { FamilyIndex } from "./families.js";
 
 const PIXI = window.PIXI;
 
+/**
+ * Keys in a run with the pad (the plan of round 5b, section 6, "Keys"). There the application's key
+ * monitor sees every key-down of the application first and sends every one but T on the pad's
+ * channel as a `key` message, and the web view would hear each key twice. This listener, the
+ * page's first on `window` and in the capture phase, stops every trusted key-down there once the
+ * application has said that its monitor is in place (`pad_hello`), and the page hears each key
+ * once, from the channel (`onKeyMessage`). A key held with Command keeps its default, so that the
+ * menu's Command-Q still closes the window: unit F.1's page kept it for that reason, since a
+ * key-down whose default the page prevents is not handed on to the menu. In every other run
+ * nothing is stopped, and a scripted run's keys go through `play` as in round 5a.
+ */
+const nativeKeys = { on: false };
+window.addEventListener(
+  "keydown",
+  (event) => {
+    if (!nativeKeys.on || !event.isTrusted) return;
+    event.stopImmediatePropagation();
+    if (!event.metaKey) event.preventDefault();
+  },
+  true,
+);
+
 /** The legs' lengths, in seconds. */
 const LEG_S = 20;
 const SCRIPTED_LEG_S = 3;
@@ -551,6 +573,68 @@ function onMove(event) {
   }
 }
 
+/**
+ * A key from the application's key monitor, `{ code, repeat, shift, meta, control, option }`, in a
+ * run with the pad: dispatched on `window` as an untrusted key-down of the same code, repeat and
+ * modifier keys, as a scripted run's `play` dispatches its keys, so that every listener of the page
+ * hears it as it would hear the web view's own and chooses as it does now: the panels and F and G
+ * take no repeat, and `=`, `-`, `[` and `]` step at each.
+ */
+function onKeyMessage(message) {
+  if (!nativeKeys.on) return;
+  window.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      code: message.code,
+      key: keyOf(message.code) ?? "",
+      repeat: message.repeat === true,
+      shiftKey: message.shift === true,
+      metaKey: message.meta === true,
+      ctrlKey: message.control === true,
+      altKey: message.option === true,
+    }),
+  );
+}
+
+/**
+ * The pad as the page knows it from the application's `mode` messages: whether it is held, and
+ * whether the hold is the trial; whether the page asks for a hold now (`pad_ask`); what waits for
+ * the next hold and the next let-go; and the cause that let it go during a leg, which cuts that leg.
+ */
+const hold = { on: false, trial: false, asked: false, onHeld: null, onLetGo: null, cut: null };
+
+/**
+ * The application says the pad was held or let go (`{ kind: "mode", on, trial, cause }`), or that a
+ * hold was refused (with `refused`, which its own `refused` message writes). Each change writes a
+ * `pad` line, its `at` the leg's time where a leg runs and `none` otherwise. A let-go with a cause
+ * other than the page's own while a leg runs cuts that leg. A hold that the page did not ask for is
+ * let go at once (the plan of round 5b, section 2).
+ */
+function onMode(message) {
+  if (message.refused !== undefined) return;
+  const at = running ? sinceLegBegan() : "none";
+  if (message.on) {
+    hold.on = true;
+    hold.trial = message.trial === true;
+    line("pad", { on: 1, cause: "key", trial: hold.trial ? 1 : 0, at });
+    showHold();
+    if (!hold.asked) {
+      invoke("leave_write_mode").catch(() => {});
+      return;
+    }
+    hold.asked = false;
+    if (hold.onHeld) hold.onHeld("held");
+  } else {
+    hold.on = false;
+    line("pad", { on: 0, cause: message.cause ?? "none", trial: message.trial === true ? 1 : 0, at });
+    showHold();
+    if (running && message.cause !== "page") hold.cut = message.cause ?? "none";
+    if (hold.onLetGo) hold.onLetGo(message);
+  }
+}
+
+/** The band's line of the pad, in round 5b: whether it is held, and while it is, the way out's first steps. */
+function showHold() {}
+
 /** What the application sends on the pad's channel, by its `kind`. */
 function onChannel(message) {
   switch (message.kind) {
@@ -567,6 +651,12 @@ function onChannel(message) {
     case "refused":
       onRefused(message);
       break;
+    case "mode":
+      onMode(message);
+      break;
+    case "key":
+      onKeyMessage(message);
+      break;
     default:
       break;
   }
@@ -575,12 +665,16 @@ function onChannel(message) {
 /**
  * Opens the pad's channel (file 03 section 3.1, `pad_stream`), in every session with a window,
  * before anything else: the pen's messages and the slides and pinches come on it, the trackpad's
- * in the owner's sitting of 5b and the played ones in a scripted run.
+ * in the owner's sitting of 5b and the played ones in a scripted run, and in the owner's sitting the
+ * keys of the application's key monitor and the pad's holds and let-goes. The web view's own keys
+ * are stopped only where the application says that its monitor is in place.
  */
-function openChannel() {
+async function openChannel() {
   const channel = new window.__TAURI__.core.Channel();
   channel.onmessage = onChannel;
-  return invoke("pad_hello", { channel });
+  const hello = await invoke("pad_hello", { channel });
+  nativeKeys.on = hello.sitting === "5b" && hello.monitor === true;
+  return hello;
 }
 
 /** Tells the application the part in hand and the leg's name, which every line of `pad.jsonl` is given. */
