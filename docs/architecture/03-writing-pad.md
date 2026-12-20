@@ -255,7 +255,8 @@ delivers no end (4.1).
 
 Inside the `ink` crate the same work is three pure functions: `prepare(reference)`,
 `score(trace, references, params)` and `check_stroke(stroke, references, state, params)`.
-None of them reads a clock, a file or a setting other than what is passed in. Rescoring an
+A reference, as they take it, is the strokes of one character or part and its meetings,
+as file 01's `strokes` and `meetings` return them. None of them reads a clock, a file or a setting other than what is passed in. Rescoring an
 old attempt is a call to `score` with newer parameters.
 
 ### 3.3 What this module calls
@@ -880,7 +881,8 @@ the reference square has side 1.
 
 **Step 0. Prepare the reference** (once per character). Each centre line is resampled to
 `resample_n` points by length along the stroke. Its length, its number of turns and the
-part it belongs to come from file 01.
+part it belongs to come from file 01. So do the meetings of the character, or of the part
+where a part is asked for on its own ("Strokes that should meet", below).
 
 **Step 1. Clean each written stroke.**
 
@@ -1091,8 +1093,11 @@ An extra stroke belongs to no part and lowers none.
   rightly, however good its shapes. Its score is capped at `part_fault_max`. That is under
   one half, so file 02 takes a little credit from the part and gives it none (its section
   4.7).
-- **Only the part's own strokes count for this.** An open meeting between a stroke of one
-  part and a stroke of another is a mistake about the character. So is an order wrong
+- **Only the part's own strokes count for this.** A meeting is the part's where both its
+  strokes carry the part's path. The scorer finds it among the character's meetings
+  (step 0), and never in the part's own list, whose strokes are numbered as the part's
+  exemplar has them. An open meeting between a stroke of one part and a stroke of
+  another is a mistake about the character. So is an order wrong
   between parts: writing 子 before 女 is a mistake about 好 and not about either part. Each
   part's strokes still rise among themselves, each part keeps its score, and each is
   credited. 女 written with its own strokes in the wrong order is another matter: its score
