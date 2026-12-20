@@ -19,7 +19,7 @@ Decisions taken for this module:
 | What is judged | Order, direction and stroke count strictly. Whether strokes that should meet do meet, strictly, by the ink that the learner saw (4.8). The form loosely, since a character written with a brush may be more distorted than the printed one and still be well written: the shape and the length of each stroke must be those of the stroke meant, placement and proportion only lower the grade, and every limit on them is set on the lenient side (4.11). Size and position on the pad not at all, with two exceptions: ink too small to be a character is wrong, and a character of one stroke is compared at the size it was written (4.8). |
 | Stroke order | One accepted order, the mainland standard. A right shape in the wrong order is a failed answer. |
 | Handwriting grade | Every character also gets a grade for how close it is to an acceptable read. |
-| Ink | The line runs through the points as they came and is not smoothed: it is drawn thick and steady instead. The brush is the one the owner approved in hands-on test 1 (4.6). Its weight, its ends and the force taken as full are the learner's to set, in the program's settings and with no key on the pad. The grey reference of a character, to trace or behind a right answer, is drawn with the same brush at the learner's weight (4.6). |
+| Ink | The line runs through the points as they came and is not smoothed: it is drawn thick and steady instead. The brush is the one the owner approved in hands-on test 1 (4.6). Its weight, its ends and the force taken as full are the learner's to set, in the program's settings and with no key on the pad. The grey reference of a character, to trace or behind a right answer, is drawn with the same brush at the learner's weight, about as wide as an ordinary stroke (4.6). |
 | Force | Never judged for itself: nothing rewards a hard press or a light one. It shapes the ink: brush width follows force and, inversely, speed, and falls to a hair where the force falls to nothing. The ink is asked one thing when a character is scored: whether strokes that should meet do meet (4.8). The documented path gives no force below a click, so force comes from a second, optional reader on the private multitouch framework, used for ink and nothing else (4.1). Agreed after reading an open-source tool that reads force this way. It was to be built if hands-on test 1 found steady pressure there during moving strokes, and none on the documented path. The test found both (section 7). |
 | Capture | Apple's documented touch events, through a native layer over the web view. No special permissions. The private multitouch framework stays a switchable fallback for capture as a whole. |
 | Stray gestures | Accepted. When one takes focus away the pad pauses and the answer is marked as interrupted. One that takes no focus is not seen by the pad (4.1). |
@@ -730,10 +730,14 @@ a reference stroke laid over a weak one (4.10). Each keeps the colour and the st
 that its own section gives it.
 
 - **Its weight is the learner's own**: `hi`, as the preference stands.
-- **It has no force and no speed.** Every point takes the share that a stroke without
-  force takes, `brush_no_force`, and `S` is 0. So `g` is `brush_no_force` to the power
-  `brush_gamma`, which is 0.70 at the starting values, and the reference is 2.7 mm wide
-  on the pad at the starting weight, 2.1 mm at the least and 3.5 mm at the greatest.
+- **It is about as wide as an ordinary stroke.** That is the owner's decision. The
+  reference has no hand, so it has a share of force of its own, `reference_share`, whose
+  value section 4.11 holds, and no speed: every point takes that share, and `S` is 0. So
+  `g` is `reference_share` to the power `brush_gamma`, which is 0.51 at the starting
+  values, and the reference is 2.0 mm wide on the pad at the starting weight, 1.5 mm at
+  the least and 2.6 mm at the greatest. The share of a stroke without force,
+  `brush_no_force`, is not used for it: it would draw the reference 2.7 mm wide at the
+  starting weight, which is wider than most written strokes.
 - **It is one width from end to end, with round ends.** A taper is made by a hand, and
   the reference has none. Neither the ends nor the force taken as full changes it.
 - **It is measured as the ink is**, in millimetres of the pad, so the two keep their
@@ -744,16 +748,18 @@ that its own section gives it.
 
 A printed outline is as wide as its typeface cut it, whatever brush the learner writes
 with. Drawn with the brush, the reference keeps one proportion to the learner's ink at
-every weight: about seven tenths of the widest stroke that the weight can draw. Grey
-that shows round the ink then says one of two things: the line was off its place, or
-the stroke was drawn thinner than the reference, by a light press or a quick hand. The
+every weight: a little over half of the widest stroke that the weight can draw. The
 owner's strokes in hands-on test 1 were 2.0 mm wide at the middle, at the median (4.11),
-against a reference of 2.7 mm. A stroke of that width that lies on its place leaves
-about a third of a millimetre of grey on each side of it. So the grey behind a right
-answer is not the grade by whether any of it shows. It is the grade by how much more of
-it shows where a stroke is off its place (4.10). Whether a grey of that width reads
-well under such ink, as a guide to trace and as the grade behind a right answer, has
-not been tried: it is judged by eye in the first build (section 7).
+which is the reference's width at the starting weight. A stroke of that width that lies
+on its place covers its reference along its body, and grey that shows beside it says
+that the line was off its place there (4.10). Two things still leave grey where the
+line is true. A stroke drawn thinner than an ordinary one, by a light press or a quick
+hand, leaves a thin rim on both its sides: one stroke in twenty of the owner's was
+0.9 mm wide or less (4.11), and such a stroke leaves about half a millimetre. And a lift
+tapers where the reference keeps its width, so a little grey shows at the ends of
+strokes. Whether a grey of that width reads well under such ink, as a guide to trace and
+as the grade behind a right answer, has not been tried: it is judged by eye in the first
+build (section 7).
 
 **A trace keeps the brush it was drawn with.** Changing a setting of the brush changes
 how ink is drawn from then on, and nothing in a trace already written.
@@ -1277,7 +1283,7 @@ was wrong, by kind, on the learner's own ink:
 
 | Kind | Shown |
 |---|---|
-| Correct | The ink stays as written. The reference character, drawn with the brush (4.6), fades in behind it and out again. Where a stroke lies off its place, the reference shows beside it, and that is how the grade is shown, with no number (file 07). A thin rim of the reference also shows round a stroke that was drawn thinner than it, wherever the stroke lies (4.6). |
+| Correct | The ink stays as written. The reference character, drawn with the brush (4.6), fades in behind it and out again. Where a stroke lies off its place, the reference shows beside it, and that is how the grade is shown, with no number (file 07). A thin rim of the reference also shows round a stroke that was drawn thinner than an ordinary one, and a little of it where a lift tapers, wherever the stroke lies (4.6). |
 | `order` or `direction` | Their own strokes replayed up to the first one out of place, which is marked. Then the right order, stroke by stroke. |
 | `count` | A missing stroke appears faintly in its place. An extra stroke is marked. A join is marked at the point where the lift should have been. |
 | `apart` | Each open meeting is marked on the learner's own ink, at the paper between the two strokes that should have met there. |
@@ -1327,6 +1333,7 @@ owner's decision.
 | `brush_gamma`, `brush_thin` | 0.7, 0.4 | 4.6 | Hands-on test 1, as the owner approved the brush |
 | `brush_fast`, `brush_speed_ms` | 250 mm/s, 30 ms | 4.6 | Hands-on test 1: the owner's writing moved at 90 mm/s at the median, and at 233 mm/s at the 95th point in 100 |
 | `brush_rise_ms`, `brush_step_cap_ms`, `brush_no_force` | 10 ms, 50 ms, 0.6 | 4.6 | Hands-on test 1, as the owner approved the brush |
+| `reference_share` | 0.38 | 4.6 | The owner's decision: the grey reference is about as wide as an ordinary stroke. At the starting weight the share gives 2.0 mm, which was the width of the owner's strokes at the middle, at the median, in hands-on test 1. The owner judges it by eye in the first build (section 7) |
 | `force_match_max`, `force_stale_ms` | 8 mm, 25 ms | 4.1 | Own guess. They go together: at `brush_fast`, 250 mm/s, the finger travels 6.25 mm in 25 ms |
 | `resample_n` | 32 | 4.8 | Surveyed tools use 22, 30 and 64 |
 | `tap_length` | 1 mm | 4.8 | Own guess: above the drift of a finger that is not moving, and under the shortest dot of the smallest character still fitted, which is about 1.5 mm on this pad |
@@ -1445,7 +1452,7 @@ owner's decision.
 | Parking the cursor again when the window moves keeps touches arriving, with no flash of the cursor | Hands-on test 1 found it so, with the pad held, for a move and a change of size from the keyboard and for going to and from full screen, three times each: every touch asked for arrived, the cursor was parked again within 36 ms, and it was not seen. A change of screen was not tried | Give the pad back when the window moves, and take it again at the next touch on the stage |
 | Where gestures are asked for, the system's scroll and magnify events still reach the layer while the cursor is parked, frozen and hidden | Hands-on test 1 found it so: each of five slides sent 55 to 76 scroll events and coasted on after the lift, and each of five pinches sent 14 to 18 magnify events | The layer works both out from the two touches it sees, and sends the same `scroll` and `magnify` events. Not needed |
 | One-finger writing rarely triggers a system gesture | Count interruptions over a week of use | Suggest turning the gestures off in System Settings |
-| The grey reference drawn with the brush, at the learner's weight and at the share `brush_no_force` (4.6), reads well under the ink: as a guide to trace, and as the grade behind a right answer, where the rim of grey round a stroke of ordinary width must not be taken for a stroke off its place | The owner's eye in the first build that draws it, with strokes pressed lightly and firmly at the least weight, the starting one and the greatest | Draw the reference at a share of its own, apart from `brush_no_force`; or go back to the printed outline |
+| The grey reference drawn with the brush, at the learner's weight and at the share `reference_share`, which makes it about as wide as an ordinary stroke (4.6), reads well under the ink: as a guide to trace, and as the grade behind a right answer, where the rim of grey round a stroke pressed lightly must not be taken for a stroke off its place | The owner's eye in the first build that draws it, with strokes pressed lightly and firmly at the least weight, the starting one and the greatest | Move `reference_share`; or go back to the printed outline |
 | Ink through a channel to a canvas keeps up with the finger | Hands-on test 1 found it so: the owner saw no lag, with a plain line and with the brush drawn. Section 4.6 has the figures | Live ink in the native layer |
 | A tap of Shift is reported cleanly to the web view | Hands-on test 1 found it so: 62 taps of 62 were reported, held from 43 to 148 ms. It holds while the web view has the keyboard, which the pad sees to after full screen (4.1) | Detect keys in the native layer |
 | The keys that act on the pad, which the web view reads (4.5), do not sound the system alert, and are read by position on any keyboard layout | Hands-on test 1 found it so: under the usual layout, a French one and a pinyin input source, 105 presses of 105 were read at the same position, and no alert sounded | Detect keys in the native layer |
@@ -1524,8 +1531,8 @@ data. The rest follow at step 4.
      not, since the speed is taken over the whole of the gap.
    - The drawn line passes through every point of the trace, and none is moved.
    - The grey reference of a character runs along its reference strokes' centre lines
-     at one width from end to end: `brush_hair` plus the share `brush_no_force` to the
-     power `brush_gamma` of what lies between `brush_hair` and `hi`, which is 2.7 mm at
+     at one width from end to end: `brush_hair` plus the share `reference_share` to the
+     power `brush_gamma` of what lies between `brush_hair` and `hi`, which is 2.0 mm at
      the starting weight. It changes with the weight, and with neither the ends nor the
      force taken as full.
    - The widths worked out twice from a trace and its own `brush` are the same,
