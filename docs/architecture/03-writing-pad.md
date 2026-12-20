@@ -1217,15 +1217,16 @@ in the reader's unit along their bodies.
 - **1.2 mm again, written so lightly that both ends are a hair**, 0.15 mm wide. The
   paper is 1.2 − 0.15 = 1.05 mm, and the meeting is open.
 
-The centre lines are the same in the first, third and fourth corners, and each verdict
-is what the learner saw. So where two strokes both end at a corner, as here, their ink
-meets only where the ends come close: at the starting values, within about 0.6 mm of
-each other with thin ends, and within about 1.7 mm with full ends. A tapered end that
-meets the body of another stroke, or its start, which is drawn wide (4.6), meets it with
-thin ends while its last point is within about 1.4 to 1.5 mm of that stroke's centre
-line. The ends of strokes are therefore where careful writing is likeliest to show
-paper. Hands-on test 5 counts how often, with thin ends and with full, and looks first at
-the corners where two strokes both end (section 7).
+The centre lines are the same in the first, third and fourth corners, and each verdict is
+what the learner saw. So where two strokes both end at a corner, as here, their ink meets
+only where the ends come close: at the starting values, within about 0.6 mm of each other
+with thin ends, and within about 1.7 mm with full ends. A tapered end that meets the body
+of another stroke, or its start, which no falling force tapers since a stroke's first
+point takes the share of its second (4.6), meets it with thin ends while its last point
+is within about 1.4 to 1.5 mm of that stroke's centre line. The ends of strokes are
+therefore where careful writing is likeliest to show paper. Hands-on test 5 counts how
+often, with thin ends and with full, and looks first at the corners where two strokes
+both end (section 7).
 
 **The ink is asked nothing else.** It joins no two contacts into one stroke (step 3).
 The reading against lookalikes compares centre lines, in step 7 and in the distinctness
