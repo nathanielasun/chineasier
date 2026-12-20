@@ -314,7 +314,7 @@ centre of the next.
   No plate can stand on that point, which lies in the gutter between the two rows that
   meet there. It is the point round which the commonest words of every kind stand (4.3).
 - **Characters.** Slot `s`, counted from 0, has its centre `i + 1 + s` units across and at
-  the middle of the block's height. A character is 0.92 units high. So every character on
+  the middle of the block's height. A character is 0.8 units high. So every character on
   the sheet has one size, whatever the length of its word: a longer word has a longer
   plate, and nothing on it is smaller.
 - **One height.** Every plate has the height given here. How common a word is shows in one
@@ -886,11 +886,11 @@ furthest and a nearest view and an opening of its own (4.5).
   line is drawn between regions. At the furthest view of a sheet of 13,000 tiles a plate
   is under 3 px tall, and a tile on the frontier, or one whose value is inferred, can
   hardly be told there from an unmet one. They are told apart from nearer.
-- **`read_px` is a starting value.** Its range was found with a face of the system, in
-  which a character 7.4 px high, as one is at the upper end of the range, could still be
-  read. The sheet is set in the bundled Chinese face of file 07, whose strokes are finer.
-  So the range is set with that face, by eye, before the sheet is built (section 7), and
-  `unmet_ink` and the height of a character with it.
+- **`read_px` was set by eye, in the face the sheet is drawn in.** In hands-on test 6 the
+  owner read the sheet in the bundled Chinese face of file 07, on a screen of two device
+  px to one CSS px, and set the range, and `unmet_ink` and the height of a character with
+  it (section 7). At the upper end of the range a character is 5.6 px high, and the owner
+  could read it there, the pale characters of unmet words included.
 - **A region's mark** is one picture, the first of the region's marks (4.2), on a disc of
   Paper. A region of the top level has a picture about 30 px across on a disc with a
   radius of 23 px, and a sub-region one about 22 px across on a disc of 16 px. A mark has
@@ -920,7 +920,7 @@ furthest and a nearest view and an opening of its own (4.5).
   above, with its one exception, has them gone before the first character shows. So on a
   sheet that is read whole they could not otherwise be reached. Seen from `p_far`, the
   first day's sheet is about a quarter of the stage wide.
-- **The nearest view** is `p_near`, at which a character is 44 px high. There is nothing
+- **The nearest view** is `p_near`, at which a character is 38.4 px high. There is nothing
   more to show beyond it.
 - **A sheet opens with its middle at the centre of the stage**, the first time it is shown
   after the program starts (2.3). It opens at the whole sheet's size, or at the upper end
@@ -935,7 +935,7 @@ furthest and a nearest view and an opening of its own (4.5).
   on a sheet with more tiles than `draw_max`, the `draw_max` nearest the middle. With
   characters, a trial sheet of 13,000 tiles was slid across a stage of 1,400 by 813 px,
   and the most counted on it at once was 3,708 tiles with 7,976 characters at 7 px to a
-  unit, where characters are half way in, 2,860 tiles with 6,156 characters at 8 px, and
+  unit, where characters are in full, 2,860 tiles with 6,156 characters at 8 px, and
   544 tiles at 20 px. The trial counted a tile from a little before its block reached the
   stage, at a margin of `1 + 16/p` units round it, so each figure is somewhat over what
   the stage itself touches. With the sheet's middle at the centre of the stage, the same
@@ -972,8 +972,8 @@ file 07 section 4.1, and the trackpad is the stage, as in a lesson.
   selection alone, and each sheet keeps its own. Back from an attempt, the item that
   was tried is selected, with no card.
 - **A touch selects a tile where its characters are at half their strength or more**
-  (4.7), which with the starting values is from 7 px to a unit. The tile is the one whose
-  block holds the point (4.1).
+  (4.7), which with the values of 4.16 is from 6.125 px to a unit. The tile is the one
+  whose block holds the point (4.1).
 - **Further out** no word can be read, and a touch selects the region under it: the
   smallest whose span holds the point and whose mark is at half its own strength or more
   (4.7), or failing one the region of the top level there, where it has a mark.
@@ -1282,7 +1282,7 @@ characters' own squares, the threads and the marks the same.
 - **Glyphs** come from one atlas that the web view draws once, from the bundled Chinese
   face, at the size a character has in the nearest view: `p_near` times a character's
   height in units, times the count of device px that the screen has to one CSS px. On a
-  screen of two that is 88 device px.
+  screen of two that is 76.8 device px.
 - **The atlas has one channel**, which holds how much of each pixel a stroke covers. The
   ink is applied as a glyph is drawn, so one glyph serves every ink.
 - **The atlas has mipmaps**: copies of each page at half the size, a quarter, and so on
@@ -1340,16 +1340,16 @@ cells of its place (4.5). A card and the detail view are laid over the sheet.
 | `lane_room` | 3.4 units | 4.3 | Design: a wedge narrower than about two words and a lane cannot lose a strip |
 | `mark_count` | 3 | 4.2, 4.8 | Design. The first is the mark on the sheet, and all three are on the region's card. |
 | `layout.sound_rows`, `layout.sound_columns` | The order of the usual table of syllables, with its columns in the printed order that the build settles on | 4.5 | Design |
-| `read_px` | 6 to 8 px to a unit | 4.7 | Found with a face of the system, in which a character 7.4 px high could still be read. To be set with the bundled face before the sheet is built (section 7). |
+| `read_px` | 5.25 to 7 px to a unit | 4.7 | Set by the owner, by eye, in hands-on test 6, in the bundled face on a screen of two device px to one CSS px (section 7). The owner set the lower end, and the upper end is a third over it. |
 | `marks_px` | 4 to 6 px to a unit | 4.7 | Design: it ends where `read_px` begins, which is how 4.7 keeps marks and words apart, with the one exception it names |
 | `numbers_px` | 5 to 8 px to a unit | 4.7 | Design: a route's numbers are in full where its words can be read |
 | `squares_px` | 28 to 40 px to a unit | 4.7 | Design: a square 27 px across is the least that reads as a colour behind a character |
 | `submark_px` | 96 to 144 px | 4.7 | Design: a sub-region's mark begins to come where its tiles take 96 px of the screen, three times the width of its disc |
 | `mark_cover` | 0.6 to 0.9 | 4.7 | Worked out on the furthest view of a trial sheet of the first day's size, where a range of 1.0 to 1.4 hid most of the marks |
 | `p_far` | 4 px to a unit | 4.7 | Design: the lower end of `marks_px`, where the marks are in full |
-| `p_near` | 48 px to a unit | 4.7 | Design: a character is then 44 px high, and nothing more is shown beyond |
+| `p_near` | 48 px to a unit | 4.7 | Design: a character is then 38.4 px high, and nothing more is shown beyond |
 | `look_ms` | 600 ms | 4.5, 4.8 | Own guess. File 07's `tile_dwell_ms` is the like value for a sound tile |
-| `unmet_ink` | 0.5 | 4.5, 4.6 | Design: plainly paler than Ink, and still a shape on a white plate at the smallest size at which characters are drawn, as a pitch shape is on the white cell of an unmet sound. Set on the bundled face (section 7), where thin strokes look fainter. |
+| `unmet_ink` | 0.3 | 4.5, 4.6 | Set by the owner, by eye, in hands-on test 6, in the bundled face on a screen of two device px to one CSS px (section 7): plainly paler than Ink, and still a shape on a white plate at the smallest size at which characters are drawn, as a pitch shape is on the white cell of an unmet sound. |
 | `white_below` | 1/3 | 4.5, 4.6 | Design: the two darkest stops of the scale, on which Ink is hard to read |
 | `family_rest_ms` | 180 ms | 4.8, 4.18 | Own guess. In a trial, a selection slid across the first day's sheet in 1.5 s lit no family. To be judged by hand (section 7). |
 | `frontier_cost` | The allowances in force, summed over the three kinds, as `learner_propose` returns them with the loop on offer (file 02 section 4.9) | 4.6 | What the next loop could teach |
@@ -1362,10 +1362,10 @@ cells of its place (4.5). A card and the detail view are laid over the sheet.
 The first ten are the pipeline's, in `config.toml`, and the others are the interface's.
 `fade_ms` is file 07's. The measures of what is drawn, which 4.1, 4.5 to 4.8, 4.12, 4.15
 and 4.18 give in units, in quarters of the sounds sheet and in px, are the design's own
-and are not settings. One of them is set by eye all the same: the height of a character,
-0.92 units, with `read_px` and `unmet_ink` on the bundled face (section 7). Where it is
-changed, no other measure follows it: the lattice, the plate, the lane and the squares
-behind the characters stay as they are.
+and are not settings. One of them the owner set by eye all the same, with `read_px` and
+`unmet_ink`, in hands-on test 6 and in the bundled face: the height of a character, 0.8
+units (section 7). Where it is changed, no other measure follows it: the lattice, the
+plate, the lane and the squares behind the characters stay as they are.
 
 ### 4.17 The shared example
 
