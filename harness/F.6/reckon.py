@@ -431,6 +431,20 @@ def statement_1(session: Session) -> Reckoning:
     return r
 
 
+def wide_note(numbers: dict[str, Decimal | int | float]) -> str:
+    """Statement 2's sentence on the counts of `most-wide`, in every case: what the stage itself touches with
+    the sheet's middle at its centre is not file 08 section 4.7's count, which is the most over the trial's
+    slide, counted with a margin round the stage (statement 10, check (i))."""
+    tiles, chars = numbers.get("most_wide_need"), numbers.get("most_wide_chars_need")
+    counted = f", {plain(tiles)} tiles and {plain(chars)} characters here," if tiles is not None and chars is not None else ""
+    return (
+        f"most_wide_need and most_wide_chars_need{counted} are what the stage itself touches with the sheet's middle"
+        " at its centre, on the stage of 1,400 by 813 px at 7 px to a unit. File 08 section 4.7's 3,708 tiles and"
+        " 7,976 characters are another count: the most over the trial's slide across the sheet, counted with a"
+        " margin round the stage, which statement 10 checks on the made-up sheet mid."
+    )
+
+
 def statement_2(session: Session) -> Reckoning:
     r = Reckoning(2)
     bar_off_mains(session, r)
@@ -455,6 +469,7 @@ def statement_2(session: Session) -> Reckoning:
     if slide_read is not None:
         r.numbers.update(named("slide-read", leg_numbers(slide_read.counted)))
     power_notes(session, r)
+    r.notes.append(wide_note(r.numbers))
     if not r.missing:
         r.holds = all(meets_rule(legs[name].counted) for name in names) and r.numbers["cover_missing"] == 0 and stutter == 0
     return r
