@@ -564,6 +564,9 @@ function onChannel(message) {
     case "magnify":
       onMove(message);
       break;
+    case "refused":
+      onRefused(message);
+      break;
     default:
       break;
   }
@@ -2471,6 +2474,47 @@ async function familiesPart() {
 }
 
 ROUND_B_PARTS.push(familiesPart);
+
+// ---------------------------------------------------------------- the way out (round 5b, part 2)
+
+/** The virtual key codes of T and Escape, as AppKit gives them (`keys.rs`). */
+const KEY_T = 17;
+const KEY_ESCAPE = 53;
+
+/** What waits for the application's next refusal of a hold, or null. */
+let refusedWaiter = null;
+
+/** The application refused a hold, with its reason: a `refused` line (harness/F.6/SESSION.md). */
+function onRefused(message) {
+  line("refused", { why: message.why });
+  if (refusedWaiter) refusedWaiter(message);
+}
+
+/**
+ * Part 2, the way out walked through and the trial (the plan of round 5b, section 2), whose panels
+ * the sitting's step builds (step 8 of the plan). Here a scripted run plays T and Escape into the
+ * key monitor's own function (`play_key`), so that the refusal of a hold and Escape's attach are
+ * walked through under the trap: T is refused, with a `refused` line, since a scripted run holds
+ * no permit, and Escape's attach goes to what stands behind the switch in a run without the pad,
+ * which calls nothing. A run that reached the cursor would end with 87.
+ */
+async function wayOutPart() {
+  part = "way out";
+  await setPadPart(2);
+  if (!plan.scripted) return;
+  const refused = new Promise((resolve) => {
+    refusedWaiter = resolve;
+  });
+  line("played", { what: "key", leg: "none", n: 2 });
+  await invoke("play_key", { code: KEY_T });
+  await invoke("play_key", { code: KEY_ESCAPE });
+  const answer = await Promise.race([refused, wait(2000).then(() => null)]);
+  refusedWaiter = null;
+  if (!answer) tell("no refusal came after the played T");
+  await flush();
+}
+
+ROUND_B_PARTS.push(wayOutPart);
 
 // ---------------------------------------------------------------- the named tiles (round 5b, part 4)
 

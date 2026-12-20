@@ -8,6 +8,9 @@
 //! - `play_events`: slides and pinches, each at its own time after the call, into
 //!   `capture::take_scroll` and `capture::take_magnify`. Allowed in every run, since the owner's
 //!   `events-60k` uses it; it touches neither the cursor nor the switch.
+//! - `play_key`: a key into the key monitor's own function, `keys::take_key_down`, so that a
+//!   scripted run walks the refusal of a hold and Escape's attach through `NoCalls` under the
+//!   trap. Refused in a run with the pad, as `play_touches` is.
 //!
 //! A played event's `t` and `rx` are both the moment it was played, on the application's clock.
 
@@ -19,9 +22,9 @@ use serde::Deserialize;
 
 use crate::capture::{self, Scroll, Touch};
 use crate::clock::now_ms;
-use crate::core;
-use crate::mode;
+use crate::keys::{self, Mods};
 use crate::pen::Phase;
+use crate::{core, mode};
 
 /// The trackpad the played touches are given on, in mm: this laptop's, as the stage's
 /// proportions take it (`main.rs`), and in the points that AppKit gives a touch's device size in.
@@ -157,4 +160,24 @@ pub fn play_events(events: Vec<PlayedEvent>) -> Result<usize, String> {
         })
         .map_err(|error| format!("the played events could not be started: {error}"))?;
     Ok(count)
+}
+
+/// Plays one key, by its virtual key code (17 for T, 53 for Escape), with the modifier keys
+/// `mods`, none where not given, into the key monitor's own function on the main thread, as a
+/// key pressed with the pad's monitor in place would come. It is no repeat.
+///
+/// # Errors
+///
+/// In a run with the pad, where nothing is played.
+#[tauri::command]
+pub fn play_key(code: u16, mods: Option<Mods>) -> Result<(), String> {
+    if crate::run::pad() {
+        return Err("no key is played in a run with the pad".to_string());
+    }
+    let mods = mods.unwrap_or_default();
+    mode::on_main(move || {
+        let now = now_ms();
+        keys::take_key_down(code, false, mods, now, now);
+    });
+    Ok(())
 }
