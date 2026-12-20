@@ -643,6 +643,10 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
             f6_harness::commands::pad_hello,
             f6_harness::commands::pad_part,
             f6_harness::commands::now,
+            f6_harness::commands::way_out_shown,
+            f6_harness::commands::pad_ask,
+            f6_harness::commands::leave_write_mode,
+            f6_harness::commands::trial_not_back,
             f6_harness::played::play_touches,
             f6_harness::played::play_events
         ])
