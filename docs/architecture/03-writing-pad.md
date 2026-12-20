@@ -1222,16 +1222,12 @@ line. The ends of strokes are therefore where careful writing is likeliest to sh
 paper. Hands-on test 5 counts how often, with thin ends and with full, and looks first at
 the corners where two strokes both end (section 7).
 
-**The ink is asked nothing else.**
-
-- **It does not make two contacts one stroke.** Step 1 joins an accidental lift on
-  time, distance and heading, and step 3 finds a broken stroke by the reference.
-  Neither asks whether the ink of the two pieces touched.
-- **The reading against lookalikes compares centre lines**, in step 7 and in the
-  distinctness of step 8. Where a lookalike differs from the target by a gap alone, as
-  己, 已 and 巳 differ from one another, the ink of one can look like another under a
-  heavy brush. Whether step 7 should ask the ink in such a pair is left to unit `F.5`,
-  which holds the case.
+**The ink is asked nothing else.** It joins no two contacts into one stroke (step 3).
+The reading against lookalikes compares centre lines, in step 7 and in the distinctness
+of step 8. Where a lookalike differs from the target by a gap alone, as 己, 已 and 巳
+differ from one another, the ink of one can look like another under a heavy brush.
+Whether step 7 should ask the ink in such a pair is left to unit `F.5`, which holds the
+case.
 
 **Same input, same result.** The scorer must give identical output on any machine. Rust
 documents its trigonometric functions as varying in precision between platforms, so the
