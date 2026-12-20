@@ -542,11 +542,12 @@ fetch → parse → select → link → curate → assets → emit → check
   is settled in `link`: building blocks, concepts, sounds and accepted phrases.
 - **link**: nodes and edges (4.3 to 4.5), how each word and phrase is actually said (4.8),
   and patterns, phrases and contrasts (4.9). It reads the four registries,
-  `components.tsv`, `part_ids.tsv`, `strokes.tsv`, `formation.tsv`, `senses.tsv`,
-  `hints.tsv`, `phrases.tsv`, `tone_changes.tsv`, `hierarchy_stop.tsv`, `config.toml` and
-  `phonology.toml`, and, for the `made_of` edges and the sentences of the bank, file 09's
-  `terms.tsv`, `fields.tsv`, `registry/passages.tsv`, which says which texts are
-  accepted, and those texts, with `flags.tsv` for the one test of file 09 section 3.1.
+  `components.tsv`, `part_ids.tsv`, `strokes.tsv`, `meetings.tsv`, `formation.tsv`,
+  `senses.tsv`, `hints.tsv`, `phrases.tsv`, `tone_changes.tsv`, `hierarchy_stop.tsv`,
+  `config.toml` and `phonology.toml`, and, for the `made_of` edges and the sentences of
+  the bank, file 09's `terms.tsv`, `fields.tsv`, `registry/passages.tsv`, which says which
+  texts are accepted, and those texts, with `flags.tsv` for the one test of file 09
+  section 3.1.
 - **curate**: the decisions that are not structure. It reads `pictures.tsv` for the
   concepts a curator marked unpicturable, which, with the particles `link` has already
   marked (4.5), settles which words are grammar words (4.6), and writes every gap of a
