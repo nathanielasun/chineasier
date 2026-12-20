@@ -1472,6 +1472,11 @@ data. The rest follow at step 4.
      force taken as full.
    - The widths worked out twice from a trace and its own `brush` are the same,
      whatever the profile's preferences have become in between.
+   - The web view's brush and the scorer's are one rule written twice (4.8). For one
+     set of strokes with force, the width that the web view draws at a point and the
+     width that the scorer works out there differ by under 0.01 mm at every point: at
+     the starting values, at the least weight and the greatest, with full ends, and
+     with the greatest force taken as full.
    - Changing any of the learner's three preferences changes nothing in a trace already
      written, and the trace scores as it did. A trace written under one `force_full`
      holds the same forces as one written under another, and differs from it in its
