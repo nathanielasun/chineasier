@@ -2623,41 +2623,123 @@ async function events60k() {
 }
 
 /**
- * A scripted run's check of a slide's sign (the plan of round 5b, section 6, "The pad's moves"):
- * one scroll of +100 points, played by the application and applied as `events-60k` applies its
- * slides, moves the sheet's middle right on the stage. Its `scroll-check` line, which the form
- * does not list, gives how far the middle moved, in px.
+ * Plays one slide or pinch, `{ kind: "scroll", dx, dy }` or `{ kind: "magnify", by }`, through the
+ * application (`play_events`, then `take_scroll` or `take_magnify`), and applies it when it comes back
+ * on the channel as `events-60k` applies its own, to the owner's hands' camera. The pen's messages that
+ * come meanwhile go to `pen`, where given, and the probe is left with it. Gives 1 where the event came
+ * back within two seconds, else 0.
  */
-async function scrollCheck() {
-  const scene = scenes.full;
-  const camera = { cx: 0, cy: 0, p: FAMILY_P };
-  setHands(scene, camera, furthestP(scene), P_NEAR);
-  const middle = () => stage.width / 2 - camera.cx * camera.p;
-  const before = middle();
+async function playMove(event, pen = null) {
+  let came = 0;
   const arrived = new Promise((resolve) => {
     probe = {
-      move: (event) => {
-        probe = null;
+      pen,
+      move: (message) => {
+        probe = { pen, move: null };
+        came = 1;
         movesLeg = true;
-        onMove(event);
+        onMove(message);
         movesLeg = false;
-        resolve(event);
+        resolve();
       },
     };
   });
-  const n = await invoke("play_events", { events: [{ after_ms: 0, kind: "scroll", dx: SCROLL_CHECK_PT, dy: 0 }] });
+  const n = await invoke("play_events", { events: [{ after_ms: 0, ...event }] });
   line("played", { what: "events", leg: "none", n });
-  const event = await Promise.race([arrived, wait(2000).then(() => null)]);
+  await Promise.race([arrived, wait(2000)]);
+  probe = pen ? { pen, move: null } : null;
+  return came;
+}
+
+/**
+ * A scripted run's checks of a slide's sign (the plan of round 5b, section 6, "The pad's moves";
+ * harness/F.6/SESSION.md, "The lines of a scripted run alone"): one scroll of +100 points across, then
+ * one of +100 points down, each played by the application and applied as `events-60k` applies its
+ * slides. A slide moves the content with the fingers by what the system says (file 08 section 4.8,
+ * file 03 section 3.1), so the first moves the sheet's middle right on the stage and the second moves
+ * it down. Each writes its `scroll-check` line, with how far the middle moved, in px.
+ */
+async function scrollChecks() {
+  const scene = scenes.full;
+  const camera = { cx: 0, cy: 0, p: FAMILY_P };
+  setHands(scene, camera, furthestP(scene), P_NEAR);
+  const middleX = () => stage.width / 2 - camera.cx * camera.p;
+  const middleY = () => stage.height / 2 - camera.cy * camera.p;
+  const left = middleX();
+  const across = await playMove({ kind: "scroll", dx: SCROLL_CHECK_PT, dy: 0 });
+  const right = middleX() - left;
+  line("scroll-check", { dx: SCROLL_CHECK_PT, came: across, moved_px: right, right: right > 0 ? 1 : 0 });
+  const top = middleY();
+  const downward = await playMove({ kind: "scroll", dx: 0, dy: SCROLL_CHECK_PT });
+  const down = middleY() - top;
+  line("scroll-check", { dx: 0, dy: SCROLL_CHECK_PT, came: downward, moved_px: down, down: down > 0 ? 1 : 0 });
+  await flush();
+}
+
+/**
+ * The pinch-check's point, as fractions of the stage from its upper left: a quarter of the stage's
+ * width and of its height from its middle. Its two fingers lie an eighth of the trackpad's width to
+ * either side of it, and its pinch makes `p` half as large again.
+ */
+const PINCH_CHECK_AT = { x: 0.75, y: 0.75 };
+const PINCH_CHECK_SPREAD = 0.125;
+const PINCH_CHECK_BY = 0.5;
+
+/**
+ * A scripted run's check of a pinch's point (the plan of round 5b, section 6, "The pad's moves", and its
+ * risk 10; harness/F.6/SESSION.md, "The lines of a scripted run alone"). Two fingers are played down
+ * about a point of the trackpad off its middle, given from its lower left as AppKit gives a touch; one
+ * magnify is played through the application, which takes its point midway between them, flipped as a
+ * touch's is; and the pinch is applied as `events-60k` applies its own. The point of the sheet that lay
+ * under the fingers is to lie under them still. The fingers' pen messages (the first's `down`, the
+ * `cancel` that the second brings) are taken here and select nothing. Its `pinch-check` line gives the
+ * point, `p` before and after, and how far that point of the sheet moved on the stage, in px.
+ */
+async function pinchCheck() {
+  const scene = scenes.full;
+  const camera = { cx: 0, cy: 0, p: FAMILY_P };
+  setHands(scene, camera, furthestP(scene), P_NEAR);
+  const at = PINCH_CHECK_AT;
+  const fingers = (phase) => [
+    { id: 1, phase, x: at.x - PINCH_CHECK_SPREAD, y: 1 - at.y },
+    { id: 2, phase, x: at.x + PINCH_CHECK_SPREAD, y: 1 - at.y },
+  ];
+  let bothDown = null;
+  const cancelled = new Promise((resolve) => {
+    bothDown = resolve;
+  });
+  const pen = (event) => {
+    if (event.kind === "cancel") bothDown();
+  };
+  probe = { pen, move: null };
+  let n = await invoke("play_touches", { touches: fingers("began") });
+  line("played", { what: "touches", leg: "none", n });
+  // The second finger's `cancel` says that both are down in the application, where the pinch takes its point.
+  await Promise.race([cancelled, wait(2000)]);
+  const before = { ...camera };
+  const under = padToSheet(at.x, at.y, before, stage);
+  await playMove({ kind: "magnify", by: PINCH_CHECK_BY }, pen);
+  const now = sheetToPad(under.x, under.y, camera, stage);
+  const moved = Math.hypot((now.x - at.x) * stage.width, (now.y - at.y) * stage.height);
+  n = await invoke("play_touches", { touches: fingers("ended") });
+  line("played", { what: "touches", leg: "none", n });
   probe = null;
-  const moved = middle() - before;
-  line("scroll-check", { dx: SCROLL_CHECK_PT, came: event ? 1 : 0, moved_px: moved, right: moved > 0 ? 1 : 0 });
+  line("pinch-check", {
+    x: at.x,
+    y: at.y,
+    p_before: before.p,
+    p_after: camera.p,
+    moved_px: moved,
+    held: moved < 1 && camera.p !== before.p ? 1 : 0,
+  });
   await flush();
 }
 
 /**
  * Part 1, the families and the events by themselves (the plan of round 5b, section 2), hands
  * off: `events-60k`, then the family legs. The panel's words are the sitting's to settle (step 8),
- * and a scripted run passes it by Return and checks the sign of a slide before `events-60k`.
+ * and a scripted run passes it by Return and, before `events-60k`, checks the sign of a slide across
+ * and down and the point of a pinch.
  */
 async function familiesPart() {
   part = "families";
@@ -2674,7 +2756,10 @@ async function familiesPart() {
     "low",
   );
   await key(["Enter"], "Enter");
-  if (plan.scripted) await scrollCheck();
+  if (plan.scripted) {
+    await scrollChecks();
+    await pinchCheck();
+  }
   await events60k();
   await familyLegs();
 }
