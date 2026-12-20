@@ -2448,15 +2448,30 @@ Settings are the one part of the program written in English. They open with Comm
 | | Voice check: ten seconds of talking, in any language, sets the scale at once. It shows the level ring while it records, and afterwards only whether the scale is set, from `speech_calibration`. | A calibration row, through `voice_check_begin` and `voice_check_end` |
 | | Judge consonants and vowels. Greyed until `speech_status` says the scorer is ready. The proof's report is shown beside it, because the choice is the learner's. | `speech.sounds`, through `speech_set_sounds` |
 | Writing | Practice grid in the square | `lesson.grid` |
-| | Stroke weight: 1, 2 or 3 | `ink.weight` (file 03 section 2.3) |
+| | Stroke weight: a slider from thin to thick, which shows no number | `ink.weight` (file 03 section 2.3) |
 | | Stroke ends: thin or full | `ink.ends` |
-| | Force taken as full: 120, 200 or 320 | `ink.full` |
+| | Pressure for a full stroke: a slider from light to firm, which shows no number | `ink.full` |
+| | A sample stroke, drawn with the brush as these three stand, and again as a slider moves (file 03 section 4.6) | Nothing: it is drawn and not kept |
 | Lessons | A guess first, where a word's parts are known | `lesson.guess` |
 | | Motion: as the system, or reduced | `lesson.motion` |
 | Pinyin | The pinyin tool. The map's search offers it as well, once (file 08 section 4.14). | `pinyin.use` (file 04) |
 | Map | Use a pointer on the map. It changes nothing in a lesson. | `map.pointer` (file 08 section 4.8) |
 | Profiles | Create, switch, rename, duplicate, archive, export, import, delete, and a guest | The profile commands of file 02 |
 | About | The content version, the state of the speech service and of its proof, and the credits | |
+
+**A slider** stands for a setting that is continuous: the stroke's weight and the
+pressure for a full stroke, by the owner's decision. Its two ends are named in words and
+it shows no number, since the sample stroke beside it is what shows the learner where it
+stands.
+
+- Settings are outside every run, so the cursor is free on this screen (file 03 section
+  4.4), and a slider is dragged with the pointer.
+- From the keyboard, Tab moves from one control to the next, as it moves between the
+  offers of the opening screen (4.2). The left and right arrow keys move the slider in
+  hand, by a twentieth of its length at each press.
+- The preference is written when a drag is let go, and at each press of an arrow key.
+  File 02 then records one change for a drag, and not one for every place the slider
+  passed. While a drag lasts, the sample stroke is drawn from where the slider is.
 
 **Credits** are the last page of settings, built by `lesson_credits` from the content and
 from the app's own list: every source with its licence, and the pictures and earlier
@@ -3107,7 +3122,11 @@ could not be asked is owed as unasked once it can be.
     the installation, through `settings_set`. `speech.sounds` cannot be switched on while
     its scorer is not ready. The voice check writes a calibration row. The credits list
     every source in the build with its licence, from `lesson_credits`, and the web view
-    opens no database to show them.
+    opens no database to show them. Neither slider shows a number. Moving one draws the
+    sample stroke again before the preference is written: a heavier weight widens its
+    middle, a greater pressure for a full stroke thins it, and full ends leave its lift
+    wider than thin ends do. A drag writes its preference once, when it is let go, and
+    an arrow key moves the slider in hand by a twentieth of its length.
 20. **The look** (step 3).
     - The seven stops rise in lightness under each simulated colour-vision deficiency,
       checked with a colour library.
