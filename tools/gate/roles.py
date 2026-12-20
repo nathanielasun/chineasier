@@ -36,7 +36,7 @@ TOOLS = frozenset({"Read", "Grep", "Glob", "Edit", "Write", "Bash", "WebSearch",
 TOOL_LIST = re.compile(r"^\w+(?:, \w+)*$")
 
 # The models and the efforts that the table can give a role, as a role file writes them.
-MODELS = ("fable", "opus", "sonnet", "haiku")
+MODELS = ("mythos", "fable", "opus", "sonnet", "haiku")
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 
 # A line of the block that opens a role file: a field's name, a colon, and then a space
@@ -256,7 +256,7 @@ def check_roles(outline: Document, files: dict[str, Document]) -> list[Failure]:
             given, line = fields["name"]
             fail(line, f"the file is `{stem}.md`, and its name is `{given}`")
         # A model is written by its family alone, as the runner's short names are, or in
-        # full with the version that the table gives, as `claude-fable-5-2`.
+        # full with the version that the table gives, as `claude-mythos-5-2`.
         family, version, effort = stated(said) or ("", "", "")
         full = f"claude-{family}-{version.replace('.', '-')}" if version else family
         for key, right in (("model", (family, full)), ("effort", (effort,))):

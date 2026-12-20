@@ -2054,6 +2054,18 @@ CASES = [
         lambda: roled(reviewer=role_file("reviewer", "claude-fable-5-2", "high")),
     ),
     Case(
+        "roles: a table that gives the reviewer the family that came after",
+        lambda: roled(
+            ROLES.replace("Fable 5.2, high effort", "Mythos 5.2, high effort"),
+            reviewer=role_file("reviewer", "claude-mythos-5-2", "high"),
+        ),
+    ),
+    Case(
+        "roles: a reviewer's file left on the family that the table has moved from",
+        lambda: roled(ROLES.replace("Fable 5.2, high effort", "Mythos 5.2, high effort")),
+        ("its model is `fable`",),
+    ),
+    Case(
         "roles: a model written in full with another version",
         lambda: roled(reviewer=role_file("reviewer", "claude-fable-5-1", "high")),
         ("its model is `claude-fable-5-1`",),
