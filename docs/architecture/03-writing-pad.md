@@ -769,14 +769,13 @@ how ink is drawn from then on, and nothing in a trace already written.
   once, apart from the points, as it stood when the trace was opened (2.1). No width is
   stored. The force is divided by `force_full` and held to 1 only when a width is worked
   out, so a press harder than `force_full` is whole in the record.
-- **One thing of it is scored.** Pressure is never judged for itself, and no press and
-  no setting of the brush is held better than another. The scorer works the widths out
-  again from the trace for one question: whether the ink of two strokes that should meet
-  did meet (4.8). There the width counts as it was seen, so wider ink, from a harder
-  press, a heavier weight or full ends, closes a meeting that narrower ink leaves open.
-  Two learners who draw the same lines get the same result under any pressure and any
-  settings, unless a meeting that the ink of one closed shows paper under the ink of the
-  other.
+- **One thing of it is scored.** Pressure is never judged for itself. The scorer works
+  the widths out again from the trace for one question: whether the ink of two strokes
+  that should meet did meet (4.8). There the width counts as it was seen, so wider ink,
+  from a harder press, a heavier weight or full ends, closes a meeting that narrower ink
+  leaves open. Two learners who draw the same lines get the same result under any
+  pressure and any settings, unless a meeting that the ink of one closed shows paper
+  under the ink of the other.
 - **Its widths can be worked out again.** The width follows from a stroke's saved
   points, the pad's size and the trace's `brush`, and from nothing else: not from when a
   point was received, not from what was drawn before, and not from a preference as it
