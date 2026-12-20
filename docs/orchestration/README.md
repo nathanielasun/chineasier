@@ -90,7 +90,7 @@ branch, so that the stage's pull request shows the change.
 | Role | Model and effort | What it does | What it is given |
 |---|---|---|---|
 | Lead | The session's own model, which the owner chooses | Cuts the work into units and writes each brief. Writes the script that starts the agents for a unit or for a batch of them (section 5). Decides what no test can settle, joins units, corrects the text where the code shows it wrong, and puts to the owner what is the owner's. | Everything |
-| Reviewer | Fable 5.2, high effort | The primary review of every unit: reads its tests and then its code against the sections it implements, and reports faults. For a unit that is stuck it finds the cause (section 7). It writes no code of the program. | The brief, the unit's tests with their list, the diff of its code, and the gate's result. Never the builder's own account of the work. |
+| Reviewer | Mythos 5.2, high effort | The primary review of every unit: reads its tests and then its code against the sections it implements, and reports faults. For a unit that is stuck it finds the cause (section 7). It writes no code of the program. | The brief, the unit's tests with their list, the diff of its code, and the gate's result. Never the builder's own account of the work. |
 | Builder | Sonnet 5.5 at medium effort for a routine unit. Opus 5.5 at xhigh effort for a hard one, by the owner's decision. | Writes the code of one unit, in a working copy of its own, until the gate passes. | The brief, and the unit's interface and tests |
 | Test writer | Sonnet 5.5, medium effort | Writes a unit's interface and turns its acceptance checks into tests, before its code exists. Later it turns a reviewer's finding into a test. | The brief, at a time when the unit has no code. For a finding: the finding and the code. |
 | Gate runner | Haiku 5.5, low effort | Runs the gate, or a unit's tests alone, in a unit's working copy and returns what failed, as data. It judges nothing and changes nothing. | The working copy and the command |
@@ -115,7 +115,7 @@ fills, and two for the builder, whose model and effort differ by the unit's clas
 lead has none, since it is the session itself.
 
 The efforts of the reviewer and of the routine builder follow the maker's advice for those
-models: high for Fable 5.2, above which the gains are uneven, and medium for Sonnet 5.5 on
+models: high for Mythos 5.2, above which the gains are uneven, and medium for Sonnet 5.5 on
 coding work with tools. For Opus 5.5 the maker advises starting at medium and raising the
 effort where a gain is measured. The owner has set xhigh for a hard unit, and the pilot
 measures what that costs (section 13). The gate runner works at low effort, since it runs
@@ -286,7 +286,7 @@ do yet is reported as owed, by its name, until it is built.
 routine unit that has failed two rounds is treated as a hard one from then on, whatever
 the work list said, and the builder of a hard unit takes it. If the fault is in the
 approach, the lead writes a new plan into the brief and the unit is built again. If the
-cause is not understood, the failure goes to Fable 5.2 as a question of its own: it finds
+cause is not understood, the failure goes to the reviewer as a question of its own: it finds
 the cause and writes no code, and the unit's builder repairs it from what was found. So no
 unit is reviewed by the model that built it. A unit that still does not pass is put to the
 owner with what is known.
@@ -397,12 +397,14 @@ git and the gate before it trusts either.
 
 ## 12. What it costs
 
-List prices for a million tokens on 3 November 2026, in US dollars. A subscription meters
-use in its own way, and in the same order.
+List prices for a million tokens on 3 November 2026, in US dollars. Mythos 5.2 came after
+that day, and its price was read on 19 December 2026: it is the price of Fable 5.2, which
+held the reviewer's role until then. A subscription meters use in its own way, and in the
+same order.
 
 | Model | Read | Written | Role here |
 |---|---|---|---|
-| Fable 5.2 | 8.00 | 40.00 | Reviewer, and the lead where the session runs on it |
+| Mythos 5.2 | 8.00 | 40.00 | Reviewer, and the lead where the session runs on it |
 | Opus 5.5 | 4.00 | 20.00 | Builder of a hard unit |
 | Sonnet 5.5 | 2.00 | 10.00 | Builder of a routine unit, and test writer |
 | Haiku 5.5 | 0.10 | 0.50 | Scout and gate runner |
@@ -458,13 +460,13 @@ request.
 
 ## 14. Decided by the owner
 
-Nine choices in this outline were the owner's to make, and each was put as a numbered
+Ten choices in this outline were the owner's to make, and each was put as a numbered
 question. The decision is written into the place named in the last column, which is its
 home, and this table only points there.
 
 | Question | Asked | Decided |
 |---|---|---|
-| 59 | Who builds a hard unit | Opus 5.5 at xhigh effort builds it, and Fable 5.2 reviews it (section 3). |
+| 59 | Who builds a hard unit | Opus 5.5 at xhigh effort builds it, and the reviewer reviews it (section 3). |
 | 60 | How often the owner reviews and merges | One pull request for each stage, and a large stage in parts (section 10) |
 | 61 | What the lead may run without asking again | Within a stage that the owner has opened: runs of at most ten agents for one unit, for no more units at once than section 8 allows, inside the token target given with the stage (section 10) |
 | 62 | What of the owner's recordings an agent may read | No recording of the voice goes to a hosted model, and none goes into git. A trace of handwriting may be read (`AGENTS.md`, with the standing rules). |
@@ -473,3 +475,4 @@ home, and this table only points there.
 | 65 | Whether the scaffold is built before the feasibility tests | Yes: the tests that read the trackpad or draw the map need its window (section 13). |
 | 66 | Whether a trace of the owner's handwriting may be committed | No trace of anyone's handwriting goes into git: the repository is the same whoever uses the program, and a hand is formed by practising in it (`AGENTS.md`, with the standing rules). |
 | 67 | Where the five feasibility tests that need units of a stage are reviewed | Each in the pull request of the stage it is built on, by the order the owner gave for every review: built, committed to its branch, tried by the owner on this machine, and then the pull request approved or rejected with reasons (sections 10 and 13). |
+| 109 | Which model reviews every unit | Mythos 5.2 at high effort, in the place of Fable 5.2, which reviewed the scaffold and the first rounds of the feasibility tests (section 3) |
