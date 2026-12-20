@@ -834,7 +834,7 @@ that the marks are the designer's stand-in pictures.
 `f6-harness --scripted --into DIR`, with `F6_CURSOR_TRAP=1` set, ends with status 0 (never 87) within
 420 seconds, and its last line on standard output is the session's folder under `DIR`. That folder's
 `session.log` has `round=both` in its `session` line; a `panel` line for each panel of both rounds (the
-test counts at least 20, the titles being the builder's); frames in every leg that a scripted run makes,
+test counts at least 18, and looks for one before each of 5b's first legs, the titles being the builder's); frames in every leg that a scripted run makes,
 which are the legs of 5a but `owner-far`, `owner-most`, `owner-steady`, `owner-marks` and `wake`, and those
 of 5b but `owner-named-12` (the leg `shader-check`, which runs by its reads, is held to its `leg` line
 alone); a `refused` line for the T it played; no `pad` line with `on=1`; no `answer` line; and ends with
