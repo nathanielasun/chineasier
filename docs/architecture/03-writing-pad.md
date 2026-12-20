@@ -1225,7 +1225,10 @@ point takes the share of its second (4.6), meets it with thin ends while its las
 is within about 1.4 to 1.5 mm of that stroke's centre line. The ends of strokes are
 therefore where careful writing is likeliest to show paper. Hands-on test 5 counts how
 often, with thin ends and with full, and looks first at the corners where two strokes
-both end (section 7).
+both end (section 7). The owner has decided that the rule stands as it is until that test
+has counted, with thin ends as with full, and that an end which should lie on another
+stroke's side is held as a corner is: 人 written with its two strokes apart is wrongly
+written, as 口 with an open corner is.
 
 **The ink is asked nothing else.** It joins no two contacts into one stroke (step 3).
 The reading against lookalikes compares centre lines, in step 7 and in the distinctness
