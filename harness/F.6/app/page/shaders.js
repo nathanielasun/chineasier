@@ -298,6 +298,59 @@ void main() {
   finalColor = vec4(vec3(0xC8, 0xCB, 0xC7) / 255.0 * a, a);
 }`;
 
+/** Azurite of file 07 section 4.20, `#1E5AA8`, the program's hand, as GLSL's colour. */
+const AZURITE = "vec3(30.0, 90.0, 168.0) / 255.0";
+
+/**
+ * A line of Azurite round one tile's plate, drawn from uniforms alone, so that moving it writes no
+ * buffer (round 5b): the line round the selected tile (4.15 item 12), whose inner edge is 0.07
+ * units outside the plate and which is `clamp(0.11 p, 3, 6)` px wide, and the ring of a route's
+ * tile (item 11), which the named tile is shown by, 0.11 units outside the plate and
+ * `clamp(0.045 p, 1.5, 3)` px wide (file 08 section 4.6). `uBox` is the tile's block (i, j, w) and
+ * 1 where the line is drawn; `uLine` the distance of the line's inner edge outside the plate, in
+ * units, and the width's `clamp(k p, least, most)` as (k, least, most). The plate stands 0.3 units
+ * inside its block with corners of radius 0.2 units, and the line follows it at its distance, so
+ * that its corners are rounded by that much more. The one instance reads no data of its own.
+ */
+export const MARKER_VERTEX = `
+uniform vec4 uBox;
+uniform vec4 uLine;
+out vec2 vLocal;
+flat out vec2 vHalf;
+flat out float vRadius;
+flat out vec2 vBand;
+void main() {
+  fetch();
+  float width = clamp(uLine.y * uP, uLine.z, uLine.w);
+  float off = uLine.x * uP;
+  vec2 lo = toStage(vec2(uBox.x + 0.3, 2.0 * uBox.y + 0.3));
+  vec2 hi = toStage(vec2(uBox.x + uBox.z - 0.3, 2.0 * uBox.y + 1.7));
+  float out_ = off + width + 1.0 / uRatio;
+  if (uBox.w < 0.5 || offStage(lo - out_, hi + out_)) { gl_Position = OUTSIDE; return; }
+  vec2 s = mix(lo - out_, hi + out_, aCorner);
+  gl_Position = toClip(s);
+  vLocal = s - (lo + hi) * 0.5;
+  vHalf = (hi - lo) * 0.5;
+  vRadius = 0.2 * uP;
+  vBand = vec2(off, width);
+}`;
+
+export const MARKER_FRAGMENT = `${FRAGMENT_HEAD}
+in vec2 vLocal;
+flat in vec2 vHalf;
+flat in float vRadius;
+flat in vec2 vBand;
+${ROUND_BOX}
+void main() {
+  // The distance from the plate's edge, in px, outside it; the line lies from vBand.x to vBand.x
+  // plus its width.
+  float d = roundBox(vLocal, vHalf, vRadius);
+  float ring = abs(d - vBand.x - 0.5 * vBand.y) - 0.5 * vBand.y;
+  float a = clamp(0.5 - ring * uRatio, 0.0, 1.0);
+  if (a <= 0.0) discard;
+  finalColor = vec4(${AZURITE} * a, a);
+}`;
+
 /** The most marks a sheet may have: the size of the array of their strengths. */
 export const MARKS_MAX = 64;
 

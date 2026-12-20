@@ -96,6 +96,17 @@ export class Scene {
     this.frame = frame;
     this.whole = means === "cull";
     const batchMeans = means === "texture" ? "texture" : "attrib";
+    this.batchMeans = batchMeans;
+    /**
+     * Round 5b's: the selected tile and the named tile, by `ord`, or -1 (one item is selected at a
+     * time on each sheet, file 08 section 4.8), and the batches that round 5b adds to the scene
+     * (`addMarkers`), which a scene of round 5a never makes.
+     */
+    this.selected = -1;
+    this.named = -1;
+    this.added = [];
+    this.ring = null;
+    this.selLine = null;
     const tiles = reply.tiles;
     const n = tiles.length;
     this.count = n;
@@ -337,7 +348,53 @@ export class Scene {
 
   /** Every batch of the scene. */
   get batches() {
-    return [this.dot, this.stitchesBatch, this.platesBatch, this.squaresBatch, ...this.charsBatches, this.signsBatch, this.marksBatch];
+    return [this.dot, this.stitchesBatch, this.platesBatch, this.squaresBatch, ...this.charsBatches, this.signsBatch, this.marksBatch, ...this.added];
+  }
+
+  /**
+   * Round 5b's lines round a tile, each one instance drawn from uniforms, so that a change of the
+   * selection or of the named tile writes no buffer (the plan of round 5b, section 6): the ring of
+   * the named tile, as a route's tile is ringed (4.15 item 11), and the line round the selected
+   * tile (item 12), with file 08 section 4.6's distances and widths. Made once, as round 5b's
+   * start builds the scene's index, and sent to the graphics chip with the scene's other batches.
+   */
+  addMarkers(renderer) {
+    const marker = (name, line) => {
+      const group = new this.PIXI.UniformGroup({
+        uBox: { value: new Float32Array(4), type: "vec4<f32>" },
+        uLine: { value: new Float32Array(line), type: "vec4<f32>" },
+      });
+      const batch = new Batch(this.PIXI, {
+        name: `${this.name}-${name}`,
+        means: this.batchMeans,
+        texels: 1,
+        data: new Float32Array(4),
+        count: 1,
+        vertex: S.MARKER_VERTEX,
+        fragment: S.MARKER_FRAGMENT,
+        frame: this.frame,
+        resources: { marker: group },
+      });
+      this.added.push(batch);
+      batch.prime(renderer);
+      return { group, batch };
+    };
+    this.ring = marker("ring", [0.11, 0.045, 1.5, 3]);
+    this.selLine = marker("selected", [0.07, 0.11, 3, 6]);
+    renderer.resetState();
+  }
+
+  /** Sets a line round a tile to `tile`'s block, or to nothing where it is -1. */
+  aimMarker(marker, tile) {
+    const box = marker.group.uniforms.uBox;
+    if (tile < 0) {
+      box[3] = 0;
+      return;
+    }
+    box[0] = this.ti[tile];
+    box[1] = this.tj[tile];
+    box[2] = this.tw[tile];
+    box[3] = 1;
   }
 
   /** Sends every batch's buffers and textures to the graphics chip. */
@@ -361,6 +418,14 @@ export class Scene {
         d.chars += this.charsBatches[page].draw(renderer, runs.chars[page]);
       }
       d.signs = this.signsBatch.draw(renderer, runs.signs);
+    }
+    if (this.ring) {
+      // 11, the named tile's ring, which is not drawn where the tile is also selected, since the
+      // thicker line stands in its place (4.6); then 12, the line round the selected tile.
+      this.aimMarker(this.ring, this.named !== this.selected ? this.named : -1);
+      this.aimMarker(this.selLine, this.selected);
+      if (this.ring.group.uniforms.uBox[3] > 0) this.ring.batch.drawWhole(renderer);
+      if (this.selected >= 0) this.selLine.batch.drawWhole(renderer);
     }
     if (sm > 0 && this.marks.length > 0) d.marks = this.marksBatch.drawWhole(renderer);
   }

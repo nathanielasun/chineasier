@@ -1,0 +1,28 @@
+// How a named tile is shown (statement 13; the plan of round 5b, section 6, "The named tile"). The
+// owner's answer to Q115 chose it: the tile is ringed in Azurite as a route's tile is ringed (file 08
+// section 4.15 item 11, with section 4.6's distance and width), and its word is written in the band
+// beneath the stage, in the bundled face. This is the one place of that choice: where the owner's
+// answer changes, this function is the code that changes, with one sentence of the sheet.
+
+/**
+ * Shows `tile` (by `ord`) of `scene` as the named tile, or shows none where it is -1. The ring is
+ * drawn from uniforms by the scene's next frame, and not where the tile is also selected, since the
+ * thicker line round a selected tile stands in its place; the word is written in the band in the
+ * face `face`, and nothing else is.
+ */
+export function showNamed(scene, tile, face) {
+  scene.named = tile;
+  const band = document.getElementById("note");
+  band.textContent = "";
+  if (tile < 0) {
+    band.className = "";
+    return;
+  }
+  const word = document.createElement("span");
+  word.className = "named";
+  word.style.fontFamily = `"${face}"`;
+  const written = scene.reply.tiles[tile].written;
+  word.textContent = Array.isArray(written) ? written.join(" ") : written;
+  band.appendChild(word);
+  band.className = "shown";
+}

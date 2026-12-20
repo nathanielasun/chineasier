@@ -96,3 +96,9 @@ body {
 #note.shown {
   display: block;
 }
+
+/* The named tile's word, in the bundled face, written large enough to read at a glance. */
+#note .named {
+  font-size: 28px;
+  line-height: 1.2;
+}
