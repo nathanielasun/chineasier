@@ -26,7 +26,7 @@ Decisions taken for this module:
 | First question | A few turns after a word is introduced, wherever the loop has something else to show or ask in between. An answer given sooner is graded as partly an echo (4.9). |
 | An unclear picture | A key shows more: other pictures of the same thing, what it is a kind of, and the nearest things it is not. The picture can be marked for review. No English. |
 | A guess first | Only where a word's parts are already known, and it never counts. A wrong guess must leave the right answer stronger: the answer is shown at once, and the picture wrongly chosen is handed back to its own word (4.8). |
-| A new character | Watched once, traced once, written once with guidance, then only from memory, with the outline again after a miss. A finger on a trackpad may slip more often than a pen does, so that is measured (hands-on test 5). |
+| A new character | Watched once, traced once, written once with guidance, then only from memory, with the character in grey to trace again after a miss. A finger on a trackpad may slip more often than a pen does, so that is measured (hands-on test 5). |
 | The look | Paper, ink, one blue for the program's hand, and the confidence scale. A brush-style script for Chinese and Gentium for Latin. The stage is the trackpad. |
 | Origins | Real earlier forms: the picture, then the oracle-bone form, then the seal form, then the modern character written stroke by stroke. No morphing between shapes, and nothing invented. |
 
@@ -379,7 +379,7 @@ whole step. As an argument, and in `lesson:busy`, it means the step's ID.
 | `origin` | The earlier forms of a character, then its strokes (4.7) | Go on |
 | `parts` | A character's pieces pointed out in turn (4.7), or the words a technical term is made of (file 09 section 4.4) | Go on |
 | `watch` | A character written stroke by stroke by the program, from file 03's `ink_reference` | Go on |
-| `trace`, `guided` | The learner writes over an outline, then without one (file 03) | The pad |
+| `trace`, `guided` | The learner writes over the character in grey, then without it (file 03) | The pad |
 | `bind` | Character, picture and sound together. For a piece that is shown with a meaning and has no word the learner has met: the piece and its picture, with no sound (4.7). | Go on |
 | `guess` | A guess before an item is taught (4.8) | A choice |
 | `question` | One try at one question, by its exercise type (4.4) | A choice, the pad, speech, a build or typing |
@@ -1181,7 +1181,7 @@ asks for it.
 | Step | What happens |
 |---|---|
 | `watch` | The program writes the character once, stroke by stroke, at `watch_rate`. A blue dot, the program's hand, leads each stroke along its centre line and the ink follows it. No numbers are drawn on the strokes: marks laid over a character made it harder to recognise in the one study that looked. |
-| `trace` | The character's outline is on the pad and the learner writes over it. Each stroke is checked as it is written (file 03). The dot waits at the start of the next stroke. |
+| `trace` | The character is on the pad in grey, drawn with the learner's own brush (file 03 section 4.6), and the learner writes over it. Each stroke is checked as it is written (file 03). The dot waits at the start of the next stroke. |
 | `guided` | The pad is blank. Each stroke is still checked, and after two misses it is drawn for the learner to write over (file 03). |
 
 - **A piece that can be asked on its own** and can be written alone is watched, traced and
@@ -2127,7 +2127,8 @@ and the `prompt_ms` it writes into the attempt. The pad cannot see the prompt fo
 (file 03).
 
 **After a right answer the ink stays as it was written.** Behind it the reference
-character fades in, in grey, and out again. A neat character covers it. A rough one
+character fades in, in grey, and out again. It is drawn with the learner's own brush, at
+the weight they chose (file 03 section 4.6). A neat character covers it. A rough one
 leaves grey showing round its edges. That is how the handwriting grade is shown: no
 number and no mark, only how much grey can be seen.
 
@@ -2137,9 +2138,10 @@ error, on the learner's own ink.
 - What was wrong goes grey. What is right is drawn in blue.
 - **Nothing is ever marked in red.** Red is the weak end of the confidence scale and means
   nothing else anywhere in the program.
-- Whatever the kind of error, the correction ends with the whole character in outline
-  under the ink. Then the pad clears, and the next try is again from memory. This is the
-  outline "again after a miss" of the decision on a new character (section 1).
+- Whatever the kind of error, the correction ends with the whole character in grey
+  under the ink, drawn as it is to trace. Then the pad clears, and the next try is again
+  from memory. This is the "again after a miss" of the decision on a new character
+  (section 1).
 - A wrong stroke order is shown as file 03 gives it: the learner's own strokes replayed
   to the first one out of place, and then the right order. File 02's follow-up then asks
   for the character once more.
@@ -2164,7 +2166,8 @@ known. Hands-on test 5 measures it against `slip_max`, which is a share of the t
 character is written, and section 7 says what changes if it is too high.
 
 **Ink** is black on the paper ground. How wide it is drawn, and which of its values the
-learner sets, is file 03's (its section 4.6).
+learner sets, is file 03's (its section 4.6). So is the grey reference of a character,
+which is drawn with the same brush.
 
 **Building.** The stage is the rows and then the ring, one after the other. A building
 question opens on the rows alone. When a diagram is chosen the rows leave, and the ring
@@ -2349,7 +2352,7 @@ at, heard or written, and otherwise to keep out of the way.
 |---|---|---|
 | Paper | `#F3F4F2` | The ground. A neutral near-white with no cream in it, so that the confidence colours read true. |
 | Ink | `#000000` | Every character, every stroke written by the learner or by the program, every symbol. |
-| Guide | `#C8CBC7` | What is there to be written over or looked past: the square's side lines, an outline to trace, the model's curve, a carrier syllable's box, a picture wrongly chosen. |
+| Guide | `#C8CBC7` | What is there to be written over or looked past: the square's side lines, a character to trace, the model's curve, a carrier syllable's box, a picture wrongly chosen. |
 | Azurite | `#1E5AA8` | The program's hand: the place under the finger, the dot that leads a stroke, the open microphone, what a correction points at. |
 | Ember to Leaf | `#8C2A1E` to `#A9D99C` | The confidence scale, and nothing else. |
 
@@ -2377,7 +2380,7 @@ The scale has seven stops, with values between them interpolated in OKLCH:
 
 | Role | Face | Why |
 |---|---|---|
-| A character being studied | None: it is drawn from the stroke outlines of file 01 | What is read is then exactly what is traced. |
+| A character being studied | None: it is drawn from the stroke outlines of file 01 | What is read then has the strokes that are traced: the grey reference to trace runs along the centre lines of the same strokes (file 03 section 4.6). |
 | All other Chinese: phrases, strips, the opening and closing screens, Mandarin on controls | AR PL UKai | It is the brush-style face the stroke data was cut from, so text and studied characters are one design. Bundled whole. Chinese text is marked as simplified, so that the web view picks mainland forms. |
 | Latin: settings, messages, credits, and pinyin in a spelling lesson | Gentium | For its tone marks, and a warmth that sits beside a brush face. |
 
@@ -2542,10 +2545,10 @@ Kept in other files and read or set here:
 - **Its character.** 女 stands alone in the square. If file 01 has checked it as a picture
   character and holds its earlier forms, the woman's picture returns, gives way to the
   oldest drawn form, then to the seal form, and then the blue dot writes the modern
-  character in three strokes. The learner traces it over an outline, and writes it once
-  more on a blank pad with each stroke checked. Then 女, the picture and the clip
-  together. The loop records the word, the character, the sound and the meaning as
-  introduced, with the stroke order traced.
+  character in three strokes. The learner traces it over the character in grey, and
+  writes it once more on a blank pad with each stroke checked. Then 女, the picture and
+  the clip together. The loop records the word, the character, the sound and the meaning
+  as introduced, with the stroke order traced.
 - **好 is met.** Its picture and clip, and its sound repeated. Its pieces come first. 子 is
   new and has a hint: it is shown alone, is watched, traced and guided, and then stands
   with a picture of a child beside it. Then 好 alone. Then its parts: 女 lights beside the
@@ -3047,7 +3050,8 @@ could not be asked is owed as unasked once it can be.
       a cold check apart.
     - After a right answer the reference fades in behind the ink and out again. Nothing
       on the pad is drawn in a colour of the scale.
-    - Every correction ends with the whole character in outline under the ink.
+    - Every correction ends with the whole character in grey under the ink, drawn as it
+      is to trace.
     - In 你好, 你 stands in the right wing while 好 is written. With 你 wrong and 好
       right, 你 is brought back to the square and corrected, and the next try starts
       from 你.
@@ -3110,7 +3114,8 @@ could not be asked is owed as unasked once it can be.
     - Nothing the program draws but a confidence square uses a colour of the scale.
     - With the network off and no kai face installed in the system, Chinese text is in
       the bundled face.
-    - A studied character on the stage lies exactly over its outline to trace.
+    - A studied character on the stage lies over its grey reference to trace: each
+      stroke of the reference runs along the centre line of the stroke it stands for.
     - With reduced motion, no stroke is animated and no colour fades.
 21. **Spelling** (step 9). The third offer appears only with `pinyin.use` on, and with
     either words waiting to be shown or sounds waiting for their first question. A sound

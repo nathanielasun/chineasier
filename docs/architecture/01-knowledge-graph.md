@@ -247,7 +247,7 @@ handwriting analysis.
 |---|---|---|
 | `node_id`, `idx` | text, integer; key | Owner and position in stroke order, from 0. |
 | `outline` | text | SVG path of the stroke's shape, in 0 to 1 coordinates. |
-| `median` | JSON | Centre line as `[[x, y], …]`, listed in the direction the stroke is written. |
+| `median` | JSON | Centre line as `[[x, y], …]`, listed in the direction the stroke is written. The writing pad draws its grey reference of a character along these lines (file 03 section 4.6). |
 | `length` | real | Length of the centre line, in box widths. |
 | `kind` | text | Basic stroke type: horizontal, vertical, left-falling, right-falling, dot, rising, or a named turning stroke. Computed from the centre line (section 4.3). |
 | `turns` | integer | Number of turns in the stroke. Lets the handwriting scorer tell a hooked stroke from a plain one. |

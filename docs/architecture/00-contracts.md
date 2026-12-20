@@ -291,7 +291,8 @@ A question allows up to three tries. Each try is its own attempt record, sharing
 
 - Only the first try supplies evidence for the skill's standing.
 - Later tries are immediate relearning. They are recorded and counted as corrections.
-- After the third wrong try the answer is shown; for writing, as an outline to trace.
+- After the third wrong try the answer is shown; for writing, as the character in grey
+  to trace.
 - Every question ends with the right answer shown and heard, whichever try it ended on
   (file 07).
 - A cold check allows one try. A second would be a guess at something never taught. It is

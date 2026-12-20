@@ -220,9 +220,10 @@ Designed in full in [03-writing-pad.md](03-writing-pad.md). In outline:
   done, Delete or `Z` to remove a stroke, `/` or `Q` for "don't know". A key card shows
   the keys.
 - Ink width follows force and, inversely, speed, and the line itself is not smoothed.
-  The learner sets the stroke's weight, its ends and the force taken as full in the
-  settings. Force is never judged. Connection is judged by the ink the learner saw: a
-  stroke written in two contacts whose ink touched is one stroke.
+  The grey reference of a character, to trace or behind a right answer, is drawn with
+  the same brush. The learner sets the stroke's weight, its ends and the force taken as
+  full in the settings. Force is never judged. Connection is judged by the ink the
+  learner saw: a stroke written in two contacts whose ink touched is one stroke.
 - **macOS approach:** a native layer above the web view reads absolute finger positions
   from Apple's documented touch events, with the cursor parked, frozen and hidden. The
   private multitouch framework is a switchable fallback for capture, and the source of
