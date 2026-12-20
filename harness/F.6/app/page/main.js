@@ -462,12 +462,14 @@ let familyRestMs = FAMILY_REST_MS;
 
 /** The leg whose finger's touches the page takes now, or null: `{ scene, select, hook }`. */
 let touchLeg = null;
+/** Whether the leg that runs moves its camera, the owner's hands', by the channel's slides and pinches. */
+let movesLeg = false;
 /** The channel's scroll and magnify messages and the pen's messages applied since the frame before. */
 const applied = { events: 0, touches: 0 };
 const finger = new Finger();
 /**
- * A scripted run's check outside the legs, which takes the pen's messages in their place while it
- * waits for them: `{ pen(event) }`, or null.
+ * A scripted run's check outside the legs, which takes the pen's messages or the channel's slides
+ * in their place while it waits for them: `{ pen(event) }` or `{ move(event) }`, or null.
  */
 let probe = null;
 /** The part of the plan of round 5b's section 2 in hand, 0 to 6, which `pad.jsonl` is told with each leg. */
@@ -524,6 +526,31 @@ function onPen(event) {
   if (taking.hook) taking.hook(event, before);
 }
 
+/**
+ * One of the channel's slides or pinches, `{ kind: "scroll", dx, dy, at }` or `{ kind: "magnify",
+ * by, x, y, at }` (file 03 section 3.1). Where the leg that runs moves its camera by them (the
+ * played `events-60k`, and the owner's legs with the pad), a `scroll` moves the camera by `-dx / p`
+ * and `-dy / p` units, since `dx` and `dy` are how far the system says the content moves, and a
+ * `magnify` sets `p` to `p * (1 + by)` about the stage's point `(x * width, y * height)`, both
+ * through the owner's hands' `zoomAt` and `holdOnSheet`; in every other leg it is left.
+ */
+function onMove(event) {
+  if (probe && probe.move) {
+    probe.move(event);
+    return;
+  }
+  if (!movesLeg || !hands.camera) return;
+  applied.events += 1;
+  const c = hands.camera;
+  if (event.kind === "scroll") {
+    c.cx -= event.dx / c.p;
+    c.cy -= event.dy / c.p;
+    holdOnSheet();
+  } else {
+    zoomAt(c.p * (1 + event.by), stage.left + event.x * stage.width, stage.top + event.y * stage.height);
+  }
+}
+
 /** What the application sends on the pad's channel, by its `kind`. */
 function onChannel(message) {
   switch (message.kind) {
@@ -532,6 +559,10 @@ function onChannel(message) {
     case "up":
     case "cancel":
       onPen(message);
+      break;
+    case "scroll":
+    case "magnify":
+      onMove(message);
       break;
     default:
       break;
@@ -721,14 +752,15 @@ function slidReader(scene, kinds) {
  *
  * Round 5b's legs give `roundB`: their frame lines gain `events`, `touches`, `sel` and `fam`
  * (harness/F.6/SESSION.md), and the application is told the leg's name for `pad.jsonl`. `touch`,
- * where given (`{ select, hook }`), makes the leg take the finger's touches over its scene;
+ * where given (`{ select, hook }`), makes the leg take the finger's touches over its scene; `moves`
+ * makes the channel's slides and pinches move the owner's hands' camera, which `path` then gives;
  * `before(k, at, camera)` runs before a frame is drawn, for what the page's script changes in
  * it; `families` makes a selection that rests light its families
  * (file 08 section 4.18), in that frame, before it is drawn; `extra` holds fields that the leg line
  * gains. Each leg of round 5b writes its `first` line at its second frame, and its frame lines
  * gain `lag`, the time from the frame's timestamp to its callback.
  */
-async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = false, slid = null, after = null, about = "", band = null, roundB = false, touch = null, before: ahead = null, families = false, extra = {} }) {
+async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = false, slid = null, after = null, about = "", band = null, roundB = false, touch = null, before: ahead = null, families = false, moves = false, extra = {} }) {
   hide();
   const ratio = window.devicePixelRatio;
   const valuesOf = typeof v === "function" ? v : () => v;
@@ -765,6 +797,7 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
     finger.reset();
     touchLeg = { scene: current, ...touch };
   }
+  movesLeg = moves;
   /** The selection the frame before drew, for the frame's `sel`. */
   let lastSelected = current.selected;
   if (roundB && current.lights) current.lights.reset(current.selected);
@@ -884,6 +917,7 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
   });
   running = null;
   touchLeg = null;
+  movesLeg = false;
   note("");
   for (const each of kept) line("cover", { at: each.at, p: each.camera.p, ...each.scene.cover(each, stage) });
   await flush();
@@ -2308,10 +2342,113 @@ async function familyLegs() {
   ]);
 }
 
+// ---------------------------------------------------------------- the events (round 5b, part 1)
+
+/** The channel's events of `events-60k` in a second, scroll and magnify by turns (the plan of round 5b, section 3). */
+const EVENTS_PER_S = 120;
+/** The slide a scripted run plays to check its sign, in points (the plan of round 5b, section 6). */
+const SCROLL_CHECK_PT = 100;
+
+/**
+ * The made-up events of `events-60k`, for `play_events`: over `secs`, 120 a second, a slide and a
+ * pinch by turns, each at its time in ms from the first. The pinches bring `p` from `from` to
+ * `p_near` and back as `pinch-60k`'s path does (`p = from * (p_near / from) ^ there(at / total)`),
+ * each `by` the step from the size the pinch before reached, about the stage's middle, which the
+ * application gives a pinch with no two touches; the slides move the sheet round a circle a quarter
+ * of the stage across, each the step in points of the content from where the slide before left it.
+ */
+function eventsOf(from, secs) {
+  const total = secs * 1000;
+  const n = Math.round(secs * EVENTS_PER_S);
+  const r = stage.width / 8;
+  const pAt = (t) => from * (P_NEAR / from) ** there(Math.min(t / total, 1));
+  const offsetAt = (t) => {
+    const a = (2 * Math.PI * t) / total;
+    return { x: r * (Math.cos(a) - 1), y: r * Math.sin(a) };
+  };
+  const events = [];
+  let p = from;
+  let o = { x: 0, y: 0 };
+  for (let i = 0; i < n; i++) {
+    const t = ((i + 1) * 1000) / EVENTS_PER_S;
+    if (i % 2 === 0) {
+      const next = offsetAt(t);
+      events.push({ after_ms: t, kind: "scroll", dx: next.x - o.x, dy: next.y - o.y });
+      o = next;
+    } else {
+      const next = pAt(t);
+      events.push({ after_ms: t, kind: "magnify", by: next / p - 1 });
+      p = next;
+    }
+  }
+  return events;
+}
+
+/**
+ * `events-60k` (the plan of round 5b, section 3): `full` moved by the channel's events alone, made
+ * up by the application (`play_events`) on the main thread and sent on the channel as the
+ * trackpad's would be, from the furthest view to `p_near` and back while the sheet slides round a
+ * circle. The camera of each frame is what the events made of it. Hands off.
+ */
+async function events60k() {
+  const scene = scenes.full;
+  const from = furthestP(scene);
+  const secs = legSecs();
+  const camera = { cx: 0, cy: 0, p: from };
+  setHands(scene, camera, from, P_NEAR);
+  const events = eventsOf(from, secs);
+  let played = false;
+  await leg("events-60k", scene, {
+    secs,
+    pFrom: from,
+    pTo: P_NEAR,
+    roundB: true,
+    moves: true,
+    before: () => {
+      if (played) return;
+      played = true;
+      invoke("play_events", { events }).then((n) => line("played", { what: "events", leg: "events-60k", n }), failed);
+    },
+    path: () => ({ ...hands.camera }),
+  });
+}
+
+/**
+ * A scripted run's check of a slide's sign (the plan of round 5b, section 6, "The pad's moves"):
+ * one scroll of +100 points, played by the application and applied as `events-60k` applies its
+ * slides, moves the sheet's middle right on the stage. Its `scroll-check` line, which the form
+ * does not list, gives how far the middle moved, in px.
+ */
+async function scrollCheck() {
+  const scene = scenes.full;
+  const camera = { cx: 0, cy: 0, p: FAMILY_P };
+  setHands(scene, camera, furthestP(scene), P_NEAR);
+  const middle = () => stage.width / 2 - camera.cx * camera.p;
+  const before = middle();
+  const arrived = new Promise((resolve) => {
+    probe = {
+      move: (event) => {
+        probe = null;
+        movesLeg = true;
+        onMove(event);
+        movesLeg = false;
+        resolve(event);
+      },
+    };
+  });
+  const n = await invoke("play_events", { events: [{ after_ms: 0, kind: "scroll", dx: SCROLL_CHECK_PT, dy: 0 }] });
+  line("played", { what: "events", leg: "none", n });
+  const event = await Promise.race([arrived, wait(2000).then(() => null)]);
+  probe = null;
+  const moved = middle() - before;
+  line("scroll-check", { dx: SCROLL_CHECK_PT, came: event ? 1 : 0, moved_px: moved, right: moved > 0 ? 1 : 0 });
+  await flush();
+}
+
 /**
  * Part 1, the families and the events by themselves (the plan of round 5b, section 2), hands
- * off. `events-60k` comes before the family legs with the channel (step 5 of the plan); the
- * panel's words are the sitting's to settle (step 8), and a scripted run passes it by Return.
+ * off: `events-60k`, then the family legs. The panel's words are the sitting's to settle (step 8),
+ * and a scripted run passes it by Return and checks the sign of a slide before `events-60k`.
  */
 async function familiesPart() {
   part = "families";
@@ -2328,6 +2465,8 @@ async function familiesPart() {
     "low",
   );
   await key(["Enter"], "Enter");
+  if (plan.scripted) await scrollCheck();
+  await events60k();
   await familyLegs();
 }
 
