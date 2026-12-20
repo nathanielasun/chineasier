@@ -14,11 +14,13 @@
 // 2. Speed: five legs that run by themselves, then the owner's `owner-far` and `owner-most`.
 // 3. Steadiness: four legs that run by themselves, then the owner's `owner-steady`.
 // 4. The marks (`owner-marks`).
+// 5. Sleep: the machine put to sleep by the key S, the leg `wake` and the `context` line.
 //
 // A scripted run (`--scripted`) goes through the same order with no hand: legs of a few
 // seconds, the reading part played by presses of its keys, every panel shown for a moment and
-// passed by itself, no leg of the owner's and no answer. It never goes to full screen and
-// never puts the machine to sleep.
+// passed by itself, no leg of the owner's, no answer, and in place of the sleep a context lost
+// and restored, then lost and made again, by WebGL's own extension. It never goes to full
+// screen and never puts the machine to sleep. `--sleep` makes the sleep part alone.
 
 import { reading } from "./count.js";
 import { invoke, line, raw, flush, num } from "./log.js";
@@ -87,6 +89,12 @@ const SLID_SIDE = 8;
 const SLID_NEAR = 3;
 /** The frames of each read of `shader-check`; the last of them is read. */
 const SHADER_FRAMES = 3;
+/** How near a pixel read after the sleep must come to the one read before it, in levels. */
+const PIXEL_NEAR = 3;
+/** How long the page waits after waking for the context to come back before it makes it anew. */
+const RESTORE_WAIT_MS = 5000;
+/** A pause of the page's clock longer than this, while the sleep part waits, is the sleep. */
+const SLEEP_GAP_MS = 3000;
 /** The parts of a session, for the panels' titles. */
 const PARTS = 5;
 
@@ -114,11 +122,38 @@ const states = {};
  * restorations, and the moment of the last loss.
  */
 const contextSeen = { lost: 0, restored: 0, lostAt: null };
+/**
+ * The page's clock while the sleep part waits for the machine to sleep: its last tick (by the
+ * wall clock, which runs on while the machine sleeps), the pause, the moment of waking, and
+ * whether the page was hidden then.
+ */
+const watch = { on: false, last: 0, gap: 0, wokeAt: null, hidden: false };
+
 function clearContextSeen() {
   contextSeen.lost = 0;
   contextSeen.restored = 0;
   contextSeen.lostAt = null;
 }
+
+/**
+ * A tick of the page's clock while the sleep part waits: a pause longer than SLEEP_GAP_MS is
+ * the sleep, and the first tick after it is the moment of waking. The loop of the sleep part
+ * calls it, and so do the events of the context and of the page's visibility, which may come
+ * first after waking.
+ */
+function tick() {
+  if (!watch.on || watch.wokeAt !== null) return;
+  const now = Date.now();
+  if (now - watch.last > SLEEP_GAP_MS) {
+    watch.gap = now - watch.last;
+    watch.wokeAt = performance.now();
+    watch.hidden = document.hidden;
+  } else {
+    watch.last = now;
+  }
+}
+
+document.addEventListener("visibilitychange", tick);
 
 // ---------------------------------------------------------------- the page's furniture
 
@@ -776,20 +811,22 @@ async function pinchSteps() {
   });
 }
 
-// ---------------------------------------------------------------- the shader
+// ---------------------------------------------------------------- the shader, and pixels known
 
 /**
- * The tile of a one-character word of `mid` in a state (`pick` of its state), with no stitch,
- * nearest the sheet's middle, and where `page` is given, whose character's glyph is on it.
+ * The tile of a one-character word of `scene` in a state (`pick` of its state), with no
+ * stitch, nearest the sheet's middle, and where `page` is given, whose character's glyph is on
+ * it.
  */
 function oneCharacterTile(scene, pick, page = null) {
   const stitched = new Set(scene.stitchTiles);
   const tiles = scene.reply.tiles;
+  const nodes = states[scene.name].nodes;
   let best = -1;
   let bestD = Infinity;
   for (let k = 0; k < tiles.length; k++) {
     const t = tiles[k];
-    if (t.kind !== "word" || t.slots.length !== 1 || stitched.has(k) || !pick(states.mid.nodes[k])) continue;
+    if (t.kind !== "word" || t.slots.length !== 1 || stitched.has(k) || !pick(nodes[k])) continue;
     if (page !== null && (scene.tileChars[k].length === 0 || scene.tileChars[k][0] !== page)) continue;
     const d = (t.i + 1) ** 2 + (2 * t.j + 1) ** 2;
     if (d < bestD && d > 9) {
@@ -801,6 +838,22 @@ function oneCharacterTile(scene, pick, page = null) {
 }
 
 /**
+ * The two tiles that the shader's checks and the sleep's pixels are read on: a one-character
+ * word that is met with a value, and one on the frontier whose glyph is on the solid cell's
+ * page; -1 where there is none, and the second -1 where there is no atlas.
+ */
+function checkTiles(scene) {
+  const valued = oneCharacterTile(scene, (s) => s.met && s.value !== null && !s.inferred);
+  const frontier = atlas ? oneCharacterTile(scene, (s) => !s.met && s.frontier, atlas.solidAt.page) : -1;
+  return { valued, frontier };
+}
+
+/** The solid cell's place in its page's batch, drawn on the frontier tile in place of its glyph. */
+function solidOn(scene, frontier) {
+  return scene.charsLaid[atlas.solidAt.page].rank[scene.tileChars[frontier][1]];
+}
+
+/**
  * The leg `shader-check` (statement 11): on `mid`, still, at each size of the check, a few
  * frames each, the last of which is read back.
  */
@@ -808,9 +861,7 @@ async function shaderCheck() {
   const scene = scenes.mid;
   const ratio = window.devicePixelRatio;
   const tiles = scene.reply.tiles;
-  const valued = oneCharacterTile(scene, (s) => s.met && s.value !== null && !s.inferred);
-  const solid = atlas.solidAt;
-  const frontier = oneCharacterTile(scene, (s) => !s.met && s.frontier, solid.page);
+  const { valued, frontier } = checkTiles(scene);
   const checks = [];
   if (valued >= 0) {
     const t = tiles[valued];
@@ -821,7 +872,7 @@ async function shaderCheck() {
   if (frontier >= 0) {
     const t = tiles[frontier];
     const v = { ...values, readLow: 20, readHigh: 40 };
-    const place = scene.charsLaid[solid.page].rank[scene.tileChars[frontier][1]];
+    const place = solidOn(scene, frontier);
     for (const p of [20, 25, 30, 40]) {
       const sr = strength(20, 40, p);
       const level = Math.round(channels(BLANK)[0] * (1 - sr));
@@ -830,7 +881,7 @@ async function shaderCheck() {
   }
   // A line that the form does not list: the tiles the check reads.
   line("shader-tiles", { valued: valued >= 0 ? tiles[valued].node : "none", frontier: frontier >= 0 ? tiles[frontier].node : "none" });
-  const group = scene.pageGroups[solid.page];
+  const group = scene.pageGroups[atlas.solidAt.page];
   let current = null;
   await leg("shader-check", scene, {
     secs: 0,
@@ -862,6 +913,55 @@ async function shaderCheck() {
     },
   });
   group.uniforms.uSolid = -1;
+}
+
+/** The view of the sleep part and of the leg `wake`: `mid` still at its middle, where characters are in full. */
+const wakeCamera = () => ({ cx: 0, cy: 0, p: values.readHigh });
+
+/**
+ * The pixels of the context's check (statement 4's `pixel_ok`): on `mid`, a pixel inside the
+ * plate of a met word at `p_near`, and a pixel of a glyph, the atlas's solid cell drawn through
+ * the characters' batch on a frontier word at 40 px to a unit with `read_px` at 20 to 40, as
+ * the shader's check draws it. A session of the sleep part alone holds no atlas, and reads the
+ * plate's pixel alone. Each is read straight after its frame is drawn; then the view of the
+ * sleep part is drawn again. Returns the channels read, or null where there is no context.
+ */
+function knownPixels() {
+  const gl = app && app.renderer ? app.renderer.gl : null;
+  if (!gl || gl.isContextLost()) return null;
+  const scene = scenes.mid;
+  const ratio = window.devicePixelRatio;
+  const tiles = scene.reply.tiles;
+  const { valued, frontier } = checkTiles(scene);
+  const got = [];
+  try {
+    if (valued >= 0) {
+      const t = tiles[valued];
+      const aim = aimAt([t.i + 0.45, 2 * t.j + 0.45], P_NEAR, stage, ratio);
+      drawStill(scene, { cx: aim.cx, cy: aim.cy, p: P_NEAR });
+      got.push(...readPixel(app.renderer, aim.x, aim.y).subarray(0, 3));
+    }
+    if (frontier >= 0) {
+      const t = tiles[frontier];
+      const group = scene.pageGroups[atlas.solidAt.page];
+      group.uniforms.uSolid = solidOn(scene, frontier);
+      const aim = aimAt([t.i + 1, 2 * t.j + 1], 40, stage, ratio);
+      drawStill(scene, { cx: aim.cx, cy: aim.cy, p: 40 }, { ...values, readLow: 20, readHigh: 40 });
+      got.push(...readPixel(app.renderer, aim.x, aim.y).subarray(0, 3));
+      group.uniforms.uSolid = -1;
+    }
+    drawStill(scene, wakeCamera());
+  } catch (error) {
+    line("error", { part, text: String(error) });
+    return null;
+  }
+  return got;
+}
+
+/** 1 where two reads of the known pixels were both had and agree within PIXEL_NEAR levels. */
+function sameKnown(before, after) {
+  if (!before || !after || before.length === 0 || before.length !== after.length) return 0;
+  return before.every((level, i) => Math.abs(level - after[i]) <= PIXEL_NEAR) ? 1 : 0;
 }
 
 // ---------------------------------------------------------------- the start
@@ -941,7 +1041,7 @@ async function makeAtlas() {
   await flush();
 }
 
-/** The marks' pictures, drawn once and kept. */
+/** The marks' pictures, drawn once and kept, so that a renewed context can send them again. */
 function makePictures() {
   pictures = { ...drawPictures(window.devicePixelRatio) };
   pictures.source = pictureSource(PIXI, pictures);
@@ -1017,14 +1117,17 @@ async function makeScenes() {
 async function makeApp() {
   app = await makeApplication(PIXI, canvas, 320, 200);
   frame = frameUniforms(PIXI);
-  canvas.addEventListener("webglcontextlost", (event) => {
+  const watched = canvas;
+  watched.addEventListener("webglcontextlost", (event) => {
     if (event.target !== canvas) return;
+    tick();
     contextSeen.lost += 1;
     contextSeen.lostAt = performance.now();
     line("context-event", { kind: "lost", part });
   });
-  canvas.addEventListener("webglcontextrestored", (event) => {
+  watched.addEventListener("webglcontextrestored", (event) => {
     if (event.target !== canvas) return;
+    tick();
     contextSeen.restored += 1;
     line("context-event", { kind: "restored", part });
   });
@@ -1047,6 +1150,52 @@ function waitForContext(kind, ms) {
     };
     look();
   });
+}
+
+/**
+ * Lets the drawing go and makes it again from what the page keeps, on a new canvas: the
+ * fallback of file 08 section 7 where a lost context does not come back. A new application
+ * and context; the atlas's pages sent again from the alpha kept of each; the marks' pictures
+ * from their kept pixels; and every sheet's scene built again from the reply and the states
+ * kept, sent to the graphics chip, and drawn. Returns 1 where a context was had and 0 where
+ * none could be.
+ */
+async function renew() {
+  const old = app;
+  const fresh = document.createElement("canvas");
+  fresh.id = "stage";
+  canvas.replaceWith(fresh);
+  canvas = fresh;
+  for (const scene of Object.values(scenes)) {
+    try {
+      scene.destroy();
+    } catch {
+      // its context is gone
+    }
+  }
+  try {
+    old.destroy();
+  } catch {
+    // its context is gone
+  }
+  app = null;
+  try {
+    await makeApp();
+    const gl = app.renderer.gl;
+    if (!gl || gl.isContextLost() || !(gl instanceof WebGL2RenderingContext)) return 0;
+    layoutStage(stage.kind);
+    if (atlas) atlas.renew(app.renderer);
+    pictures.source = pictureSource(PIXI, pictures);
+    for (const sheet of Object.keys(scenes)) {
+      scenes[sheet] = buildScene(sheet);
+      scenes[sheet].prime(app.renderer);
+    }
+    drawStill(scenes.mid, wakeCamera());
+    return 1;
+  } catch (error) {
+    line("error", { part, text: String(error) });
+    return 0;
+  }
 }
 
 // ---------------------------------------------------------------- the session's furniture
@@ -1387,6 +1536,214 @@ async function marksPart() {
   await question("marks_clear", title, "<p>The marks read as marks, and not as clutter. Is that so?</p>");
 }
 
+// ---------------------------------------------------------------- part 5: sleep
+
+/**
+ * A scripted run's trials of what the sleep part of the owner's session reaches: a context
+ * lost by WebGL's own extension and restored, and one lost and not restored, where the drawing
+ * is made again from what the page keeps. Each compares the known pixels after with those
+ * before. They write lines that the form does not list (`trial-restore`, `trial-renew`), and
+ * no `context` line.
+ */
+async function contextTrials() {
+  part = "context-trial";
+  const before = knownPixels();
+  await nextFrame();
+  clearContextSeen();
+  let started = performance.now();
+  let lose = app.renderer.gl.getExtension("WEBGL_lose_context");
+  if (!lose) {
+    line("trial-restore", { lost: 0, restored: 0, pixel_ok: 0, extension: 0 });
+    await flush();
+    return;
+  }
+  lose.loseContext();
+  const lost = await waitForContext("lost", 3000);
+  lose.restoreContext();
+  const restored = await waitForContext("restored", 10000);
+  await nextFrame();
+  const back = restored ? knownPixels() : null;
+  line("trial-restore", {
+    lost,
+    restored,
+    pixel_ok: sameKnown(before, back),
+    before: (before ?? []).join(","),
+    after: (back ?? []).join(","),
+    ms: performance.now() - started,
+  });
+  await flush();
+
+  await nextFrame();
+  clearContextSeen();
+  started = performance.now();
+  lose = app.renderer.gl.getExtension("WEBGL_lose_context");
+  lose.loseContext();
+  const lostAgain = await waitForContext("lost", 3000);
+  const had = await renew();
+  await nextFrame();
+  const renewed = had ? knownPixels() : null;
+  line("trial-renew", {
+    lost: lostAgain,
+    renewed: had,
+    pixel_ok: sameKnown(before, renewed),
+    before: (before ?? []).join(","),
+    after: (renewed ?? []).join(","),
+    ms: performance.now() - started,
+  });
+  await flush();
+  tell("the trials of the context are made");
+}
+
+/**
+ * Part 5, sleep (statement 4): the key S puts the machine to sleep through `pmset sleepnow`;
+ * after waking the page waits for the context to come back, makes it anew where it did not,
+ * compares the known pixels with those read before, runs the leg `wake`, asks whether the sheet
+ * was there, and writes the `context` line. A scripted run makes the trials of the context in
+ * its place, and passes the panel by N, which leaves the sleep out.
+ */
+async function sleepPart(title) {
+  part = "sleep";
+  if (plan.scripted) await contextTrials();
+  part = "sleep";
+  const before = knownPixels();
+  show(
+    title,
+    `<p>The sheet is drawn above this box. Press <kbd>S</kbd> and the harness puts the machine
+     to sleep. When the screen has gone dark, wait about ten seconds, then wake the machine with
+     a key, and unlock it if it asks. Look at once whether the sheet is there, and wait: the page
+     goes on by itself after a few seconds.</p>
+     <p>If the machine does not sleep, press <kbd>N</kbd> to leave this part out.</p>`,
+    "low",
+  );
+  const k = await key(["s", "n"], "n");
+  if (k === "n") {
+    line("sleep", { slept: 0 });
+    await flush();
+    return;
+  }
+  clearContextSeen();
+  await flush();
+  let refused = "";
+  const leave = "<p>If the machine does not go to sleep, press <kbd>N</kbd> to leave this part out.</p>";
+  show(title, `<p>Going to sleep.</p>${leave}`, "low");
+  invoke("sleep_machine").catch((error) => {
+    refused = String(error);
+    show(
+      title,
+      `<p>The harness could not put the machine to sleep (${refused}). Put it to sleep yourself
+       from the Apple menu, wait about ten seconds, and wake it.</p>${leave}`,
+      "low",
+    );
+  });
+  let left = false;
+  key(["n"]).then(() => {
+    left = true;
+  });
+  // The page's clock stops while the machine sleeps: a pause longer than SLEEP_GAP_MS is the
+  // sleep, seen by this loop or by an event of the context or of the page, whichever comes first.
+  watch.on = true;
+  watch.last = Date.now();
+  watch.gap = 0;
+  watch.wokeAt = null;
+  watch.hidden = false;
+  while (watch.wokeAt === null && !left) {
+    await wait(200);
+    tick();
+  }
+  watch.on = false;
+  if (watch.wokeAt === null) {
+    line("sleep", { slept: 0, refused: refused ? 1 : 0 });
+    await flush();
+    return;
+  }
+  // Awake once the page is shown again and the web view gives it a frame: behind a lock screen
+  // the page is hidden when it wakes, and no frame comes until it is shown.
+  await nextFrame();
+  const lockScreen = watch.hidden ? 1 : 0;
+  const woke = performance.now();
+  show(title, "<p>Welcome back. Nothing to do: wait a few seconds.</p>", "low");
+  await wait(RESTORE_WAIT_MS);
+  part = "sleep-after";
+  const gl = app.renderer.gl;
+  const lost = contextSeen.lost > 0 || gl.isContextLost() ? 1 : 0;
+  const restored = contextSeen.restored > 0 && !gl.isContextLost() ? 1 : 0;
+  let renewed = 0;
+  let noContext = 0;
+  if (lost && !restored) {
+    renewed = 1;
+    if (!(await renew())) noContext = 1;
+  }
+  await nextFrame();
+  const after = noContext ? null : knownPixels();
+  const pixelOk = sameKnown(before, after);
+  line("sleep", {
+    slept: 1,
+    gap_ms: watch.gap,
+    wait_ms: performance.now() - woke,
+    refused: refused ? 1 : 0,
+    before: (before ?? []).join(","),
+    after: (after ?? []).join(","),
+  });
+  await flush();
+  if (!noContext) {
+    const camera = wakeCamera();
+    await leg("wake", scenes.mid, { secs: WAKE_S, pFrom: camera.p, pTo: camera.p, path: () => ({ ...camera }) });
+  }
+  const sheetBack = await question(
+    "sheet_back",
+    title,
+    "<p>When the screen came back, was the sheet there, drawn as it was before the sleep?</p>",
+  );
+  line("context", {
+    lost,
+    restored,
+    renewed,
+    renewed_ok: renewed ? (noContext ? 0 : pixelOk) : 1,
+    pixel_ok: pixelOk,
+    lock_screen: lockScreen,
+    no_context: noContext,
+  });
+  await flush();
+  return sheetBack;
+}
+
+/**
+ * `--sleep`: the sleep part alone, so that a sleep that went wrong does not cost the owner the
+ * whole session again. It needs the sheet `mid`, asked for once and written into no `reply`
+ * line, and its scene, with the plates, the squares and the marks and no atlas. Its session
+ * holds statement 4 alone, with the line `alone part=sleep`.
+ */
+async function sleepAlone() {
+  show(
+    "F.6: the sleep part alone",
+    `<p>This session measures one part of the map's test alone: whether the sheet is drawn again
+     after the machine sleeps. It takes about two minutes.</p>
+     <p>Press <kbd>Return</kbd> to begin. The window goes to full screen.</p>`,
+  );
+  await key(["Enter"], "Enter");
+  if (!plan.scripted) {
+    await invoke("set_full", { on: true });
+    await settle();
+  }
+  line("alone", { part: "sleep" });
+  part = "start";
+  show("Starting", "<p>Nothing to do: wait a few seconds.</p>");
+  await painted();
+  await makeApp();
+  layoutStage("file07");
+  for (const each of plan.sheets) raw(each);
+  await flush();
+  replies.mid = (await ask("mid", "json")).reply;
+  states.mid = await invoke("map_states", { sheet: "mid" });
+  makePictures();
+  // No trial is made here: the means is the one the trial chose on this machine.
+  scenes.mid = buildScene("mid");
+  scenes.mid.prime(app.renderer);
+  drawStill(scenes.mid, wakeCamera());
+  await sleepPart("The sleep part alone");
+  await done();
+}
+
 // ---------------------------------------------------------------- the session
 
 /**
@@ -1456,6 +1813,7 @@ async function session(face) {
   await speedPart();
   await steadinessPart();
   await marksPart();
+  await sleepPart(partTitle(5, "sleep"));
   await done();
 }
 
@@ -1547,6 +1905,10 @@ async function main() {
   await startLines();
   if (!PIXI || !PIXI.Application) {
     throw new Error("PixiJS is not on the page: run the sheet's set-up command, then build again");
+  }
+  if (plan.sleep) {
+    await sleepAlone();
+    return;
   }
   const face = await loadFace();
   if (face.family === null) {
