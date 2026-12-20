@@ -1073,11 +1073,11 @@ These become the attempt parts that move each part's credit in the learner model
 order of 2.2.
 
 **The ink the learner saw.** The ink is paint. A learner who saw two pieces of their
-writing joined must not be told that they were apart. So wherever the scorer turns on
-whether two pieces of writing are connected, it asks whether their ink touched, and not
-whether their centre lines met. This is the owner's decision. It loosens the judging and
-never tightens it: ink that touched can make a connection count, and it makes no fault
-where there was none.
+writing joined must not be told that they were apart. So before the scorer reports two
+pieces of writing as apart, it asks whether their ink touched, and not whether their
+centre lines met. This is the owner's decision. It loosens the judging and never
+tightens it: ink that touched can make a connection count, and it makes no fault where
+there was none.
 
 - **The ink of a stroke** is the shape that 4.6 draws: a disc at each saved point, as
   wide as the brush was there, and the band between neighbours. The scorer works the
@@ -1100,8 +1100,10 @@ where there was none.
   takes the width as the rule gives it. On a stage 750 points wide a point is 0.17 mm of
   the pad, so the floor touches a hair alone, and by 0.02 mm.
 
-One test of the scorer turns on a connection, the test of a broken stroke in step 3, and
-the rule is applied there.
+The scorer reports two pieces as apart in one place, the broken stroke of step 3, and
+the rule is applied there. Two other places are named below because a gap can decide
+them, and neither asks the ink: the reading against lookalikes, and the check of a
+stroke as it is written.
 
 - **A break that the ink covered is no break.** Take two written strokes that step 3
   finds to be one reference stroke broken in two, written one after the other with no
@@ -1130,6 +1132,18 @@ the rule is applied there.
   gap, so it is the same whether the ink closed the corner or not. A learner who saw a
   corner closed is therefore not told that it was open. A test of ends, were one added,
   would ask the ink as this passage has it.
+- **The reading against lookalikes compares centre lines.** Step 7 fits the strokes to
+  the target and to each lookalike, and the distinctness part of the grade rests on the
+  same fits (step 8). Neither asks the ink. Where a lookalike differs from the target
+  by a gap alone, as 己, 已 and 巳 differ from one another, the two are told apart by
+  the lines, and under a heavy brush the ink of one can look like the other. A
+  `misread` could then name a character that the learner did not see on the pad.
+  Whether step 7 should ask the ink in such a pair is left to unit `F.5`, which holds
+  the case.
+- **A stroke checked as it is written is one contact.** In trace and guided mode
+  `check_stroke` judges each contact when it ends (4.7), before any second contact
+  exists. It joins nothing, by step 1's merge or by the ink, and those modes give no
+  answer.
 
 **Same input, same result.** The scorer must give identical output on any machine. Rust
 documents its trigonometric functions as varying in precision between platforms, so the
