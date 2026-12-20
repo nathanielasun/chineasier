@@ -2302,7 +2302,7 @@ async function session(face) {
  * scripted run. A part that gives `false` has ended the session itself (the trial's pointer, or
  * Escape's, did not come back), and no part follows it.
  */
-const ROUND_B_PARTS = [looksPart, familiesPart, wayOutPart, movingPart, namedPart];
+const ROUND_B_PARTS = [looksPart, familiesPart, wayOutPart, movingPart, namedPart, familyPart];
 
 /**
  * Round 5b begins: the `kept` line, once, and every leg from here on runs on `KEPT`, whatever
@@ -3521,6 +3521,220 @@ async function namedPart() {
   return true;
 }
 
+
+// ---------------------------------------------------------------- families by hand (round 5b, part 5)
+
+/** `owner-family`'s length, and a scripted run's, in s (the plan of round 5b, section 3). */
+const FAMILY_S = 90;
+const SCRIPTED_FAMILY_S = 5;
+/** `family_rest_ms` as `[` and `]` move it in `owner-family`: from 60 to 600 ms in steps of 30. */
+const REST = { least: 60, most: 600, step: 30 };
+/** Whether `[` and `]` change `family_rest_ms` now: in `owner-family` alone. */
+const restKeys = { on: false };
+
+/**
+ * The keys of `family_rest_ms` (the plan of round 5b, section 6, "Keys"): `[` makes the rest before a
+ * word's families light shorter by 30 ms, and `]` longer, within 60 to 600; each press that changes
+ * it writes a `set` line, with the leg's time and `p`, and a press at either end writes none. Its
+ * repeats count, as a held key's do in round 5a.
+ */
+window.addEventListener("keydown", (event) => {
+  if (!restKeys.on || event.metaKey || event.ctrlKey || event.altKey) return;
+  const k = keyOf(event.code);
+  const by = k === "[" ? -1 : k === "]" ? 1 : 0;
+  if (by === 0) return;
+  const next = Math.min(REST.most, Math.max(REST.least, familyRestMs + by * REST.step));
+  if (next === familyRestMs) return;
+  familyRestMs = next;
+  const camera = running && running.camera ? running.camera : hands.camera;
+  line("set", { name: "family_rest_ms", value: next, at: sinceLegBegan(), p: camera ? camera.p : 0 });
+});
+
+/**
+ * Up to `n` tiles of `scene` that hold a character, in one row, left to right, each block on the
+ * stage at `camera` at least two units in from its edge: of the rows nearest the stage's centre, the
+ * first that has `n`, taking the `n` nearest its middle, or else the row that has the most.
+ */
+function rowOfTiles(scene, camera, n) {
+  const hw = stage.width / 2 / camera.p - 2;
+  const hh = stage.height / 2 / camera.p - 2;
+  const tiles = scene.reply.tiles;
+  const middle = Math.floor(camera.cy / 2);
+  let best = [];
+  for (let d = 0; d <= 8; d++) {
+    for (const j of d === 0 ? [middle] : [middle + d, middle - d]) {
+      if (2 * j < camera.cy - hh || 2 * j + 2 > camera.cy + hh) continue;
+      const row = [];
+      for (let k = 0; k < scene.count; k++) {
+        if (scene.tj[k] !== j) continue;
+        if (scene.ti[k] < camera.cx - hw || scene.ti[k] + scene.tw[k] > camera.cx + hw) continue;
+        if (!tiles[k].slots.some((slot) => slot !== null)) continue;
+        row.push(k);
+      }
+      row.sort((a, b) => scene.ti[a] - scene.ti[b]);
+      if (row.length >= n) {
+        const first = Math.floor((row.length - n) / 2);
+        return row.slice(first, first + n);
+      }
+      if (row.length > best.length) best = row;
+    }
+  }
+  return best;
+}
+
+/**
+ * What a scripted run plays in `owner-family` (the plan of round 5b, section 8), from the leg's
+ * frames: a slide across twelve tiles of one row, one tile each 50 ms, which lights nothing; a rest
+ * of 500 ms on the last, which lights its families, and a lift; `[` twice (150, then 120 ms); three
+ * tiles rested in turn, each let go 130 ms after its selection came, so that each lights at 120 ms
+ * and is left before its families are in full (`whole=0`, `arrive_ms=none`); and `]` twice (150,
+ * then 180). The touches go through a `Player` and the application's rule of the pen; the keys
+ * through `play`, as a scripted run's keys do. Gives the function the leg calls before each frame.
+ */
+function familyScript(scene, camera) {
+  const row = rowOfTiles(scene, camera, 12);
+  const player = new Player("owner-family");
+  const touch = (at, phase, t) => ({ at, id: 1, phase, ...sheetToPad(scene.ti[t] + scene.tw[t] / 2, 2 * scene.tj[t] + 1, camera, stage) });
+  const three = row.length >= 12 ? [row[1], row[4], row[7]] : [];
+  if (row.length < 12) tell(`owner-family: only ${row.length} tiles in one row, and the played slide is left out`);
+  let phase = row.length >= 12 ? "wait" : "done";
+  let nextAt = 0;
+  let rested = 0;
+  return (k, at) => {
+    switch (phase) {
+      case "wait": {
+        if (at < 300) break;
+        const steps = [touch(at, "began", row[0])];
+        for (let s = 1; s < row.length; s++) steps.push(touch(at + 50 * s, "moved", row[s]));
+        const last = at + 50 * (row.length - 1);
+        steps.push(touch(last + 500, "ended", row[row.length - 1]));
+        player.add(steps);
+        nextAt = last + 600;
+        phase = "shorter";
+        break;
+      }
+      case "shorter":
+        if (at < nextAt) break;
+        play("[");
+        nextAt = at + 100;
+        phase = "shortest";
+        break;
+      case "shortest":
+        if (at < nextAt) break;
+        play("[");
+        nextAt = at + 150;
+        phase = "three";
+        break;
+      case "three":
+        if (at < nextAt) break;
+        player.add([touch(at, "began", three[0])]);
+        rested = 0;
+        phase = "resting";
+        break;
+      case "resting": {
+        const t = three[rested];
+        if (scene.selected !== t || at - scene.selectedAt < 130) break;
+        rested += 1;
+        if (rested < three.length) {
+          player.add([touch(at, "moved", three[rested])]);
+        } else {
+          player.add([touch(at, "ended", t)]);
+          nextAt = at + 300;
+          phase = "longer";
+        }
+        break;
+      }
+      case "longer":
+        if (at < nextAt) break;
+        play("]");
+        nextAt = at + 100;
+        phase = "longest";
+        break;
+      case "longest":
+        if (at < nextAt) break;
+        play("]");
+        phase = "done";
+        break;
+      default:
+        break;
+    }
+    player.frame(at);
+  };
+}
+
+/**
+ * Part 5, families by hand (the plan of round 5b, section 2): `owner-family`, an owner's leg with the
+ * pad held, on `mid` opening at 12 px to a unit, moved by two fingers within 6.125 to 48 and held
+ * within the sheet's reach of its middle; one finger selects, and a selection that rests lights its
+ * families; `[` and `]` change the rest, which the band shows. Its leg line gains `rest_ms`, the
+ * rest in force as it begins. After the leg the page lets the pad go, writes the rest kept as the
+ * answer `family_rest_ms`, and asks two questions apart, each naming it. A scripted run plays its
+ * five seconds (`familyScript`).
+ */
+async function familyPart() {
+  part = "family";
+  await setPadPart(5);
+  const title = partTitle(5, "families by hand");
+  const scene = scenes.mid;
+  const start = { cx: 0, cy: 0, p: FAMILY_P };
+  drawStill(scene, start);
+  const ran = await padLeg(
+    title,
+    `<p>Press <kbd>T</kbd> to hold the pad. For ninety seconds, use the sheet as you like: touch a word,
+     slide across words, rest on one, lift; slide and pinch with two fingers. When a finger rests on
+     a word, the words that share its characters light up in blue after a moment. <kbd>[</kbd> and
+     <kbd>]</kbd> make that moment shorter and longer; the band shows it.</p>`,
+    async () => {
+      hands.slides = 0;
+      hands.pinches = 0;
+      setHands(scene, { ...start }, MIDDLE_OF_READ, P_NEAR, true);
+      hands.keys = true;
+      restKeys.on = true;
+      select(scene, -1, "script", 0);
+      const secs = plan.scripted ? SCRIPTED_FAMILY_S : FAMILY_S;
+      const script = plan.scripted ? familyScript(scene, start) : null;
+      try {
+        await leg("owner-family", scene, {
+          secs,
+          hand: true,
+          pFrom: MIDDLE_OF_READ,
+          pTo: P_NEAR,
+          roundB: true,
+          moves: true,
+          families: true,
+          touch: { select: true, hook: null },
+          before: script,
+          path: () => ({ ...hands.camera }),
+          band: () =>
+            `Rest a finger on a word: its families light after ${familyRestMs} ms. [ shorter, ] longer. ` +
+            `F for a flicker, G for something late. ${Math.max(Math.ceil(secs - sinceLegBegan() / 1000), 0)} s left.`,
+          extra: { rest_ms: familyRestMs },
+        });
+      } finally {
+        hands.keys = false;
+        hands.disc = null;
+        restKeys.on = false;
+      }
+    },
+  );
+  scene.selected = -1;
+  scene.lights.reset(-1);
+  if (!ran) return true;
+  const kept = familyRestMs;
+  answer("family_rest_ms", kept);
+  await flush();
+  await question(
+    "rest_not_late",
+    title,
+    `<p>With the wait at ${kept} ms: when you rested a finger on a word, did its families come without keeping you waiting?</p>`,
+  );
+  await question(
+    "slide_lit_nothing",
+    title,
+    `<p>With the wait at ${kept} ms: when you slid a finger across words, did no family light?</p>`,
+  );
+  return true;
+}
 
 /**
  * The owner's session of round 5b (`--sitting 5b`): its start, as the plan of round 5b's
