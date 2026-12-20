@@ -929,10 +929,13 @@ furthest and a nearest view and an opening of its own (4.5).
   middle, where the commonest words stand, at the smallest size at which they read.
   Either way the first sight is of words that can be read, and never of a blank sheet. A
   trial sheet of the first day's size, 667 tiles, opened whole at 8.65 px to a unit on a
-  stage of 1,400 by 813 px. Hands-on test 6's made-up sheet of that size was opened on
-  the stage that file 07 lays out in a window of 1,440 by 900 px on this machine, which is
-  1,083.5 by 656.5 px. Its whole size there was 6.984 px to a unit, a hair further out
-  than the upper end of `read_px`, so it opened on its middle, at 7.
+  stage of 1,400 by 813 px. That stage, on which this section's trials were run, is not
+  one that file 07 lays out, since its proportions are not the trackpad's. Hands-on
+  test 6's made-up sheet of that size was opened on the stage that file 07 lays out in a
+  window of 1,440 by 900 px on this machine, the size of its screen, which is 1,083.5 by
+  656.5 px. Its whole size there was 6.984 px to a unit, a hair further out than the
+  upper end of `read_px`, so it opened on its middle, at 7. On this machine, then, a
+  sheet of the first day's size opens on its middle.
 - **How much is on the stage.** Further out than `read_px`, every plate: all of them, and
   on a sheet with more tiles than `draw_max`, the `draw_max` nearest the middle. With
   characters, a trial sheet of 13,000 tiles was slid across a stage of 1,400 by 813 px,
