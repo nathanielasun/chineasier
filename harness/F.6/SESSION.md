@@ -885,6 +885,66 @@ writes no file. Beside `session.log` the folder holds `pad.jsonl`, with at least
 `scroll` line (the played ones, the scroll with its `precise` field) and no `cursor` line. The `atlas` line of the run says `height=0.8`, and the counts of statement 3's
 `atlas` line follow it (`cell=92 glyph_px=76.8 pages=3`).
 
+### The lines of a scripted run alone
+
+A scripted run writes lines that check itself: it plays something, reads back what the page made of it, and
+writes whether that is right. The reckoning reads none of them, and a session by hand has none. Statement
+17's test holds each to the value that says right, and wants at least one of each kind, whose fields are
+below. Each is written with the legs' lines, among them, and ends no leg.
+
+**`scroll-check dx=<points> came=<0 or 1> moved_px=<px> right=<0 or 1>`.** Once, before `events-60k`: one
+`scroll` event of `dx=100` and no `dy`, played and applied as `events-60k` applies its slides. `came` is 1
+where the event came back on the channel within two seconds; `moved_px` is how far the sheet's middle moved
+right on the stage (a content that follows the fingers moves right for a positive `dx`, so a positive number);
+`right` is 1 where `moved_px` is over 0. Right is `came=1 right=1`.
+`scroll-check dx=100 came=1 moved_px=100 right=1`
+
+**`scroll-check dx=0 dy=<points> came=<0 or 1> moved_px=<px> down=<0 or 1>`.** Once, beside the one above:
+one `scroll` event of `dx=0 dy=100`, played and applied in the same way. A slide moves the content with the
+fingers (file 08 section 4.8, file 03 section 4.1), so the sheet's middle moves down on the stage: `moved_px`
+is how far it moved down, as the stage's y grows downward, and `down` is 1 where it is over 0. Right is
+`came=1 down=1`. It is told from the one above by its `dy` field and its `down` field in place of `right`.
+`scroll-check dx=0 dy=100 came=1 moved_px=100 down=1`
+
+**`pinch-check x=<0 to 1> y=<0 to 1> p_before=<p> p_after=<p> moved_px=<px> held=<0 or 1>`.** Once, after the
+scroll checks: one `magnify` event played about a point of the stage a quarter of the stage's width and a
+quarter of its height away from the stage's middle (`x` and `y` are the point's place in the stage from its
+upper left, 0.75 and 0.75 or 0.25 and 0.25 and so on, never 0.5). `p_before` and `p_after` are `p` before and
+after (the pinch changes it). `moved_px` is how far, in px on the stage, the sheet's point that lay under
+the point before the pinch lies from it after: the point of the sheet under the fingers stays under them.
+`held` is 1 where `moved_px` is under 1 and `p_after` differs from `p_before`. Right is `held=1`. A pinch
+about the middle, or one that left the size as it was, does not try what this line is for.
+`pinch-check x=0.75 y=0.75 p_before=12 p_after=18 moved_px=0.0 held=1`
+
+**`flip-check sent_y=<0 to 1> got_y=<0 to 1 or none> tile=<node or none> below=<0 or 1>`.** Once, before
+`owner-named`: a touch played low on the trackpad, from its lower left as AppKit gives it, comes back from the
+pen's rule as a `down` from the upper left; `tile` is the one under it on `mid` at the named tiles' size, and
+`below` is 1 where that tile lies below the stage's centre. Right is `below=1`.
+`flip-check sent_y=0.15 got_y=0.85 tile=w00417 below=1`
+
+**`hit-check leg=<name> points=<n> agree=<n>`.** Once, at the end of `owner-named`: the played touches'
+points (every `down` and `move`) tried, and in how many of them the index's tile under the point is the
+tile that a plain search of the whole sheet gives. Right is `agree` equal to `points`, with `points` over 0.
+`hit-check leg=owner-named points=31 agree=31`
+
+**`played-outside leg=<name> paper=<0 or 1>`.** Once, at the end of `owner-named`: 1 where a played lift
+fell outside a tile's block on paper beside it (half a millimetre of the trackpad out), so that the lift's
+own position, which is not read, was tried. Right is `paper=1`.
+`played-outside leg=owner-named paper=1`
+
+**`marker-check what=<ring or selected> tile=<node> got=<r,g,b> expect=<r,g,b> diff=<0 to 255>`.** In
+`owner-named`, once for each `what`: a pixel read back from the middle of the width of the ring round the
+first named tile, in the first frame that draws it (`ring`), and of the line round the first tile
+selected (`selected`). `expect` is Azurite, and `diff` the greatest difference of a channel between `got` and
+it. Right is `diff=0`.
+`marker-check what=ring tile=w00417 got=30,90,168 expect=30,90,168 diff=0`
+
+**`family-check leg=<name> what=bar p=<p> got=<r,g,b> diff=<0 to 255>`.** Once in each family leg, in the
+first frame that draws the family in full where a bar of it is on the stage: the pixel at the middle of a bar,
+to be Azurite. Right is `diff=0`. Where no bar is on the stage the line is `family-check leg=<name> what=bar
+got=none`, with no `diff` and no `p`: the check was not made, which says neither right nor wrong.
+`family-check leg=family-near what=bar p=12 got=30,90,168 diff=0`
+
 ## The files of `--sheets-out`, and the commands that the tests of 7 and 10 run
 
 `f6-harness --sheets-out DIR` makes, with no window and no session, and writes nothing under
