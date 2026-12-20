@@ -617,7 +617,9 @@ Each architecture file names its fallback in case its test fails.
    strokes should meet (file 03 section 4.8).
 6. The map at full size, in the app's own web view and worked by hand: made-up sheets of
    up to 60,000 tiles, placed and drawn as file 08 has them, in the bundled Chinese face.
-   It shows five things. Speed: frame times logged while the sheet is slid and pinched.
+   It shows five things. Speed: frame times logged while the sheet is slid and pinched,
+   on mains power with Low Power Mode off, since on the battery in that mode a page
+   draws thirty frames a second (file 07 section 4.22).
    Steadiness: nothing blinks or comes late, and nothing appears or goes while the sheet
    only slides. Reading: the owner reads the bundled face at the smallest size at which
    characters are drawn, and sets that size, the height of a character and how pale an
