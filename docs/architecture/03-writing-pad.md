@@ -20,7 +20,7 @@ Decisions taken for this module:
 | Stroke order | One accepted order, the mainland standard. A right shape in the wrong order is a failed answer. |
 | Handwriting grade | Every character also gets a grade for how close it is to an acceptable read. |
 | Ink | The line runs through the points as they came and is not smoothed: it is drawn thick and steady instead. The brush is the one the owner approved in hands-on test 1 (4.6). Its weight, its ends and the force taken as full are the learner's to set, in the program's settings and with no key on the pad. The grey reference of a character, to trace or behind a right answer, is drawn with the same brush at the learner's weight, about as wide as an ordinary stroke (4.6). |
-| Force | Never judged for itself: nothing rewards a hard press or a light one. It shapes the ink: brush width follows force and, inversely, speed, and falls to a hair where the force falls to nothing. The ink is asked one thing when a character is scored: whether strokes that should meet do meet (4.8). The documented path gives no force below a click, so force comes from a second, optional reader on the private multitouch framework, used for ink and nothing else (4.1). Agreed after reading an open-source tool that reads force this way. It was to be built if hands-on test 1 found steady pressure there during moving strokes, and none on the documented path. The test found both (section 7). |
+| Force | Never judged for itself. It shapes the ink: brush width follows force and, inversely, speed, and falls to a hair where the force falls to nothing. The ink is asked one thing when a character is scored: whether strokes that should meet do meet (4.8). The documented path gives no force below a click, so force comes from a second, optional reader on the private multitouch framework, used for ink and nothing else (4.1). Agreed after reading an open-source tool that reads force this way. It was to be built if hands-on test 1 found steady pressure there during moving strokes, and none on the documented path. The test found both (section 7). |
 | Capture | Apple's documented touch events, through a native layer over the web view. No special permissions. The private multitouch framework stays a switchable fallback for capture as a whole. |
 | Stray gestures | Accepted. When one takes focus away the pad pauses and the answer is marked as interrupted. One that takes no focus is not seen by the pad (4.1). |
 
@@ -768,12 +768,14 @@ how ink is drawn from then on, and nothing in a trace already written.
   once, apart from the points, as it stood when the trace was opened (2.1). No width is
   stored. The force is divided by `force_full` and held to 1 only when a width is worked
   out, so a press harder than `force_full` is whole in the record.
-- **One thing of it is scored.** Pressure is never judged for itself: nothing rewards a
-  hard press or a light one, or a heavy brush or a thin one. The scorer works the widths
-  out again from the trace for one question: whether the ink of two strokes that should
-  meet did meet (4.8). Two learners who draw the same lines get the same result under
-  any pressure and any settings, unless a meeting that the ink of one closed shows paper
-  under the ink of the other.
+- **One thing of it is scored.** Pressure is never judged for itself, and no press and
+  no setting of the brush is held better than another. The scorer works the widths out
+  again from the trace for one question: whether the ink of two strokes that should meet
+  did meet (4.8). There the width counts as it was seen, so wider ink, from a harder
+  press, a heavier weight or full ends, closes a meeting that narrower ink leaves open.
+  Two learners who draw the same lines get the same result under any pressure and any
+  settings, unless a meeting that the ink of one closed shows paper under the ink of the
+  other.
 - **Its widths can be worked out again.** The width follows from a stroke's saved
   points, the pad's size and the trace's `brush`, and from nothing else: not from when a
   point was received, not from what was drawn before, and not from a preference as it
