@@ -2302,7 +2302,7 @@ async function session(face) {
  * scripted run. A part that gives `false` has ended the session itself (the trial's pointer, or
  * Escape's, did not come back), and no part follows it.
  */
-const ROUND_B_PARTS = [looksPart, familiesPart, wayOutPart, namedPart];
+const ROUND_B_PARTS = [looksPart, familiesPart, wayOutPart, movingPart, namedPart];
 
 /**
  * Round 5b begins: the `kept` line, once, and every leg from here on runs on `KEPT`, whatever
@@ -2554,17 +2554,18 @@ const SCROLL_CHECK_PT = 100;
 
 /**
  * The made-up events of `events-60k`, for `play_events`: over `secs`, 120 a second, a slide and a
- * pinch by turns, each at its time in ms from the first. The pinches bring `p` from `from` to
- * `p_near` and back as `pinch-60k`'s path does (`p = from * (p_near / from) ^ there(at / total)`),
- * each `by` the step from the size the pinch before reached, about the stage's middle, which the
- * application gives a pinch with no two touches; the slides move the sheet round a circle a quarter
- * of the stage across, each the step in points of the content from where the slide before left it.
+ * pinch by turns, each at its time in ms from the first. The pinches bring `p` from `from` to `to`,
+ * `p_near` unless given, and back as `pinch-60k`'s path does (`p = from * (to / from) ^ there(at /
+ * total)`), each `by` the step from the size the pinch before reached, about the stage's middle,
+ * which the application gives a pinch with no two touches; the slides move the sheet round a circle
+ * a quarter of the stage across, each the step in points of the content from where the slide before
+ * left it. A scripted run's `pad-far` and `pad-most` are moved by the same, within their own sizes.
  */
-function eventsOf(from, secs) {
+function eventsOf(from, secs, to = P_NEAR) {
   const total = secs * 1000;
   const n = Math.round(secs * EVENTS_PER_S);
   const r = stage.width / 8;
-  const pAt = (t) => from * (P_NEAR / from) ** there(Math.min(t / total, 1));
+  const pAt = (t) => from * (to / from) ** there(Math.min(t / total, 1));
   const offsetAt = (t) => {
     const a = (2 * Math.PI * t) / total;
     return { x: r * (Math.cos(a) - 1), y: r * Math.sin(a) };
@@ -3020,6 +3021,110 @@ async function wayOutPart() {
     await notBack(title);
     return false;
   }
+  return true;
+}
+
+// ---------------------------------------------------------------- moving with the pad (round 5b, part 3)
+
+/**
+ * A leg of the owner's two fingers with the pad held, `pad-far` or `pad-most` (the plan of round 5b,
+ * sections 2 and 3): `full` from `start`, `p` held between `min` and `max`, the stage's centre within
+ * the sheet's reach of its middle (the lead's decision 5), moved for thirty seconds by the channel's
+ * slides and pinches and by `=` and `-`; one finger selects nothing, and its messages are counted in
+ * the `input` line, which the form does not list, with the slides and the pinches. After the leg the
+ * page lets the pad go and asks `asked`. A scripted run moves the sheet for three seconds by played
+ * events within the leg's sizes and plays one touch at the stage's centre, which selects nothing.
+ */
+async function padMoveLeg(name, title, start, min, max, html, asked) {
+  const scene = scenes.full;
+  drawStill(scene, start);
+  let touches = 0;
+  const ran = await padLeg(title, html, async () => {
+    hands.slides = 0;
+    hands.pinches = 0;
+    touches = 0;
+    setHands(scene, { ...start }, min, max, true);
+    hands.keys = true;
+    const secs = plan.scripted ? SCRIPTED_LEG_S : OWNER_S;
+    const player = plan.scripted ? new Player(name) : null;
+    let played = false;
+    try {
+      await leg(name, scene, {
+        secs,
+        hand: true,
+        pFrom: min,
+        pTo: max,
+        roundB: true,
+        moves: true,
+        touch: {
+          select: false,
+          hook: () => {
+            touches += 1;
+          },
+        },
+        before: (k, at) => {
+          if (!player) return;
+          if (!played) {
+            played = true;
+            const events = eventsOf(start.p, secs, max);
+            invoke("play_events", { events }).then((n) => line("played", { what: "events", leg: name, n }), failed);
+            player.add([
+              { at: at + 500, id: 1, phase: "began", x: 0.5, y: 0.5 },
+              { at: at + 600, id: 1, phase: "ended", x: 0.5, y: 0.5 },
+            ]);
+          }
+          player.frame(at);
+        },
+        path: () => ({ ...hands.camera }),
+        about: "Slide and pinch with two fingers; = and - nearer and further; F for a flicker, G for something late.",
+      });
+    } finally {
+      hands.keys = false;
+      hands.disc = null;
+    }
+  });
+  if (!ran) return;
+  // A line that the form does not list: what the fingers gave in the run of the leg that ended.
+  line("input", { leg: name, slides: hands.slides, pinches: hands.pinches, touches });
+  await flush();
+  await question(asked, title, "<p>Did the sheet stutter?</p>");
+}
+
+/**
+ * Part 3, moving with the pad held (the plan of round 5b, section 2): `pad-far` on `full` from its
+ * furthest view to the lower end of `read_px`, and `pad-most` from `p_most` within `read_px`, each
+ * with its question.
+ */
+async function movingPart() {
+  part = "moving";
+  await setPadPart(3);
+  const title = partTitle(3, "moving with the pad held");
+  const full = scenes.full;
+  const far = furthestP(full);
+  await padMoveLeg(
+    "pad-far",
+    title,
+    { cx: 0, cy: 0, p: far },
+    far,
+    KEPT.readLow,
+    `<p>The largest sheet, of 60,000 words, at its furthest view. Press <kbd>T</kbd> to hold the pad.
+     Then, for thirty seconds, move about the sheet with two fingers: slide to move, and pinch to come
+     nearer, as far as the page lets you, and further again. One finger does nothing here.
+     <kbd>=</kbd> and <kbd>-</kbd> bring the sheet nearer and further too.</p>`,
+    "stutter_pad_far",
+  );
+  const pMost = KEPT.readLow * MOST_OVER_LOW;
+  await padMoveLeg(
+    "pad-most",
+    title,
+    { cx: 0, cy: 0, p: pMost },
+    KEPT.readLow,
+    KEPT.readHigh,
+    `<p>The same sheet, at the size that puts the most characters on the screen. Press <kbd>T</kbd> to
+     hold the pad. Then, for thirty seconds, slide the sheet with two fingers, and pinch a little.
+     One finger does nothing here.</p>`,
+    "stutter_pad_most",
+  );
   return true;
 }
 
