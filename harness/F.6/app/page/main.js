@@ -1,85 +1,152 @@
-// The harness's page. It leads a session through its parts in order, draws the sheet, moves
-// the camera along the legs, and writes the log in the form of harness/F.6/SESSION.md.
+// The harness's page. It leads a session through its parts in order, draws the sheets of file
+// 08 as design C2 has them, moves the camera along the legs, and writes the log in the form of
+// harness/F.6/SESSION.md (round 5a).
 //
-// The owner's session: the sheet asked for (statement 5); the whole sheet as squares, with
-// the owner's half minute and question (statement 1); the atlas (statement 3); the tiles
-// with their characters, with the owner's half minute and question (statement 2); the legs
-// again at full screen, where the screen shows the window as well; and the sleep
-// (statement 4).
+// The session, part by part (the plan of round five, section 2):
+// 0. The start: the start lines, the trial of the scene's means, the face and the atlas, the
+//    replies of `mid` and `full`, the scenes of the three sheets built and drawn once, and the
+//    leg `shader-check`. Where the `power` line does not say mains power with Low Power Mode
+//    off, a screen says so first and waits for Return. Where the bundled face is missing in a
+//    session by hand, a plain screen says so and the session ends.
+// 1. Reading (`owner-read`): the owner reads the first day's sheet, sets `read_px`, the height
+//    of a character and `unmet_ink` by eye, keeps them, and answers two questions, asked on
+//    `mid` drawn still at the kept upper end of `read_px`. Every later leg runs on the values
+//    kept.
+// 2. Speed: five legs that run by themselves, then the owner's `owner-far` and `owner-most`.
+// 3. Steadiness: four legs that run by themselves, then the owner's `owner-steady`.
+// 4. The marks (`owner-marks`).
+// 5. Sleep: the machine put to sleep by the key S, the leg `wake` and the `context` line.
 //
-// A scripted run (`--scripted`) makes the parts that need no person, with legs of a few
-// seconds, shows each panel of the owner's session that a key passes for a moment and passes
-// it as that key would, writes no answer, tries the page's ways back from a lost context, and
-// ends by itself. It never goes to full screen and never puts the machine to sleep.
+// A scripted run (`--scripted`) goes through the same order with no hand: legs of a few
+// seconds, the reading part played by presses of its keys, every panel shown for a moment and
+// passed by itself, no leg of the owner's, no answer, and in place of the sleep a context lost
+// and restored, then lost and made again, by WebGL's own extension. It never goes to full
+// screen and never puts the machine to sleep. `--sleep` makes the sleep part alone.
 
+import { reading } from "./count.js";
 import { invoke, line, raw, flush, num } from "./log.js";
-import { ask } from "./reply.js";
-import { Scene, LOD_CHAR_PX, LOD_CHARS_PX, sameColour } from "./draw.js";
-import { chooseFace, measure, Atlas } from "./atlas.js";
+import { ask, sameSheet } from "./reply.js";
+import { makeApplication, readPixel, channels, strength, PAPER, BLANK } from "./draw.js";
+import { Atlas } from "./atlas.js";
+import { drawPictures, pictureSource } from "./marks.js";
+import { Scene, P_NEAR, SQUARES_PX, SLID_KINDS } from "./scene.js";
+import { frameUniforms } from "./batch.js";
+import { runTrials, aimAt } from "./trial.js";
 
 const PIXI = window.PIXI;
 
-// PixiJS makes the code that fills a ParticleContainer's buffers from text, which the content
-// security policy refuses. Its `unsafe-eval` package puts code written out in its place, but
-// the browser bundle of that package in release 8.23.0 carries a copy of its own of the class
-// ParticleBuffer, and puts the code into that copy rather than into PixiJS's. The page puts
-// the package's own code into PixiJS's class.
-if (PIXI?.ParticleBuffer && PIXI.generateParticleUpdatePolyfill) {
-  Object.assign(PIXI.ParticleBuffer.prototype, { generateParticleUpdate: PIXI.generateParticleUpdatePolyfill });
-}
-
 /** The legs' lengths, in seconds. */
 const LEG_S = 20;
-const OWNER_S = 30;
-const WAKE_S = 10;
 const SCRIPTED_LEG_S = 3;
-/** How long a scripted run shows a panel of the owner's session before it passes it. */
+const OWNER_S = 30;
+const STEADY_S = 60;
+/** The reading part's leg ends by the key Return, or after this. */
+const READ_S = 600;
+/**
+ * A Return in the first this many ms of the leg `owner-read` does nothing, so that a Return
+ * pressed by habit after the one that began the reading does not end it (decision 6 of the
+ * repair of round 5a). The ms are counted from the leg's first frame, as a `frame` line's `at`.
+ */
+const EARLY_RETURN_MS = 2000;
+/** The leg `wake`, of the sleep part. */
+const WAKE_S = 10;
+/** How long a scripted run shows a panel before it passes it. */
 const PANEL_MS = 1500;
+/**
+ * The presses a scripted run plays in the reading part (the plan's section 9): each of the
+ * three values one step up and back, Q twice and R once, then Return; the first after
+ * PLAYED_FROM_MS of the leg, then one every PLAYED_EVERY_MS.
+ */
+const PLAYED = ["]", "[", "'", ";", "0", "9", "q", "q", "r", "Enter"];
+const PLAYED_FROM_MS = 1500;
+const PLAYED_EVERY_MS = 300;
 const REPLIES = 10;
-/** How long the page waits after waking for the web view to restore a lost context. */
+/**
+ * The room that unit F.1's page leaves above and beneath its stage, in points: 900 less the
+ * 657 points F.1 measured its stage's height at on this laptop's screen at full screen. The
+ * stage here is as large as file 07 section 4.1 allows in what is left of the window's height,
+ * so that it takes F.1's size on the same screen.
+ */
+const ROOM_OUTSIDE = 243;
+/** The stage's distance from the window's top, in points. */
+const STAGE_TOP = 12;
+/** The stage of the counts of file 08 section 4.7, on which `most-wide` is drawn, in px. */
+const COUNTS_STAGE = { width: 1400, height: 813 };
+/** File 08 section 4.16's starting values, which the reading part of round 5a may change. */
+const STARTING = { readLow: 6, readHigh: 8, height: 0.92, unmet: 0.5 };
+/**
+ * The values the owner sets in the reading part (the plan's section 2, part 1): each one's
+ * least, greatest and step. The upper end of `read_px` stays a third over its lower end, the
+ * shape of 4.16's 6 to 8.
+ */
+const READ_LOW = { least: 3, most: 16, step: 0.25 };
+const HIGH_OVER_LOW = 4 / 3;
+const HEIGHT = { least: 0.7, most: 1.1, step: 0.02 };
+const UNMET = { least: 0.1, most: 0.9, step: 0.05 };
+/** `zoom_step`, and `p_most` over the lower end of `read_px` (the plan's section 3). */
+const ZOOM_STEP = 1.5;
+const MOST_OVER_LOW = 1.01;
+/** A frame of a leg kept for its `cover` line, one in this many. */
+const COVER_EVERY = 30;
+/** The `slid` reads: the first at or after this time in a leg, then one in this many frames. */
+const SLID_FROM_MS = 1000;
+const SLID_EVERY = 60;
+/** The side of a `slid` read, and its bound, in device px and levels. */
+const SLID_SIDE = 8;
+const SLID_NEAR = 3;
+/** The frames of each read of `shader-check`; the last of them is read. */
+const SHADER_FRAMES = 3;
+/** How near a pixel read after the sleep must come to the one read before it, in levels. */
+const PIXEL_NEAR = 3;
+/** How long the page waits after waking for the context to come back before it makes it anew. */
 const RESTORE_WAIT_MS = 5000;
-/** A pause of the page's clock longer than this, after the key, is the machine's sleep. */
+/** A pause of the page's clock longer than this, while the sleep part waits, is the sleep. */
 const SLEEP_GAP_MS = 3000;
-/** The cell at the turn of `pinch-far`: just under `lod_char_px`. */
-const UNDER_LOD = 27.5;
-/** The view of the read back: the known tile in the middle, its cell this side. */
-const KNOWN_CELL = 20;
-/** The view's middle stays this near the sheet's in `full-28`, in cells. */
-const FULL_28_REACH = 110;
+/** The parts of a session, for the panels' titles. */
+const PARTS = 5;
 
 const element = (id) => document.getElementById(id);
 let canvas = element("stage");
 let plan = null;
-let scene = null;
+let app = null;
+let part = "start";
+/** The stage in force: `{ kind, width, height, left, top }`, in px. */
+const stage = { kind: "file07", width: 0, height: 0, left: 0, top: 0 };
+/** The values in force: the ends of `read_px`, the height of a character and `unmet_ink`. */
+const values = { ...STARTING };
+/** The face the atlas is drawn in. */
+let family = "";
+let means = "texture";
 let atlas = null;
-let face = "";
-let sheet = null;
-let maxTexture = 0;
+let pictures = null;
+let frame = null;
+/** The scenes of the three sheets, and the replies and states they were built from. */
+const scenes = {};
+const replies = {};
+const states = {};
 /**
  * The events of the context since `contextSeen` was last cleared: how many losses and
- * restorations, the moment of the last loss, and the frame drawn at once on the restoration.
+ * restorations, and the moment of the last loss.
  */
-const contextSeen = { lost: 0, restored: 0, lostAt: null, frame: null };
-/** The atlas drawn again after a restored context, to be waited for before glyphs are read. */
-let atlasBack = Promise.resolve();
+const contextSeen = { lost: 0, restored: 0, lostAt: null };
 /**
  * The page's clock while the sleep part waits for the machine to sleep: its last tick (by the
- * wall clock, which runs on while the machine sleeps), the pause, and the moment of waking.
+ * wall clock, which runs on while the machine sleeps), the pause, the moment of waking, and
+ * whether the page was hidden then.
  */
-const watch = { on: false, last: 0, gap: 0, wokeAt: null };
-let part = "start";
+const watch = { on: false, last: 0, gap: 0, wokeAt: null, hidden: false };
 
 function clearContextSeen() {
   contextSeen.lost = 0;
   contextSeen.restored = 0;
   contextSeen.lostAt = null;
-  contextSeen.frame = null;
 }
 
 /**
  * A tick of the page's clock while the sleep part waits: a pause longer than SLEEP_GAP_MS is
  * the sleep, and the first tick after it is the moment of waking. The loop of the sleep part
- * calls it, and so do the events of the context, which may come first after waking.
+ * calls it, and so do the events of the context and of the page's visibility, which may come
+ * first after waking.
  */
 function tick() {
   if (!watch.on || watch.wokeAt !== null) return;
@@ -87,10 +154,13 @@ function tick() {
   if (now - watch.last > SLEEP_GAP_MS) {
     watch.gap = now - watch.last;
     watch.wokeAt = performance.now();
+    watch.hidden = document.hidden;
   } else {
     watch.last = now;
   }
 }
+
+document.addEventListener("visibilitychange", tick);
 
 // ---------------------------------------------------------------- the page's furniture
 
@@ -99,7 +169,7 @@ function tell(text) {
 }
 
 /**
- * Shows the panel with `title` and `html`: in the middle of the stage, or `low` on it so that
+ * Shows the panel with `title` and `html`: in the middle of the window, or `low` on it so that
  * the sheet stays in view. A panel whose text is to be copied is `selectable`.
  */
 function show(title, html, place = "middle", selectable = false) {
@@ -112,6 +182,10 @@ function hide() {
   element("panel").className = "";
 }
 
+/** A panel's title within the session's parts. */
+const partTitle = (n, what) => `Part ${n} of ${PARTS}: ${what}`;
+
+/** The band beneath the stage: what the page says while a leg runs. */
 function note(text) {
   const n = element("note");
   n.textContent = text;
@@ -127,17 +201,42 @@ const painted = async () => {
 };
 
 /**
- * Waits for one of `keys` (lower case letters, or names such as "Enter") and returns it. A
- * scripted run shows the panel for PANEL_MS and then passes it by `scripted`, a key sent to
- * this same listener as a key pressed in the window is, and says so on the terminal and in a
- * line that the form does not list. A panel given no such key is never shown in a scripted run.
+ * A key as the page names it, from its place on the keyboard (`KeyboardEvent.code`): a letter
+ * or a digit in lower case, the sign on the key for `[`, `]`, `;`, `'`, `=` and `-`, and
+ * `Enter` and `Escape` by name.
+ */
+const SIGNS = { BracketLeft: "[", BracketRight: "]", Semicolon: ";", Quote: "'", Equal: "=", Minus: "-" };
+function keyOf(code) {
+  if (code === "Enter" || code === "NumpadEnter") return "Enter";
+  if (code === "Escape") return "Escape";
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3).toLowerCase();
+  if (/^Digit\d$/.test(code)) return code.slice(5);
+  return SIGNS[code] ?? null;
+}
+function codeOf(key) {
+  if (key === "Enter" || key === "Escape") return key;
+  if (/^[a-z]$/.test(key)) return `Key${key.toUpperCase()}`;
+  if (/^\d$/.test(key)) return `Digit${key}`;
+  return Object.keys(SIGNS).find((code) => SIGNS[code] === key) ?? key;
+}
+
+/** A key pressed by a scripted run: sent to the page's listeners as a key pressed in the window is. */
+function play(k) {
+  window.dispatchEvent(new KeyboardEvent("keydown", { code: codeOf(k), key: k }));
+}
+
+/**
+ * Waits for one of `keys` (as `keyOf` names them) and returns it. A scripted run shows the
+ * panel for PANEL_MS and then passes it by `scripted`, a key sent to this same listener as a
+ * key pressed in the window is, and says so on the terminal and in a `panel` line. A panel
+ * given no such key is never shown in a scripted run.
  */
 function key(keys, scripted = null) {
   return new Promise((resolve) => {
     const on = (event) => {
       // A key held with Command, Control or Option, as Command-C to copy, answers no panel.
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      const k = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+      const k = keyOf(event.code);
       if (!keys.includes(k) || event.repeat) return;
       event.preventDefault();
       window.removeEventListener("keydown", on);
@@ -149,7 +248,7 @@ function key(keys, scripted = null) {
       setTimeout(() => {
         line("panel", { title, key: scripted });
         tell(`the panel "${title}" passed by the key ${scripted}`);
-        window.dispatchEvent(new KeyboardEvent("keydown", { key: scripted }));
+        play(scripted);
       }, PANEL_MS);
     }
   });
@@ -171,35 +270,98 @@ async function settle() {
     still = now === last ? still + 1 : 0;
     last = now;
   }
-  if (scene) scene.resize(window.innerWidth, window.innerHeight);
+  if (app) layoutStage(stage.kind);
 }
 
 window.addEventListener("resize", () => {
-  if (scene) scene.resize(window.innerWidth, window.innerHeight);
+  if (app) layoutStage(stage.kind);
 });
+
+// ---------------------------------------------------------------- the stage
+
+/**
+ * Lays the stage out in the window and writes its `stage` line where it changed. `file07`:
+ * the stage of file 07 section 4.1, at the trackpad's proportions, `stage_width` of the
+ * window's width or as much as its height allows, centred, with the band beneath it.
+ * `counts`: the stage of 1,400 by 813 px of file 08 section 4.7. The stage is a whole number of
+ * device px on each side, and stands on a whole device px.
+ */
+function layoutStage(kind) {
+  const ratio = window.devicePixelRatio;
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  let width;
+  let height;
+  if (kind === "counts") {
+    ({ width, height } = COUNTS_STAGE);
+  } else {
+    const proportion = plan.pad_width_mm / plan.pad_height_mm;
+    width = Math.min(plan.stage_width * W, Math.max(0, H - ROOM_OUTSIDE) * proportion);
+    width = Math.floor(width * ratio) / ratio;
+    height = Math.floor((width / proportion) * ratio) / ratio;
+  }
+  const left = Math.round(((W - width) / 2) * ratio) / ratio;
+  const top = kind === "counts" ? 0 : STAGE_TOP;
+  const changed =
+    stage.kind !== kind || stage.width !== width || stage.height !== height || stage.left !== left || stage.top !== top;
+  Object.assign(stage, { kind, width, height, left, top });
+  canvas.style.left = `${left}px`;
+  canvas.style.top = `${top}px`;
+  app.renderer.resize(width, height);
+  const band = element("note");
+  band.style.left = `${Math.max(left, 0)}px`;
+  band.style.top = `${top + height + 8}px`;
+  band.style.maxWidth = `${Math.max(width, 320) - 22}px`;
+  if (changed) {
+    line("stage", {
+      kind,
+      width,
+      height,
+      ratio,
+      window_width: W,
+      window_height: H,
+      whole: left >= 0 && top + height <= H && width <= W ? 1 : 0,
+    });
+  }
+}
 
 // ---------------------------------------------------------------- the owner's hands
 
-/** The camera of the owner's half minute, moved by two fingers on the trackpad. */
-const hands = { on: false, camera: null, min: 0, max: 0, slides: 0, pinches: 0, gesture: null };
+/** The camera of an owner's leg, moved by two fingers on the trackpad. */
+const hands = { on: false, camera: null, min: 0, max: 0, slides: 0, pinches: 0, gesture: null, scene: null };
 
-function zoomAt(cell, sx, sy) {
+/**
+ * Gives the owner's hands `scene` with the camera `camera` (kept by reference, so that a sheet
+ * left and shown again keeps its place), `p` held between `min` and `max`.
+ */
+function setHands(scene, camera, min, max) {
+  hands.scene = scene;
+  hands.camera = camera;
+  hands.min = min;
+  hands.max = max;
+  hands.gesture = null;
+  zoomAt(camera.p);
+}
+
+/** A pinch to `p` about a point of the window (`sx`, `sy`, in px), or about the stage's centre. */
+function zoomAt(p, sx, sy) {
   const c = hands.camera;
-  const next = Math.min(hands.max, Math.max(hands.min, cell));
-  const px = Number.isFinite(sx) ? sx - window.innerWidth / 2 : 0;
-  const py = Number.isFinite(sy) ? sy - window.innerHeight / 2 : 0;
+  const next = Math.min(hands.max, Math.max(hands.min, p));
+  const px = Number.isFinite(sx) ? sx - stage.left - stage.width / 2 : 0;
+  const py = Number.isFinite(sy) ? sy - stage.top - stage.height / 2 : 0;
   // The point of the sheet under the fingers stays under them.
-  c.x += px / c.cell - px / next;
-  c.y += py / c.cell - py / next;
-  c.cell = next;
+  c.cx += px / c.p - px / next;
+  c.cy += py / c.p - py / next;
+  c.p = next;
   holdOnSheet();
 }
 
+/** The stage's centre is kept on the sheet. */
 function holdOnSheet() {
-  const reach = scene.reach;
+  const s = hands.scene;
   const c = hands.camera;
-  c.x = Math.min(reach, Math.max(-reach, c.x));
-  c.y = Math.min(reach, Math.max(-reach, c.y));
+  c.cx = Math.min(s.reachX, Math.max(-s.reachX, c.cx));
+  c.cy = Math.min(s.reachY, Math.max(-s.reachY, c.cy));
 }
 
 window.addEventListener(
@@ -211,11 +373,11 @@ window.addEventListener(
       // A pinch, as WebKit gives it to a page that does not take its gesture events.
       if (hands.gesture) return;
       hands.pinches += 1;
-      zoomAt(hands.camera.cell * Math.exp(-event.deltaY * 0.01), event.clientX, event.clientY);
+      zoomAt(hands.camera.p * Math.exp(-event.deltaY * 0.01), event.clientX, event.clientY);
     } else {
       hands.slides += 1;
-      hands.camera.x += event.deltaX / hands.camera.cell;
-      hands.camera.y += event.deltaY / hands.camera.cell;
+      hands.camera.cx += event.deltaX / hands.camera.p;
+      hands.camera.cy += event.deltaY / hands.camera.p;
       holdOnSheet();
     }
   },
@@ -223,331 +385,768 @@ window.addEventListener(
 );
 window.addEventListener("gesturestart", (event) => {
   event.preventDefault();
-  if (hands.on) hands.gesture = { cell: hands.camera.cell };
+  if (hands.on) hands.gesture = { p: hands.camera.p };
 });
 window.addEventListener("gesturechange", (event) => {
   event.preventDefault();
   if (!hands.on || !hands.gesture) return;
   hands.pinches += 1;
-  zoomAt(hands.gesture.cell * event.scale, event.clientX, event.clientY);
+  zoomAt(hands.gesture.p * event.scale, event.clientX, event.clientY);
 });
 window.addEventListener("gestureend", (event) => {
   event.preventDefault();
   hands.gesture = null;
 });
+// The keys `=` and `-` bring the sheet nearer and further by `zoom_step` (file 08 section 4.8).
+window.addEventListener("keydown", (event) => {
+  if (!hands.on || event.metaKey || event.ctrlKey || event.altKey) return;
+  const k = keyOf(event.code);
+  if (k === "=") zoomAt(hands.camera.p * ZOOM_STEP);
+  else if (k === "-") zoomAt(hands.camera.p / ZOOM_STEP);
+});
+
+// ---------------------------------------------------------------- the owner's eye
+
+/**
+ * The leg that runs, for the owner's eye and the reading part's `set` lines: its name, the
+ * moment of its first frame (as the web view's frames give it) and the camera of its last
+ * frame. Null where none runs.
+ */
+let running = null;
+
+/** The time since the first frame of the leg that runs, as a `frame` line's `at` counts it. */
+const sinceLegBegan = () => (running && running.start !== null ? performance.now() - running.start : 0);
+
+/**
+ * The owner's eye: while a leg runs, the key F writes a `seen` line of the kind flicker and the
+ * key G one of the kind late, with the leg, the moment, `p` and the point at the stage's
+ * centre, one line a press. A listener of its own, outside the leg's frames: it only keeps the
+ * line, which is sent with the leg's lines after the leg, so a press costs a frame nothing.
+ */
+window.addEventListener("keydown", (event) => {
+  if (!running || running.camera === null) return;
+  if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
+  const k = keyOf(event.code);
+  const what = k === "f" ? "flicker" : k === "g" ? "late" : null;
+  if (!what) return;
+  const c = running.camera;
+  line("seen", { what, leg: running.name, at: sinceLegBegan(), p: c.p, cx: c.cx, cy: c.cy });
+});
 
 // ---------------------------------------------------------------- the legs
 
-/** The cell at which the whole sheet is in view. */
-const fitCell = () => Math.min(window.innerWidth, window.innerHeight) / (scene.side + 13);
 /** From 0 to 1 and back to 0 over the leg, smoothly. */
 const there = (u) => (1 - Math.cos(2 * Math.PI * u)) / 2;
 
-/** `far`: the whole sheet in view, slid from side to side twice. */
-function farPath(u) {
-  const cell = fitCell();
-  const room = Math.max((window.innerWidth / cell - scene.side) / 2, scene.side / 8);
-  return { x: room * Math.sin(4 * Math.PI * u), y: 0, cell };
+/** The whole sheet's size of file 08 section 4.7, on the stage in force. */
+function wholeP(scene) {
+  return Math.min(stage.width / 2 / (scene.reachX + 1), stage.height / 2 / (scene.reachY + 1));
 }
 
-/** A pinch from the cell `from()` to `to()` and back, about the sheet's middle. */
-function pinchPath(from, to) {
-  return (u) => {
-    const a = from();
-    const b = to();
-    return { x: 0, y: 0, cell: a * (b / a) ** there(u) };
+/** The furthest view of 4.7: the whole sheet's size, or `p_far` where that is further out. */
+function furthestP(scene, v = values) {
+  const pFar = (v.readLow * 2) / 3;
+  return Math.min(wholeP(scene), pFar);
+}
+
+/**
+ * How a sheet opens by 4.7, on the stage and at the values in force: at the whole sheet's size,
+ * or at the upper end of `read_px` where that is nearer, with its middle at the stage's centre.
+ */
+function opening(scene) {
+  const whole = wholeP(scene);
+  return { p: Math.max(whole, values.readHigh), whole, how: whole >= values.readHigh ? "whole" : "middle" };
+}
+
+/** Puts a scene on the stage, alone. */
+function activate(scene) {
+  for (const other of Object.values(scenes)) {
+    if (other !== scene && other.view.parent) app.stage.removeChild(other.view);
+  }
+  if (!scene.view.parent) app.stage.addChild(scene.view);
+}
+
+/** Draws one frame of `scene` at `camera` with the values `v`, outside any leg. */
+function drawStill(scene, camera, v = values) {
+  activate(scene);
+  scene.prepare(camera, v, stage, window.devicePixelRatio);
+  app.render();
+}
+
+/** The pixels of a square of `n` device px of the frame just drawn, its upper left at (x0, y0). */
+function readDevice(x0, y0, n) {
+  const gl = app.renderer.gl;
+  const out = new Uint8Array(n * n * 4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.readPixels(x0, gl.drawingBufferHeight - y0 - n, n, n, gl.RGBA, gl.UNSIGNED_BYTE, out);
+  app.renderer.resetState();
+  return out;
+}
+
+/**
+ * The `slid` reads of a slide leg (the form's `slid` line): squares of SLID_SIDE device px,
+ * one centred on a thing of each kind near the stage's centre that the leg draws, read again
+ * SLID_EVERY frames later where the slide has moved it, and compared.
+ */
+function slidReader(scene, kinds) {
+  const ratio = window.devicePixelRatio;
+  const points = Object.fromEntries(kinds.map((kind) => [kind, scene.slidPoints(kind)]));
+  const kept = new Map();
+  const half = SLID_SIDE / 2;
+  /** Whether a square at (x0, y0) stays on the stage for the frames until the next read. */
+  const stays = (x0, y0) => {
+    const W = Math.round(stage.width * ratio);
+    const H = Math.round(stage.height * ratio);
+    const across = 2 * SLID_EVERY + 2;
+    const down = SLID_EVERY + 2;
+    return x0 - across >= 0 && x0 + SLID_SIDE + across <= W && y0 - down >= 0 && y0 + SLID_SIDE + down <= H;
+  };
+  /**
+   * The thing of a kind nearest the stage's centre whose square stays on the stage; of the
+   * marks, only one drawn, with a strength over 0.
+   */
+  const pick = (kind, camera) => {
+    const list = points[kind];
+    let best = null;
+    let bestD = Infinity;
+    for (let k = 0; k < list.length; k += 2) {
+      if (kind === "mark" && !(scene.drawnMarks[k / 2] > 0)) continue;
+      const sx = (stage.width / 2 + (list[k] - camera.cx) * camera.p) * ratio;
+      const sy = (stage.height / 2 + (list[k + 1] - camera.cy) * camera.p) * ratio;
+      const x0 = Math.round(sx) - half;
+      const y0 = Math.round(sy) - half;
+      const d = (sx - (stage.width * ratio) / 2) ** 2 + (sy - (stage.height * ratio) / 2) ** 2;
+      if (d < bestD && stays(x0, y0)) {
+        bestD = d;
+        best = { x0, y0 };
+      }
+    }
+    return best;
+  };
+  return (at, camera) => {
+    for (const kind of kinds) {
+      const before = kept.get(kind);
+      if (before) {
+        // How far the slide has moved the sheet since the read before, in device px: a whole
+        // number, since each frame moves it by one.
+        const dx = Math.round((before.cx - camera.cx) * camera.p * ratio);
+        const dy = Math.round((before.cy - camera.cy) * camera.p * ratio);
+        const x0 = before.x0 + dx;
+        const y0 = before.y0 + dy;
+        const now = readDevice(x0, y0, SLID_SIDE);
+        let most = 0;
+        for (let i = 0; i < now.length; i++) most = Math.max(most, Math.abs(now[i] - before.pixels[i]));
+        line("slid", { at, what: kind, moved: Math.abs(dx), diff_max: most, ok: most <= SLID_NEAR ? 1 : 0 });
+        if (stays(x0, y0)) {
+          kept.set(kind, { x0, y0, cx: camera.cx, cy: camera.cy, pixels: now });
+          continue;
+        }
+      }
+      // A square about to leave the stage is replaced by another, whose first read writes no line.
+      const chosen = pick(kind, camera);
+      if (chosen) {
+        kept.set(kind, { ...chosen, cx: camera.cx, cy: camera.cy, pixels: readDevice(chosen.x0, chosen.y0, SLID_SIDE) });
+      } else {
+        kept.delete(kind);
+      }
+    }
   };
 }
 
-/** `full-28`: the cell held at 28 px, the view's middle going round within 110 cells of the sheet's. */
-function full28Path(u) {
-  const r = FULL_28_REACH * Math.abs(Math.sin(2 * Math.PI * u));
-  const angle = 2 * Math.PI * u;
-  return { x: r * Math.sin(angle), y: -r * Math.cos(angle), cell: LOD_CHAR_PX };
-}
-
 /**
- * Runs one leg: its `leg` line, then a frame line for each frame the web view gives, the
- * camera set by `path` from the share of the leg gone. The lines are sent after the leg.
+ * Runs one leg: its `leg` line, then a `frame` line for each frame the web view gives after
+ * the first, the camera set by `path(k, at)` for the frame `k` at `at` ms since the leg's first
+ * frame, until `path` gives null or `secs` have passed; every 30th frame kept for a `cover`
+ * line, and the `slid` reads of a slide leg. `scene` is the scene drawn, or a function that
+ * gives it for each frame, as in the reading part, where the key Q changes the sheet.
+ * `after(k, at, camera)` runs after a frame is drawn, for a leg's own reads. `v` holds the
+ * values in force, or is a function that gives them for each frame, as in `shader-check`.
+ * `band(camera)`, where given, is the band's text for each frame; otherwise the band counts the
+ * seconds left. The lines are sent after the leg.
  */
-async function leg(name, seconds, path, { screen, again = false, owner = false }) {
-  const width = window.innerWidth;
-  const height = window.innerHeight;
-  if (scene.width !== width || scene.height !== height) scene.resize(width, height);
+async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = false, slid = null, after = null, about = "", band = null }) {
   hide();
   const ratio = window.devicePixelRatio;
-  line("leg", { name, screen, again: again ? 1 : 0, width, height, ratio });
-  tell(`leg ${name} ${seconds} s`);
-  const total = seconds * 1000;
-  const what = owner ? "Slide and pinch with two fingers" : "Nothing to do: the page moves the map";
-  let shown = -1;
-  await new Promise((resolve) => {
+  const valuesOf = typeof v === "function" ? v : () => v;
+  const sceneOf = typeof scene === "function" ? scene : () => scene;
+  const first = valuesOf();
+  let current = sceneOf();
+  line("leg", {
+    name,
+    sheet: current.name,
+    hand: hand ? 1 : 0,
+    read_low: first.readLow,
+    read_high: first.readHigh,
+    height: first.height,
+    unmet: first.unmet,
+    p_from: pFrom,
+    p_to: pTo,
+    secs,
+  });
+  await flush();
+  tell(`leg ${name}`);
+  activate(current);
+  current.restartMarks();
+  const total = secs * 1000;
+  const kept = [];
+  const reads = slid ? slidReader(current, slid) : null;
+  let nextRead = null;
+  let shown = null;
+  running = { name, start: null, camera: null };
+  await new Promise((resolve, reject) => {
+    let k = 0;
     let start = null;
     let before = 0;
+    let last = reading();
     const step = (now) => {
-      if (start === null) {
-        start = now;
+      try {
+        const began = performance.now();
+        if (start === null) {
+          start = now;
+          before = now;
+          running.start = now;
+        }
+        const at = now - start;
+        const camera = path(k, at);
+        if (camera === null) {
+          resolve();
+          return;
+        }
+        const chosen = sceneOf();
+        if (chosen !== current) {
+          current = chosen;
+          activate(current);
+          current.restartMarks();
+        }
+        running.camera = camera;
+        const m = current.prepare(camera, valuesOf(), stage, ratio);
+        app.render();
+        const counted = reading();
+        const scriptMs = performance.now() - began;
+        const st = current.strengths;
+        const d = current.drawn;
+        if (k > 0) {
+          raw(
+            `frame at=${num(at)} ms=${num(now - before)} p=${num(camera.p)} cx=${num(camera.cx)} cy=${num(camera.cy)} calls=${counted.calls - last.calls} plates=${d.plates} chars=${d.chars} squares=${d.squares} stitches=${d.stitches} signs=${d.signs} marks=${d.marks} uploads=${counted.uploads - last.uploads} script_ms=${num(scriptMs)} sr=${num(st.sr)} sm=${num(st.sm)} sq=${num(st.sq)} mk=${num(m.mk)} mkd=${num(m.mkd)} mk_on=${m.mkOn} mk_mid=${m.mkMid}`,
+          );
+        }
+        if (k % COVER_EVERY === 0) {
+          kept.push({ scene: current, at, camera: { ...camera }, runs: current.keepRuns(), sr: st.sr, sq: st.sq });
+        }
+        if (reads) {
+          if (nextRead === null && at >= SLID_FROM_MS) nextRead = k;
+          if (k === nextRead) {
+            reads(at, camera);
+            nextRead = k + SLID_EVERY;
+          }
+        }
+        if (after) after(k, at, camera);
+        last = reading();
         before = now;
+        const text = band
+          ? band(camera)
+          : secs > 0
+            ? `${about || "Nothing to do: the page moves the map."} ${name}, ${Math.max(Math.ceil((total - at) / 1000), 0)} s left.`
+            : null;
+        if (text !== null && text !== shown) {
+          shown = text;
+          note(text);
+        }
+        k += 1;
+        if (secs > 0 && at >= total) resolve();
+        else requestAnimationFrame(step);
+      } catch (error) {
+        reject(error);
       }
-      const at = now - start;
-      const camera = path(Math.min(at / total, 1));
-      const drawn = scene.frame(camera);
-      if (at > 0) {
-        raw(
-          `frame at=${num(at)} ms=${num(now - before)} cell=${num(camera.cell)} rects=${drawn.rects} chars=${drawn.chars} glyphs=${drawn.glyphs} tiles=${drawn.tiles}`,
-        );
-      }
-      before = now;
-      const left = Math.ceil((total - at) / 1000);
-      if (left !== shown) {
-        shown = left;
-        note(`${what}. ${name}, ${Math.max(left, 0)} s left.`);
-      }
-      if (at >= total) resolve();
-      else requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
   });
+  running = null;
   note("");
+  for (const each of kept) line("cover", { at: each.at, p: each.camera.p, ...each.scene.cover(each, stage) });
   await flush();
 }
 
-/** The owner's half minute: the camera starts at `start` and the owner's fingers move it, its cell kept between `min` and `max`. */
-async function ownerLeg(name, start, min, max, screen) {
-  show(
-    name === "owner-far" ? "Your half minute: the whole sheet" : "Your half minute: the characters",
-    `<p>For thirty seconds, move about the sheet with two fingers on the trackpad: slide to move,
-     and pinch to come nearer or go further. ${
-       name === "owner-far"
-         ? "The tiles stay plain squares however near you come."
-         : "The tiles keep their characters however far you go."
-     } Watch whether the drawing stutters.</p>
-     <p>Press <kbd>Return</kbd> to begin.</p>`,
-  );
-  await key(["Enter"]);
-  hands.camera = { ...start };
-  hands.min = min;
-  hands.max = max;
-  hands.slides = 0;
-  hands.pinches = 0;
-  hands.gesture = null;
-  hands.on = true;
-  await leg(name, OWNER_S, () => ({ ...hands.camera }), { screen, owner: true });
-  hands.on = false;
-  // A line that the form does not list: how many events the fingers gave.
-  line("input", { leg: name, slides: hands.slides, pinches: hands.pinches });
+/** The legs' length, by the session. */
+const legSecs = () => (plan.scripted ? SCRIPTED_LEG_S : LEG_S);
+
+/** `far-60k`: `full` at its furthest view, slid round a circle a quarter of the stage across. */
+async function far60k() {
+  const scene = scenes.full;
+  const p = furthestP(scene);
+  const secs = legSecs();
+  const r = stage.width / 8 / p;
+  await leg("far-60k", scene, {
+    secs,
+    pFrom: p,
+    pTo: p,
+    path: (k, at) => {
+      const a = (2 * Math.PI * at) / (secs * 1000);
+      return { cx: r * Math.cos(a), cy: r * Math.sin(a), p };
+    },
+  });
+}
+
+/** `pinch-60k`: `full` from its furthest view to `p_near` and back, about the middle. */
+async function pinch60k() {
+  const scene = scenes.full;
+  const from = furthestP(scene);
+  const secs = legSecs();
+  await leg("pinch-60k", scene, {
+    secs,
+    pFrom: from,
+    pTo: P_NEAR,
+    path: (k, at) => ({ cx: 0, cy: 0, p: from * (P_NEAR / from) ** there(Math.min(at / (secs * 1000), 1)) }),
+  });
+}
+
+/** `most-13k` and `most-60k`: at `p_most`, slid across the middle and back. */
+async function most(name, scene) {
+  const p = values.readLow * MOST_OVER_LOW;
+  const secs = legSecs();
+  const a = stage.width / 4 / p;
+  await leg(name, scene, {
+    secs,
+    pFrom: p,
+    pTo: p,
+    path: (k, at) => ({ cx: a * Math.sin((2 * Math.PI * at) / (secs * 1000)), cy: 0, p }),
+  });
+}
+
+/**
+ * `most-wide`: `mid` on the stage of 1,400 by 813 px, with `read_px` at 4.16's starting 6 to 8,
+ * at 7 px to a unit, still at the middle for its first second, then round a circle a tenth of
+ * the stage across that begins at the middle.
+ */
+async function mostWide() {
+  layoutStage("counts");
+  await flush();
+  const scene = scenes.mid;
+  const p = 7;
+  const secs = legSecs();
+  const r = stage.width / 20 / p;
+  const v = { ...values, readLow: STARTING.readLow, readHigh: STARTING.readHigh };
+  await leg("most-wide", scene, {
+    secs,
+    pFrom: p,
+    pTo: p,
+    v,
+    path: (k, at) => {
+      if (at < 1000) return { cx: 0, cy: 0, p };
+      const a = (2 * Math.PI * (at - 1000)) / Math.max(1, secs * 1000 - 1000);
+      return { cx: r - r * Math.cos(a), cy: r * Math.sin(a), p };
+    },
+  });
+  layoutStage("file07");
   await flush();
 }
 
 /**
- * The owner's answer to a question, as 1 for yes and 0 for no. This is the one place that
- * writes an `answer` line, and a scripted run, which passes the question by N, writes none.
+ * A slide leg on `mid` at `p`: the sheet slid 2 device px across and 1 down in every frame,
+ * begun half its path before the sheet's middle so that the middle passes the stage's centre
+ * midway, and turned back where the sheet's edge would reach the stage's centre.
  */
-async function question(name, title, text) {
-  show(title, `${text}<p>Press <kbd>Y</kbd> for yes or <kbd>N</kbd> for no.</p>`);
-  const k = await key(["y", "n"], "n");
-  const value = k === "y" ? 1 : 0;
-  if (name && !plan.scripted) {
-    line("answer", { name, value });
-    await flush();
-  }
-  return value;
+async function slide(name, p, kinds) {
+  const scene = scenes.mid;
+  const secs = legSecs();
+  const ratio = window.devicePixelRatio;
+  const dx = 2 / (ratio * p);
+  const dy = 1 / (ratio * p);
+  const frames = secs * 60;
+  const at0 = { x: -(frames / 2) * dx, y: -(frames / 2) * dy };
+  let sx = 1;
+  let sy = 1;
+  let nx = 0;
+  let ny = 0;
+  await leg(name, scene, {
+    secs,
+    pFrom: p,
+    pTo: p,
+    slid: kinds,
+    path: (k) => {
+      if (k > 0) {
+        if (Math.abs(at0.x + (nx + sx) * dx) > scene.reachX) sx = -sx;
+        if (Math.abs(at0.y + (ny + sy) * dy) > scene.reachY) sy = -sy;
+        nx += sx;
+        ny += sy;
+      }
+      return { cx: at0.x + nx * dx, cy: at0.y + ny * dy, p };
+    },
+  });
 }
 
-// ---------------------------------------------------------------- the parts
+/** The three slide legs, each at a size at which something is half in. */
+async function slides() {
+  const marksMiddle = ((values.readLow * 2) / 3 + values.readLow) / 2;
+  const readMiddle = (values.readLow + values.readHigh) / 2;
+  const squaresMiddle = (SQUARES_PX[0] + SQUARES_PX[1]) / 2;
+  // The kinds read are those the leg draws: a thing of a kind with no strength is not drawn.
+  const drawnAt = (p) =>
+    SLID_KINDS.filter((kind) => {
+      const sr = strength(values.readLow, values.readHigh, p);
+      const sm = 1 - strength((values.readLow * 2) / 3, values.readLow, p);
+      const sq = strength(SQUARES_PX[0], SQUARES_PX[1], p);
+      return kind === "plate" || (kind === "mark" ? sm > 0 : kind === "square" ? sq > 0 : sr > 0);
+    });
+  await slide("slide-far", marksMiddle, drawnAt(marksMiddle));
+  await slide("slide-read", readMiddle, drawnAt(readMiddle));
+  await slide("slide-near", squaresMiddle, drawnAt(squaresMiddle));
+}
 
-/** Statement 5: the sheet asked for ten times as JSON and ten times as bytes. */
-async function replies() {
-  let first = null;
-  for (const form of ["json", "bytes"]) {
-    for (let k = 0; k < REPLIES; k++) {
-      const got = await ask(form);
-      line("reply", { kind: form === "json" ? "json" : "binary", ms: got.ms, bytes: got.bytes, rust_ms: got.rustMs });
-      if (form === "json") {
-        sheet = got.sheet;
-      } else if (first === null) {
-        first = got.sheet;
+/** `pinch-steps`: `mid` from its furthest view to `p_near` and back, `p` times or over 1.01 a frame. */
+async function pinchSteps() {
+  const scene = scenes.mid;
+  const from = furthestP(scene);
+  let p = from;
+  let up = true;
+  await leg("pinch-steps", scene, {
+    secs: 0,
+    pFrom: from,
+    pTo: P_NEAR,
+    path: (k) => {
+      if (k > 0) {
+        if (up) {
+          p = Math.min(P_NEAR, p * 1.01);
+          if (p >= P_NEAR) up = false;
+        } else {
+          if (p <= from) return null;
+          p = Math.max(from, p / 1.01);
+        }
       }
-      await wait(plan.scripted ? 50 : 300);
+      return { cx: 0, cy: 0, p };
+    },
+  });
+}
+
+// ---------------------------------------------------------------- the shader, and pixels known
+
+/**
+ * The tile of a one-character word of `scene` in a state (`pick` of its state), with no
+ * stitch, nearest the sheet's middle, and where `page` is given, whose character's glyph is on
+ * it.
+ */
+function oneCharacterTile(scene, pick, page = null) {
+  const stitched = new Set(scene.stitchTiles);
+  const tiles = scene.reply.tiles;
+  const nodes = states[scene.name].nodes;
+  let best = -1;
+  let bestD = Infinity;
+  for (let k = 0; k < tiles.length; k++) {
+    const t = tiles[k];
+    if (t.kind !== "word" || t.slots.length !== 1 || stitched.has(k) || !pick(nodes[k])) continue;
+    if (page !== null && (scene.tileChars[k].length === 0 || scene.tileChars[k][0] !== page)) continue;
+    const d = (t.i + 1) ** 2 + (2 * t.j + 1) ** 2;
+    if (d < bestD && d > 9) {
+      bestD = d;
+      best = k;
     }
   }
-  // A line that the form does not list: whether the bytes read into the same sheet.
-  line("reply-check", { same: sameSheet(sheet, first), tiles: sheet.tiles.length });
+  return best;
+}
+
+/**
+ * The two tiles that the shader's checks and the sleep's pixels are read on: a one-character
+ * word that is met with a value, and one on the frontier whose glyph is on the solid cell's
+ * page; -1 where there is none, and the second -1 where there is no atlas.
+ */
+function checkTiles(scene) {
+  const valued = oneCharacterTile(scene, (s) => s.met && s.value !== null && !s.inferred);
+  const frontier = atlas ? oneCharacterTile(scene, (s) => !s.met && s.frontier, atlas.solidAt.page) : -1;
+  return { valued, frontier };
+}
+
+/** The solid cell's place in its page's batch, drawn on the frontier tile in place of its glyph. */
+function solidOn(scene, frontier) {
+  return scene.charsLaid[atlas.solidAt.page].rank[scene.tileChars[frontier][1]];
+}
+
+/**
+ * The leg `shader-check` (statement 11): on `mid`, still, at each size of the check, a few
+ * frames each, the last of which is read back.
+ */
+async function shaderCheck() {
+  const scene = scenes.mid;
+  const ratio = window.devicePixelRatio;
+  const tiles = scene.reply.tiles;
+  const { valued, frontier } = checkTiles(scene);
+  const checks = [];
+  if (valued >= 0) {
+    const t = tiles[valued];
+    const colour = channels(scene.plates[valued].colour);
+    checks.push({ what: "corner", p: P_NEAR, u: [t.i + 0.33, 2 * t.j + 0.33], expect: channels(PAPER), near: 3, v: values });
+    checks.push({ what: "inside", p: P_NEAR, u: [t.i + 0.45, 2 * t.j + 0.45], expect: colour, near: 3, v: values });
+  }
+  if (frontier >= 0) {
+    const t = tiles[frontier];
+    const v = { ...values, readLow: 20, readHigh: 40 };
+    const place = solidOn(scene, frontier);
+    for (const p of [20, 25, 30, 40]) {
+      const sr = strength(20, 40, p);
+      const level = Math.round(channels(BLANK)[0] * (1 - sr));
+      checks.push({ what: `s${p}`, p, u: [t.i + 1, 2 * t.j + 1], expect: [level, level, level], near: 5, v, solid: place });
+    }
+  }
+  // A line that the form does not list: the tiles the check reads.
+  line("shader-tiles", { valued: valued >= 0 ? tiles[valued].node : "none", frontier: frontier >= 0 ? tiles[frontier].node : "none" });
+  const group = scene.pageGroups[atlas.solidAt.page];
+  let current = null;
+  await leg("shader-check", scene, {
+    secs: 0,
+    pFrom: 20,
+    pTo: P_NEAR,
+    // The values of each check are its own: `read_px` at 20 to 40 for the solid cell's.
+    v: () => (current ? current.v : values),
+    path: (k) => {
+      const index = Math.floor(k / SHADER_FRAMES);
+      if (index >= checks.length) return null;
+      current = checks[index];
+      group.uniforms.uSolid = current.solid ?? -1;
+      const aim = aimAt(current.u, current.p, stage, ratio);
+      return { cx: aim.cx, cy: aim.cy, p: current.p };
+    },
+    after: (k) => {
+      if (k % SHADER_FRAMES !== SHADER_FRAMES - 1) return;
+      const aim = aimAt(current.u, current.p, stage, ratio);
+      const got = readPixel(app.renderer, aim.x, aim.y);
+      const diff = Math.max(...[0, 1, 2].map((c) => Math.abs(got[c] - current.expect[c])));
+      line("shader", {
+        what: current.what,
+        p: current.p,
+        expect: current.expect.join(","),
+        got: Array.from(got.subarray(0, 3)).join(","),
+        diff,
+        ok: diff <= current.near ? 1 : 0,
+      });
+    },
+  });
+  group.uniforms.uSolid = -1;
+}
+
+/** The view of the sleep part and of the leg `wake`: `mid` still at its middle, where characters are in full. */
+const wakeCamera = () => ({ cx: 0, cy: 0, p: values.readHigh });
+
+/**
+ * The pixels of the context's check (statement 4's `pixel_ok`): on `mid`, a pixel inside the
+ * plate of a met word at `p_near`, and a pixel of a glyph, the atlas's solid cell drawn through
+ * the characters' batch on a frontier word at 40 px to a unit with `read_px` at 20 to 40, as
+ * the shader's check draws it. A session of the sleep part alone holds no atlas, and reads the
+ * plate's pixel alone. Each is read straight after its frame is drawn; then the view of the
+ * sleep part is drawn again. Returns the channels read, or null where there is no context.
+ */
+function knownPixels() {
+  const gl = app && app.renderer ? app.renderer.gl : null;
+  if (!gl || gl.isContextLost()) return null;
+  const scene = scenes.mid;
+  const ratio = window.devicePixelRatio;
+  const tiles = scene.reply.tiles;
+  const { valued, frontier } = checkTiles(scene);
+  const got = [];
+  try {
+    if (valued >= 0) {
+      const t = tiles[valued];
+      const aim = aimAt([t.i + 0.45, 2 * t.j + 0.45], P_NEAR, stage, ratio);
+      drawStill(scene, { cx: aim.cx, cy: aim.cy, p: P_NEAR });
+      got.push(...readPixel(app.renderer, aim.x, aim.y).subarray(0, 3));
+    }
+    if (frontier >= 0) {
+      const t = tiles[frontier];
+      const group = scene.pageGroups[atlas.solidAt.page];
+      group.uniforms.uSolid = solidOn(scene, frontier);
+      const aim = aimAt([t.i + 1, 2 * t.j + 1], 40, stage, ratio);
+      drawStill(scene, { cx: aim.cx, cy: aim.cy, p: 40 }, { ...values, readLow: 20, readHigh: 40 });
+      got.push(...readPixel(app.renderer, aim.x, aim.y).subarray(0, 3));
+      group.uniforms.uSolid = -1;
+    }
+    drawStill(scene, wakeCamera());
+  } catch (error) {
+    line("error", { part, text: String(error) });
+    return null;
+  }
+  return got;
+}
+
+/** 1 where two reads of the known pixels were both had and agree within PIXEL_NEAR levels. */
+function sameKnown(before, after) {
+  if (!before || !after || before.length === 0 || before.length !== after.length) return 0;
+  return before.every((level, i) => Math.abs(level - after[i]) <= PIXEL_NEAR) ? 1 : 0;
+}
+
+// ---------------------------------------------------------------- the start
+
+/**
+ * Loads the bundled face from the app's own origin and checks it. Returns the face line's
+ * fields and the family to draw with: the bundled face, the system's `PingFang SC` as a
+ * stand-in in a scripted run that lacks it, or null in a session by hand that lacks it.
+ */
+async function loadFace() {
+  const name = plan.face.name ?? "none";
+  const fields = {
+    name,
+    file: "none",
+    bytes: 0,
+    sha256: plan.face.sha256 ?? "none",
+    glyphs: plan.face.glyphs ?? 0,
+    covered: plan.face.covered,
+    missing: plan.face.missing,
+    loaded: 0,
+    stand_in: 0,
+  };
+  let loaded = false;
+  try {
+    const response = await fetch("face/ukai-cn.ttf");
+    if (response.ok && plan.face.name) {
+      const bytes = await response.arrayBuffer();
+      fields.file = "ukai-cn.ttf";
+      fields.bytes = bytes.byteLength;
+      const face = new FontFace(plan.face.name, bytes);
+      await face.load();
+      document.fonts.add(face);
+      loaded = document.fonts.check(`48px "${plan.face.name}"`, "永");
+    }
+  } catch (error) {
+    line("error", { part: "face", text: String(error) });
+  }
+  if (loaded) {
+    fields.loaded = 1;
+    return { fields, family: plan.face.name };
+  }
+  if (plan.scripted) {
+    fields.name = "PingFang SC";
+    fields.stand_in = 1;
+    return { fields, family: "PingFang SC" };
+  }
+  return { fields, family: null };
+}
+
+/** Statement 3: the atlas of every character of the three sheets. */
+async function makeAtlas() {
+  const gl = app.renderer.gl;
+  const ratio = window.devicePixelRatio;
+  const maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  await painted();
+  atlas = new Atlas(PIXI, app.renderer, plan.face.characters, family, ratio, maxTexture);
+  const upload = atlas.upload();
+  const read = atlas.check();
+  line("atlas", {
+    max_texture: maxTexture,
+    page_side: atlas.sizes.pageSide,
+    cell: atlas.sizes.cell,
+    glyph_px: atlas.sizes.glyphPx,
+    height: 0.92,
+    pages: atlas.pages,
+    glyphs: atlas.count,
+    bytes: atlas.bytes,
+    draw_ms: atlas.drawMs,
+    upload_ms: upload.ms,
+    upload_ok: upload.ok,
+    glyph_ok: read.read > 0 && read.exactMost <= 1 ? 1 : 0,
+    glyphs_read: read.read,
+    mip_ok: read.read > 0 && read.mipDiff <= 4 ? 1 : 0,
+    mip_diff: read.mipDiff,
+    ratio,
+  });
   await flush();
 }
 
-function sameSheet(a, b) {
-  if (!a || !b || a.content_version !== b.content_version || a.tiles.length !== b.tiles.length) return 0;
-  for (let i = 0; i < a.tiles.length; i++) {
-    const s = a.tiles[i];
-    const t = b.tiles[i];
-    if (
-      s.node !== t.node ||
-      s.kind !== t.kind ||
-      s.x !== t.x ||
-      s.y !== t.y ||
-      s.region !== t.region ||
-      s.technical !== t.technical ||
-      JSON.stringify(s.written) !== JSON.stringify(t.written)
-    ) {
-      return 0;
-    }
-  }
-  return JSON.stringify(a.regions) === JSON.stringify(b.regions) && JSON.stringify(a.spans) === JSON.stringify(b.spans)
-    ? 1
-    : 0;
+/** The marks' pictures, drawn once and kept, so that a renewed context can send them again. */
+function makePictures() {
+  pictures = { ...drawPictures(window.devicePixelRatio) };
+  pictures.source = pictureSource(PIXI, pictures);
+  pictures.cellPx = pictures.cell / window.devicePixelRatio;
 }
 
-/** Makes the scene on the page's canvas, and listens to the events of its context. */
-async function makeScene() {
-  scene = await Scene.create(PIXI, canvas, sheet, window.innerWidth, window.innerHeight);
-  maxTexture = scene.gl.getParameter(scene.gl.MAX_TEXTURE_SIZE);
-  // A line that the form does not list: the renderer the drawing had.
-  line("renderer", {
-    webgl: scene.webglVersion,
-    max_texture: maxTexture,
-    far_rects: scene.farCounts.rects,
-    tiles: scene.count,
-  });
-  canvas.addEventListener("webglcontextlost", (event) => {
+/** Statement 5: each of `mid` and `full` asked for ten times as JSON and ten times as bytes. */
+async function askReplies() {
+  for (const sheet of ["mid", "full"]) {
+    let first = null;
+    for (const form of ["json", "bytes"]) {
+      for (let k = 0; k < REPLIES; k++) {
+        const got = await ask(sheet, form);
+        if (first === null) first = got.reply;
+        line("reply", {
+          sheet,
+          kind: form === "json" ? "json" : "binary",
+          ms: got.ms,
+          bytes: got.bytes,
+          rust_ms: got.rustMs,
+          tiles: got.reply.tiles.length,
+          threads: got.reply.threads.length,
+          same: sameSheet(first, got.reply),
+        });
+        await wait(plan.scripted ? 50 : 300);
+      }
+    }
+    replies[sheet] = first;
+    await flush();
+  }
+  replies.day = (await ask("day", "json")).reply;
+}
+
+/** A sheet's scene, from the reply and the states kept, with what the page holds now. */
+function buildScene(sheet) {
+  return new Scene(PIXI, { name: sheet, reply: replies[sheet], states: states[sheet], atlas, pictures, frame, means });
+}
+
+/** Builds the scene of every sheet, sends everything to the graphics chip and draws each once. */
+async function makeScenes() {
+  const ratio = window.devicePixelRatio;
+  for (const sheet of ["day", "mid", "full"]) {
+    states[sheet] = await invoke("map_states", { sheet });
+    const started = performance.now();
+    scenes[sheet] = buildScene(sheet);
+    const built = performance.now() - started;
+    scenes[sheet].prime(app.renderer);
+    activate(scenes[sheet]);
+    const scene = scenes[sheet];
+    scene.prepare({ cx: 0, cy: 0, p: values.readHigh }, values, stage, ratio);
+    app.render();
+    scene.prepare({ cx: 0, cy: 0, p: furthestP(scene) }, values, stage, ratio);
+    app.render();
+    // A line that the form does not list: the scene as built.
+    line("scene", {
+      sheet,
+      tiles: scene.count,
+      chars: scene.charsLaid.reduce((sum, c) => sum + c.squares.order.length, 0),
+      squares: scene.squaresLaid.squares.order.length,
+      stitches: scene.stitchesLaid.squares.order.length,
+      signs: scene.signsLaid.squares.order.length,
+      marks: scene.marks.length,
+      whole_p: wholeP(scene),
+      build_ms: built,
+      means,
+    });
+    await flush();
+    await nextFrame();
+  }
+}
+
+/** Makes the application on the page's canvas, and listens to the events of its context. */
+async function makeApp() {
+  app = await makeApplication(PIXI, canvas, 320, 200);
+  frame = frameUniforms(PIXI);
+  const watched = canvas;
+  watched.addEventListener("webglcontextlost", (event) => {
     if (event.target !== canvas) return;
     tick();
     contextSeen.lost += 1;
     contextSeen.lostAt = performance.now();
     line("context-event", { kind: "lost", part });
   });
-  canvas.addEventListener("webglcontextrestored", (event) => {
+  watched.addEventListener("webglcontextrestored", (event) => {
     if (event.target !== canvas) return;
     tick();
     contextSeen.restored += 1;
     line("context-event", { kind: "restored", part });
-    // As the program's map would, the view is drawn again at once, before the atlas is: the
-    // known frame needs the squares alone, which PixiJS sends again from what it keeps. A line
-    // that the form does not list says how long after waking (or after the loss) it came, and
-    // whether its square read back at once has its colour.
-    const drawnAt = performance.now();
-    const pixelOk = knownSquare();
-    contextSeen.frame = { at: drawnAt, pixelOk };
-    line("restored-frame", {
-      part,
-      since_wake: watch.wokeAt === null ? -1 : drawnAt - watch.wokeAt,
-      since_lost: contextSeen.lostAt === null ? -1 : drawnAt - contextSeen.lostAt,
-      pixel_ok: pixelOk,
-    });
-    // The atlas's pages were let go once sent, so they are drawn again, once the frame above
-    // has been shown, since drawing them holds the page for seconds.
-    atlasBack = (async () => {
-      await painted();
-      try {
-        if (atlas) atlas.rebuild();
-        scene.nearKey = null;
-      } catch (error) {
-        line("error", { part, text: String(error) });
-      }
-    })();
   });
-  await flush();
-}
-
-/** Statement 3, and the atlas the drawing uses. */
-async function atlasPart() {
-  face = chooseFace();
-  raw(`face ${face}`);
-  const ratio = window.devicePixelRatio;
-  await painted();
-  const { numbers, held, drawMs } = measure(maxTexture, ratio, face);
-  tell(`atlas side_both=${numbers.side_both} max_texture=${maxTexture} canvas_made=${numbers.canvas_made} glyph_ok=${numbers.glyph_ok}`);
-  // A line that the form does not list: what has been measured, written and sent with the
-  // waiting lines, the `face` line among them, before the atlas that the drawing uses is drawn.
-  // A page that cannot be made, or a web view that ends while a page is drawn, then leaves the
-  // sizes in the log. `draw_ms` is not known yet, and is left out; `canvas_ms` is the time
-  // taken by the one canvas of the atlas's whole side.
-  const measured = { ...numbers, canvas_ms: drawMs };
-  delete measured.draw_ms;
-  line("atlas-measured", measured);
-  await flush();
-  atlas = new Atlas(PIXI, scene.renderer, face, ratio, maxTexture, held);
-  scene.setAtlas(atlas);
-  // The atlas that the drawing uses, drawn and sent to the GPU: the one canvas and its sending
-  // where one texture held the atlas, and otherwise every page of it.
-  numbers.draw_ms = (held ? drawMs : 0) + atlas.drawMs;
-  line("atlas", numbers);
-  // A line that the form does not list: the atlas the drawing uses.
-  line("atlas-drawn", {
-    pages: atlas.pages,
-    side: atlas.laid.side,
-    small: atlas.small,
-    large: atlas.large,
-    ms: atlas.drawMs,
-    ink_tile: scene.inkCount(),
+  const gl = app.renderer.gl;
+  // A line that the form does not list: the renderer the drawing had.
+  line("renderer", {
+    webgl: gl instanceof WebGL2RenderingContext ? 2 : 1,
+    max_texture: gl.getParameter(gl.MAX_TEXTURE_SIZE),
   });
-  // The ink of a known glyph of each size, from the atlas in use: a page that came out blank
-  // gives none.
-  const ink = scene.inkCounts();
-  line("ink", { small: ink.small, large: ink.large });
-  await flush();
 }
 
-const statementOne = [
-  ["far", farPath],
-  ["pinch-far", pinchPath(fitCell, () => UNDER_LOD)],
-];
-const statementTwo = [
-  ["full-28", full28Path],
-  ["pinch-near", pinchPath(() => LOD_CHAR_PX, () => LOD_CHARS_PX)],
-  ["pinch-through", pinchPath(fitCell, () => LOD_CHARS_PX)],
-];
-
-/**
- * Lets the drawing go and makes it again from nothing, on a new canvas: the fallback of
- * file 08 section 7 where a lost context does not come back. Returns 1 where a context was
- * had and 0 where none could be.
- */
-async function renew() {
-  const old = scene;
-  const oldAtlas = atlas;
-  const fresh = document.createElement("canvas");
-  fresh.id = "stage";
-  canvas.replaceWith(fresh);
-  canvas = fresh;
-  try {
-    oldAtlas?.destroy();
-  } catch {
-    // its context is gone
-  }
-  old.destroy();
-  scene = null;
-  atlas = null;
-  try {
-    await makeScene();
-    if (!scene.gl || scene.gl.isContextLost() || scene.webglVersion !== 2) return 0;
-    // The atlas is made again only where the drawing had one: the sleep part alone has none,
-    // and no face to draw one with.
-    if (oldAtlas) {
-      atlas = new Atlas(PIXI, scene.renderer, face, window.devicePixelRatio, maxTexture, null);
-      scene.setAtlas(atlas);
-    }
-    return 1;
-  } catch (error) {
-    line("error", { part, text: String(error) });
-    return 0;
-  }
-}
-
-/** Draws the known tile in the middle and reads its square back: 1 where it has its colour. */
-function knownSquare() {
-  if (!scene || !scene.gl || scene.gl.isContextLost()) return 0;
-  const known = scene.knownTile();
-  scene.frame({ x: known.x, y: known.y, cell: KNOWN_CELL });
-  return sameColour(scene.readPixel(scene.width / 2, scene.height / 2), known.colour) ? 1 : 0;
-}
-
-/** The ink of the known glyphs, as fields of a line that the form does not list. */
-function inkFields() {
-  const ink = scene.inkCounts();
-  return { ink_small: ink.small, ink_large: ink.large };
-}
-
+/** Waits for an event of the context (`lost` or `restored`), for at most `ms`: 1 where it came. */
 function waitForContext(kind, ms) {
   return new Promise((resolve) => {
     const started = performance.now();
@@ -561,32 +1160,457 @@ function waitForContext(kind, ms) {
 }
 
 /**
- * A scripted run's trials of what the sleep part of the owner's session reaches: a context
- * lost by WebGL's own extension and restored, and one lost and not restored, where the
- * drawing is made again. They write lines that the form does not list, and no `context` line.
+ * Lets the drawing go and makes it again from what the page keeps, on a new canvas: the
+ * fallback of file 08 section 7 where a lost context does not come back. A new application
+ * and context; the atlas's pages sent again from the alpha kept of each; the marks' pictures
+ * from their kept pixels; and every sheet's scene built again from the reply and the states
+ * kept, sent to the graphics chip, and drawn. Returns 1 where a context was had and 0 where
+ * none could be.
  */
-async function trials() {
-  part = "trial";
+async function renew() {
+  const old = app;
+  const fresh = document.createElement("canvas");
+  fresh.id = "stage";
+  canvas.replaceWith(fresh);
+  canvas = fresh;
+  for (const scene of Object.values(scenes)) {
+    try {
+      scene.destroy();
+    } catch {
+      // its context is gone
+    }
+  }
+  try {
+    old.destroy();
+  } catch {
+    // its context is gone
+  }
+  app = null;
+  try {
+    await makeApp();
+    const gl = app.renderer.gl;
+    if (!gl || gl.isContextLost() || !(gl instanceof WebGL2RenderingContext)) return 0;
+    layoutStage(stage.kind);
+    if (atlas) atlas.renew(app.renderer);
+    pictures.source = pictureSource(PIXI, pictures);
+    for (const sheet of Object.keys(scenes)) {
+      scenes[sheet] = buildScene(sheet);
+      scenes[sheet].prime(app.renderer);
+    }
+    drawStill(scenes.mid, wakeCamera());
+    return 1;
+  } catch (error) {
+    line("error", { part, text: String(error) });
+    return 0;
+  }
+}
+
+// ---------------------------------------------------------------- the session's furniture
+
+/** Whether the harness read mains power with Low Power Mode off as it started. */
+const onMains = (power) => power.source === "ac" && power.low_power === "0";
+
+/**
+ * The screen shown where the `power` line does not say mains power with Low Power Mode off: what
+ * was read, how to put it right, and that Return goes on all the same.
+ */
+function powerScreen(power) {
+  const said = [];
+  if (power.source === "battery") said.push("The laptop is running on its battery.");
+  else if (power.source !== "ac") said.push("The harness could not read whether the laptop is on mains power.");
+  if (power.low_power === "1") said.push("Low Power Mode is on.");
+  else if (power.low_power !== "0") said.push("The harness could not read whether Low Power Mode is on.");
+  return `<p class="warn">${said.join(" ")}</p>
+    <p>The speed of the map is measured on mains power with Low Power Mode off. Plug in the
+    laptop's power adapter, and in System Settings, under Battery, set Low Power Mode to Never.
+    Then close the harness with <kbd>Command</kbd> and <kbd>Q</kbd> and start it again: it reads
+    both only as it starts.</p>
+    <p>Or press <kbd>Return</kbd> to go on all the same. Everything is measured as it is, but the
+    two results of speed then have no verdict.</p>`;
+}
+
+/** An answer of the owner's, written only in a session by hand. */
+function answer(name, value) {
+  if (!plan.scripted) line("answer", { name, value });
+}
+
+/**
+ * The owner's answer to a question, as 1 for yes and 0 for no. A scripted run, which passes
+ * the question by N, writes no answer.
+ */
+async function question(name, title, text, place = "low") {
+  show(title, `${text}<p>Press <kbd>Y</kbd> for yes or <kbd>N</kbd> for no.</p>`, place);
+  const k = await key(["y", "n"], "n");
+  const value = k === "y" ? 1 : 0;
+  if (name) {
+    answer(name, value);
+    await flush();
+  }
+  return value;
+}
+
+/**
+ * An owner's leg: the sheet drawn at `start` behind the panel, Return, then the owner's fingers
+ * move the camera, `p` kept between `min` and `max`, for `secs`. A scripted run shows the panel
+ * and passes it, and makes no leg of the owner's.
+ */
+async function ownerLeg(name, scene, start, min, max, secs, title, html) {
+  drawStill(scene, start);
+  show(title, `${html}<p>Press <kbd>Return</kbd> to begin.</p>`, "low");
+  await key(["Enter"], "Enter");
+  if (plan.scripted) return;
+  hands.slides = 0;
+  hands.pinches = 0;
+  setHands(scene, { ...start }, min, max);
+  hands.on = true;
+  await leg(name, scene, {
+    secs,
+    hand: true,
+    pFrom: min,
+    pTo: max,
+    path: () => ({ ...hands.camera }),
+    about: "Slide and pinch with two fingers; F for a flicker, G for something late.",
+  });
+  hands.on = false;
+  // A line that the form does not list: how many events the fingers gave.
+  line("input", { leg: name, slides: hands.slides, pinches: hands.pinches });
+  await flush();
+}
+
+// ---------------------------------------------------------------- part 1: reading
+
+/** A value moved by one step up (`by` 1) or down (-1), held to its range, on its steps. */
+function stepped(value, range, by) {
+  const n = Math.min(Math.round(range.most / range.step), Math.max(Math.round(range.least / range.step), Math.round(value / range.step) + by));
+  return Math.round(n * range.step * 1e6) / 1e6;
+}
+
+/** The band of the reading part: the three values, the distance and the sheet, with their keys. */
+function readingBand(camera, sheet) {
+  const where = sheet === "day" ? "the first day's sheet" : "the sheet of 13,000 words";
+  return (
+    `Characters begin at ${values.readLow.toFixed(2)} and are in full at ${values.readHigh.toFixed(2)} px to a unit ([ and ]). ` +
+    `Height ${values.height.toFixed(2)} (; and '). Pale ink ${values.unmet.toFixed(2)} (9 and 0). ` +
+    `Now ${camera.p.toFixed(2)} px to a unit, on ${where} (Q). R: to where characters are in full. Return keeps the values.`
+  );
+}
+
+/**
+ * Part 1, reading (the plan's section 2, part 1, and the leg `owner-read`): the first day's
+ * sheet opens as 4.7 opens a sheet; the owner reads with two fingers and with `=` and `-`, and
+ * sets three values by eye: `[` and `]` the lower end of `read_px`, whose upper end stays a
+ * third over it; `;` and `'` the height of a character; `9` and `0` `unmet_ink`. R brings the
+ * sheet to the upper end of `read_px`, and Q changes between `day` and `mid`; each sheet opens
+ * as 4.7 has it the first time it is shown, and keeps its place after. Every change of a value
+ * takes effect in the next frame, since all three are uniforms, and is written as a `set` line.
+ * Return keeps the values for the rest of the session, as `answer` lines and two `open` lines,
+ * and the two questions are then asked on the view of `look`. A scripted run plays the presses
+ * of PLAYED.
+ */
+async function readingPart() {
+  part = "reading";
+  const title = partTitle(1, "reading");
+  /** Each sheet's camera in this part, from the first time it is shown. */
+  const where = {};
+  let sheet = "day";
+  const open = (name, kept) => {
+    const o = opening(scenes[name]);
+    line("open", { sheet: name, p: o.p, whole_p: o.whole, how: o.how, read_high: values.readHigh, kept });
+    return o;
+  };
+  const showSheet = (name) => {
+    if (!where[name]) where[name] = { cx: 0, cy: 0, p: open(name, 0).p };
+    sheet = name;
+    setHands(scenes[name], where[name], furthestP(scenes[name]), P_NEAR);
+  };
+  showSheet("day");
+  await flush();
+  drawStill(scenes.day, where.day);
+  show(
+    title,
+    `<p>The first day's sheet, in the bundled Chinese face. Read it as you like: slide with two
+     fingers, pinch to come nearer or go further, or press <kbd>=</kbd> and <kbd>-</kbd>.</p>
+     <p>Set three values by eye, so that the smallest characters can still be read:</p>
+     <ul>
+       <li><kbd>[</kbd> and <kbd>]</kbd> lower and raise the size at which characters begin to
+       show, by a quarter of a px to a unit. They are in full a third above it.</li>
+       <li><kbd>;</kbd> and <kbd>'</kbd> make each character smaller and larger.</li>
+       <li><kbd>9</kbd> and <kbd>0</kbd> make the characters of unmet words, on the white
+       tiles, paler and darker.</li>
+       <li><kbd>R</kbd> brings the sheet to the size at which characters are first in full.</li>
+       <li><kbd>Q</kbd> changes between the first day's sheet and a sheet of 13,000 words.</li>
+     </ul>
+     <p>The band beneath the sheet shows the values. The first <kbd>Return</kbd> begins the
+     reading. A later <kbd>Return</kbd> keeps the values for the rest of the session, so press
+     it when they are as you want them. A <kbd>Return</kbd> in the first two seconds of the
+     reading does nothing, so that a press by habit does not end it. You have up to ten
+     minutes.</p>
+     <p>Press <kbd>Return</kbd> to begin.</p>`,
+  );
+  await key(["Enter"], "Enter");
+
+  let ended = false;
+  const changed = (name, value) => line("set", { name, value, at: sinceLegBegan(), p: hands.camera.p });
+  /** A change of `read_px`, which moves `p_far` and so the furthest view. */
+  const readTo = (low) => {
+    values.readLow = low;
+    values.readHigh = low * HIGH_OVER_LOW;
+    hands.min = furthestP(hands.scene);
+    zoomAt(hands.camera.p);
+  };
+  const onKey = (event) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const k = keyOf(event.code);
+    const valueKey = ["[", "]", ";", "'", "9", "0"].includes(k);
+    if (k === null || (event.repeat && !valueKey)) return;
+    if (k === "Enter") {
+      event.preventDefault();
+      const at = sinceLegBegan();
+      if (at < EARLY_RETURN_MS) {
+        // A line that the form does not list: a Return that did nothing, too early in the leg.
+        line("early", { key: "Enter", leg: "owner-read", at });
+      } else {
+        ended = true;
+      }
+    } else if (k === "[" || k === "]") {
+      const next = stepped(values.readLow, READ_LOW, k === "]" ? 1 : -1);
+      if (next !== values.readLow) {
+        readTo(next);
+        changed("read_px_low", next);
+      }
+    } else if (k === ";" || k === "'") {
+      const next = stepped(values.height, HEIGHT, k === "'" ? 1 : -1);
+      if (next !== values.height) {
+        values.height = next;
+        changed("char_height", next);
+      }
+    } else if (k === "9" || k === "0") {
+      const next = stepped(values.unmet, UNMET, k === "0" ? 1 : -1);
+      if (next !== values.unmet) {
+        values.unmet = next;
+        changed("unmet_ink", next);
+      }
+    } else if (k === "q") {
+      showSheet(sheet === "day" ? "mid" : "day");
+      changed("sheet", sheet);
+    } else if (k === "r") {
+      zoomAt(values.readHigh);
+    }
+  };
+  window.addEventListener("keydown", onKey);
+  hands.slides = 0;
+  hands.pinches = 0;
+  hands.on = true;
+  /**
+   * A scripted run's presses, timed from the leg's first frame, the clock by which a Return in
+   * the first EARLY_RETURN_MS does nothing, so that the played Return ends the leg.
+   */
+  const playFrom = (k) => {
+    if (!plan.scripted || k !== 0) return;
+    PLAYED.forEach((pressed, n) =>
+      setTimeout(() => {
+        tell(`the key ${pressed} played in the reading part`);
+        play(pressed);
+      }, PLAYED_FROM_MS + n * PLAYED_EVERY_MS),
+    );
+  };
+  // The leg's least `p`, as planned: the furthest view of either sheet at the least `read_px`.
+  const least = { readLow: READ_LOW.least };
+  const pFrom = Math.min(furthestP(scenes.day, least), furthestP(scenes.mid, least));
+  await leg("owner-read", () => scenes[sheet], {
+    secs: READ_S,
+    hand: true,
+    pFrom,
+    pTo: P_NEAR,
+    path: () => (ended ? null : { ...hands.camera }),
+    after: playFrom,
+    band: (camera) => readingBand(camera, sheet),
+  });
+  hands.on = false;
+  window.removeEventListener("keydown", onKey);
+  // A line that the form does not list: how many events the fingers gave.
+  line("input", { leg: "owner-read", slides: hands.slides, pinches: hands.pinches });
+
+  answer("read_px_low", values.readLow);
+  answer("read_px_high", values.readHigh);
+  answer("char_height", values.height);
+  answer("unmet_ink", values.unmet);
+  open("day", 1);
+  open("mid", 1);
+  await flush();
+  tell(`the values kept: read_px ${num(values.readLow)} to ${num(values.readHigh)}, height ${num(values.height)}, unmet_ink ${num(values.unmet)}`);
+  await look();
+  await question(
+    "readable",
+    title,
+    "<p>At the size where the range you set draws characters in full, they can be read. Is that so?</p>",
+  );
+  await question(
+    "pale_readable",
+    title,
+    "<p>At that size, the pale characters of an unmet word are plainly paler than the black ones, and can still be read. Is that so?</p>",
+  );
+}
+
+/**
+ * The view the reading part's two questions are asked on (decision 5 of the repair of round 5a,
+ * and the form's `look` line): once the leg `owner-read` has ended and the values are kept, the
+ * sheet `mid` on its middle at the kept upper end of `read_px`, with the kept values, drawn in
+ * one frame and then left still while the questions stand, their panel low beneath it. It is
+ * drawn outside any leg, so nothing of it is counted in `owner-read`, and a scripted run draws
+ * it as a session by hand does.
+ */
+async function look() {
+  const scene = scenes.mid;
+  const camera = { cx: 0, cy: 0, p: values.readHigh };
+  drawStill(scene, camera);
+  await painted();
+  line("look", { sheet: scene.name, p: camera.p });
+  await flush();
+  const d = scene.drawn;
+  tell(`the look: ${scene.name} on its middle at p ${num(camera.p)}, characters at strength ${num(scene.strengths.sr)}, ${d.chars} characters and ${d.plates} plates drawn`);
+}
+
+// ---------------------------------------------------------------- parts 2 to 4
+
+/** Part 2, speed: five legs by themselves, then the owner's two. */
+async function speedPart() {
+  part = "speed";
+  const title = partTitle(2, "speed");
+  show(
+    title,
+    `<p>Nothing to do for about two minutes: the page moves the map by itself. Watch it, and
+     press <kbd>F</kbd> or <kbd>G</kbd> as you see something. Then it asks for you twice.</p>
+     <p>Press <kbd>Return</kbd> to begin.</p>`,
+  );
+  await key(["Enter"], "Enter");
+  await far60k();
+  await pinch60k();
+  await most("most-13k", scenes.mid);
+  await most("most-60k", scenes.full);
+  await mostWide();
+  const full = scenes.full;
+  const far = furthestP(full);
+  await ownerLeg(
+    "owner-far",
+    full,
+    { cx: 0, cy: 0, p: far },
+    far,
+    values.readLow,
+    OWNER_S,
+    title,
+    `<p>The largest sheet, of 60,000 words, at its furthest view. For thirty seconds, move about
+     it with two fingers: slide to move, and pinch to come nearer, as far as the page lets you,
+     and further again.</p>`,
+  );
+  await question("stutter_far", title, "<p>Did the sheet stutter?</p>");
+  const pMost = values.readLow * MOST_OVER_LOW;
+  await ownerLeg(
+    "owner-most",
+    full,
+    { cx: 0, cy: 0, p: pMost },
+    values.readLow,
+    values.readHigh,
+    OWNER_S,
+    title,
+    "<p>The same sheet, at the size that puts the most characters on the screen. For thirty seconds, slide it with two fingers, and pinch a little.</p>",
+  );
+  await question("stutter_most", title, "<p>Did the sheet stutter?</p>");
+}
+
+/** Part 3, steadiness: four legs by themselves, then the owner's `owner-steady`. */
+async function steadinessPart() {
+  part = "steadiness";
+  const title = partTitle(3, "steadiness");
+  show(
+    title,
+    `<p>Nothing to do for about a minute: the page slides the sheet of 13,000 words slowly at
+     three sizes, then pinches it from the furthest view to the nearest and back. Watch it, and
+     press <kbd>F</kbd> the moment something blinks or flickers, and <kbd>G</kbd> the moment
+     something comes late, or appears or goes while the sheet only slides. Then it asks for
+     you.</p>
+     <p>Press <kbd>Return</kbd> to begin.</p>`,
+  );
+  await key(["Enter"], "Enter");
+  await slides();
+  await pinchSteps();
+  const mid = scenes.mid;
+  const far = furthestP(mid);
+  await ownerLeg(
+    "owner-steady",
+    mid,
+    { cx: 0, cy: 0, p: far },
+    far,
+    P_NEAR,
+    STEADY_S,
+    title,
+    `<p>For sixty seconds, move about the sheet with two fingers: slide it, and pinch from the
+     furthest view to the nearest and back, resting at sizes of your choice. Press <kbd>F</kbd>
+     the moment something blinks or flickers, and <kbd>G</kbd> the moment something comes late,
+     or appears or goes while the sheet only slides.</p>`,
+  );
+  await question(
+    "steady",
+    title,
+    "<p>Nothing blinked, nothing came late, and nothing came or went while the sheet only slid. Is that so?</p>",
+  );
+}
+
+/** Part 4, the marks (`owner-marks`): `mid` at its furthest view, with the regions' marks. */
+async function marksPart() {
+  part = "marks";
+  const title = partTitle(4, "the marks");
+  const mid = scenes.mid;
+  const far = furthestP(mid);
+  await ownerLeg(
+    "owner-marks",
+    mid,
+    { cx: 0, cy: 0, p: far },
+    far,
+    values.readLow,
+    OWNER_S,
+    title,
+    `<p>The sheet of 13,000 words at its furthest view, with the marks of its regions: each a
+     picture on a round disc. The pictures are stand-ins, drawn for the design, and not the
+     program's own. For thirty seconds, look at them. You may slide, and pinch a little nearer,
+     but not as far as the characters.</p>`,
+  );
+  await question("marks_clear", title, "<p>The marks read as marks, and not as clutter. Is that so?</p>");
+}
+
+// ---------------------------------------------------------------- part 5: sleep
+
+/**
+ * A scripted run's trials of what the sleep part of the owner's session reaches: a context
+ * lost by WebGL's own extension and restored, and one lost and not restored, where the drawing
+ * is made again from what the page keeps. Each compares the known pixels after with those
+ * before. They write lines that the form does not list (`trial-restore`, `trial-renew`), and
+ * no `context` line.
+ */
+async function contextTrials() {
+  part = "context-trial";
+  const before = knownPixels();
   await nextFrame();
   clearContextSeen();
   let started = performance.now();
-  let lose = scene.gl.getExtension("WEBGL_lose_context");
+  let lose = app.renderer.gl.getExtension("WEBGL_lose_context");
+  if (!lose) {
+    line("trial-restore", { lost: 0, restored: 0, pixel_ok: 0, extension: 0 });
+    await flush();
+    return;
+  }
   lose.loseContext();
   const lost = await waitForContext("lost", 3000);
-  const asked = performance.now();
   lose.restoreContext();
   const restored = await waitForContext("restored", 10000);
-  // The known square as the handler of the restoration read it back, before any other frame.
-  const first = contextSeen.frame;
-  await atlasBack;
   await nextFrame();
+  const back = restored ? knownPixels() : null;
   line("trial-restore", {
     lost,
     restored,
-    first_pixel_ok: first ? first.pixelOk : 0,
-    first_ms: first ? first.at - asked : -1,
-    pixel_ok: knownSquare(),
-    ...inkFields(),
+    pixel_ok: sameKnown(before, back),
+    before: (before ?? []).join(","),
+    after: (back ?? []).join(","),
     ms: performance.now() - started,
   });
   await flush();
@@ -594,41 +1618,48 @@ async function trials() {
   await nextFrame();
   clearContextSeen();
   started = performance.now();
-  lose = scene.gl.getExtension("WEBGL_lose_context");
+  lose = app.renderer.gl.getExtension("WEBGL_lose_context");
   lose.loseContext();
   const lostAgain = await waitForContext("lost", 3000);
   const had = await renew();
   await nextFrame();
+  const renewed = had ? knownPixels() : null;
   line("trial-renew", {
     lost: lostAgain,
-    renewed_ok: had ? knownSquare() : 0,
-    ...(had ? inkFields() : { ink_small: 0, ink_large: 0 }),
+    renewed: had,
+    pixel_ok: sameKnown(before, renewed),
+    before: (before ?? []).join(","),
+    after: (renewed ?? []).join(","),
     ms: performance.now() - started,
   });
   await flush();
   tell("the trials of the context are made");
 }
 
-/** Statement 4: the machine put to sleep by the owner's key, and the drawing after waking. */
-async function sleepPart(title, screen) {
+/**
+ * Part 5, sleep (statement 4): the key S puts the machine to sleep through `pmset sleepnow`;
+ * after waking the page waits for the context to come back, makes it anew where it did not,
+ * compares the known pixels with those read before, runs the leg `wake`, asks whether the sheet
+ * was there, and writes the `context` line. A scripted run makes the trials of the context in
+ * its place, and passes the panel by N, which leaves the sleep out.
+ */
+async function sleepPart(title) {
   part = "sleep";
-  const known = scene.knownTile();
-  scene.frame({ x: known.x, y: known.y, cell: KNOWN_CELL });
-  const before = knownSquare();
+  if (plan.scripted) await contextTrials();
+  part = "sleep";
+  const before = knownPixels();
   show(
     title,
-    `<p>The sheet is drawn behind this box. Press <kbd>S</kbd> and the harness puts the machine
+    `<p>The sheet is drawn above this box. Press <kbd>S</kbd> and the harness puts the machine
      to sleep. When the screen has gone dark, wait about ten seconds, then wake the machine with
-     a key, and unlock it if it asks. Then look at once whether the sheet is there, and wait:
-     the page goes on by itself after a few seconds.</p>
+     a key, and unlock it if it asks. Look at once whether the sheet is there, and wait: the page
+     goes on by itself after a few seconds.</p>
      <p>If the machine does not sleep, press <kbd>N</kbd> to leave this part out.</p>`,
     "low",
   );
-  // A scripted run passes this panel by N, which leaves the part out: it never asks the
-  // machine to sleep.
   const k = await key(["s", "n"], "n");
   if (k === "n") {
-    line("sleep", { slept: 0, before_ok: before });
+    line("sleep", { slept: 0 });
     await flush();
     return;
   }
@@ -651,68 +1682,65 @@ async function sleepPart(title, screen) {
     left = true;
   });
   // The page's clock stops while the machine sleeps: a pause longer than SLEEP_GAP_MS is the
-  // sleep, seen by this loop or by an event of the context, whichever comes first.
+  // sleep, seen by this loop or by an event of the context or of the page, whichever comes first.
   watch.on = true;
   watch.last = Date.now();
   watch.gap = 0;
   watch.wokeAt = null;
+  watch.hidden = false;
   while (watch.wokeAt === null && !left) {
     await wait(200);
     tick();
   }
   watch.on = false;
-  const gap = watch.gap;
   if (watch.wokeAt === null) {
-    line("sleep", { slept: 0, before_ok: before, refused: refused ? 1 : 0 });
+    line("sleep", { slept: 0, refused: refused ? 1 : 0 });
     await flush();
     return;
   }
-  // Awake once the page is shown again and the web view gives it a frame.
+  // Awake once the page is shown again and the web view gives it a frame: behind a lock screen
+  // the page is hidden when it wakes, and no frame comes until it is shown.
   await nextFrame();
+  const lockScreen = watch.hidden ? 1 : 0;
   const woke = performance.now();
   show(title, "<p>Welcome back. Nothing to do: wait a few seconds.</p>", "low");
   await wait(RESTORE_WAIT_MS);
-  await atlasBack;
   part = "sleep-after";
-  const lost = contextSeen.lost > 0 || (scene.gl ? scene.gl.isContextLost() : true) ? 1 : 0;
-  const restored = contextSeen.restored > 0 && !scene.gl.isContextLost() ? 1 : 0;
+  const gl = app.renderer.gl;
+  const lost = contextSeen.lost > 0 || gl.isContextLost() ? 1 : 0;
+  const restored = contextSeen.restored > 0 && !gl.isContextLost() ? 1 : 0;
   let renewed = 0;
-  let renewedOk = 0;
   let noContext = 0;
   if (lost && !restored) {
     renewed = 1;
-    const had = await renew();
-    if (!had) noContext = 1;
-    await nextFrame();
-    renewedOk = had ? knownSquare() : 0;
+    if (!(await renew())) noContext = 1;
   }
   await nextFrame();
-  const pixelOk = noContext ? 0 : knownSquare();
+  const after = noContext ? null : knownPixels();
+  const pixelOk = sameKnown(before, after);
   line("sleep", {
     slept: 1,
-    gap_ms: gap,
-    before_ok: before,
+    gap_ms: watch.gap,
     wait_ms: performance.now() - woke,
     refused: refused ? 1 : 0,
-    ...(noContext ? { ink_small: 0, ink_large: 0 } : inkFields()),
+    before: (before ?? []).join(","),
+    after: (after ?? []).join(","),
   });
   await flush();
-  if (!noContext) await leg("wake", WAKE_S, farPath, { screen });
+  if (!noContext) {
+    const camera = wakeCamera();
+    await leg("wake", scenes.mid, { secs: WAKE_S, pFrom: camera.p, pTo: camera.p, path: () => ({ ...camera }) });
+  }
   const sheetBack = await question(
-    "sheet-back",
+    "sheet_back",
     title,
     "<p>When the screen came back, was the sheet there, drawn as it was before the sleep?</p>",
-  );
-  const lockScreen = await question(
-    null,
-    title,
-    "<p>Did the lock screen come between, asking for your password or your finger before the harness showed again?</p>",
   );
   line("context", {
     lost,
     restored,
     renewed,
-    renewed_ok: renewedOk,
+    renewed_ok: renewed ? (noContext ? 0 : pixelOk) : 1,
     pixel_ok: pixelOk,
     lock_screen: lockScreen,
     no_context: noContext,
@@ -721,178 +1749,138 @@ async function sleepPart(title, screen) {
   return sheetBack;
 }
 
+/**
+ * `--sleep`: the sleep part alone, so that a sleep that went wrong does not cost the owner the
+ * whole session again. It needs the sheet `mid`, asked for once and written into no `reply`
+ * line, and its scene, with the plates, the squares and the marks and no atlas. Its session
+ * holds statement 4 alone, with the line `alone part=sleep`.
+ */
+async function sleepAlone() {
+  show(
+    "F.6: the sleep part alone",
+    `<p>This session measures one part of the map's test alone: whether the sheet is drawn again
+     after the machine sleeps. It takes about two minutes.</p>
+     <p>Press <kbd>Return</kbd> to begin. The window goes to full screen.</p>`,
+  );
+  await key(["Enter"], "Enter");
+  if (!plan.scripted) {
+    await invoke("set_full", { on: true });
+    await settle();
+  }
+  line("alone", { part: "sleep" });
+  part = "start";
+  show("Starting", "<p>Nothing to do: wait a few seconds.</p>");
+  await painted();
+  await makeApp();
+  layoutStage("file07");
+  for (const each of plan.sheets) raw(each);
+  await flush();
+  replies.mid = (await ask("mid", "json")).reply;
+  states.mid = await invoke("map_states", { sheet: "mid" });
+  makePictures();
+  // No trial is made here: the means is the one the trial chose on this machine.
+  scenes.mid = buildScene("mid");
+  scenes.mid.prime(app.renderer);
+  drawStill(scenes.mid, wakeCamera());
+  await sleepPart("The sleep part alone");
+  await done();
+}
+
 // ---------------------------------------------------------------- the session
 
 /**
- * What the introduction says of the power source and Low Power Mode, as the harness read
- * them at its start (src/power.rs): nothing where both are as the sheet asks.
+ * The start lines that follow the introduction: the stage, the face, the sheets, the trial of
+ * the scene's means, the atlas and the marks' pictures.
  */
-function powerNote(power) {
-  const said = [];
-  if (power.source === "battery") {
-    said.push("The laptop is running on its battery. Plug in its power adapter.");
-  } else if (power.source !== "ac") {
-    said.push("The harness could not read whether the laptop is on mains power. Check that its power adapter is plugged in.");
-  }
-  if (power.low_power === "1") {
-    said.push("Low Power Mode is on. Turn it off in System Settings, under Battery, by setting Low Power Mode to Never.");
-  } else if (power.low_power !== "0") {
-    said.push("The harness could not read whether Low Power Mode is on. Check in System Settings, under Battery, that Low Power Mode is set to Never.");
-  }
-  if (said.length === 0) return "";
-  return `<p class="warn">${said.join(" ")} Then close the harness with <kbd>Command</kbd> and
-    <kbd>Q</kbd> and start it again. You may also go on as it is: the log keeps what the harness
-    read, beside the results.</p>`;
+async function startParts(face) {
+  await makeApp();
+  layoutStage("file07");
+  line("face", face.fields);
+  for (const each of plan.sheets) raw(each);
+  await flush();
+  family = face.family;
+  part = "trial";
+  show("Starting", "<p>Nothing to do: the page tries its means of drawing, for about ten seconds.</p>", "low");
+  await painted();
+  const tried = await runTrials(PIXI, app, stage, plan.face.characters, family);
+  means = tried.means;
+  await flush();
+  part = "atlas";
+  show("Starting", "<p>Nothing to do: the page draws the characters, for up to a minute.</p>", "low");
+  await makeAtlas();
+  makePictures();
 }
 
 /**
- * A session, the owner's or a scripted run's. A scripted run makes every part that needs no
- * person, in legs of a few seconds; it shows each panel of the owner's session that a key
- * passes (the introduction, the two questions, the first panel of the sleep part and the
- * last) for a moment and passes it through the same function as the key, the sleep part by
- * its N; it makes no half minute, writes no answer, tries the page's ways back from a lost
- * context, and ends by itself. Its plan is the window's, so it never goes to full screen.
+ * A session, the owner's or a scripted run's, in the parts of the plan's section 2. A scripted
+ * run shows each panel for a moment and passes it through the same function as the key; it
+ * makes no leg of the owner's, writes no answer, never goes to full screen and never sleeps,
+ * and ends by itself.
  */
-async function session() {
-  const { scripted, screen } = plan;
-  const legS = scripted ? SCRIPTED_LEG_S : LEG_S;
-  const before = scripted ? 300 : 3000;
-  const parts = plan.again ? 6 : 5;
-  const title = (n, what) => `Part ${n} of ${parts}: ${what}`;
+async function session(face) {
+  const { scripted } = plan;
+  if (!onMains(plan.power)) {
+    show("Mains power", powerScreen(plan.power));
+    await key(["Enter"], "Enter");
+  }
   show(
     "F.6: the map at full size",
     `<p>This session measures whether the map of file 08 can be drawn at full size on this
-     machine: 60,000 tiles as squares, about 1,600 with their characters, the atlas of
-     characters in one texture, the drawing after the machine sleeps, and the reply that holds
-     every tile. It takes about ${plan.again ? "twelve" : "ten"} minutes, in ${parts} parts.
-     Most of it needs nothing but waiting; the page says when it needs you.</p>
-     <p>Before you begin: the laptop on mains power with Low Power Mode off, on its own
-     display, other applications closed, and nothing of the build running.</p>
-     ${powerNote(plan.power)}
-     ${
-       screen === "full"
-         ? "<p>The screen cannot show the drawing area of 1,400 by 900 points under its menu bar, so the window goes to full screen for the whole session.</p>"
-         : "<p>The legs are drawn in this window, and then made again at full screen.</p>"
-     }
-     <p>Press <kbd>Return</kbd> to begin.</p>
-     <p>Only where the sleep part of an earlier session went wrong: press <kbd>S</kbd> instead,
-     to go straight to the sleep part. It takes about two minutes and measures that part alone.</p>`,
+     laptop: the speed of a sheet of 60,000 words, whether anything blinks or comes late while
+     the sheet moves, the reading of the bundled Chinese face, the regions' marks, and the
+     drawing after the machine sleeps. It takes about twenty minutes, in five parts. Most of it
+     needs nothing but waiting; the page says when it needs you.</p>
+     <p>Whenever the map moves, by itself or by your fingers, press <kbd>F</kbd> the moment
+     something blinks or flickers, and <kbd>G</kbd> the moment something comes late, or appears
+     or goes while the sheet only slides. Press them as often as you see it.</p>
+     <p>Before you begin: the laptop on mains power with Low Power Mode off, on its own display,
+     other applications closed, and nothing of the build running.</p>
+     <p>Press <kbd>Return</kbd> to begin. The window goes to full screen.</p>`,
   );
-  const begin = await key(["Enter", "s"], "Enter");
-  if (screen === "full") {
+  await key(["Enter"], "Enter");
+  if (!scripted) {
     await invoke("set_full", { on: true });
     await settle();
   }
-  if (begin === "s") {
-    await sleepAlone();
-    return;
-  }
-
-  part = "replies";
-  tell("asking for the sheet");
-  show(title(1, "the sheet asked for"), "<p>Nothing to do: wait about ten seconds.</p>");
+  await startParts(face);
+  part = "start";
+  show("Starting", "<p>Nothing to do: wait while the page prepares the sheets, about a minute.</p>");
   await painted();
-  await replies();
-  await makeScene();
-
-  part = "statement-1";
-  show(
-    title(2, "the whole sheet as squares"),
-    "<p>Nothing to do for forty seconds: the page moves the map by itself. Then it asks for you.</p>",
-  );
-  await wait(before);
-  for (const [name, path] of statementOne) await leg(name, legS, path, { screen });
-  if (!scripted) {
-    await ownerLeg("owner-far", { x: 0, y: 0, cell: fitCell() }, fitCell() / 2, LOD_CHAR_PX - 0.1, screen);
-  }
-  await question(
-    "stutter-far",
-    title(2, "the whole sheet as squares"),
-    "<p>Did the drawing stutter at any time in this part, while the page moved the map or while you did?</p>",
-  );
-
-  part = "atlas";
-  tell("drawing the atlas");
-  show(title(3, "the atlas of characters"), "<p>Nothing to do: wait while the characters are drawn, up to a minute.</p>");
-  await atlasPart();
-
-  part = "statement-2";
-  show(
-    title(4, "the tiles with their characters"),
-    "<p>Nothing to do for a minute: the page moves the map by itself. Then it asks for you.</p>",
-  );
-  await wait(before);
-  for (const [name, path] of statementTwo) await leg(name, legS, path, { screen });
-  if (!scripted) {
-    await ownerLeg("owner-near", { x: 0, y: 0, cell: 40 }, LOD_CHAR_PX, LOD_CHARS_PX, screen);
-  }
-  await question(
-    "stutter-near",
-    title(4, "the tiles with their characters"),
-    "<p>Did the drawing stutter at any time in this part, while the page moved the map or while you did?</p>",
-  );
-
-  let n = 5;
-  if (plan.again) {
-    part = "again";
-    show(
-      title(n, "the same at full screen"),
-      "<p>Nothing to do for about two minutes: the window goes to full screen and the page moves the map again.</p>",
-    );
-    await wait(2000);
-    await invoke("set_full", { on: true });
-    await settle();
-    for (const [name, path] of [...statementOne, ...statementTwo]) {
-      await leg(name, LEG_S, path, { screen: "full", again: true });
-    }
-    await invoke("set_full", { on: false });
-    await settle();
-    n += 1;
-  }
-
-  if (scripted) await trials();
-  await sleepPart(title(n, "sleep"), screen);
+  await askReplies();
+  await makeScenes();
+  hide();
+  part = "shader";
+  await shaderCheck();
+  await readingPart();
+  await speedPart();
+  await steadinessPart();
+  await marksPart();
+  await sleepPart(partTitle(5, "sleep"));
   await done();
 }
 
 /**
- * The sleep part alone, from the introduction's key S, so that a sleep that went wrong does
- * not cost the owner the whole session again. It needs only the sheet, asked for once and
- * written into no `reply` line, and the scene, with no atlas. Its session holds statement 4
- * alone; the reckoning is run on each session for the statements it holds.
+ * The last panel: where the log is, in text that can be copied, and that the lead works out
+ * the results: the owner makes no folder and runs no reckoning. The `done` line is written once
+ * the panel is passed, so that it is the log's last line.
  */
-async function sleepAlone() {
-  const title = (n, what) => `Part ${n} of 2: ${what}`;
-  // The form lists this line, and the reckoning adds a sentence to the note of statement 4:
-  // this session is the sleep part alone.
-  line("alone", { part: "sleep" });
-  part = "replies";
-  tell("asking for the sheet once, for the sleep part alone");
-  show(title(1, "the sheet asked for"), "<p>Nothing to do: wait a few seconds.</p>");
-  await painted();
-  sheet = (await ask("json")).sheet;
-  await makeScene();
-  await sleepPart(title(2, "sleep"), plan.screen);
-  await done();
-}
-
-/** The last panel: where the log is and how to work out the results, in text that can be copied. */
 async function done() {
   part = "done";
-  const results = `${plan.session}-results`;
+  await flush();
   show(
     "The session is done",
-    `<p>Thank you. The log is in <code>${plan.session}</code>. To work out the results, run these
-     two lines in a terminal at the top of the repository:</p>
-     <p><code>mkdir -p ${results}</code></p>
-     <p><code>python3 harness/F.6/reckon.py --session ${plan.session} --results ${results}</code></p>
-     <p>The text of this box can be selected and copied with <kbd>Command</kbd> and <kbd>C</kbd>,
-     and the terminal that started the harness shows the session's folder too.</p>
+    `<p>Thank you. The session's log is in this folder:</p>
+     <p><code>${plan.session}</code></p>
+     <p>Make no folder and run no reckoning: tell the lead that the session is done, and the
+     lead works out the results. The terminal that started the harness shows the same folder as
+     its last line once the harness has closed, and the text of this box can be selected and
+     copied with <kbd>Command</kbd> and <kbd>C</kbd>.</p>
      <p>Press <kbd>Return</kbd> to close the harness.</p>`,
     "middle",
     true,
   );
   await key(["Enter"], "Enter");
+  line("done");
   await flush();
   if (!plan.scripted) await invoke("set_full", { on: false }).catch(() => {});
   await invoke("finish", { code: 0 });
@@ -903,7 +1891,7 @@ let failing = false;
 async function failed(error) {
   if (failing) return;
   failing = true;
-  const text = error && error.stack ? `${error}` : String(error);
+  const text = error && error.stack ? `${error} ${error.stack.split("\n")[1] ?? ""}` : String(error);
   line("error", { part, text });
   await flush().catch(() => {});
   await tell(`error in ${part}: ${text}`);
@@ -917,12 +1905,66 @@ async function failed(error) {
 window.addEventListener("error", (event) => failed(event.error ?? event.message));
 window.addEventListener("unhandledrejection", (event) => failed(event.reason));
 
+/**
+ * The precision that the web view gives a fragment shader's `mediump` and `highp` floats, from
+ * a small context of its own, which is let go at once.
+ */
+function shaderPrecision() {
+  const probe = document.createElement("canvas");
+  probe.width = 1;
+  probe.height = 1;
+  const gl = probe.getContext("webgl2");
+  if (!gl) return { mediump_range: 0, mediump_bits: 0, highp_range: 0, highp_bits: 0 };
+  const medium = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.MEDIUM_FLOAT);
+  const high = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
+  gl.getExtension("WEBGL_lose_context")?.loseContext();
+  return {
+    mediump_range: medium.rangeMax,
+    mediump_bits: medium.precision,
+    highp_range: high.rangeMax,
+    highp_bits: high.precision,
+  };
+}
+
+/**
+ * Written once at the start of every session: the screen in points beside the pixel ratio and
+ * the panel's own size in pixels, which the application read as it started (0 where it could
+ * not), and the shader's precision.
+ */
+async function startLines() {
+  line("display", {
+    screen_width: window.screen.width,
+    screen_height: window.screen.height,
+    ratio: window.devicePixelRatio,
+    panel_width: plan.panel_width,
+    panel_height: plan.panel_height,
+  });
+  line("precision", shaderPrecision());
+  await flush();
+}
+
 async function main() {
   plan = await invoke("harness_plan", { width: window.innerWidth, height: window.innerHeight });
+  await startLines();
   if (!PIXI || !PIXI.Application) {
     throw new Error("PixiJS is not on the page: run the sheet's set-up command, then build again");
   }
-  await session();
+  if (plan.sleep) {
+    await sleepAlone();
+    return;
+  }
+  const face = await loadFace();
+  if (face.family === null) {
+    // A session by hand without the bundled face: statements 3 and 12 are about that face, so
+    // the harness does not fall back to the system's, and the session ends here.
+    line("face", face.fields);
+    await flush();
+    show("The bundled face is missing", "<p>The bundled face is missing. Tell the lead.</p><p>Press <kbd>Return</kbd> to close the harness.</p>");
+    await key(["Enter"]);
+    await invoke("finish", { code: 1 });
+    return;
+  }
+  await session(face);
 }
 
 main().catch(failed);

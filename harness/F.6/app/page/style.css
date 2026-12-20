@@ -89,6 +89,7 @@ body {
   border: 1px solid #c8cbc7;
   border-radius: 6px;
   font-size: 14px;
+  max-width: min(640px, 80vw);
   display: none;
 }
 

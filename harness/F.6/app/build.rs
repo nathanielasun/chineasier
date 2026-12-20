@@ -33,6 +33,13 @@ fn main() {
     for path in ["page", "src", "build.rs", "Cargo.toml", "tauri.conf.json"] {
         println!("cargo:rerun-if-changed={path}");
     }
+    // The prepared face, which git ignores and which the sheet's set-up copies in before the
+    // build, is embedded with the page. It is named where it is, since cargo builds again each
+    // time for a path that does not exist; where it is not, the page's folder above sees it
+    // come.
+    if here.join("page").join("face").is_dir() {
+        println!("cargo:rerun-if-changed=page/face");
+    }
     // The commit changes with HEAD, with the branch it names, and with a commit or a stage.
     for name in ["HEAD", "index", "packed-refs"] {
         rerun_on_git_path(&here, name);

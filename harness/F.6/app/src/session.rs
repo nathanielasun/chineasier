@@ -1,9 +1,10 @@
 //! A session's folder and its log, in the form of harness/F.6/SESSION.md.
 //!
 //! A session is a folder under `data/harness/F.6/` at the top of the repository, which git
-//! ignores, named by the moment it began in UTC, with `-scripted` after it for an agent's
-//! run. It holds one file, `session.log`. The application writes into its first line the
-//! commit it was built on, as it starts, and appends what the page sends.
+//! ignores, or for a scripted run started with `--into DIR` under `DIR`, so that a test writes
+//! nothing under `data/`. It is named by the moment it began in UTC, with `-scripted` after it
+//! for an agent's run, and holds one file, `session.log`. The application writes into its first
+//! line the commit it was built on, as it starts, and appends what the page sends.
 
 use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
@@ -23,15 +24,22 @@ pub fn repository() -> PathBuf {
 }
 
 pub struct Session {
-    /// The session's folder, from the top of the repository.
+    /// The session's folder, from the top of the repository, or its full path where it is under
+    /// a folder given with `--into`.
     pub name: String,
+    /// The session's folder, its full path, which the harness prints as its last line.
+    pub folder: PathBuf,
     file: File,
 }
 
 impl Session {
-    /// Makes the session's folder and writes the first line of its log.
-    pub fn start(scripted: bool) -> io::Result<Self> {
-        let parent = repository().join("data").join("harness").join("F.6");
+    /// Makes the session's folder, under `into` where it is given, and writes the first line of
+    /// its log.
+    pub fn start(scripted: bool, into: Option<&Path>) -> io::Result<Self> {
+        let parent = match into {
+            Some(folder) => std::path::absolute(folder)?,
+            None => repository().join("data").join("harness").join("F.6"),
+        };
         std::fs::create_dir_all(&parent)?;
         let stamp = utc_stamp(SystemTime::now());
         let mut name = if scripted {
@@ -60,7 +68,11 @@ impl Session {
         writeln!(file, "build tree_clean={TREE_CLEAN}")?;
         file.flush()?;
         Ok(Self {
-            name: format!("data/harness/F.6/{name}"),
+            name: match into {
+                Some(_) => folder.display().to_string(),
+                None => format!("data/harness/F.6/{name}"),
+            },
+            folder,
             file,
         })
     }
