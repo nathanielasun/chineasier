@@ -91,16 +91,16 @@ has shown how much one builder holds.
   owner's own careful writing shows paper there, first at the corners where two strokes
   both end, since each end tapers (section 4.8), so that a meeting which ordinary good
   writing leaves open is found, for a line of file 01's `meetings.tsv` to take out, before
-  the test counts against a learner. The settings of the form, which section 4.11 names,
-  are set on the lenient side: a character that the owner judges well written with the
-  brush must pass even where its form departs from the printed reference, and it is the
-  meetings, not the form, that are held strictly. One case of the form is known from unit
-  `F.1`: of 618 stroke ends, 72 carried a tick under 2 mm long that turned by 60 degrees
-  or more, 47 at lifts and 25 at landings, while the hooks that were meant ran 2.1 to 5.8
-  mm, so neither the count of a stroke's turns nor the angle of its last piece may see
-  such a tick. And a small character at the greatest weight whose lookalike differs by a
-  gap, as 己, 已 and 巳 do, since step 7 reads centre lines and the ink of one can look like
-  another.
+  the test counts against a learner. This test sets the settings of the form, which
+  section 4.11 names, on the lenient side: a character that the owner judges well
+  written with the brush must pass even where its form departs from the printed
+  reference, and it is the meetings, not the form, that are held strictly. One case of
+  the form is known from unit `F.1`: of 618 stroke ends, 72 carried a tick under 2 mm
+  long that turned by 60 degrees or more, 47 at lifts and 25 at landings, while the hooks
+  that were meant ran 2.1 to 5.8 mm, so neither the count of a stroke's turns nor the
+  angle of its last piece may see such a tick. And a small character at the greatest
+  weight whose lookalike differs by a gap, as 己, 已 and 巳 do, since step 7 reads centre
+  lines and the ink of one can look like another.
 
 ### `F.6` The map at full size
 
