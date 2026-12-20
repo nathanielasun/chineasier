@@ -403,7 +403,9 @@ three are given as usual, whatever `no_context` is. Numbers: `context_lost`, `co
 answer); and from the leg `wake_median_ms`, `wake_over_20_share` and `wake_longest_ms`. It **holds**
 where `sheet_back` is 1, `pixel_ok` is 1, `context_renewed` is 0 and `no_context` is 0. The leg is
 in no rule. Where `no_context` is 1 the note names section 6 of file 08, and where `context_renewed`
-is 1 it names section 7 (in the words `section 6` and `section 7`). Where the session has the line
+is 1 it names section 7 (in the words `section 6` and `section 7`). Those words stand in the note
+only in the cases named: `section 6` only where `no_context` is 1, `section 7` only where
+`context_renewed` is 1, and where neither is 1 the note has no `section` in it. Where the session has the line
 `alone part=sleep`, the note says besides, in the words `squares alone` and `no atlas held`,
 whatever the verdict, that the machine slept with the squares alone and no atlas held; a session
 without it has no such words, and a line with another `part` is as no line. That line adds to the
