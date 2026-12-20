@@ -12,6 +12,8 @@ file with the network unused, and every command of these tests runs under `F6_CU
   every leg that a scripted run makes, a `refused` line for the T it played, no `pad` line with `on=1`, no `answer`
   line, and ends with `done`; and a frame with `fam=1` exists, and every such frame has `uploads` of at least 1
   (the sign that the counter of uploads counts: statements 9 and 11 rest on its being 0 elsewhere);
+- its folder holds `pad.jsonl` (the pad's own log, which the reckoning never reads) with played `touch` and `scroll`
+  lines and no `cursor` line;
 - `reckon.py`, given that folder, prints a number for each of statements 13, 14 and 15, numbers of 1, 2 and 9 drawn
   from the legs of both rounds, and every number that a scripted run of 5a gives, and writes no file;
 - the log shows the parts of 5b played, and not their legs alone: a `kept` line and an `index` line for each sheet; a
@@ -28,6 +30,7 @@ shows the pointer: the executables other than `f6-harness` are built and never s
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 import time
@@ -295,6 +298,18 @@ class ScriptedRun(unittest.TestCase):
         for name in ("owner-far", "owner-most", "owner-steady", "owner-marks", "wake", "owner-named-12"):
             self.assertNotIn(name, frames, f"a scripted run makes no {name}")
         self.assertEqual("done", log[-1][0])
+
+    def test_s017_the_folder_holds_the_pads_own_log_with_the_played_touches_and_scrolls_and_no_cursor_line(self) -> None:
+        # Wrong if: pad.jsonl is not made in a scripted run, holds no played touch or scroll (they never crossed the
+        # application's own functions), a scroll line lacks `precise`, or a `cursor` line says a call was made.
+        path = seventeen().folder() / "pad.jsonl"
+        self.assertTrue(path.is_file(), "pad.jsonl is made in every start with a window")
+        lines = [json.loads(x) for x in path.read_text().splitlines() if x.strip()]
+        kinds = [x.get("kind") for x in lines]
+        self.assertIn("touch", kinds, "a played touch")
+        self.assertIn("scroll", kinds, "a played scroll")
+        self.assertNotIn("cursor", kinds, "a scripted run makes no call on the cursor")
+        self.assertEqual([], [x for x in lines if x.get("kind") == "scroll" and "precise" not in x], "a scroll line has `precise`")
 
     def test_s017_the_played_t_is_refused_and_no_pad_is_held_and_nothing_is_answered(self) -> None:
         # Wrong if: no `refused` line follows the T it played, a hold was made, or an answer was written by no hand.

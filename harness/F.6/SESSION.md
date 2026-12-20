@@ -829,6 +829,22 @@ the greatest `mk_on` and the greatest `mk_mid` among every `frame` line of the l
 included). It **holds** where `marks_clear` is 1. The note says, in the words `stand-in pictures`,
 that the marks are the designer's stand-in pictures.
 
+## `pad.jsonl`, beside `session.log`
+
+Every session folder made by a start with a window from round 5b's code on, a scripted run's among them,
+holds `pad.jsonl` as well as `session.log`: the application's own log of the pad, which the reckoning never
+reads (the 5a sitting's folder, made before, has none; a made-up session of the tests holds `session.log`
+alone). It is one JSON object a line, each with `kind`, `t` (the event's time where there is one; a played
+event's is the moment it was played), `rx` (the moment the application took it), `part` and `tag` (the part's
+number, 0 to 6, and the leg's name, as the page gives them through `pad_part`), and the fields of its kind:
+`event`, `cursor` (one for each call on the cursor, with `call` and `result`), `nativekey`, `touch` (with
+AppKit's own `x` and `y`, `y` from the lower left: the channel sends `y` flipped), `scroll` (with `dx`, `dy`,
+`phase`, `momentum`, `after_lift`, `fingers` and `precise`, 1 where AppKit says its deltas are points, as a
+trackpad gives them, and 0 where they are lines), `magnify` (with `magnification`, `phase`, the `x` and `y`
+sent and `mid`), `click`, `pressure`, `diag`, and the watcher's own lines. A scripted run starts no watcher
+and makes no call on the cursor, so its file has no `cursor` line, and its `touch`, `scroll` and `magnify`
+lines are the played ones.
+
 ## What a scripted run must show (statement 17's test reads it)
 
 `f6-harness --scripted --into DIR`, with `F6_CURSOR_TRAP=1` set, ends with status 0 (never 87) within
@@ -847,7 +863,8 @@ lines with the values 150, 120, 150 and 180 in turn, a `family` line with `by=to
 with `whole=0` and `arrive_ms=none` (the lighting that the next selection cut short); and `played` lines for
 `events`, `touches` and `key`. `reckon.py` given that folder prints a number for each of statements 13, 14 and 15, the numbers
 of 1, 2 and 9 drawn from the legs of both rounds, and every number that a scripted run of 5a gives, and
-writes no file. The `atlas` line of the run says `height=0.8`, and the counts of statement 3's
+writes no file. Beside `session.log` the folder holds `pad.jsonl`, with at least one `touch` line and one
+`scroll` line (the played ones, the scroll with its `precise` field) and no `cursor` line. The `atlas` line of the run says `height=0.8`, and the counts of statement 3's
 `atlas` line follow it (`cell=92 glyph_px=76.8 pages=3`).
 
 ## The files of `--sheets-out`, and the commands that the tests of 7 and 10 run
