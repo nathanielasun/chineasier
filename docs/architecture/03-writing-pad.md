@@ -1108,11 +1108,14 @@ stroke as it is written.
 - **A break that the ink covered is no break.** Take two written strokes that step 3
   finds to be one reference stroke broken in two, written one after the other with no
   standing stroke between them. Where their ink touches, the learner saw one stroke, and
-  they are one stroke. The two are joined as step 1 joins an accidental lift, and the
-  stroke is flagged `merged` and judged in step 5 against that reference stroke, with
-  nothing held against it. In the order of step 6 it stands where its first piece
-  stood. The frame of step 2 is not fitted again. Where paper shows between the two
-  they are a broken stroke, as before, and a `count` error (step 4).
+  they are one stroke. The two are joined as step 1 joins an accidental lift: the
+  second's points follow the first's, and the one stroke is then resampled, smoothed
+  and searched for its turns as step 1 does with any stroke. It is flagged `merged`
+  and judged in step 5 against that reference stroke, with nothing held against it,
+  and neither piece is listed as `broken` or as `extra`. In the order of step 6 it
+  stands where its first piece stood. The frame of step 2 is not fitted again. Where
+  paper shows between the two they are a broken stroke, as before, and a `count` error
+  (step 4).
 - **A lift made on purpose is not told from a slip.** The test has no condition of time
   or of heading: a learner who lifted, waited and went on saw one stroke, as one whose
   finger skipped did. So it reaches a turning stroke written as two. The second stroke
