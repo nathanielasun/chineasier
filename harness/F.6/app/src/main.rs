@@ -14,6 +14,8 @@
 //! path of the session's folder and nothing else.
 
 mod panel;
+#[allow(dead_code)]
+mod place;
 mod power;
 mod session;
 mod sheet;
