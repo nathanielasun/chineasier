@@ -387,12 +387,16 @@ function slidReader(scene, kinds) {
     const down = SLID_EVERY + 2;
     return x0 - across >= 0 && x0 + SLID_SIDE + across <= W && y0 - down >= 0 && y0 + SLID_SIDE + down <= H;
   };
-  /** The thing of a kind nearest the stage's centre whose square stays on the stage. */
+  /**
+   * The thing of a kind nearest the stage's centre whose square stays on the stage; of the
+   * marks, only one drawn, with a strength over 0.
+   */
   const pick = (kind, camera) => {
     const list = points[kind];
     let best = null;
     let bestD = Infinity;
     for (let k = 0; k < list.length; k += 2) {
+      if (kind === "mark" && !(scene.drawnMarks[k / 2] > 0)) continue;
       const sx = (stage.width / 2 + (list[k] - camera.cx) * camera.p) * ratio;
       const sy = (stage.height / 2 + (list[k + 1] - camera.cy) * camera.p) * ratio;
       const x0 = Math.round(sx) - half;
