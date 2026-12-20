@@ -1,0 +1,18 @@
+{
+  "productName": "f1-harness",
+  "identifier": "org.chineasier.harness-f1",
+  "build": {
+    "frontendDist": "page"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc:"
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": ["../../../src-tauri/icons/icon.png"]
+  }
+}

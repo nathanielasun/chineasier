@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>f1-harness</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="way-out" class="way-out">
+  <strong>The way out:</strong> press <kbd>Escape</kbd>. Or wait 60 seconds without touching the trackpad or pressing a key.
+  Or, with this window in front, press and hold <kbd>Option</kbd>-<kbd>Shift</kbd>-<kbd>Command</kbd>-<kbd>Escape</kbd>
+  for three seconds: Apple's page says that it quits the application in front at once (the hold comes from other pages).
+  Or press <kbd>Command</kbd>-<kbd>Tab</kbd> to the terminal and <kbd>Control</kbd>-<kbd>C</kbd> there.
+  The sheet has the rest.
+  <span id="mode" class="mode off">pad free</span>
+</header>
+<main id="main">
+  <section id="text" class="text"></section>
+  <section id="stage" class="stage">
+    <canvas id="ink"></canvas>
+    <div id="marks" class="marks"></div>
+  </section>
+  <p id="soon" class="soon" hidden>Too soon. Lift and touch again.</p>
+</main>
+<footer class="foot">
+  <span id="foot"></span>
+  <span id="pass" class="pass" hidden>Press <kbd>P</kbd> to pass this wait: this part then gives no verdict. To do the part again, close the harness and start it again.</span>
+  <span id="sight" class="pass" hidden>If you see the pointer while the pad is held, press <kbd>V</kbd>: it costs nothing.<span id="sight-count"></span></span>
+  <span id="pass-free" class="pass" hidden>Press <kbd>P</kbd> to pass this wait: here it goes on as <kbd>Return</kbd> does.</span>
+</footer>
+<script src="app.js"></script>
+<script src="parts/trial.js"></script>
+<script src="parts/p01.js"></script>
+<script src="parts/p03.js"></script>
+<script src="parts/p05.js"></script>
+<script src="parts/p18.js"></script>
+<script src="parts/p06.js"></script>
+<script src="parts/p07.js"></script>
+<script src="parts/p08.js"></script>
+<script src="parts/p09.js"></script>
+<script src="parts/p10.js"></script>
+<script src="parts/p11.js"></script>
+<script src="parts/p12.js"></script>
+<script src="parts/p13.js"></script>
+<script src="parts/p14.js"></script>
+<script src="parts/p15.js"></script>
+<script src="parts/p16.js"></script>
+<script src="parts/p17.js"></script>
+<script src="parts/p19.js"></script>
+<script src="start.js"></script>
+</body>
+</html>

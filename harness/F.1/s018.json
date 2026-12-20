@@ -1,0 +1,20 @@
+{
+  "unit": "F.1",
+  "statement": 18,
+  "verdict": "holds",
+  "commit": "f819e81e330317c875a629586739c8fa22e72656",
+  "numbers": {
+    "ring_pointer_moved": 753.3978761295187,
+    "ring_pointer_moved_after_help": 0.0,
+    "ring_watcher_helped": 0.0,
+    "ring_watcher_worked": 0.0,
+    "ring_seen_moving": 1.0,
+    "stroke_pointer_moved": 644.7211866208394,
+    "stroke_pointer_moved_after_help": 0.0,
+    "stroke_watcher_helped": 0.0,
+    "stroke_watcher_worked": 0.0,
+    "stroke_seen_moving": 1.0,
+    "unplanned_samples": 0.0
+  },
+  "note": ""
+}

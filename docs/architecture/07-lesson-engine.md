@@ -19,14 +19,14 @@ Decisions taken for this module:
 | Keys | The program is worked from the keyboard and from the surface of the trackpad. That also keeps English off the screen. |
 | The unit of study | The loop. There is no daily goal and no session length. A short closing screen shows the loop's items in their colours, and then the next offer. |
 | Length | A loop is about ten minutes: about three words early on, five later. The real times are worked out from the record. |
-| Choosing | No pointer in a lesson. A choice is made by touching the trackpad where the thing is: touch, slide, lift. Keys do the rest. A click is the fallback. |
+| Choosing | No pointer in a lesson. A choice is made by touching the trackpad where the thing is: touch, slide, lift. Keys do the rest. A click of a mouse is the fallback. |
 | Instructions | Shown, never written. Each way of answering is played once as an example, and one key plays it again. |
 | Sound | No sound effects. The only sounds are Mandarin. |
 | Coming back | A loop left unfinished resumes within half an hour (`session_gap`). After that it is closed and its loose ends open the next one. What was taught before the break may have gone, so the loop asks before it goes on, shows again what was missed, and takes on nothing new if most of it was (4.11). To be looked at again in use. |
 | First question | A few turns after a word is introduced, wherever the loop has something else to show or ask in between. An answer given sooner is graded as partly an echo (4.9). |
 | An unclear picture | A key shows more: other pictures of the same thing, what it is a kind of, and the nearest things it is not. The picture can be marked for review. No English. |
 | A guess first | Only where a word's parts are already known, and it never counts. A wrong guess must leave the right answer stronger: the answer is shown at once, and the picture wrongly chosen is handed back to its own word (4.8). |
-| A new character | Watched once, traced once, written once with guidance, then only from memory, with the outline again after a miss. A finger on a trackpad may slip more often than a pen does, so that is measured (hands-on test 5). |
+| A new character | Watched once, traced once, written once with guidance, then only from memory, with the character in grey to trace again after a miss. A finger on a trackpad may slip more often than a pen does, so that is measured (hands-on test 5). |
 | The look | Paper, ink, one blue for the program's hand, and the confidence scale. A brush-style script for Chinese and Gentium for Latin. The stage is the trackpad. |
 | Origins | Real earlier forms: the picture, then the oracle-bone form, then the seal form, then the modern character written stroke by stroke. No morphing between shapes, and nothing invented. |
 
@@ -153,8 +153,8 @@ example the learner hears 女 and chooses its picture.
 
 | Field | Meaning |
 |---|---|
-| `place` | Where the finger lifted to choose. |
-| `touches` | Every touch of the answer in order: when it began, in milliseconds from the start of the prompt, the places it lit, and where it lifted. A click or a digit key is listed like a touch, with the one place it chose as both. A touch lifted on the centre chose nothing. A touch the system cancelled is listed with `lift` set to `cancelled`, and counts for nothing (4.3). For sound tiles a touch also lists, as `heard`, the places whose clips it played (4.3). |
+| `place` | The place that was lit when the finger lifted to choose (4.3). |
+| `touches` | Every touch of the answer in order: when it began, in milliseconds from the start of the prompt, the places it lit, and as `lift` the place under its last sample before the lift (4.3). That is the place lit at that moment, or `centre`, which is never among the places lit, since it is never a choice (4.1). A touch whose `lift` is `centre`, or a place with nothing in it, chose nothing. A click or a digit key is listed like a touch, with the one place it chose as both. A touch the system cancelled is listed with `lift` set to `cancelled`, and counts for nothing (4.3). For sound tiles a touch also lists, as `heard`, the places whose clips it played (4.3). |
 
 "Don't know" is `{ "dont_know": true }`. The attempt then has `correct` 0, with no score
 and no scorer. A handwritten or spoken "don't know" is recorded by the pad and the
@@ -191,8 +191,8 @@ profile.
 | `lesson.grid` | `off` (the default) or `on`. On, the writing square shows a practice grid (file 03 section 4.3). |
 | `lesson.motion` | `system` (the default) or `reduced`. |
 
-The settings screen also shows the preferences of files 04, 05, 06, 08 and 09, which stay
-theirs (4.21). A night theme, when it is designed, adds a preference of its own (4.20).
+The settings screen also shows the preferences of files 03, 04, 05, 06, 08 and 09, which
+stay theirs (4.21). A night theme, when it is designed, adds a preference of its own (4.20).
 
 ### 2.4 Inside the app
 
@@ -379,7 +379,7 @@ whole step. As an argument, and in `lesson:busy`, it means the step's ID.
 | `origin` | The earlier forms of a character, then its strokes (4.7) | Go on |
 | `parts` | A character's pieces pointed out in turn (4.7), or the words a technical term is made of (file 09 section 4.4) | Go on |
 | `watch` | A character written stroke by stroke by the program, from file 03's `ink_reference` | Go on |
-| `trace`, `guided` | The learner writes over an outline, then without one (file 03) | The pad |
+| `trace`, `guided` | The learner writes over the character in grey, then without it (file 03) | The pad |
 | `bind` | Character, picture and sound together. For a piece that is shown with a meaning and has no word the learner has met: the piece and its picture, with no sound (4.7). | Go on |
 | `guess` | A guess before an item is taught (4.8) | A choice |
 | `question` | One try at one question, by its exercise type (4.4) | A choice, the pad, speech, a build or typing |
@@ -447,7 +447,7 @@ A capture is on disk before anything is scored or stored, as file 02 requires.
 ### 4.1 The stage
 
 Everything in a lesson happens on one rectangle, the **stage**. It has the proportions of
-the trackpad, read from the device: 132 by 82 mm on this laptop. It is the pad of file 03,
+the trackpad, read from the device: 127 by 77 mm on this laptop. It is the pad of file 03,
 in use for the whole of a lesson and not only for writing. A spot on the trackpad is the
 same spot on the stage.
 
@@ -462,7 +462,7 @@ The stage is laid out in one of three ways, and never two at once.
 │  wing   │                              │  wing   │
 │         │                              │         │
 └─────────┴──────────────────────────────┴─────────┘
-   0.19                 0.62                0.19
+   0.197                0.606               0.197
 ```
 
 - **The square** is the largest centred square, where a character is written (file 03
@@ -585,23 +585,34 @@ As file 04 section 4.5 defines it for tiles, so for every choice:
 3. Lift. The lit place is chosen.
 
 - Nothing is chosen without being seen first.
-- **Lifting on the centre, or on a place with nothing in it, chooses nothing.** That is how
-  a touch is taken back. It is counted, as the `changes` signal: a choice considered and
-  withdrawn. Building is the exception. A touch taken back there is not counted, because
-  a change of mind in building shows as a piece removed (file 04 section 4.6).
+- **A lift has no place of its own.** What is chosen is the place that was lit when the
+  finger lifted: the place under the touch's last sample before the lift. The position
+  that the system gives with the lift itself is not read. In hands-on test 1 it lay
+  0.14 mm from the last sample at the median and up to 1.1 mm from it, and in 4 lifts of
+  284 it lay on a place that had never been lit. Read by the lit place, the same touches
+  chose what was meant.
+- **Lifting on the centre, or on a place with nothing in it, chooses nothing.** By the
+  rule above, that is a touch whose last sample before the lift lies there, wherever the
+  lift's own position falls. That is how a touch is taken back. It is counted, as the
+  `changes` signal: a choice considered and withdrawn. Building is the exception. A touch
+  taken back there is not counted, because a change of mind in building shows as a piece
+  removed (file 04 section 4.6).
 - A sound tile plays when the finger has rested on it for `tile_dwell_ms`, so sliding
   across several does not set them all off. Those plays are part of answering. They are
   kept in the response's `touches`, and are neither prompt clips nor replays.
 - **A sound tile can be chosen only once it has been heard.** A lift before its clip has
   started chooses nothing.
 - A second finger is ignored, as on the pad.
-- **A touch the system cancels** is as if it had not been made. A palm, or a gesture that
-  takes the fingers over, ends a touch without a lift, and file 03 reports that as
-  `cancel` and not as `up`. Nothing is chosen by it, and it is not counted as a choice
+- **A touch made with the pad pressed down** is a touch like any other, as file 03 has it
+  (its section 4.1). It lights as it slides and chooses at its lift, and the attempt's
+  `device` is `trackpad`.
+- **A touch the system cancels** is as if it had not been made. A gesture that takes the
+  fingers over ends a touch without a lift, and file 03 reports that as `cancel` and not
+  as `up`. Nothing is chosen by it, and it is not counted as a choice
   withdrawn. It is kept in `touches`, marked as cancelled.
 - **The core decides what a touch chose.** It receives the touches (file 03), knows the
-  layout of the step in hand, and works out which place is lit and where the finger
-  lifted, on its own clock. The web view lights the place under each point it is sent on
+  layout of the step in hand, and works out which place is lit, and so which was lit at
+  the lift, on its own clock. The web view lights the place under each point it is sent on
   the pad's channel. That is drawing, and decides nothing.
 - **A touch counts for a step only if it began after the web view reported that step as
   shown** (`lesson_shown`). One that began earlier chooses nothing. So nothing is chosen
@@ -662,7 +673,7 @@ The spelling steps that file 04 calls practice are stored the same way.
 | `hear_pick`, `see_pick`, `phrase_pick`, `sound_pick`, `passage_pick` | 1 | One over the number of choices shown | None | None | `lesson.pick` |
 | `tone_pick` | 1 | One over the number of tones the learner has met, which is at most four | None | None | `lesson.pick` |
 | `picture_say`, `see_say`, `echo`, `sentence_say` | 0.5, which file 06 fixes | Sum the probabilities of the distinct accepted tone vectors on the judged positions (below). `sentence_say` declares one for each word asked, over that word's own syllables (file 09 section 4.20). | None. Only thinking time counts (file 02). | File 06's `quiet_ms` | `speech.say` |
-| `write`, `gap_write` | `legible_pass`, with every stroke accepted, in length as in shape, and no error of count, order, direction or misreading (file 03 section 4.8) | 0.001 | The reference stroke length of the characters asked for, in box widths (file 01) | File 03's `pause_ms` | `ink.hand` |
+| `write`, `gap_write` | `legible_pass`, with every stroke accepted, in length as in shape, and no error of count, order, direction, strokes left apart or misreading (file 03 section 4.8) | 0.001 | The reference stroke length of the characters asked for, in box widths (file 01) | File 03's `pause_ms` | `ink.hand` |
 | `build`, `gap_build` | 1: every decision right (file 04) | The figure `build_begin` returns (file 04): one over the arrangements shown, taken once for each way the arrangement can be given, times one over the tiles shown for each slot. That is 1 in 640 for two slots. For a character written against its diagram's usual order the arrangement is left out, since the order of filling gives it away: 1 in 64. | One slot | File 03's `pause_ms` | `build.parts` |
 | `spell` | 1 | 0.001 | None | None | `spell.syllable` |
 
@@ -774,8 +785,12 @@ answers of their own, and blends them out as those arrive.
 | `assemble` | 1,500 ms | 1,200 ms a slot on a trackpad; 1,500 ms with a mouse |
 | `spell` | 1,500 ms, to confirming | None |
 
-All nine numbers are guesses. They are replaced from the traces of hands-on tests 1 and
-5, which are the first recorded.
+All nine numbers are guesses, to be replaced from the first traces recorded. Hands-on
+test 1 has given the hand's part of the first row, with nothing to recognise: a marked
+place on the ring was chosen 0.83 to 0.91 s after it was shown, at the median, and 1.4 s
+at the 90th choice in 100. A word or a tile that had to be found by sliding took 1.4 to
+1.8 s. The guess of 1,500 ms stands beside those until a learner's own answers come.
+Hands-on test 5 gives the first traces of writing.
 
 **Tries and contexts.** A question about something taught allows up to three tries. A cold
 check allows one: a second try at something never taught would be a guess. The two
@@ -1166,7 +1181,7 @@ asks for it.
 | Step | What happens |
 |---|---|
 | `watch` | The program writes the character once, stroke by stroke, at `watch_rate`. A blue dot, the program's hand, leads each stroke along its centre line and the ink follows it. No numbers are drawn on the strokes: marks laid over a character made it harder to recognise in the one study that looked. |
-| `trace` | The character's outline is on the pad and the learner writes over it. Each stroke is checked as it is written (file 03). The dot waits at the start of the next stroke. |
+| `trace` | The character is on the pad in grey, drawn with the learner's own brush (file 03 section 4.6), and the learner writes over it. Each stroke is checked as it is written (file 03). The dot waits at the start of the next stroke. |
 | `guided` | The pad is blank. Each stroke is still checked, and after two misses it is drawn for the learner to write over (file 03). |
 
 - **A piece that can be asked on its own** and can be written alone is watched, traced and
@@ -2112,9 +2127,15 @@ and the `prompt_ms` it writes into the attempt. The pad cannot see the prompt fo
 (file 03).
 
 **After a right answer the ink stays as it was written.** Behind it the reference
-character fades in, in grey, and out again. A neat character covers it. A rough one
-leaves grey showing round its edges. That is how the handwriting grade is shown: no
-number and no mark, only how much grey can be seen.
+character fades in, in grey, and out again. It is drawn with the learner's own brush, at
+the weight they chose and about as wide as an ordinary stroke (file 03 section 4.6). A
+neat character covers it along its strokes. A rough one leaves grey showing beside its
+strokes, where they are off their places. That is how the handwriting grade is shown: no
+number and no mark, only how much grey can be seen and where. Grey also shows however
+well a stroke lies, as a thin rim round one drawn thinner than an ordinary stroke and a
+little where a lift tapers (file 03 section 4.6), and that grey is no part of the grade.
+Whether the two are told apart at a glance is judged by eye in the first build (file 03
+section 7).
 
 **After a wrong try** the pad shows what file 03 section 4.10 lays down for the kind of
 error, on the learner's own ink.
@@ -2122,9 +2143,10 @@ error, on the learner's own ink.
 - What was wrong goes grey. What is right is drawn in blue.
 - **Nothing is ever marked in red.** Red is the weak end of the confidence scale and means
   nothing else anywhere in the program.
-- Whatever the kind of error, the correction ends with the whole character in outline
-  under the ink. Then the pad clears, and the next try is again from memory. This is the
-  outline "again after a miss" of the decision on a new character (section 1).
+- Whatever the kind of error, the correction ends with the whole character in grey
+  under the ink, drawn as it is to trace. Then the pad clears, and the next try is again
+  from memory. This is the "again after a miss" of the decision on a new character
+  (section 1).
 - A wrong stroke order is shown as file 03 gives it: the learner's own strokes replayed
   to the first one out of place, and then the right order. File 02's follow-up then asks
   for the character once more.
@@ -2148,9 +2170,9 @@ asked again in the same loop. How often a character written with care is refused
 known. Hands-on test 5 measures it against `slip_max`, which is a share of the times a
 character is written, and section 7 says what changes if it is too high.
 
-**Ink** is black on the paper ground. File 03's `brush_min` and `brush_max` are set so
-that a stroke at middle force and speed is about as thick as the reference character's
-own, by eye in the scaffold.
+**Ink** is black on the paper ground. How wide it is drawn, and which of its values the
+learner sets, is file 03's (its section 4.6). So is the grey reference of a character,
+which is drawn with the same brush.
 
 **Building.** The stage is the rows and then the ring, one after the other. A building
 question opens on the rows alone. When a diagram is chosen the rows leave, and the ring
@@ -2335,9 +2357,10 @@ at, heard or written, and otherwise to keep out of the way.
 |---|---|---|
 | Paper | `#F3F4F2` | The ground. A neutral near-white with no cream in it, so that the confidence colours read true. |
 | Ink | `#000000` | Every character, every stroke written by the learner or by the program, every symbol. |
-| Guide | `#C8CBC7` | What is there to be written over or looked past: the square's side lines, an outline to trace, the model's curve, a carrier syllable's box, a picture wrongly chosen. |
+| Guide | `#C8CBC7` | What is there to be written over or looked past: the square's side lines, a character to trace, the model's curve, a carrier syllable's box, a picture wrongly chosen. |
 | Azurite | `#1E5AA8` | The program's hand: the place under the finger, the dot that leads a stroke, the open microphone, what a correction points at. |
 | Ember to Leaf | `#8C2A1E` to `#A9D99C` | The confidence scale, and nothing else. |
+| Blank | `#FFFFFF` | On the map alone (file 08 sections 4.5 and 4.6): the ground of a word or a sound that is unmet, and of a word, a character or a sound known by inference alone; a character or a pitch shape on the dark end of the scale; and the number on a route's disc. |
 
 The scale has seven stops, with values between them interpolated in OKLCH:
 
@@ -2352,9 +2375,12 @@ The scale has seven stops, with values between them interpolated in OKLCH:
   This was checked by calculation while the file was written, and is checked again with a
   colour library in the scaffold (section 7).
 - **Azurite is blue so that nobody can take it for a point on the scale.**
-- **Nothing the program draws uses a colour of the scale except a confidence square.** A
-  wrong answer is not red and a right one is not green. Pictures are the one exception to
-  a screen of black, grey and blue: they keep the colours they were drawn in.
+- **Nothing the program draws uses a colour of the scale except a confidence square**,
+  and on the map the shapes that file 08 gives a value (its sections 4.5 and 4.6): a
+  plate, a sound's cell, the band of a value that is inferred, and the square behind a
+  character. Each shows the same value in another shape. A wrong answer is not red and a
+  right one is not green. Pictures are the one exception to a screen of black, grey and
+  blue: they keep the colours they were drawn in.
 - The light end of the scale is close to Paper, so every confidence square carries a thin
   outline of Ink at a quarter strength.
 - Text is never set in Guide. Azurite on Paper has a contrast of 6.2 to 1.
@@ -2363,7 +2389,7 @@ The scale has seven stops, with values between them interpolated in OKLCH:
 
 | Role | Face | Why |
 |---|---|---|
-| A character being studied | None: it is drawn from the stroke outlines of file 01 | What is read is then exactly what is traced. |
+| A character being studied | None: it is drawn from the stroke outlines of file 01 | What is read then has the strokes that are traced: the grey reference to trace runs along the centre lines of the same strokes (file 03 section 4.6). |
 | All other Chinese: phrases, strips, the opening and closing screens, Mandarin on controls | AR PL UKai | It is the brush-style face the stroke data was cut from, so text and studied characters are one design. Bundled whole. Chinese text is marked as simplified, so that the web view picks mainland forms. |
 | Latin: settings, messages, credits, and pinyin in a spelling lesson | Gentium | For its tone marks, and a warmth that sits beside a brush face. |
 
@@ -2408,8 +2434,9 @@ lanterns, ink-wash textures: red here means weak, and the subject is the charact
 themselves, which the stroke data already draws.
 
 **A night theme** follows the same rules on a slate ground with chalk-white ink. It is
-designed once the day theme is right, with its scale worked out again for a dark ground
-and a preference of its own.
+designed once the day theme is right, with its scale worked out again for a dark ground,
+a counterpart for Blank, which cannot stay white beside chalk-white ink, and a preference
+of its own.
 
 **The map** (file 08) uses these colours, faces and symbols.
 
@@ -2431,12 +2458,40 @@ Settings are the one part of the program written in English. They open with Comm
 | | Voice check: ten seconds of talking, in any language, sets the scale at once. It shows the level ring while it records, and afterwards only whether the scale is set, from `speech_calibration`. | A calibration row, through `voice_check_begin` and `voice_check_end` |
 | | Judge consonants and vowels. Greyed until `speech_status` says the scorer is ready. The proof's report is shown beside it, because the choice is the learner's. | `speech.sounds`, through `speech_set_sounds` |
 | Writing | Practice grid in the square | `lesson.grid` |
+| | Stroke weight: a slider from thin to thick, which shows no number | `ink.weight` (file 03 section 2.3) |
+| | Stroke ends: thin or full | `ink.ends` |
+| | Pressure for a full stroke: a slider from light to firm, which shows no number | `ink.full` |
+| | A sample stroke, drawn with the brush as these three stand, and again as a slider moves (file 03 section 4.6) | Nothing: it is drawn and not kept |
 | Lessons | A guess first, where a word's parts are known | `lesson.guess` |
 | | Motion: as the system, or reduced | `lesson.motion` |
 | Pinyin | The pinyin tool. The map's search offers it as well, once (file 08 section 4.14). | `pinyin.use` (file 04) |
 | Map | Use a pointer on the map. It changes nothing in a lesson. | `map.pointer` (file 08 section 4.8) |
 | Profiles | Create, switch, rename, duplicate, archive, export, import, delete, and a guest | The profile commands of file 02 |
 | About | The content version, the state of the speech service and of its proof, and the credits | |
+
+**A slider** stands for a setting that is continuous: the stroke's weight and the
+pressure for a full stroke, by the owner's decision. Its two ends are named in words and
+it shows no number, since the sample stroke beside it is what shows the learner where it
+stands.
+
+- **Its left end is the least value of its preference and its right end the greatest**
+  (file 03 section 4.11). The weight runs from thin to thick. The pressure for a full
+  stroke runs from light, where a light press already draws a stroke at its full width,
+  to firm, where only a firm press does.
+- Settings are outside every run, so the cursor is free on this screen (file 03 section
+  4.4), and a slider is dragged with the pointer.
+- From the keyboard, Tab moves from one control to the next, as it moves between the
+  offers of the opening screen (4.2). The right arrow key moves the slider in hand
+  toward its right end and the left arrow key toward its left, one step at each press
+  and never past an end. A step is a tenth of a millimetre of weight, or 10 of the force
+  reader's unit of pressure, counted from the value as it stands. That is about a
+  twentieth of either slider's length.
+- **The value written has the shape that file 03 gives its preference** (its section
+  2.3): the weight is rounded to two decimal places, and the pressure to a whole
+  number. The slider then stands where the value that was written puts it.
+- The preference is written when a drag is let go, and at each press of an arrow key.
+  File 02 then records one change for a drag, and not one for every place the slider
+  passed. While a drag lasts, the sample stroke is drawn from where the slider is.
 
 **Credits** are the last page of settings, built by `lesson_credits` from the content and
 from the app's own list: every source with its licence, and the pictures and earlier
@@ -2446,8 +2501,9 @@ opens no database (file 00), so the core hands the page what it shows.
 
 ### 4.22 Time
 
-- **One clock: the core's.** Touches are stamped there (file 03), and so is the microphone
-  (file 06).
+- **One clock: the core's.** A touch has the system's own time for it, which file 03 puts
+  on that clock (its section 4.1): it is not the moment the core heard of the touch. The
+  microphone is stamped on the same clock (file 06).
 - **The web view's times are converted to it.** When a prompt reached the screen, when a
   clip started and ended (file 05 section 4.11) and when a key went down are reported by
   the web view in its own time. The difference between the two clocks is measured as each
@@ -2456,11 +2512,17 @@ opens no database (file 00), so the core hands the page what it shows.
   taken, so that the delay of delivery cancels, and the web view reports the difference
   with the step's times (3.1).
 - **How fine.** The web view's clock is cut to whole milliseconds and its frames come
-  sixty to the second, so the moment a prompt appeared is known to about 17 ms. A key's
+  sixty to the second at most, so the moment a prompt appeared is known to about 17 ms.
+  On the battery in Low Power Mode the page of hands-on test 1 drew thirty frames to the
+  second, and the moment is then known to about 33 ms. A key's
   time is the system's own time for the press, not the time the page heard of it.
   Thinking times run to hundreds of milliseconds and file 02's `think_floor` is 150 ms,
   so this is fine enough.
-- Both clocks stop while the machine sleeps. A step that spans a sleep is an
+- Both clocks stop while the machine sleeps, and only for as long as it is halted. That
+  can be much less than the time between the system's notice of sleep and its notice of
+  waking: in hands-on test 1 one pair of notices lay 84 s apart and the clock stood still
+  for 15.5 s of them, the machine having woken in the dark six times. So the length of a
+  sleep is never taken from the core's clock. A step that spans a sleep is an
   interruption, and on waking the time away is tested as 4.11 says. The time away is
   the one thing counted on the wall clock, which runs through sleep: a machine asleep
   for an hour has been away for an hour.
@@ -2473,7 +2535,7 @@ Every value is a starting point.
 |---|---|---|---|
 | `stage_width` | 0.78 of the window's width | 4.1 | Design |
 | `window_min` | 960 by 600 points | 4.1 | Design: a ring cell still holds a picture |
-| `tile_dwell_ms` | 150 ms | 4.3 | Own guess |
+| `tile_dwell_ms` | 150 ms | 4.3 | Own guess. In hands-on test 1 a finger sliding across a word or a tile 5 to 7 mm wide stayed on it 66 to 98 ms at the median, and over 150 ms in a quarter to a third of crossings. Places of the ring's size were not measured |
 | Guess chance of a spoken syllable | 0.25 with a tone, 0.5 neutral | 4.4 | There are four tones. A neutral syllable is judged only as short or long. |
 | Starting pace, for each skill | The table in 4.4 | 4.4 | Own guesses, replaced from the first traces |
 | `field_near_max` | 0.75 | 4.5 | Own guess, on file 01's scale of closeness |
@@ -2496,7 +2558,6 @@ Kept in other files and read or set here:
 |---|---|---|
 | `sound_hint_min` | 01 | Read in 4.7. File 01 keeps it, with its starting value, and its report reads it. |
 | `session_gap`, `phrase_new_words`, `fluent_min`, `think_floor` | 02 | Reads or cites them (4.4, 4.10, 4.11, 4.22). |
-| `brush_min`, `brush_max` | 03 | Says what they are set by (4.16). |
 | `shift_tap_max`, `legible_pass`, `pause_ms` | 03 | Reads them (4.2, 4.4). |
 | `spell_new_max` | 04 | Reads it (4.13). |
 | `timing_tolerance` | 05 | Holds its clocks to it (section 7). |
@@ -2519,10 +2580,10 @@ Kept in other files and read or set here:
 - **Its character.** 女 stands alone in the square. If file 01 has checked it as a picture
   character and holds its earlier forms, the woman's picture returns, gives way to the
   oldest drawn form, then to the seal form, and then the blue dot writes the modern
-  character in three strokes. The learner traces it over an outline, and writes it once
-  more on a blank pad with each stroke checked. Then 女, the picture and the clip
-  together. The loop records the word, the character, the sound and the meaning as
-  introduced, with the stroke order traced.
+  character in three strokes. The learner traces it over the character in grey, and
+  writes it once more on a blank pad with each stroke checked. Then 女, the picture and
+  the clip together. The loop records the word, the character, the sound and the meaning
+  as introduced, with the stroke order traced.
 - **好 is met.** Its picture and clip, and its sound repeated. Its pieces come first. 子 is
   new and has a hint: it is shown alone, is watched, traced and guided, and then stands
   with a picture of a child beside it. Then 好 alone. Then its parts: 女 lights beside the
@@ -2600,7 +2661,7 @@ Kept in other files and read or set here:
 | The program's own stroke animation: the stroke's outline as a clip over its centre line drawn thick, with the dash offset animated | Small enough to own, and it draws from file 01's strokes, which are already in the coordinates of file 00 | Research pass: this is how Hanzi Writer draws (MIT, read in source at 3.7.3). Its data has open faults that file 01's stroke check already screens for. | Hanzi Writer itself |
 | No shape morphing | Bending a picture into a character gives blobs between unrelated shapes, and the libraries are stale or limited | Research pass: one library untouched since 2019 and blind to holes; one that animates only the first sub-path; one whose free licence is not open source. Safari has no CSS `d` property. | None needed: a fade between real forms |
 | Earlier forms from Wikimedia Commons' collection of ancient Chinese characters | Real forms, as drawings, for the characters that are pictures | Research pass: 263 oracle-bone, 1,558 bronze and 3,123 seal drawings, declared public domain by the collection's own template. The site the drawings were made from states that its rights are reserved, so the licence is confirmed at fetch (file 01). | Seal forms from a typeface that carries them, and no older form; or no earlier forms at all |
-| AR PL UKai for Chinese text, with studied characters drawn from stroke outlines | One design for what is read and what is traced | Research pass: the stroke data was cut from this face. Arphic Public License; unchanged since 2008; it covers the simplified and traditional standard sets. | LXGW WenKai GB 1.530 (OFL), whose pen-like strokes differ visibly from the outlines |
+| AR PL UKai for Chinese text, with studied characters drawn from stroke outlines | One design for the character that is read and for the strokes that are traced, which run along its centre lines (4.20) | Research pass: the stroke data was cut from this face. Arphic Public License; unchanged since 2008; it covers the simplified and traditional standard sets. | LXGW WenKai GB 1.530 (OFL), whose pen-like strokes differ visibly from the outlines |
 | Gentium for Latin | Open, with the full set of tone marks | Research pass: OFL; its makers describe the range of marks as comprehensive | Andika, from the same makers |
 | Both faces bundled whole, not cut down | A few megabytes, and no step that depends on which characters the content holds | Research pass: the system's own kai face may not be installed | Cut down to the build's characters with `pyftsubset` |
 | Colours given in OKLCH | A scale with even steps of lightness can be stated directly | Research pass: supported in Safari since 15.4, and the web view follows the system's | Hex values worked out ahead, as in 4.20 |
@@ -2660,8 +2721,8 @@ Exact versions of Svelte, SvelteKit and Tauri are fixed when the project is scaf
 | A guess first helps, and a wrong guess does not stick | Compare, from the record, later recall of words taught with and without a guess, and how often a wrongly guessed picture comes back as a mix-up | Switch `lesson.guess` off by default |
 | Asking first, showing again what was missed, and taking on nothing new past one half is the right way back into a loop | The share of recap questions missed, by time away; recall of carried items later | Move `recap_after` and `recap_fail_share`; or always present every item again |
 | Of the times a known character is written with care on the trackpad, no more than one in twenty is refused | Hands-on test 5: characters the learner knows well, each written ten times with care. The share of those writings refused, by kind of error. | Loosen file 03's shape thresholds. If that lets wrong characters through, a first try that fails on the shape of one stroke alone and is right at the next try is graded as a hard pass and not as a miss, which is a change to file 02's rules. |
-| A place on the ring can be found quickly by a finger that is not looked at | Hands-on test 1: time to a choice, and the share of touches withdrawn | Larger cells, with fewer of them; or keys for the eight places |
-| A touch at a corner or an edge of the trackpad arrives as an ordinary touch. File 03 takes as its pen a touch that is not resting, and the system may mark touches near the edge as resting. | Hands-on test 1: touches logged at each ring place | Draw the ring's places inward from the edges; or take a resting touch as a choice while the ring is shown |
+| A place on the ring can be found quickly by a finger that is not looked at | Hands-on test 1 found it so. On the ring 39 choices of 40 were right in the smallest window and 40 of 40 at full screen, in 0.87 and 0.83 s at the median and 1.4 s at the 90th in 100. The first touch was on the place in 8 or 9 of 10 and a slide mended the rest, and one touch of 80 was withdrawn. On the rows of six, 23 of 24 were right, in 0.91 s. A ring place is 42 by 26 mm on this pad. The four places at the foot of the stage were not tried | Larger cells, with fewer of them; or keys for the eight places |
+| A touch at a corner or an edge of the trackpad arrives as an ordinary touch. File 03 takes as its pen a touch that is not resting, and the system may mark touches near the edge as resting. | Hands-on test 1 found it so: of 80 touches at the rim, ten at each ring place, 78 arrived as ordinary touches and two were not sensed, and all 40 made a little inward arrived. None was marked as resting | Draw the ring's places inward from the edges; or take a resting touch as a choice while the ring is shown |
 | A loop takes about ten minutes | The lengths file 02 works out for real loops | Lower `pick_passes`, or have file 02 lower the number of items |
 | A spoken answer is right by chance about one time in four for each syllable | Score recordings of the wrong word against each prompt, with `speech prove --recordings` | Declare the measured figure |
 | Slow proof of spoken skills does not choke the flow of new material. File 02 asks a skill waiting for proof again in review and does not count it as unsettled while it waits. File 04 does not wait for a spoken skill to be proved before a word may be spelled, and leaves speaking out while `speech.use` is off. | File 02's simulated learners, with these guess chances: the number of review questions before a one-syllable word's `speak` is proved | Ask spoken skills more often in a loop; or shorten file 02's `prove_gap` |
@@ -2675,7 +2736,7 @@ Exact versions of Svelte, SvelteKit and Tauri are fixed when the project is scaf
 | The Chinese face reads well at the size of a strip and covers every character of the build | Scaffold | LXGW WenKai GB |
 | The confidence scale reads in order, to this learner and under simulated colour blindness | The seven stops checked with a colour library; shown to the learner in order and shuffled | Fewer, wider steps; or one of the published scales that run dark red to pale green |
 | The two clocks agree to within file 05's `timing_tolerance`, also while pictures are being decoded | Scaffold: a key pressed in time with a recorded click, with and without load | Take every time in the native layer |
-| The cursor stays hidden and frozen through a whole loop | Hands-on test 1, over ten minutes with steps of every kind | Take the trackpad again at each step |
+| The cursor stays hidden and frozen through a whole loop | Hands-on test 1 found it so: with the pad held for ten minutes, the cursor did not move in 601 readings and was not seen, and all 172 prompts were answered by touch | Take the trackpad again at each step |
 | The generated types work with the Tauri version in use | Scaffold | `ts-rs`, with wrappers by hand |
 | Leaning a word's spoken skills on its heard ones is enough to keep a wrong word in the right tone from being credited | The share of spoken answers the learner, hearing themselves beside the model, finds were the wrong word | A forced choice between the word and the other words the learner has met, once file 06's sound scorer is proven |
 | `F` and `J` are not pressed by accident | The share of marks that the learner then cancels on the review page | Ask for the key twice |
@@ -2708,7 +2769,7 @@ could not be asked is owed as unasked once it can be.
 
 1. **The stage and touch** (step 3).
    - The stage has the device's proportions. The square's place on it equals the `box` a
-     trace records: `x` 0.189 and `w` 0.621 on this pad.
+     trace records: `x` 0.197 and `w` 0.606 on this pad.
    - `lesson_offer` returns the proportions last known, and the stage is laid out from
      them. With another trackpad attached, the first touch of the run lays the stage out
      again, the new size is kept in `settings.json`, and that touch chooses nothing.
@@ -2717,6 +2778,8 @@ could not be asked is owed as unasked once it can be.
    - A touch in a corner of the trackpad lights the ring place in that corner. Sliding
      moves the light. Lifting chooses. Lifting on the centre chooses nothing, and the
      attempt's `changes` is 1. A second finger chooses nothing.
+   - A touch whose last sample lies inside one place, and whose `up` carries a position
+     half a millimetre inside the next, chooses the first.
    - A sound tile plays only once the finger has rested `tile_dwell_ms`. Its plays are in
      the response's `touches` and not in `replays`.
    - With a mouse a click chooses, and the attempt's `device` is `mouse`. A digit key
@@ -2727,6 +2790,9 @@ could not be asked is owed as unasked once it can be.
    - A touch that began before `lesson_shown` was reported for its step chooses nothing.
    - A touch that file 03 reports as cancelled chooses nothing, leaves `changes` as it
      was, and is listed in `touches` as cancelled.
+   - A touch that rests on a ring place and is ended and begun again there 17 ms later,
+     as the system does under a resting hand (file 03 section 4.1), chooses nothing by
+     that end and leaves `changes` as it was.
    - The window cannot be made smaller than `window_min`.
 2. **Keys** (step 3; the typing keys at step 9). Every action of 4.2 works from either
    side, and Return goes on as a tap of Shift does. Under another keyboard layout the same
@@ -3019,7 +3085,8 @@ could not be asked is owed as unasked once it can be.
       a cold check apart.
     - After a right answer the reference fades in behind the ink and out again. Nothing
       on the pad is drawn in a colour of the scale.
-    - Every correction ends with the whole character in outline under the ink.
+    - Every correction ends with the whole character in grey under the ink, drawn as it
+      is to trace.
     - In 你好, 你 stands in the right wing while 好 is written. With 你 wrong and 好
       right, 你 is brought back to the square and corrected, and the next try starts
       from 你.
@@ -3075,14 +3142,24 @@ could not be asked is owed as unasked once it can be.
     the installation, through `settings_set`. `speech.sounds` cannot be switched on while
     its scorer is not ready. The voice check writes a calibration row. The credits list
     every source in the build with its licence, from `lesson_credits`, and the web view
-    opens no database to show them.
+    opens no database to show them. Neither slider shows a number. Moving one draws the
+    sample stroke again before the preference is written: a heavier weight widens its
+    middle, a greater pressure for a full stroke thins it, and full ends leave its lift
+    wider than thin ends do. A drag writes its preference once, when it is let go, and
+    an arrow key moves the slider in hand by one step, the right arrow toward the
+    greater value, and not past an end. The left end of each slider writes the least
+    value of its preference and the right end the greatest. Wherever a drag is let go,
+    the value written is one that `learner_preference_set` takes: a weight with two
+    decimal places at most, and a whole number for the pressure.
 20. **The look** (step 3).
     - The seven stops rise in lightness under each simulated colour-vision deficiency,
       checked with a colour library.
-    - Nothing the program draws but a confidence square uses a colour of the scale.
+    - Nothing the program draws uses a colour of the scale but a confidence square, and
+      on the map the shapes that file 08 sections 4.5 and 4.6 give a value.
     - With the network off and no kai face installed in the system, Chinese text is in
       the bundled face.
-    - A studied character on the stage lies exactly over its outline to trace.
+    - A studied character on the stage lies over its grey reference to trace: each
+      stroke of the reference runs along the centre line of the stroke it stands for.
     - With reduced motion, no stroke is animated and no colour fades.
 21. **Spelling** (step 9). The third offer appears only with `pinyin.use` on, and with
     either words waiting to be shown or sounds waiting for their first question. A sound

@@ -291,7 +291,8 @@ A question allows up to three tries. Each try is its own attempt record, sharing
 
 - Only the first try supplies evidence for the skill's standing.
 - Later tries are immediate relearning. They are recorded and counted as corrections.
-- After the third wrong try the answer is shown; for writing, as an outline to trace.
+- After the third wrong try the answer is shown; for writing, as the character in grey
+  to trace.
 - Every question ends with the right answer shown and heard, whichever try it ended on
   (file 07).
 - A cold check allows one try. A second would be a guess at something never taught. It is
@@ -384,7 +385,7 @@ is submitted.
 | `undos` | Strokes or parts removed. |
 | `restarts` | Times the whole answer was cleared and begun again. |
 | `replays` | Times the prompt audio or animation was played again. Each replay counts once, whichever recording it played (file 05). |
-| `interruptions` | Times the answer was suspended and resumed: the pad lost focus, or a help card was opened. Count and total length. The timing of an interrupted answer is not used. |
+| `interruptions` | Times the answer was suspended and resumed: write mode ended, as when the pad lost focus or the machine slept (file 03), or a help card was opened. Count and total length. The timing of an interrupted answer is not used. |
 | `retakes` | Times a spoken answer was recorded again because the recording could not be judged: too quiet, too noisy, cut off (file 06). A retake uses up no try, and file 02 counts no mark for it. Like an interruption, it sets the answer's timing aside. |
 | `device` | What the answer was given with, when it was given by hand: `trackpad`, `mouse`, or `keys` for an answer typed or chosen from the keyboard. Null for a spoken answer. Handwriting and building are slower with a mouse, so file 02 keeps a pace for each of the two; it reads the signal for those skills only. A simulated attempt states it like any other. |
 
@@ -398,9 +399,11 @@ null.
 A handwritten answer says much more than right or wrong. The handwriting scorer's `detail`
 therefore has a fixed outline (exact fields in file 03):
 
-- **Per character:** the score, whether it passed, strokes expected and strokes written, the
-  time before its first contact, the time from that contact to its last lift, and how
-  long it was looked over before being marked done.
+- **Per character:** the score, whether it passed, strokes expected and strokes written,
+  each place where two strokes should meet and both were written rightly enough to be
+  asked, with whether they did (file 03 section 4.8), the time before its first contact,
+  the time from that contact to its last lift, and how long it was looked over before
+  being marked done.
 - **Per part:** a score for each part of the character, keyed by the part's path in file 01.
   This is what lets one handwritten character credit or debit each of its parts separately,
   as attempt parts. A one-off piece is scored and shown like any part and makes no
@@ -411,8 +414,10 @@ therefore has a fixed outline (exact fields in file 03):
 **The handwriting grade.** The score of a handwritten character says how close it is to an
 acceptable read: the shape of its strokes, how they sit together, and how clearly it is the
 intended character and not a lookalike. Order, direction and stroke count are judged
-apart from the grade, and strictly. The scorer names the kind of each error: order,
-direction, count, shape, or misread. Force is never judged; it shapes the ink only.
+apart from the grade, and strictly, and so is whether strokes that should meet do meet.
+The scorer names the kind of each error: order, direction, count, apart, shape, or
+misread. Force is never judged for itself. It shapes the ink, and the ink is asked one
+thing: whether strokes that should meet do meet (file 03 section 4.8).
 
 **Stroke order is part of being right.** A character whose finished shape is correct but
 whose strokes were written in the wrong order or direction is not a correct answer. The
@@ -542,18 +547,18 @@ File `{attempt_id}.strokes.json`:
 ```json
 {
   "format": 1,
-  "device": { "kind": "trackpad", "source": "appkit-touch", "width_mm": 132.0, "height_mm": 82.0,
+  "device": { "kind": "trackpad", "source": "appkit-touch", "width_mm": 127.0, "height_mm": 77.0,
               "force_source": "multitouch-private" },
   "strokes": [
-    { "char": 0, "removed_at": null, "points": [[0.412, 0.233, 0, 0.31], [0.42, 0.245, 11, 0.36]] }
+    { "char": 0, "removed_at": null, "points": [[0.412, 0.233, 0, 37], [0.42, 0.245, 8, 43]] }
   ]
 }
 ```
 
 File 03 defines the remaining fields: the mode, the time from the prompt to the first
 contact and the prompt's length, the rest of the device's description, the writing
-square, the list of characters, a flag on a stroke that ended without a lift, and the
-events between strokes.
+square, the brush that the ink was drawn with, the list of characters, a flag on a stroke
+that ended without a lift, and the events between strokes.
 
 - A point is `[x, y, t, force]`.
 - A stroke names the character it belongs to, because a word is written one character at a
@@ -562,12 +567,15 @@ events between strokes.
   downward. The two axes are normalised separately, so the device size is recorded to recover
   true proportions.
 - `t` is milliseconds since the first contact of the attempt.
-- `force` is null if nothing reports it. Otherwise it is the reading divided by a constant
-  the trace records, so ordinary writing runs from 0 to 1 and a harder press may pass 1.
-  It is recorded for drawing the ink, which caps it. No scorer reads it.
+- `force` is null if nothing reports it. Otherwise it is the reading as its source gave
+  it, in that source's own unit, neither scaled nor capped. It is recorded for drawing
+  the ink. How hard a press counts as a full one is a setting of the drawing, which the
+  trace holds once, apart from the points, with the rest of the brush that drew its ink
+  (file 03 sections 2.1 and 4.6). The handwriting scorer reads it for the width of the
+  ink alone (file 03 section 4.8).
 - One stroke is one continuous contact. Points are stored at the rate the device delivers
-  them, with no smoothing or resampling. Force is the one value that is not the device's
-  own: it may be matched in from a second reader (file 03).
+  them, with no smoothing or resampling. Force is the one value that does not come with
+  its point: it may be matched in from a second reader (file 03).
 - Strokes the learner removed stay in the file, marked as removed, so that undone work can
   be analysed.
 

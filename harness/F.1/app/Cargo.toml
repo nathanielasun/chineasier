@@ -1,0 +1,116 @@
+# The harness of feasibility test 1, the trackpad (unit F.1). It is no member of the
+# program's workspace, and has a lock file of its own, made from the program's: every
+# crate here is at the release that the top `Cargo.lock` holds, and it is built with the
+# network unused (`cargo build --locked --offline`). Nothing of the program depends on it.
+#
+# Three executables: `f1-harness`, the application; `f1-watcher`, which stands by through a
+# session and gives the cursor back if the application ends while it holds it; and
+# `f1-restore`, the short command that attaches and shows the cursor and ends
+# (harness/F.1/SESSION.md, last section).
+[package]
+name = "f1-harness"
+description = "The harness of feasibility test 1: the trackpad read as a surface, with the cursor parked."
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.96"
+license = "MIT"
+publish = false
+default-run = "f1-harness"
+autobins = false
+autoexamples = false
+autotests = false
+autobenches = false
+
+# A workspace of its own, so that this package is no member of the program's.
+[workspace]
+
+# Everything but the three `main` functions. Its own tests are not built: the logic that is
+# tried is tried by `tests/logic.rs`, which links no call on the cursor.
+[lib]
+name = "harness"
+path = "src/lib.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "f1-harness"
+path = "src/main.rs"
+test = false
+
+[[bin]]
+name = "f1-watcher"
+path = "src/bin/f1-watcher.rs"
+test = false
+
+[[bin]]
+name = "f1-restore"
+path = "src/bin/f1-restore.rs"
+test = false
+
+# The guarded switch, the reading of the arguments, the choice of the pen, the choices by
+# touch, the private record and the watcher's decisions, each tried with the system's calls
+# replaced. The file takes those sources in by path and does not use the library, so the
+# test executable holds no call on the cursor (`cargo test --test logic`).
+[[test]]
+name = "logic"
+path = "tests/logic.rs"
+
+[build-dependencies]
+tauri-build = { version = "=2.8.0" }
+
+[dependencies]
+tauri = { version = "=2.13.0" }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+libc = "=0.2.191"
+block2 = "=0.6.2"
+objc2 = "=0.6.5"
+objc2-core-foundation = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "CFArray",
+    "CFBase",
+    "CFCGTypes",
+] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "block2",
+    "NSArray",
+    "NSDate",
+    "NSEnumerator",
+    "NSGeometry",
+    "NSNotification",
+    "NSObject",
+    "NSOperation",
+    "NSSet",
+    "NSString",
+    "NSThread",
+] }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "bitflags",
+    "block2",
+    "objc2-core-foundation",
+    "NSApplication",
+    "NSEvent",
+    "NSGraphics",
+    "NSGraphicsContext",
+    "NSPressureConfiguration",
+    "NSResponder",
+    "NSRunningApplication",
+    "NSScreen",
+    "NSTouch",
+    "NSView",
+    "NSWindow",
+    "NSWorkspace",
+] }
+objc2-core-graphics = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "libc",
+    "CGDirectDisplay",
+    "CGError",
+    "CGEvent",
+    "CGEventSource",
+    "CGEventTypes",
+    "CGGeometry",
+    "CGRemoteOperation",
+] }
