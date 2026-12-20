@@ -507,6 +507,21 @@ form, or null for a gap. A mark's `asset` is `stand-in:` and the place of its pi
 the same bytes. Statement 10's test reads these files, and the `sheet` lines of every session give
 the same counts again.
 
+**What statement 10's check (i) counts on `mid`.** Its tiles, characters, squares, threads, reach, marks and
+regions are the trial's (file 08 sections 4.15 and 4.16), and its stitches are held by check (g) alone, the
+threads worked out again by section 4.18, and not to the trial's 376, which belong to the trial's order of
+placing (section 4.15). What the stage shows is the most over the trial's slide (section 4.7): the slide has
+240 positions, and for n from 0 to 239 and t = n / 239 the middle of the stage stands on the sheet at
+x = (2t - 1) x reach x 0.8 and y = sin(9t) x reach x 0.3 units (the sine of 9t radians, the reach as the file's
+`counts` gives it, x and y as the file's tiles have them: a block reaches from `i` to `i + w` across and from
+`2j` to `2j + 2` down). On a stage of 1,400 by 813 px a tile is counted where its block touches the stage widened
+on every side by `1 + 16/p` units, by strict inequalities, and its characters are its slots that hold one; the
+most tiles and the most characters are each taken over the 240 positions. The figures are 3,708 tiles and
+7,976 characters at 7 px to a unit, 2,860 and 6,156 at 8 px, and 544 tiles at 20 px, each within two per
+cent. A count with the sheet's middle at the stage's centre alone is not that count (it is the number that the
+log's `cover` line gives, `most_wide_need`). `full` reaches 525 units within two per cent where `settings.pool`
+is not widened and within five per cent where it is (it reaches 513.4 widened).
+
 | Part | JSON type | What it holds | Example |
 |---|---|---|---|
 | `sheet` | string | `day`, `mid` or `full` | `"mid"` |

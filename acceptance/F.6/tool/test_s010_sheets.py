@@ -9,7 +9,7 @@ check written from the text of file 08 alone (`f6_sheet.py`), by the letters of 
 (d) no block lies in a lane, asked twice; (e) the spans; (f) the nearest free block, on every tile of `day`
 and on 1,000 tiles of each of `mid` and `full` chosen by a fixed seed; (g) the threads worked out again, on
 `day` and `mid` whole and on that sample of `full`; (h) two runs write the same bytes; (i) the trial's
-counts; (j) the rows of `full` that are `mid`'s; (k) the regions' marks. Where `F6_FACE_DIR` is set a
+counts (the stage's counts the most over the trial's slide, and `mid`'s stitches left to (g)); (j) the rows of `full` that are `mid`'s; (k) the regions' marks. Where `F6_FACE_DIR` is set a
 further test reads the pool of `full` and the digest of the face's `covered.txt`; where it is not, that test
 is skipped with the plan's reason (the gate counts a skip as a failure, and the lead sets the variable).
 
@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import time
 import unittest
 from pathlib import Path
@@ -74,6 +75,28 @@ def check_sound() -> list[str]:
     # the one at 103 (a block from 103 to 105) is in, and each is a block of one row.
     if fs.stage_count(hand, 7) != (2, 1):
         found.append(f"stage_count is {fs.stage_count(hand, 7)}, not (2, 1)")
+    # The slide (the trial's 240 positions, the sheet's reach 100 units): at 20 px the stage, widened, is 73.6 by
+    # 44.2 units across and down. At the slide's first position its middle stands at x = -80, y = 0, where three
+    # tiles of one character each stand (a block from -82 to -80 across, in three rows); one more stands at the
+    # sheet's centre. A count with the middle at the centre alone finds that one (1, 1); the slide's most is (3, 3).
+    slide = fs.Sheet({
+        "sheet": "slide", "settings": {}, "reply": {"tiles": [
+            {"i": 0, "j": 0, "w": 2, "slots": ["char:o"], "kind": "word"},
+            {"i": -82, "j": 0, "w": 2, "slots": ["char:a"], "kind": "word"},
+            {"i": -82, "j": 1, "w": 2, "slots": ["char:b"], "kind": "word"},
+            {"i": -82, "j": -1, "w": 2, "slots": ["char:c"], "kind": "word"}],
+            "regions": [], "spans": [], "lanes": [], "threads": []},
+        "made": {"tile_build": [], "region_build": {}}, "counts": {"reach": 100}, "checks": {},
+    })  # fmt: skip
+    if fs.stage_count(slide, 20) != (1, 1):
+        found.append(f"the count at the centre of the slide sheet is {fs.stage_count(slide, 20)}, not (1, 1)")
+    if fs.slide_most(slide, 20, 100) != (3, 3):
+        found.append(f"slide_most is {fs.slide_most(slide, 20, 100)}, not (3, 3): a count at the centre alone is not caught")
+    if len(fs.slide_middles(100)) != 240 or fs.slide_middles(100)[0] != (-80.0, 0.0):
+        found.append("the slide does not have 240 positions, the first at x = -80, y = 0")
+    last = fs.slide_middles(100)[-1]
+    if abs(last[0] - 80) > 1e-9 or abs(last[1] - 30 * math.sin(9)) > 1e-9:
+        found.append(f"the slide's last position is {last}, not (80, 30 sin 9)")
     if abs(fs.whole_size(hand, 1400, 813) - min(700 / 107, 406.5 / 3)) > 1e-9:
         found.append(f"whole_size is {fs.whole_size(hand, 1400, 813)}")
     _sound.extend(found or ["ok"])

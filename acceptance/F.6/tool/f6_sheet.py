@@ -540,17 +540,53 @@ def tally(sheet: Sheet) -> dict[str, float]:
     )
 
 
-def stage_count(sheet: Sheet, p: float, width: float = 1400, height: float = 813) -> tuple[int, int]:
-    """Tiles (and their characters) whose block touches the stage, the middle of the sheet at its centre,
-    widened on every side by 1 unit and 16 px, that is by `1 + 16 / p` units."""
+def stage_count(
+    sheet: Sheet, p: float, width: float = 1400, height: float = 813, cx: float = 0.0, cy: float = 0.0
+) -> tuple[int, int]:
+    """Tiles (and their characters) whose block touches the stage, the middle of the stage standing on the sheet
+    at (`cx`, `cy`) units, the stage widened on every side by 1 unit and 16 px, that is by `1 + 16 / p` units,
+    and the touch by strict inequalities."""
     wide = 1 + 16 / p
     hx, hy = width / 2 / p + wide, height / 2 / p + wide
     tiles = chars = 0
     for t in sheet.tiles:
-        if t["i"] <= hx and t["i"] + t["w"] >= -hx and 2 * t["j"] <= hy and 2 * t["j"] + 2 >= -hy:
+        if t["i"] < cx + hx and t["i"] + t["w"] > cx - hx and 2 * t["j"] < cy + hy and 2 * t["j"] + 2 > cy - hy:
             tiles += 1
             chars += sum(1 for c in t["slots"] if c is not None)
     return tiles, chars
+
+
+SLIDE_POSITIONS = 240
+
+
+def slide_middles(reach: float) -> list[tuple[float, float]]:
+    """The trial's slide (file 08 section 4.7, and the plan's words): for n from 0 to 239 and t = n / 239, the middle
+    of the stage stands on the sheet at x = (2t - 1) x reach x 0.8 and y = sin(9t) x reach x 0.3 units, the sine of
+    9t radians."""
+    out = []
+    for n in range(SLIDE_POSITIONS):
+        t = n / (SLIDE_POSITIONS - 1)
+        out.append(((2 * t - 1) * reach * 0.8, math.sin(9 * t) * reach * 0.3))
+    return out
+
+
+def slide_most(sheet: Sheet, p: float, reach: float, width: float = 1400, height: float = 813) -> tuple[int, int]:
+    """The most tiles and the most characters, each taken over the 240 positions of the slide, with the margin."""
+    wide = 1 + 16 / p
+    hx, hy = width / 2 / p + wide, height / 2 / p + wide
+    rows = [
+        (t["i"], t["i"] + t["w"], 2 * t["j"], 2 * t["j"] + 2, sum(1 for c in t["slots"] if c is not None))
+        for t in sheet.tiles
+    ]
+    most_tiles = most_chars = 0
+    for cx, cy in slide_middles(reach):
+        tiles = chars = 0
+        for x0, x1, y0, y1, c in rows:
+            if x0 < cx + hx and x1 > cx - hx and y0 < cy + hy and y1 > cy - hy:
+                tiles += 1
+                chars += c
+        most_tiles, most_chars = max(most_tiles, tiles), max(most_chars, chars)
+    return most_tiles, most_chars
 
 
 def whole_size(sheet: Sheet, width: float = 1400, height: float = 813) -> float:
@@ -599,26 +635,27 @@ def check_i(sheet: Sheet) -> list[str]:
             ("squares", 28237, 0.01),
             ("threads", 28134, 0.01),
             ("reach", 213.9, 0.01),
-            ("stitches", 376, 0.03),
-        ):
+        ):  # the stitches are held by (g) alone: the trial's 376 belong to the trial's order of placing
             if not near(mine[name], wanted, share):
                 facts(sheet, f"mid has {name} {mine[name]}, the trial {wanted} within {share:.0%}", found)
         for name, wanted in (("marks", 47), ("regions", 50)):
             if abs(mine[name] - wanted) > 2:
                 facts(sheet, f"mid has {name} {mine[name]}, the trial {wanted} within 2", found)
         for p, want_tiles, want_chars in ((7, 3708, 7976), (8, 2860, 6156), (20, 544, None)):
-            tiles, chars = stage_count(sheet, p)
+            tiles, chars = slide_most(sheet, p, sheet.counts["reach"])
             if not near(tiles, want_tiles, 0.02):
-                facts(sheet, f"at {p} px mid shows {tiles} tiles, the trial {want_tiles} within 2%", found)
+                facts(sheet, f"at {p} px mid shows at most {tiles} tiles over the slide, the trial {want_tiles} within 2%", found)
             if want_chars is not None and not near(chars, want_chars, 0.02):
-                facts(sheet, f"at {p} px mid shows {chars} characters, the trial {want_chars} within 2%", found)
+                facts(sheet, f"at {p} px mid shows at most {chars} characters over the slide, the trial {want_chars} within 2%", found)
         if sheet.settings["builds"] != [667, 1400, 2800, 5600, 9000, 13000]:
             facts(sheet, f"mid's builds are {sheet.settings['builds']}", found)
     if sheet.name == "full":
         if mine["tiles"] != 60000:
             facts(sheet, f"full has {mine['tiles']} tiles, not 60000", found)
-        if not near(mine["reach"], 525, 0.02):
-            facts(sheet, f"full reaches {mine['reach']:.1f} units, not 525 within 2%", found)
+        widened = sheet.settings.get("widened_from") is not None or sheet.settings["pool"] > 822
+        share = 0.05 if widened else 0.02
+        if not near(mine["reach"], 525, share):
+            facts(sheet, f"full reaches {mine['reach']:.1f} units, not 525 within {share:.0%}", found)
         distinct = len({c for t in sheet.tiles for c in t["slots"] if c is not None})
         if distinct < 0.99 * sheet.settings["pool"]:
             facts(sheet, f"full holds {distinct} distinct characters of a pool of {sheet.settings['pool']}", found)

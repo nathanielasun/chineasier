@@ -26,6 +26,11 @@
      logged as file 08 section 8 step 3 has them and the pixels read back. Result: `harness/F.6/s009.json`
 10. **The made-up sheets are placed by file 08 sections 4.3 and 4.4 and threaded by section 4.18.** New.
    - test, slow
+   - check (i), as the repair of round 5a words it: the stage's counts on `mid` are the most over the trial's
+     slide (240 positions, the sheet's middle at x = (2t - 1) x reach x 0.8, y = sin(9t) x reach x 0.3 units,
+     the stage widened by `1 + 16/p` units, strict inequalities): 3,708 tiles and 7,976 characters at 7 px, 2,860
+     and 6,156 at 8 px, 544 tiles at 20 px, each within two per cent; `mid`'s stitches are held by check (g)
+     alone and not to 376; `full` reaches 525 units within two per cent, or five where `settings.pool` is widened
 11. **The scene's batches take a shader of our own, which rounds a plate's corners and works a strength out from `p`.** New.
    - by hand: it is measured in the window's own web view with the machine at rest, which a run
      of the gate beside other work is not. Result: `harness/F.6/s011.json`
