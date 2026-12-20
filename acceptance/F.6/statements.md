@@ -3,12 +3,9 @@
 1. **The 60,000 plates of the largest sheet are drawn at a steady 60 frames a second, far out and through a pinch to the nearest view.** Reworded.
    - by hand: the owner has to slide and pinch the sheet with two fingers, on mains power with
      Low Power Mode off, and say whether it stuttered. Result: `harness/F.6/s001.json`
-2. **At the size that puts the most characters on the stage, every tile whose block touches the stage is drawn with its characters and stitches, at a steady 60 frames a second.** Reworded.
+2. **At the size that puts the most characters on the stage, every tile whose block touches the stage is drawn with its characters and stitches, at a steady 60 frames a second.** Reworded. The reckoning's note says that `most_wide_need` and `most_wide_chars_need` are what the stage itself touches with the sheet's middle at its centre, and that file 08 section 4.7's 3,708 and 7,976 are the most over the trial's slide, counted with a margin; it does not call them the same view (statement 6 holds it to that).
    - by hand: the owner has to slide the sheet with two fingers, on mains power with Low Power
      Mode off, and say whether it stuttered. Result: `harness/F.6/s002.json`
-   - its note says that `most_wide_need` and `most_wide_chars_need` are what the stage itself touches with
-     the sheet's middle at its centre, and that file 08 section 4.7's 3,708 and 7,976 are the most over the
-     trial's slide, counted with a margin; it does not call them the same view (statement 6 holds it to that)
 3. **The atlas of one channel, drawn once from the bundled face, fits the largest texture the web view allows, takes the pages and the memory that file 08 section 4.15 works out, and the web view makes its mipmaps.** Reworded.
    - by hand: it is measured in the window's own web view with the machine at rest, which a run
      of the gate beside other work is not. Result: `harness/F.6/s003.json`
@@ -27,21 +24,13 @@
 9. **Nothing blinks and nothing comes late: while the sheet only slides nothing on it changes and nothing is made again, and through a pinch every strength fades.** Reworded.
    - by hand: the owner's eye has to watch the sheet slide and pinch, with the strengths
      logged as file 08 section 8 step 3 has them and the pixels read back. Result: `harness/F.6/s009.json`
-10. **The made-up sheets are placed by file 08 sections 4.3 and 4.4 and threaded by section 4.18.** New.
+10. **The made-up sheets are placed by file 08 sections 4.3 and 4.4 and threaded by section 4.18.** New. Check (i), as the repair of round 5a words it, is that the stage's counts on `mid` are the most over the trial's slide (240 positions, the sheet's middle at x = (2t - 1) x reach x 0.8, y = sin(9t) x reach x 0.3 units, the stage widened by `1 + 16/p` units, strict inequalities): 3,708 tiles and 7,976 characters at 7 px, 2,860 and 6,156 at 8 px, 544 tiles at 20 px, each within two per cent; `mid`'s stitches are held by check (g) alone and not to 376; and that `full` reaches 525 units within two per cent, or five where `settings.pool` is widened.
    - test, slow
-   - check (i), as the repair of round 5a words it: the stage's counts on `mid` are the most over the trial's
-     slide (240 positions, the sheet's middle at x = (2t - 1) x reach x 0.8, y = sin(9t) x reach x 0.3 units,
-     the stage widened by `1 + 16/p` units, strict inequalities): 3,708 tiles and 7,976 characters at 7 px, 2,860
-     and 6,156 at 8 px, 544 tiles at 20 px, each within two per cent; `mid`'s stitches are held by check (g)
-     alone and not to 376; `full` reaches 525 units within two per cent, or five where `settings.pool` is widened
 11. **The scene's batches take a shader of our own, which rounds a plate's corners and works a strength out from `p`.** New.
    - by hand: it is measured in the window's own web view with the machine at rest, which a run
      of the gate beside other work is not. Result: `harness/F.6/s011.json`
-12. **The owner reads the bundled face, pale characters included, and sets `read_px`, the height of a character and `unmet_ink` by eye.** New.
+12. **The owner reads the bundled face, pale characters included, and sets `read_px`, the height of a character and `unmet_ink` by eye.** New. Its rule gains the `look` line (part `look`, the last of several): its `p` equals the answer `read_px_high`, compared as decimals as written with the difference rounded to nine places; absent, it is `s012 no result look`, and another `p` fails the statement (statement 6 holds the reckoning to that).
    - by hand: the owner has to judge by eye what can be read. Result: `harness/F.6/s012.json`
-   - its rule gains the `look` line (part `look`, the last of several): its `p` equals the answer `read_px_high`,
-     compared as decimals as written with the difference rounded to nine places; absent, it is `s012 no result
-     look`, and another `p` fails the statement (statement 6 holds the reckoning to that)
 13. **A named tile is found by the finger at the smallest size at which a touch selects a tile.** New. Waits for round 5b, which is not built: no test or part of the sitting yet.
    - by hand: the owner has to touch the named tile twenty times, and round 5b, which draws the
      selection, is not built yet. Result: `harness/F.6/s013.json`
