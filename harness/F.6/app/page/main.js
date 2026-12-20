@@ -361,20 +361,49 @@ function layoutStage(kind) {
 
 // ---------------------------------------------------------------- the owner's hands
 
-/** The camera of an owner's leg, moved by two fingers on the trackpad. */
-const hands = { on: false, camera: null, min: 0, max: 0, slides: 0, pinches: 0, gesture: null, scene: null };
+/**
+ * The camera of an owner's leg, moved by two fingers on the trackpad. `on`: the web view's own
+ * slides and pinches move it, and `=` and `-` (round 5a's legs). `keys`: `=` and `-` alone, in round
+ * 5b's legs with the pad, whose slides and pinches come on the pad's channel. `disc`: where not
+ * null, the radius in units within which the stage's centre is held of the sheet's middle, in
+ * place of the box of round 5a's legs.
+ */
+const hands = { on: false, keys: false, disc: null, camera: null, min: 0, max: 0, slides: 0, pinches: 0, gesture: null, scene: null };
 
 /**
  * Gives the owner's hands `scene` with the camera `camera` (kept by reference, so that a sheet
- * left and shown again keeps its place), `p` held between `min` and `max`.
+ * left and shown again keeps its place), `p` held between `min` and `max`. With `disc`, the
+ * stage's centre is held within the sheet's reach of its middle (decision 5 of round 5b's brief).
  */
-function setHands(scene, camera, min, max) {
+function setHands(scene, camera, min, max, disc = false) {
   hands.scene = scene;
   hands.camera = camera;
   hands.min = min;
   hands.max = max;
+  hands.disc = disc ? sheetReach(scene) : null;
   hands.gesture = null;
   zoomAt(camera.p);
+}
+
+/** Each scene's reach, worked out once. */
+const reaches = new Map();
+
+/**
+ * The sheet's reach, as the application's `sheet` line gives it: the greatest distance from the
+ * sheet's middle of a block's furthest corner, in units, each corner taken with the larger
+ * `|x|` of its block and the larger `|y|`.
+ */
+function sheetReach(scene) {
+  if (!reaches.has(scene.name)) {
+    let most = 0;
+    for (let k = 0; k < scene.count; k++) {
+      const x = Math.max(Math.abs(scene.ti[k]), Math.abs(scene.ti[k] + scene.tw[k]));
+      const y = Math.max(Math.abs(2 * scene.tj[k]), Math.abs(2 * scene.tj[k] + 2));
+      most = Math.max(most, Math.hypot(x, y));
+    }
+    reaches.set(scene.name, most);
+  }
+  return reaches.get(scene.name);
 }
 
 /** A pinch to `p` about a point of the window (`sx`, `sy`, in px), or about the stage's centre. */
@@ -390,10 +419,21 @@ function zoomAt(p, sx, sy) {
   holdOnSheet();
 }
 
-/** The stage's centre is kept on the sheet. */
+/**
+ * The stage's centre is kept on the sheet: within the box of the sheet's reach across and down, or
+ * where the hands have a disc, within it.
+ */
 function holdOnSheet() {
   const s = hands.scene;
   const c = hands.camera;
+  if (hands.disc !== null) {
+    const d = Math.hypot(c.cx, c.cy);
+    if (d > hands.disc) {
+      c.cx *= hands.disc / d;
+      c.cy *= hands.disc / d;
+    }
+    return;
+  }
   c.cx = Math.min(s.reachX, Math.max(-s.reachX, c.cx));
   c.cy = Math.min(s.reachY, Math.max(-s.reachY, c.cy));
 }
@@ -433,7 +473,7 @@ window.addEventListener("gestureend", (event) => {
 });
 // The keys `=` and `-` bring the sheet nearer and further by `zoom_step` (file 08 section 4.8).
 window.addEventListener("keydown", (event) => {
-  if (!hands.on || event.metaKey || event.ctrlKey || event.altKey) return;
+  if ((!hands.on && !hands.keys) || event.metaKey || event.ctrlKey || event.altKey) return;
   const k = keyOf(event.code);
   if (k === "=") zoomAt(hands.camera.p * ZOOM_STEP);
   else if (k === "-") zoomAt(hands.camera.p / ZOOM_STEP);
@@ -565,10 +605,12 @@ function onMove(event) {
   applied.events += 1;
   const c = hands.camera;
   if (event.kind === "scroll") {
+    hands.slides += 1;
     c.cx -= event.dx / c.p;
     c.cy -= event.dy / c.p;
     holdOnSheet();
   } else {
+    hands.pinches += 1;
     zoomAt(c.p * (1 + event.by), stage.left + event.x * stage.width, stage.top + event.y * stage.height);
   }
 }
@@ -598,16 +640,18 @@ function onKeyMessage(message) {
 /**
  * The pad as the page knows it from the application's `mode` messages: whether it is held, and
  * whether the hold is the trial; whether the page asks for a hold now (`pad_ask`); what waits for
- * the next hold and the next let-go; and the cause that let it go during a leg, which cuts that leg.
+ * the next hold and the next let-go; the last let-go's message; whether an owner's leg holds the pad
+ * now (`leg`, from its hold to its last frame); and the cause that let the pad go meanwhile, which
+ * cuts that leg short.
  */
-const hold = { on: false, trial: false, asked: false, onHeld: null, onLetGo: null, cut: null };
+const hold = { on: false, trial: false, asked: false, onHeld: null, onLetGo: null, last: null, leg: false, cut: null };
 
 /**
  * The application says the pad was held or let go (`{ kind: "mode", on, trial, cause }`), or that a
  * hold was refused (with `refused`, which its own `refused` message writes). Each change writes a
  * `pad` line, its `at` the leg's time where a leg runs and `none` otherwise. A let-go with a cause
- * other than the page's own while a leg runs cuts that leg. A hold that the page did not ask for is
- * let go at once (the plan of round 5b, section 2).
+ * other than the page's own while an owner's leg holds the pad cuts that leg short. A hold that the
+ * page did not ask for is let go at once (the plan of round 5b, section 2).
  */
 function onMode(message) {
   if (message.refused !== undefined) return;
@@ -625,9 +669,10 @@ function onMode(message) {
     if (hold.onHeld) hold.onHeld("held");
   } else {
     hold.on = false;
+    hold.last = message;
     line("pad", { on: 0, cause: message.cause ?? "none", trial: message.trial === true ? 1 : 0, at });
     showHold();
-    if (running && message.cause !== "page") hold.cut = message.cause ?? "none";
+    if (hold.leg && message.cause !== "page" && hold.cut === null) hold.cut = message.cause ?? "none";
     if (hold.onLetGo) hold.onLetGo(message);
   }
 }
@@ -688,10 +733,12 @@ function onChannel(message) {
 async function openChannel() {
   const channel = new window.__TAURI__.core.Channel();
   channel.onmessage = onChannel;
-  const hello = await invoke("pad_hello", { channel });
+  hello = await invoke("pad_hello", { channel });
   nativeKeys.on = hello.sitting === "5b" && hello.monitor === true;
-  return hello;
 }
+
+/** What the application said of this start as the channel opened (`pad_hello`): its durations among it. */
+let hello = null;
 
 /** Tells the application the part in hand and the leg's name, which every line of `pad.jsonl` is given. */
 function setPadPart(n, tag = "") {
@@ -949,7 +996,8 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
           running.start = now;
         }
         const at = now - start;
-        const camera = path(k, at);
+        // An owner's leg of round 5b ends at once where the pad was let go during it (`hold.cut`).
+        const camera = roundB && hand && hold.cut !== null ? null : path(k, at);
         if (camera === null) {
           resolve();
           return;
@@ -2241,7 +2289,7 @@ async function session(face) {
   if (plan.round === "both") {
     beginRoundB();
     await makeIndexes();
-    await roundBParts();
+    if (!(await roundBParts())) return;
   }
   await done();
 }
@@ -2251,9 +2299,10 @@ async function session(face) {
 /**
  * The parts of round 5b after its start, in the order of the plan of round 5b, section 2: each
  * an async function, run in turn in the owner's session of 5b and, after 5a's parts, in a
- * scripted run.
+ * scripted run. A part that gives `false` has ended the session itself (the trial's pointer, or
+ * Escape's, did not come back), and no part follows it.
  */
-const ROUND_B_PARTS = [];
+const ROUND_B_PARTS = [familiesPart, wayOutPart, namedPart];
 
 /**
  * Round 5b begins: the `kept` line, once, and every leg from here on runs on `KEPT`, whatever
@@ -2277,10 +2326,13 @@ function beginRoundB() {
   showHold();
 }
 
-/** Round 5b's parts, in turn. */
+/** Round 5b's parts, in turn. Gives whether they all came to their end. */
 async function roundBParts() {
   await flush();
-  for (const each of ROUND_B_PARTS) await each();
+  for (const each of ROUND_B_PARTS) {
+    if ((await each()) === false) return false;
+  }
+  return true;
 }
 
 /**
@@ -2585,7 +2637,6 @@ async function familiesPart() {
   await familyLegs();
 }
 
-ROUND_B_PARTS.push(familiesPart);
 
 // ---------------------------------------------------------------- the way out (round 5b, part 2)
 
@@ -2600,6 +2651,162 @@ let refusedWaiter = null;
 function onRefused(message) {
   line("refused", { why: message.why });
   if (refusedWaiter) refusedWaiter(message);
+}
+
+// ---------------------------------------------------------------- the pad held (round 5b)
+
+/** Text from the application, written into a panel as text and never as markup. */
+function plain(text) {
+  return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/** What let the pad go, as the panel that follows says it, from the cause of its `mode` message. */
+function causeWords(cause) {
+  switch (cause) {
+    case "escape":
+      return "Escape";
+    case "idle":
+      return "sixty seconds without a touch or a key";
+    case "focus":
+      return "the window losing the keyboard";
+    case "sleep":
+      return "the machine going to sleep";
+    case "trial":
+      return "the trial's end";
+    case "watcher_lost":
+      return "the watcher stopping";
+    default:
+      return `"${plain(cause ?? "nothing said")}"`;
+  }
+}
+
+/**
+ * Waits for one of `keys` (as `keyOf` names them), as `key` does, but may be given up: gives the
+ * promise of the key and `cancel`, which takes the listener away. It shows no panel and passes
+ * nothing in a scripted run.
+ */
+function keyWait(keys) {
+  let on = null;
+  const promise = new Promise((resolve) => {
+    on = (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const k = keyOf(event.code);
+      if (!keys.includes(k) || event.repeat) return;
+      event.preventDefault();
+      window.removeEventListener("keydown", on);
+      resolve(k);
+    };
+    window.addEventListener("keydown", on);
+  });
+  return { promise, cancel: () => window.removeEventListener("keydown", on) };
+}
+
+/** The application's next hold, as `onMode` hears it. */
+function nextHold() {
+  return new Promise((resolve) => {
+    hold.onHeld = (value) => {
+      hold.onHeld = null;
+      resolve(value);
+    };
+  });
+}
+
+/** The pad's let-go: its `mode` message, at once where the pad is not held. */
+function letGoHeard() {
+  if (!hold.on) return Promise.resolve(hold.last);
+  return new Promise((resolve) => {
+    hold.onLetGo = (message) => {
+      hold.onLetGo = null;
+      resolve(message);
+    };
+  });
+}
+
+/**
+ * The page lets the pad go where it is held (`leave_write_mode`), and waits, three seconds at most,
+ * until the application says so, so that its `pad on=0 cause=page` line stands before what follows.
+ */
+async function letGo() {
+  if (!hold.on) return;
+  const gone = letGoHeard();
+  await invoke("leave_write_mode");
+  await Promise.race([gone, wait(3000)]);
+  hold.onLetGo = null;
+}
+
+/**
+ * A panel that asks for T (the plan of round 5b, section 2, "How the pad is held across the
+ * parts"): it shows `html`, which says "Press T", tells the application that the page asks for a
+ * hold (`pad_ask`), and waits for the hold. One ask allows one hold, and the ask is withdrawn as the
+ * panel is left. A refused T changes the panel to say why, and offers the way on: N to leave the
+ * leg out where `leave`, else Return to close the harness. Where `leave` and `offered`, N is offered
+ * from the first. Gives `held`, `left` (N) or `close` (Return). A scripted run shows the panel, passes
+ * it by T with its `panel` line, asks for nothing and holds nothing, and gives `held`.
+ */
+async function askHold(title, html, { leave = false, offered = false } = {}) {
+  const leaveText = leave && offered ? "<p>Or press <kbd>N</kbd> to leave it out.</p>" : "";
+  show(title, `${html}${leaveText}`, "low");
+  if (plan.scripted) {
+    await wait(PANEL_MS);
+    line("panel", { title, key: "T" });
+    tell(`the panel "${title}" passed by the key T, which holds nothing in a scripted run`);
+    return "held";
+  }
+  const otherKey = leave ? "n" : "Enter";
+  let keyed = null;
+  let other = null;
+  const otherPressed = new Promise((resolve) => {
+    other = resolve;
+  });
+  const listen = () => {
+    if (keyed) return;
+    keyed = keyWait([otherKey]);
+    keyed.promise.then(other);
+  };
+  if (leave && offered) listen();
+  refusedWaiter = (message) => {
+    listen();
+    const then = leave
+      ? "press <kbd>T</kbd> to try again, or <kbd>N</kbd> to leave it out"
+      : "press <kbd>T</kbd> to try again, or <kbd>Return</kbd> to close the harness";
+    show(title, `${html}<p class="warn">The pad was not held: ${plain(message.why)}. Tell the lead what this says, and ${then}.</p>`, "low");
+  };
+  hold.asked = true;
+  const held = nextHold();
+  await invoke("pad_ask", { on: true });
+  const got = await Promise.race([held, otherPressed]);
+  refusedWaiter = null;
+  if (keyed) keyed.cancel();
+  hold.onHeld = null;
+  hold.asked = false;
+  await invoke("pad_ask", { on: false });
+  if (got === "held") return "held";
+  return got === "n" ? "left" : "close";
+}
+
+/**
+ * An owner's leg with the pad held (the plan of round 5b, section 2): the panel that asks for T,
+ * then `run`, the leg, once the pad is held, and the pad let go by the page after the leg's last
+ * frame. Where the pad was let go by anything else between the hold and the leg's last frame, the
+ * leg is cut short (it ends at once, `leg`), and the panel says what let it go: T runs it again from
+ * its beginning, whole, or N leaves it out. Gives whether a run of the leg came to its end.
+ */
+async function padLeg(title, html, run) {
+  let cut = null;
+  for (;;) {
+    const said = cut === null ? "" : `<p class="warn">The pad was let go by ${causeWords(cut)} before the leg ended, so the leg was left.</p>`;
+    const got = await askHold(title, `${said}${html}`, { leave: true, offered: cut !== null });
+    if (got !== "held") return false;
+    hold.cut = null;
+    hold.leg = true;
+    if (plan.scripted || hold.on) await run();
+    else hold.cut = (hold.last && hold.last.cause) || "none";
+    hold.leg = false;
+    cut = hold.cut;
+    hold.cut = null;
+    await letGo();
+    if (cut === null) return true;
+  }
 }
 
 /**
@@ -2626,7 +2833,6 @@ async function wayOutPart() {
   await flush();
 }
 
-ROUND_B_PARTS.push(wayOutPart);
 
 // ---------------------------------------------------------------- the named tiles (round 5b, part 4)
 
@@ -3005,7 +3211,6 @@ async function namedPart() {
   await namedLeg("owner-named", MIDDLE_OF_READ);
 }
 
-ROUND_B_PARTS.push(namedPart);
 
 /**
  * The owner's session of round 5b (`--sitting 5b`): its start, as the plan of round 5b's
@@ -3052,7 +3257,7 @@ async function sessionB(face) {
   await makeScenes(["mid", "full"]);
   await makeIndexes();
   hide();
-  await roundBParts();
+  if (!(await roundBParts())) return;
   await done();
 }
 
@@ -3063,6 +3268,7 @@ async function sessionB(face) {
  */
 async function done() {
   part = "done";
+  await letGo();
   await flush();
   show(
     "The session is done",
@@ -3088,6 +3294,8 @@ let failing = false;
 async function failed(error) {
   if (failing) return;
   failing = true;
+  // The pad first: a hold is given back before anything else is said.
+  if (hold.on) await invoke("leave_write_mode").catch(() => {});
   const text = error && error.stack ? `${error} ${error.stack.split("\n")[1] ?? ""}` : String(error);
   line("error", { part, text });
   await flush().catch(() => {});
