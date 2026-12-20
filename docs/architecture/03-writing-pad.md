@@ -1166,19 +1166,19 @@ reversed (step 5).
 **Whether the two strokes meet** is read from the ink near the meeting.
 
 - **The end piece** of a written stroke, at one of its ends, is the ink of its saved
-  points from that end as far as the point at which half of the stroke's length on the
-  pad has been passed. A stroke too short to have a direction (step 5) is its own end
-  piece whole, at either end. A stroke that step 1 joined from two contacts has the ink
-  of both, and its length runs through the two in order.
+  points from that end as far as the first point at which half of the stroke's length on
+  the pad has been passed, that point included. A stroke too short to have a direction
+  (step 5) is its own end piece whole, at either end. A stroke that step 1 joined from
+  two contacts has the ink of both, and its length runs through the two in order.
 - **What is held against what.** The end piece of `a`, at the end that the meeting
   names, is held against the end piece of `b` at the end named for it, or against all
   the ink of `b` where the meeting lies on its side.
-- **The paper between them** is the least value, over every point of the one centre
-  line and every point of the other, of the distance between the two points less the
-  two half widths there. It is in millimetres of the pad, and is less than nothing
-  where the ink overlaps. The scorer finds it in one fixed way, so that a result
-  repeats: from each saved point of either piece to the nearest point of the other
-  piece's centre line, with the widths at those two points.
+- **The paper between them** is found in one fixed way, so that a result repeats. From
+  each saved point of either piece, take the nearest point of the other piece's centre
+  line, the one first along it where two are as near, and the distance between the two
+  points less the half widths at them. Where the two centre lines cross, take the
+  crossing as well, where the distance is nothing. The paper is the least of these, in
+  millimetres of the pad, and is less than nothing where the ink overlaps.
 - **Where the paper is `meet_slack` or less, the strokes meet.** A gap too small to be
   seen is no gap. That is the owner's decision, and the owner sets the value by eye
   (4.11). Where the paper is more, the meeting is open.
