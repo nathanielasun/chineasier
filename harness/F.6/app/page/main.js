@@ -27,7 +27,7 @@ import { reading } from "./count.js";
 import { invoke, line, raw, flush, num } from "./log.js";
 import { ask, sameSheet } from "./reply.js";
 import { makeApplication, readPixel, channels, strength, PAPER, BLANK } from "./draw.js";
-import { Atlas } from "./atlas.js";
+import { Atlas, HEIGHT as ATLAS_HEIGHT } from "./atlas.js";
 import { drawPictures, pictureSource } from "./marks.js";
 import { Scene, P_NEAR, SQUARES_PX, SLID_KINDS } from "./scene.js";
 import { frameUniforms } from "./batch.js";
@@ -1032,7 +1032,7 @@ async function makeAtlas() {
     page_side: atlas.sizes.pageSide,
     cell: atlas.sizes.cell,
     glyph_px: atlas.sizes.glyphPx,
-    height: 0.92,
+    height: ATLAS_HEIGHT,
     pages: atlas.pages,
     glyphs: atlas.count,
     bytes: atlas.bytes,

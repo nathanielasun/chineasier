@@ -10,14 +10,24 @@
 // chain of levels and calls `generateMipmap` after the upload, and with `scaleMode` linear the
 // minifying filter is `LINEAR_MIPMAP_LINEAR` (`applyStyleParams`).
 
-/** p_near (file 08 section 4.16), and the starting height of a character (4.1), in units. */
+import { KEPT } from "./kept.js";
+
+/** p_near (file 08 section 4.16). */
 export const P_NEAR = 48;
-export const HEIGHT = 0.92;
+/**
+ * The height of a character that the atlas is drawn at, in units: the height kept (file 08
+ * section 4.1), in every start. A glyph is `P_NEAR` times it times the screen's ratio, 76.8
+ * device px on a screen of ratio 2.
+ */
+export const HEIGHT = KEPT.height;
 /** The side of a page in device px, where the largest texture allows it. */
 export const PAGE_SIDE = 4096;
 /** The side of a glyph's cell in device px at most, so that 4,501 glyphs take three pages. */
 const CELL_MAX = 105;
-/** A cell's side over the glyph's size: 105 device px round a glyph of 88.32. */
+/**
+ * A cell's side over the glyph's size: 105 device px round a glyph of 88.32, the share of round
+ * 5a's atlas, so that a glyph of 76.8 has a cell of 92.
+ */
 const CELL_SHARE = 105 / 88.32;
 
 /** A canvas of `width` by `height` with a 2D context that holds pixels, or null. */
