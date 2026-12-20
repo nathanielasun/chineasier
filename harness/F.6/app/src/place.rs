@@ -330,6 +330,11 @@ fn divide(
         }
         own += parts.remove(drop).weight;
     }
+    // A span narrower than its own wedge's least width keeps every word as its own: there is
+    // nothing to divide.
+    if parts.is_empty() {
+        return (parts, Vec::new());
+    }
     // Step 4: the shares, as exact fractions. A part given its least width is fixed; the others
     // share what is left in proportion to their weights, `left × weight / sum`.
     let weights: Vec<u64> = parts.iter().map(|p| p.weight).chain([own]).collect();
@@ -874,6 +879,9 @@ mod tests {
         // The lightest candidate, and of two the later, is dropped where they do not fit.
         let (kept, _) = divide(0, 300, vec![part(5), part(3), part(3)], 0, 80, 160);
         assert_eq!(kept.iter().map(|p| p.weight).collect::<Vec<_>>(), vec![5]);
+        // A span narrower than the own wedge's least width is not divided.
+        let (kept, bounds) = divide(0, 120, vec![part(5), part(3)], 2, 80, 160);
+        assert!(kept.is_empty() && bounds.is_empty());
     }
 
     #[test]
