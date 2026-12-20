@@ -1627,6 +1627,11 @@ async function renew() {
       scenes[sheet].prime(app.renderer);
       if (indexes[sheet]) addRoundB(scenes[sheet]);
     }
+    // The new context has made none of round 5b's programs yet: each scene with an index is drawn
+    // once with them, as 5b's start draws it, so that the first family lit after costs no frame.
+    for (const sheet of Object.keys(scenes)) {
+      if (indexes[sheet]) warmRoundB(scenes[sheet]);
+    }
     drawStill(scenes.mid, wakeCamera());
     return 1;
   } catch (error) {
