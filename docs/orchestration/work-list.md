@@ -67,7 +67,7 @@ has shown how much one builder holds.
 
 ### `F.5` Handwriting thresholds
 
-- reads: README: "Feasibility tests"; 03: 4.11, 7; 07: 4.4, 4.16, 7
+- reads: README: "Feasibility tests"; 03: 4.6, 4.8, 4.11, 7; 07: 4.4, 4.16, 7
 - writes: `harness/F.5/`
 - needs: `03.6b`, `03.9`
 - class: routine, by hand
@@ -82,7 +82,13 @@ has shown how much one builder holds.
   over its whole length (0.75 mm at the most), which none of the filters tried took out.
   A filter that looks both ways over 2 mm of path pulls a corner in by about 0.7 mm, so
   whether step 1 of section 4.8 keeps its light smoothing, and how strong, is this test's
-  to say.
+  to say. Section 4.8 now counts a stroke written in two contacts as one where its ink
+  touched, by the owner's answer, and this test holds the cases: two contacts whose ink
+  touches, at the least weight, the starting one and the greatest, and the same two with
+  paper between them; a box whose corners the ink closes beside one whose corner shows
+  paper, for what the placement part takes from each; and a small character at the
+  greatest weight whose lookalike differs by a gap, as 己, 已 and 巳 do, since step 7
+  reads centre lines and the ink of one can look like another.
 
 ### `F.6` The map at full size
 
@@ -768,10 +774,11 @@ has shown how much one builder holds.
 
 ### `03.3` Trace buffer and file
 
-- reads: 03: 2.1, 3.1, 3.4, 4.1, 4.2, 4.3, 4.9; 00: 5.6, 6, 7.1
+- reads: 03: 2.1, 2.3, 3.1, 3.3, 3.4, 4.1, 4.2, 4.3, 4.9, 4.11; 00: 5.6, 6, 7.1; 02: 3.2
 - builds: `pad_begin`, `pad_undo`, `pad_clear`, `pad_next`, `pad_finish`, `pad_give_up`
+- calls: 02: `learner_preference_get`
 - writes: `crates/ink/`, `src-tauri/`
-- needs: `03.2`
+- needs: `02.14`, `03.2`
 - waits: `03.6b`, `03.9`
 - class: routine
 
@@ -795,7 +802,7 @@ has shown how much one builder holds.
 ### `03.6b` Scorer on synthetic traces
 
 - part: the scorer
-- reads: 03: 2.1, 2.2, 3.2, 4.2, 4.8, 4.11, 5, 6; 00: 5.7, 7.3; 01: 2.4, 3.2
+- reads: 03: 2.1, 2.2, 3.2, 4.2, 4.6, 4.8, 4.11, 5, 6; 00: 5.7, 7.3; 01: 2.4, 3.2
 - builds: `ink_score`, `prepare`, `score`
 - calls: 01: `strokes`, `lookalikes`, `content_version`
 - writes: `crates/ink/`, `src-tauri/`
