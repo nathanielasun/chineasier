@@ -1148,6 +1148,11 @@ was wrong, by kind, on the learner's own ink:
 | `shape` | The weak strokes are picked out, with the reference stroke laid over each at its true length, which is what shows a stroke that was too short or too long. Where every stroke was accepted and the character still fell under the pass mark, the strokes with the lowest shape scores are the ones picked out. Where the whole character was too small to judge, no stroke is picked out: the character is shown at full size over the ink. |
 | `misread` | The character it reads as, beside the one that was asked. |
 
+**A break is shown by the ink itself.** A stroke written in two contacts is a `count`
+error only where paper showed between the two pieces (4.8). The gap is then on the pad
+for the learner to see, and the table gives it no mark of its own. Where the ink covered
+the break there was no error, and nothing is drawn for it.
+
 When several kinds apply, the first in this order is shown: `misread`, `count`, `order` or
 `direction`, `shape`. Whatever the kind, the correction ends with the whole character in
 outline under the ink (file 07). Then the question allows its second and third tries,
