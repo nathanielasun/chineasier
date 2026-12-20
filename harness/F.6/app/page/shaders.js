@@ -351,6 +351,56 @@ void main() {
   finalColor = vec4(${AZURITE} * a, a);
 }`;
 
+/**
+ * A selected word's families (4.18), all in Azurite: its threads, its bars and its knots, in one
+ * batch of lines with round ends, built when the selection has rested and written to the graphics
+ * chip once. Two texels an instance: (ax, ay, bx, by), the line's two ends in units, and
+ * (share, kind, 0, 0). Kind 0 is a thread, from the centre of one slot to the centre of the other,
+ * `clamp(0.1 p, 1.5, 2.5)` px wide, at `share` of full strength (0.9 where both its words are met,
+ * 0.5 otherwise); kind 1 a bar under a shared character, `clamp(0.07 p, 1.5, 3)` px wide; kind 2 a
+ * knot, a dot of radius `clamp(0.09 p, 1.75, 3)` px at one point. `uFam` is the families' strength,
+ * which the fade gives each frame; then 1 where the lines are drawn over the plates (4.15 item 7),
+ * where they are drawn at the strength by which the characters are absent as well, one less theirs;
+ * then the lowest and the highest kind that the draw is of, so that a scene drawn whole (where a
+ * run from an offset cannot be drawn) still draws threads, bars and knots each in its place.
+ */
+export const FAMILY_VERTEX = `
+uniform vec4 uFam;
+out vec2 vLocal;
+flat out vec2 vHalf;
+flat out float vAlpha;
+void main() {
+  fetch();
+  float kind = I1.y;
+  float half_ = kind < 0.5 ? 0.5 * clamp(0.1 * uP, 1.5, 2.5) : kind < 1.5 ? 0.5 * clamp(0.07 * uP, 1.5, 3.0) : clamp(0.09 * uP, 1.75, 3.0);
+  vAlpha = kind < uFam.z - 0.5 || kind > uFam.w + 0.5 ? 0.0 : I1.x * uFam.x * (uFam.y > 0.5 ? 1.0 - readStrength() : 1.0);
+  vec2 a = toStage(I0.xy);
+  vec2 b = toStage(I0.zw);
+  float out_ = half_ + 1.0 / uRatio;
+  if (vAlpha <= 0.0 || offStage(min(a, b) - out_, max(a, b) + out_)) { gl_Position = OUTSIDE; return; }
+  vec2 d = b - a;
+  float len = length(d);
+  vec2 u = len > 0.0 ? d / len : vec2(1.0, 0.0);
+  vec2 n = vec2(-u.y, u.x);
+  float t = mix(-out_, len + out_, aCorner.x);
+  float s = mix(-out_, out_, aCorner.y);
+  gl_Position = toClip(a + u * t + n * s);
+  vLocal = vec2(t - 0.5 * len, s);
+  vHalf = vec2(0.5 * len, half_);
+}`;
+
+export const FAMILY_FRAGMENT = `${FRAGMENT_HEAD}
+in vec2 vLocal;
+flat in vec2 vHalf;
+flat in float vAlpha;
+void main() {
+  // A line with round ends: the distance from the segment, less the half width.
+  float d = length(vec2(max(abs(vLocal.x) - vHalf.x, 0.0), vLocal.y)) - vHalf.y;
+  float a = clamp(0.5 - d * uRatio, 0.0, 1.0) * vAlpha;
+  if (a <= 0.0) discard;
+  finalColor = vec4(${AZURITE} * a, a);
+}`;
+
 /** The most marks a sheet may have: the size of the array of their strengths. */
 export const MARKS_MAX = 64;
 

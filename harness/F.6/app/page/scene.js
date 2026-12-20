@@ -8,6 +8,7 @@ import { Batch, intoSquares, runsIn } from "./batch.js";
 import * as S from "./shaders.js";
 import { GUIDE, BLANK, scaleColour, strength } from "./draw.js";
 import { marksOf, ownStrengths } from "./marks.js";
+import { Lights, LINE_FLOATS } from "./families.js";
 
 /** File 08 section 4.16's values that the owner does not set. */
 export const P_NEAR = 48;
@@ -107,6 +108,8 @@ export class Scene {
     this.added = [];
     this.ring = null;
     this.selLine = null;
+    /** Round 5b's families as they light and go out (`addFamilies`), or null. */
+    this.lights = null;
     const tiles = reply.tiles;
     const n = tiles.length;
     this.count = n;
@@ -384,6 +387,36 @@ export class Scene {
     renderer.resetState();
   }
 
+  /**
+   * Round 5b's families (file 08 section 4.18): two buffers of `index.capacity` lines each, which
+   * take turns as the families arriving and those leaving, made once at that size and sent to the
+   * graphics chip, so that a lighting writes into one and makes nothing. Returns the time taken, in
+   * ms, for the `index` line's `buffers_ms`.
+   */
+  addFamilies(renderer, index, fadeMs) {
+    const started = performance.now();
+    const sets = [0, 1].map((k) => {
+      const group = new this.PIXI.UniformGroup({ uFam: { value: new Float32Array(4), type: "vec4<f32>" } });
+      const batch = new Batch(this.PIXI, {
+        name: `${this.name}-family-${k}`,
+        means: this.batchMeans,
+        texels: 2,
+        data: new Float32Array(index.capacity * LINE_FLOATS),
+        count: index.capacity,
+        vertex: S.FAMILY_VERTEX,
+        fragment: S.FAMILY_FRAGMENT,
+        frame: this.frame,
+        resources: { family: group },
+      });
+      this.added.push(batch);
+      batch.prime(renderer);
+      return { batch, group };
+    });
+    renderer.resetState();
+    this.lights = new Lights(index, sets, fadeMs, this.whole);
+    return performance.now() - started;
+  }
+
   /** Sets a line round a tile to `tile`'s block, or to nothing where it is -1. */
   aimMarker(marker, tile) {
     const box = marker.group.uniforms.uBox;
@@ -409,9 +442,15 @@ export class Scene {
     const { sr, sm, sq } = this.strengths;
     const runs = this.runs;
     d.plates = d.chars = d.squares = d.stitches = d.signs = d.marks = 0;
+    const lights = this.lights;
     this.dot.drawWhole(renderer);
     if (sr > 0) d.stitches = this.stitchesBatch.draw(renderer, runs.stitches);
+    // 4, the families' threads, those leaving and then those arriving.
+    if (lights) lights.drawThreads(renderer, false);
     d.plates = this.platesBatch.draw(renderer, runs.plates);
+    // 7, where the characters are not in full, the threads once more over the plates, at the
+    // strength by which the characters are absent, which the shader gives from `p`.
+    if (lights && sr < 1) lights.drawThreads(renderer, true);
     if (sq > 0) d.squares = this.squaresBatch.draw(renderer, runs.squares);
     if (sr > 0) {
       for (let page = 0; page < this.charsBatches.length; page++) {
@@ -419,6 +458,8 @@ export class Scene {
       }
       d.signs = this.signsBatch.draw(renderer, runs.signs);
     }
+    // 10, the families' bars, then their knots, at every size.
+    if (lights) lights.drawBarsAndKnots(renderer);
     if (this.ring) {
       // 11, the named tile's ring, which is not drawn where the tile is also selected, since the
       // thicker line stands in its place (4.6); then 12, the line round the selected tile.

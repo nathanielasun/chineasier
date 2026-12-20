@@ -209,6 +209,25 @@ export class Batch {
     return this.draw(renderer, [0, this.count]);
   }
 
+  /**
+   * The floats from which the instances are read, for a batch whose instances change after it is
+   * made (round 5b's families): instance `k` is the `texels × 4` floats from `k × texels × 4`.
+   */
+  get store() {
+    return this.means === "attrib" ? this.instances.data : this.source.resource;
+  }
+
+  /**
+   * Sends the first `count` instances of `store` to the graphics chip at once, and nothing more of
+   * it: `bufferSubData` of that many bytes, or `texSubImage2D` of that many texels. The batch must
+   * have been primed, so that the buffer or the texture is already on the chip.
+   */
+  send(count) {
+    if (count <= 0) return;
+    if (this.means === "attrib") this.instances.update(count * this.texels * 16);
+    else this.source.update(0, count * this.texels);
+  }
+
   /** Sends the batch's buffers and textures to the graphics chip, as its first draw would. */
   prime(renderer) {
     renderer.shader.bind(this.shader);

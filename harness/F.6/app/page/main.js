@@ -43,6 +43,7 @@ import { runTrials, aimAt } from "./trial.js";
 import { HitTable, Finger, touchSelects, padToSheet, sheetToPad, offBlock } from "./select.js";
 import { showNamed } from "./named.js";
 import { chooseTargets, onStage, apart } from "./choices.js";
+import { FamilyIndex } from "./families.js";
 
 const PIXI = window.PIXI;
 
@@ -2081,15 +2082,72 @@ async function roundBParts() {
 async function makeIndexes(sheets = ["mid", "full"]) {
   for (const sheet of sheets) {
     const scene = scenes[sheet];
-    indexes[sheet] = { hit: new HitTable(scene.ti, scene.tj, scene.tw) };
-    addRoundB(scene);
+    const hit = new HitTable(scene.ti, scene.tj, scene.tw);
+    const family = new FamilyIndex(scene, states[sheet]);
+    indexes[sheet] = { hit, family };
+    const buffersMs = addRoundB(scene);
+    const node = (t) => (t >= 0 ? scene.reply.tiles[t].node : "none");
+    line("index", {
+      sheet,
+      steps: hit.steps,
+      hit_ms: hit.ms,
+      chars: family.chars,
+      family_ms: family.ms,
+      capacity: family.capacity,
+      buffers_ms: buffersMs,
+      near: family.near,
+      near_tile: node(family.nearTile),
+      max: family.max,
+      max_tile: node(family.maxTile),
+    });
   }
+  for (const sheet of sheets) warmRoundB(scenes[sheet]);
   await flush();
 }
 
-/** What round 5b adds to a scene that has an index: its lines round a tile. */
+/**
+ * Draws one frame of `scene` with every program that round 5b adds, before any leg: the families
+ * at a strength that shows nothing, threads under and over the plates and bars and knots, and the
+ * ring and the selection line round tiles off the stage. The graphics chip makes what it needs to
+ * draw with a program the first time it draws with it, and a leg's frame should not be that time.
+ */
+function warmRoundB(scene) {
+  const index = indexes[scene.name].family;
+  const tile = index.nearTile >= 0 ? index.nearTile : 0;
+  const camera = onTile(scene, tile, values.readLow);
+  // The tile whose block stands furthest from the camera, which is off the stage at this size.
+  let far = 0;
+  let most = -1;
+  for (let k = 0; k < scene.count; k++) {
+    const d = Math.abs(scene.ti[k] - camera.cx) + Math.abs(2 * scene.tj[k] - camera.cy);
+    if (d > most) {
+      most = d;
+      far = k;
+    }
+  }
+  scene.lights.warm(tile);
+  scene.selected = far;
+  scene.named = far;
+  drawStill(scene, camera);
+  // The ring is not drawn on the tile selected: a second frame with it on the tile alone.
+  scene.selected = -1;
+  drawStill(scene, camera);
+  scene.lights.reset(-1);
+  scene.named = -1;
+}
+
+/** The camera with `tile` of `scene` at the stage's centre, at `p`. */
+function onTile(scene, tile, p) {
+  return { cx: scene.ti[tile] + scene.tw[tile] / 2, cy: 2 * scene.tj[tile] + 1, p };
+}
+
+/**
+ * What round 5b adds to a scene that has an index: its lines round a tile, and its families'
+ * buffers, made at the index's capacity. Returns the time to make the buffers, in ms.
+ */
 function addRoundB(scene) {
   scene.addMarkers(app.renderer);
+  return scene.addFamilies(app.renderer, indexes[scene.name].family, FADE_MS);
 }
 
 // ---------------------------------------------------------------- the named tiles (round 5b, part 4)
