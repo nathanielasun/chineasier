@@ -1067,7 +1067,7 @@ async function session() {
       "owner-most",
       full,
       { cx: 0, cy: 0, p: pMost },
-      pMost,
+      values.readLow,
       values.readHigh,
       OWNER_S,
       "Speed: the most characters",
