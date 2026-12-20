@@ -150,11 +150,14 @@ preference of the profile, read and changed through file 02's preference command
 
 | Key | Values |
 |---|---|
-| `ink.weight` | `1`, `2` (the default) or `3`: the weight, which is the greatest width the brush has. |
+| `ink.weight` | A number of millimetres from `2.9` to `5.0`, with two decimal places at most. The default is `3.8`. It is the weight: the greatest width the brush has, `hi`. |
 | `ink.ends` | `thin` (the default) or `full`: how fast the width follows a falling force, which is `brush_fall_ms`. |
-| `ink.full` | `120` (the default), `200` or `320`: the force taken as full, `force_full`. |
+| `ink.full` | A whole number from `120` to `320`, in the force reader's unit. The default is `120`. It is the force taken as full, `force_full`. |
 
-Section 4.11 holds the widths and the times that these choose between. A preference
+A preference's value is text (file 02 section 3.5), so a number is written in digits,
+with a full stop before its decimals, as `4.25` is. Two of the three are continuous: the
+learner moves each with a slider that shows no number (4.6). Section 4.11 holds the two
+ranges with where they come from, and the times that the ends choose between. A preference
 belongs to a profile (file 00 section 8.1), so each learner on a machine has a brush of
 their own. A trace keeps the brush it was written under (2.1), so a choice that is
 changed later changes no trace already written (4.6).
@@ -676,10 +679,33 @@ flicked or not.
 pad. That is the owner's decision. Section 2.3 gives the preference that keeps each, and
 section 4.11 the values each can take and the one it starts at.
 
-- **The weight** chooses `hi`.
+- **The weight** is `hi`. It can be set anywhere from the thinnest to the thickest of
+  the three widths that the owner tried in hands-on test 1.
 - **The ends** choose `brush_fall_ms`. With thin ends the width follows a falling force
   at once, so a lift tapers. With full ends it follows slowly, so a lift stays wide.
-- **The force taken as full** is `force_full`.
+- **The force taken as full** is `force_full`. It can be set anywhere from the least to
+  the greatest of the three values tried in the same test.
+
+**The settings show what each does, and no number.** This too is the owner's decision.
+The weight and the force taken as full are each moved by a slider whose two ends are
+named in words, and the ends are a choice of two, in words. File 07 lays the controls
+out and says how a slider is moved (its section 4.21). Beside them the screen draws a
+**sample stroke** with the brush as the three values stand, and draws it again as a
+slider moves, so that the learner sees what each does.
+
+- **Its path** is the centre line of one reference stroke: the second stroke of 人,
+  which falls to the right, from `ink_reference` (3.2). It is drawn at the scale of file
+  07's stage, so that the sample is as wide on the screen as the learner's ink will be.
+- **Its course is made up** and ships with the app: a time and a force for each point
+  along the line. It is nobody's handwriting, and no trace of a hand is kept for it.
+- **What it must show.** A hair where the stroke lands, since the force there rises from
+  nothing. The greatest width in its middle, where the finger is slow and the force
+  reaches 120 in the reader's unit, the least value that can be taken as full. An end
+  where the force falls away before the lift, which thin ends draw as a taper and full
+  ends leave wide. So a heavier weight widens the middle, a greater force taken as full
+  thins it, since the course's forces stay as they are, and the choice of ends changes
+  the lift.
+- The times and forces themselves are the build's to set within that.
 
 **What a landing draws.** A stroke that has one point and has not ended is a dot as wide
 as `brush_hair`: the finger has landed and its force is not yet known. When the second
@@ -1201,9 +1227,9 @@ been tested on real traces.
 | Setting | Start | Used in | Where it comes from |
 |---|---|---|---|
 | `shift_tap_max` | 800 ms | 4.5 | Own guess |
-| The weights' greatest widths, `hi` | 2.9, 3.8 and 5.0 mm on the pad, for the weights 1, 2 and 3. It starts at weight 2 | 4.6 | The owner's choice in hands-on test 1. The strokes of the fourth sitting were drawn under several settings. Each reckoned as at weight 2 with thin ends, and with the force taken as full that stood when it was drawn (120 for three strokes in four, 320 for the rest), a stroke was 2.0 mm wide at its middle at the median, and from 0.9 to 2.9 mm between the 5th stroke in 100 and the 95th. That is not the width at the starting values alone |
+| The weight, `hi` | From 2.9 to 5.0 mm on the pad. It starts at 3.8 mm | 4.6 | The owner's choice in hands-on test 1, which tried the widths 2.9, 3.8 and 5.0 mm, and kept 3.8 mm eight times in nine. The range runs from the thinnest tried to the thickest. The strokes of the fourth sitting were drawn under several settings. Each reckoned as at a greatest width of 3.8 mm with thin ends, and with the force taken as full that stood when it was drawn (120 for three strokes in four, 320 for the rest), a stroke was 2.0 mm wide at its middle at the median, and from 0.9 to 2.9 mm between the 5th stroke in 100 and the 95th. That is not the width at the starting values alone |
 | `brush_fall_ms` | 10 ms for thin ends and 80 ms for full ends. It starts at thin | 4.6 | The owner's choice in the same test: force thins the lift |
-| `force_full` | 120, 200 or 320, in the force reader's unit. It starts at 120 | 4.1, 4.6 | The owner's choice in the same test, by eye, with the brush drawn. Firm strokes are no measure of it (4.1) |
+| `force_full` | From 120 to 320, in the force reader's unit. It starts at 120 | 4.1, 4.6 | The owner's choice in the same test, by eye, with the brush drawn: 120, 200 and 320 were tried, and 120 was kept seven times in nine. The range runs from the least tried to the greatest. Firm strokes are no measure of it (4.1) |
 | `brush_hair` | 0.15 mm on the pad | 4.6 | The owner's decision in the same test: where the force falls to nothing, the width falls to nearly nothing |
 | `brush_gamma`, `brush_thin` | 0.7, 0.4 | 4.6 | Hands-on test 1, as the owner approved the brush |
 | `brush_fast`, `brush_speed_ms` | 250 mm/s, 30 ms | 4.6 | Hands-on test 1: the owner's writing moved at 90 mm/s at the median, and at 233 mm/s at the 95th point in 100 |
@@ -1390,8 +1416,11 @@ data. The rest follow at step 4.
    No key pressed on the pad makes the system's alert sound.
 5. **Ink.** At fixed force, a slow stroke is wider than a fast one. At fixed speed, a strong
    stroke is wider than a weak one. With no force reported, width varies with speed alone.
-   - At each of the three weights, a point at `force_full` and at rest is as wide as the
-     weight's `hi`, and one with a force of 0 is as wide as `brush_hair`.
+   - At the least weight, the starting one and the greatest, a point at `force_full` and
+     at rest is as wide as `hi`, and one with a force of 0 is as wide as `brush_hair`.
+   - The sample stroke of the settings, drawn at the starting values, is within 0.3 mm
+     of `hi` at its widest, and under a millimetre wide at its first point and at its
+     last. With full ends its last point is wider than with thin.
    - Where the force falls before a lift, the stroke's last point is narrower than its
      body with thin ends, and with full ends it is wider than with thin.
    - A stroke's first point is drawn at its second point's share of force. A stroke of

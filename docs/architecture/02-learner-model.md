@@ -373,7 +373,7 @@ tracks.
 | `learner_flag(node, asset)` | `asset`: an asset ID, or null for a character's strokes | |
 | `learner_flag_text(passage, phrase)` | a passage ID, and the phrase ID of one of its sentences or statements | |
 | `learner_mark_consulted(passage, phrase, ord)` | a passage ID, the phrase ID of one of its sentences, and the `ord` of one of that phrase's items (file 01) | The event names the word of that item. |
-| `learner_preference_set(key, value)` | both text | A key or a value that no file lists is refused. |
+| `learner_preference_set(key, value)` | both text | A key that no file lists is refused. So is a value that the key's file does not give it: a word outside the key's list, or, for a key whose values are numbers, a number outside its range or not written as that file says. |
 
 **What the queries return.**
 
