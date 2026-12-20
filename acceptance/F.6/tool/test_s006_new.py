@@ -174,6 +174,67 @@ class Reading(Reckoned):
         self.assertIn("LXGW WenKai GB", self.note(out, "s012"))
 
 
+class Look(Reckoned):
+    """The `look` line and statement 12's rule on it (decision 5 of the repair of round 5a). Its `p` is compared
+    with the answer `read_px_high` as decimals as written, their difference rounded to nine places."""
+
+    answers = Reading.answers
+
+    def answered(self, high: str = "7.67") -> list[str]:
+        return [x.replace("value=7.67", f"value={high}") for x in self.answers()]
+
+    def test_s006_s012_a_look_at_the_kept_upper_end_holds(self) -> None:
+        # Wrong if: the look line is read for another sheet's, or its p is compared with a number of the reckoning's own.
+        self.form(self.reckon(session()), "s012", "holds")
+
+    def test_s006_s012_a_look_at_another_p_than_read_px_high_fails_it(self) -> None:
+        # Wrong if: the line's presence alone is enough, or p is compared with read_px_low, open's p or a tolerance.
+        for p, why in (("7", "a size of its own"), ("5.75", "read_px_low"), ("6.84", "the day's whole size"),
+                       ("7.68", "a hundredth over: a tolerance"), ("7.66", "a hundredth under"), ("0", "no p at all")):  # fmt: skip
+            with self.subTest(p=p, why=why):
+                out = self.reckon(session(look=[f"look sheet=mid p={p}"]))
+                numbers = self.form(out, "s012", "fails")
+                self.numbers_are(numbers, read_px_high=7.67, readable=1, pale_readable=1)
+                self.others_hold(out, "s012")
+
+    def test_s006_s012_p_and_the_answer_are_compared_as_decimals_as_written(self) -> None:
+        # Wrong if: they are compared as text (7.60 is not 7.6) or as floats with no rounding to nine places.
+        for p, high, verdict in (("7.670", "7.67", "holds"), ("7.67", "7.6700", "holds"), ("7.6700000004", "7.67", "holds"),
+                                 ("7.6700000006", "7.67", "fails"), ("0.30", "0.3", "holds")):  # fmt: skip
+            with self.subTest(p=p, answer=high):
+                answers = self.answered(high)
+                out = self.reckon(session(look=[f"look sheet=mid p={p}"], answers_read=answers))
+                self.form(out, "s012", verdict)
+
+    def test_s006_s012_of_several_look_lines_the_last_stands(self) -> None:
+        # Wrong if: the first line stands, or any line that agrees is enough.
+        out = self.reckon(session(look=["look sheet=mid p=5", "look sheet=mid p=7.67"]))
+        self.form(out, "s012", "holds")
+        out = self.reckon(session(look=["look sheet=mid p=7.67", "look sheet=mid p=5"]))
+        self.form(out, "s012", "fails")
+
+    def test_s006_s012_a_session_with_no_look_line_has_no_result_for_it(self) -> None:
+        # Wrong if: a session without the line passes, or names another part.
+        out = self.reckon(session(look=None))
+        self.lacks(out, "s012", "look")
+        self.others_hold(out, "s012")
+
+    def test_s006_s012_a_look_line_with_no_answer_names_the_answer_and_not_the_look(self) -> None:
+        # Wrong if: the look line is compared with an answer that is not there, or the parts are named in another order.
+        out = self.reckon(session(answers_read=self.answered_without("read_px_high")))
+        self.lacks(out, "s012", "read_px_high")
+
+    def answered_without(self, name: str) -> list[str]:
+        return [x for x in self.answers() if f"name={name} " not in x]
+
+    def test_s006_s012_the_look_part_comes_after_face_and_open_in_the_order_of_the_parts(self) -> None:
+        # Wrong if: two parts missing name the look before the open line.
+        late = ["open sheet=day p=8 whole_p=6.84 how=whole read_high=8 kept=0"]
+        out = self.reckon(session(open=late, look=None))
+        self.lacks(out, "s012", "open")
+        self.assertEqual(1, len([x for x in out.stdout.splitlines() if x.startswith("s012 no result ")]), out.stdout)
+
+
 class Statement2Note(Reckoned):
     """The note of statement 2 on file 08 section 4.7's figures (decision 4 of the repair of round 5a)."""
 

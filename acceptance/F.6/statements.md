@@ -39,6 +39,9 @@
      of the gate beside other work is not. Result: `harness/F.6/s011.json`
 12. **The owner reads the bundled face, pale characters included, and sets `read_px`, the height of a character and `unmet_ink` by eye.** New.
    - by hand: the owner has to judge by eye what can be read. Result: `harness/F.6/s012.json`
+   - its rule gains the `look` line (part `look`, the last of several): its `p` equals the answer `read_px_high`,
+     compared as decimals as written with the difference rounded to nine places; absent, it is `s012 no result
+     look`, and another `p` fails the statement (statement 6 holds the reckoning to that)
 13. **A named tile is found by the finger at the smallest size at which a touch selects a tile.** New. Waits for round 5b, which is not built: no test or part of the sitting yet.
    - by hand: the owner has to touch the named tile twenty times, and round 5b, which draws the
      selection, is not built yet. Result: `harness/F.6/s013.json`

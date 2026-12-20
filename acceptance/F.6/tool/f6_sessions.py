@@ -256,6 +256,8 @@ def good() -> dict[str, list[str]]:
         frame(1034, 40, uploads=3),
         frame(1051, 16, uploads=0),
     ]
+    # Written when Return ends owner-read and the values are kept, before the first question; p is read_px_high.
+    parts["look"] = ["look sheet=mid p=7.67"]
     parts["answers-read"] = [
         "answer name=read_px_low value=5.75",
         "answer name=read_px_high value=7.67",

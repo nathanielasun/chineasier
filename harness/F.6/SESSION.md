@@ -213,6 +213,13 @@ on a Blank plate). `diff` is the largest difference of one channel; `ok` is 1 wh
 most 3 for `corner` and `inside`, and at most 5 for the others.
 `shader what=s25 p=25 expect=215,215,215 got=214,214,214 diff=1 ok=1`
 
+**`look sheet=<mid> p=<p>`.** One in a session that has the reading part, by hand or scripted. When Return
+ends the leg `owner-read` and the values are kept, and before the first of the two questions
+(`readable` and `pale_readable`), the page shows the sheet `mid` on its middle, drawn still, at the kept
+upper end of `read_px`, and writes this line: `sheet` is always `mid`, and `p` is the `p` at which it is
+drawn. Both questions are asked on that view. Statement 12 compares `p` with the answer `read_px_high`.
+`look sheet=mid p=7.67`
+
 **`set name=<read_px_low, char_height, unmet_ink or sheet> value=<number or day or mid>
 at=<ms> p=<p>`.** One for each key that changed a value in the reading part: the new value,
 the time since its leg's first frame, as a `frame` line's `at` counts, and `p` then. The
@@ -474,14 +481,18 @@ reckoning reads `ok` as the line gives it and does not work it out again.
 ### Statement 12: the face and the reading
 
 Needs the answers `read_px_low`, `read_px_high`, `char_height`, `unmet_ink`, `readable` and
-`pale_readable`, the `face` line and an `open` line with `sheet=day kept=1` (the last of them, where
-there are several); the parts are named for the six answers by their names, then `face` and `open`.
+`pale_readable`, the `face` line, an `open` line with `sheet=day kept=1` (the last of them, where
+there are several) and a `look` line (the last of them, where there are several); the parts are named for the six answers by their names, then `face`, `open` and `look`.
 Numbers: the six answers under their names; from the `open` line `open_day_p`, `open_day_whole_p`
 and `open_day_read_high`, and `open_day_middle`, 1 where its `how` is `middle` and 0 where it is
 `whole`; and, worked out from `read_px_low`, `marks_px_high`, which is the same number (`marks_px`
 ends where `read_px` begins), `marks_px_low`, which is two thirds of it, and `p_far`, which is
 `marks_px_low` (file 08 section 4.16: `p_far` is the lower end of `marks_px`). It **holds** where
-`readable` and `pale_readable` are both 1. The note: names the face as the `face` line has it,
+`readable` and `pale_readable` are both 1 and the `look` line's `p` equals the answer `read_px_high`;
+where the line is there and its `p` is another number, it fails (no number is added for it). The two
+are compared as the decimals as written, as the form's rule of decimals has it: both are read as written
+and their difference is rounded to nine places, and they are equal where that is 0, so that `7.6`
+and `7.60` are equal and `7.67` and `7.68` are not. The note: names the face as the `face` line has it,
 each `_` a space; says whether the first day's sheet opens whole or on its middle at the kept values, in the
 words `opens whole` where the `open` line's `how` is `whole` and `opens on its middle` where it is
 `middle` (the other phrase is not in the note), with its whole size against the upper end of
