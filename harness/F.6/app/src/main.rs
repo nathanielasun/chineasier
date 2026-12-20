@@ -2,13 +2,13 @@
 //! under `page/`, with the content security policy of the program's own window.
 //!
 //! ```text
-//! f6-harness              the owner's session
-//! f6-harness --sleep      the owner's session of the sleep part alone, as the key S on the
-//!                         introduction gives it
-//! f6-harness --scripted   an agent's short run, which gives no result
-//! f6-harness --sheets-out DIR
-//!                         writes the three made-up sheets into DIR as day.json, mid.json
-//!                         and full.json, and ends, opening no window
+//! f6-harness                         the owner's session
+//! f6-harness --sleep                 the owner's session of the sleep part alone
+//! f6-harness --scripted [--into DIR] an agent's run, which gives no result; its session is
+//!                                    written under DIR where given, and otherwise under the
+//!                                    repository's data/harness/F.6/
+//! f6-harness --sheets-out DIR        writes the three made-up sheets into DIR as day.json,
+//!                                    mid.json and full.json, and ends, opening no window
 //! ```
 //!
 //! A session's last line on the standard output, at every end of the window, is the full
@@ -37,32 +37,33 @@ use power::Power;
 use session::Session;
 use sheet::{Covered, Made};
 
-const USAGE: &str = "usage: f6-harness [--scripted | --sleep | --sheets-out DIR]";
+const USAGE: &str = "usage: f6-harness [--scripted [--into DIR] | --sleep | --sheets-out DIR]";
 
 enum Mode {
     /// A window: an agent's scripted run, or the owner's session, of the sleep part alone
-    /// where `sleep`.
+    /// where `sleep`; a scripted run's session under `into` where it is given.
     Window {
         scripted: bool,
         sleep: bool,
+        into: Option<PathBuf>,
     },
     SheetsOut(PathBuf),
 }
 
 fn mode(words: &[String]) -> Result<Mode, String> {
+    let window = |scripted, sleep, into: Option<&String>| {
+        Ok(Mode::Window {
+            scripted,
+            sleep,
+            into: into.map(PathBuf::from),
+        })
+    };
     match words {
-        [] => Ok(Mode::Window {
-            scripted: false,
-            sleep: false,
-        }),
-        [flag] if flag == "--scripted" => Ok(Mode::Window {
-            scripted: true,
-            sleep: false,
-        }),
-        [flag] if flag == "--sleep" => Ok(Mode::Window {
-            scripted: false,
-            sleep: true,
-        }),
+        [] => window(false, false, None),
+        [flag] if flag == "--scripted" => window(true, false, None),
+        [a, b, dir] if a == "--scripted" && b == "--into" => window(true, false, Some(dir)),
+        [a, dir, b] if a == "--into" && b == "--scripted" => window(true, false, Some(dir)),
+        [flag] if flag == "--sleep" => window(false, true, None),
         [flag, dir] if flag == "--sheets-out" => Ok(Mode::SheetsOut(PathBuf::from(dir))),
         _ => Err(USAGE.to_owned()),
     }
@@ -78,7 +79,11 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
-        Ok(Mode::Window { scripted, sleep }) => match run(scripted, sleep) {
+        Ok(Mode::Window {
+            scripted,
+            sleep,
+            into,
+        }) => match run(scripted, sleep, into) {
             Ok(0) => ExitCode::SUCCESS,
             Ok(code) => ExitCode::from(u8::try_from(code).unwrap_or(1)),
             Err(error) => {
@@ -134,7 +139,7 @@ fn sheets_out(folder: &Path) -> Result<(), String> {
 const AREA_WIDTH: f64 = 1_400.0;
 const AREA_HEIGHT: f64 = 900.0;
 /// A scripted run ends by the clock after this, whether or not frames came.
-const SCRIPTED_LIMIT: Duration = Duration::from_secs(240);
+const SCRIPTED_LIMIT: Duration = Duration::from_secs(420);
 /// The status of a scripted run that the clock ended.
 const ENDED_BY_THE_CLOCK: i32 = 3;
 /// The status asked for by `finish` or by the clock. Tauri's event loop on macOS does not
@@ -445,8 +450,8 @@ fn finish(app: AppHandle, code: i32) {
 
 /// Opens the window and returns the application's status when it ends, having printed the
 /// session's folder, its full path, as its last line.
-fn run(scripted: bool, sleep: bool) -> tauri::Result<i32> {
-    let mut session = Session::start(scripted)?;
+fn run(scripted: bool, sleep: bool, into: Option<PathBuf>) -> tauri::Result<i32> {
+    let mut session = Session::start(scripted, into.as_deref())?;
     let name = session.name.clone();
     let folder = session.folder.clone();
     println!("f6-harness: the session is {name}");
@@ -532,4 +537,40 @@ fn run(scripted: bool, sleep: bool) -> tauri::Result<i32> {
     println!("{}", folder.display());
     let asked = STATUS.load(Ordering::SeqCst);
     Ok(if asked != 0 { asked } else { returned })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn words(line: &str) -> Vec<String> {
+        line.split_whitespace().map(str::to_owned).collect()
+    }
+
+    #[test]
+    fn a_scripted_run_takes_its_folder_and_nothing_else_does() {
+        let into = |line: &str| match mode(&words(line)) {
+            Ok(Mode::Window {
+                scripted: true,
+                sleep: false,
+                into,
+            }) => into,
+            _ => panic!("`{line}` is no scripted run"),
+        };
+        assert_eq!(into("--scripted"), None);
+        assert_eq!(into("--scripted --into /x"), Some(PathBuf::from("/x")));
+        assert_eq!(into("--into /x --scripted"), Some(PathBuf::from("/x")));
+        for refused in [
+            "--into /x",
+            "--sleep --into /x",
+            "--sheets-out",
+            "--sheet /x",
+        ] {
+            assert!(mode(&words(refused)).is_err(), "{refused}");
+        }
+        assert!(matches!(
+            mode(&words("--sheets-out /x")),
+            Ok(Mode::SheetsOut(folder)) if folder == Path::new("/x")
+        ));
+    }
 }
