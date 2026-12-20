@@ -792,10 +792,10 @@ has shown how much one builder holds.
 
 ### `03.5` Ink
 
-- reads: 03: 2.3, 3.1, 4.6, 4.11, 5; 02: 3.2
+- reads: 03: 2.3, 3.1, 3.2, 4.6, 4.11, 5; 02: 3.2
 - calls: 02: `learner_preference_get`
 - writes: `app/`
-- needs: `02.14`, `03.1`
+- needs: `02.14`, `03.1`, `03.6a`
 - waits: `03.6b`
 - class: routine
 
@@ -876,16 +876,16 @@ has shown how much one builder holds.
 ### `07.6b` Introductions
 
 - part: tracing
-- reads: 07: 4.4, 4.7, 4.16, 6; 02: 4.5; 03: 3.1, 3.2, 4.7
+- reads: 07: 4.4, 4.7, 4.16, 6; 02: 4.5; 03: 3.1, 3.2, 4.6, 4.7
 - calls: 02: `learner_record_attempt`, `learner_confidence`, `learner_mark_introduced`;
   03: `pad_begin`, `pad_next`, `pad_finish`, `pad_undo`, `pad_clear`, `ink_reference`
 - writes: `crates/lesson/`, `app/`
-- needs: `02.2`, `02.7`, `02.10`, `03.6a`, `07.6a`, `03.3`, `03.10`
+- needs: `02.2`, `02.7`, `02.10`, `03.6a`, `07.6a`, `03.3`, `03.5`, `03.10`
 - class: routine
 
 ### `07.16` Writing joins
 
-- reads: 07: 4.4, 4.5, 4.7, 4.16, 4.23, 6; 00: 5.7; 03: 3.1, 3.2, 4.7, 4.10
+- reads: 07: 4.4, 4.5, 4.7, 4.16, 4.23, 6; 00: 5.7; 03: 3.1, 3.2, 4.6, 4.7, 4.10
 - calls: 02: `learner_record_attempt`, `learner_confidence`; 03: `pad_begin`, `pad_next`,
   `pad_finish`, `pad_give_up`, `pad_undo`, `pad_clear`, `pad_abort`, `pad_help`,
   `pad_strokes`, `ink_score`, `ink_reference`
