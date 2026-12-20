@@ -33,14 +33,16 @@
 import { reading } from "./count.js";
 import { invoke, line, raw, flush, num } from "./log.js";
 import { ask, sameSheet } from "./reply.js";
-import { makeApplication, readPixel, channels, strength, PAPER, BLANK } from "./draw.js";
+import { makeApplication, readPixel, channels, strength, clamp, PAPER, BLANK } from "./draw.js";
 import { Atlas, HEIGHT as ATLAS_HEIGHT } from "./atlas.js";
 import { KEPT, FAMILY_REST_MS, FADE_MS, marksOf } from "./kept.js";
 import { drawPictures, pictureSource } from "./marks.js";
 import { Scene, P_NEAR, SQUARES_PX, SLID_KINDS } from "./scene.js";
 import { frameUniforms } from "./batch.js";
 import { runTrials, aimAt } from "./trial.js";
-import { HitTable, Finger, touchSelects, padToSheet } from "./select.js";
+import { HitTable, Finger, touchSelects, padToSheet, sheetToPad, offBlock } from "./select.js";
+import { showNamed } from "./named.js";
+import { chooseTargets, onStage, apart } from "./choices.js";
 
 const PIXI = window.PIXI;
 
@@ -2089,6 +2091,335 @@ async function makeIndexes(sheets = ["mid", "full"]) {
 function addRoundB(scene) {
   scene.addMarkers(app.renderer);
 }
+
+// ---------------------------------------------------------------- the named tiles (round 5b, part 4)
+
+/** The middle of `read_px`, where a touch begins to select a tile (file 08 section 4.8): 6.125 px to a unit. */
+const MIDDLE_OF_READ = (KEPT.readLow + KEPT.readHigh) / 2;
+/** The named tiles of a leg: twenty, and four in a scripted run (the plan of round 5b, section 8). */
+const TARGETS = 20;
+const SCRIPTED_TARGETS = 4;
+/** A touch whose `down` comes less than this long after the tile was shown is no choice, in ms. */
+const EARLY_MS = 300;
+/** After a choice, how long the sheet stands without a ring before the next tile is named, in ms. */
+const AFTER_CHOICE_MS = 500;
+/** Azurite of file 07 section 4.20, `#1E5AA8`, as its three channels. */
+const AZURITE = [30, 90, 168];
+/** The tiles of `mid` named in this session, so that a leg run again names none of them again. */
+const namedBefore = new Set();
+/** How many runs of each leg of named tiles have begun: the attempt's number of the next. */
+const attempts = {};
+
+/** The tile whose block holds a point of the sheet, found by testing every tile: the check of the table. */
+function tileByTest(scene, x, y) {
+  for (let k = 0; k < scene.count; k++) {
+    const i = scene.ti[k];
+    const j2 = 2 * scene.tj[k];
+    if (x >= i && x < i + scene.tw[k] && y >= j2 && y < j2 + 2) return k;
+  }
+  return -1;
+}
+
+/**
+ * What a scripted run plays for its four named tiles (the plan of round 5b, section 8), as the steps
+ * of a `Player` from the moment each tile's clock came: one found by a slide from three blocks away,
+ * one whose lift comes half a millimetre of the trackpad outside its block over paper and is right,
+ * one with a touch inside 300 ms of the showing and then a right one, and one cancelled by a second
+ * touch, which goes back to nothing and is not right. The lift outside goes to the first of the four
+ * that has paper half a millimetre beyond one side of its block; where none has, the second target
+ * is replaced by the first tile that may be named and has, far enough from the first and the third
+ * (on the middle of `mid` the blocks stand close, and four tiles drawn by the rule may have none).
+ * Returns `steps(n, at)` for the tile `n` from 1, given at the leg's time `at`, and whether a target
+ * with paper beside it was found.
+ */
+function playedChoices(scene, hit, camera, targets) {
+  const half = (0.5 * stage.width) / (plan.pad_width_mm * camera.p);
+  const pad = (x, y) => sheetToPad(x, y, camera, stage);
+  const block = (t) => ({ i: scene.ti[t], j2: 2 * scene.tj[t], w: scene.tw[t] });
+  const centre = (t) => {
+    const b = block(t);
+    return { x: b.i + b.w / 2, y: b.j2 + 1 };
+  };
+  const beside = (t) => {
+    const b = block(t);
+    const sides = [
+      [b.i - half, b.j2 + 1],
+      [b.i + b.w + half, b.j2 + 1],
+      [b.i + b.w / 2, b.j2 - half],
+      [b.i + b.w / 2, b.j2 + 2 + half],
+    ];
+    const found = sides.find(([x, y]) => hit.at(x, y) === -1);
+    return found ? { x: found[0], y: found[1] } : null;
+  };
+  const roles = ["slide", "outside", "early", "cancel"];
+  let paper = targets.slice(0, roles.length).findIndex((t) => beside(t) !== null);
+  if (paper < 0 && targets.length >= 3) {
+    const instead = onStage(scene, stage, camera, namedBefore).find(
+      (t) => beside(t) !== null && apart(scene, t, targets[0]) && apart(scene, t, targets[2]),
+    );
+    if (instead !== undefined) {
+      namedBefore.delete(targets[1]);
+      namedBefore.add(instead);
+      targets[1] = instead;
+      paper = 1;
+    }
+  }
+  if (paper >= 0) [roles[1], roles[paper]] = [roles[paper], roles[1]];
+  const steps = (n, at) => {
+    const t = targets[n - 1];
+    const c = centre(t);
+    const touch = (after, id, phase, x, y) => ({ at: at + after, id, phase, ...pad(x, y) });
+    switch (roles[n - 1]) {
+      case "slide": {
+        const toward = c.x > camera.cx ? -1 : 1;
+        const from = { x: c.x + toward * 3 * block(t).w, y: c.y };
+        const out = [touch(400, 1, "began", from.x, from.y)];
+        for (let s = 1; s <= 10; s++) out.push(touch(400 + 30 * s, 1, "moved", from.x + ((c.x - from.x) * s) / 10, c.y));
+        out.push(touch(760, 1, "ended", c.x, c.y));
+        return out;
+      }
+      case "outside": {
+        const o = beside(t) ?? { x: block(t).i + block(t).w + half, y: c.y };
+        return [touch(400, 1, "began", c.x, c.y), touch(500, 1, "ended", o.x, o.y)];
+      }
+      case "early":
+        return [
+          touch(100, 1, "began", c.x, c.y),
+          touch(160, 1, "ended", c.x, c.y),
+          touch(500, 1, "began", c.x, c.y),
+          touch(600, 1, "ended", c.x, c.y),
+        ];
+      default:
+        return [
+          touch(400, 1, "began", c.x, c.y),
+          touch(500, 2, "began", c.x + 1.5, c.y),
+          touch(600, 1, "ended", c.x, c.y),
+          touch(650, 2, "ended", c.x + 1.5, c.y),
+        ];
+    }
+  };
+  return { steps, paper: paper >= 0 };
+}
+
+/**
+ * A leg of named tiles (statement 13; the plan of round 5b, section 6, "The named tile"): `mid`
+ * still on its middle at `p`, with its targets named one at a time by `showNamed`. Before each is
+ * shown the page clears the selection, so that the thick line of the last choice does not stand
+ * beside the new ring. Once the frame that shows it has been presented, the page asks the
+ * application's clock, which is the tile's `shown_at`, and writes its `target` line. A touch whose
+ * `down` comes before `shown_at` and 300 ms, or a pen already down then, is an early touch, and the
+ * tile waits; the next touch is the choice's, which ends at its lift, keeping what was selected
+ * just before it, or at a cancel. Then the `choice` line, 500 ms of the sheet without a ring, and
+ * the next tile. Families do not light here (the plan's O3). A scripted run plays its touches.
+ */
+async function namedLeg(name, p) {
+  const scene = scenes.mid;
+  const hit = indexes.mid.hit;
+  const tiles = scene.reply.tiles;
+  const camera = { cx: 0, cy: 0, p };
+  attempts[name] = (attempts[name] ?? 0) + 1;
+  const targets = chooseTargets(scene, stage, camera, plan.scripted ? SCRIPTED_TARGETS : TARGETS, attempts[name], namedBefore);
+  for (const t of targets) namedBefore.add(t);
+  const mmAcross = plan.pad_width_mm / stage.width;
+  const mmDown = plan.pad_height_mm / stage.height;
+  const node = (t) => (t >= 0 ? tiles[t].node : "none");
+  const player = plan.scripted ? new Player(name) : null;
+  const played = player ? playedChoices(scene, hit, camera, targets) : null;
+  const checked = { points: 0, agree: 0 };
+  let n = 0;
+  /** `next` (the sheet without a ring until `restUntil`), `showing`, `asking` (the clock asked) or `waiting`. */
+  let phase = "next";
+  let shownFrame = -1;
+  let shownAt = null;
+  let restUntil = 0;
+  let finished = false;
+  /** The touch in hand: its `down`, where it was, what the down selected, and how it is judged. */
+  let touch = null;
+
+  const endChoice = () => {
+    const target = targets[n - 1];
+    const selected = scene.selected;
+    const off = offBlock(touch.point.x, touch.point.y, scene.ti[target], scene.tj[target], scene.tw[target]);
+    line("choice", {
+      n,
+      leg: name,
+      target: node(target),
+      selected: node(selected),
+      right: touch.how === "lift" && selected === target ? 1 : 0,
+      how: touch.how,
+      shown_at: shownAt,
+      first_at: touch.downAt,
+      end_at: touch.endAt,
+      time_ms: touch.endAt - shownAt,
+      slid: touch.changes > 0 ? 1 : 0,
+      first: node(touch.first),
+      off_units: off,
+      off_mm: off * p * mmAcross,
+      p,
+    });
+    touch = null;
+    showNamed(scene, -1, family);
+    phase = "next";
+    restUntil = sinceLegBegan() + AFTER_CHOICE_MS;
+  };
+
+  /** Judges the touch in hand once the tile's clock is known: an early touch, the choice's, or neither. */
+  const judge = () => {
+    touch.judged = true;
+    if (touch.ended && touch.endAt < shownAt) {
+      // Begun and ended before the tile was shown: neither a choice nor down when it was shown.
+      touch = null;
+    } else if (touch.downAt < shownAt + EARLY_MS) {
+      line("early-touch", { n, leg: name, down_at: touch.downAt, shown_at: shownAt, why: touch.downAt < shownAt ? "down" : "soon" });
+      if (touch.ended) touch = null;
+    } else {
+      touch.choice = true;
+      if (touch.ended) endChoice();
+    }
+  };
+
+  const shown = (asked, at) => {
+    if (asked !== n || phase !== "asking") return;
+    shownAt = at;
+    const t = targets[n - 1];
+    const w = scene.tw[t];
+    line("target", {
+      n,
+      leg: name,
+      tile: node(t),
+      chars: tiles[t].slots.filter((slot) => slot !== null).length,
+      w,
+      h: 2,
+      mm_w: w * p * mmAcross,
+      mm_h: 2 * p * mmDown,
+      shown_at: shownAt,
+      p,
+    });
+    phase = "waiting";
+    if (touch && !touch.judged) judge();
+    if (player) player.add(played.steps(n, sinceLegBegan()));
+  };
+
+  const ahead = (k, at) => {
+    if (phase === "next" && at >= restUntil) {
+      if (n === targets.length) {
+        finished = true;
+        return;
+      }
+      n += 1;
+      select(scene, -1, "script", at);
+      showNamed(scene, targets[n - 1], family);
+      phase = "showing";
+      shownFrame = k;
+    } else if (phase === "showing" && k > shownFrame) {
+      // This frame's callback comes after the frame that drew the tile was presented.
+      phase = "asking";
+      const asked = n;
+      coreNow().then((t) => shown(asked, t));
+    }
+    if (player) player.frame(at);
+  };
+
+  /**
+   * A scripted run reads back, once each, a pixel in the middle of the ring's width on the right
+   * side of the first named tile, in the frame that first draws it, and one in the middle of the line
+   * round the first tile selected: each is to be Azurite. Lines that the form does not list.
+   */
+  const marked = { ring: false, selected: false };
+  const readMarker = (what, t, off, width) => {
+    const x = scene.ti[t] + scene.tw[t] - 0.3 + off;
+    const sx = stage.width / 2 + (x - camera.cx) * p + width / 2;
+    const sy = stage.height / 2 + (2 * scene.tj[t] + 1 - camera.cy) * p;
+    const got = readPixel(app.renderer, sx, sy);
+    const diff = Math.max(...AZURITE.map((c, q) => Math.abs(got[q] - c)));
+    line("marker-check", { what, tile: node(t), got: Array.from(got.subarray(0, 3)).join(","), expect: AZURITE.join(","), diff });
+  };
+  const after = (k) => {
+    if (!plan.scripted) return;
+    if (!marked.ring && phase === "showing" && k === shownFrame && scene.selected !== targets[n - 1]) {
+      marked.ring = true;
+      readMarker("ring", targets[n - 1], 0.11, clamp(0.045 * p, 1.5, 3));
+    }
+    if (!marked.selected && scene.selected >= 0) {
+      marked.selected = true;
+      readMarker("selected", scene.selected, 0.07, clamp(0.11 * p, 3, 6));
+    }
+  };
+
+  const hook = (event, before) => {
+    if (player && (event.kind === "down" || event.kind === "move")) {
+      const point = padToSheet(event.x, event.y, running.camera, stage);
+      checked.points += 1;
+      if (hit.at(point.x, point.y) === tileByTest(scene, point.x, point.y)) checked.agree += 1;
+    }
+    if (event.kind === "down") {
+      touch = {
+        downAt: event.at,
+        point: padToSheet(event.x, event.y, running.camera, stage),
+        first: scene.selected,
+        changes: 0,
+        judged: false,
+        choice: false,
+        ended: false,
+      };
+      if (phase === "waiting") judge();
+    } else if (event.kind === "move") {
+      if (touch && scene.selected !== before) touch.changes += 1;
+    } else if (touch) {
+      touch.ended = true;
+      touch.how = event.kind === "up" ? "lift" : "cancel";
+      touch.endAt = event.at;
+      if (touch.choice) endChoice();
+      else if (touch.judged) touch = null;
+    }
+  };
+
+  showNamed(scene, -1, family);
+  scene.selected = -1;
+  await leg(name, scene, {
+    secs: 0,
+    hand: true,
+    pFrom: p,
+    pTo: p,
+    roundB: true,
+    touch: { select: true, hook },
+    before: ahead,
+    after,
+    path: () => (finished ? null : camera),
+    band: () => null,
+  });
+  showNamed(scene, -1, family);
+  if (player) {
+    // Lines that the form does not list: the table's tile under every played point, against every
+    // tile tested, and whether a tile with paper beside it took the lift outside.
+    line("hit-check", { leg: name, points: checked.points, agree: checked.agree });
+    line("played-outside", { leg: name, paper: played.paper ? 1 : 0 });
+    await flush();
+  }
+}
+
+/**
+ * Part 4, the named tiles (the plan of round 5b, section 2): `owner-named`. The panel and the asking
+ * for the pad are the sitting's (step 8 of the plan); here a scripted run passes the panel by Return.
+ */
+async function namedPart() {
+  part = "named";
+  const title = partTitle(4, "the named tiles");
+  drawStill(scenes.mid, { cx: 0, cy: 0, p: MIDDLE_OF_READ });
+  show(
+    title,
+    `<p>A word is named twenty times, one after another: its tile gets a thin blue ring on the
+     sheet, and the word is written beneath the sheet. Touch the trackpad: the tile under your
+     finger gets a thick blue line round it. Slide until the thick line is on the ringed tile,
+     where it takes the ring's place, and lift.</p>
+     <p>Press <kbd>Return</kbd> to begin.</p>`,
+    "low",
+  );
+  await key(["Enter"], "Enter");
+  await namedLeg("owner-named", MIDDLE_OF_READ);
+}
+
+ROUND_B_PARTS.push(namedPart);
 
 /**
  * The owner's session of round 5b (`--sitting 5b`): its start, as the plan of round 5b's
