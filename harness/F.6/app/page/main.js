@@ -462,6 +462,9 @@ const indexes = {};
  */
 const coreNow = async () => performance.now();
 
+/** `family_rest_ms` in force (file 08 section 4.16): 180 ms, which only the owner's `[` and `]` change. */
+let familyRestMs = FAMILY_REST_MS;
+
 /** The leg whose finger's touches the page takes now, or null: `{ scene, select, hook }`. */
 let touchLeg = null;
 /** The channel's scroll and magnify messages and the pen's messages applied since the frame before. */
@@ -477,7 +480,7 @@ const finger = new Finger();
 function select(scene, tile, by, at = sinceLegBegan()) {
   if (scene.selected === tile) return false;
   scene.selected = tile;
-  scene.selectedSince = performance.now();
+  scene.selectedAt = at;
   scene.selectedBy = by === "script" ? "script" : "touch";
   if (running) {
     line("select", {
@@ -710,9 +713,11 @@ function slidReader(scene, kinds) {
  * Round 5b's legs give `roundB`: their frame lines gain `events`, `touches`, `sel` and `fam`
  * (harness/F.6/SESSION.md). `touch`, where given (`{ select, hook }`), makes the leg take the
  * finger's touches over its scene; `before(k, at, camera)` runs before a frame is drawn, for what
- * the page's script changes in it; `extra` holds fields that the leg line gains.
+ * the page's script changes in it; `families` makes a selection that rests light its families
+ * (file 08 section 4.18), in that frame, before it is drawn; `extra` holds fields that the leg line
+ * gains.
  */
-async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = false, slid = null, after = null, about = "", band = null, roundB = false, touch = null, before: ahead = null, extra = {} }) {
+async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = false, slid = null, after = null, about = "", band = null, roundB = false, touch = null, before: ahead = null, families = false, extra = {} }) {
   hide();
   const ratio = window.devicePixelRatio;
   const valuesOf = typeof v === "function" ? v : () => v;
@@ -750,6 +755,25 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
   }
   /** The selection the frame before drew, for the frame's `sel`. */
   let lastSelected = current.selected;
+  if (roundB && current.lights) current.lights.reset(current.selected);
+  /** Writes a `family` line in the form's order, with the leg's name. */
+  const family = (f) =>
+    line("family", {
+      lit_at: f.lit_at,
+      arrive_ms: f.arrive_ms,
+      build_ms: f.build_ms,
+      leg: name,
+      tile: f.tile,
+      families: f.families,
+      words: f.words,
+      threads: f.threads,
+      bars: f.bars,
+      knots: f.knots,
+      rest_ms: f.rest_ms,
+      p: f.p,
+      by: f.by,
+      whole: f.whole,
+    });
   await new Promise((resolve, reject) => {
     let k = 0;
     let start = null;
@@ -777,6 +801,18 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
         }
         running.camera = camera;
         if (ahead) ahead(k, at, camera);
+        const lights = roundB ? current.lights : null;
+        const fam = lights
+          ? lights.frame(at, {
+              scene: current,
+              since: current.selectedAt ?? 0,
+              by: current.selectedBy ?? "script",
+              on: families,
+              rest: familyRestMs,
+              p: camera.p,
+              write: family,
+            })
+          : 0;
         const m = current.prepare(camera, valuesOf(), stage, ratio);
         app.render();
         const counted = reading();
@@ -786,7 +822,7 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
         const sel = current.selected !== lastSelected ? 1 : 0;
         lastSelected = current.selected;
         if (k > 0) {
-          const more = roundB ? ` events=${applied.events} touches=${applied.touches} sel=${sel} fam=0` : "";
+          const more = roundB ? ` events=${applied.events} touches=${applied.touches} sel=${sel} fam=${fam}` : "";
           raw(
             `frame at=${num(at)} ms=${num(now - before)} p=${num(camera.p)} cx=${num(camera.cx)} cy=${num(camera.cy)} calls=${counted.calls - last.calls} plates=${d.plates} chars=${d.chars} squares=${d.squares} stitches=${d.stitches} signs=${d.signs} marks=${d.marks} uploads=${counted.uploads - last.uploads} script_ms=${num(scriptMs)} sr=${num(st.sr)} sm=${num(st.sm)} sq=${num(st.sq)} mk=${num(m.mk)} mkd=${num(m.mkd)} mk_on=${m.mkOn} mk_mid=${m.mkMid}${more}`,
           );
@@ -2150,6 +2186,129 @@ function addRoundB(scene) {
   return scene.addFamilies(app.renderer, indexes[scene.name].family, FADE_MS);
 }
 
+// ---------------------------------------------------------------- the families (round 5b, part 1)
+
+/** Azurite of file 07 section 4.20, `#1E5AA8`, as its three channels. */
+const AZURITE = [30, 90, 168];
+
+/** How long a family leg keeps a family in full before it lets the tile go, in ms. */
+const KEPT_IN_FULL_MS = 600;
+/** How long a family leg then stands with nothing selected, in ms. */
+const NONE_SELECTED_MS = 400;
+/** The size of `family-near` and of `family-max`'s first cycles: 12 px to a unit. */
+const FAMILY_P = 12;
+
+/**
+ * A family leg (the plan of round 5b, section 3): `full`, still, with its tile selected by the
+ * page's script, held for `family_rest_ms` until its families light, kept 600 ms after they are
+ * in full, then nothing selected for 400 ms, and again. `stages` are `{ camera, cycles }`, in turn;
+ * the camera changes by a step, in one frame, from one to the next. The selection is made and let
+ * go in the frame's script before the frame is drawn, so the rest is timed on the frames' own
+ * clock, as a finger's would be.
+ */
+async function familyLeg(name, tile, stages) {
+  const scene = scenes.full;
+  const lights = scene.lights;
+  let s = 0;
+  let cycle = 0;
+  /** `select`, `lighting` (until the families are in full), `kept`, or `none`. */
+  let phase = "select";
+  let since = 0;
+  const ahead = (k, at) => {
+    if (phase === "select") {
+      select(scene, tile, "script", at);
+      phase = "lighting";
+    } else if (phase === "lighting" && lights.inFull(tile)) {
+      phase = "kept";
+      since = at;
+    } else if (phase === "kept" && at - since >= KEPT_IN_FULL_MS) {
+      select(scene, -1, "script", at);
+      phase = "none";
+      since = at;
+    } else if (phase === "none" && at - since >= NONE_SELECTED_MS) {
+      cycle += 1;
+      if (cycle === stages[s].cycles) {
+        s += 1;
+        cycle = 0;
+      }
+      phase = s === stages.length ? "done" : "select";
+    }
+  };
+  // A scripted run reads back, once a leg, the middle of a bar in the first frame that draws the
+  // families in full where one is on the stage: it is to be Azurite. A line the form does not list.
+  let checked = false;
+  const after = (k, at, camera) => {
+    if (!plan.scripted || checked || phase !== "kept") return;
+    checked = true;
+    const bar = lights.barOnStage(stage, camera, 8);
+    if (!bar) {
+      line("family-check", { leg: name, what: "bar", got: "none" });
+      return;
+    }
+    const got = readPixel(app.renderer, bar.sx, bar.sy);
+    const diff = Math.max(...AZURITE.map((c, q) => Math.abs(got[q] - c)));
+    line("family-check", { leg: name, what: "bar", p: camera.p, got: Array.from(got.subarray(0, 3)).join(","), diff });
+  };
+  scene.selected = -1;
+  await leg(name, scene, {
+    secs: 0,
+    pFrom: stages[0].camera.p,
+    pTo: stages[stages.length - 1].camera.p,
+    roundB: true,
+    families: true,
+    before: ahead,
+    after,
+    path: () => (phase === "done" ? null : stages[s].camera),
+    band: () => null,
+  });
+  scene.selected = -1;
+}
+
+/**
+ * `family-near`, `family-far` and `family-max` (the plan of round 5b, section 3): the family
+ * nearest a hundred words, at 12 px to a unit with its tile at the centre and at the furthest
+ * view on the sheet's middle, five cycles each; and the largest family, two cycles at 12 px to a
+ * unit with its tile at the centre and then two at the furthest view. A scripted run gives the
+ * first two two cycles each and the last one at each size.
+ */
+async function familyLegs() {
+  const scene = scenes.full;
+  const index = indexes.full.family;
+  const far = { cx: 0, cy: 0, p: furthestP(scene) };
+  const cycles = plan.scripted ? 2 : 5;
+  const maxCycles = plan.scripted ? 1 : 2;
+  await familyLeg("family-near", index.nearTile, [{ camera: onTile(scene, index.nearTile, FAMILY_P), cycles }]);
+  await familyLeg("family-far", index.nearTile, [{ camera: far, cycles }]);
+  await familyLeg("family-max", index.maxTile, [
+    { camera: onTile(scene, index.maxTile, FAMILY_P), cycles: maxCycles },
+    { camera: far, cycles: maxCycles },
+  ]);
+}
+
+/**
+ * Part 1, the families and the events by themselves (the plan of round 5b, section 2), hands
+ * off. `events-60k` comes before the family legs with the channel (step 5 of the plan); the
+ * panel's words are the sitting's to settle (step 8), and a scripted run passes it by Return.
+ */
+async function familiesPart() {
+  part = "families";
+  const title = partTitle(1, "families and events");
+  show(
+    title,
+    `<p>Nothing to do for about a minute. First the page moves the largest sheet by itself. Then
+     the sheet stands still and the words of one family light up in blue and go out again, over
+     and over: that coming and going is meant. Watch it all, and press <kbd>F</kbd> if something
+     flickers, and <kbd>G</kbd> if something comes late, or comes or goes while the sheet only
+     slides, other than those blue lines.</p>
+     <p>Press <kbd>Return</kbd> to begin.</p>`,
+    "low",
+  );
+  await key(["Enter"], "Enter");
+  await familyLegs();
+}
+
+ROUND_B_PARTS.push(familiesPart);
+
 // ---------------------------------------------------------------- the named tiles (round 5b, part 4)
 
 /** The middle of `read_px`, where a touch begins to select a tile (file 08 section 4.8): 6.125 px to a unit. */
@@ -2161,8 +2320,6 @@ const SCRIPTED_TARGETS = 4;
 const EARLY_MS = 300;
 /** After a choice, how long the sheet stands without a ring before the next tile is named, in ms. */
 const AFTER_CHOICE_MS = 500;
-/** Azurite of file 07 section 4.20, `#1E5AA8`, as its three channels. */
-const AZURITE = [30, 90, 168];
 /** The tiles of `mid` named in this session, so that a leg run again names none of them again. */
 const namedBefore = new Set();
 /** How many runs of each leg of named tiles have begun: the attempt's number of the next. */
