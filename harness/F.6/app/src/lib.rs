@@ -1,0 +1,6 @@
+//! The pad of the harness of unit F.6, carried from the harness of unit F.1 at commit `9517b3a`
+//! (the plan of round 5b, section 5): everything of the executables but their `main`
+//! functions and F.6's own files. Each file of `src/pad/` is declared here, at the library's
+//! root, by its path, as F.1's `lib.rs` declares its modules at its root, so that every
+//! `crate::clock`, `crate::mode` and the like in a carried file means what it meant in F.1, and
+//! no line of them is rewritten. The program depends on none of it.
