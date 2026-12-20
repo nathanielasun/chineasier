@@ -60,7 +60,7 @@ def faults(root: Path) -> list[str]:
     for path in tracked:
         parts = Path(path).parts
         name = parts[-1]
-        if {"node_modules", ".pnpm", "target", "data"} & set(parts):
+        if {"node_modules", ".pnpm", "target", "gen", "data"} & set(parts):
             found.append(f"tracked, and left by an install or a build: {path}")
         if name == "session.log" or name.endswith(".log") or "sessions" in parts:
             found.append(f"tracked, and a session's log: {path}")
@@ -104,7 +104,7 @@ def faults(root: Path) -> list[str]:
                     folders.append(Path(path).parent.as_posix())
         if len(folders) != 1:
             found.append(f"no one Cargo package with a workspace of its own under harness/F.6/app/: {folders}")
-        samples = ["harness/F.6/app/node_modules/pixi.js/x"]
+        samples = ["harness/F.6/app/node_modules/pixi.js/x", "harness/F.6/app/page/face/ukai-cn.ttf"]
         for folder in folders[:1]:
             samples += [f"{folder}/target/debug/x", f"{folder}/gen/schemas/x"]
         for sample in samples:
@@ -117,7 +117,7 @@ def faults(root: Path) -> list[str]:
         name = parts[-1]
         in_app = parts[2:3] == ("app",)
         read = (
-            (parts[-1] == "reckon.py" and len(parts) == 3)
+            (len(parts) == 3 and Path(name).suffix == ".py")  # reckon.py, face.py and any other beside them
             or (in_app and Path(name).suffix in SOURCE_SUFFIXES)
             or (in_app and name == "tauri.conf.json")
             or (in_app and "capabilities" in parts and name.endswith(".json"))
@@ -155,7 +155,7 @@ class Nothing(unittest.TestCase):
 
         write("harness/F.6/SESSION.md", "the form, with https://example.org/ in it\n")
         write("harness/F.6/reckon.py", "print('ok')\n")
-        write("harness/F.6/app/.gitignore", "node_modules/\ntarget/\ngen/\n")
+        write("harness/F.6/app/.gitignore", "node_modules/\ntarget/\ngen/\n/page/face/\n")
         write("harness/F.6/app/Cargo.toml", '[package]\nname = "x"\n[workspace]\n')
         write("harness/F.6/app/package.json", '{"homepage": "https://example.org/"}\n')
         write("harness/F.6/app/page/index.html", '<svg xmlns="http://www.w3.org/2000/svg"></svg>\n')
@@ -180,6 +180,7 @@ class Nothing(unittest.TestCase):
             ("harness/F.6/results/s002.json", result(head), "not directly"),
             ("harness/F.6/app/node_modules/pixi.js/index.js", "x\n", "install"),
             ("harness/F.6/app/src-tauri/target/debug/a.rs", "x\n", "install"),
+            ("harness/F.6/app/gen/schemas/desktop-schema.json", "{}\n", "install"),
             ("harness/F.6/sessions/one/session.log", "leg\n", "log"),
             ("harness/F.6/app/page/pixi.js", "x\n", "PixiJS"),
             ("harness/F.6/app/page/pixi-unsafe-eval.js", "x\n", "PixiJS"),
@@ -187,6 +188,7 @@ class Nothing(unittest.TestCase):
             ("harness/F.6/app/page/face/ukai-cn.ttf", "x\n", "face"),
             ("harness/F.6/app/src/ukai.ttc", "x\n", "face"),
             ("harness/F.6/app/page/other.OTF", "x\n", "face"),
+            ("harness/F.6/face.py", "URL = 'https://example.org/ukai.ttc'\n", "address"),
             ("harness/F.6/app/page/main.js", "fetch('https://example.org/data')\n", "address"),
             ("harness/F.6/README.md", "[the page](harness/F.6/app)\n", "link"),
         ]:
@@ -200,6 +202,11 @@ class Nothing(unittest.TestCase):
         write("harness/F.6/app/.gitignore", "node_modules/\n")
         run(["git", "add", "-A"], cwd=root)
         self.assertTrue([f for f in faults(root) if "does not name" in f], faults(root))
+        # ... and one that names all but the face is a fault, since `git add -A` would take the 17 MB face.
+        write("harness/F.6/app/.gitignore", "node_modules/\ntarget/\ngen/\n")
+        run(["git", "add", "-A"], cwd=root)
+        self.assertTrue([f for f in faults(root) if "does not name" in f and "page/face" in f], faults(root))
+        self.assertFalse([f for f in faults(root) if "does not name" in f and "page/face" not in f], faults(root))
 
 
 if __name__ == "__main__":
