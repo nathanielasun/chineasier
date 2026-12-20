@@ -225,6 +225,20 @@ class Pinch(Reckoned):
                 s9 = self.form(self.reckon(session(pinch_steps=pinch(mkd=mkd))), "s009", verdict)
                 self.numbers_are(s9, pinch_steps_mkd_max=mkd[2])
 
+    def test_s006_s009_the_frames_of_the_first_second_are_in_the_pinchs_changes(self) -> None:
+        # Wrong if: the changes are read from the frames counted alone: SESSION.md has them over all frame lines.
+        lines = pinch()
+        last_of_first_second = next(k for k, x in enumerate(lines) if x.startswith("frame at=999 "))
+        self.assertIn(" sr=0 ", lines[last_of_first_second])
+        lines[last_of_first_second] = lines[last_of_first_second].replace(" sr=0 ", " sr=0.4 ")
+        s9 = self.form(self.reckon(session(pinch_steps=lines)), "s009", "fails")
+        self.numbers_are(s9, pinch_steps_change_max=0.4, pinch_steps_mkd_max=0.055)
+        lines = pinch()
+        self.assertIn(" mkd=0 ", lines[last_of_first_second])
+        lines[last_of_first_second] = lines[last_of_first_second].replace(" mkd=0 ", " mkd=0.3 ")
+        s9 = self.form(self.reckon(session(pinch_steps=lines)), "s009", "fails")
+        self.numbers_are(s9, pinch_steps_mkd_max=0.3, pinch_steps_change_max=0.06)
+
     def test_s006_s009_the_pinch_needs_two_frames(self) -> None:
         # Wrong if: a leg of one frame passes for a pinch with no change.
         one = [leg_line("pinch-steps", secs=0), frame(1000, 16)]
