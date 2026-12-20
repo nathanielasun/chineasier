@@ -1124,12 +1124,15 @@ stroke as it is written.
   Where each stroke is checked as it is written, a 横 alone is still refused for the
   turning stroke (below), so the stroke is taught and practised as one. Section 7 holds
   what this rests on.
-- **Step 1's merge is not widened by it.** That merge is made before any reference is
-  consulted, from time, distance and heading alone. At the heavier weights the ink
-  reaches as far as the next stroke can begin: in hands-on test 1 a true next stroke
-  began as near as 3.4 mm to the last, and at the greatest weight the ink of two strokes
-  can touch across 5 mm. Taken as nearness in step 1, touching ink would join strokes
-  that were meant as two, and so make a `count` error that is not made today.
+- **Step 1's merge is left as it is.** It joins two contacts before any reference is
+  consulted, on time, distance and heading. Asking the ink there would add nothing: a
+  pair that it would join comes to step 3 as two strokes, and there the reference says
+  whether they were one. And without the reference, touching ink is no sign of one
+  stroke. Two strokes that run side by side, as those of 三 do, head the same way, and a
+  quick hand begins the second within `lift_gap_ms` of the first. Written small under
+  the heaviest brush, their ink can touch along their length, since two strokes at full
+  force touch across 5 mm. Joined in step 1 they would be a `count` error that is not
+  made today.
 - **Two strokes of the reference stay two.** The ink is asked only of a pair that
   the reference shows to be one stroke. Strokes whose ink touches at a corner or at a
   crossing, as those of 口 and of 十 do, are matched each to its own reference stroke,
