@@ -12,3 +12,7 @@
 # package, which the program's content security policy needs.
 /page/pixi.js
 /page/pixi-unsafe-eval.js
+# The prepared face, copied here from the folder that F6_FACE_DIR names before a build
+# (harness/F.6/face.py): the face cut from its collection, its licence, covered.txt and
+# face.txt. No copy of the face goes into git.
+/page/face/
