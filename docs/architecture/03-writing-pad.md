@@ -16,7 +16,7 @@ Decisions taken for this module:
 | Done | Either Shift key, tapped on its own, so the hand that is not writing can reach it whichever hand writes. Nothing ends a character automatically. |
 | Other keys | Delete removes the last stroke. Shift with Delete clears. The `/` key is "don't know". A key card shows the keys as symbols, and as Mandarin once the learner knows the words. |
 | Three modes | Trace, guided and recall. Only recall is an answer. |
-| What is judged | Order, direction and stroke count strictly. Whether strokes that should meet do meet, strictly, by the ink that the learner saw (4.8). The form loosely, since a character written with a brush may be more distorted than the printed one and still be well written: the shape and the length of each stroke must be those of the stroke meant, placement and proportion only lower the grade, and every limit on them is set on the lenient side (4.11). Size and position on the pad not at all, with two exceptions: ink too small to be a character is wrong, and a character of one stroke is compared at the size it was written (4.8). |
+| What is judged | Order, direction and stroke count strictly. Whether strokes that should meet do meet, strictly, by the ink that the learner saw (4.8). The form loosely, since a character written with a brush may be more distorted than the printed one and still be well written: the shape and the length of each stroke must be those of the stroke meant, placement and proportion only lower the grade, and every limit on them is to be set on the lenient side by hands-on test 5 (4.11). Size and position on the pad not at all, with two exceptions: ink too small to be a character is wrong, and a character of one stroke is compared at the size it was written (4.8). |
 | Stroke order | One accepted order, the mainland standard. A right shape in the wrong order is a failed answer. |
 | Handwriting grade | Every character also gets a grade for how close it is to an acceptable read. |
 | Ink | The line runs through the points as they came and is not smoothed: it is drawn thick and steady instead. The brush is the one the owner approved in hands-on test 1 (4.6). Its weight, its ends and the force taken as full are the learner's to set, in the program's settings and with no key on the pad. The grey reference of a character, to trace or behind a right answer, is drawn with the same brush at the learner's weight, about as wide as an ordinary stroke (4.6). |
@@ -1001,8 +1001,8 @@ acceptance, falling to 0.
 
 **A stroke is accepted when it passes both firm checks**, length and shape. Direction is
 reported apart, as its own kind of error. A firm check is one that can refuse a stroke,
-where placement only lowers the grade. Its limits are not narrow for that: they are set
-on the lenient side (4.11).
+where placement only lowers the grade. Its limits are not meant to be narrow for that:
+they are to be set on the lenient side (4.11).
 
 - The two firm checks can disagree. Shape is judged after the stroke has been scaled on
   its own, so a 一 written at a third of its length has a perfect shape. Only the length
@@ -1320,10 +1320,10 @@ Thresholds borrowed from other tools were tuned for a pen or a finger on a scree
 canvas in view. Here the finger lands unseen. Every value is a starting point until it has
 been tested on real traces.
 
-**The settings that hold the written form to the reference form are set on the lenient
-side.** A character written with a brush may be more distorted than the printed form and
-still be well written, and a form judged strictly would fail good writing. This is the
-owner's decision.
+**The settings that hold the written form to the reference form are to be set on the
+lenient side.** A character written with a brush may be more distorted than the printed
+form and still be well written, and a form judged strictly would fail good writing. This
+is the owner's decision.
 
 - **Which settings.** Those of a stroke's shape and length: `shape_max`, `angle_first`,
   `angle_later`, `length_min` and `length_max`, and how the turns of a stroke are
