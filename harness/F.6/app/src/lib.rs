@@ -4,3 +4,10 @@
 //! root, by its path, as F.1's `lib.rs` declares its modules at its root, so that every
 //! `crate::clock`, `crate::mode` and the like in a carried file means what it meant in F.1, and
 //! no line of them is rewritten. The program depends on none of it.
+
+#[path = "pad/clock.rs"]
+pub mod clock;
+#[path = "pad/log.rs"]
+pub mod log;
+#[path = "pad/stream.rs"]
+pub mod stream;
