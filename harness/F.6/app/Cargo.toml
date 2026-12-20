@@ -11,7 +11,8 @@
 # Its targets are named, and none is found by itself (the plan of round 5b, section 5, "The
 # targets"): the library of the pad, carried from unit F.1, whose files hold indented blocks
 # of words that a doctest would read as Rust, and whose own tests are not built, so that no
-# test executable holds the cursor's function; the application; and the pure tests of the pad,
+# test executable holds the cursor's function; the application, with the watcher and
+# `f6-restore` beside it, whose own tests are not built either; and the pure tests of the pad,
 # which take their files in by path.
 [package]
 name = "f6-harness"
@@ -39,6 +40,19 @@ doctest = false
 [[bin]]
 name = "f6-harness"
 path = "src/main.rs"
+
+# The watcher, which the application starts beside itself in the owner's sitting of round 5b
+# alone, and which gives the cursor back if the application ends or hangs while it holds it.
+[[bin]]
+name = "f6-watcher"
+path = "src/bin/f6-watcher.rs"
+test = false
+
+# The short command of the sheet's way out, which attaches and shows the cursor and ends.
+[[bin]]
+name = "f6-restore"
+path = "src/bin/f6-restore.rs"
+test = false
 
 # The rule of the pen, the switch and the guards' decisions, tried with the system's calls
 # replaced. The file takes those sources in by path and does not use the library, so the test
