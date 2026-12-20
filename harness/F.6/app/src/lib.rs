@@ -21,6 +21,8 @@ pub mod log;
 pub mod mode;
 #[path = "pad/pen.rs"]
 pub mod pen;
+#[path = "pad/played.rs"]
+pub mod played;
 #[path = "pad/run.rs"]
 pub mod run;
 #[path = "pad/stream.rs"]

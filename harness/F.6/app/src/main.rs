@@ -642,7 +642,9 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
             finish,
             f6_harness::commands::pad_hello,
             f6_harness::commands::pad_part,
-            f6_harness::commands::now
+            f6_harness::commands::now,
+            f6_harness::played::play_touches,
+            f6_harness::played::play_events
         ])
         .setup(move |app| {
             // In every run with a window: the handle by which the played events, and later the
