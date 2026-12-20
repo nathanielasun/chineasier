@@ -67,7 +67,8 @@ has shown how much one builder holds.
 
 ### `F.5` Handwriting thresholds
 
-- reads: README: "Feasibility tests"; 03: 4.6, 4.8, 4.11, 7; 07: 4.4, 4.16, 7
+- reads: README: "Feasibility tests"; 01: 2.3, 2.4, 4.3; 03: 4.6, 4.8, 4.11, 7; 07: 4.4,
+  4.16, 7
 - writes: `harness/F.5/`
 - needs: `03.6b`, `03.9`
 - class: routine, by hand
@@ -82,16 +83,23 @@ has shown how much one builder holds.
   over its whole length (0.75 mm at the most), which none of the filters tried took out.
   A filter that looks both ways over 2 mm of path pulls a corner in by about 0.7 mm, so
   whether step 1 of section 4.8 keeps its light smoothing, and how strong, is this test's
-  to say. Section 4.8 counts a stroke written in two contacts as one where its ink
-  touched, and this test holds the cases: two contacts whose ink touches, at the least
-  weight, the starting one and the greatest, and the same two with paper between them;
-  a box whose corners the ink closes beside one whose corner shows paper, for what the
-  placement part takes from each; a turning stroke written as two strokes whose ink
-  meets at the corner, as the second stroke of 口 written as one stroke across and one
-  down, which the section counts as one, for how often a learner writes it so and how
-  long after the first the second begins; and a small character at the greatest weight
-  whose lookalike differs by a gap, as 己, 已 and 巳 do, since step 7 reads centre lines
-  and the ink of one can look like another.
+  to say. Section 4.8 holds a character to the places where its strokes should meet, by
+  their ink, and this test holds the cases. Boxes whose corners the ink closes and boxes
+  whose corners show paper, at the least weight, the starting one and the greatest, with
+  thin ends and with full. `meet_slack`, which the owner sets by eye as the widest gap
+  that is not seen. For the meetings of two ends and for those on a side, how often the
+  owner's own careful writing shows paper there, so that a meeting which ordinary good
+  writing leaves open is found, for a line of file 01's `meetings.tsv` to take out, before
+  the test counts against a learner. The settings of the form, which section 4.11 names,
+  are set on the lenient side: a character that the owner judges well written with the
+  brush must pass even where its form departs from the printed reference, and it is the
+  meetings, not the form, that are held strictly. One case of the form is known from unit
+  `F.1`: of 618 stroke ends, 72 carried a tick under 2 mm long that turned by 60 degrees
+  or more, 47 at lifts and 25 at landings, while the hooks that were meant ran 2.1 to 5.8
+  mm, so neither the count of a stroke's turns nor the angle of its last piece may see
+  such a tick. And a small character at the greatest weight whose lookalike differs by a
+  gap, as 己, 已 and 巳 do, since step 7 reads centre lines and the ink of one can look like
+  another.
 
 ### `F.6` The map at full size
 
