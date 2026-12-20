@@ -6,6 +6,9 @@
 2. **At the size that puts the most characters on the stage, every tile whose block touches the stage is drawn with its characters and stitches, at a steady 60 frames a second.** Reworded.
    - by hand: the owner has to slide the sheet with two fingers, on mains power with Low Power
      Mode off, and say whether it stuttered. Result: `harness/F.6/s002.json`
+   - its note says that `most_wide_need` and `most_wide_chars_need` are what the stage itself touches with
+     the sheet's middle at its centre, and that file 08 section 4.7's 3,708 and 7,976 are the most over the
+     trial's slide, counted with a margin; it does not call them the same view (statement 6 holds it to that)
 3. **The atlas of one channel, drawn once from the bundled face, fits the largest texture the web view allows, takes the pages and the memory that file 08 section 4.15 works out, and the web view makes its mipmaps.** Reworded.
    - by hand: it is measured in the window's own web view with the machine at rest, which a run
      of the gate beside other work is not. Result: `harness/F.6/s003.json`

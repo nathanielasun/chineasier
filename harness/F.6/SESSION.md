@@ -372,7 +372,11 @@ Needs the legs `most-13k`, `most-60k`, `most-wide` and `owner-most`, each with a
 It **holds** where the four legs each meet the frame rule, `cover_missing` is 0 and `stutter_most`
 is 0. The note says that the speed was measured on mains power with Low Power Mode off, and, as
 for statement 1, the words `culled in the shader` and `not 4.15's means` where the `trial` line of
-`range` has `ok=0`.
+`range` has `ok=0`. It says besides, in every case, that `most_wide_need` and `most_wide_chars_need`
+are `what the stage itself touches` with the sheet's middle `at its centre`, and that file 08 section
+4.7's `3,708` tiles and `7,976` characters are `the most over the trial's slide`, counted `with a
+margin` round the stage. It does not call the two the same view: the words `same view` and `per cent`
+are not in it.
 
 ### Statement 3: the atlas
 
