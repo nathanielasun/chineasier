@@ -1654,7 +1654,8 @@ data. The rest follow at step 4.
      and stopped 3.5 mm short: `count` in the one and `direction` in the other, no
      meeting of the third stroke is asked, and `errors` holds no `apart`.
    - The second stroke of 人 begun with 1 mm of paper between its ink and the first
-     stroke's: the entry of `meetings` for that meeting is open.
+     stroke's: the entry of `meetings` for that meeting is open, and the character is
+     wrong with `apart` and no other error, as 口 is with an open corner.
    - One stroke moved by a tenth of the box: correct, with a lower grade.
    - 土 written for 士: fails with `misread`, `read_as` 土.
 7. **Repeatable.** The same trace scored twice gives byte-identical detail. Results are
