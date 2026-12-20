@@ -1473,9 +1473,10 @@ are built of shared characters.
   selection changes, the families that showed go out over `fade_ms`. At most one
   selection's families are arriving and one's leaving. With reduced motion they appear and
   go at once, still after the rest.
-- **Far out**, where no character shows (4.7), a family's threads are drawn once more over
-  the plates, at the strength by which the characters are absent, so that they are not
-  lost among thousands of plates. They cover no word, since none can be read there.
+- **Far out**, where the characters are not in full (4.7), a family's threads are drawn
+  once more over the plates, at the strength by which the characters are absent, so that
+  they are not lost among thousands of plates. They cover no word, since the characters
+  are drawn over them (4.15).
 - **A family is drawn whole**, whatever its size. No count cuts it short.
 - **Only a shared character makes a thread.** A shared sound makes none. A route has its
   rings and numbers (4.12), and no line.
