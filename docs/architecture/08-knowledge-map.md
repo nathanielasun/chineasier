@@ -1533,10 +1533,11 @@ is not built (section 8).
 
 **The trial** that this file quotes figures from, as those of a trial sheet or a trial
 placement, is one thing: made-up vocabularies, from the 667 words of a first day to
-80,000, placed by the rules of 4.3, of which the sheets of 667 and of 13,000 tiles were
-drawn for the eye while the design was made, and not by the program's scene. Its counts
-are of the placement, and hold however a sheet is drawn. Its sizes and times do not, and
-hands-on test 6 measures them again.
+80,000, placed by the rules of 4.3, save that grammar words, and words of one `zipf`,
+stood in the order the trial had made them (4.15). Its sheets of 667 and of 13,000 tiles
+were drawn for the eye while the design was made, and not by the program's scene. Its
+counts are of the placement, and hold however a sheet is drawn. Its sizes and times do
+not, and hands-on test 6 measures them again.
 
 ## 8. Build steps and acceptance checks
 
