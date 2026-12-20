@@ -183,10 +183,12 @@ These are for the agents who build the harness, and you do not need them.
 
 - `harness/F.6/app/target/release/f6-harness --scripted` makes the parts that need no
   person, in legs of three seconds and steps of the steady part of one second, and ends by
-  itself within four minutes. It shows each panel of your session that a key passes (the
+  itself within seven minutes. With `--into DIR` after it, its session's folder is made
+  under DIR and not under `data/`, as the tests have it. It shows each panel of your session that a key passes (the
   introduction, the questions, the first panel of the sleep part and the last) for a moment,
   and passes it as the key would, the sleep part by N. It makes no half minute, writes no
   answer, never goes to full screen and never puts the laptop to sleep. Its session is marked
   as scripted and gives no result: the reckoning only prints its numbers.
-- `harness/F.6/app/target/release/f6-harness --sheet FILE` writes the made-up sheet's reply
-  to FILE as JSON and ends without opening a window.
+- `harness/F.6/app/target/release/f6-harness --sheets-out DIR` writes the three made-up
+  sheets, `day`, `mid` and `full`, into DIR as `day.json`, `mid.json` and `full.json` in the
+  form of `SESSION.md`, prints their `sheet` lines, and ends without opening a window.
