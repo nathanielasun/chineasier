@@ -2129,12 +2129,13 @@ and the `prompt_ms` it writes into the attempt. The pad cannot see the prompt fo
 **After a right answer the ink stays as it was written.** Behind it the reference
 character fades in, in grey, and out again. It is drawn with the learner's own brush, at
 the weight they chose and about as wide as an ordinary stroke (file 03 section 4.6). A
-neat character covers it, stroke on stroke. A rough one leaves grey showing beside its
+neat character covers it along its strokes. A rough one leaves grey showing beside its
 strokes, where they are off their places. That is how the handwriting grade is shown: no
-number and no mark, only how much grey can be seen and where. A stroke drawn thinner
-than an ordinary one, by a light press or a quick hand, leaves a thin rim of grey on
-both its sides however well it lies, and that rim is no part of the grade. Whether the
-two are told apart at a glance is judged by eye in the first build (file 03 section 7).
+number and no mark, only how much grey can be seen and where. Grey also shows however
+well a stroke lies, as a thin rim round one drawn thinner than an ordinary stroke and a
+little where a lift tapers (file 03 section 4.6), and that grey is no part of the grade.
+Whether the two are told apart at a glance is judged by eye in the first build (file 03
+section 7).
 
 **After a wrong try** the pad shows what file 03 section 4.10 lays down for the kind of
 error, on the learner's own ink.
