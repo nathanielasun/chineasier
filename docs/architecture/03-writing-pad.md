@@ -738,13 +738,17 @@ correction (4.10). This is the owner's decision.
 - Its colour is file 07's (its section 4.20).
 
 A printed outline is as wide as its typeface cut it, whatever brush the learner writes
-with. Drawn with the brush, the reference is about as wide as a firm stroke of the
-learner's own, at every weight. Grey that shows round the ink then says one of two
-things: the line was off its place, or the stroke was pressed thinner than the
-reference. The owner's strokes in hands-on test 1 were 2.0 mm wide at the middle, at the
-median (4.11), against a reference of 2.7 mm. Whether a grey of that width reads well
-under such ink, as a guide to trace and as the grade behind a right answer, has not been
-tried: it is judged by eye in the first build (section 7).
+with. Drawn with the brush, the reference keeps one proportion to the learner's ink at
+every weight: about seven tenths of the widest stroke that the weight can draw. Grey
+that shows round the ink then says one of two things: the line was off its place, or
+the stroke was drawn thinner than the reference, by a light press or a quick hand. The
+owner's strokes in hands-on test 1 were 2.0 mm wide at the middle, at the median (4.11),
+against a reference of 2.7 mm. A stroke of that width that lies on its place leaves
+about a third of a millimetre of grey on each side of it. So the grey behind a right
+answer is not the grade by whether any of it shows. It is the grade by how much more of
+it shows where a stroke is off its place (4.10). Whether a grey of that width reads
+well under such ink, as a guide to trace and as the grade behind a right answer, has
+not been tried: it is judged by eye in the first build (section 7).
 
 **A trace keeps the brush it was drawn with.** Changing a setting of the brush changes
 how ink is drawn from then on, and nothing in a trace already written.
@@ -1234,7 +1238,7 @@ was wrong, by kind, on the learner's own ink:
 
 | Kind | Shown |
 |---|---|
-| Correct | The ink stays as written. The reference character, drawn with the brush (4.6), fades in behind it and out again, so that how much of it shows round the ink is the grade, with no number (file 07). |
+| Correct | The ink stays as written. The reference character, drawn with the brush (4.6), fades in behind it and out again. Where a stroke lies off its place, the reference shows beside it, and that is how the grade is shown, with no number (file 07). A thin rim of the reference also shows round a stroke that was drawn thinner than it, wherever the stroke lies (4.6). |
 | `order` or `direction` | Their own strokes replayed up to the first one out of place, which is marked. Then the right order, stroke by stroke. |
 | `count` | A missing stroke appears faintly in its place. An extra stroke is marked. A join is marked at the point where the lift should have been. |
 | `shape` | The weak strokes are picked out, with the reference stroke laid over each at its true length, which is what shows a stroke that was too short or too long. Where every stroke was accepted and the character still fell under the pass mark, the strokes with the lowest shape scores are the ones picked out. Where the whole character was too small to judge, no stroke is picked out: the character is shown at full size over the ink. |
@@ -1387,7 +1391,7 @@ been tested on real traces.
 | Parking the cursor again when the window moves keeps touches arriving, with no flash of the cursor | Hands-on test 1 found it so, with the pad held, for a move and a change of size from the keyboard and for going to and from full screen, three times each: every touch asked for arrived, the cursor was parked again within 36 ms, and it was not seen. A change of screen was not tried | Give the pad back when the window moves, and take it again at the next touch on the stage |
 | Where gestures are asked for, the system's scroll and magnify events still reach the layer while the cursor is parked, frozen and hidden | Hands-on test 1 found it so: each of five slides sent 55 to 76 scroll events and coasted on after the lift, and each of five pinches sent 14 to 18 magnify events | The layer works both out from the two touches it sees, and sends the same `scroll` and `magnify` events. Not needed |
 | One-finger writing rarely triggers a system gesture | Count interruptions over a week of use | Suggest turning the gestures off in System Settings |
-| The grey reference drawn with the brush, at the learner's weight and at the share `brush_no_force` (4.6), reads well under the ink: as a guide to trace, and as the grade behind a right answer | The owner's eye in the first build that draws it, with strokes pressed lightly and firmly at the least weight, the starting one and the greatest | Draw the reference at a share of its own, apart from `brush_no_force`; or go back to the printed outline |
+| The grey reference drawn with the brush, at the learner's weight and at the share `brush_no_force` (4.6), reads well under the ink: as a guide to trace, and as the grade behind a right answer, where the rim of grey round a stroke of ordinary width must not be taken for a stroke off its place | The owner's eye in the first build that draws it, with strokes pressed lightly and firmly at the least weight, the starting one and the greatest | Draw the reference at a share of its own, apart from `brush_no_force`; or go back to the printed outline |
 | Ink through a channel to a canvas keeps up with the finger | Hands-on test 1 found it so: the owner saw no lag, with a plain line and with the brush drawn. Section 4.6 has the figures | Live ink in the native layer |
 | A tap of Shift is reported cleanly to the web view | Hands-on test 1 found it so: 62 taps of 62 were reported, held from 43 to 148 ms. It holds while the web view has the keyboard, which the pad sees to after full screen (4.1) | Detect keys in the native layer |
 | The keys that act on the pad, which the web view reads (4.5), do not sound the system alert, and are read by position on any keyboard layout | Hands-on test 1 found it so: under the usual layout, a French one and a pinyin input source, 105 presses of 105 were read at the same position, and no alert sounded | Detect keys in the native layer |
