@@ -24,7 +24,8 @@
 //!
 //! The pad, carried from unit F.1, is the library `f6_harness` (`src/lib.rs`, `src/pad/`). What
 //! the process is, a run with the pad (`--sitting 5b`) or without it (every other start), is set
-//! first thing (`pad/run.rs`).
+//! first thing (`pad/run.rs`). Every start with a window takes the session's lock before its
+//! folder is made, ending with status 75 where another session holds it.
 
 mod panel;
 mod place;
@@ -45,6 +46,7 @@ use serde::Serialize;
 use tauri::ipc::{InvokeResponseBody, Response};
 use tauri::{AppHandle, LogicalSize, State, WebviewWindow};
 
+use f6_harness::lock::{LOCK_HELD_STATUS, lock_named, take_lock};
 use panel::Panel;
 use power::Power;
 use session::Session;
@@ -559,6 +561,25 @@ fn finish(app: AppHandle, code: i32) {
 /// session's folder, its full path, as its last line.
 fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
     let scripted = round.scripted();
+    // The session's lock, first, before the session's folder is made, so that a start refused
+    // while another session runs leaves no folder behind (`pad/lock.rs`). Held to the end.
+    let _lock = match take_lock() {
+        Ok(Some(lock)) => lock,
+        Ok(None) => {
+            eprintln!(
+                "f6-harness: another session of the harness is running, from this copy of the repository or another (lock: held ({})); nothing is started",
+                lock_named()
+            );
+            return Ok(LOCK_HELD_STATUS);
+        }
+        Err(error) => {
+            eprintln!(
+                "f6-harness: the lock {} could not be taken ({error}); nothing is started",
+                lock_named()
+            );
+            return Ok(LOCK_HELD_STATUS);
+        }
+    };
     let mut session = Session::start(round.word(), scripted, into.as_deref())?;
     let name = session.name.clone();
     let folder = session.folder.clone();
