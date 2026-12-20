@@ -123,7 +123,7 @@ word the `score` is the lowest of its characters' grades (4.8, step 9).
 | Level | Fields |
 |---|---|
 | Whole answer | `scorer`, `scorer_version`, `params_version`, and the `content_version` of the reference it was scored against. |
-| Per character | `node`, `score` (the handwriting grade), `correct`, `errors` (kinds, below), `read_as`, `strokes_expected`, `strokes_written`, `thinking_ms`, `working_ms`, `lookover_ms` (4.9), the fitted frame (scale and offset), and lists of `missing`, `extra`, `joined`, `broken` and `noise` strokes. Also `meetings`, a list with one entry for each meeting that was asked (4.8), as `{ meeting, a, b, paper, open }`. `meeting` is the meeting's `idx` in file 01's `meeting` table. `a` and `b` are the two written strokes, each by its index as written. `paper` is the paper between their ink in millimetres of the pad, less than nothing where the ink overlaps. `open` is true or false. |
+| Per character | `node`, `score` (the handwriting grade), `correct`, `errors` (kinds, below), `read_as`, `strokes_expected`, `strokes_written`, `thinking_ms`, `working_ms`, `lookover_ms` (4.9), the fitted frame (scale and offset), and lists of `missing`, `extra`, `joined`, `broken` and `noise` strokes. Also `meetings`, a list with one entry for each meeting that was asked (4.8), as `{ meeting, a, b, paper, at, open }`. `meeting` is the meeting's `idx` in file 01's `meeting` table. `a` and `b` are the two written strokes, each by its index as written. `paper` is the paper between their ink in millimetres of the pad, less than nothing where the ink overlaps. `at` is where that paper lies, as `[x, y]` in pad coordinates as a point of the trace has them: midway between the two points of the centre lines from which the scorer found `paper` (4.8). `open` is true or false. |
 | Per part | `path`, `node`, `score`, `correct` (4.8, step 10). For a one-off piece `node` is its `piece:` name; it is scored and shown in feedback like any part, and produces no attempt part, since it has no node. |
 | Per stroke | `written` (its index as written), `reference` (the stroke it matched), `order_ok`, `direction` (`forward`, `reversed`, `unclear`), `shape` (0 to 1), `length` (`ok`, `short` or `long`), `accepted`, `offset` (how far it sits from its place), `pause_before_ms`, `merged` (it was joined from an accidental lift, 4.8). |
 
@@ -1288,7 +1288,7 @@ was wrong, by kind, on the learner's own ink:
 | Correct | The ink stays as written. The reference character, drawn with the brush (4.6), fades in behind it and out again. Where a stroke lies off its place, the reference shows beside it, and that is how the grade is shown, with no number (file 07). A thin rim of the reference also shows round a stroke that was drawn thinner than an ordinary one, and a little of it where a lift tapers, wherever the stroke lies (4.6). |
 | `order` or `direction` | Their own strokes replayed up to the first one out of place, which is marked. Then the right order, stroke by stroke. |
 | `count` | A missing stroke appears faintly in its place. An extra stroke is marked. A join is marked at the point where the lift should have been. |
-| `apart` | Each open meeting is marked on the learner's own ink, at the paper between the two strokes that should have met there. |
+| `apart` | Each open meeting is marked on the learner's own ink, at the paper between the two strokes that should have met there: the place that the meeting's `at` gives (2.2), so that the mark stands where the scorer found the gap and nothing is worked out again to draw it. |
 | `shape` | The weak strokes are picked out, with the reference stroke laid over each at its true length, which is what shows a stroke that was too short or too long. Where every stroke was accepted and the character still fell under the pass mark, the strokes with the lowest shape scores are the ones picked out. Where the whole character was too small to judge, no stroke is picked out: the character is shown at full size over the ink. |
 | `misread` | The character it reads as, beside the one that was asked. |
 
@@ -1604,7 +1604,9 @@ data. The rest follow at step 4.
      force of 57, and its third stroke stopped with its last point 1.2 mm from the
      second stroke's centre line: the ink is 2.0 mm wide at both places, the meeting's
      `paper` is −0.8 mm to the nearest tenth, and the character is correct. With 3.5 mm
-     in place of 1.2: `paper` is 1.5 mm, the meeting is open, and the character is wrong
+     in place of 1.2: `paper` is 1.5 mm, its `at` lies midway between the third stroke's
+     last point and the second stroke's centre line, the meeting is open, and the
+     character is wrong
      with `apart` and no other error, at the grade it has when scored with `meet_slack`
      set above 1.5 mm. With 1.2 mm again and every force 0: the ink is as wide as
      `brush_hair`, `paper` is 1.05 mm, and the meeting is open.
