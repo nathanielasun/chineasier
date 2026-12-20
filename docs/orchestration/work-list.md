@@ -82,16 +82,16 @@ has shown how much one builder holds.
   over its whole length (0.75 mm at the most), which none of the filters tried took out.
   A filter that looks both ways over 2 mm of path pulls a corner in by about 0.7 mm, so
   whether step 1 of section 4.8 keeps its light smoothing, and how strong, is this test's
-  to say. Section 4.8 now counts a stroke written in two contacts as one where its ink
-  touched, by the owner's answer, and this test holds the cases: two contacts whose ink
-  touches, at the least weight, the starting one and the greatest, and the same two with
-  paper between them; a box whose corners the ink closes beside one whose corner shows
-  paper, for what the placement part takes from each; a turning stroke written as two
-  strokes whose ink meets at the corner, as the second stroke of 口 written as a 横 and
-  a 竖, which the section counts as one, for how often a learner writes it so and how
-  long after the first the second begins; and a small character at the greatest weight
-  whose lookalike differs by a gap, as 己, 已 and 巳 do, since step 7 reads centre lines
-  and the ink of one can look like another.
+  to say. Section 4.8 counts a stroke written in two contacts as one where its ink
+  touched, and this test holds the cases: two contacts whose ink touches, at the least
+  weight, the starting one and the greatest, and the same two with paper between them;
+  a box whose corners the ink closes beside one whose corner shows paper, for what the
+  placement part takes from each; a turning stroke written as two strokes whose ink
+  meets at the corner, as the second stroke of 口 written as a 横 and a 竖, which the
+  section counts as one, for how often a learner writes it so and how long after the
+  first the second begins; and a small character at the greatest weight whose lookalike
+  differs by a gap, as 己, 已 and 巳 do, since step 7 reads centre lines and the ink of
+  one can look like another.
 
 ### `F.6` The map at full size
 
