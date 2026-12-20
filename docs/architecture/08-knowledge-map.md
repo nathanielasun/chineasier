@@ -1363,7 +1363,7 @@ cells of its place (4.5). A card and the detail view are laid over the sheet.
 | `look_ms` | 600 ms | 4.5, 4.8 | Own guess. File 07's `tile_dwell_ms` is the like value for a sound tile |
 | `unmet_ink` | 0.3 | 4.5, 4.6 | Set by the owner, by eye, in hands-on test 6, in the bundled face on a screen of two device px to one CSS px (section 7): plainly paler than Ink, and still a shape on a white plate at the smallest size at which characters are drawn, as a pitch shape is on the white cell of an unmet sound. |
 | `white_below` | 1/3 | 4.5, 4.6 | Design: the two darkest stops of the scale, on which Ink is hard to read |
-| `family_rest_ms` | 150 ms | 4.8, 4.18 | Set by the owner in hands-on test 6, with a finger on a sheet of 13,000 tiles (section 7). The first guess was 180 ms. |
+| `family_rest_ms` | 150 ms | 4.8, 4.18 | Set by the owner in hands-on test 6, with a finger on a sheet of 13,000 tiles (section 7). |
 | `frontier_cost` | The allowances in force, summed over the three kinds, as `learner_propose` returns them with the loop on offer (file 02 section 4.9) | 4.6 | What the next loop could teach |
 | `lod_char_px` | 28 to 37 px | 4.5 | Own guess: a pitch shape in a quarter under 28 px is no longer a shape. The upper end is a third over the lower, as that of `read_px` is. |
 | `lod_chars_px` | 120 to 160 px | 4.5 | Design, with its upper end a third over the lower as well |

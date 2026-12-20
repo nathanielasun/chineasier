@@ -625,9 +625,9 @@ Each architecture file names its fallback in case its test fails.
    characters are drawn, and sets that size, the height of a character and how pale an
    unmet word is. A named tile found by the finger. And the rest before a selected
    word's family lights, which the owner sets. It also logs the largest texture the web
-   view allows and whether it makes mipmaps for the glyph atlas, what happens to the drawing after
-   sleep, and how long the reply that holds every tile and thread takes to arrive (file 08
-   section 7).
+   view allows and whether it makes mipmaps for the glyph atlas, what happens to the
+   drawing after sleep, and how long the reply that holds every tile and thread takes to
+   arrive (file 08 section 7).
 7. Texts written by models (file 09): the briefs of the first step, of 150 words, given to
    a candidate writer, with the share of its passages that end accepted; and candidate
    reviewers put through `texts prove` for both of its tasks: for `read`, on sentences by
