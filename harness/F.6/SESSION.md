@@ -404,6 +404,20 @@ itself, by the key named. The titles are the builder's, and no statement of 5a r
 **`done`.** The last line of a session that went through to its end. It has no field.
 `done`
 
+**Two lines for whoever reads the log, which no statement reads.**
+**`input leg=<name> slides=<n> pinches=<n> [touches=<n>]`.** Once at the end of a leg of the owner's
+fingers, and of `owner-read`: how many slides and how many pinches the leg took. The line of a leg with
+the pad (`pad-far` and `pad-most`) has `touches` as well, how many of the pen's messages (`down`, `move`,
+`up`, `cancel`) the leg took, since that leg's hook counts them; the other lines have no such field.
+`input leg=pad-far slides=212 pinches=95 touches=2`
+**`trial-touch touched=<0 or 1> [x=<0 to 1> y=<0 to 1> after_ms=<ms>]`.** Once, in the trial: after the
+pad is held, the screen asks for one touch near the trackpad's lower left corner. A touch in the first
+`trial_grace_ms` (1,000 ms) after the screen is shown is not judged, and the first judged `down` after
+that gives `touched=1`, with its `x` and `y` (pad coordinates from the upper left, as the channel gives
+them) and `after_ms`, the time from the screen shown to the touch; where none came before the hold ended,
+the line is `touched=0` alone. Only a session by hand has it, since a scripted run's T is refused.
+`trial-touch touched=1 x=0.12 y=0.86 after_ms=2310.4`
+
 ## The legs
 
 The names are the plan's (section 3), and the reckoning reads these and no other: `shader-check`,
@@ -535,7 +549,11 @@ this list, as `far_60k_median_ms`:
 
 A leg is **present** where it has a `leg` line and at least one frame counted. A leg with no frame
 at 1000 ms or later is a part that is missing. The exceptions are said where they are: the lightings of
-statement 15 read every frame, those of the first second among them.
+statement 15 read every frame, those of the first second among them, and so its family legs
+(`family-near`, `family-far` and `family-max`) are read whole: the leg taken is the last not cut short that
+is present and, where none of its name is, the last not cut short with its `leg` line and the frames it has,
+of whatever `at`. A family leg therefore counts as present by its `leg` line and one frame, though no frame
+of it is at 1000 ms.
 
 **The frame rule** for a leg: `median_ms` at most 17, at most 5 in 100 of the frames over 20 ms
 (the count over 20 ms times 100 at most 5 times the count of frames, in whole numbers), and
