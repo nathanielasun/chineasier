@@ -831,13 +831,9 @@ from them.
 
 **Checking one stroke** (`check_stroke`). The expected stroke is the next one in order. The
 written stroke is accepted when its direction and shape match, and its length where
-length can be judged (4.8, step 5), and it sits roughly where it should. It is not
-refused for leaving paper where it should meet an earlier stroke: whether strokes meet
-is asked of a recalled character alone (4.8). These two modes teach order and shape a
-stroke at a time and give no answer, and in trace mode the grey reference already shows
-where the stroke should end. This is the owner's decision. In trace mode "where it
-should" is the grey reference on the pad. In guided mode there is none, so the frame is
-found as the learner writes:
+length can be judged (4.8, step 5), and it sits roughly where it should. In trace mode
+"where it should" is the grey reference on the pad. In guided mode there is none, so the
+frame is found as the learner writes:
 
 - **The first stroke** is judged on direction and shape alone. Where it lands is where the
   character is. The frame, which starts at the size of the writing square, is moved to put
@@ -864,6 +860,11 @@ found as the learner writes:
   is not known, and a stroke of a small character would be refused as too short. A
   character of one stroke is the exception, as in recall: its frame is never scaled, and
   its one stroke is judged for length at the size it was written.
+- **Meetings are not asked.** A stroke is not refused for leaving paper where it should
+  meet an earlier stroke. Whether strokes meet is asked of a recalled character alone
+  (4.8). The owner has decided this: the two modes teach order and shape a stroke at a
+  time and are no answer, and in trace mode the grey reference already shows where the
+  stroke should end.
 
 A first stroke that is a dot or a single line says nothing reliable about the size of the
 character, and scaling the frame to it would put every later stroke in the wrong place.
@@ -1688,12 +1689,13 @@ data. The rest follow at step 4.
     the frame refits after its second stroke, and the third is accepted where it was
     written. A first stroke that is a dot places the frame and does not scale it. Before
     the frame is scaled, a second stroke written on the wrong side of the first is
-    refused, one on the right side is accepted at any distance, and the second stroke of 十
-    is not judged for position at all. In a character of two or more strokes, none is
+    refused, one on the right side is accepted at any distance, and the second stroke of
+    十 is not judged for position at all. In a character of two or more strokes, none is
     refused for its length before the frame is scaled. A one-stroke character is judged
-    for length at the size it was written. In both modes a stroke that stops short of the
-    stroke it should meet, with paper between their ink, is accepted. Trace and guided
-    steps are saved with the context `practice` and change nothing in the learner model.
+    for length at the size it was written. In both modes a stroke that leaves more than
+    `meet_slack` of paper before the stroke it should meet, and is otherwise as it should
+    be, is accepted. Trace and guided steps are saved with the context `practice` and
+    change nothing in the learner model.
 11. **Interruptions.** Losing focus mid-answer pauses, keeps the strokes, and the finished
     answer carries the interruption. A touch made while a card is open (`pad_help`) adds
     no stroke. `pad_abort` writes what was written as an unfinished trace, and no attempt
