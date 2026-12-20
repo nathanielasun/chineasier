@@ -208,7 +208,7 @@ has shown how much one builder holds.
   `sounds`, `words_said_with`, `pinyin`, `phrases_for`, `phrase`, `contrasts`, `tiers`,
   `tier_nodes`, `replaced_by`, `graph_get_node`, `graph_get_parts`, `graph_get_strokes`,
   `graph_get_assets`, `graph_get_neighbourhood`, `near`, `kinds`, `narrower`,
-  `close_sounds`, `lookalikes`
+  `close_sounds`, `lookalikes`, `meetings`
 - writes: `crates/graph/`, `src-tauri/`
 - needs: `01.9`, `01.11`
 - class: routine
@@ -811,7 +811,7 @@ has shown how much one builder holds.
 - part: the scorer
 - reads: 03: 2.1, 2.2, 3.2, 4.2, 4.6, 4.8, 4.11, 5, 6; 00: 5.7, 7.3; 01: 2.4, 3.2
 - builds: `ink_score`, `prepare`, `score`
-- calls: 01: `strokes`, `lookalikes`, `content_version`
+- calls: 01: `strokes`, `meetings`, `lookalikes`, `content_version`
 - writes: `crates/ink/`, `src-tauri/`
 - needs: `01.10`, `03.6a`, `03.3`
 - class: hard
