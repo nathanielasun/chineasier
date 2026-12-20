@@ -694,6 +694,14 @@ def statement_11(session: Session) -> Reckoning:
     return r
 
 
+def atlas_height(session: Session) -> str:
+    """Statement 12's sentence of the height the atlas was drawn at, as its `atlas` line writes it."""
+    tail = "a height set by eye scaled the glyph's quad, where the program will draw its atlas at the height that is set."
+    if session.atlas is None:
+        return f"The atlas line is not in the session, so the height the atlas was drawn at is not known; {tail}"
+    return f"The atlas was drawn at {plain(session.atlas['height'])} units, and {tail}"
+
+
 def statement_12(session: Session) -> Reckoning:
     r = Reckoning(12)
     for name in READING_ANSWERS:
@@ -741,10 +749,7 @@ def statement_12(session: Session) -> Reckoning:
                 "The lower end of marks_px at two thirds of its upper end is a reading, since file 08 section 4.16"
                 " ties only the upper end."
             ),
-            (
-                "The atlas was drawn at 0.92 units, and a height set by eye scaled the glyph's quad, where the"
-                " program will draw its atlas at the height that is set."
-            ),
+            atlas_height(session),
         ]
         r.holds = (
             session.answers["readable"] == 1
