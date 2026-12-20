@@ -9,5 +9,7 @@
 pub mod clock;
 #[path = "pad/log.rs"]
 pub mod log;
+#[path = "pad/pen.rs"]
+pub mod pen;
 #[path = "pad/stream.rs"]
 pub mod stream;
