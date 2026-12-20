@@ -174,6 +174,12 @@ class Marks(Reckoned):
         s16 = self.form(self.reckon(session(owner_marks=lines)), "s016", "holds")
         self.numbers_are(s16, mk_on_max=40, mk_mid_max=12)
 
+    def test_s006_s016_the_most_is_of_the_leg_owner_marks_alone(self) -> None:
+        # Wrong if: the most is taken over every leg of the session, in which other legs have marks on the stage.
+        loud = leg("owner-steady", [16] * 20, hand=1, secs=60, mk_on=99, mk_mid=50)
+        s16 = self.form(self.reckon(session(owner_steady=loud)), "s016", "holds")
+        self.numbers_are(s16, mk_on_max=31, mk_mid_max=9)
+
     def test_s006_s016_a_marks_that_read_as_clutter_fails_it(self) -> None:
         # Wrong if: the answer is taken the other way up, or the frames decide it.
         out = self.reckon(session(marks_clear=["answer name=marks_clear value=0"]))

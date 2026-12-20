@@ -9,7 +9,7 @@ from __future__ import annotations
 import unittest
 
 from f6_reckon_case import NAMES, RESULT_FILES, Reckoned, session
-from f6_sessions import PINCH_MKD, PINCH_SM, PINCH_SQ, PINCH_SR, frame, leg, leg_line, slide
+from f6_sessions import good, PINCH_MKD, PINCH_SM, PINCH_SQ, PINCH_SR, frame, leg, leg_line, slide
 
 SLIDES = {"slide_far": (0, 0.5, 0, 1.25, [1, 2]), "slide_read": (0.5, 0, 0, 0, [2, 3]), "slide_near": (1, 0, 0.5, 0, [1, 1])}
 
@@ -115,8 +115,11 @@ class Slides(Reckoned):
             for kind in ("tiles", "chars", "squares", "stitches"):
                 with self.subTest(leg=key, kind=kind):
                     lines = slide(key.replace("_", "-"), sr, sm, sq, mk, diff, gone={kind: 2})
-                    s9 = self.form(self.reckon(session(**{key: lines})), "s009", "fails")
+                    out = self.reckon(session(**{key: lines}))
+                    s9 = self.form(out, "s009", "fails")
                     self.assertEqual(2, s9["cover_missing"])
+                    # Wrong if: every cover line is summed for statement 2 too: its sum is over its four legs.
+                    self.assertEqual(0, self.form(out, "s002", "holds")["cover_missing"])
 
     def test_s006_s009_a_slide_leg_without_a_readback_lacks_it(self) -> None:
         # Wrong if: no slid line passes for every slid line being ok.
@@ -151,6 +154,20 @@ class Uploads(Reckoned):
                     plates=[60000] * 50 + [8000] * 50, warm=dict(uploads=6))  # fmt: skip
         s9 = self.form(self.reckon(session(pinch_60k=lines)), "s009", "fails")
         self.assertEqual(4, s9["upload_frames"])
+
+    def test_s006_s009_an_upload_in_each_leg_but_wake_counts_and_in_wake_does_not(self) -> None:
+        # Wrong if: the reckoning keeps a list of legs and leaves one out (most-13k, shader-check, pinch-steps and
+        # owner-marks among them), or reads the frames of one kind of leg alone.
+        legs = [name for name in good() if name not in ("wake", "head") and good()[name][:1] and good()[name][0].startswith("leg ")]
+        self.assertEqual(15, len(legs), legs)
+        for name in legs:
+            with self.subTest(leg=name):
+                lines = list(good()[name])
+                at = next(k for k, x in enumerate(lines) if x.startswith("frame at=") and float(x.split()[1][3:]) >= 1000)
+                self.assertIn(" uploads=0 ", lines[at])
+                lines[at] = lines[at].replace(" uploads=0 ", " uploads=1 ")
+                s9 = self.form(self.reckon(session(**{name.replace("-", "_"): lines})), "s009", "fails")
+                self.assertEqual(1, s9["upload_frames"])
 
     def test_s006_s009_the_leg_after_waking_may_write(self) -> None:
         # Wrong if: wake is held to the rule, which is for a leg that only slides or pinches.

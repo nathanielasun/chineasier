@@ -13,7 +13,7 @@ import sys
 import unittest
 
 from f6_reckon_case import NAMES, RESULT_FILES, S2, S3, S4, S4_WAKE, S9, S11, Reckoned, leg_names, session
-from f6_sessions import ATLAS, CONTEXT, FACE, cover, fields, frame, leg, leg_line, replies, scripted
+from f6_sessions import ATLAS, CONTEXT, FACE, cover, fields, frame, leg, leg_line, replies, scripted, slide as slide_lines
 from f6_support import RECKON, run, said
 
 
@@ -213,11 +213,24 @@ class Statement2(Reckoned):
             for kind in ("tiles", "chars", "squares", "stitches"):
                 with self.subTest(leg=name, kind=kind):
                     parts = session(**{key: leg(name, [16] * 30, **more) + [cover("500.1", 4000, 9000), cover("1500.2", 4000, 9000, {kind: 1})]})
-                    s2 = self.form(self.reckon(parts), "s002", "fails")
+                    out = self.reckon(parts)
+                    s2 = self.form(out, "s002", "fails")
                     self.assertEqual(1, s2["cover_missing"])
+                    # Wrong if: every cover line of the session is summed: statement 9's is over the three slide legs.
+                    self.assertEqual(0, self.form(out, "s009", "holds")["cover_missing"])
         parts = session(most_wide=leg("most-wide", [16] * 100, sheet="mid", plates=13000, chars=7900) + [
             cover("500.1", 3700, 7900, dict(squares=2, stitches=1)), cover("1500.2", 3800, 8100, dict(tiles=4))])  # fmt: skip
-        self.assertEqual(7, self.form(self.reckon(parts), "s002", "fails")["cover_missing"])
+        out = self.reckon(parts)
+        self.assertEqual(7, self.form(out, "s002", "fails")["cover_missing"])
+        self.assertEqual(0, self.form(out, "s009", "holds")["cover_missing"])
+
+    def test_s006_s002_a_cover_line_of_another_leg_is_not_in_its_sum(self) -> None:
+        # Wrong if: the sum is over every cover line of the session, or over a leg that statement 2 does not name.
+        stray = leg("far-60k", [16] * 100, sheet="full", plates=60000) + [cover("500.1", 10, 20, dict(tiles=5, chars=6))]
+        slide = slide_lines("slide-read", 0.5, 0, 0, 0, [2, 3], gone={"stitches": 3})
+        out = self.reckon(session(far_60k=stray, slide_read=slide))
+        self.assertEqual(0, self.form(out, "s002", "holds")["cover_missing"])
+        self.assertEqual(3, self.form(out, "s009", "fails")["cover_missing"])
 
     def test_s006_s002_the_wide_stage_need_is_the_first_cover_line_and_the_others_their_most(self) -> None:
         # Wrong if: the wide stage's need is the most of its lines, or the first of the file's last leg.
