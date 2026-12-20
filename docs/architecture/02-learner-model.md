@@ -828,15 +828,15 @@ A part score is turned into a signed strength, `2 × score − 1`.
 | Any whole, with no part scores, other than a passage or a built character | Parts that have only inferred standing | Wrong | −0.15 |
 | A character or part, `write` | Every character and word that contains it, `write` | Wrong | −0.3, multiplied by `indirect_hop` for each further step up |
 | A sound, `listen` or `speak` | Each word said with it, same skill | Wrong | −0.2 |
-| A question answered by handwriting | `read` of the node that was asked for, where that node tracks `read`: the word the prompt named, or the character's own `read` where it was asked by its hint. A grammar word tracks none, so a word written into a gap earns nothing here. | Correct, or wrong only in stroke order, direction or count with a grade that still reaches the pass mark: the shape was recalled | 0.3 |
+| A question answered by handwriting | `read` of the node that was asked for, where that node tracks `read`: the word the prompt named, or the character's own `read` where it was asked by its hint. A grammar word tracks none, so a word written into a gap earns nothing here. | Correct, or wrong only in stroke order, direction or count, or in strokes left apart that should meet (file 03's `apart`), with a grade that still reaches the pass mark: the shape was recalled | 0.3 |
 | A word, `speak` | The same word, `listen` | Correct | 0.2 |
 
 A part with a fault among its own strokes, one missing, joined, broken or reversed, or out
-of order among themselves, comes from file 03 with its score capped at that file's
-`part_fault_max`. At its 0.3 the first row has a weight of −0.2, and moves the part's
-credit a fifth of the way to −1. Good shapes do not earn a part credit when it was written
-wrongly. A part written rightly inside a character that failed on the order of its parts
-keeps its score: that mistake is about the character.
+of order among themselves, or two left apart that should meet, comes from file 03 with its
+score capped at that file's `part_fault_max`. At its 0.3 the first row has a weight of
+−0.2, and moves the part's credit a fifth of the way to −1. Good shapes do not earn a part
+credit when it was written wrongly. A part written rightly inside a character that failed
+on the order of its parts keeps its score: that mistake is about the character.
 
 A character written inside a word is not in this table. It is a direct answer (4.2). So is
 a word said inside a sentence read aloud, and so is a grammar word written into the gap of
