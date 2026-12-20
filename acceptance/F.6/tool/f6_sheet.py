@@ -247,10 +247,43 @@ def check_c(sheet: Sheet) -> list[str]:
     return found
 
 
-def check_d(sheet: Sheet) -> list[str]:
-    """(d) No block lies in a lane, asked twice: by 4.3's test with sine and cosine rounded to twelve
-    places, and by a second test written with angles and distances."""
+LANE_ROOM = 3.4  # 4.16's `lane_room`, in units: held here, so that a sheet's own `settings` is not the measure
+
+
+def lane_begins(narrower: int) -> int:
+    """4.3: the least whole number not under `16 x (lane_room x 7200 / (2 pi n))^2`, `n` the narrower wedge."""
+    return math.ceil(16 * (LANE_ROOM * TURN / (2 * math.pi * narrower)) ** 2)
+
+
+def check_lanes(sheet: Sheet) -> list[str]:
+    """4.3: every boundary between two regions of the top level has exactly one lane, the boundary at 0
+    ticks included, with `tick` its angle (the `from` of the region that comes after it, so that the lane lies
+    on the side of the region before it) and `begins` as `lane_begins` gives, `n` the narrower of the two
+    wedges. No lane stands where there is no such boundary. The first build's top level is taken in turn,
+    the last wrapping round to tick 0."""
     found: list[str] = []
+    top = sorted(
+        (sheet.spans[r] for r in sheet.regions if sheet.region_build[r] == 1 and not sheet.regions[r]["parent"]),
+        key=lambda s: s["from"],
+    )
+    wanted: Counter = Counter()
+    for k, before in enumerate(top):
+        after = top[(k + 1) % len(top)]
+        narrower = min(before["to"] - before["from"], after["to"] - after["from"])
+        wanted[(after["from"], lane_begins(narrower))] += 1
+    have = Counter((row["tick"], row["begins"]) for row in sheet.lanes)
+    for lane, count in (wanted - have).items():
+        facts(sheet, f"4.3 gives a lane at tick {lane[0]} beginning at {lane[1]} (x{count}) that the file lacks", found)
+    for lane, count in (have - wanted).items():
+        facts(sheet, f"the file has a lane at tick {lane[0]} beginning at {lane[1]} (x{count}) that 4.3 does not give", found)
+    return found
+
+
+def check_d(sheet: Sheet) -> list[str]:
+    """(d) Each boundary of the top level has its lane, as 4.3 has it (`check_lanes`), and no block lies in a
+    lane, asked twice: by 4.3's test with sine and cosine rounded to twelve places, and by a second test
+    written with angles and distances."""
+    found: list[str] = check_lanes(sheet)
     lane = sheet.settings["lane"]
     for t in sheet.tiles:
         for row in sheet.lanes:

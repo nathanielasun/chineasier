@@ -22,9 +22,9 @@ SETTINGS = {
 SPANS = [
     ("r1", None, 0, 2400),
     ("r1a", "r1", 0, 500),
-    ("r2", None, 2400, 4800),
-    ("rest", None, 4800, 7200),
-]
+    ("r2", None, 2400, 4400),
+    ("rest", None, 4400, 7200),
+]  # the wedges are 2400, 2000 and 2800 wide, so that a lane's `begins` is told by the narrower of two
 CHARS = ["char:a", "char:b", "char:c", "char:d", "char:e", "char:f", "char:g", "char:h"]
 REGION_OF_WORD = ["r1a", "r1", "r2", "rest", "r1a", "r2", "rest", "r1"]
 
@@ -35,7 +35,14 @@ def lane_begins(width: int) -> int:
 
 
 def lanes() -> list[dict]:
-    return [{"tick": t, "begins": lane_begins(2400)} for t in (0, 2400, 4800)]
+    """One lane at each boundary of the top level, on the side of the region before it: at the `from` of the
+    region after it, the last boundary being tick 0. `n` is the narrower of the two wedges."""
+    top = [(a, b) for _, parent, a, b in SPANS if not parent]
+    rows = []
+    for k, (a, b) in enumerate(top):
+        c, d = top[(k + 1) % len(top)]
+        rows.append({"tick": c, "begins": lane_begins(min(b - a, d - c))})
+    return rows
 
 
 def slow_owner(i: int, j: int, spans: dict[str, tuple]) -> str | None:
@@ -178,5 +185,14 @@ def mutants() -> dict[str, tuple[str, dict]]:
         raise AssertionError("no free block in a lane in the window")
 
     make("a tile in a lane", "d", into_a_lane)
+    lane_rows = place()["reply"]["lanes"]
+    make("the lane at tick 0 left out", "L", lambda s: s["reply"]["lanes"].pop(next(k for k, r in enumerate(lane_rows) if r["tick"] == 0)))
+    make("a lane left out", "L", lambda s: s["reply"]["lanes"].pop(0))
+    make("a lane that begins one further in", "L", lambda s: s["reply"]["lanes"][0].update(begins=s["reply"]["lanes"][0]["begins"] - 1))
+    make("a lane that begins by the wider wedge", "L", lambda s: s["reply"]["lanes"][1].update(begins=lane_begins(2800)))
+    make("a lane that begins by the wrong wedge's width", "L", lambda s: s["reply"]["lanes"][0].update(begins=lane_begins(2400)))
+    make("a lane on the other side of its boundary", "L", lambda s: s["reply"]["lanes"][0].update(tick=0 if s["reply"]["lanes"][0]["tick"] else 2400))
+    make("a lane where there is no boundary", "L", lambda s: s["reply"]["lanes"].append({"tick": 1200, "begins": lane_begins(2400)}))
+    make("a lane made twice", "L", lambda s: s["reply"]["lanes"].append(dict(s["reply"]["lanes"][0])))
     make("a nearer free block left empty", "f", lambda s: None, place(skip=12))
     return out
