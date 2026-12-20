@@ -465,6 +465,25 @@ class Lacking(Reckoned):
                     if other not in (name, "s003" if "face" in change else name, "s012" if "face" in change else name):
                         self.form(out, other, "holds")
 
+    def test_s006_a_statement_that_lacks_two_parts_prints_one_line_naming_the_first_in_its_order(self) -> None:
+        # Wrong if: a line is printed for each part missing, or the last is named, or the first by the file's order.
+        sheets_without_full = [line for line in session()["sheets"] if "name=full" not in line]
+        cases = [
+            ("s002", "most-13k", dict(stutter_most=None, most_13k=None)),
+            ("s002", "most-60k", dict(stutter_most=None, owner_most=None, most_60k=None)),
+            ("s005", "sheet", dict(full_binary=None, sheets=sheets_without_full)),
+            ("s005", "sheet", dict(full_binary=None, full_json=None, sheets=sheets_without_full)),
+            ("s005", "reply-json", dict(full_binary=None, full_json=None)),
+            ("s009", "pinch-steps", dict(steady=None, pinch_steps=None)),
+            ("s009", "slide-near", dict(steady=None, pinch_steps=None, slide_near=None)),
+            ("s004", "context", dict(sheet_back=None, wake=None, context=None)),
+        ]
+        for name, part, change in cases:
+            with self.subTest(statement=name, part=part, dropped=sorted(change)):
+                out = self.reckon(session(**change))
+                self.lacks(out, name, part)
+                self.assertEqual(1, len([x for x in out.stdout.splitlines() if x.startswith(f"{name} no result ")]), out.stdout)
+
     def test_s006_a_log_without_the_session_line_has_no_result_at_all(self) -> None:
         # Wrong if: a log that is no session's is reckoned all the same.
         parts = session()

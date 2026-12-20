@@ -151,6 +151,22 @@ class Reading(Reckoned):
         only_mid = ["open sheet=mid p=7.67 whole_p=2.1 how=middle read_high=7.67 kept=1"]
         self.lacks(self.reckon(session(open=only_mid)), "s012", "open")
 
+    def test_s006_s012_two_parts_missing_print_one_line_naming_the_first_in_the_listed_order(self) -> None:
+        # Wrong if: a line is printed for each part, or the last is named, or an answer is named after the open line.
+        late = ["open sheet=day p=8 whole_p=6.84 how=whole read_high=8 kept=0"]
+        cases = [
+            ("read_px_high", dict(answers_read=self.answers(read_px_high=None), open=late)),
+            ("read_px_low", dict(answers_read=self.answers(read_px_low=None, pale_readable=None), open=late)),
+            ("readable", dict(answers_read=self.answers(readable=None, pale_readable=None))),
+            ("pale_readable", dict(answers_read=self.answers(pale_readable=None), open=late)),
+            ("face", dict(face=None, open=late)),
+        ]
+        for part, change in cases:
+            with self.subTest(first=part):
+                out = self.reckon(session(**change))
+                self.lacks(out, "s012", part)
+                self.assertEqual(1, len([x for x in out.stdout.splitlines() if x.startswith("s012 no result ")]), out.stdout)
+
     def test_s006_s012_the_face_that_loaded_is_named_not_the_stand_in(self) -> None:
         # Wrong if: the note names a face of its own and not the line's.
         line = fields("face", {**FACE, "name": "LXGW_WenKai_GB"})
