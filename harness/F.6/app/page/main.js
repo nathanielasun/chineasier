@@ -314,10 +314,14 @@ window.addEventListener("keydown", (event) => {
 // ---------------------------------------------------------------- the owner's eye
 
 /**
- * The leg that runs, for the owner's eye: its name, the moment its first frame came and the
- * camera of its last frame. Null where none runs.
+ * The leg that runs, for the owner's eye and the reading part's `set` lines: its name, the
+ * moment of its first frame (as the web view's frames give it) and the camera of its last
+ * frame. Null where none runs.
  */
 let running = null;
+
+/** The time since the first frame of the leg that runs, as a `frame` line's `at` counts it. */
+const sinceLegBegan = () => (running && running.start !== null ? performance.now() - running.start : 0);
 
 /**
  * The owner's eye: while a leg runs, the key F writes a `seen` line of the kind flicker and the
@@ -332,7 +336,7 @@ window.addEventListener("keydown", (event) => {
   const what = k === "f" ? "flicker" : k === "g" ? "late" : null;
   if (!what) return;
   const c = running.camera;
-  line("seen", { what, leg: running.name, at: performance.now() - running.start, p: c.p, cx: c.cx, cy: c.cy });
+  line("seen", { what, leg: running.name, at: sinceLegBegan(), p: c.p, cx: c.cx, cy: c.cy });
 });
 
 // ---------------------------------------------------------------- the legs
@@ -440,21 +444,26 @@ function slidReader(scene, kinds) {
 }
 
 /**
- * Runs one leg on `scene`: its `leg` line, then a `frame` line for each frame the web view
- * gives after the first, the camera set by `path(k, at)` for the frame `k` at `at` ms since the
- * leg's first frame, until `path` gives null or `secs` have passed; every 30th frame kept for a
- * `cover` line, and the `slid` reads of a slide leg. `after(k, at, camera)` runs after a frame
- * is drawn, for a leg's own reads. `v` holds the values in force, or is a function that gives
- * them for each frame, as in `shader-check`. The lines are sent after the leg.
+ * Runs one leg: its `leg` line, then a `frame` line for each frame the web view gives after
+ * the first, the camera set by `path(k, at)` for the frame `k` at `at` ms since the leg's first
+ * frame, until `path` gives null or `secs` have passed; every 30th frame kept for a `cover`
+ * line, and the `slid` reads of a slide leg. `scene` is the scene drawn, or a function that
+ * gives it for each frame, as in the reading part, where the key Q changes the sheet.
+ * `after(k, at, camera)` runs after a frame is drawn, for a leg's own reads. `v` holds the
+ * values in force, or is a function that gives them for each frame, as in `shader-check`.
+ * `band(camera)`, where given, is the band's text for each frame; otherwise the band counts the
+ * seconds left. The lines are sent after the leg.
  */
-async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = false, slid = null, after = null, about = "" }) {
+async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = false, slid = null, after = null, about = "", band = null }) {
   hide();
   const ratio = window.devicePixelRatio;
   const valuesOf = typeof v === "function" ? v : () => v;
+  const sceneOf = typeof scene === "function" ? scene : () => scene;
   const first = valuesOf();
+  let current = sceneOf();
   line("leg", {
     name,
-    sheet: scene.name,
+    sheet: current.name,
     hand: hand ? 1 : 0,
     read_low: first.readLow,
     read_high: first.readHigh,
@@ -466,13 +475,13 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
   });
   await flush();
   tell(`leg ${name}`);
-  activate(scene);
-  scene.restartMarks();
+  activate(current);
+  current.restartMarks();
   const total = secs * 1000;
   const kept = [];
-  const reads = slid ? slidReader(scene, slid) : null;
+  const reads = slid ? slidReader(current, slid) : null;
   let nextRead = null;
-  let shown = -1;
+  let shown = null;
   running = { name, start: null, camera: null };
   await new Promise((resolve, reject) => {
     let k = 0;
@@ -485,7 +494,7 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
         if (start === null) {
           start = now;
           before = now;
-          running.start = began;
+          running.start = now;
         }
         const at = now - start;
         const camera = path(k, at);
@@ -493,19 +502,27 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
           resolve();
           return;
         }
+        const chosen = sceneOf();
+        if (chosen !== current) {
+          current = chosen;
+          activate(current);
+          current.restartMarks();
+        }
         running.camera = camera;
-        const m = scene.prepare(camera, valuesOf(), stage, ratio);
+        const m = current.prepare(camera, valuesOf(), stage, ratio);
         app.render();
         const counted = reading();
         const scriptMs = performance.now() - began;
-        const st = scene.strengths;
-        const d = scene.drawn;
+        const st = current.strengths;
+        const d = current.drawn;
         if (k > 0) {
           raw(
             `frame at=${num(at)} ms=${num(now - before)} p=${num(camera.p)} cx=${num(camera.cx)} cy=${num(camera.cy)} calls=${counted.calls - last.calls} plates=${d.plates} chars=${d.chars} squares=${d.squares} stitches=${d.stitches} signs=${d.signs} marks=${d.marks} uploads=${counted.uploads - last.uploads} script_ms=${num(scriptMs)} sr=${num(st.sr)} sm=${num(st.sm)} sq=${num(st.sq)} mk=${num(m.mk)} mkd=${num(m.mkd)} mk_on=${m.mkOn} mk_mid=${m.mkMid}`,
           );
         }
-        if (k % COVER_EVERY === 0) kept.push({ at, camera: { ...camera }, runs: scene.keepRuns(), sr: st.sr, sq: st.sq });
+        if (k % COVER_EVERY === 0) {
+          kept.push({ scene: current, at, camera: { ...camera }, runs: current.keepRuns(), sr: st.sr, sq: st.sq });
+        }
         if (reads) {
           if (nextRead === null && at >= SLID_FROM_MS) nextRead = k;
           if (k === nextRead) {
@@ -516,10 +533,14 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
         if (after) after(k, at, camera);
         last = reading();
         before = now;
-        const left = Math.ceil((total - at) / 1000);
-        if (secs > 0 && left !== shown) {
-          shown = left;
-          note(`${about || "Nothing to do: the page moves the map."} ${name}, ${Math.max(left, 0)} s left.`);
+        const text = band
+          ? band(camera)
+          : secs > 0
+            ? `${about || "Nothing to do: the page moves the map."} ${name}, ${Math.max(Math.ceil((total - at) / 1000), 0)} s left.`
+            : null;
+        if (text !== null && text !== shown) {
+          shown = text;
+          note(text);
         }
         k += 1;
         if (secs > 0 && at >= total) resolve();
@@ -532,7 +553,7 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
   });
   running = null;
   note("");
-  for (const each of kept) line("cover", { at: each.at, p: each.camera.p, ...scene.cover(each, stage) });
+  for (const each of kept) line("cover", { at: each.at, p: each.camera.p, ...each.scene.cover(each, stage) });
   await flush();
 }
 
