@@ -16,11 +16,11 @@ Decisions taken for this module:
 | Done | Either Shift key, tapped on its own, so the hand that is not writing can reach it whichever hand writes. Nothing ends a character automatically. |
 | Other keys | Delete removes the last stroke. Shift with Delete clears. The `/` key is "don't know". A key card shows the keys as symbols, and as Mandarin once the learner knows the words. |
 | Three modes | Trace, guided and recall. Only recall is an answer. |
-| What is judged | Order, direction and stroke count strictly. The shape of each stroke firmly. Placement and proportion loosely. Size and position on the pad not at all, with two exceptions: ink too small to be a character is wrong, and a character of one stroke is compared at the size it was written (4.8). |
+| What is judged | Order, direction and stroke count strictly. Whether strokes that should meet do meet, strictly, by the ink that the learner saw (4.8). The shape of each stroke firmly. Placement and proportion loosely. Size and position on the pad not at all, with two exceptions: ink too small to be a character is wrong, and a character of one stroke is compared at the size it was written (4.8). |
 | Stroke order | One accepted order, the mainland standard. A right shape in the wrong order is a failed answer. |
 | Handwriting grade | Every character also gets a grade for how close it is to an acceptable read. |
 | Ink | The line runs through the points as they came and is not smoothed: it is drawn thick and steady instead. The brush is the one the owner approved in hands-on test 1 (4.6). Its weight, its ends and the force taken as full are the learner's to set, in the program's settings and with no key on the pad. The grey reference of a character, to trace or behind a right answer, is drawn with the same brush at the learner's weight (4.6). |
-| Force | Never judged for itself: nothing rewards a hard press or a light one. It shapes the ink: brush width follows force and, inversely, speed, and falls to a hair where the force falls to nothing. The ink is asked one thing when a character is scored, whether a stroke that the hand broke was seen as one (4.8). The documented path gives no force below a click, so force comes from a second, optional reader on the private multitouch framework, used for ink and nothing else (4.1). Agreed after reading an open-source tool that reads force this way. It was to be built if hands-on test 1 found steady pressure there during moving strokes, and none on the documented path. The test found both (section 7). |
+| Force | Never judged for itself: nothing rewards a hard press or a light one. It shapes the ink: brush width follows force and, inversely, speed, and falls to a hair where the force falls to nothing. The ink is asked one thing when a character is scored: whether strokes that should meet do meet (4.8). The documented path gives no force below a click, so force comes from a second, optional reader on the private multitouch framework, used for ink and nothing else (4.1). Agreed after reading an open-source tool that reads force this way. It was to be built if hands-on test 1 found steady pressure there during moving strokes, and none on the documented path. The test found both (section 7). |
 | Capture | Apple's documented touch events, through a native layer over the web view. No special permissions. The private multitouch framework stays a switchable fallback for capture as a whole. |
 | Stray gestures | Accepted. When one takes focus away the pad pauses and the answer is marked as interrupted. One that takes no focus is not seen by the pad (4.1). |
 
@@ -123,7 +123,7 @@ word the `score` is the lowest of its characters' grades (4.8, step 9).
 | Level | Fields |
 |---|---|
 | Whole answer | `scorer`, `scorer_version`, `params_version`, and the `content_version` of the reference it was scored against. |
-| Per character | `node`, `score` (the handwriting grade), `correct`, `errors` (kinds, below), `read_as`, `strokes_expected`, `strokes_written`, `thinking_ms`, `working_ms`, `lookover_ms` (4.9), the fitted frame (scale and offset), and lists of `missing`, `extra`, `joined`, `broken` and `noise` strokes. |
+| Per character | `node`, `score` (the handwriting grade), `correct`, `errors` (kinds, below), `read_as`, `strokes_expected`, `strokes_written`, `thinking_ms`, `working_ms`, `lookover_ms` (4.9), the fitted frame (scale and offset), and lists of `missing`, `extra`, `joined`, `broken` and `noise` strokes. Also `meetings`, a list with one entry for each meeting that was asked (4.8), as `{ meeting, a, b, paper, open }`. `meeting` is the meeting's `idx` in file 01's `meeting` table. `a` and `b` are the two written strokes, each by its index as written. `paper` is the paper between their ink in millimetres of the pad, less than nothing where the ink overlaps. `open` is true or false. |
 | Per part | `path`, `node`, `score`, `correct` (4.8, step 10). For a one-off piece `node` is its `piece:` name; it is scored and shown in feedback like any part, and produces no attempt part, since it has no node. |
 | Per stroke | `written` (its index as written), `reference` (the stroke it matched), `order_ok`, `direction` (`forward`, `reversed`, `unclear`), `shape` (0 to 1), `length` (`ok`, `short` or `long`), `accepted`, `offset` (how far it sits from its place), `pause_before_ms`, `merged` (it was joined from an accidental lift, 4.8). |
 
@@ -134,6 +134,7 @@ Error kinds, kept apart so that the correction can address the right thing:
 | `order` | Strokes written in the wrong sequence. |
 | `direction` | A stroke written backwards. |
 | `count` | A stroke missing, extra, joined to another, or broken in two. |
+| `apart` | Two strokes that should meet were written with paper showing between them (4.8). |
 | `shape` | A stroke too far from its form, or of the wrong length for its place. Or the whole character too far from its form: too small to judge, or under the pass mark with every stroke accepted (4.8, step 9). |
 | `misread` | The character reads as a different one. |
 
@@ -249,7 +250,7 @@ delivers no end (4.1).
 
 | Command | Returns |
 |---|---|
-| `ink_score(capture_path, expected)` | `{ score, correct, detail, parts }` for a saved trace: the attempt's fields of those names and its attempt parts (2.2). `expected` takes the same ordered IDs as `pad_begin`, including the part's own ID when a writable part was asked on its own. The trace supplies the timing (2.1). To rescore, the caller supplies the expected IDs again and the scorer looks up their reference strokes. Where a reference is missing, the result is unscored: `score` and `correct` are null, `parts` is empty, and `detail` is `{ reason, missing }`, with the reason `no_reference` and the expected IDs whose strokes are missing. |
+| `ink_score(capture_path, expected)` | `{ score, correct, detail, parts }` for a saved trace: the attempt's fields of those names and its attempt parts (2.2). `expected` takes the same ordered IDs as `pad_begin`, including the part's own ID when a writable part was asked on its own. The trace supplies the timing (2.1). To rescore, the caller supplies the expected IDs again and the scorer looks up their reference strokes and the meetings of those strokes (4.8). Where a reference is missing, the result is unscored: `score` and `correct` are null, `parts` is empty, and `detail` is `{ reason, missing }`, with the reason `no_reference` and the expected IDs whose strokes are missing. |
 | `ink_reference(char)` | For a character or writable part ID, its reference strokes prepared for drawing: a list, in stroke order, of `{ outline, median }` as file 01's `stroke` table has them, in coordinates from 0 to 1. The pad draws the grey reference along `median` with the brush (4.6). File 07 draws a studied character, and the animation of its stroke order, from the two. |
 
 Inside the `ink` crate the same work is three pure functions: `prepare(reference)`,
@@ -259,7 +260,7 @@ old attempt is a call to `score` with newer parameters.
 
 ### 3.3 What this module calls
 
-The `graph` crate (file 01): `strokes`, `parts`, `pieces`, `lookalikes`, and
+The `graph` crate (file 01): `strokes`, `meetings`, `parts`, `pieces`, `lookalikes`, and
 `content_version`, which identifies the reference in each result (2.2). The lesson engine
 carries the result from `ink_score` to `learner_record_attempt`. The three preferences
 of the brush (2.3) are read with file 02's `learner_preference_get` in two places:
@@ -435,7 +436,7 @@ runs beside the documented path, as it did in hands-on test 1:
 
 - **It is used for ink and nothing else.** Positions, the choice of the pen, the cursor
   and every point that is scored stay on the documented path. The scorer reads force for
-  the ink's width alone, where it asks whether a broken stroke was seen as one (4.8).
+  the ink's width alone, where it asks whether strokes that should meet do meet (4.8).
 - **Matching.** For each point from the documented path, the reader's newest scan is
   searched for the contact nearest in position. Both paths measure from 0 to 1 from the
   lower left. With one finger writing there is one candidate; with a palm down beside it
@@ -524,8 +525,8 @@ for them. Section 6 says how the pad ends a touch that was left so.
 | No trackpad, or the capture layer cannot be created | Press and drag with a mouse inside the pad, cursor visible. The trace records `mouse` and `pointer`. |
 
 **A mouse has no surface to measure**, and several values in this file are in
-millimetres: `tap_length`, `lift_gap_dist`, `brush_fast`, `stall_speed` and the brush's
-widths. With a mouse the
+millimetres: `tap_length`, `lift_gap_dist`, `brush_fast`, `stall_speed`, `meet_slack`
+and the brush's widths. With a mouse the
 trace records, as the device's size, the size the stage was laid out for: the trackpad
 last used, or 127 by 77 mm where there never was one (file 07). A millimetre is then a
 millimetre of that pad as it is drawn on the screen, which is the same share of the stage
@@ -763,10 +764,10 @@ how ink is drawn from then on, and nothing in a trace already written.
   out, so a press harder than `force_full` is whole in the record.
 - **One thing of it is scored.** Pressure is never judged for itself: nothing rewards a
   hard press or a light one, or a heavy brush or a thin one. The scorer works the widths
-  out again from the trace for one question, whether two pieces of writing touched, and
-  a stroke that the hand broke and the ink joined is one stroke (4.8). Two learners who
-  draw the same lines get the same result under any pressure and any settings, unless
-  one of their strokes was written in two contacts.
+  out again from the trace for one question: whether the ink of two strokes that should
+  meet did meet (4.8). Two learners who draw the same lines get the same result under
+  any pressure and any settings, unless a meeting that the ink of one closed shows paper
+  under the ink of the other.
 - **Its widths can be worked out again.** The width follows from a stroke's saved
   points, the pad's size and the trace's `brush`, and from nothing else: not from when a
   point was received, not from what was drawn before, and not from a preference as it
@@ -1053,7 +1054,8 @@ not keep that promise by itself, so the grade has a floor.
 
 **Step 9. The verdict.** A character is correct when all of these hold:
 
-- no `count`, `order`, `direction` or `misread` error;
+- no `count`, `order`, `direction`, `apart` or `misread` error, where `apart` is an open
+  meeting ("Strokes that should meet", below);
 - every stroke is accepted (step 5);
 - the grade is at least the exercise's pass mark, which is `legible_pass` for every
   handwriting exercise (file 07 sets no other).
@@ -1074,38 +1076,52 @@ of the part that is missing, or was refused for its length, counts as 0 in that 
 An extra stroke belongs to no part and lowers none.
 
 - **The strict checks then apply to the part's own strokes.** Where one of them is
-  missing, joined, broken or reversed, or their reference numbers do not rise in the
-  order they were written, the part was not written rightly, however good its shapes.
-  Its score is capped at `part_fault_max`. That is under one half, so file 02 takes a
-  little credit from the part and gives it none (its section 4.7).
-- **Only the part's own strokes count for this.** Writing 子 before 女 is a mistake about
-  好 and not about either part. Each part's strokes still rise among themselves, each
-  part keeps its score, and each is credited. 女 written with its own strokes in the
-  wrong order is another matter: its score is capped whatever the rest of 好 was like.
+  missing, joined, broken or reversed, or their reference numbers do not rise in the order
+  they were written, or a meeting between two of them is open, the part was not written
+  rightly, however good its shapes. Its score is capped at `part_fault_max`. That is under
+  one half, so file 02 takes a little credit from the part and gives it none (its section
+  4.7).
+- **Only the part's own strokes count for this.** An open meeting between a stroke of one
+  part and a stroke of another is a mistake about the character. So is an order wrong
+  between parts: writing 子 before 女 is a mistake about 好 and not about either part. Each
+  part's strokes still rise among themselves, each part keeps its score, and each is
+  credited. 女 written with its own strokes in the wrong order is another matter: its score
+  is capped whatever the rest of 好 was like.
 - **A part's `correct`** is 1 when none of its strokes is missing, joined, broken,
-  refused, reversed or out of order among themselves, and 0 otherwise. A part is not an
-  answer of its own and has no pass mark. File 02 moves its credit by the score, and reads
-  this only to find the one weak part of an answer (its section 4.13).
+  refused, reversed or out of order among themselves, and no meeting between two of them
+  is open. It is 0 otherwise. A part is not an answer of its own and has no pass mark.
+  File 02 moves its credit by the score, and reads this only to find the one weak part of
+  an answer (its section 4.13).
 
 These become the attempt parts that move each part's credit in the learner model, in the
 order of 2.2.
 
-**The ink of a stroke, worked out from its trace.** The scorer can find the ink that the
-learner saw, since the width of 4.6 follows from the trace alone.
+**Strokes that should meet.** The ink is paint, and what the learner saw on the pad is
+what is judged. Where the printed character has one stroke end on another, as at each
+corner of 口, the written strokes must meet there too, and it is their ink that says
+whether they do, never their centre lines alone. This is the owner's decision, and it
+holds both ways.
 
-- **The ink of a stroke** is the shape that 4.6 draws: a disc at each saved point, as
-  wide as the brush was there, and the band between neighbours. The scorer works the
-  widths out by the rule of 4.6 from the trace and nothing else: the stroke's points as
-  they were saved, before step 1 cleans them, with their times and their forces; the
-  device's size; and the trace's `brush` (2.1). It takes no value of the brush from its
-  parameters or from a preference, so a trace scored again later gives the same answer
-  whatever the settings have become.
-- **Two pieces touch** where their shapes have a point in common. That is so where a
-  point of one centre line and a point of the other lie no farther apart, in millimetres
-  of the pad, than the two half widths there added together. Between two saved points
-  the centre line is straight, and the width runs evenly from the one point's to the
-  other's. A stroke's round ends are the discs at its first and last points, and count
-  like the rest.
+- **A learner who saw a corner closed is never told that it was open**, however far
+  apart the two centre lines stopped.
+- **A corner that shows paper is a character wrongly written.** It comes of a hand that
+  was careless or of a form that was not known, and the answer is wrong.
+
+The test is made on a recalled character, once step 5 has judged its strokes. It reads
+the ink of each stroke, the meetings of the reference, and one setting.
+
+**The ink of a stroke** is the shape that 4.6 draws: a disc at each saved point, as wide
+as the brush was there, and the band between neighbours.
+
+- **It is worked out from the trace and nothing else.** The scorer finds the widths by
+  the rule of 4.6 from the stroke's points as they were saved, before step 1 cleans
+  them, with their times and their forces; from the device's size; and from the trace's
+  `brush` (2.1). It takes no value of the brush from its parameters or from a
+  preference, so a trace scored again later gives the same answer whatever the settings
+  have become.
+- **Between two saved points** the centre line is straight, and the width runs evenly
+  from the one point's to the other's. A stroke's round ends are the discs at its first
+  and last points, and count like the rest.
 - **Without force** the rule gives a width all the same, from the share `brush_no_force`
   (4.6), and that is the ink that was on the screen. A trace with no force, a mouse's
   among them, is read so.
@@ -1114,9 +1130,83 @@ learner saw, since the width of 4.6 follows from the trace alone.
   takes the width as the rule gives it. On a stage 750 points wide a point is 0.17 mm of
   the pad, so the floor touches a hair alone, and by 0.02 mm.
 
-**The ink does not make two contacts one stroke.** Step 1 joins an accidental lift on
-time, distance and heading, and step 3 finds a broken stroke by the reference. Neither
-asks whether the ink of the two pieces touched.
+**The meetings** are the reference's. File 01 lists, for each character and part, the
+places where one stroke ends on another (its `meeting` table), and the scorer reads them
+with `meetings`. A meeting names a stroke `a` with one of its ends, `start` or `end`,
+and a stroke `b` with the place on it where that end lies: its `start`, its `end` or its
+`side`. A crossing, where neither stroke ends, is no meeting, and nothing is asked of
+it.
+
+**A meeting is asked** where each of its two reference strokes has one written stroke
+matched to it and to no other (step 3), and that written stroke was accepted and is not
+reversed (step 5).
+
+- A stroke that is missing, joined, broken, refused or reversed has an error of its
+  own. Where its ends lie is not held against it as well.
+- An extra stroke and a stray mark are matched to no reference stroke, and stand in no
+  meeting.
+- A stroke out of order is asked like any other, since its ink lies where it lies.
+- Where a character is not scored stroke by stroke (step 2), no meeting is asked.
+
+**Whether the two strokes meet** is read from the ink near the meeting.
+
+- **The end piece** of a written stroke, at one of its ends, is the ink of its saved
+  points from that end as far as the point at which half of the stroke's length on the
+  pad has been passed. A stroke too short to have a direction (step 5) is its own end
+  piece whole, at either end. A stroke that step 1 joined from two contacts has the ink
+  of both, and its length runs through the two in order.
+- **What is held against what.** The end piece of `a`, at the end that the meeting
+  names, is held against the end piece of `b` at the end named for it, or against all
+  the ink of `b` where the meeting lies on its side.
+- **The paper between them** is the least value, over every point of the one centre
+  line and every point of the other, of the distance between the two points less the
+  two half widths there. It is in millimetres of the pad, and is less than nothing
+  where the ink overlaps.
+- **Where the paper is `meet_slack` or less, the strokes meet.** A gap too small to be
+  seen is no gap. That is the owner's decision, and the owner sets the value by eye
+  (4.11). Where the paper is more, the meeting is open.
+
+Half of the stroke is held, and not its last point alone, because a stroke that runs on
+through the one it should end on has met it, and its last point then stands clear on the
+far side. Half is held, and not the whole, because a stroke that crosses the other far
+from the meeting has not closed it.
+
+**An open meeting is an error of its own kind, `apart`** (2.2), and the character is
+wrong (step 9). The grade of step 8 is worked out as it would be without it: like
+order, direction and count, a meeting is judged apart from the grade, and strictly.
+Every meeting that was asked is in the result with its paper, open or not (2.2), so that
+`meet_slack` can be tried against saved answers.
+
+**Three corners, at the starting values.** Take the last corner of 口, where the end of
+the third stroke lies on the end of the second. Let the third stroke stop with its last
+point 1.2 mm from the second's centre line.
+
+- **Ordinary ink.** Both strokes are drawn at 90 mm a second with a force of 57 in the
+  reader's unit, held to the lift. The share of force is 0.475, and `g` is 0.475 to the
+  power 0.7, times 1 − 0.4 × 90 / 250, which is 0.51. The ink is 0.15 + 3.65 × 0.51 =
+  2.0 mm wide. The paper is 1.2 − 1.0 − 1.0 = −0.8 mm: the ink overlaps, and the
+  strokes meet.
+- **The same ink, 3.5 mm away.** The paper is 3.5 − 2.0 = 1.5 mm. The meeting is open,
+  and the character is wrong.
+- **1.2 mm again, written so lightly that both ends are a hair**, 0.15 mm wide. The
+  paper is 1.2 − 0.15 = 1.05 mm, and the meeting is open. The centre lines are where
+  they were in the first case, and the learner saw paper.
+
+A hand lets its force fall before it lifts (4.6), so the ends of written strokes are
+thinner than their bodies, and with thin ends more so. It is the ink at the corner that
+is asked. How often careful writing leaves paper there is for hands-on test 5 to count
+(section 7).
+
+**The ink is asked nothing else.**
+
+- **It does not make two contacts one stroke.** Step 1 joins an accidental lift on
+  time, distance and heading, and step 3 finds a broken stroke by the reference.
+  Neither asks whether the ink of the two pieces touched.
+- **The reading against lookalikes compares centre lines**, in step 7 and in the
+  distinctness of step 8. Where a lookalike differs from the target by a gap alone, as
+  己, 已 and 巳 differ from one another, the ink of one can look like another under a
+  heavy brush. Whether step 7 should ask the ink in such a pair is left to unit `F.5`,
+  which holds the case.
 
 **Same input, same result.** The scorer must give identical output on any machine. Rust
 documents its trigonometric functions as varying in precision between platforms, so the
@@ -1188,16 +1278,17 @@ was wrong, by kind, on the learner's own ink:
 | Correct | The ink stays as written. The reference character, drawn with the brush (4.6), fades in behind it and out again. Where a stroke lies off its place, the reference shows beside it, and that is how the grade is shown, with no number (file 07). A thin rim of the reference also shows round a stroke that was drawn thinner than it, wherever the stroke lies (4.6). |
 | `order` or `direction` | Their own strokes replayed up to the first one out of place, which is marked. Then the right order, stroke by stroke. |
 | `count` | A missing stroke appears faintly in its place. An extra stroke is marked. A join is marked at the point where the lift should have been. |
+| `apart` | Each open meeting is marked on the learner's own ink, at the paper between the two strokes that should have met there. |
 | `shape` | The weak strokes are picked out, with the reference stroke laid over each at its true length, which is what shows a stroke that was too short or too long. Where every stroke was accepted and the character still fell under the pass mark, the strokes with the lowest shape scores are the ones picked out. Where the whole character was too small to judge, no stroke is picked out: the character is shown at full size over the ink. |
 | `misread` | The character it reads as, beside the one that was asked. |
 
 When several kinds apply, the first in this order is shown: `misread`, `count`, `order` or
-`direction`, `shape`. Whatever the kind, the correction ends with the whole character in
-grey under the ink, drawn as the character to trace is (4.6, and file 07). Then the
-question allows its second and third tries, blank each time, and after a third wrong try
-the pad switches to trace mode (file 00 section 5.3). What was wrong is drawn in grey and
-what is right in blue: nothing on the pad is marked in red, which file 07 keeps for the
-confidence scale. For a word of several characters, file 07 says in what order its
+`direction`, `apart`, `shape`. Whatever the kind, the correction ends with the whole
+character in grey under the ink, drawn as the character to trace is (4.6, and file 07).
+Then the question allows its second and third tries, blank each time, and after a third
+wrong try the pad switches to trace mode (file 00 section 5.3). What was wrong is drawn in
+grey and what is right in blue: nothing on the pad is marked in red, which file 07 keeps
+for the confidence scale. For a word of several characters, file 07 says in what order its
 characters are brought back and corrected.
 
 ### 4.11 Settings and starting values
@@ -1221,6 +1312,7 @@ been tested on real traces.
 | `tap_length` | 1 mm | 4.8 | Own guess: above the drift of a finger that is not moving, and under the shortest dot of the smallest character still fitted, which is about 1.5 mm on this pad |
 | `noise_length` | 1/32 | 4.8 | Inkstone. A share of the character, never of the pad: of the ink's larger span when its box is measured, and of the fitted frame when unmatched strokes are set aside |
 | `lift_gap_ms`, `lift_gap_dist`, `lift_gap_angle` | 120 ms, 2.5 mm, 30° | 4.8 | Research agent's guess; no published source. The distance is on the pad, as `tap_length` is |
+| `meet_slack` | 0.2 mm on the pad | 4.8 | The owner's decision: a gap too small to be seen is no gap. The value is a guess until the owner sets it by eye in hands-on test 5. On the stage of hands-on test 1, which was 1,084 points wide, 0.2 mm of the pad is 1.7 points of the screen |
 | `place_max` | 0.35 | 4.8 | Own guess, looser than Hanzi Writer's 0.24 |
 | `frame_min_extent` | 0.2 | 4.7, 4.8 | Own guess. Measured on the ink's larger span. It must stay under half the larger span of the smallest reference character, so that half-size writing is always fitted. Check 6 tests this against the data. |
 | `side_min` | 0.15 | 4.7 | Own guess: under this, two strokes lie over each other and neither is to one side |
@@ -1339,6 +1431,7 @@ been tested on real traces.
 | The keys that act on the pad, which the web view reads (4.5), do not sound the system alert, and are read by position on any keyboard layout | Hands-on test 1 found it so: under the usual layout, a French one and a pinyin input source, 105 presses of 105 were read at the same position, and no alert sounded | Detect keys in the native layer |
 | Thresholds made for a visible canvas work for a finger that lands unseen | Score a labelled set of the learner's own traces | Refit the thresholds; all are settings |
 | The lift-merge values tell an accidental lift from two strokes | The same labelled set | Tune, or drop merging |
+| The ink worked out from a trace is the ink that was on the screen, and careful writing closes the meetings that the reference has, so that no character the owner judges well written fails with `apart` (4.8) | The same labelled set, with the cases of unit `F.5`: boxes whose corners the ink closes and boxes whose corners show paper, at the least weight, the starting one and the greatest; `meet_slack` set by the owner's eye; and, for the meetings of two ends and for those on a side, how often the owner's careful writing shows paper | Take out the meetings that good writing leaves open, by lines in file 01's `meetings.tsv` or a kind as a whole; raise `meet_slack`; or hold an open meeting against the grade and not against the answer, which is the owner's to say |
 | A short mark that matches nothing is a stray, and one that matches a dot is a dot | The same labelled set, with the learner's real stray marks | Tune `noise_length`; require a stray to lie outside the character |
 | The order tie-break stops false order errors on parallel strokes (三) without hiding real ones | Synthetic and real traces of such characters | Tune; compare timing as a second signal |
 | The frame fit survives a missing or badly misplaced stroke | Synthetic traces with one stroke removed or moved | Fit the frame without the worst-fitting stroke |
@@ -1471,6 +1564,26 @@ data. The rest follow at step 4.
    - 口 with its second stroke written as a stroke across and then, a second later, a
      stroke down that begins where the first ended, so that their ink touches at the
      corner: the character fails with `count`, and no stroke is flagged `merged`.
+   - 口 at the starting values, each stroke's points 0.72 mm and 8 ms apart with a
+     force of 57, and its third stroke stopped with its last point 1.2 mm from the
+     second stroke's centre line: the ink is 2.0 mm wide at both places, the meeting's
+     `paper` is −0.8 mm to the nearest tenth, and the character is correct. With 3.5 mm
+     in place of 1.2: `paper` is 1.5 mm, the meeting is open, and the character is wrong
+     with `apart` and no other error, at the grade it has when scored with `meet_slack`
+     set above 1.5 mm. With 1.2 mm again and every force 0: the ink is as wide as
+     `brush_hair`, `paper` is 1.05 mm, and the meeting is open.
+   - The same 口 with the last point 2.1 mm from the centre line: `paper` is 0.1 mm, and
+     the strokes meet. At 2.3 mm they do not.
+   - The same 口 with no force in its trace: the ink is 2.3 mm wide, from
+     `brush_no_force`, the strokes meet at 1.2 mm and are apart at 3.5 mm.
+   - The third stroke of 口 run on 3 mm through the second: the strokes meet. 十, whose
+     strokes cross and nowhere end on one another: no meeting is asked, and `meetings`
+     is empty.
+   - 口 with its third stroke left out, and 口 with its third stroke written backwards
+     and stopped 3.5 mm short: `count` in the one and `direction` in the other, no
+     meeting of the third stroke is asked, and `errors` holds no `apart`.
+   - The second stroke of 人 begun with 1 mm of paper between its ink and the first
+     stroke's: the entry of `meetings` for that meeting is open.
    - One stroke moved by a tenth of the box: correct, with a lower grade.
    - 土 written for 士: fails with `misread`, `read_as` 土.
 7. **Repeatable.** The same trace scored twice gives byte-identical detail. Results are
@@ -1482,6 +1595,10 @@ data. The rest follow at step 4.
      女 is at most `part_fault_max`, its `correct` is 0, and 子 keeps its score.
    - A part with a stroke missing counts that stroke as 0 and is capped as well. An extra
      stroke lowers no part.
+   - 吗 with one corner of its 口 left open: the score of 口 is at most `part_fault_max`
+     and its `correct` is 0, and 马 keeps its score. A character with an open meeting
+     between a stroke of one part and a stroke of another fails with `apart`, and
+     neither part's score is capped.
    - 朋 scored alone gives two parts that name 月, with `ord` 0 and 1. Inside 朋友 they
      follow the character itself, with `ord` 1 and 2. The parts of any answer are in the
      order of 2.2, and scoring the same trace twice gives them the same `ord`.
@@ -1529,9 +1646,9 @@ data. The rest follow at step 4.
       reads that ink.
     - A press harder than `force_full` is stored as the reader gave it and drawn as a
       press of `force_full` is.
-    - A trace in which no stroke was written in two contacts gives the same result with
-      its force values and without them: force reaches a score only through the ink over
-      a break (4.8).
+    - A trace of a character that has no meeting, as 三 has none, gives the same result
+      with its force values and without them: force reaches a score only through the ink
+      at a meeting (4.8).
 
 ## 9. Carried forward
 
