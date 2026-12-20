@@ -528,10 +528,28 @@ def whole_size(sheet: Sheet, width: float = 1400, height: float = 813) -> float:
     return min(width / 2 / (x + 1), height / 2 / (y + 1))
 
 
-def check_i(sheet: Sheet) -> list[str]:
-    """(i) The trial's counts, within the margins the plan gives; and the file's own `counts` are what the
-    reply holds."""
+SETTINGS_4_16 = {
+    "region_min": 8, "span_min": 80, "top_span_min": 300, "lane": 1.4, "slice_raise": 4, "pattern_max": 7,
+    "stitch_max": 5, "lane_room": 3.4, "mark_count": 3,
+}  # fmt: skip
+
+
+def check_settings(sheet: Sheet) -> list[str]:
+    """(i, first) The values of 4.16 that the placement used, as `settings` says, are 4.16's own; a mismatch
+    shows once, here, and the other checks go on reading `settings`."""
     found: list[str] = []
+    for name, wanted in SETTINGS_4_16.items():
+        if name not in sheet.settings:
+            facts(sheet, f"settings has no {name}", found)
+        elif sheet.settings[name] != wanted:
+            facts(sheet, f"settings.{name} is {sheet.settings[name]}, and 4.16 has {wanted}", found)
+    return found
+
+
+def check_i(sheet: Sheet) -> list[str]:
+    """(i) The settings are 4.16's; the trial's counts, within the margins the plan gives; and the file's own
+    `counts` are what the reply holds."""
+    found: list[str] = check_settings(sheet)
     mine = tally(sheet)
     for name, value in sheet.counts.items():
         if name in mine and abs(mine[name] - value) > (0.06 if name == "reach" else 0):

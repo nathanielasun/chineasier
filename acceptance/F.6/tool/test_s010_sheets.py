@@ -46,7 +46,7 @@ def check_sound() -> list[str]:
     runs = {
         "a": lambda s: fs.check_a(s), "b": lambda s: fs.check_b(s), "c": lambda s: fs.check_c(s),
         "d": lambda s: fs.check_d(s), "L": lambda s: fs.check_lanes(s), "e": lambda s: fs.check_e(s), "f": lambda s: fs.check_f(s, ords),
-        "g": lambda s: fs.check_g(s, None), "k": lambda s: fs.check_k(s),
+        "g": lambda s: fs.check_g(s, None), "i": lambda s: fs.check_i(s), "k": lambda s: fs.check_k(s),
     }  # fmt: skip
     for letter, check in runs.items():
         faults = check(good)

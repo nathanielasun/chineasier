@@ -185,6 +185,12 @@ def mutants() -> dict[str, tuple[str, dict]]:
         raise AssertionError("no free block in a lane in the window")
 
     make("a tile in a lane", "d", into_a_lane)
+    for key, other in (
+        ("region_min", 9), ("span_min", 60), ("top_span_min", 250), ("lane", 1.5), ("slice_raise", 3), ("pattern_max", 6),
+        ("stitch_max", 6), ("lane_room", 3.0), ("mark_count", 2),
+    ):  # fmt: skip
+        make(f"a settings.{key} that is not 4.16's", "i", lambda s, key=key, other=other: s["settings"].update({key: other}))
+    make("a settings with no stitch_max", "i", lambda s: s["settings"].pop("stitch_max"))
     lane_rows = place()["reply"]["lanes"]
     make("the lane at tick 0 left out", "L", lambda s: s["reply"]["lanes"].pop(next(k for k, r in enumerate(lane_rows) if r["tick"] == 0)))
     make("a lane left out", "L", lambda s: s["reply"]["lanes"].pop(0))
