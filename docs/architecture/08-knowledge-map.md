@@ -933,10 +933,12 @@ furthest and a nearest view and an opening of its own (4.5).
   7.87 px to a unit, so it opened at 8.
 - **How much is on the stage.** Further out than `read_px`, every plate: all of them, and
   on a sheet with more tiles than `draw_max`, the `draw_max` nearest the middle. With
-  characters, on a stage of 1,400 by 813 px, a trial sheet of 13,000 tiles showed 3,708
-  tiles with 7,976 characters at 7 px to a unit, where characters are half way in, 2,860
-  tiles with 6,156 characters at 8 px, and 544 tiles at 20 px. Section 4.15 holds the
-  renderer to both.
+  characters, a trial sheet of 13,000 tiles was slid across a stage of 1,400 by 813 px,
+  and the most it showed at once was 3,708 tiles with 7,976 characters at 7 px to a unit,
+  where characters are half way in, 2,860 tiles with 6,156 characters at 8 px, and 544
+  tiles at 20 px. The trial counted a tile from a little before its block reached the
+  stage, at a margin of `1 + 16/p` units round it, so each figure is somewhat over what
+  the stage itself touches. Section 4.15 holds the renderer to both.
 - **Pinching and the keys** change the distance about the point between the fingers or
   the centre of the stage. The distance has no fixed stops: `p` may be any number from the
   furthest view to the nearest. A pinch changes it as the fingers move, and a key by one
