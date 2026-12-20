@@ -838,7 +838,14 @@ test counts at least 20, the titles being the builder's); frames in every leg th
 which are the legs of 5a but `owner-far`, `owner-most`, `owner-steady`, `owner-marks` and `wake`, and those
 of 5b but `owner-named-12` (the leg `shader-check`, which runs by its reads, is held to its `leg` line
 alone); a `refused` line for the T it played; no `pad` line with `on=1`; no `answer` line; and ends with
-`done`. `reckon.py` given that folder prints a number for each of statements 13, 14 and 15, the numbers
+`done`. The parts of 5b are played and not their legs alone (the plan's section 8), and the log shows it: a
+`kept` line and an `index` line for each of `mid` and `full`; a `family` line in each of `family-near`,
+`family-far` and `family-max`, with `words` of 100 or more in the first two; in `owner-named` four `target`
+lines and four `choice` lines, at least one `select` line, an `early-touch` line, a `choice` with `how=cancel`
+(not right) and a `choice` with `how=lift` and `right=1`; in `owner-family` the `set name=family_rest_ms`
+lines with the values 150, 120, 150 and 180 in turn, a `family` line with `by=touch`, and a `family` line
+with `whole=0` and `arrive_ms=none` (the lighting that the next selection cut short); and `played` lines for
+`events`, `touches` and `key`. `reckon.py` given that folder prints a number for each of statements 13, 14 and 15, the numbers
 of 1, 2 and 9 drawn from the legs of both rounds, and every number that a scripted run of 5a gives, and
 writes no file. The `atlas` line of the run says `height=0.8`, and the counts of statement 3's
 `atlas` line follow it (`cell=92 glyph_px=76.8 pages=3`).

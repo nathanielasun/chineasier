@@ -14,6 +14,10 @@ file with the network unused, and every command of these tests runs under `F6_CU
   (the sign that the counter of uploads counts: statements 9 and 11 rest on its being 0 elsewhere);
 - `reckon.py`, given that folder, prints a number for each of statements 13, 14 and 15, numbers of 1, 2 and 9 drawn
   from the legs of both rounds, and every number that a scripted run of 5a gives, and writes no file;
+- the log shows the parts of 5b played, and not their legs alone: a `kept` line and an `index` line for each sheet; a
+  `family` line in each family leg (of 100 words or more in the first two); four named tiles and four choices in
+  `owner-named`, with an `early-touch`, a cancelled choice and a right one; in `owner-family` the `set` lines 150, 120,
+  150 and 180, a family lit by touch and one that never arrived in full; and `played` lines of events, touches and keys;
 - the harness's source holds the calls on the pointer in `src/pad/cursor.rs` alone, and holds nowhere any call that
   posts an event to the system, makes a mouse, key or scroll event, taps the system's events, or hides, locks or moves
   the pointer otherwise (the plan's two lists).
@@ -299,6 +303,64 @@ class ScriptedRun(unittest.TestCase):
         self.assertIn("refused", kinds)
         self.assertEqual([], [f for k, f in log if k == "pad" and f.get("on") == "1"], "a scripted run never holds the pad")
         self.assertNotIn("answer", kinds, "a scripted run writes no answer")
+
+    @staticmethod
+    def by_leg(log: list[tuple[str, dict[str, str]]]) -> dict[str, list[tuple[str, dict[str, str]]]]:
+        """The lines of each leg, from its `leg` line to the next (a leg of 5b stands once in a scripted run)."""
+        legs: dict[str, list[tuple[str, dict[str, str]]]] = {}
+        current = None
+        for kind, fields in log:
+            if kind == "leg":
+                current = fields["name"]
+                legs[current] = []
+            elif current is not None:
+                legs[current].append((kind, fields))
+        return legs
+
+    def test_s017_the_start_of_5b_is_written_with_its_kept_line_and_both_indexes(self) -> None:
+        # Wrong if: the `kept` line or an `index` line of either sheet is missing (plan section 8: the start of 5b).
+        log = seventeen().log()
+        self.assertEqual(1, len([1 for k, _ in log if k == "kept"]), "one `kept` line")
+        self.assertEqual(["full", "mid"], sorted(f.get("sheet", "") for k, f in log if k == "index"), "an `index` line for each of mid and full")
+
+    def test_s017_every_family_leg_lit_a_family_and_the_far_legs_lit_one_of_a_hundred_words(self) -> None:
+        # Wrong if: a family leg holds no `family` line (the index, build and fade were never run), or the families of
+        # family-near and family-far are under 100 words (the family nearest a hundred on `full`).
+        legs = self.by_leg(seventeen().log())
+        for name in ("family-near", "family-far", "family-max"):
+            with self.subTest(leg=name):
+                lit = [f for k, f in legs[name] if k == "family"]
+                self.assertTrue(lit, f"no `family` line in {name}")
+                if name != "family-max":
+                    self.assertGreaterEqual(max(int(f["words"]) for f in lit), 100, f"{name}: {lit}")
+
+    def test_s017_owner_named_played_four_choices_among_them_an_early_touch_a_cancel_and_a_right_one(self) -> None:
+        # Wrong if: the played touches never went through the pen's rule into the page's choice: fewer than four targets
+        # and choices, no `early-touch`, no choice ended by a second finger, no right one, or no `select` line.
+        part = self.by_leg(seventeen().log())["owner-named"]
+        kinds = [k for k, _ in part]
+        choices = [f for k, f in part if k == "choice"]
+        self.assertEqual(4, kinds.count("target"), "four named tiles")
+        self.assertEqual(4, len(choices), "four choices")
+        self.assertIn("early-touch", kinds)
+        self.assertIn("select", kinds, "a played touch selects a tile")
+        self.assertTrue([c for c in choices if c.get("how") == "cancel" and c.get("right") == "0"], "a cancelled choice, not right")
+        self.assertTrue([c for c in choices if c.get("how") == "lift" and c.get("right") == "1"], "a choice right at the lift")
+
+    def test_s017_owner_family_played_its_keys_its_lightings_and_a_lighting_cut_short(self) -> None:
+        # Wrong if: `[` and `]` wrote no `set` lines of 150, 120, 150 and 180 in turn, no family was lit by touch, or no
+        # lighting that never arrived in full (`whole=0`, `arrive_ms=none`) was written for the families cut at once.
+        part = self.by_leg(seventeen().log())["owner-family"]
+        values = [float(f["value"]) for k, f in part if k == "set" and f.get("name") == "family_rest_ms"]
+        self.assertEqual([150.0, 120.0, 150.0, 180.0], values)
+        lit = [f for k, f in part if k == "family"]
+        self.assertTrue([f for f in lit if f.get("by") == "touch"], "no family lit by touch")
+        self.assertTrue([f for f in lit if f.get("whole") == "0" and f.get("arrive_ms") == "none"], f"no lighting cut short: {lit}")
+
+    def test_s017_the_harness_says_what_it_played(self) -> None:
+        # Wrong if: no `played` line names events, touches and keys (plan section 8).
+        played = {f.get("what") for k, f in seventeen().log() if k == "played"}
+        self.assertLessEqual({"events", "touches", "key"}, played)
 
     def test_s017_a_frame_that_builds_a_family_writes_to_the_chip(self) -> None:
         # Wrong if: no frame has fam=1 (nothing was drawn), or one has uploads of 0 (the counter of uploads does not count).
