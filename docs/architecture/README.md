@@ -42,7 +42,7 @@ planning pass that produces an architecture file in this folder.
 | In a lesson | No pointer: a choice is made by touching the trackpad where the thing is. Instructions are shown by example, never written. No sound effects: the only sounds are Mandarin. |
 | Introducing | Sound with picture first, then the character alone, then both. The first question comes a few turns later. A picture character is shown through its real earlier forms, with nothing invented. A new character is watched, traced, written with guidance, and then written only from memory. A guess comes first only where a word's parts are known, and never counts. |
 | The look | Paper, ink, one blue for the program's hand, and the confidence scale, whose colours mean nothing else. A brush-style script for Chinese and Gentium for Latin. The stage is the trackpad. |
-| The map | One sheet of words laid out by meaning, each drawn as its characters: on its confidence colour once met, pale until then. A word's place never changes. Pictures mark the regions and appear on a card. A second sheet holds the sounds, and a third the fields. No pointer, unless a setting gives the map one. The only steering from the map is a destination. |
+| The map | One sheet of words laid out by meaning, each a plate as long as its word, with paper between the plates: in its confidence colour once met, white with pale characters until then. Threads join the words that are written with a same character. A word's place never changes. A picture marks each region, and pictures appear on a card. A second sheet holds the sounds, and a third the fields. No pointer, unless a setting gives the map one. The only steering from the map is a destination. |
 | Fields | Computing, mathematics, physics with laser physics and with plasma and fusion, and daily speech. A technical term is a word that a field brought before any built tier of the syllabus listed it. Its English stands where a picture would, the opening screen apart, and it is offered only once the learner has set a destination in its field. Rude expressions are marked, and are on no route but their own. |
 | Passages | Once about 150 words are met, short texts made only of met words, but for the one new term that a passage of a field may introduce: read, asked about with one question that needs two sentences, read aloud, and heard through. A passage is given at most twice, each time with a different question. Models outside the program write and review them under written rules. The program checks only that the learner has met a passage's words. |
 
@@ -437,18 +437,28 @@ File 07 must settle:
 Designed in full in [08-knowledge-map.md](08-knowledge-map.md). In outline:
 
 - **A sheet of meanings.** Every built word and every pattern has a tile from the first
-  day, a word drawn as its characters. A word that only a field brings has its tile on the
-  fields sheet, and a name has none. A character or part has no place of its own: it
-  appears inside each word that uses it, on going nearer. A character and its
-  one-character word are one tile. Sounds have a second sheet, laid out as the usual table
-  of syllables.
+  day: a plate as long as its word, with its characters in one line and paper between it
+  and its neighbours. Every character on the sheet has one size, so a long word reads as
+  easily as a short one. A word that only a field brings has its tile on the fields sheet,
+  and a name has none. A character has no place of its own: it shows in each word written
+  with it. A character's parts are on no sheet, and show in one item's detail view. A
+  character and its one-character word are one tile. Sounds have a second sheet, laid out
+  as the usual table of syllables.
+- **Threads.** A thread joins two words written with a same character. At rest the short
+  ones between neighbours show faintly, and a selected word lights the whole family of
+  each of its characters in the program's blue.
 - **A place never changes.** A region of meaning is a wedge round the middle of the
-  sheet. Each word takes the free cell of its region nearest the middle, commonest first,
-  so the sheet grows outward and a later build moves nothing. The places are kept in git.
-- **What a tile shows.** A met word stands on its confidence colour, filled where it has
-  been answered and hollow where it is known by inference alone. An unmet word is pale,
-  and the words the next loop could teach are outlined. Four views: reading, writing,
-  oral and combined. Regions are marked by pictures and have no names.
+  sheet, and a lane of paper parts the regions of the top level. Each word takes the free
+  block of its region nearest the middle, commonest first, so the sheet grows outward and
+  a later build moves nothing. The places are kept in git.
+- **What a tile shows.** A met word's plate takes its confidence colour, filled where it
+  has been answered, and white with a band of the colour where it is known by inference
+  alone. An unmet word is a white plate with pale characters, and the words the next loop
+  could teach have black characters and a thin black edge. Four views: reading, writing,
+  oral and combined. One picture marks each region from far out, and regions have no
+  names.
+- **Distance.** Whatever comes or goes with distance fades across a range of sizes, and
+  nothing changes while the sheet only slides. A sheet opens on words that can be read.
 - **The hand.** No pointer: one finger chooses, and two fingers slide and pinch the
   sheet. A setting gives the map, and only the map, an ordinary pointer.
 - **Looking.** Resting on an unmet tile shows its picture, and opening it shows
@@ -589,10 +599,17 @@ Each architecture file names its fallback in case its test fails.
    written with care by a finger on the trackpad is refused (files 03 and 07). Its
    traces of whole words give the gaps before "done" from which file 03's
    `lookover_max_ms` is set.
-6. The map at full size, in the app's own web view: a made-up sheet of 60,000 tiles, with
-   frame times logged while it is slid and pinched, the largest texture the web view
-   allows, what happens to the drawing after sleep, and how long the reply that holds
-   every tile takes to arrive (file 08).
+6. The map at full size, in the app's own web view and worked by hand: made-up sheets of
+   up to 60,000 tiles, placed and drawn as file 08 has them, in the bundled Chinese face.
+   It shows five things. Speed: frame times logged while the sheet is slid and pinched.
+   Steadiness: nothing blinks or comes late, and nothing appears or goes while the sheet
+   only slides. Reading: the owner reads the bundled face at the smallest size at which
+   characters are drawn, and sets that size, the height of a character and how pale an
+   unmet word is. A named tile found by the finger. And the rest of 180 ms before a
+   selected word's family lights. It also logs the largest texture the web view allows
+   and whether it makes mipmaps for the glyph atlas, what happens to the drawing after
+   sleep, and how long the reply that holds every tile and thread takes to arrive (file 08
+   section 7).
 7. Texts written by models (file 09): the briefs of the first step, of 150 words, given to
    a candidate writer, with the share of its passages that end accepted; and candidate
    reviewers put through `texts prove` for both of its tasks: for `read`, on sentences by
@@ -674,8 +691,13 @@ the files (`AGENTS.md`, rule 7).
 | The name of the profile made at the first run, and which profile is open after the open one is archived or deleted | File 02 section 4.17 | No name, shown as "Learner" where a list of profiles needs one. After the open one is gone, the profile used last before it, or a new one made as at the first run. |
 | What the map's card and its detail view show for an item their tables have no row for: a part, a character or part chosen inside its word, a term that is not ready, and the left wing of a grammar word, a pattern, a sound or a shape-only piece | File 08 sections 4.9 and 4.10 | A part is shown as a character is. A character or part has a card with the picture of its hint, or file 07's empty mark where it has none. A term that is not ready shows its English with the later mark. The left wing holds the later mark for a grammar word, as its card does, and is empty for a pattern, a sound or a shape-only piece. |
 | A sound is started over on the map while the pinyin tool is on, so that it tracks `spell` as well | File 08 section 4.13, file 02 section 4.16 | The sounds sheet starts a sound over in `oral` alone. The sound stays met, with the lowest colour, and its spelling is still reviewed. |
+| How far an arrow key slides the map's sheet when nothing is selected, and whether the sheet follows a selection that an arrow key moves to a tile off the stage | File 08 section 4.8 | A third of the stage's width or height for each press. The sheet slides with the selection, in the same step, as far as brings the whole tile onto the stage. |
+| Whether Tab shows the map's next sheet with a fade, and what the fade of a cut is with motion reduced | File 08 sections 4.8 and 4.12 | The next sheet is shown as a cut is, with its fade. With reduced motion a cut has no fade, and the one view gives way to the other at once. |
+| On the map's sounds sheet: where the one quarter stands in the nearest view, how far the sheet slides past the edges of the table, and which of the two printed orders of the columns `layout.sound_columns` takes | File 08 sections 4.5 and 4.16 | The nearest view is a size and no place: a pinch or a press of nearer comes to it about its own point, and no quarter is brought to the middle of the stage's square. The sheet slides until the centre of the stage is on an edge of the table, and no further. The columns take the order of the charts made for learners, which begins with a, o and e, and not that of the reference table, which begins with the vowel of zhi: no row that the opening shows has a sound in that column, so the table would seem to begin one place in from the stage's corner. Both orders are said here from memory, as the drawing that the owner reviewed had them, and each is checked against a printed table of its kind when the list is written. |
+| Where the lines of a pitch shape run inside its box, which file 07 gives in words, for the one drawing that a lesson and the map's sounds sheet both show | File 07 section 4.15, file 08 section 4.5 | As the drawing of the sounds sheet that the owner reviewed had them, in shares of the box's side, across and then down from its upper left corner. The first tone is level, from (0.08, 0.2) to (0.92, 0.2). The second is straight, from (0.1, 0.56) to (0.9, 0.12), and so is the fourth, from (0.18, 0.14) to (0.88, 0.9). The third is a curve from (0.05, 0.52) down to the floor at (0.44, 0.92), then a line along the floor to (0.62, 0.92), and from there its dotted rise, which bends up to (0.96, 0.5). |
 | A learner with a trackpad who wants to use the mouse | File 03 section 4.2 | No way to choose it: the mouse stays the fallback for a machine with no trackpad. |
-| A field of the top level added when the reserve of the fields sheet is too narrow for another wedge, or a sub-field whose parent's free arc is too narrow for it | File 09 section 4.9 | Its words stand in the reserve, or in the parent's own wedge, with no region of their own, and the report of `layout place` names the field. |
+| A field of the top level added when no wedge of the fields sheet's reserve is left, or a sub-field whose parent's free arc is too narrow for it | File 09 section 4.9 | The field without a wedge is not placed, and the report of `layout place` names it and its words. `build` then stops for those words, as it does for any word with no row on a sheet it belongs to (file 08 section 3.1), so no build holds a field that is on no sheet. The curator (file 01) then leaves the field's row, and those of the fields beneath it, out of `curation/fields.tsv` (file 09 section 2.2), so that builds go on without the field, until the owner decides what a field without room is to be. The sub-field's words stand in the parent's own wedge, with no region of their own, and the report names it. |
+| Two names of the fields sheet that would lie on each other, where file 08's rule by which a mark gives way is written for discs | File 09 section 4.9, file 08 section 4.7 | A name counts as a disc as wide as the name is long. |
 | A term that two fields list with different English, or with a different short form, parts or mark of `rude` or `context`, or whose English one field's sources confirm and another's do not | File 09 sections 2.4 and 4.3 | Those of the field named first in `fields.tsv`. That English counts as confirmed where any field that lists the term with the same English confirms it. The report of `resolve terms` lists the term. |
 | Two terms whose English differs only in what stands in brackets, as 全等 "congruence (geometry)" and 同余 "congruence (integers)" do | File 09 sections 4.3 and 4.6 | The rule stands, by the owner's decision: brackets are left out when the English of two terms is compared, so such a pair shares its English and is treated as section 4.6 treats any two terms with one English. Reword one of the two in its field's list when the lists are curated, so that they differ outside the brackets. |
 | A technical word in a run where no list holds it and a tier's list does, and one whose concept's code was retired before a list names it again | File 09 section 4.2 | `resolve terms` stops and names the word, and goes on once a field's list holds it again: a learner who met it with its English must not find the English gone. A retired code is not taken up again: the word is given a new one, and the retired row names that as its replacement. |

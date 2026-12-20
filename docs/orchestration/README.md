@@ -347,10 +347,10 @@ Where this outline speaks of the standing rules, it means those.
 ## 10. What stays with the owner
 
 - **What the learner sees and does**, as `AGENTS.md` has it.
-- **The checks by hand.** Three of the seven feasibility tests cannot be made without the
-  owner at the machine: the trackpad, the owner's voice and the owner's handwriting.
-  Others need the owner's eye or ear in part. For each, agents build the harness and write
-  out what to do, the owner does it, and the result is kept as data.
+- **The checks by hand.** Four of the seven feasibility tests cannot be made without the
+  owner at the machine: the trackpad, the owner's voice, the owner's handwriting and the
+  map at full size. Others need the owner's eye or ear in part. For each, agents build
+  the harness and write out what to do, the owner does it, and the result is kept as data.
 - **The passes over the content.** A unit builds a page on which content is reviewed, and
   its tests need only enough content to try the page. Going through the real content is no
   unit. Files 01 and 05 call the pages for the pictures, the earlier forms and the clips

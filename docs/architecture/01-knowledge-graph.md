@@ -125,8 +125,8 @@ holds, it stops and names what lacks one. The table says who adds a row to each 
 | `registry/components.tsv` | `code`, `description`, `status` | Codes for parts Unicode does not encode. Same rules. A row is added by hand, together with the line of `curation/components.tsv` that forces the part in and names it by this code. |
 | `registry/patterns.tsv` | `code`, `syllabus_number`, `status` | Codes for grammar patterns. Same rules. `registry sync` adds a row for each grammar point of the syllabus that has none, matched by `syllabus_number`. |
 | `registry/phrases.tsv` | `code`, `source`, `text`, `status` | Codes for phrases. Same rules. `resolve phrases` adds a row for each phrase it accepts, matched by `source` and `text`. File 09 adds one with source `bank` for each sentence and passed question statement of a text as it sets the text to `accepted` (its section 4.12). A statement that passes later gets its code from `texts take`. |
-| `registry/regions.tsv`, `registry/spans.tsv`, `registry/layout.tsv` | In file 08 section 2.1 | The map's regions, and the place of each word and pattern on it. File 08's `layout place` adds the rows, and its section 2.1 says from when a row may no longer be changed. |
-| `registry/passages.tsv`, `registry/field_regions.tsv`, `registry/field_spans.tsv`, `registry/field_layout.tsv` | In file 09 sections 2.3 and 2.5 | The codes of the passages, and the fields sheet of the map. File 09's `texts take` and file 08's `layout place` add the rows. |
+| `registry/regions.tsv`, `registry/spans.tsv`, `registry/lanes.tsv`, `registry/layout.tsv` | In file 08 section 2.1 | The map's regions, the lanes between them, and the place of each word and pattern on it. File 08's `layout place` adds the rows, and its section 2.1 says from when a row may no longer be changed. |
+| `registry/passages.tsv`, `registry/field_regions.tsv`, `registry/field_spans.tsv`, `registry/field_lanes.tsv`, `registry/field_layout.tsv` | In file 09 sections 2.3 and 2.5 | The codes of the passages, and the fields sheet of the map. File 09's `texts take` and file 08's `layout place` add the rows. |
 | `registry/field_words.tsv` | In file 09 section 2.2 | Whether each word of a field was first taken as technical. File 09's `resolve terms` adds a row when it first accepts a word, and no row is deleted. |
 | `curation/fields.tsv`, `curation/field_pages.tsv`, `curation/terms/`, `curation/terms.tsv`, `curation/names.tsv`, `curation/texts/` | In file 09 sections 2.2 and 2.3 | The fields with their lists of terms, the names, and the texts of the bank with their records. |
 | `curation/words.tsv` | `written`, `reading`, `gloss_en`, `bound`, `origin`, `basis` | Words the dictionary lacks, and building-block words deliberately added. |
@@ -362,9 +362,10 @@ smaller ID in `from_id`.
 **`voice`**: one row for each voice that has clips in the build. Its columns are defined in
 file 05, whose `clips` hook writes it.
 
-**`layout`**, **`region`** and **`region_span`**: where each word, pattern and sound
-stands on the map, and the map's regions. Their columns are defined in file 08, whose
-`layout` hook writes them.
+**`layout`**, **`region`**, **`region_span`**, **`lane`** and **`thread`**: where each
+word, pattern and sound stands on the map, the map's regions and the lanes between them,
+and the threads between words written with a same character. Their columns are defined in
+file 08, whose `layout` hook writes them.
 
 **`gap`**: why a node or phrase is not ready.
 
@@ -446,7 +447,7 @@ passages from what those commands accepted, and a build runs no model.
 | `phrase(id)` | A phrase with its text; its items in order, each with its `ord`, its word, whether it is the pattern's word, `short` (1 where it is written with a term's short form, file 09), and `syllable_start`, the zero-based index of its first syllable in `spoken_reading`; the pattern it shows, if it shows one; and how it is said: `reading`, `spoken_reading` and `spoken_alt`. |
 | `contrasts(word)` | Phrase pairs that differ only by that word, both ready: the phrase that has the word, the `ord` the word has in it, and the same phrase without it. |
 | `tiers()` / `tier_nodes(n)` | The tiers present in the build; all nodes in a tier. |
-| `layout(sheet)` / `regions()` | The rows of `layout` for one of the map's sheets; the rows of `region` and `region_span`. File 08 defines them (its sections 2.2 and 3.3). |
+| `layout(sheet)` / `regions()` | The rows of `layout` and `thread` for one of the map's sheets; the rows of `region`, `region_span` and `lane`. File 08 defines them (its sections 2.2 and 3.3). |
 | `fields()`, `field_terms(domain)`, `term(word)`, `find_english(text, limit)`, `passages()`, `passage(id)`, `introducing(word)` | The fields, their terms and the passages. File 09 defines them (its section 3.2). |
 | `replaced_by(id)` | The ID that stands in place of a retired one, from `replaced`. Nothing for any other ID. |
 
@@ -539,7 +540,7 @@ fetch → parse → select → link → curate → assets → emit → check
   node's own that rests on a missing decision or on structure (4.7).
 - **assets**: collects approved pictures and earlier forms, from `pictures.tsv`,
   `origins.tsv` and `curation/generated/`, then runs the hooks. The `layout` hook reads
-  the six placement registries, three for the meanings sheet and three for the fields
+  the eight placement registries, four for the meanings sheet and four for the fields
   sheet, and `config.toml` (file 08; file 09 section 2.5). The `clips` hook reads file
   05's store, and through it `clips.tsv` and `voices.toml`. The `domains` hook reads file
   09's `fields.tsv`, `terms.tsv`, `registry/passages.tsv` and accepted texts, and

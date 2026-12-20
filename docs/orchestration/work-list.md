@@ -74,7 +74,8 @@ has shown how much one builder holds.
 
 ### `F.6` The map at full size
 
-- reads: README: "Feasibility tests"; 08: 7
+- reads: README: "Feasibility tests"; 07: 4.20; 08: 4.1, 4.2, 4.3, 4.6, 4.7, 4.8, 4.15,
+  4.16, 4.18, 5, 7
 - writes: `harness/F.6/`
 - needs: `00.a`
 - class: hard, by hand
@@ -320,7 +321,8 @@ has shown how much one builder holds.
 
 ### `08.1` Placement
 
-- reads: 08: 2.1, 3.1, 4.2, 4.3, 4.4, 4.16, 5; 00: 2.2; 01: 2.3, 2.4, 4.1, 4.5, 4.9
+- reads: 08: 2.1, 3.1, 4.1, 4.2, 4.3, 4.4, 4.6, 4.16, 5; 00: 2.2; 01: 2.3, 2.4, 4.1, 4.5,
+  4.9
 - builds: `layout place`
 - calls: 01: `build`
 - writes: `pipeline/`
@@ -330,7 +332,7 @@ has shown how much one builder holds.
 
 ### `08.2` The hook
 
-- reads: 08: 2.2, 3.1, 4.1, 4.2, 4.5, 4.16; 01: 2.4, 4.1, 4.8
+- reads: 08: 2.2, 3.1, 4.1, 4.2, 4.3, 4.5, 4.6, 4.16, 4.18; 01: 2.4, 4.1, 4.8
 - builds: `layout hook`
 - writes: `pipeline/`
 - needs: `01.9`, `01.11`, `08.1`
@@ -884,8 +886,8 @@ has shown how much one builder holds.
 
 ### `08.3` The sheet, drawn
 
-- reads: 08: 2.2, 3.2, 3.3, 3.4, 4.1, 4.2, 4.5, 4.6, 4.7, 4.15, 4.16, 4.17, 5; 01: 3.2;
-  02: 4.8, 4.9; 04: 4.11; 07: 4.1, 4.15, 4.20
+- reads: 08: 2.2, 3.2, 3.3, 3.4, 4.1, 4.2, 4.5, 4.6, 4.7, 4.15, 4.16, 4.17, 4.18, 5, 7;
+  01: 3.2; 02: 4.8, 4.9; 04: 4.11; 07: 4.1, 4.15, 4.20
 - builds: `map_sheet`, `map_spelled`, `regions`, `layout`
 - calls: 01: `content_version`, `node`, `meanings`, `assets`, `prerequisites`, `sounds`,
   `words_said_with`, `pinyin`, `graph_get_strokes`, `graph_get_assets`; 02:
@@ -895,12 +897,11 @@ has shown how much one builder holds.
 - needs: `F.6`, `01.10`, `08.1`, `08.2`, `02.7`, `02.10`, `02.11`, `02.14`
 - waits: `08.4`, `08.8`
 - class: hard
-- open: Section 4.7 draws a character's parts where its slots lie, and no command gives
-  the web view the slots of every word in view.
 
 ### `08.4` The hand
 
-- reads: 08: 3.2, 3.4, 4.8, 6, 7; 02: 3.2; 03: 3.1, 4.1, 4.2; 07: 4.1, 4.2
+- reads: 08: 3.2, 3.4, 4.1, 4.3, 4.7, 4.8, 4.15, 4.18, 6, 7; 02: 3.2; 03: 3.1, 4.1, 4.2;
+  07: 4.1, 4.2
 - builds: `map_enter`, `map_leave`
 - calls: 02: `learner_preference_get`, `learner_preference_set`; 03: `pad_enter`,
   `pad_leave`, `pad_stream`
@@ -922,10 +923,10 @@ has shown how much one builder holds.
 
 ### `08.6` The detail view
 
-- reads: 08: 3.2, 4.6, 4.9, 4.10; 00: 4; 01: 3.3; 02: 3.5, 4.8; 04: 3.2, 4.9; 07: 4.18,
-  4.20
+- reads: 08: 3.2, 3.4, 4.6, 4.9, 4.10; 00: 4; 01: 3.3; 02: 3.5, 4.8; 04: 3.2, 4.9; 07:
+  4.18, 4.20
 - calls: 01: `graph_get_strokes`, `graph_get_assets`; 02: `learner_confidence`,
-  `learner_route`, `learner_flag`; 04: `spell_show`
+  `learner_confidence_map`, `learner_route`, `learner_flag`; 04: `spell_show`
 - writes: `app/`, `src-tauri/`
 - needs: `01.10`, `02.10`, `02.11`, `02.14`, `08.5`
 - waits: `04.8`
@@ -943,7 +944,7 @@ has shown how much one builder holds.
 
 ### `08.8` Destinations
 
-- reads: 08: 3.2, 3.4, 4.6, 4.12; 02: 3.2, 4.14; 09: 4.5, 4.7
+- reads: 08: 3.2, 3.4, 4.6, 4.7, 4.12; 02: 3.2, 4.14; 09: 4.5, 4.7
 - calls: 02: `learner_set_destination`, `learner_clear_destination`,
   `learner_destinations`, `learner_route`
 - writes: `app/`
@@ -961,7 +962,7 @@ has shown how much one builder holds.
 
 ### `08.10` Search
 
-- reads: 08: 3.3, 4.8, 4.14; 02: 3.2; 04: 3.2, 4.9, 4.12
+- reads: 08: 3.3, 4.7, 4.8, 4.14; 02: 3.2; 04: 3.2, 4.9, 4.12
 - calls: 02: `learner_preference_get`, `learner_preference_set`; 04: `spell_candidates`
 - writes: `app/`
 - needs: `02.14`, `08.4`
@@ -970,7 +971,7 @@ has shown how much one builder holds.
 
 ### `08.11` Size
 
-- reads: 08: 3.2, 4.7, 4.15, 5, 7
+- reads: 08: 3.2, 4.7, 4.15, 4.18, 5, 7
 - writes: `app/`, `harness/08.11/`
 - needs: `F.6`, `08.3`, `08.4`
 - class: routine, by hand
@@ -1256,7 +1257,7 @@ has shown how much one builder holds.
 ### `09.5` The fields sheet
 
 - reads: 09: 2.5, 3.1, 3.2, 3.3, 4.3, 4.6, 4.7, 4.9, 4.25; 02: 4.11; 04: 4.12; 08: 2.1,
-  2.2, 3.1, 3.2, 4.2, 4.3, 4.4, 4.9, 4.14
+  2.2, 3.1, 3.2, 4.1, 4.2, 4.3, 4.4, 4.7, 4.9, 4.14
 - builds: `find_english`, `field_find`
 - calls: 02: `learner_mark_looked`; 08: `map_sheet`, `map_item`, `map_looked`, `layout
   place`
