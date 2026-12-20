@@ -40,10 +40,10 @@ impl Panel {
                 if let Some(size) = Self::size(rest) {
                     found.push((size, false));
                 }
-            } else if line == "Main Display: Yes" {
-                if let Some(last) = found.last_mut() {
-                    last.1 = true;
-                }
+            } else if line == "Main Display: Yes"
+                && let Some(last) = found.last_mut()
+            {
+                last.1 = true;
             }
         }
         found
