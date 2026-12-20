@@ -342,10 +342,10 @@ function layoutStage(kind) {
   canvas.style.left = `${left}px`;
   canvas.style.top = `${top}px`;
   app.renderer.resize(width, height);
-  const band = element("note");
+  const band = element("band");
   band.style.left = `${Math.max(left, 0)}px`;
   band.style.top = `${top + height + 8}px`;
-  band.style.maxWidth = `${Math.max(width, 320) - 22}px`;
+  band.style.maxWidth = `${Math.max(width, 320)}px`;
   if (changed) {
     line("stage", {
       kind,
@@ -632,8 +632,24 @@ function onMode(message) {
   }
 }
 
-/** The band's line of the pad, in round 5b: whether it is held, and while it is, the way out's first steps. */
-function showHold() {}
+/** Whether the band shows the pad's line: from round 5b's start on. */
+const padBand = { on: false };
+
+/**
+ * The band's line of the pad, in every part of round 5b (the plan of round 5b, section 2): whether
+ * it is held, and while it is, the first three steps of the way out.
+ */
+function showHold() {
+  const band = element("pad");
+  if (!padBand.on) {
+    band.className = "";
+    return;
+  }
+  band.textContent = hold.on
+    ? "The pad is held. Escape gives the pointer back. Or wait 60 seconds without touching. Or press Option-Shift-Command-Escape."
+    : "The pad is free: the pointer is yours.";
+  band.className = hold.on ? "shown held" : "shown";
+}
 
 /** What the application sends on the pad's channel, by its `kind`. */
 function onChannel(message) {
@@ -2257,6 +2273,8 @@ function beginRoundB() {
     fade_ms: FADE_MS,
   });
   Object.assign(values, KEPT);
+  padBand.on = true;
+  showHold();
 }
 
 /** Round 5b's parts, in turn. */

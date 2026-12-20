@@ -79,22 +79,37 @@ body {
   word-break: break-all;
 }
 
-#note {
+/* The band beneath the stage, placed by the page with the stage: its two lines, one above the other. */
+#band {
   position: fixed;
   left: 12px;
   top: 8px;
+  max-width: min(640px, 80vw);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+#note,
+#pad {
   margin: 0;
   padding: 4px 10px;
   background: #ffffff;
   border: 1px solid #c8cbc7;
   border-radius: 6px;
   font-size: 14px;
-  max-width: min(640px, 80vw);
   display: none;
 }
 
-#note.shown {
+#note.shown,
+#pad.shown {
   display: block;
+}
+
+/* The pad held: the way out's first steps, marked so that they are found at a glance. */
+#pad.held {
+  border-left: 4px solid #9e4602;
 }
 
 /* The named tile's word, in the bundled face, written large enough to read at a glance. */
