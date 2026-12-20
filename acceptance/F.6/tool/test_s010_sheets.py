@@ -52,6 +52,11 @@ def check_sound() -> list[str]:
         faults = check(good)
         if faults:
             found.append(f"check ({letter}) finds a fault in a sheet that is right: {faults[:2]}")
+    slice_sheet = fs.Sheet(model.with_slice())
+    for letter in "cde":
+        faults = runs[letter](slice_sheet)
+        if faults:
+            found.append(f"check ({letter}) finds a fault in a sheet with a later slice that is right: {faults[:2]}")
     for name, (letter, sheet) in model.mutants().items():
         if not runs[letter](fs.Sheet(sheet)):
             found.append(f"check ({letter}) does not find: {name}")

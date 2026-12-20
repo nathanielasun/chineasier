@@ -296,8 +296,9 @@ def check_d(sheet: Sheet) -> list[str]:
 def check_e(sheet: Sheet) -> list[str]:
     """(e) The spans of the first build cover the full turn with no gap and no overlap; each region's
     sub-regions and own wedge cover its span; none is narrower than `top_span_min` or `span_min`, nor
-    an own wedge narrower than twice that; every later slice lies within its host's span with an
-    `inner` no less than its host's."""
+    an own wedge narrower than twice that; every later slice lies within its host's span, begins where the
+    host's free arc does (the children of a host are contiguous from its `from`), and has the `inner` that
+    4.4 gives it."""
     found: list[str] = []
     top_min, min_ = sheet.settings["top_span_min"], sheet.settings["span_min"]
     regions, spans, build = sheet.regions, sheet.spans, sheet.region_build
@@ -352,6 +353,37 @@ def check_e(sheet: Sheet) -> list[str]:
             facts(sheet, f"the slice {r} has an inner under its host's", found)
         if s["to"] - s["from"] < min_:
             facts(sheet, f"the slice {r} is narrower than span_min", found)
+        if build[host] == build[r]:
+            # a candidate with candidates under it divides its slice, "all with the slice's inner" (4.4)
+            if s["inner"] != h["inner"]:
+                facts(sheet, f"{r}, divided from the slice {host}, has inner {s['inner']}, not the slice's {h['inner']}", found)
+            continue
+        # 4.4 step 3: a slice's `inner` is its host's, or one more than the greatest distance number of a step
+        # that a row of one of the host's own earlier tiles holds and whose centre lies within the slice's angles.
+        reach = [
+            step_d(i, j)
+            for t in sheet.tiles
+            if t["region"] == host and sheet.tile_build[t["ord"]] < build[r]
+            for i, j in steps(t)
+            if s["from"] <= sheet.ticks(i, j) < s["to"]
+        ]
+        wanted_inner = max(h["inner"], 1 + max(reach)) if reach else h["inner"]
+        if s["inner"] != wanted_inner:
+            facts(sheet, f"the slice {r} has inner {s['inner']}, and 4.4 gives {wanted_inner}", found)
+    # 4.4: sub-regions lie first in a span and a slice is taken from the start of the free arc, so the children
+    # of a region, of the first build and later, are contiguous from the region's `from`.
+    children: dict[str, list[dict]] = defaultdict(list)
+    for r in regions:
+        if regions[r]["parent"]:
+            children[regions[r]["parent"]].append(spans[r])
+    for host, group in children.items():
+        if host not in spans:
+            continue
+        position = spans[host]["from"]
+        for s in sorted(group, key=lambda s: (s["from"], s["to"])):
+            if s["from"] != position:
+                facts(sheet, f"under {host}: {s['region']} begins at {s['from']}, not at the start of the free arc, {position}", found)
+            position = max(position, s["to"])
     by_parent: dict[str | None, list[dict]] = defaultdict(list)
     for r in regions:
         by_parent[regions[r]["parent"] or None].append(spans[r])

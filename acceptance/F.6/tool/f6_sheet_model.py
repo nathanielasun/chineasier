@@ -146,6 +146,43 @@ def place(skip: int | None = None) -> dict:
     }  # fmt: skip
 
 
+def with_slice() -> dict:
+    """The sheet of `place()` with a later build's slice taken from the start of `r2`'s free arc (`r2` has no
+    sub-region), and a region divided from that slice. The slice's `inner` is worked out here in plain loops, by
+    4.4: one more than the greatest distance number of a step that a tile of `r2` of the first build holds and
+    whose centre lies within the slice's angles. Its width is the least from 300 ticks on that takes in such a step."""
+    sheet = place()
+    host = next(s for s in sheet["reply"]["spans"] if s["region"] == "r2")
+    own = [t for t in sheet["reply"]["tiles"] if t["region"] == "r2"]
+
+    def reach(start: int, end: int) -> list[int]:
+        found = []
+        for t in own:
+            for k in range(t["w"]):
+                sx, sy = 4 * (t["i"] + k) + 2, 8 * t["j"] + 4
+                angle = math.degrees(math.atan2(sx, -sy)) % 360 / 360 * TURN
+                if start <= angle < end:
+                    found.append(sx * sx + sy * sy)
+        return found
+
+    width = 300
+    while not reach(host["from"], host["from"] + width):
+        width += 100
+        assert host["from"] + width < host["to"] - 160, "no step of r2 lies near the start of its span"
+    start, end = host["from"], host["from"] + width
+    inner = 1 + max(reach(start, end))
+    sheet["reply"]["regions"] += [
+        {"region": "r2n", "parent": "r2", "concept": "concept:r2n", "category": None, "marks": [], "x": 0, "y": 0},
+        {"region": "r2n1", "parent": "r2n", "concept": "concept:r2n1", "category": None, "marks": [], "x": 0, "y": 0},
+    ]  # fmt: skip
+    sheet["reply"]["spans"] += [
+        {"region": "r2n", "from": start, "to": end, "inner": inner},
+        {"region": "r2n1", "from": start, "to": start + 100, "inner": inner},
+    ]  # fmt: skip
+    sheet["made"]["region_build"].update({"r2n": 2, "r2n1": 2})
+    return sheet
+
+
 def mutants() -> dict[str, tuple[str, dict]]:
     """Sheets each wrong in one way, with the letter of the check that has to find it."""
     out: dict[str, tuple[str, dict]] = {}
@@ -191,6 +228,15 @@ def mutants() -> dict[str, tuple[str, dict]]:
     ):  # fmt: skip
         make(f"a settings.{key} that is not 4.16's", "i", lambda s, key=key, other=other: s["settings"].update({key: other}))
     make("a settings with no stitch_max", "i", lambda s: s["settings"].pop("stitch_max"))
+    slice_sheet = with_slice()
+
+    def span(sheet: dict, name: str) -> dict:
+        return next(s for s in sheet["reply"]["spans"] if s["region"] == name)
+
+    make("a slice whose inner is its host's, so that it takes steps the host's words stand on", "e", lambda s: span(s, "r2n").update(inner=0), slice_sheet)
+    make("a slice whose inner is one too high", "e", lambda s: span(s, "r2n").update(inner=span(s, "r2n")["inner"] + 1), slice_sheet)
+    make("a slice put further on in the free arc than its start", "e", lambda s: span(s, "r2n").update(**{"from": span(s, "r2n")["from"] + 100}), slice_sheet)
+    make("a region divided from a slice with another inner", "e", lambda s: span(s, "r2n1").update(inner=span(s, "r2n1")["inner"] + 1), slice_sheet)
     lane_rows = place()["reply"]["lanes"]
     make("the lane at tick 0 left out", "L", lambda s: s["reply"]["lanes"].pop(next(k for k, r in enumerate(lane_rows) if r["tick"] == 0)))
     make("a lane left out", "L", lambda s: s["reply"]["lanes"].pop(0))
