@@ -715,7 +715,8 @@ function slidReader(scene, kinds) {
  * finger's touches over its scene; `before(k, at, camera)` runs before a frame is drawn, for what
  * the page's script changes in it; `families` makes a selection that rests light its families
  * (file 08 section 4.18), in that frame, before it is drawn; `extra` holds fields that the leg line
- * gains.
+ * gains. Each leg of round 5b writes its `first` line at its second frame, and its frame lines
+ * gain `lag`, the time from the frame's timestamp to its callback.
  */
 async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = false, slid = null, after = null, about = "", band = null, roundB = false, touch = null, before: ahead = null, families = false, extra = {} }) {
   hide();
@@ -756,6 +757,9 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
   /** The selection the frame before drew, for the frame's `sel`. */
   let lastSelected = current.selected;
   if (roundB && current.lights) current.lights.reset(current.selected);
+  /** The callback's beginning and the script's time in the leg's first frame, for its `first` line. */
+  let firstBegan = 0;
+  let firstScript = 0;
   /** Writes a `family` line in the form's order, with the leg's name. */
   const family = (f) =>
     line("family", {
@@ -821,8 +825,15 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
         const d = current.drawn;
         const sel = current.selected !== lastSelected ? 1 : 0;
         lastSelected = current.selected;
+        if (k === 0) {
+          firstBegan = began;
+          firstScript = scriptMs;
+        } else if (k === 1 && roundB) {
+          line("first", { leg: name, gap_ms: began - firstBegan, script_ms: firstScript });
+        }
         if (k > 0) {
-          const more = roundB ? ` events=${applied.events} touches=${applied.touches} sel=${sel} fam=${fam}` : "";
+          const lag = Math.round((began - now) * 10) / 10;
+          const more = roundB ? ` events=${applied.events} touches=${applied.touches} sel=${sel} fam=${fam} lag=${num(lag)}` : "";
           raw(
             `frame at=${num(at)} ms=${num(now - before)} p=${num(camera.p)} cx=${num(camera.cx)} cy=${num(camera.cy)} calls=${counted.calls - last.calls} plates=${d.plates} chars=${d.chars} squares=${d.squares} stitches=${d.stitches} signs=${d.signs} marks=${d.marks} uploads=${counted.uploads - last.uploads} script_ms=${num(scriptMs)} sr=${num(st.sr)} sm=${num(st.sm)} sq=${num(st.sq)} mk=${num(m.mk)} mkd=${num(m.mkd)} mk_on=${m.mkOn} mk_mid=${m.mkMid}${more}`,
           );
