@@ -1354,7 +1354,9 @@ is the owner's decision.
   place and its form and still be matched as the stroke meant (step 3). Set leniently,
   they match a stroke that is far off its place or its form where it would otherwise have
   been counted missing and extra. That is the form judged loosely: the rule of count is
-  the same, and fewer distorted strokes fall under it.
+  the same, and fewer distorted strokes fall under it. The owner has confirmed this for
+  now: if characters written carelessly come to be read as right, these two are made
+  stricter.
 
 | Setting | Start | Used in | Where it comes from |
 |---|---|---|---|
