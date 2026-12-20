@@ -13,6 +13,8 @@ pub mod clock;
 pub mod commands;
 #[path = "pad/core.rs"]
 pub mod core;
+#[path = "pad/durations.rs"]
+pub mod durations;
 #[path = "pad/lock.rs"]
 pub mod lock;
 #[path = "pad/log.rs"]
@@ -23,9 +25,13 @@ pub mod mode;
 pub mod pen;
 #[path = "pad/played.rs"]
 pub mod played;
+#[path = "pad/rules.rs"]
+pub mod rules;
 #[path = "pad/run.rs"]
 pub mod run;
 #[path = "pad/stream.rs"]
 pub mod stream;
+#[path = "pad/switch.rs"]
+pub mod switch;
 #[path = "pad/view.rs"]
 pub mod view;
