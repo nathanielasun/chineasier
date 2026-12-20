@@ -1819,11 +1819,11 @@ async function session(face) {
 
 /**
  * The last panel: where the log is, in text that can be copied, and that the lead works out
- * the results: the owner makes no folder and runs no reckoning.
+ * the results: the owner makes no folder and runs no reckoning. The `done` line is written once
+ * the panel is passed, so that it is the log's last line.
  */
 async function done() {
   part = "done";
-  line("done");
   await flush();
   show(
     "The session is done",
@@ -1838,6 +1838,7 @@ async function done() {
     true,
   );
   await key(["Enter"], "Enter");
+  line("done");
   await flush();
   if (!plan.scripted) await invoke("set_full", { on: false }).catch(() => {});
   await invoke("finish", { code: 0 });
