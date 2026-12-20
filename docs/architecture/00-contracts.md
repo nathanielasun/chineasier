@@ -552,8 +552,8 @@ File `{attempt_id}.strokes.json`:
 
 File 03 defines the remaining fields: the mode, the time from the prompt to the first
 contact and the prompt's length, the rest of the device's description, the writing
-square, the list of characters, a flag on a stroke that ended without a lift, and the
-events between strokes.
+square, the brush that the ink was drawn with, the list of characters, a flag on a stroke
+that ended without a lift, and the events between strokes.
 
 - A point is `[x, y, t, force]`.
 - A stroke names the character it belongs to, because a word is written one character at a
@@ -564,8 +564,9 @@ events between strokes.
 - `t` is milliseconds since the first contact of the attempt.
 - `force` is null if nothing reports it. Otherwise it is the reading as its source gave
   it, in that source's own unit, neither scaled nor capped. It is recorded for drawing
-  the ink, and how hard a press counts as a full one is a setting of the drawing, which
-  no trace holds (file 03 section 4.6). No scorer reads it.
+  the ink. How hard a press counts as a full one is a setting of the drawing, which the
+  trace holds once, apart from the points, with the rest of the brush that drew its ink
+  (file 03 sections 2.1 and 4.6). No scorer reads it.
 - One stroke is one continuous contact. Points are stored at the rate the device delivers
   them, with no smoothing or resampling. Force is the one value that does not come with
   its point: it may be matched in from a second reader (file 03).

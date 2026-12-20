@@ -61,6 +61,9 @@ fixes every field.
               "width_mm": 127.0, "height_mm": 77.0, "rate_hz": 122,
               "force_source": "none" },
   "box": { "x": 0.197, "y": 0.0, "w": 0.606, "h": 1.0 },
+  "brush": { "hi": 3.8, "fall_ms": 10, "force_full": 120, "hair": 0.15,
+             "gamma": 0.7, "thin": 0.4, "fast": 250, "speed_ms": 30,
+             "rise_ms": 10, "step_cap_ms": 50, "no_force": 0.6 },
   "chars": [ { "done_at": 5230 } ],
   "strokes": [
     { "char": 0, "removed_at": 3100, "cut": false,
@@ -83,6 +86,7 @@ fixes every field.
 | `device.rate_hz` | Median rate at which points arrived during this attempt. |
 | `device.force_source` | Where the force in the points came from, which is also what says the unit it is in: `none`, or `multitouch-private` (the force reader of 4.1). The documented path's pressure is never stored as a force (4.1). |
 | `box` | The writing square, in pad coordinates. |
+| `brush` | The brush that this answer's ink was drawn with: every value that the width of 4.6 follows from, as it stood when `pad_begin` opened the trace. `hi` and `force_full` are the values of those names in 4.6. Each of the other nine is the value of the name in 4.11 that is `brush_` followed by the field's own name, as `fall_ms` is `brush_fall_ms`. `hi` and `hair` are in millimetres of the pad, `fast` in millimetres a second, and `force_full` in the force reader's unit. Three of the values are the learner's to set (2.3), and the others are starting values that a later build may move, so a trace keeps them all: it says how its own ink was drawn. |
 | `chars` | One entry per character written, with the time it was marked done. |
 | `strokes[].char` | Which character the stroke belongs to. |
 | `strokes[].removed_at` | When the learner removed the stroke, or null. Removed strokes stay in the file. |
@@ -94,7 +98,9 @@ Points are stored exactly as the device delivered them: no smoothing, no resampl
 merging. The file is the record; all processing happens in the scorer and can be redone.
 Force is the one value that does not come with its point: it may be matched in from a
 second reader (4.1). It too is stored as that reader gave it, in the reader's own unit,
-neither scaled nor capped, and the trace holds no setting of the drawing (4.6).
+neither scaled nor capped. What the drawing made of a force is not stored with the
+points: the trace holds the brush once, in `brush`, and the widths follow from the two
+(4.6).
 
 ### 2.2 The scorer's result
 
@@ -148,7 +154,8 @@ preference of the profile, read and changed through file 02's preference command
 
 Section 4.11 holds the widths and the times that these choose between. A preference
 belongs to a profile (file 00 section 8.1), so each learner on a machine has a brush of
-their own, and the choice is no part of a trace (4.6).
+their own. A trace keeps the brush it was written under (2.1), so a choice that is
+changed later changes no trace already written (4.6).
 
 ## 3. Interfaces
 
@@ -160,7 +167,7 @@ a round trip through the interface.
 
 | Command | Does |
 |---|---|
-| `pad_begin(attempt_id, mode, characters)` | Opens an empty trace for an attempt and says which characters it will hold. A touch that began before the call is not a stroke of it. Where there is a force reader, this starts it (4.1). |
+| `pad_begin(attempt_id, mode, characters)` | Opens an empty trace for an attempt and says which characters it will hold. A touch that began before the call is not a stroke of it. It writes into the trace the brush in force (2.1): the three values that are the profile's preferences (2.3), and the others as 4.11 has them. Where there is a force reader, this starts it (4.1). |
 | `pad_stream(channel)` | Opens the channel on which live events arrive (below). |
 | `pad_enter(rect, gestures)` | Starts write mode over the given rectangle of the window. `gestures` says whether two-finger sliding and pinching are passed on (4.1): a lesson does not ask for them, and file 08's map does. Returns the kind and size of the device the pad expects: `mouse` where no trackpad can be read (4.2), and otherwise the trackpad last used. The trackpad itself is settled by the first touch that follows (4.2). While the pad is held it parks the cursor again whenever the window moves or changes size (4.1), so no second call is needed for that. |
 | `pad_leave()` | Ends write mode. |
@@ -249,9 +256,11 @@ old attempt is a call to `score` with newer parameters.
 
 The `graph` crate (file 01): `strokes`, `parts`, `pieces`, `lookalikes`, and
 `content_version`, which identifies the reference in each result (2.2). The lesson engine
-carries the result from `ink_score` to `learner_record_attempt`. The web view reads the
-three preferences of the brush (2.3) with file 02's `learner_preference_get` before it
-draws ink.
+carries the result from `ink_score` to `learner_record_attempt`. The three preferences
+of the brush (2.3) are read with file 02's `learner_preference_get` in two places:
+`pad_begin` reads them for the trace, and the web view reads them before it draws ink.
+The two agree, because a preference is changed on the settings screen alone and no answer
+is open there: file 07 drops the answer in hand when a lesson is left (section 6).
 
 ### 3.4 Order of work for one answer
 
@@ -679,21 +688,23 @@ than one point of the screen, so a hair can be seen.
 **Without force**, where the reader is off or finds no contact (4.1), every point has the
 raw share `brush_no_force`, and the width varies with speed alone.
 
-**The width is of the drawing alone.** Changing a setting of the brush changes how ink
-is drawn, and nothing that is stored or scored.
+**A trace keeps the brush it was drawn with.** Changing a setting of the brush changes
+how ink is drawn from then on, and nothing in a trace already written.
 
-- **Nothing of it is stored.** A trace holds each force as its reader gave it, and no
-  setting of the brush (2.1). The force is divided by `force_full` and held to 1 only
-  when ink is drawn, so a press harder than `force_full` is whole in the record.
+- **What is stored.** A trace holds each force as its reader gave it, and holds the brush
+  once, apart from the points, as it stood when the trace was opened (2.1). No width is
+  stored. The force is divided by `force_full` and held to 1 only when a width is worked
+  out, so a press harder than `force_full` is whole in the record.
 - **Nothing of it is scored.** The scorer reads the saved points and never the drawn
   line: not force, not width and not a setting of the brush. Force exists in the trace
   for drawing and for curiosity. Two learners who draw the same lines with different
   pressure, or under different settings, get the same result.
 - **It can be drawn again.** The width follows from a stroke's saved points, the pad's
-  size and the three values above, and from nothing else: not from when a point was
-  received, and not from what was drawn before. So a trace drawn again under the same
-  settings gives the ink as it was written, whether after the web view reloads
-  (`pad_strokes`) or in a replay (4.10).
+  size and the trace's `brush`, and from nothing else: not from when a point was
+  received, not from what was drawn before, and not from a preference as it stands
+  later. So a trace drawn again from what it holds gives the ink as it was written,
+  whether after the web view reloads (`pad_strokes`), in a replay (4.10), or long after
+  the learner has chosen another brush.
 
 **Latency.** A point travels from the touch event through Rust and a Tauri channel to the
 canvas. Hands-on test 1 measured this route, and the owner saw no lag on it. Both figures
@@ -1253,6 +1264,8 @@ data. The rest follow at step 4.
    With `gestures` false none of the three is sent.
 3. **Trace buffer and file.** A removed stroke stays in the file with `removed_at` set.
    The file exists before `pad_finish` returns. Reading a file back gives the same points.
+   The file's `brush` holds the profile's three preferences as they stood at `pad_begin`
+   and the brush's other values as 4.11 has them.
    The axes are correct for a pad that is not square: a circle drawn on the trackpad is a
    circle after conversion to millimetres. The file holds `prompt_ms` as `pad_finish` was
    given it, and `first_action_ms` as counted from the prompt's time that `pad_finish` was
@@ -1278,10 +1291,11 @@ data. The rest follow at step 4.
      gap of `brush_step_cap_ms` leaves it. Between two points a millimetre apart it does
      not, since the speed is taken over the whole of the gap.
    - The drawn line passes through every point of the trace, and none is moved.
-   - A trace drawn twice under the same settings gives the same widths.
+   - A trace drawn twice from its own `brush` gives the same widths, whatever the
+     profile's preferences have become in between.
    - Changing a point's force, or any of the three settings of the learner, changes no
      score. A trace written under one `force_full` holds the same forces as one written
-     under another.
+     under another, and differs from it in its `brush` alone.
 6. **Scorer on synthetic traces**, made by sampling the reference centre lines.
    - Unchanged: correct, grade near 1.
    - Half size and moved to a corner: the same result, for a flat character (二), a
