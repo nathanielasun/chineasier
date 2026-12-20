@@ -1515,7 +1515,7 @@ function buildScene(sheet) {
 
 /**
  * Builds the scene of each of `sheets`, sends everything to the graphics chip and draws each
- * once: the three sheets in round 5a, and `mid` and `full` in round 5b.
+ * once: the three sheets, in round 5a and in round 5b alike.
  */
 async function makeScenes(sheets = ["day", "mid", "full"]) {
   const ratio = window.devicePixelRatio;
@@ -2302,7 +2302,7 @@ async function session(face) {
  * scripted run. A part that gives `false` has ended the session itself (the trial's pointer, or
  * Escape's, did not come back), and no part follows it.
  */
-const ROUND_B_PARTS = [familiesPart, wayOutPart, namedPart];
+const ROUND_B_PARTS = [looksPart, familiesPart, wayOutPart, namedPart];
 
 /**
  * Round 5b begins: the `kept` line, once, and every leg from here on runs on `KEPT`, whatever
@@ -2408,6 +2408,42 @@ function onTile(scene, tile, p) {
 function addRoundB(scene) {
   scene.addMarkers(app.renderer);
   return scene.addFamilies(app.renderer, indexes[scene.name].family, FADE_MS);
+}
+
+// ---------------------------------------------------------------- the looks (round 5b, part 0)
+
+/**
+ * The two looks that end part 0 (the plan of round 5b, section 2, with the lead's decisions 2 and
+ * 4), each drawn still, outside any leg, with its panel low beneath it: `mid` on its middle at 7 px
+ * to a unit, the upper end of `read_px`, drawn from the atlas of 0.8, and the answer
+ * `readable_kept` (question O5); then the first day's sheet on its middle at `p_far`, 3.5 px to a
+ * unit, and the answer `marks_far_clear`. A scripted run draws both and passes their questions.
+ */
+async function looksPart() {
+  part = "looks";
+  await setPadPart(0);
+  const title = "Two looks before the parts";
+  const p = KEPT.readHigh;
+  drawStill(scenes.mid, { cx: 0, cy: 0, p });
+  await painted();
+  line("look", { sheet: "mid", p });
+  await flush();
+  await question(
+    "readable_kept",
+    title,
+    "<p>The characters are now drawn at the height you kept, and no longer scaled down to it. Can they still be read?</p>",
+  );
+  const { pFar } = marksOf(KEPT);
+  drawStill(scenes.day, { cx: 0, cy: 0, p: pFar });
+  await painted();
+  line("look", { sheet: "day", p: pFar });
+  await flush();
+  await question(
+    "marks_far_clear",
+    title,
+    "<p>This is the first day's sheet from as far out as it can be seen. Are the regions' pictures clear, and not crowded together?</p>",
+  );
+  return true;
 }
 
 // ---------------------------------------------------------------- the families (round 5b, part 1)
@@ -3253,8 +3289,9 @@ async function sessionB(face) {
   await painted();
   beginRoundB();
   await flush();
-  await replyOnce(["mid", "full"]);
-  await makeScenes(["mid", "full"]);
+  // The first day's sheet as well, for the second look of part 0; it has no index.
+  await replyOnce(["day", "mid", "full"]);
+  await makeScenes(["day", "mid", "full"]);
   await makeIndexes();
   hide();
   if (!(await roundBParts())) return;
