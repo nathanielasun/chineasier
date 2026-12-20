@@ -977,8 +977,8 @@ of the cost as written and the cost reversed.
 - **A stroke lifted and gone on with is a broken stroke, whatever its ink.** Two written
   strokes that are found to be one reference stroke are not made one because their ink
   touches. The second stroke of 口 runs across and turns down in one contact. Written
-  as a stroke across, a lift, and a stroke down from where the first ended, it is the
-  first stroke wrongly gone on with, or a second stroke that the character does not
+  as a stroke across, a lift, and a stroke down from where the stroke across ended, it
+  is a stroke wrongly gone on with after a lift, or a stroke that the character does not
   have, and a `count` error (step 4). This is the owner's decision. The one joining of
   two contacts is step 1's, of an accidental lift.
 
