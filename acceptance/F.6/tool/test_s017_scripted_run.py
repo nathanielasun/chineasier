@@ -52,7 +52,15 @@ from f6_support import (
 # second named leg. `shader-check` runs by its reads and is held to its `leg` line alone (SESSION.md).
 LEGS_A = ("owner-read", "far-60k", "pinch-60k", "most-13k", "most-60k", "most-wide", "slide-far", "slide-read", "slide-near", "pinch-steps")
 LEGS_B = ("events-60k", "family-near", "family-far", "family-max", "pad-far", "pad-most", "owner-named", "owner-family")
-PANELS_AT_LEAST = 20  # the titles are the builder's: the test can count them and no more
+# The titles of the panels are the builder's, so the test counts and places them and names none. Round 5a's scripted run
+# passes 12 panels (intro 1, reading 3, speed 3, steadiness 2, marks 1, sleep 1, end 1: the build's return for 5a lists
+# each); the end panel of the combined run is 5b's, so 11 are 5a's. Round 5b has parts 0 to 6 (plan section 2), each with
+# at least one panel, the last being the end. The floor is the least that is certain, and the places below do the rest.
+PANELS_5A_WITHOUT_END = 11
+PARTS_5B = 7
+PANELS_AT_LEAST = PANELS_5A_WITHOUT_END + PARTS_5B
+# The first leg of each part of 5b that has a leg: the panel that asks for it stands between it and the leg before it.
+FIRST_LEGS_5B = ("events-60k", "pad-far", "pad-most", "owner-named", "owner-family")
 
 # The plan's section 6, "The static check". Both lists hold each name as the C function and as the crate's method.
 IN_CURSOR_RS_ALONE = (
@@ -257,6 +265,17 @@ class ScriptedRun(unittest.TestCase):
         self.assertEqual("1", first[1].get("scripted"))
         panels = [f for k, f in log if k == "panel"]
         self.assertGreaterEqual(len(panels), PANELS_AT_LEAST, "a panel line for each panel of both rounds")
+        since_leg, seen_first = 0, set()
+        for kind, fields in log:
+            if kind == "panel":
+                since_leg += 1
+            elif kind == "leg":
+                name = fields["name"]
+                if name in FIRST_LEGS_5B and name not in seen_first:
+                    seen_first.add(name)
+                    self.assertGreaterEqual(since_leg, 1, f"no panel line between the leg before and {name}: its panel was not passed")
+                since_leg = 0
+        self.assertEqual(set(FIRST_LEGS_5B), seen_first, "a first leg of 5b is missing")
         frames: dict[str, int] = defaultdict(int)
         current = None
         for kind, fields in log:
