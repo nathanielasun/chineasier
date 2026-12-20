@@ -1,8 +1,15 @@
 // The harness's page. It leads a session through its parts in order, draws the sheets of file
 // 08 as design C2 has them, moves the camera along the legs, and writes the log in the form of
-// harness/F.6/SESSION.md (round 5a).
+// harness/F.6/SESSION.md. The application says which round the session is of (`plan.round`):
+// `5a` (`--sitting 5a`), `5b` (`--sitting 5b`), `both` (`--scripted`, the parts of 5a and then
+// those of 5b) or `sleep` (`--sleep`).
 //
-// The session, part by part (the plan of round five, section 2):
+// Round 5b (the plan of round 5b, section 2) begins with its own start: the start lines, the
+// trial, the atlas at the height kept, the `kept` line, one reply each of `mid` and `full`, and
+// their scenes drawn once. Its parts follow, from `ROUND_B_PARTS`; every one runs on `KEPT`.
+// A scripted run writes the `kept` line once 5a's parts are done, and goes on to the same parts.
+//
+// Round 5a's session, part by part (the plan of round five, section 2):
 // 0. The start: the start lines, the trial of the scene's means, the face and the atlas, the
 //    replies of `mid` and `full`, the scenes of the three sheets built and drawn once, and the
 //    leg `shader-check`. Where the `power` line does not say mains power with Low Power Mode
@@ -28,6 +35,7 @@ import { invoke, line, raw, flush, num } from "./log.js";
 import { ask, sameSheet } from "./reply.js";
 import { makeApplication, readPixel, channels, strength, PAPER, BLANK } from "./draw.js";
 import { Atlas, HEIGHT as ATLAS_HEIGHT } from "./atlas.js";
+import { KEPT, FAMILY_REST_MS, FADE_MS, marksOf } from "./kept.js";
 import { drawPictures, pictureSource } from "./marks.js";
 import { Scene, P_NEAR, SQUARES_PX, SLID_KINDS } from "./scene.js";
 import { frameUniforms } from "./batch.js";
@@ -1055,6 +1063,14 @@ function makePictures() {
   pictures.cellPx = pictures.cell / window.devicePixelRatio;
 }
 
+/**
+ * Round 5b's start: each of `sheets` asked for once as JSON, and written into no `reply` line,
+ * since statement 5 stays round 5a's.
+ */
+async function replyOnce(sheets) {
+  for (const sheet of sheets) replies[sheet] = (await ask(sheet, "json")).reply;
+}
+
 /** Statement 5: each of `mid` and `full` asked for ten times as JSON and ten times as bytes. */
 async function askReplies() {
   for (const sheet of ["mid", "full"]) {
@@ -1087,10 +1103,13 @@ function buildScene(sheet) {
   return new Scene(PIXI, { name: sheet, reply: replies[sheet], states: states[sheet], atlas, pictures, frame, means });
 }
 
-/** Builds the scene of every sheet, sends everything to the graphics chip and draws each once. */
-async function makeScenes() {
+/**
+ * Builds the scene of each of `sheets`, sends everything to the graphics chip and draws each
+ * once: the three sheets in round 5a, and `mid` and `full` in round 5b.
+ */
+async function makeScenes(sheets = ["day", "mid", "full"]) {
   const ratio = window.devicePixelRatio;
-  for (const sheet of ["day", "mid", "full"]) {
+  for (const sheet of sheets) {
     states[sheet] = await invoke("map_states", { sheet });
     const started = performance.now();
     scenes[sheet] = buildScene(sheet);
@@ -1812,10 +1831,10 @@ async function startParts(face) {
 }
 
 /**
- * A session, the owner's or a scripted run's, in the parts of the plan's section 2. A scripted
- * run shows each panel for a moment and passes it through the same function as the key; it
- * makes no leg of the owner's, writes no answer, never goes to full screen and never sleeps,
- * and ends by itself.
+ * Round 5a's session (`--sitting 5a`), or a scripted run's, in the parts of the plan of round
+ * five, section 2; a scripted run then goes on to round 5b's parts. A scripted run shows each
+ * panel for a moment and passes it through the same function as the key; it makes no leg of
+ * the owner's, writes no answer, never goes to full screen and never sleeps, and ends by itself.
  */
 async function session(face) {
   const { scripted } = plan;
@@ -1856,6 +1875,93 @@ async function session(face) {
   await steadinessPart();
   await marksPart();
   await sleepPart(partTitle(5, "sleep"));
+  if (plan.round === "both") {
+    beginRoundB();
+    await roundBParts();
+  }
+  await done();
+}
+
+// ---------------------------------------------------------------- round 5b
+
+/**
+ * The parts of round 5b after its start, in the order of the plan of round 5b, section 2: each
+ * an async function, run in turn in the owner's session of 5b and, after 5a's parts, in a
+ * scripted run.
+ */
+const ROUND_B_PARTS = [];
+
+/**
+ * Round 5b begins: the `kept` line, once, and every leg from here on runs on `KEPT`, whatever
+ * the reading part of 5a set in a scripted run.
+ */
+function beginRoundB() {
+  const { marksLow, marksHigh, pFar } = marksOf(KEPT);
+  line("kept", {
+    read_low: KEPT.readLow,
+    read_high: KEPT.readHigh,
+    height: KEPT.height,
+    unmet: KEPT.unmet,
+    marks_low: marksLow,
+    marks_high: marksHigh,
+    p_far: pFar,
+    family_rest_ms: FAMILY_REST_MS,
+    fade_ms: FADE_MS,
+  });
+  Object.assign(values, KEPT);
+}
+
+/** Round 5b's parts, in turn. */
+async function roundBParts() {
+  await flush();
+  for (const each of ROUND_B_PARTS) await each();
+}
+
+/**
+ * The owner's session of round 5b (`--sitting 5b`): its start, as the plan of round 5b's
+ * section 2 has it in part 0, and then its parts. No `reply` line and no `shader-check` leg is
+ * written in it.
+ */
+async function sessionB(face) {
+  if (!onMains(plan.power)) {
+    show("Mains power", powerScreen(plan.power));
+    await key(["Enter"], "Enter");
+  }
+  show(
+    "F.6, round 5b: touch, selection and the families",
+    `<p>This session measures the rest of the map's test on this laptop: whether the largest
+     sheet still moves at 60 frames a second when the trackpad is held and the sheet is moved
+     through the program's own path; whether a named word can be found by the finger at the
+     smallest size at which a touch selects a tile; whether the rest before a word's families
+     light is right; and whether a family of about a hundred words comes in without a lost
+     frame. It takes about fifteen minutes. Much of it needs nothing but waiting; the page says
+     when it needs you.</p>
+     <p>At times the pointer will be frozen and hidden while the page reads the trackpad. The way
+     out is on the sheet, and while the trackpad is held the band beneath the map gives its first
+     steps: <kbd>Escape</kbd> gives the pointer back.</p>
+     <p>Whenever the map moves, press <kbd>F</kbd> the moment something blinks or flickers, and
+     <kbd>G</kbd> the moment something comes late, or appears or goes while the sheet only
+     slides.</p>
+     <p>Before you begin: the laptop on mains power with Low Power Mode off, on its own display,
+     other applications closed, what cannot be lost saved, and the terminal that started the
+     harness left open behind its window.</p>
+     <p>Press <kbd>Return</kbd> to begin. The window goes to full screen.</p>`,
+  );
+  await key(["Enter"], "Enter");
+  if (!plan.scripted) {
+    await invoke("set_full", { on: true });
+    await settle();
+  }
+  await startParts(face);
+  part = "start";
+  show("Starting", "<p>Nothing to do: wait while the page prepares the sheets, about half a minute.</p>");
+  await painted();
+  beginRoundB();
+  await flush();
+  await replyOnce(["mid", "full"]);
+  await makeScenes(["mid", "full"]);
+  hide();
+  await roundBParts();
   await done();
 }
 
@@ -1964,7 +2070,8 @@ async function main() {
     await invoke("finish", { code: 1 });
     return;
   }
-  await session(face);
+  if (plan.round === "5b") await sessionB(face);
+  else await session(face);
 }
 
 main().catch(failed);

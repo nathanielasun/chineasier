@@ -2,14 +2,22 @@
 //! under `page/`, with the content security policy of the program's own window.
 //!
 //! ```text
-//! f6-harness                         the owner's session
+//! f6-harness --sitting 5b            the owner's session of round 5b
+//! f6-harness --sitting 5a            the owner's session of round 5a, as it was sat; kept
+//!                                    as a record, and asked of nobody again
 //! f6-harness --sleep                 the owner's session of the sleep part alone
-//! f6-harness --scripted [--into DIR] an agent's run, which gives no result; its session is
-//!                                    written under DIR where given, and otherwise under the
-//!                                    repository's data/harness/F.6/
+//! f6-harness --scripted [--into DIR] an agent's run, which goes through the parts of round
+//!                                    5a and then those of round 5b and gives no result; its
+//!                                    session is written under DIR where given, and
+//!                                    otherwise under the repository's data/harness/F.6/
 //! f6-harness --sheets-out DIR        writes the three made-up sheets into DIR as day.json,
 //!                                    mid.json and full.json, and ends, opening no window
 //! ```
+//!
+//! The plain start, with no word, opens no window: it prints the usage and ends with status
+//! 2, so that no start of an owner's session is made by habit or by a slip (the plan of
+//! round 5b, section 1). So does `--sitting` with any word but `5a` and `5b`, or beside any
+//! other word.
 //!
 //! A session's last line on the standard output, at every end of the window, is the full
 //! path of the session's folder and nothing else.
@@ -38,34 +46,65 @@ use power::Power;
 use session::Session;
 use sheet::{Covered, Made};
 
-const USAGE: &str = "usage: f6-harness [--scripted [--into DIR] | --sleep | --sheets-out DIR]";
+const USAGE: &str = "usage: f6-harness --sitting 5b | --sitting 5a | --sleep | --scripted [--into DIR] | --sheets-out DIR\n\
+    f6-harness opens no window without one of these: the owner's session of round 5b is `--sitting 5b`";
+
+/// The round a session with a window is of, as its `session` line names it (harness/F.6/SESSION.md).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Round {
+    /// `--sitting 5a`: round 5a's session, as it was sat.
+    A,
+    /// `--sitting 5b`: the owner's session of round 5b.
+    B,
+    /// `--scripted`: an agent's run, through the parts of round 5a and then those of round 5b.
+    Both,
+    /// `--sleep`: the owner's session of the sleep part alone.
+    Sleep,
+}
+
+impl Round {
+    /// The word of the `session` line's `round`.
+    fn word(self) -> &'static str {
+        match self {
+            Self::A => "5a",
+            Self::B => "5b",
+            Self::Both => "both",
+            Self::Sleep => "sleep",
+        }
+    }
+
+    /// An agent's run, which gives no result.
+    fn scripted(self) -> bool {
+        self == Self::Both
+    }
+}
 
 enum Mode {
-    /// A window: an agent's scripted run, or the owner's session, of the sleep part alone
-    /// where `sleep`; a scripted run's session under `into` where it is given.
+    /// A window: a session of `round`; a scripted run's session under `into` where it is given.
     Window {
-        scripted: bool,
-        sleep: bool,
+        round: Round,
         into: Option<PathBuf>,
     },
     SheetsOut(PathBuf),
 }
 
 fn mode(words: &[String]) -> Result<Mode, String> {
-    let window = |scripted, sleep, into: Option<&String>| {
+    let window = |round, into: Option<&String>| {
         Ok(Mode::Window {
-            scripted,
-            sleep,
+            round,
             into: into.map(PathBuf::from),
         })
     };
     match words {
-        [] => window(false, false, None),
-        [flag] if flag == "--scripted" => window(true, false, None),
-        [a, b, dir] if a == "--scripted" && b == "--into" => window(true, false, Some(dir)),
-        [a, dir, b] if a == "--into" && b == "--scripted" => window(true, false, Some(dir)),
-        [flag] if flag == "--sleep" => window(false, true, None),
+        [flag, word] if flag == "--sitting" && word == "5a" => window(Round::A, None),
+        [flag, word] if flag == "--sitting" && word == "5b" => window(Round::B, None),
+        [flag] if flag == "--scripted" => window(Round::Both, None),
+        [a, b, dir] if a == "--scripted" && b == "--into" => window(Round::Both, Some(dir)),
+        [a, dir, b] if a == "--into" && b == "--scripted" => window(Round::Both, Some(dir)),
+        [flag] if flag == "--sleep" => window(Round::Sleep, None),
         [flag, dir] if flag == "--sheets-out" => Ok(Mode::SheetsOut(PathBuf::from(dir))),
+        // The plain start, `--sitting` with any other word or beside another, and every other
+        // set of words: no window.
         _ => Err(USAGE.to_owned()),
     }
 }
@@ -80,11 +119,7 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
-        Ok(Mode::Window {
-            scripted,
-            sleep,
-            into,
-        }) => match run(scripted, sleep, into) {
+        Ok(Mode::Window { round, into }) => match run(round, into) {
             Ok(0) => ExitCode::SUCCESS,
             Ok(code) => ExitCode::from(u8::try_from(code).unwrap_or(1)),
             Err(error) => {
@@ -236,10 +271,9 @@ impl Face {
 
 /// What the application holds while it runs.
 struct Harness {
-    /// Started with `--scripted`: it never sleeps the machine and never goes to full screen.
-    scripted: bool,
-    /// Started with `--sleep`: the session is the sleep part alone.
-    sleep: bool,
+    /// The round of the session. A scripted run (`Round::Both`) never sleeps the machine and
+    /// never goes to full screen.
+    round: Round,
     /// The three made-up sheets, made before the first asking.
     sheets: Vec<Made>,
     face: Face,
@@ -270,6 +304,9 @@ struct Plan {
     scripted: bool,
     /// The session is the sleep part alone (`--sleep`).
     sleep: bool,
+    /// The round of the session, as its `session` line names it: `5a`, `5b`, `both` or
+    /// `sleep`.
+    round: &'static str,
     /// The session's folder, its full path.
     session: String,
     /// The screen's area under its menu bar, what the window's frame adds to its content as
@@ -306,8 +343,9 @@ impl Plan {
     ) -> tauri::Result<Self> {
         let (work_width, work_height, frame_width, frame_height) = screen(window)?;
         Ok(Self {
-            scripted: harness.scripted,
-            sleep: harness.sleep,
+            scripted: harness.round.scripted(),
+            sleep: harness.round == Round::Sleep,
+            round: harness.round.word(),
             session,
             work_width,
             work_height,
@@ -466,7 +504,7 @@ fn note(text: String) {
 /// Puts the window to full screen, or back. Refused in a scripted run.
 #[tauri::command]
 fn set_full(window: WebviewWindow, state: State<'_, Harness>, on: bool) -> Result<(), String> {
-    if state.scripted {
+    if state.round.scripted() {
         return Err("a scripted run never goes to full screen".to_owned());
     }
     window.set_fullscreen(on).map_err(|error| error.to_string())
@@ -476,7 +514,7 @@ fn set_full(window: WebviewWindow, state: State<'_, Harness>, on: bool) -> Resul
 /// the owner's session calls it.
 #[tauri::command]
 async fn sleep_machine(state: State<'_, Harness>) -> Result<(), String> {
-    if state.scripted {
+    if state.round.scripted() {
         return Err("a scripted run never puts the machine to sleep".to_owned());
     }
     let output = tauri::async_runtime::spawn_blocking(|| {
@@ -508,8 +546,9 @@ fn finish(app: AppHandle, code: i32) {
 
 /// Opens the window and returns the application's status when it ends, having printed the
 /// session's folder, its full path, as its last line.
-fn run(scripted: bool, sleep: bool, into: Option<PathBuf>) -> tauri::Result<i32> {
-    let mut session = Session::start(scripted, into.as_deref())?;
+fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
+    let scripted = round.scripted();
+    let mut session = Session::start(round.word(), scripted, into.as_deref())?;
     let name = session.name.clone();
     let folder = session.folder.clone();
     println!("f6-harness: the session is {name}");
@@ -527,8 +566,7 @@ fn run(scripted: bool, sleep: bool, into: Option<PathBuf>) -> tauri::Result<i32>
     }
     let face = Face::read(&sheets, covered.as_ref());
     let harness = Harness {
-        scripted,
-        sleep,
+        round,
         sheets,
         face,
         last_reply: Mutex::new(ReplyMeasure::default()),
@@ -602,8 +640,7 @@ mod tests {
     fn a_scripted_run_takes_its_folder_and_nothing_else_does() {
         let into = |line: &str| match mode(&words(line)) {
             Ok(Mode::Window {
-                scripted: true,
-                sleep: false,
+                round: Round::Both,
                 into,
             }) => into,
             _ => panic!("`{line}` is no scripted run"),
@@ -623,5 +660,54 @@ mod tests {
             mode(&words("--sheets-out /x")),
             Ok(Mode::SheetsOut(folder)) if folder == Path::new("/x")
         ));
+    }
+
+    #[test]
+    fn each_start_names_its_round_and_the_plain_start_opens_no_window() {
+        let round = |line: &str| match mode(&words(line)) {
+            Ok(Mode::Window { round, into: None }) => round,
+            _ => panic!("`{line}` opens no window of its own"),
+        };
+        assert_eq!(round("--sitting 5b"), Round::B);
+        assert_eq!(round("--sitting 5a"), Round::A);
+        assert_eq!(round("--sleep"), Round::Sleep);
+        assert_eq!(round("--scripted"), Round::Both);
+        assert_eq!(
+            ["5a", "5b", "both", "sleep"],
+            [Round::A, Round::B, Round::Both, Round::Sleep].map(Round::word)
+        );
+        // Only the scripted run is scripted: it never sleeps the machine nor goes to full
+        // screen.
+        assert!(Round::Both.scripted());
+        for owner in [Round::A, Round::B, Round::Sleep] {
+            assert!(!owner.scripted(), "{owner:?}");
+        }
+        // The plain start prints the usage, which names the owner's start of round 5b.
+        match mode(&[]) {
+            Err(usage) => assert!(usage.contains("--sitting 5b"), "{usage}"),
+            Ok(_) => panic!("the plain start opened a window"),
+        }
+        // `--sitting` with any other word, with none, or beside any other word.
+        for refused in [
+            "--sitting",
+            "--sitting 5c",
+            "--sitting both",
+            "--sitting sleep",
+            "--sitting 5B",
+            "--sitting 5b 5a",
+            "--sitting 5b --scripted",
+            "--scripted --sitting 5b",
+            "--sitting 5a --sleep",
+            "--sleep --sitting 5b",
+            "--sitting 5b --into /x",
+            "--into /x --sitting 5a",
+            "--sitting 5b --sheets-out /x",
+            "--sheets-out /x --sitting 5b",
+            "--scripted --into /x --sitting 5b",
+            "5b",
+            "5a",
+        ] {
+            assert!(mode(&words(refused)).is_err(), "{refused}");
+        }
     }
 }
