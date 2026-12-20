@@ -1323,7 +1323,8 @@ characters' own squares, the threads and the marks the same.
 4. The threads of the families: those that are leaving, then those that are arriving.
 5. The plates.
 6. The edges inside the plates: the frontier's, and the band of an inferred value.
-7. Further out than `read_px`, the families' threads once more, over the plates (4.18).
+7. Where the characters are not in full, the families' threads once more, over the
+   plates, at the strength by which the characters are absent (4.18).
 8. Each character's own square.
 9. The characters, the dots of a gap and the corner marks.
 10. A family's bars, then its knots.
