@@ -107,7 +107,7 @@ class Reading(Reckoned):
 
     def test_s006_s012_marks_px_and_p_far_follow_the_lower_end_of_read_px(self) -> None:
         # Wrong if: the numbers are constants, or marks_px_low is not two thirds of its upper end.
-        s12 = self.form(self.reckon(session(answers_read=self.answers(read_px_low=3, read_px_high=4))), "s012", "holds")
+        s12 = self.form(self.reckon(session(look=["look sheet=mid p=4"], answers_read=self.answers(read_px_low=3, read_px_high=4))), "s012", "holds")
         self.numbers_are(s12, marks_px_high=3, marks_px_low=2, p_far=2, read_px_high=4)
 
     def test_s006_s012_the_note_says_what_the_text_has_it_say(self) -> None:
