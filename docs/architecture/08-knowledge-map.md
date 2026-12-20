@@ -946,10 +946,11 @@ furthest and a nearest view and an opening of its own (4.5).
   544 tiles at 20 px. The trial counted a tile from a little before its block reached the
   stage, at a margin of `1 + 16/p` units round it, so each figure is somewhat over what
   the stage itself touches. With the sheet's middle at the centre of the stage, the same
-  count gave fewer: 3,598 tiles at 7 px. The most characters are on a stage where they
-  begin, at the lower end of `read_px`. Just nearer than that, on the stage of 1,083.5 by
-  656.5 px, hands-on test 6 counted at most 3,625 tiles with 7,736 characters touching
-  the stage, on a made-up sheet of 60,000 tiles. Section 4.15 holds the renderer to both
+  count gave fewer: 3,598 tiles at 7 px. Those were the sizes the trial tried. The most
+  characters are on the stage at the size where they begin, the lower end of `read_px`.
+  Just nearer than that, at 5.303 px to a unit on the stage of 1,083.5 by 656.5 px, the
+  most that touched the stage in hands-on test 6 was 3,625 tiles with their 7,736
+  characters, on a made-up sheet of 60,000 tiles. Section 4.15 holds the renderer to both
   loads, every plate further out and every tile the stage touches nearer, and to no
   figure of a trial.
 - **Pinching and the keys** change the distance about the point between the fingers or
