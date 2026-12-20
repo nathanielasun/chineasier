@@ -64,6 +64,13 @@ IN_CURSOR_RS_ALONE = (
     "set_local_events_suppression_interval",
     "CGSetLocalEventsSuppressionInterval",
     "CGEvent::new",
+    # Read in objc2-core-graphics 0.3.2: the C name of `CGEvent::new` (the reading of the pointer) and the calls that
+    # change what the system does with the owner's events while the pointer is held, each by its C name and its method.
+    "CGEventCreate",
+    "CGEventSourceSetLocalEventsSuppressionInterval",
+    "CGSetLocalEventsFilterDuringSuppressionState",
+    "CGEventSourceSetLocalEventsFilterDuringSuppressionState",
+    "set_local_events_filter_during_suppression_state",
 )
 NAMED_NOWHERE = (
     "CGEventPost", "CGEventPostToPid", "CGEventPostToPSN", "CGPostMouseEvent", "CGPostKeyboardEvent",
@@ -72,8 +79,17 @@ NAMED_NOWHERE = (
     "postEvent", "sendEvent", "CGEvent::post", "post_to_pid", "post_to_psn", "tap_create", "new_mouse_event",
     "new_keyboard_event", "new_scroll_wheel_event", "set_cursor_grab", "set_cursor_visible", "set_cursor_position",
     "set_cursor_icon", "set_ignore_cursor_events",
+    # The crate's taps for one process, which `CGEventTapCreate` and `tap_create` do not name by the word.
+    "CGEventTapCreateForPid", "CGEventTapCreateForPSN", "tap_create_for_pid", "tap_create_for_psn",
 )  # fmt: skip
-NAMED_NOWHERE_IN_PAGE = (r"requestPointerLock", r"cursor\s*:\s*none")
+# `cursor: none` in a style sheet, and the same set from script: `el.style.cursor = 'none'`, `style['cursor'] = 'none'`,
+# `style.setProperty('cursor', 'none')`. A cursor set to another value hides nothing and is not named.
+NAMED_NOWHERE_IN_PAGE = (
+    r"requestPointerLock",
+    r"cursor\s*:\s*none",
+    r"style\s*(?:\.\s*cursor|\[\s*['\"]cursor['\"]\s*\])\s*=\s*['\"`]\s*none",
+    r"setProperty\(\s*['\"`]cursor['\"`]\s*,\s*['\"`]\s*none",
+)
 COMMENTS = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
 TEXT_SUFFIXES = {".rs", ".js", ".mjs", ".cjs", ".css", ".html"}
 
