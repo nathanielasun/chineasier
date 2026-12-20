@@ -3501,7 +3501,10 @@ async function namedPart() {
      thin blue ring on the sheet, and the word is written beneath the sheet. Touch the trackpad: the
      tile under your finger gets a thick blue line round it. Slide until the thick line is on the
      ringed tile, where it takes the ring's place, and lift. Two fingers and the keys do not move the
-     sheet here, and a second finger on the pad ends that word's try as missed.`;
+     sheet here, and a second finger on the pad ends that word's try as missed. Keep your finger off
+     the trackpad until the ring is there. A finger that is already down when the ring comes, or that
+     comes down in its first third of a second, is not counted, and the band beneath the sheet says
+     so. If a lift seems to have done nothing, touch again.`;
   drawStill(scenes.mid, { cx: 0, cy: 0, p: MIDDLE_OF_READ });
   let checked = false;
   await padLeg(title, `<p>${words(plan.scripted ? SCRIPTED_TARGETS : TARGETS)}</p>`, async () => {

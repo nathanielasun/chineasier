@@ -217,7 +217,10 @@ out too.
   on the sheet, and the word is written beneath the sheet. Touch the trackpad: the tile under
   your finger gets a thick blue line round it. Slide until the thick line is on the ringed
   tile, where it takes the ring's place, and lift. Two fingers and the keys do not move the
-  sheet here, and a second finger on the pad ends that word's try as missed. Then twenty
+  sheet here, and a second finger on the pad ends that word's try as missed. Keep your finger
+  off the trackpad until the ring is there. A finger that is already down when the ring
+  comes, or that comes down in its first third of a second, is not counted, and the band
+  beneath the sheet says so. If a lift seems to have done nothing, touch again. Then twenty
   more in the same way, at a larger size, after a second T.
 - **Part 5 of 5: families by hand** (about two and a half minutes). The sheet of 13,000
   words, near. Press T, and for ninety seconds use the sheet as you like: touch a word, slide
