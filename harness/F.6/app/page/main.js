@@ -3481,28 +3481,44 @@ async function flipCheck() {
   await flush();
 }
 
+/** The size of `owner-named-12`, question O1's twenty more: 12 px to a unit. */
+const NAMED_LARGER_P = 12;
+
 /**
- * Part 4, the named tiles (the plan of round 5b, section 2): `owner-named`. The panel and the asking
- * for the pad are the sitting's (step 8 of the plan); here a scripted run passes the panel by Return,
- * and checks the flip of a touch before the leg.
+ * Part 4, the named tiles (the plan of round 5b, section 2): `owner-named` at the middle of
+ * `read_px`, an owner's leg with the pad held; a run cut short and run again names twenty new tiles.
+ * Then, by question O1, which the lead has made a part of the sitting, `owner-named-12`, twenty more
+ * at 12 px to a unit. A scripted run passes the panel by T, checks the flip of a touch before the
+ * leg, plays its four, and makes no `owner-named-12`.
  */
 async function namedPart() {
   part = "named";
   await setPadPart(4);
   const title = partTitle(4, "the named tiles");
+  const count = { 4: "four", 20: "twenty" };
+  const words = (n) =>
+    `Press <kbd>T</kbd> to hold the pad. A word is named ${count[n] ?? n} times, one after another: its tile gets a
+     thin blue ring on the sheet, and the word is written beneath the sheet. Touch the trackpad: the
+     tile under your finger gets a thick blue line round it. Slide until the thick line is on the
+     ringed tile, where it takes the ring's place, and lift. Two fingers and the keys do not move the
+     sheet here, and a second finger on the pad ends that word's try as missed.`;
   drawStill(scenes.mid, { cx: 0, cy: 0, p: MIDDLE_OF_READ });
-  show(
+  let checked = false;
+  await padLeg(title, `<p>${words(plan.scripted ? SCRIPTED_TARGETS : TARGETS)}</p>`, async () => {
+    if (plan.scripted && !checked) {
+      checked = true;
+      await flipCheck();
+    }
+    await namedLeg("owner-named", MIDDLE_OF_READ);
+  });
+  if (plan.scripted) return true;
+  drawStill(scenes.mid, { cx: 0, cy: 0, p: NAMED_LARGER_P });
+  await padLeg(
     title,
-    `<p>A word is named twenty times, one after another: its tile gets a thin blue ring on the
-     sheet, and the word is written beneath the sheet. Touch the trackpad: the tile under your
-     finger gets a thick blue line round it. Slide until the thick line is on the ringed tile,
-     where it takes the ring's place, and lift.</p>
-     <p>Press <kbd>Return</kbd> to begin.</p>`,
-    "low",
+    `<p>Twenty more, now at a larger size, as before. ${words(TARGETS)}</p>`,
+    () => namedLeg("owner-named-12", NAMED_LARGER_P),
   );
-  await key(["Enter"], "Enter");
-  if (plan.scripted) await flipCheck();
-  await namedLeg("owner-named", MIDDLE_OF_READ);
+  return true;
 }
 
 
