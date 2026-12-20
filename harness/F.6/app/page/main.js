@@ -2,18 +2,28 @@
 // 08 as design C2 has them, moves the camera along the legs, and writes the log in the form of
 // harness/F.6/SESSION.md (round 5a).
 //
-// The start (the plan of round five, section 2, part 0): the start lines, the trial of the
-// scene's means, the face and the atlas, the replies of `mid` and `full`, the scenes of the
-// three sheets built and drawn once, and the leg `shader-check`. Then the legs that run by
-// themselves: speed (`far-60k`, `pinch-60k`, `most-13k`, `most-60k`, `most-wide`) and
-// steadiness (`slide-far`, `slide-read`, `slide-near`, `pinch-steps`). A scripted run
-// (`--scripted`) makes them with legs of a few seconds, passes each panel by itself, writes no
-// answer, and ends by itself. It never goes to full screen and never puts the machine to sleep.
+// The session, part by part (the plan of round five, section 2):
+// 0. The start: the start lines, the trial of the scene's means, the face and the atlas, the
+//    replies of `mid` and `full`, the scenes of the three sheets built and drawn once, and the
+//    leg `shader-check`. Where the `power` line does not say mains power with Low Power Mode
+//    off, a screen says so first and waits for Return. Where the bundled face is missing in a
+//    session by hand, a plain screen says so and the session ends.
+// 1. Reading (`owner-read`): the owner reads the first day's sheet, sets `read_px`, the height
+//    of a character and `unmet_ink` by eye, keeps them, and answers two questions. Every later
+//    leg runs on the values kept.
+// 2. Speed: five legs that run by themselves, then the owner's `owner-far` and `owner-most`.
+// 3. Steadiness: four legs that run by themselves, then the owner's `owner-steady`.
+// 4. The marks (`owner-marks`).
+//
+// A scripted run (`--scripted`) goes through the same order with no hand: legs of a few
+// seconds, the reading part played by presses of its keys, every panel shown for a moment and
+// passed by itself, no leg of the owner's and no answer. It never goes to full screen and
+// never puts the machine to sleep.
 
 import { reading } from "./count.js";
 import { invoke, line, raw, flush, num } from "./log.js";
 import { ask, sameSheet } from "./reply.js";
-import { makeApplication, readPixel, channelDiff, channels, strength, PAPER, BLANK } from "./draw.js";
+import { makeApplication, readPixel, channels, strength, PAPER, BLANK } from "./draw.js";
 import { Atlas } from "./atlas.js";
 import { drawPictures, pictureSource } from "./marks.js";
 import { Scene, P_NEAR, SQUARES_PX, SLID_KINDS } from "./scene.js";
@@ -26,10 +36,21 @@ const PIXI = window.PIXI;
 const LEG_S = 20;
 const SCRIPTED_LEG_S = 3;
 const OWNER_S = 30;
+const STEADY_S = 60;
+/** The reading part's leg ends by the key Return, or after this. */
+const READ_S = 600;
 /** The leg `wake`, of the sleep part. */
 const WAKE_S = 10;
 /** How long a scripted run shows a panel before it passes it. */
 const PANEL_MS = 1500;
+/**
+ * The presses a scripted run plays in the reading part (the plan's section 9): each of the
+ * three values one step up and back, Q twice and R once, then Return; the first after
+ * PLAYED_FROM_MS of the leg, then one every PLAYED_EVERY_MS.
+ */
+const PLAYED = ["]", "[", "'", ";", "0", "9", "q", "q", "r", "Enter"];
+const PLAYED_FROM_MS = 1500;
+const PLAYED_EVERY_MS = 300;
 const REPLIES = 10;
 /**
  * The room that unit F.1's page leaves above and beneath its stage, in points: 900 less the
@@ -44,6 +65,15 @@ const STAGE_TOP = 12;
 const COUNTS_STAGE = { width: 1400, height: 813 };
 /** File 08 section 4.16's starting values, which the reading part of round 5a may change. */
 const STARTING = { readLow: 6, readHigh: 8, height: 0.92, unmet: 0.5 };
+/**
+ * The values the owner sets in the reading part (the plan's section 2, part 1): each one's
+ * least, greatest and step. The upper end of `read_px` stays a third over its lower end, the
+ * shape of 4.16's 6 to 8.
+ */
+const READ_LOW = { least: 3, most: 16, step: 0.25 };
+const HIGH_OVER_LOW = 4 / 3;
+const HEIGHT = { least: 0.7, most: 1.1, step: 0.02 };
+const UNMET = { least: 0.1, most: 0.9, step: 0.05 };
 /** `zoom_step`, and `p_most` over the lower end of `read_px` (the plan's section 3). */
 const ZOOM_STEP = 1.5;
 const MOST_OVER_LOW = 1.01;
@@ -57,6 +87,8 @@ const SLID_SIDE = 8;
 const SLID_NEAR = 3;
 /** The frames of each read of `shader-check`; the last of them is read. */
 const SHADER_FRAMES = 3;
+/** The parts of a session, for the panels' titles. */
+const PARTS = 5;
 
 const element = (id) => document.getElementById(id);
 let canvas = element("stage");
@@ -82,7 +114,6 @@ const states = {};
  * restorations, and the moment of the last loss.
  */
 const contextSeen = { lost: 0, restored: 0, lostAt: null };
-
 function clearContextSeen() {
   contextSeen.lost = 0;
   contextSeen.restored = 0;
@@ -108,6 +139,9 @@ function show(title, html, place = "middle", selectable = false) {
 function hide() {
   element("panel").className = "";
 }
+
+/** A panel's title within the session's parts. */
+const partTitle = (n, what) => `Part ${n} of ${PARTS}: ${what}`;
 
 /** The band beneath the stage: what the page says while a leg runs. */
 function note(text) {
@@ -144,6 +178,11 @@ function codeOf(key) {
   return Object.keys(SIGNS).find((code) => SIGNS[code] === key) ?? key;
 }
 
+/** A key pressed by a scripted run: sent to the page's listeners as a key pressed in the window is. */
+function play(k) {
+  window.dispatchEvent(new KeyboardEvent("keydown", { code: codeOf(k), key: k }));
+}
+
 /**
  * Waits for one of `keys` (as `keyOf` names them) and returns it. A scripted run shows the
  * panel for PANEL_MS and then passes it by `scripted`, a key sent to this same listener as a
@@ -167,7 +206,7 @@ function key(keys, scripted = null) {
       setTimeout(() => {
         line("panel", { title, key: scripted });
         tell(`the panel "${title}" passed by the key ${scripted}`);
-        window.dispatchEvent(new KeyboardEvent("keydown", { code: codeOf(scripted), key: scripted }));
+        play(scripted);
       }, PANEL_MS);
     }
   });
@@ -249,7 +288,20 @@ function layoutStage(kind) {
 /** The camera of an owner's leg, moved by two fingers on the trackpad. */
 const hands = { on: false, camera: null, min: 0, max: 0, slides: 0, pinches: 0, gesture: null, scene: null };
 
-/** A pinch to `p` about a point of the window (`sx`, `sy`, in px). */
+/**
+ * Gives the owner's hands `scene` with the camera `camera` (kept by reference, so that a sheet
+ * left and shown again keeps its place), `p` held between `min` and `max`.
+ */
+function setHands(scene, camera, min, max) {
+  hands.scene = scene;
+  hands.camera = camera;
+  hands.min = min;
+  hands.max = max;
+  hands.gesture = null;
+  zoomAt(camera.p);
+}
+
+/** A pinch to `p` about a point of the window (`sx`, `sy`, in px), or about the stage's centre. */
 function zoomAt(p, sx, sy) {
   const c = hands.camera;
   const next = Math.min(hands.max, Math.max(hands.min, p));
@@ -355,12 +407,28 @@ function furthestP(scene, v = values) {
   return Math.min(wholeP(scene), pFar);
 }
 
+/**
+ * How a sheet opens by 4.7, on the stage and at the values in force: at the whole sheet's size,
+ * or at the upper end of `read_px` where that is nearer, with its middle at the stage's centre.
+ */
+function opening(scene) {
+  const whole = wholeP(scene);
+  return { p: Math.max(whole, values.readHigh), whole, how: whole >= values.readHigh ? "whole" : "middle" };
+}
+
 /** Puts a scene on the stage, alone. */
 function activate(scene) {
   for (const other of Object.values(scenes)) {
     if (other !== scene && other.view.parent) app.stage.removeChild(other.view);
   }
   if (!scene.view.parent) app.stage.addChild(scene.view);
+}
+
+/** Draws one frame of `scene` at `camera` with the values `v`, outside any leg. */
+function drawStill(scene, camera, v = values) {
+  activate(scene);
+  scene.prepare(camera, v, stage, window.devicePixelRatio);
+  app.render();
 }
 
 /** The pixels of a square of `n` device px of the frame just drawn, its upper left at (x0, y0). */
@@ -800,7 +868,8 @@ async function shaderCheck() {
 
 /**
  * Loads the bundled face from the app's own origin and checks it. Returns the face line's
- * fields and the family to draw with.
+ * fields and the family to draw with: the bundled face, the system's `PingFang SC` as a
+ * stand-in in a scripted run that lacks it, or null in a session by hand that lacks it.
  */
 async function loadFace() {
   const name = plan.face.name ?? "none";
@@ -872,6 +941,13 @@ async function makeAtlas() {
   await flush();
 }
 
+/** The marks' pictures, drawn once and kept. */
+function makePictures() {
+  pictures = { ...drawPictures(window.devicePixelRatio) };
+  pictures.source = pictureSource(PIXI, pictures);
+  pictures.cellPx = pictures.cell / window.devicePixelRatio;
+}
+
 /** Statement 5: each of `mid` and `full` asked for ten times as JSON and ten times as bytes. */
 async function askReplies() {
   for (const sheet of ["mid", "full"]) {
@@ -899,13 +975,18 @@ async function askReplies() {
   replies.day = (await ask("day", "json")).reply;
 }
 
+/** A sheet's scene, from the reply and the states kept, with what the page holds now. */
+function buildScene(sheet) {
+  return new Scene(PIXI, { name: sheet, reply: replies[sheet], states: states[sheet], atlas, pictures, frame, means });
+}
+
 /** Builds the scene of every sheet, sends everything to the graphics chip and draws each once. */
 async function makeScenes() {
   const ratio = window.devicePixelRatio;
   for (const sheet of ["day", "mid", "full"]) {
     states[sheet] = await invoke("map_states", { sheet });
     const started = performance.now();
-    scenes[sheet] = new Scene(PIXI, { name: sheet, reply: replies[sheet], states: states[sheet], atlas, pictures, frame, means });
+    scenes[sheet] = buildScene(sheet);
     const built = performance.now() - started;
     scenes[sheet].prime(app.renderer);
     activate(scenes[sheet]);
@@ -968,90 +1049,401 @@ function waitForContext(kind, ms) {
   });
 }
 
-// ---------------------------------------------------------------- the session
+// ---------------------------------------------------------------- the session's furniture
+
+/** Whether the harness read mains power with Low Power Mode off as it started. */
+const onMains = (power) => power.source === "ac" && power.low_power === "0";
 
 /**
- * What the introduction says of the power source and Low Power Mode, as the harness read
- * them at its start (src/power.rs): nothing where both are as the sheet asks.
+ * The screen shown where the `power` line does not say mains power with Low Power Mode off: what
+ * was read, how to put it right, and that Return goes on all the same.
  */
-function powerNote(power) {
+function powerScreen(power) {
   const said = [];
-  if (power.source === "battery") {
-    said.push("The laptop is running on its battery. Plug in its power adapter.");
-  } else if (power.source !== "ac") {
-    said.push("The harness could not read whether the laptop is on mains power. Check that its power adapter is plugged in.");
-  }
-  if (power.low_power === "1") {
-    said.push("Low Power Mode is on. Turn it off in System Settings, under Battery, by setting Low Power Mode to Never.");
-  } else if (power.low_power !== "0") {
-    said.push("The harness could not read whether Low Power Mode is on. Check in System Settings, under Battery, that Low Power Mode is set to Never.");
-  }
-  if (said.length === 0) return "";
-  return `<p class="warn">${said.join(" ")} Then close the harness with <kbd>Command</kbd> and
-    <kbd>Q</kbd> and start it again. You may also go on as it is: the log keeps what the harness
-    read, beside the results.</p>`;
+  if (power.source === "battery") said.push("The laptop is running on its battery.");
+  else if (power.source !== "ac") said.push("The harness could not read whether the laptop is on mains power.");
+  if (power.low_power === "1") said.push("Low Power Mode is on.");
+  else if (power.low_power !== "0") said.push("The harness could not read whether Low Power Mode is on.");
+  return `<p class="warn">${said.join(" ")}</p>
+    <p>The speed of the map is measured on mains power with Low Power Mode off. Plug in the
+    laptop's power adapter, and in System Settings, under Battery, set Low Power Mode to Never.
+    Then close the harness with <kbd>Command</kbd> and <kbd>Q</kbd> and start it again: it reads
+    both only as it starts.</p>
+    <p>Or press <kbd>Return</kbd> to go on all the same. Everything is measured as it is, but the
+    two results of speed then have no verdict.</p>`;
+}
+
+/** An answer of the owner's, written only in a session by hand. */
+function answer(name, value) {
+  if (!plan.scripted) line("answer", { name, value });
 }
 
 /**
- * The owner's answer to a question, as 1 for yes and 0 for no. This is the one place that
- * writes an `answer` line, and a scripted run, which passes the question by N, writes none.
+ * The owner's answer to a question, as 1 for yes and 0 for no. A scripted run, which passes
+ * the question by N, writes no answer.
  */
-async function question(name, title, text, place = "middle") {
+async function question(name, title, text, place = "low") {
   show(title, `${text}<p>Press <kbd>Y</kbd> for yes or <kbd>N</kbd> for no.</p>`, place);
   const k = await key(["y", "n"], "n");
   const value = k === "y" ? 1 : 0;
-  if (name && !plan.scripted) {
-    line("answer", { name, value });
+  if (name) {
+    answer(name, value);
     await flush();
   }
   return value;
 }
 
 /**
- * An owner's leg: the camera starts at `start` and the owner's fingers move it, `p` kept
- * between `min` and `max`, for `secs`. A scripted run makes none.
+ * An owner's leg: the sheet drawn at `start` behind the panel, Return, then the owner's fingers
+ * move the camera, `p` kept between `min` and `max`, for `secs`. A scripted run shows the panel
+ * and passes it, and makes no leg of the owner's.
  */
 async function ownerLeg(name, scene, start, min, max, secs, title, html) {
-  show(title, `${html}<p>Press <kbd>Return</kbd> to begin.</p>`);
-  await key(["Enter"]);
-  hands.camera = { ...start };
-  hands.min = min;
-  hands.max = max;
+  drawStill(scene, start);
+  show(title, `${html}<p>Press <kbd>Return</kbd> to begin.</p>`, "low");
+  await key(["Enter"], "Enter");
+  if (plan.scripted) return;
   hands.slides = 0;
   hands.pinches = 0;
-  hands.gesture = null;
-  hands.scene = scene;
+  setHands(scene, { ...start }, min, max);
   hands.on = true;
-  await leg(name, scene, { secs, hand: true, pFrom: min, pTo: max, path: () => ({ ...hands.camera }), about: "Slide and pinch with two fingers." });
+  await leg(name, scene, {
+    secs,
+    hand: true,
+    pFrom: min,
+    pTo: max,
+    path: () => ({ ...hands.camera }),
+    about: "Slide and pinch with two fingers; F for a flicker, G for something late.",
+  });
   hands.on = false;
   // A line that the form does not list: how many events the fingers gave.
   line("input", { leg: name, slides: hands.slides, pinches: hands.pinches });
   await flush();
 }
 
+// ---------------------------------------------------------------- part 1: reading
+
+/** A value moved by one step up (`by` 1) or down (-1), held to its range, on its steps. */
+function stepped(value, range, by) {
+  const n = Math.min(Math.round(range.most / range.step), Math.max(Math.round(range.least / range.step), Math.round(value / range.step) + by));
+  return Math.round(n * range.step * 1e6) / 1e6;
+}
+
+/** The band of the reading part: the three values, the distance and the sheet, with their keys. */
+function readingBand(camera, sheet) {
+  const where = sheet === "day" ? "the first day's sheet" : "the sheet of 13,000 words";
+  return (
+    `Characters begin at ${values.readLow.toFixed(2)} and are in full at ${values.readHigh.toFixed(2)} px to a unit ([ and ]). ` +
+    `Height ${values.height.toFixed(2)} (; and '). Pale ink ${values.unmet.toFixed(2)} (9 and 0). ` +
+    `Now ${camera.p.toFixed(2)} px to a unit, on ${where} (Q). R: to where characters are in full. Return keeps the values.`
+  );
+}
+
 /**
- * A session, the owner's or a scripted run's. A scripted run makes every part that needs no
- * person, in legs of a few seconds; it shows each panel that a key passes for a moment and
- * passes it through the same function as the key; it makes no leg of the owner's, writes no
- * answer, and ends by itself. Its plan is the window's, so it never goes to full screen.
+ * Part 1, reading (the plan's section 2, part 1, and the leg `owner-read`): the first day's
+ * sheet opens as 4.7 opens a sheet; the owner reads with two fingers and with `=` and `-`, and
+ * sets three values by eye: `[` and `]` the lower end of `read_px`, whose upper end stays a
+ * third over it; `;` and `'` the height of a character; `9` and `0` `unmet_ink`. R brings the
+ * sheet to the upper end of `read_px`, and Q changes between `day` and `mid`; each sheet opens
+ * as 4.7 has it the first time it is shown, and keeps its place after. Every change of a value
+ * takes effect in the next frame, since all three are uniforms, and is written as a `set` line.
+ * Return keeps the values for the rest of the session, as `answer` lines and two `open` lines.
+ * A scripted run plays the presses of PLAYED.
  */
-async function session() {
+async function readingPart() {
+  part = "reading";
+  const title = partTitle(1, "reading");
+  /** Each sheet's camera in this part, from the first time it is shown. */
+  const where = {};
+  let sheet = "day";
+  const open = (name, kept) => {
+    const o = opening(scenes[name]);
+    line("open", { sheet: name, p: o.p, whole_p: o.whole, how: o.how, read_high: values.readHigh, kept });
+    return o;
+  };
+  const showSheet = (name) => {
+    if (!where[name]) where[name] = { cx: 0, cy: 0, p: open(name, 0).p };
+    sheet = name;
+    setHands(scenes[name], where[name], furthestP(scenes[name]), P_NEAR);
+  };
+  showSheet("day");
+  await flush();
+  drawStill(scenes.day, where.day);
+  show(
+    title,
+    `<p>The first day's sheet, in the bundled Chinese face. Read it as you like: slide with two
+     fingers, pinch to come nearer or go further, or press <kbd>=</kbd> and <kbd>-</kbd>.</p>
+     <p>Set three values by eye, so that the smallest characters can still be read:</p>
+     <ul>
+       <li><kbd>[</kbd> and <kbd>]</kbd> lower and raise the size at which characters begin to
+       show, by a quarter of a px to a unit. They are in full a third above it.</li>
+       <li><kbd>;</kbd> and <kbd>'</kbd> make each character smaller and larger.</li>
+       <li><kbd>9</kbd> and <kbd>0</kbd> make the characters of unmet words, on the white
+       tiles, paler and darker.</li>
+       <li><kbd>R</kbd> brings the sheet to the size at which characters are first in full.</li>
+       <li><kbd>Q</kbd> changes between the first day's sheet and a sheet of 13,000 words.</li>
+     </ul>
+     <p>The band beneath the sheet shows the values. When they are as you want them, press
+     <kbd>Return</kbd>: they are kept for the rest of the session. You have up to ten
+     minutes.</p>
+     <p>Press <kbd>Return</kbd> to begin.</p>`,
+  );
+  await key(["Enter"], "Enter");
+
+  let ended = false;
+  const changed = (name, value) => line("set", { name, value, at: sinceLegBegan(), p: hands.camera.p });
+  /** A change of `read_px`, which moves `p_far` and so the furthest view. */
+  const readTo = (low) => {
+    values.readLow = low;
+    values.readHigh = low * HIGH_OVER_LOW;
+    hands.min = furthestP(hands.scene);
+    zoomAt(hands.camera.p);
+  };
+  const onKey = (event) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const k = keyOf(event.code);
+    const valueKey = ["[", "]", ";", "'", "9", "0"].includes(k);
+    if (k === null || (event.repeat && !valueKey)) return;
+    if (k === "Enter") {
+      event.preventDefault();
+      ended = true;
+    } else if (k === "[" || k === "]") {
+      const next = stepped(values.readLow, READ_LOW, k === "]" ? 1 : -1);
+      if (next !== values.readLow) {
+        readTo(next);
+        changed("read_px_low", next);
+      }
+    } else if (k === ";" || k === "'") {
+      const next = stepped(values.height, HEIGHT, k === "'" ? 1 : -1);
+      if (next !== values.height) {
+        values.height = next;
+        changed("char_height", next);
+      }
+    } else if (k === "9" || k === "0") {
+      const next = stepped(values.unmet, UNMET, k === "0" ? 1 : -1);
+      if (next !== values.unmet) {
+        values.unmet = next;
+        changed("unmet_ink", next);
+      }
+    } else if (k === "q") {
+      showSheet(sheet === "day" ? "mid" : "day");
+      changed("sheet", sheet);
+    } else if (k === "r") {
+      zoomAt(values.readHigh);
+    }
+  };
+  window.addEventListener("keydown", onKey);
+  hands.slides = 0;
+  hands.pinches = 0;
+  hands.on = true;
+  if (plan.scripted) {
+    PLAYED.forEach((k, n) =>
+      setTimeout(() => {
+        tell(`the key ${k} played in the reading part`);
+        play(k);
+      }, PLAYED_FROM_MS + n * PLAYED_EVERY_MS),
+    );
+  }
+  // The leg's least `p`, as planned: the furthest view of either sheet at the least `read_px`.
+  const least = { readLow: READ_LOW.least };
+  const pFrom = Math.min(furthestP(scenes.day, least), furthestP(scenes.mid, least));
+  await leg("owner-read", () => scenes[sheet], {
+    secs: READ_S,
+    hand: true,
+    pFrom,
+    pTo: P_NEAR,
+    path: () => (ended ? null : { ...hands.camera }),
+    band: (camera) => readingBand(camera, sheet),
+  });
+  hands.on = false;
+  window.removeEventListener("keydown", onKey);
+  // A line that the form does not list: how many events the fingers gave.
+  line("input", { leg: "owner-read", slides: hands.slides, pinches: hands.pinches });
+
+  answer("read_px_low", values.readLow);
+  answer("read_px_high", values.readHigh);
+  answer("char_height", values.height);
+  answer("unmet_ink", values.unmet);
+  open("day", 1);
+  open("mid", 1);
+  await flush();
+  tell(`the values kept: read_px ${num(values.readLow)} to ${num(values.readHigh)}, height ${num(values.height)}, unmet_ink ${num(values.unmet)}`);
+  await question(
+    "readable",
+    title,
+    "<p>At the size where the range you set draws characters in full, they can be read. Is that so?</p>",
+  );
+  await question(
+    "pale_readable",
+    title,
+    "<p>At that size, the pale characters of an unmet word are plainly paler than the black ones, and can still be read. Is that so?</p>",
+  );
+}
+
+// ---------------------------------------------------------------- parts 2 to 4
+
+/** Part 2, speed: five legs by themselves, then the owner's two. */
+async function speedPart() {
+  part = "speed";
+  const title = partTitle(2, "speed");
+  show(
+    title,
+    `<p>Nothing to do for about two minutes: the page moves the map by itself. Watch it, and
+     press <kbd>F</kbd> or <kbd>G</kbd> as you see something. Then it asks for you twice.</p>
+     <p>Press <kbd>Return</kbd> to begin.</p>`,
+  );
+  await key(["Enter"], "Enter");
+  await far60k();
+  await pinch60k();
+  await most("most-13k", scenes.mid);
+  await most("most-60k", scenes.full);
+  await mostWide();
+  const full = scenes.full;
+  const far = furthestP(full);
+  await ownerLeg(
+    "owner-far",
+    full,
+    { cx: 0, cy: 0, p: far },
+    far,
+    values.readLow,
+    OWNER_S,
+    title,
+    `<p>The largest sheet, of 60,000 words, at its furthest view. For thirty seconds, move about
+     it with two fingers: slide to move, and pinch to come nearer, as far as the page lets you,
+     and further again.</p>`,
+  );
+  await question("stutter_far", title, "<p>Did the sheet stutter?</p>");
+  const pMost = values.readLow * MOST_OVER_LOW;
+  await ownerLeg(
+    "owner-most",
+    full,
+    { cx: 0, cy: 0, p: pMost },
+    values.readLow,
+    values.readHigh,
+    OWNER_S,
+    title,
+    "<p>The same sheet, at the size that puts the most characters on the screen. For thirty seconds, slide it with two fingers, and pinch a little.</p>",
+  );
+  await question("stutter_most", title, "<p>Did the sheet stutter?</p>");
+}
+
+/** Part 3, steadiness: four legs by themselves, then the owner's `owner-steady`. */
+async function steadinessPart() {
+  part = "steadiness";
+  const title = partTitle(3, "steadiness");
+  show(
+    title,
+    `<p>Nothing to do for about a minute: the page slides the sheet of 13,000 words slowly at
+     three sizes, then pinches it from the furthest view to the nearest and back. Watch it, and
+     press <kbd>F</kbd> the moment something blinks or flickers, and <kbd>G</kbd> the moment
+     something comes late, or appears or goes while the sheet only slides. Then it asks for
+     you.</p>
+     <p>Press <kbd>Return</kbd> to begin.</p>`,
+  );
+  await key(["Enter"], "Enter");
+  await slides();
+  await pinchSteps();
+  const mid = scenes.mid;
+  const far = furthestP(mid);
+  await ownerLeg(
+    "owner-steady",
+    mid,
+    { cx: 0, cy: 0, p: far },
+    far,
+    P_NEAR,
+    STEADY_S,
+    title,
+    `<p>For sixty seconds, move about the sheet with two fingers: slide it, and pinch from the
+     furthest view to the nearest and back, resting at sizes of your choice. Press <kbd>F</kbd>
+     the moment something blinks or flickers, and <kbd>G</kbd> the moment something comes late,
+     or appears or goes while the sheet only slides.</p>`,
+  );
+  await question(
+    "steady",
+    title,
+    "<p>Nothing blinked, nothing came late, and nothing came or went while the sheet only slid. Is that so?</p>",
+  );
+}
+
+/** Part 4, the marks (`owner-marks`): `mid` at its furthest view, with the regions' marks. */
+async function marksPart() {
+  part = "marks";
+  const title = partTitle(4, "the marks");
+  const mid = scenes.mid;
+  const far = furthestP(mid);
+  await ownerLeg(
+    "owner-marks",
+    mid,
+    { cx: 0, cy: 0, p: far },
+    far,
+    values.readLow,
+    OWNER_S,
+    title,
+    `<p>The sheet of 13,000 words at its furthest view, with the marks of its regions: each a
+     picture on a round disc. The pictures are stand-ins, drawn for the design, and not the
+     program's own. For thirty seconds, look at them. You may slide, and pinch a little nearer,
+     but not as far as the characters.</p>`,
+  );
+  await question("marks_clear", title, "<p>The marks read as marks, and not as clutter. Is that so?</p>");
+}
+
+// ---------------------------------------------------------------- the session
+
+/**
+ * The start lines that follow the introduction: the stage, the face, the sheets, the trial of
+ * the scene's means, the atlas and the marks' pictures.
+ */
+async function startParts(face) {
+  await makeApp();
+  layoutStage("file07");
+  line("face", face.fields);
+  for (const each of plan.sheets) raw(each);
+  await flush();
+  family = face.family;
+  part = "trial";
+  show("Starting", "<p>Nothing to do: the page tries its means of drawing, for about ten seconds.</p>", "low");
+  await painted();
+  const tried = await runTrials(PIXI, app, stage, plan.face.characters, family);
+  means = tried.means;
+  await flush();
+  part = "atlas";
+  show("Starting", "<p>Nothing to do: the page draws the characters, for up to a minute.</p>", "low");
+  await makeAtlas();
+  makePictures();
+}
+
+/**
+ * A session, the owner's or a scripted run's, in the parts of the plan's section 2. A scripted
+ * run shows each panel for a moment and passes it through the same function as the key; it
+ * makes no leg of the owner's, writes no answer, never goes to full screen and never sleeps,
+ * and ends by itself.
+ */
+async function session(face) {
   const { scripted } = plan;
+  if (!onMains(plan.power)) {
+    show("Mains power", powerScreen(plan.power));
+    await key(["Enter"], "Enter");
+  }
   show(
     "F.6: the map at full size",
     `<p>This session measures whether the map of file 08 can be drawn at full size on this
-     machine. Most of it needs nothing but waiting; the page says when it needs you.</p>
-     <p>Before you begin: the laptop on mains power with Low Power Mode off, on its own
-     display, other applications closed, and nothing of the build running.</p>
-     ${powerNote(plan.power)}
-     <p>Press <kbd>Return</kbd> to begin.</p>`,
+     laptop: the speed of a sheet of 60,000 words, whether anything blinks or comes late while
+     the sheet moves, the reading of the bundled Chinese face, the regions' marks, and the
+     drawing after the machine sleeps. It takes about twenty minutes, in five parts. Most of it
+     needs nothing but waiting; the page says when it needs you.</p>
+     <p>Whenever the map moves, by itself or by your fingers, press <kbd>F</kbd> the moment
+     something blinks or flickers, and <kbd>G</kbd> the moment something comes late, or appears
+     or goes while the sheet only slides. Press them as often as you see it.</p>
+     <p>Before you begin: the laptop on mains power with Low Power Mode off, on its own display,
+     other applications closed, and nothing of the build running.</p>
+     <p>Press <kbd>Return</kbd> to begin. The window goes to full screen.</p>`,
   );
   await key(["Enter"], "Enter");
   if (!scripted) {
     await invoke("set_full", { on: true });
     await settle();
   }
-
+  await startParts(face);
   part = "start";
   show("Starting", "<p>Nothing to do: wait while the page prepares the sheets, about a minute.</p>");
   await painted();
@@ -1060,49 +1452,10 @@ async function session() {
   hide();
   part = "shader";
   await shaderCheck();
-
-  part = "speed";
-  show("Speed", "<p>Nothing to do for about two minutes: the page moves the map by itself.</p>");
-  await key(["Enter"], "Enter");
-  await far60k();
-  await pinch60k();
-  await most("most-13k", scenes.mid);
-  await most("most-60k", scenes.full);
-  await mostWide();
-  if (!scripted) {
-    const full = scenes.full;
-    const far = furthestP(full);
-    await ownerLeg(
-      "owner-far",
-      full,
-      { cx: 0, cy: 0, p: far },
-      far,
-      values.readLow,
-      OWNER_S,
-      "Speed: the largest sheet far out",
-      "<p>For thirty seconds, move about the sheet with two fingers: slide to move, and pinch to come nearer or go further.</p>",
-    );
-    await question("stutter_far", "Speed: the largest sheet far out", "<p>Did the sheet stutter?</p>");
-    const pMost = values.readLow * MOST_OVER_LOW;
-    await ownerLeg(
-      "owner-most",
-      full,
-      { cx: 0, cy: 0, p: pMost },
-      values.readLow,
-      values.readHigh,
-      OWNER_S,
-      "Speed: the most characters",
-      "<p>For thirty seconds, slide the sheet with two fingers, and pinch a little.</p>",
-    );
-    await question("stutter_most", "Speed: the most characters", "<p>Did the sheet stutter?</p>");
-  }
-
-  part = "steadiness";
-  show("Steadiness", "<p>Nothing to do for about a minute: the page moves the map by itself.</p>");
-  await key(["Enter"], "Enter");
-  await slides();
-  await pinchSteps();
-
+  await readingPart();
+  await speedPart();
+  await steadinessPart();
+  await marksPart();
   await done();
 }
 
@@ -1189,50 +1542,24 @@ async function startLines() {
   await flush();
 }
 
-/**
- * The start lines that follow: the stage, the face, the sheets, the trial of the scene's means
- * and the atlas. Returns false where the session cannot go on: the bundled face is missing in
- * a session by hand.
- */
-async function startParts() {
-  await makeApp();
-  layoutStage("file07");
-  const face = await loadFace();
-  line("face", face.fields);
-  for (const each of plan.sheets) raw(each);
-  await flush();
-  if (face.family === null) {
-    show("The bundled face is missing", "<p>The bundled face is missing. Tell the lead.</p>");
-    return false;
-  }
-  family = face.family;
-  part = "trial";
-  show("Starting", "<p>Nothing to do: the page tries its means of drawing, for about ten seconds.</p>", "low");
-  await painted();
-  const tried = await runTrials(PIXI, app, stage, plan.face.characters, family);
-  means = tried.means;
-  await flush();
-  part = "atlas";
-  show("Starting", "<p>Nothing to do: the page draws the characters, for up to a minute.</p>", "low");
-  await makeAtlas();
-  pictures = { ...drawPictures(window.devicePixelRatio) };
-  pictures.source = pictureSource(PIXI, pictures);
-  pictures.cellPx = pictures.cell / window.devicePixelRatio;
-  return true;
-}
-
 async function main() {
   plan = await invoke("harness_plan", { width: window.innerWidth, height: window.innerHeight });
   await startLines();
   if (!PIXI || !PIXI.Application) {
     throw new Error("PixiJS is not on the page: run the sheet's set-up command, then build again");
   }
-  if (!(await startParts())) {
+  const face = await loadFace();
+  if (face.family === null) {
+    // A session by hand without the bundled face: statements 3 and 12 are about that face, so
+    // the harness does not fall back to the system's, and the session ends here.
+    line("face", face.fields);
+    await flush();
+    show("The bundled face is missing", "<p>The bundled face is missing. Tell the lead.</p><p>Press <kbd>Return</kbd> to close the harness.</p>");
     await key(["Enter"]);
     await invoke("finish", { code: 1 });
     return;
   }
-  await session();
+  await session(face);
 }
 
 main().catch(failed);
