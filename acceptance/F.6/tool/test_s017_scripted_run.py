@@ -20,6 +20,9 @@ file with the network unused, and every command of these tests runs under `F6_CU
   `family` line in each family leg (of 100 words or more in the first two); four named tiles and four choices in
   `owner-named`, with an `early-touch`, a cancelled choice and a right one; in `owner-family` the `set` lines 150, 120,
   150 and 180, a family lit by touch and one that never arrived in full; and `played` lines of events, touches and keys;
+- the lines the run writes to check itself say right, each with at least one of its kind (`scroll-check` of a slide
+  right and one down, `pinch-check` about a point off the stage's middle, `flip-check`, `hit-check`, `played-outside`,
+  `marker-check`, `family-check`; SESSION.md, "The lines of a scripted run alone");
 - the harness's source holds the calls on the pointer in `src/pad/cursor.rs` alone, and holds nowhere any call that
   posts an event to the system, makes a mouse, key or scroll event, taps the system's events, or hides, locks or moves
   the pointer otherwise (the plan's two lists).
@@ -383,6 +386,99 @@ class ScriptedRun(unittest.TestCase):
         lit = [f for f in frames if f.get("fam") == "1"]
         self.assertTrue(lit, "no frame with fam=1: the families were never built in a scripted run")
         self.assertEqual([], [f for f in lit if int(f.get("uploads", "0")) < 1], "a frame that builds a family has uploads of at least 1")
+
+
+class SelfChecks(unittest.TestCase):
+    """The lines that a scripted run writes to check itself (SESSION.md, "The lines of a scripted run alone"). Each is
+    held to the value that says right, and at least one of each kind must be there: a run in which one says wrong, or
+    in which none is written, does not pass."""
+
+    @staticmethod
+    def lines(kind: str) -> list[dict[str, str]]:
+        return [f for k, f in seventeen().log() if k == kind]
+
+    def test_s017_the_check_of_a_slide_to_the_right_says_right(self) -> None:
+        # Wrong if: no `scroll-check` of `dx=100` was written, the event never came back, or the sheet's middle did not
+        # move right for a positive `dx` (the sign of a slide).
+        found = [f for f in self.lines("scroll-check") if "right" in f]
+        self.assertTrue(found, "no `scroll-check` line with a `right` field")
+        for f in found:
+            with self.subTest(line=f):
+                self.assertEqual("1", f.get("came"), f)
+                self.assertEqual("1", f.get("right"), f)
+
+    def test_s017_the_check_of_a_slide_down_says_the_sheet_moved_down(self) -> None:
+        # Wrong if: no `scroll-check` of `dx=0 dy=100` was written (the page tries a slide's sign across alone), the
+        # event never came back, or the sheet's middle did not move down on the stage for a positive `dy`.
+        found = [f for f in self.lines("scroll-check") if "down" in f]
+        self.assertTrue(found, "no `scroll-check` line with a `down` field: a slide up and down was never tried")
+        for f in found:
+            with self.subTest(line=f):
+                self.assertEqual(0.0, float(f.get("dx", "nan")), f)
+                self.assertEqual(100.0, float(f.get("dy", "nan")), f)
+                self.assertEqual("1", f.get("came"), f)
+                self.assertEqual("1", f.get("down"), f)
+                self.assertGreater(float(f.get("moved_px", "nan")), 0, f)
+
+    def test_s017_the_check_of_a_pinch_about_a_point_off_the_middle_holds_the_point(self) -> None:
+        # Wrong if: no `pinch-check` line was written, its point is the stage's middle (or not a quarter of the stage's
+        # width and height from it), the size did not change, or the sheet's point under the pinch's point moved by 1 px
+        # or more.
+        found = self.lines("pinch-check")
+        self.assertTrue(found, "no `pinch-check` line: a pinch about a point that is not the stage's middle was never tried")
+        for f in found:
+            with self.subTest(line=f):
+                self.assertAlmostEqual(0.25, abs(float(f.get("x", "nan")) - 0.5), places=6, msg=f"{f}")
+                self.assertAlmostEqual(0.25, abs(float(f.get("y", "nan")) - 0.5), places=6, msg=f"{f}")
+                self.assertNotEqual(float(f.get("p_before", "nan")), float(f.get("p_after", "nan")), f)
+                self.assertLess(float(f.get("moved_px", "nan")), 1.0, f)
+                self.assertEqual("1", f.get("held"), f)
+
+    def test_s017_the_flip_check_says_the_touch_came_back_below_the_middle(self) -> None:
+        # Wrong if: no `flip-check` line was written, or its `below` is not 1: a touch played low on the trackpad did
+        # not come back low (the flip of y), or the tile under it does not lie below the stage's centre.
+        found = self.lines("flip-check")
+        self.assertTrue(found, "no `flip-check` line")
+        for f in found:
+            with self.subTest(line=f):
+                self.assertEqual("1", f.get("below"), f)
+
+    def test_s017_the_hit_check_finds_the_same_tile_as_a_search_of_the_whole_sheet_at_every_point(self) -> None:
+        # Wrong if: no `hit-check` line was written, no point was tried, or the index and the plain search disagree
+        # at a point (`agree` below `points`).
+        found = self.lines("hit-check")
+        self.assertTrue(found, "no `hit-check` line")
+        for f in found:
+            with self.subTest(line=f):
+                self.assertGreater(int(f.get("points", "0")), 0, f)
+                self.assertEqual(f.get("points"), f.get("agree"), f)
+
+    def test_s017_a_lift_outside_a_block_on_paper_was_played(self) -> None:
+        # Wrong if: no `played-outside` line was written, or its `paper` is not 1: no tile with paper beside it was found
+        # to play the lift outside.
+        found = self.lines("played-outside")
+        self.assertTrue(found, "no `played-outside` line")
+        for f in found:
+            with self.subTest(line=f):
+                self.assertEqual("1", f.get("paper"), f)
+
+    def test_s017_every_marker_check_reads_azurite_for_the_ring_and_for_the_selected_tile(self) -> None:
+        # Wrong if: no `marker-check` line was written for the ring or for the selected tile, or a pixel read back
+        # differs from Azurite in any channel (`diff` not 0).
+        found = self.lines("marker-check")
+        self.assertEqual({"ring", "selected"}, {f.get("what") for f in found} & {"ring", "selected"}, f"{found}")
+        for f in found:
+            with self.subTest(line=f):
+                self.assertEqual("0", f.get("diff"), f)
+
+    def test_s017_every_family_check_that_was_made_reads_azurite(self) -> None:
+        # Wrong if: no `family-check` line has a `diff`, or one has a `diff` that is not 0. A line with `got=none` (no bar
+        # on the stage in that leg's first full frame) made no check, and says neither right nor wrong.
+        made = [f for f in self.lines("family-check") if "diff" in f]
+        self.assertTrue(made, "no `family-check` line with a `diff`")
+        for f in made:
+            with self.subTest(line=f):
+                self.assertEqual("0", f.get("diff"), f)
 
 
 class Reckoning(unittest.TestCase):
