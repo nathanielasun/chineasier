@@ -17,6 +17,8 @@ pub mod core;
 pub mod cursor;
 #[path = "pad/durations.rs"]
 pub mod durations;
+#[path = "pad/guard.rs"]
+pub mod guard;
 #[path = "pad/keys.rs"]
 pub mod keys;
 #[path = "pad/lock.rs"]
