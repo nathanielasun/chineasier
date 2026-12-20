@@ -25,7 +25,8 @@
 //! The pad, carried from unit F.1, is the library `f6_harness` (`src/lib.rs`, `src/pad/`). What
 //! the process is, a run with the pad (`--sitting 5b`) or without it (every other start), is set
 //! first thing (`pad/run.rs`). Every start with a window takes the session's lock before its
-//! folder is made, ending with status 75 where another session holds it.
+//! folder is made, ending with status 75 where another session holds it, and writes the pad's
+//! own log, `pad.jsonl`, beside the session's.
 
 mod panel;
 mod place;
@@ -46,6 +47,8 @@ use serde::Serialize;
 use tauri::ipc::{InvokeResponseBody, Response};
 use tauri::{AppHandle, LogicalSize, State, WebviewWindow};
 
+use f6_harness::clock::wall_ms;
+use f6_harness::fields;
 use f6_harness::lock::{LOCK_HELD_STATUS, lock_named, take_lock};
 use panel::Panel;
 use power::Power;
@@ -584,6 +587,24 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
     let name = session.name.clone();
     let folder = session.folder.clone();
     println!("f6-harness: the session is {name}");
+    // The pad's own log, beside the session's (harness/F.6/SESSION.md, `pad.jsonl`), opened in
+    // every start with a window; its first line is this start's.
+    f6_harness::log::open(&folder.join("pad.jsonl"))?;
+    f6_harness::log::set_part(0, "");
+    f6_harness::log::put(
+        "diag",
+        fields! {
+            "name" => "start", "pid" => std::process::id(), "commit" => session::COMMIT,
+            "tree_clean" => session::TREE_CLEAN, "round" => round.word(), "scripted" => i32::from(scripted),
+            "pad" => i32::from(f6_harness::run::pad()), "wall_ms" => wall_ms(),
+        },
+    );
+    let sitting = match round {
+        Round::A => Some("5a"),
+        Round::B => Some("5b"),
+        Round::Both | Round::Sleep => None,
+    };
+    f6_harness::commands::started(&name, scripted, sitting);
     // Read once, as the harness starts, and written into the `power` line.
     let power = Power::read();
     let line = power.line();
@@ -618,9 +639,15 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
             note,
             set_full,
             sleep_machine,
-            finish
+            finish,
+            f6_harness::commands::pad_hello,
+            f6_harness::commands::pad_part,
+            f6_harness::commands::now
         ])
         .setup(move |app| {
+            // In every run with a window: the handle by which the played events, and later the
+            // pad's own ends of a hold, reach the main thread, where the core lives.
+            f6_harness::mode::set_app(app.handle().clone());
             let window = tauri::WebviewWindowBuilder::new(
                 app,
                 "main",
@@ -654,6 +681,8 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
         .build(tauri::generate_context!())?;
     let returned = app.run_return(|_, _| {});
     ENDING.store(true, Ordering::SeqCst);
+    // Every line of the pad's log on the disk before the folder is printed.
+    f6_harness::log::flush();
     // The last line, at every end of the window: the session's folder, and nothing else.
     println!("{}", folder.display());
     let asked = STATUS.load(Ordering::SeqCst);

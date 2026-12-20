@@ -9,6 +9,8 @@
 pub mod capture;
 #[path = "pad/clock.rs"]
 pub mod clock;
+#[path = "pad/commands.rs"]
+pub mod commands;
 #[path = "pad/core.rs"]
 pub mod core;
 #[path = "pad/lock.rs"]
