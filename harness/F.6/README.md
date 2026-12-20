@@ -123,13 +123,25 @@ nearer or go further. The keys `=` and `-` bring it nearer and further by a step
   - Q changes between the first day's sheet and a sheet of 13,000 words, and back. Each
     keeps its place when you leave it.
 
-  The band beneath the sheet shows the three values and how near the sheet is. When they
-  are as you want them, press Return again: this later Return keeps them for the rest of the
-  session. A Return in the first two seconds after the one that began the reading does
-  nothing, so a second press by habit does not end the reading. Then two
-  questions, each answered with Y for yes or N for no. First: at the size where the range
-  you set draws characters in full, they can be read. Second: at that size, the pale
-  characters of an unmet word are plainly paler than the black ones, and can still be read.
+  The band beneath the sheet shows the three values and how near the sheet is. Before you
+  keep the values, press R on each of the two sheets, the first day's and the sheet of
+  13,000 words, and look at its characters there: R brings the sheet to the size at which
+  the two questions below ask you to read.
+
+  If you set the size at which characters begin low, you may see faint specks between the
+  small characters. Go on with the session all the same, and afterwards tell the lead that
+  you saw them and at about what size: they are worth a word.
+
+  When the values are as you want them, press Return again: this later Return keeps them
+  for the rest of the session. A Return in the first two seconds after the one that began
+  the reading does nothing, so a second press by habit does not end the reading.
+
+  After that Return the page shows the larger sheet, of 13,000 words, on its middle and
+  still, at the size at which the range you kept draws characters in full: the size the two
+  questions speak of. The questions stand low on the screen beneath it, each answered with
+  Y for yes or N for no. First: at the size where the range you set draws characters in
+  full, they can be read. Second: at that size, the pale characters of an unmet word are
+  plainly paler than the black ones, and can still be read.
 - **Part 2 of 5: speed.** Press Return to begin. For about two minutes the page moves the
   map by itself: the sheet of 60,000 words from far out, then coming nearer and going back,
   then the sizes at which the most characters are on the screen, the last of them for
@@ -164,10 +176,14 @@ nearer or go further. The keys `=` and `-` bring it nearer and further by a step
   terminal then shows the same folder as its last line. Tell the lead that the session is
   done, and give that folder.
 
-If something goes wrong, the window says what, and the log keeps what was measured until
-then. Close the window with Command and Q and start again with the same command: each
-start makes a new session. If the window says that PixiJS is not on the page, run the two
-copy commands and the build command above again.
+If something goes wrong, the window says what. You may close the window at any time with
+Command and Q. The log then keeps every part that was finished and every answer you gave,
+but the lines of the stretch under way, while the sheet was moving by itself or under your
+fingers, are lost. In part 1 the reading is such a stretch until the Return that keeps the
+values: press that Return first and then close the window, or the values you set are lost
+with it. Start again with the same command: each start makes a new session. If the window
+says that PixiJS is not on the page, run the two copy commands and the build command above
+again.
 
 ## If the sleep part goes wrong
 
