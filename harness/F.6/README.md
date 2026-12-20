@@ -181,8 +181,10 @@ If something goes wrong, the window says what. You may close the window at any t
 Command and Q. The log then keeps every part that was finished and every answer you gave,
 but the lines of the stretch under way, while the sheet was moving by itself or under your
 fingers, are lost. In part 1 the reading is such a stretch until the Return that keeps the
-values: press that Return first and then close the window, or the values you set are lost
-with it. Start again with the same command: each start makes a new session. If the window
+values: press that Return, wait until the sheet of 13,000 words and the first question
+stand on the screen, and only then close the window, or the values you set are lost with it.
+The values are written to the log a moment after that Return, once the page has worked out and
+sent the lines of the leg. Start again with the same command: each start makes a new session. If the window
 says that PixiJS is not on the page, run the two copy commands and the build command above
 again.
 
