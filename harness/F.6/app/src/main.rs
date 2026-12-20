@@ -565,8 +565,9 @@ fn finish(app: AppHandle, code: i32) {
 fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
     let scripted = round.scripted();
     // The session's lock, first, before the session's folder is made, so that a start refused
-    // while another session runs leaves no folder behind (`pad/lock.rs`). Held to the end.
-    let _lock = match take_lock() {
+    // while another session runs leaves no folder behind (`pad/lock.rs`). Held to the end, and
+    // handed to the watcher in a run with the pad, which holds it while it watches.
+    let lock = match take_lock() {
         Ok(Some(lock)) => lock,
         Ok(None) => {
             eprintln!(
@@ -605,6 +606,10 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
         Round::Both | Round::Sleep => None,
     };
     f6_harness::commands::started(&name, scripted, sitting);
+    // The pad's half of the start: the permit, granted by `--sitting 5b` alone, the attach of an
+    // ordinary start, the guard, the watcher and the ticker, each of which makes no call and puts
+    // nothing in place outside a run with the pad (`pad/commands.rs`, `start`).
+    f6_harness::commands::start(&folder, &lock);
     // Read once, as the harness starts, and written into the `power` line.
     let power = Power::read();
     let line = power.line();
@@ -651,10 +656,20 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
             f6_harness::played::play_events,
             f6_harness::played::play_key
         ])
+        .on_window_event(|_window, event| {
+            // The window's events in a run with the pad alone (the plan of round 5b, section 5).
+            if !f6_harness::run::pad() {
+                return;
+            }
+            match event {
+                tauri::WindowEvent::Focused(on) => f6_harness::commands::focus(*on),
+                tauri::WindowEvent::Moved(_) => f6_harness::mode::repark("moved"),
+                tauri::WindowEvent::Resized(_) => f6_harness::mode::repark("resized"),
+                tauri::WindowEvent::CloseRequested { .. } => f6_harness::mode::leave("closed", true),
+                _ => {}
+            }
+        })
         .setup(move |app| {
-            // In every run with a window: the handle by which the played events, and later the
-            // pad's own ends of a hold, reach the main thread, where the core lives.
-            f6_harness::mode::set_app(app.handle().clone());
             let window = tauri::WebviewWindowBuilder::new(
                 app,
                 "main",
@@ -664,6 +679,11 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
             .inner_size(WINDOW_WIDTH, WINDOW_HEIGHT)
             .center()
             .build()?;
+            // The pad's half of the setup: in every run with a window, the handle by which the
+            // played events and the pad's own ends of a hold reach the main thread, where the
+            // core lives; and the native view, the key monitor and the observers, each of which
+            // puts nothing in place outside a run with the pad (`pad/commands.rs`, `setup`).
+            f6_harness::commands::setup(app.handle(), &window)?;
             if scripted {
                 // A scripted run's window takes the screen's area under the menu bar, and goes
                 // to no full screen.
@@ -686,7 +706,17 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
             Ok(())
         })
         .build(tauri::generate_context!())?;
-    let returned = app.run_return(|_, _| {});
+    let returned = app.run_return(|_, event| {
+        if let tauri::RunEvent::Exit = event {
+            // The pad let go, the watcher told that the end is chosen, and every line of the
+            // pad's log on the disk, before the folder is printed. Outside a run with the pad the
+            // first makes no call and the second has no watcher to tell.
+            f6_harness::mode::leave("exit", true);
+            f6_harness::log::put("diag", fields! {"name" => "exit"});
+            f6_harness::watcher::bye();
+            f6_harness::log::flush();
+        }
+    });
     ENDING.store(true, Ordering::SeqCst);
     // Every line of the pad's log on the disk before the folder is printed.
     f6_harness::log::flush();
