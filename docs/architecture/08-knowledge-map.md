@@ -1677,9 +1677,8 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      square, and with a quarter at the upper end of `lod_char_px`. A made-up table small
      enough for its furthest view to be that size or nearer opens whole (4.5).
 4. **The hand.** With the pad taken:
-   - A touch selects the tile under it, a slide moves the selection, and a lift, which
-     is read at the touch's last point and not at the position its `up` carries (4.8), keeps
-     it. A lift over paper leaves nothing selected.
+   - A touch selects the tile under it, a slide moves the selection, and a lift keeps
+     what was selected just before it (4.8). Where that was paper, nothing is selected.
    - A touch at the middle of `read_px` or nearer selects a tile, by the block that holds
      the point. Further out it selects a region, whose mark is then ringed.
    - On the sounds sheet a touch in a quarter selects that quarter's cell, on the cell or
@@ -1689,8 +1688,9 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      `look_ms` plays its sound (4.5).
    - A second finger restores the selection the touch began with. Two fingers slide the
      sheet and a pinch changes the distance about the point between them.
-   - A touch whose last point lies inside a tile, and whose `up` carries a position half
-     a millimetre outside it, over paper, leaves that tile selected.
+   - A touch whose last point lies inside a tile leaves that tile selected, though its
+     `up` carries a position half a millimetre outside it, where there is paper: the
+     lift's own position is not read.
    - A second finger that begins as resting, and stops resting while the first is down,
      restores the selection as any second finger does.
    - With `map.pointer` on, `map_enter` does not call `pad_enter`, and the cursor shows.
