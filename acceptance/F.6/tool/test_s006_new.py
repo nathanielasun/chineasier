@@ -251,15 +251,15 @@ class Statement2Note(Reckoned):
 
     def test_s006_s002_the_note_tells_the_stages_own_count_from_4_7s_figures_over_the_slide(self) -> None:
         # Wrong if: the note keeps the old sentence that calls 4.7's figures the same view about 9 per cent over, or says nothing of them.
-        self.hold_to_it(self.reckon(session()), "a session that holds")
+        self.hold_to_it(self.both(session()), "a session that holds")
 
     def test_s006_s002_the_note_has_those_words_whatever_the_verdict_and_the_fallback(self) -> None:
         # Wrong if: the words stand only where the statement holds, or the fallback's sentence pushes them out.
-        stuttered = self.reckon(session(stutter_most=["answer name=stutter_most value=1"]))
+        stuttered = self.both(session(stutter_most=["answer name=stutter_most value=1"]))
         self.form(stuttered, "s002", "fails")
         self.hold_to_it(stuttered, "a statement that fails")
         trial = [x.replace("what=range ok=1 how=texture", "what=range ok=0 how=none") for x in session()["trial"]]
-        culled = self.reckon(session(trial=trial))
+        culled = self.both(session(trial=trial))
         self.assertIn("culled in the shader", self.note(culled, "s002"))
         self.hold_to_it(culled, "a session with the fallback")
 

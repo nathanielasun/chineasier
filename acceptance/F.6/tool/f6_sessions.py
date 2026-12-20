@@ -22,7 +22,7 @@ LEG_STATS = (
     "chars_max",
 )
 
-LEGS = (
+LEGS_A = (
     "shader-check",
     "owner-read",
     "far-60k",
@@ -40,6 +40,20 @@ LEGS = (
     "owner-marks",
     "wake",
 )
+
+# Round 5b's legs (the plan's section 3), which the `seen` counts of statement 9 take too.
+LEGS_B = (
+    "events-60k",
+    "family-near",
+    "family-far",
+    "family-max",
+    "pad-far",
+    "pad-most",
+    "owner-named",
+    "owner-named-12",
+    "owner-family",
+)
+LEGS = LEGS_A + LEGS_B
 
 FRAME = dict(
     p=7,
@@ -105,7 +119,7 @@ def leg(name: str, times: list[object], *, warm: dict[str, object] | None = None
     that would spoil a number if they were counted, then one frame for each time, from `at=1000`.
     A keyword of `leg_line` (`sheet`, `hand`, `read_low` and the rest) makes the `leg` line; every
     other keyword is a field of the frames, a number or a list with one number for each counted frame."""
-    head = {k: changes.pop(k) for k in list(changes) if k in ("sheet", "hand", "read_low", "read_high", "height", "unmet", "p_from", "p_to", "secs")}
+    head = {k: changes.pop(k) for k in list(changes) if k in ("sheet", "hand", "read_low", "read_high", "height", "unmet", "p_from", "p_to", "secs", "rest_ms")}
     out = [leg_line(name, **head)]
     first = {k: pick(v, 0) for k, v in changes.items()}
     junk = dict(plates=1, chars=99999)
