@@ -1169,7 +1169,9 @@ reversed (step 5).
 - **The paper between them** is the least value, over every point of the one centre
   line and every point of the other, of the distance between the two points less the
   two half widths there. It is in millimetres of the pad, and is less than nothing
-  where the ink overlaps.
+  where the ink overlaps. The scorer finds it in one fixed way, so that a result
+  repeats: from each saved point of either piece to the nearest point of the other
+  piece's centre line, with the widths at those two points.
 - **Where the paper is `meet_slack` or less, the strokes meet.** A gap too small to be
   seen is no gap. That is the owner's decision, and the owner sets the value by eye
   (4.11). Where the paper is more, the meeting is open.
