@@ -12,7 +12,7 @@ from __future__ import annotations
 import sys
 import unittest
 
-from f6_reckon_case import NAMES, RESULT_FILES, S2, S3, S4, S4_WAKE, Reckoned, leg_names, session
+from f6_reckon_case import NAMES, RESULT_FILES, S2, S3, S4, S4_WAKE, S9, S11, Reckoned, leg_names, session
 from f6_sessions import ATLAS, CONTEXT, FACE, cover, fields, frame, leg, leg_line, replies, scripted
 from f6_support import RECKON, run, said
 
@@ -511,6 +511,19 @@ class Scripted(Reckoned):
         self.assertNotIn("s004", out.printed)
         self.assertEqual(NAMES["s005"], set(out.printed["s005"]))
         self.numbers_are(out.printed["s005"], reply_longest_ms=200, binary_rust_ms=1)
+        # Statements 9 and 11 (plan section 8, step 8): their numbers are printed on a scripted session too, the
+        # 32 `seen_*` zeros among them, and `steady`, which is an answer, is not.
+        s9 = out.printed["s009"]
+        self.assertEqual(S9 - {"steady"}, set(s9))
+        self.numbers_are(s9, slide_changed_frames=0, slid_lines=30, slid_not_ok=0, slid_diff_max=3, cover_missing=0,
+                         upload_frames=0, pinch_steps_change_max=0.06, pinch_steps_mkd_max=0.055)  # fmt: skip
+        self.assertEqual(32, len([n for n in s9 if n.startswith("seen_")]))
+        self.assertEqual([], [n for n, v in s9.items() if n.startswith("seen_") and v != 0])
+        s11 = out.printed["s011"]
+        self.assertEqual(S11, set(s11))
+        self.numbers_are(s11, corner_diff=0, inside_diff=1, s40_diff=3, corner_ok=1, s40_ok=1, shader_ok_count=6, uploads_max=0)
+        # Statement 12 has no answer in a scripted session, but its `open` line gives four numbers.
+        self.numbers_are(out.printed["s012"], open_day_p=7.67, open_day_whole_p=6.84, open_day_read_high=7.67, open_day_middle=1)
         self.assertEqual(
             {"s001": sorted(["owner-far", "stutter_far"]), "s002": sorted(["owner-most", "stutter_most"]),
              "s004": sorted(["context", "sheet_back", "wake"]), "s009": ["steady"],
