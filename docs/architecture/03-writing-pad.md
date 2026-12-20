@@ -699,7 +699,7 @@ slider moves, so that the learner sees what each does.
 - **Its course is made up** and ships with the app: a time and a force for each point
   along the line. It is nobody's handwriting, and no trace of a hand is kept for it.
 - **What it must show.** A hair where the stroke lands, since the force there rises from
-  nothing. The greatest width in its middle, where the finger is slow and the force
+  nothing. The greatest width in its middle, where the course is slow and the force
   reaches 120 in the reader's unit, the least value that can be taken as full. An end
   where the force falls away before the lift, which thin ends draw as a taper and full
   ends leave wide. So a heavier weight widens the middle, a greater force taken as full
