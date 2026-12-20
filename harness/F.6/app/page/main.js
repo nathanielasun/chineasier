@@ -2845,18 +2845,61 @@ async function padLeg(title, html, run) {
   }
 }
 
+/** The way out, whole, as the sheet gives it (harness/F.6/README.md, "The way out"). */
+const WAY_OUT = `<ol>
+  <li>Press <kbd>Escape</kbd>. The harness lets the pad go and gives the pointer back, at every press.</li>
+  <li>Wait 60 seconds without touching the trackpad or pressing a key: the harness lets go by itself.</li>
+  <li>While the harness's window is in front, press <kbd>Option-Shift-Command-Escape</kbd> and hold it
+    for about three seconds: it quits the application in front at once.</li>
+  <li>Press <kbd>Command-Tab</kbd> to the terminal that started the harness (the harness lets go when its
+    window is no longer in front), and press <kbd>Control-C</kbd> there.</li>
+  <li>Press <kbd>Option-Command-Escape</kbd>, which opens the Force Quit window.</li>
+  <li>In the terminal, from the top folder of the repository, run
+    <code>harness/F.6/app/target/release/f6-restore</code>, which attaches and shows the pointer.</li>
+  <li>Press <kbd>Option-Shift-Command-Q</kbd>, which logs you out at once and closes every application.</li>
+  <li>Hold the power button until the machine turns off.</li>
+</ol>`;
+
 /**
- * Part 2, the way out walked through and the trial (the plan of round 5b, section 2), whose panels
- * the sitting's step builds (step 8 of the plan). Here a scripted run plays T and Escape into the
- * key monitor's own function (`play_key`), so that the refusal of a hold and Escape's attach are
- * walked through under the trap: T is refused, with a `refused` line, since a scripted run holds
- * no permit, and Escape's attach goes to what stands behind the switch in a run without the pad,
- * which calls nothing. A run that reached the cursor would end with 87.
+ * Where the owner said that the pointer did not come back (after the trial, or after Escape): the
+ * application refuses every later hold in this start and tells the watcher to watch the pointer
+ * once the harness ends (`trial_not_back`), no other part begins, and the screen gives the keys that
+ * close the harness, as unit F.1's did. Return closes it.
  */
-async function wayOutPart() {
-  part = "way out";
-  await setPadPart(2);
-  if (!plan.scripted) return;
+async function notBack(title) {
+  await invoke("trial_not_back");
+  await flush();
+  show(
+    title,
+    `<p>The harness will not hold the pad again, and no other part begins. Close the harness now:
+     press <kbd>Return</kbd>, or <kbd>Command-Q</kbd>.</p>
+     <p>If the pointer is still gone, the watcher beside the harness watches it for ten seconds
+     once the harness has closed, and gives it back itself if it does not move; it says so in the
+     terminal. If the harness does not close, press <kbd>Option-Shift-Command-Escape</kbd> and hold
+     it for about three seconds, or press <kbd>Command-Tab</kbd> to the terminal and
+     <kbd>Control-C</kbd> there, and go on down the sheet's way out from its fifth step.</p>
+     <p>Tell the lead what happened.</p>`,
+  );
+  await key(["Enter"]);
+  await closeHarness();
+}
+
+/** Closes the harness before the session's end: out of full screen, and the application finished. */
+async function closeHarness() {
+  await letGo();
+  await flush();
+  await invoke("set_full", { on: false }).catch(() => {});
+  await invoke("finish", { code: 0 });
+}
+
+/**
+ * A scripted run's walk through the hold's refusal and Escape (the plan of round 5b, section 6,
+ * "The trap"): T and Escape played into the key monitor's own function (`play_key`), under the
+ * trap. T is refused, with a `refused` line, since a scripted run holds no permit, and Escape's
+ * attach goes to what stands behind the switch in a run without the pad, which calls nothing. A
+ * run that reached the cursor would end with 87.
+ */
+async function playedTAndEscape() {
   const refused = new Promise((resolve) => {
     refusedWaiter = resolve;
   });
@@ -2869,6 +2912,116 @@ async function wayOutPart() {
   await flush();
 }
 
+/**
+ * The trial (the plan of round 5b, section 2, carried from unit F.1's): the first hold of the start,
+ * which the application ends by itself after five seconds. Once the pad is held the screen asks for
+ * one touch near the trackpad's lower left corner; a touch in the first second after that screen is
+ * not judged, and the first judged one is written in a `trial-touch` line, which the form does not
+ * list. Then two questions apart. Gives whether the pointer came back, or null where a Return on a
+ * refused T has closed the harness.
+ */
+async function trial(title) {
+  const got = await askHold(
+    title,
+    `<p>A trial of five seconds. When you press <kbd>T</kbd> once and let go, the pointer jumps to the
+     middle of the window, stops and vanishes. After five seconds it comes back by itself. While it
+     is gone, touch the trackpad once, near its lower left corner.</p>`,
+  );
+  if (got !== "held") {
+    await closeHarness();
+    return null;
+  }
+  show(title, "<p>Touch the trackpad once, near its lower left corner. The pointer comes back by itself.</p>");
+  const shownAt = await coreNow();
+  const grace = hello.durations.trial_grace_ms;
+  let touched = null;
+  probe = {
+    pen: (event) => {
+      if (touched === null && event.kind === "down" && event.at - shownAt >= grace) touched = event;
+    },
+  };
+  await letGoHeard();
+  probe = null;
+  line(
+    "trial-touch",
+    touched === null ? { touched: 0 } : { touched: 1, x: touched.x, y: touched.y, after_ms: touched.at - shownAt },
+  );
+  await flush();
+  await question("trial_vanished", title, "<p>Did the pointer vanish while the pad was held?</p>", "middle");
+  return (await question("trial_back", title, "<p>Did the pointer come back when the trial ended?</p>", "middle")) === 1;
+}
+
+/**
+ * The second short hold (question O2, which the lead has made a part of the sitting): T, and then
+ * Escape, which gives the pointer back at once. A hold let go by anything but Escape is asked for
+ * again. Gives whether Escape gave the pointer back; a Return on a refused T closes the harness.
+ */
+async function escapeHold(title) {
+  let said = "";
+  for (;;) {
+    const got = await askHold(
+      title,
+      `${said}<p>A second short hold. Press <kbd>T</kbd>, and then press <kbd>Escape</kbd>: the pointer
+       comes back at once.</p>`,
+    );
+    if (got !== "held") {
+      await closeHarness();
+      return null;
+    }
+    show(title, "<p>The pad is held. Press <kbd>Escape</kbd>.</p>");
+    const gone = await letGoHeard();
+    if (gone && gone.cause === "escape") break;
+    said = `<p class="warn">The pad was let go by ${causeWords(gone && gone.cause)}, and not by Escape. Once more.</p>`;
+  }
+  return (await question("escape_back", title, "<p>Did Escape give the pointer back?</p>", "middle")) === 1;
+}
+
+/**
+ * Part 2, the way out walked through and the trial (the plan of round 5b, section 2): the way out
+ * shown whole, after which the page tells the application so (`way_out_shown`), without which no
+ * hold is allowed; the trial; and the second short hold ended by Escape. Where the owner says that
+ * the pointer did not come back, the part ends the session. A scripted run passes the way out by
+ * Return, and on the trial's panel plays T and Escape into the key monitor's function in place of
+ * a hold, and asks nothing.
+ */
+async function wayOutPart() {
+  part = "way out";
+  await setPadPart(2);
+  const title = partTitle(2, "the way out, and a trial");
+  show(
+    title,
+    `<p>Before the pad is held for the first time, here is the way out, as the sheet gives it. While
+     the pad is held the pointer is frozen and hidden. If one step does not give it back, take the
+     next.</p>
+     ${WAY_OUT}
+     <p>An external mouse does not help: while the pad is held the pointer is detached from every
+     pointing device. The first three steps stand in the band beneath the map whenever the pad is
+     held.</p>
+     <p>Press <kbd>Return</kbd> when you have read it.</p>`,
+  );
+  await key(["Enter"], "Enter");
+  await invoke("way_out_shown");
+  if (plan.scripted) {
+    show(title, "<p>A trial of five seconds: a scripted run plays T and Escape, and the pad is not held.</p>", "low");
+    await playedTAndEscape();
+    line("panel", { title, key: "T" });
+    await flush();
+    return true;
+  }
+  const back = await trial(title);
+  if (back === null) return false;
+  if (!back) {
+    await notBack(title);
+    return false;
+  }
+  const escaped = await escapeHold(title);
+  if (escaped === null) return false;
+  if (!escaped) {
+    await notBack(title);
+    return false;
+  }
+  return true;
+}
 
 // ---------------------------------------------------------------- the named tiles (round 5b, part 4)
 
