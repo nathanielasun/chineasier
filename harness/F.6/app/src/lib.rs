@@ -5,11 +5,21 @@
 //! `crate::clock`, `crate::mode` and the like in a carried file means what it meant in F.1, and
 //! no line of them is rewritten. The program depends on none of it.
 
+#[path = "pad/capture.rs"]
+pub mod capture;
 #[path = "pad/clock.rs"]
 pub mod clock;
+#[path = "pad/core.rs"]
+pub mod core;
 #[path = "pad/log.rs"]
 pub mod log;
+#[path = "pad/mode.rs"]
+pub mod mode;
 #[path = "pad/pen.rs"]
 pub mod pen;
+#[path = "pad/run.rs"]
+pub mod run;
 #[path = "pad/stream.rs"]
 pub mod stream;
+#[path = "pad/view.rs"]
+pub mod view;
