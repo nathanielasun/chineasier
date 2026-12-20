@@ -933,10 +933,12 @@ furthest and a nearest view and an opening of its own (4.5).
   7.87 px to a unit, so it opened at 8.
 - **How much is on the stage.** Further out than `read_px`, every plate: all of them, and
   on a sheet with more tiles than `draw_max`, the `draw_max` nearest the middle. With
-  characters, on a stage of 1,400 by 813 px, a trial sheet of 13,000 tiles showed 3,708
-  tiles with 7,976 characters at 7 px to a unit, where characters are half way in, 2,860
-  tiles with 6,156 characters at 8 px, and 544 tiles at 20 px. Section 4.15 holds the
-  renderer to both.
+  characters, a trial sheet of 13,000 tiles was slid across a stage of 1,400 by 813 px,
+  and the most it showed at once was 3,708 tiles with 7,976 characters at 7 px to a unit,
+  where characters are half way in, 2,860 tiles with 6,156 characters at 8 px, and 544
+  tiles at 20 px. The trial counted a tile from a little before its block reached the
+  stage, at a margin of `1 + 16/p` units round it, so each figure is somewhat over what
+  the stage itself touches. Section 4.15 holds the renderer to both.
 - **Pinching and the keys** change the distance about the point between the fingers or
   the centre of the stage. The distance has no fixed stops: `p` may be any number from the
   furthest view to the nearest. A pinch changes it as the fingers move, and a key by one
@@ -1268,7 +1270,10 @@ fields sheet. The sounds sheet is small, and the same scene draws it.
 | What follows the selection and the route | A family's threads, bars and knots, the rings and numbers of a route, the line round the selected tile, and the regions' marks. They are few. | The selection or the route changes |
 
 A trial sheet of 13,000 tiles held 13,000 plates, 29,089 characters, at most 28,237
-characters' own squares, 28,134 threads of which 376 were stitches, and 47 marks.
+characters' own squares, 28,134 threads of which 376 were stitches, and 47 marks. The
+number of stitches turns on the order of placing among the grammar words and among words
+of one `zipf`. The trial placed both in the order it had made them, and the same words in
+the order of section 4.3 gave 440 stitches, with every other count the same.
 
 - **Glyphs** come from one atlas that the web view draws once, from the bundled Chinese
   face, at the size a character has in the nearest view: `p_near` times a character's
