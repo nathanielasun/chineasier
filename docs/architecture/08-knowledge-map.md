@@ -1354,7 +1354,7 @@ cells of its place (4.5). A card and the detail view are laid over the sheet.
 | `layout.sound_rows`, `layout.sound_columns` | The order of the usual table of syllables, with its columns in the printed order that the build settles on | 4.5 | Design |
 | `read_px` | 5.25 to 7 px to a unit | 4.7 | Set by the owner, by eye, in hands-on test 6, in the bundled face on a screen of two device px to one CSS px (section 7). The owner set the lower end, and the upper end is a third over it. |
 | `marks_px` | 3.5 to 5.25 px to a unit | 4.7 | Design: it ends where `read_px` begins, which is how 4.7 keeps marks and words apart, with the one exception it names. Its lower end is set at two thirds of its upper end, and no rule holds it there. |
-| `numbers_px` | 5 to 8 px to a unit | 4.7 | Design: a route's numbers are in full where its words can be read |
+| `numbers_px` | 4.375 to 7 px to a unit | 4.7 | The owner's decision: a route's numbers are in full where its words are in full, at the upper end of `read_px`, and begin to come a little before the words do. No hands-on test has shown a route yet. |
 | `squares_px` | 28 to 40 px to a unit | 4.7 | Design: a square 27 px across is the least that reads as a colour behind a character |
 | `submark_px` | 96 to 144 px | 4.7 | Design: a sub-region's mark begins to come where its tiles take 96 px of the screen, three times the width of its disc |
 | `mark_cover` | 0.6 to 0.9 | 4.7 | Worked out on the furthest view of a trial sheet of the first day's size, which was at 4 px to a unit, where a range of 1.0 to 1.4 hid most of the marks |
