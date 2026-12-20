@@ -623,9 +623,9 @@ Each architecture file names its fallback in case its test fails.
    Steadiness: nothing blinks or comes late, and nothing appears or goes while the sheet
    only slides. Reading: the owner reads the bundled face at the smallest size at which
    characters are drawn, and sets that size, the height of a character and how pale an
-   unmet word is. A named tile found by the finger. And the rest of 180 ms before a
-   selected word's family lights. It also logs the largest texture the web view allows
-   and whether it makes mipmaps for the glyph atlas, what happens to the drawing after
+   unmet word is. A named tile found by the finger. And the rest before a selected
+   word's family lights, which the owner sets. It also logs the largest texture the web
+   view allows and whether it makes mipmaps for the glyph atlas, what happens to the drawing after
    sleep, and how long the reply that holds every tile and thread takes to arrive (file 08
    section 7).
 7. Texts written by models (file 09): the briefs of the first step, of 150 words, given to
