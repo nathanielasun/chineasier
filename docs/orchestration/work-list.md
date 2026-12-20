@@ -104,8 +104,8 @@ has shown how much one builder holds.
 
 ### `F.6` The map at full size
 
-- reads: README: "Feasibility tests"; 07: 4.20; 08: 4.1, 4.2, 4.3, 4.6, 4.7, 4.8, 4.15,
-  4.16, 4.18, 5, 7
+- reads: README: "Feasibility tests"; 07: 4.1, 4.20, 4.22; 08: 3.2, 4.1, 4.2, 4.3, 4.4,
+  4.6, 4.7, 4.8, 4.15, 4.16, 4.18, 5, 7, 8
 - writes: `harness/F.6/`
 - needs: `00.a`
 - class: hard, by hand
