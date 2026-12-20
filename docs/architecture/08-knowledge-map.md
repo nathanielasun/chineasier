@@ -1270,7 +1270,10 @@ fields sheet. The sounds sheet is small, and the same scene draws it.
 | What follows the selection and the route | A family's threads, bars and knots, the rings and numbers of a route, the line round the selected tile, and the regions' marks. They are few. | The selection or the route changes |
 
 A trial sheet of 13,000 tiles held 13,000 plates, 29,089 characters, at most 28,237
-characters' own squares, 28,134 threads of which 376 were stitches, and 47 marks.
+characters' own squares, 28,134 threads of which 376 were stitches, and 47 marks. The
+number of stitches turns on the order of placing among the grammar words and among words
+of one `zipf`. The trial placed both in the order it had made them, and the same words in
+the order of section 4.3 gave 440 stitches, with every other count the same.
 
 - **Glyphs** come from one atlas that the web view draws once, from the bundled Chinese
   face, at the size a character has in the nearest view: `p_near` times a character's
