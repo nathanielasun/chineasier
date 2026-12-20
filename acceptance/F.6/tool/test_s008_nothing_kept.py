@@ -1,7 +1,9 @@
 """Statement 8 of unit F.6: the harness keeps no log, no installed package and no face in git.
 
 Passes on empty code: a folder that holds only the form of a session (`SESSION.md`) holds none of
-them. Where the harness has an application, it is held to the rest of the statement: nothing of
+them. A tracked file whose name ends in `.log` or `.jsonl` is a log (the pad's own log, `pad.jsonl`,
+holds the owner's touches, and traces of a hand stay out of git). Where the harness has an application,
+it is held to the rest of the statement: nothing of
 `node_modules`, `target` or `gen`; neither copy of PixiJS in `page/`; nothing under `page/face/`;
 no file whose name ends in `.ttf`, `.ttc` or `.otf`; and no address of a host in its sources.
 """
@@ -62,7 +64,7 @@ def faults(root: Path) -> list[str]:
         name = parts[-1]
         if {"node_modules", ".pnpm", "target", "gen", "data"} & set(parts):
             found.append(f"tracked, and left by an install or a build: {path}")
-        if name == "session.log" or name.endswith(".log") or "sessions" in parts:
+        if name == "session.log" or name.lower().endswith((".log", ".jsonl")) or "sessions" in parts:
             found.append(f"tracked, and a session's log: {path}")
         if name.lower().endswith(FONT):
             found.append(f"tracked, and a face: {path}")
@@ -182,6 +184,9 @@ class Nothing(unittest.TestCase):
             ("harness/F.6/app/src-tauri/target/debug/a.rs", "x\n", "install"),
             ("harness/F.6/app/gen/schemas/desktop-schema.json", "{}\n", "install"),
             ("harness/F.6/sessions/one/session.log", "leg\n", "log"),
+            ("harness/F.6/pad.jsonl", '{"kind":"touch","x":0.5}\n', "log"),
+            ("harness/F.6/app/page/trace.JSONL", '{"kind":"touch"}\n', "log"),
+            ("harness/F.6/sessions/two/pad.jsonl", '{"kind":"scroll"}\n', "log"),
             ("harness/F.6/app/page/pixi.js", "x\n", "PixiJS"),
             ("harness/F.6/app/page/pixi-unsafe-eval.js", "x\n", "PixiJS"),
             ("harness/F.6/app/page/face/covered.txt", "x\n", "page/face"),
