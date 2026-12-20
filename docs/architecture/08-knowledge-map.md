@@ -1473,7 +1473,8 @@ are built of shared characters.
 | No map crate | Nothing here is a pure function worth testing without a window, except the pipeline's placement, which is Python | Design choice | A `map` module in the `lesson` crate |
 
 A web view inside an app draws at no more than 60 frames a second on macOS. The request
-to lift that is open in WebKit's tracker, and no setting does it.
+to lift that is open in WebKit's tracker, and no setting does it. On the battery in Low
+Power Mode it draws thirty (file 07 section 4.22).
 
 ## 6. Failure cases
 
