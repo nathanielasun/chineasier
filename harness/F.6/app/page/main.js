@@ -3858,11 +3858,24 @@ async function done() {
 
 let failing = false;
 
+/** A command whose failure, or the channel's to the application, is let pass: it never throws. */
+async function quietly(command, args) {
+  try {
+    await invoke(command, args);
+  } catch {
+    // Nothing more can be done from a page that is failing.
+  }
+}
+
 async function failed(error) {
   if (failing) return;
   failing = true;
-  // The pad first: a hold is given back before anything else is said.
-  if (hold.on) await invoke("leave_write_mode").catch(() => {});
+  // The pad first: the page's ask is withdrawn, so that a T pressed over the panel below holds
+  // nothing (and a hold reported after it is let go at once, by `onMode`), and a hold is given back,
+  // before anything else is said.
+  hold.asked = false;
+  await quietly("pad_ask", { on: false });
+  if (hold.on) await quietly("leave_write_mode");
   const text = error && error.stack ? `${error} ${error.stack.split("\n")[1] ?? ""}` : String(error);
   line("error", { part, text });
   await flush().catch(() => {});
