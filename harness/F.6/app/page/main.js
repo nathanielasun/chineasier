@@ -519,7 +519,10 @@ const indexes = {};
 /** The application's clock, on which the channel's messages give their `at` (file 03 section 4.1). */
 const coreNow = () => invoke("now");
 
-/** `family_rest_ms` in force (file 08 section 4.16): 180 ms, which only the owner's `[` and `]` change. */
+/**
+ * `family_rest_ms` in force (file 08 section 4.16): 150 ms, which only the owner's `[` and `]` change, in
+ * `owner-family`.
+ */
 let familyRestMs = FAMILY_REST_MS;
 
 /** The leg whose finger's touches the page takes now, or null: `{ scene, select, hook }`. */
@@ -3717,11 +3720,12 @@ function rowOfTiles(scene, camera, n) {
 /**
  * What a scripted run plays in `owner-family` (the plan of round 5b, section 8), from the leg's
  * frames: a slide across twelve tiles of one row, one tile each 50 ms, which lights nothing; a rest
- * of 500 ms on the last, which lights its families, and a lift; `[` twice (150, then 120 ms); three
- * tiles rested in turn, each let go 130 ms after its selection came, so that each lights at 120 ms
- * and is left before its families are in full (`whole=0`, `arrive_ms=none`); and `]` twice (150,
- * then 180). The touches go through a `Player` and the application's rule of the pen; the keys
- * through `play`, as a scripted run's keys do. Gives the function the leg calls before each frame.
+ * of 500 ms on the last, which lights its families, and a lift; `[` twice (120, then 90 ms, from
+ * the rest of 150 that round 5c's code begins at); three tiles rested in turn, each let go 130 ms
+ * after its selection came, so that each lights at 90 ms and is left before its families are in
+ * full (`whole=0`, `arrive_ms=none`); and `]` twice (120, then 150). The touches go through a
+ * `Player` and the application's rule of the pen; the keys through `play`, as a scripted run's keys
+ * do. Gives the function the leg calls before each frame.
  */
 function familyScript(scene, camera) {
   const row = rowOfTiles(scene, camera, 12);
