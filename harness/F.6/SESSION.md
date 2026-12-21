@@ -559,14 +559,19 @@ application's clock read as the page plays the press). A press elsewhere writes 
 turned off for the rest of the session: `slow` where the application says that a call took more than 50 ms (with
 that call's `call_us`), and `not_felt` where the owner answered N to `felt_held` and no `taps-off` line stands
 before it. A cause that comes once a `taps-off` line stands writes nothing more. `at` is the leg's time where a
-leg runs, else `none`.
+leg runs, else `none`. After it, no part asks for a tap: the leg in which a `slow` line comes goes on to its end
+with no tap and its questions are asked as usual, and the parts still to come that need a tap are left out (the
+plan's section 2, "Where a tap call takes too long").
 `taps-off why=not_felt at=none call_us=none`
 
 **`taps form=<0 to 3> slow_ms=<ms> gap_ms=<ms> stops=<0 or 1> main=<pattern> soft=<pattern or none> at=<ms>
 by=<start or key>`.** At the start of `owner-taps` and of `named-taps` (`by=start`, `at=0`), and in `owner-taps` at
 each key that changes one of them (`by=key`): `1`, `2`, `3` and `0` the form, `[` and `]` the value of the form in
 force (`slow_ms` in form 2, `gap_ms` in form 3, each from 30 to 300 ms in steps of 10), and `S` the taps at the
-stops. `main` and `soft` are the patterns as part 3 settled them. A press that changes nothing writes no line.
+stops. `main` and `soft` are the patterns of the forms as part 3 settled them: `main` the kind of `main_kind`, or
+`alignment` where it was not asked; `soft` the kind of `softest`, and `none` where the owner found the kinds alike
+or named for one word the kind found softest, or `taps-kinds` was left out, and form 2 is then refused, which
+writes no line. A press that changes nothing writes no line.
 `taps form=2 slow_ms=110 gap_ms=60 stops=1 main=alignment soft=levelChange at=40122.7 by=key`
 
 **`pass seq=<n or none> at=<ms> touch_at=<core ms> leg=<name> sheet=<mid or full> tile=<node> from=<node or none>
@@ -620,7 +625,10 @@ then, where `tap_form` is not 0, `tap_late`, `tap_too_many` and `fast_softer`, t
 stop was asked for, `keep_stop_taps`; `named-taps` between its `pad` pair, with its `taps` line, twenty `target` and
 `choice` lines, and its `pass` and `tap` lines where taps are on; and `done`. A `taps-off why=not_felt` line follows
 the answer `felt_held` where that is 0 and no `taps-off` line stands before it. A `taps-off why=slow` line may stand
-wherever a reply said so, with what follows it as its paragraph says. A leg cut short is followed by its `pad on=0`
+wherever a reply said so, with what follows it as its paragraph says: the questions of the leg in which it came
+are written as usual, and every later part that needs a tap is left out. Where a `taps-off` line stands before
+`named-taps`, that leg is sat with no tap and writes no `pass` or `tap` line; the form of its `taps` line is left
+to the build. A leg cut short is followed by its `pad on=0`
 line with a number for `at`, and then, where the owner runs it again, by a `pad on=1 cause=key at=none` line and the
 whole leg once more, as in 5b; where the owner leaves it out, by none of its answers: no `rings_confused` after a
 `named-rings-2` left out, no `felt_held` after a `taps-held` left out, and so on (a `taps-held` left out is followed
