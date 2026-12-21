@@ -1,0 +1,97 @@
+//! New in round 5c (the plan of round 5c, section 5), and not carried from unit F.1: the
+//! trackpad's tap. The page decides when a tap is due; this file is the application's side of it.
+//!
+//! In this step of the build it holds one thing: the reading of four of the system's settings of
+//! the trackpad, which the page writes into the `trackpad` line (harness/F.6/SESSION.md, "Round
+//! 5c's lines"), so that where no tap is felt the lead can see at once whether the system's own
+//! switch was off. Each is read by running `/usr/bin/defaults read com.apple.AppleMultitouchTrackpad
+//! <key>` once, as the application starts and before its window opens, with a limit of two seconds
+//! each; the four are read side by side, so that the start waits two seconds at most. The values are
+//! kept for the life of the process, and `pad_hello` gives them to the page as `trackpad`. Reading
+//! the user's own settings calls nothing on the network, holds nothing of the project, and touches
+//! neither the pointer nor the trackpad. Which of these keys, if any, governs a program's tap is not
+//! known (the plan's question L11); no rule reads the line.
+
+use std::io::Read as _;
+use std::process::{Command, Stdio};
+use std::sync::OnceLock;
+use std::time::{Duration, Instant};
+
+use serde_json::{Map, Value};
+
+/// The domain of the trackpad's settings.
+const DOMAIN: &str = "com.apple.AppleMultitouchTrackpad";
+/// The four settings, each by the name of its field in the `trackpad` line and its key in the
+/// domain, in the line's order.
+const SETTINGS: [(&str, &str); 4] = [
+    ("force_suppressed", "ForceSuppressed"),
+    ("actuate_detents", "ActuateDetents"),
+    ("actuation_strength", "ActuationStrength"),
+    ("first_click_threshold", "FirstClickThreshold"),
+];
+/// A read that takes longer than this gives no value.
+const READ_LIMIT: Duration = Duration::from_secs(2);
+/// How often a read in hand is looked at while it runs.
+const LOOK_EVERY: Duration = Duration::from_millis(10);
+
+/// The four values, in the order of `SETTINGS`: each the whole number `defaults` printed, or
+/// `None` where the key is absent, the read failed or took too long, or what it printed is no
+/// whole number.
+static READ: OnceLock<[Option<i64>; 4]> = OnceLock::new();
+
+/// Reads the four settings, once, as the application starts and before its window opens. A second
+/// call reads nothing.
+pub fn read_settings() {
+    let _ = READ.get_or_init(read_all);
+}
+
+/// The four settings as `pad_hello` gives them to the page: an object of the `trackpad` line's
+/// fields, each a whole number or null. Where they were never read, every one is null.
+#[must_use]
+pub fn settings() -> Value {
+    let read = READ.get().copied().unwrap_or([None; 4]);
+    let mut out = Map::new();
+    for ((field, _), value) in SETTINGS.iter().zip(read) {
+        out.insert((*field).to_string(), value.map_or(Value::Null, Value::from));
+    }
+    Value::Object(out)
+}
+
+/// The four reads, side by side.
+fn read_all() -> [Option<i64>; 4] {
+    std::thread::scope(|scope| {
+        SETTINGS
+            .map(|(_, key)| scope.spawn(move || read_one(key)))
+            .map(|run| run.join().ok().flatten())
+    })
+}
+
+/// One read: `defaults read DOMAIN key`, ended where it runs past the limit.
+fn read_one(key: &str) -> Option<i64> {
+    let mut child = Command::new("/usr/bin/defaults")
+        .args(["read", DOMAIN, key])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let started = Instant::now();
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if started.elapsed() < READ_LIMIT => std::thread::sleep(LOOK_EVERY),
+            _ => {
+                // Too long, or the child could not be looked at: it is ended, and gives nothing.
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    };
+    if !status.success() {
+        return None;
+    }
+    let mut printed = String::new();
+    child.stdout.take()?.read_to_string(&mut printed).ok()?;
+    printed.trim().parse::<i64>().ok()
+}

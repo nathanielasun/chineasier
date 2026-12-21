@@ -13,7 +13,9 @@
 //! `type`, and the one that named a window's kind by `kind` names it by `window`. Cut with the
 //! rehearsal: its made-up full screen, its keyboard not given and its activation policy.
 //! `pad_hello` says as well whether the key monitor is in place (`monitor`), so that the page
-//! stops the web view's own keys only where the monitor gives them.
+//! stops the web view's own keys only where the monitor gives them; and, from round 5c on, the
+//! four settings of the trackpad that `tap.rs` read as the application started (`trackpad`), which
+//! the page writes into the `trackpad` line.
 //!
 //! No command here turns write mode on: only the key T does.
 
@@ -63,7 +65,7 @@ pub fn started(name: &str, scripted: bool, sitting: Option<&'static str>) {
 
 /// Opens the channel on which the pad's events reach the page (file 03 section 3.1,
 /// `pad_stream`), and tells the page what this start is, whether the watcher runs, whether the key
-/// monitor is in place, and the durations it waits by.
+/// monitor is in place, the durations it waits by, and the trackpad's settings as read at the start.
 #[tauri::command]
 pub fn pad_hello(channel: Channel<Value>) -> Value {
     stream::open(channel);
@@ -75,6 +77,7 @@ pub fn pad_hello(channel: Channel<Value>) -> Value {
         "watcher": mode::WATCHER_OK.load(Ordering::SeqCst),
         "monitor": MONITOR.load(Ordering::SeqCst),
         "durations": crate::durations::now(),
+        "trackpad": crate::tap::settings(),
     })
 }
 

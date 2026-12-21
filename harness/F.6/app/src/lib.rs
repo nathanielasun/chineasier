@@ -39,6 +39,9 @@ pub mod run;
 pub mod stream;
 #[path = "pad/switch.rs"]
 pub mod switch;
+// New in round 5c, and not carried from F.1: the trackpad's tap (the plan of round 5c, section 5).
+#[path = "pad/tap.rs"]
+pub mod tap;
 #[path = "pad/view.rs"]
 pub mod view;
 #[path = "pad/watcher.rs"]
