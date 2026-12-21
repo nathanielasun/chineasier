@@ -10,7 +10,7 @@ from __future__ import annotations
 import unittest
 
 from f6_reckon_case import S13, S13_12, S13_B, S13_TAPS, Reckoned
-from f6_sessions_b import PAD_ON
+from f6_sessions_b import PAD_ON, good_b_12
 from f6_sessions_c import held, named_c, ring_rows, session_c, taps_named_rows
 
 PAD_OFF_PAGE = "pad on=0 cause=page trial=0 at=none"
@@ -47,10 +47,12 @@ class Statement13(Reckoned):
 
     def test_s006_s013_where_a_session_of_5b_is_given_its_figures_stand_beside_the_rings(self) -> None:
         # Wrong if: round 5b's named leg is left out of the figures beside, or is read as the ring's, or it carries 5b's commit.
-        out = self.three()
+        out = self.three(b=good_b_12())
         s13 = self.form(out, "s013", "holds", S13 | S13_TAPS | S13_B | S13_12)
         self.numbers_are(s13, owner_named_choices=20, owner_named_right=19, owner_named_median_ms=2050,
                          owner_named_off_mm_median=7.35, owner_named_mm_w_median=1.795, owner_named_char_height_pt=4.9,
+                         owner_named_12_choices=20, owner_named_12_right=20, owner_named_12_median_ms=1500,
+                         owner_named_12_off_mm_median=3.5, owner_named_12_mm_w_median=2.8,
                          heavy_choices=20, thin_choices=20)  # fmt: skip
         self.assertEqual(out.rounds["5c"][1], out.results["s013"]["commit"])
 

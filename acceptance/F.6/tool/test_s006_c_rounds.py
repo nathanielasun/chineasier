@@ -27,7 +27,7 @@ from f6_reckon_case import (
     session_b,
 )
 from f6_sessions import COMMIT, good
-from f6_sessions_b import STAMP_A, STAMP_B, good_b, scripted
+from f6_sessions_b import STAMP_A, STAMP_B, good_b, good_b_12, scripted
 from f6_sessions_c import STAMP_ALL, STAMP_C, good_c, scripted_all, session_c
 
 ALL_NAMES = {"s013": S13 | S13_TAPS | S13_B | S13_12, "s015": S15 | S15_MAX | S15_LONG | S15_B}
@@ -39,7 +39,7 @@ class Three(Reckoned):
 
     def test_s006_a_session_of_each_of_the_three_rounds_gives_fourteen_results_each_with_the_commit_it_draws_on(self) -> None:
         # Wrong if: 13, 15, 18 or 19 is not written, or has the commit of 5a or 5b, or 14 has 5c's.
-        out = self.three()
+        out = self.three(b=good_b_12())
         self.assertEqual([f"{n}.json" for n in ALL_FILES], out.files)
         self.assertEqual(14, len(out.files))
         for name in ALL_FILES:
@@ -113,7 +113,7 @@ class Three(Reckoned):
         # Wrong if: power bars only 15 (the plan named 1, 2 and 15 before 5c), or follows the wrong session.
         c = session_c()
         c["head"] = [x.replace("source=ac", "source=battery") for x in c["head"]]
-        out = self.three(c=c)
+        out = self.three(b=good_b_12(), c=c)
         self.assertEqual(["power"], out.missing.get("s015"), out.stdout)
         self.assertEqual({"s015"}, set(out.missing), out.stdout)
         for name in ("s013", "s018", "s019"):
