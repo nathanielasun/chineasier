@@ -12,7 +12,7 @@ from __future__ import annotations
 import sys
 import unittest
 
-from f6_reckon_case import ALL_FILES, NAMES, RESULT_FILES, ROUND_A_ONLY, S2, S3, S4, S4_WAKE, S9, S11, Reckoned, leg_names, session
+from f6_reckon_case import ALL_FILES, FROM_C, NAMES, RESULT_FILES, ROUND_A_ONLY, S2, S3, S4, S4_WAKE, S9, S11, Reckoned, leg_names, session
 from f6_sessions import ATLAS, CONTEXT, FACE, cover, fields, frame, leg, leg_line, replies, slide as slide_lines
 from f6_sessions_b import scripted
 from f6_support import RECKON, run, said
@@ -55,7 +55,12 @@ class Holds(Reckoned):
                          mismatches=0)  # fmt: skip
         for name in ("s009", "s011", "s012", "s016"):
             self.form(out, name, "holds")
-        self.assertEqual([], [line for line in out.stdout.splitlines() if " no result " in line], out.stdout)
+        # The four statements that draw on round 5c are the only ones with no result, each in the form's words.
+        self.assertEqual(
+            sorted(f"{name} no result round-5c (no session of round 5c was given)" for name in FROM_C),
+            sorted(line for line in out.stdout.splitlines() if " no result " in line),
+            out.stdout,
+        )
 
     def test_s006_the_notes_say_what_the_form_says(self) -> None:
         # Wrong if: a note is missing its words, or the words of a fallback stand where no fallback was taken.
