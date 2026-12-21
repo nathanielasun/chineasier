@@ -12,7 +12,7 @@ import unittest
 from f6_reckon_case import S21, S21_C, Reckoned
 from f6_sessions_b import PAD_ON
 from f6_sessions_c import COMMIT_C, STAMP_C, good_c
-from f6_sessions_d import STAMP_D, good_d, session_d, with_changes
+from f6_sessions_d import SPECIAL, STAMP_D, good_d, session_d, with_changes
 
 LEGS = ("click-mid-1", "click-mid-2", "click-full")
 
@@ -37,6 +37,9 @@ class Statement21(Reckoned):
             click_mid_2_choices=20, click_mid_2_right=18, click_mid_2_timed=19, click_mid_2_median_ms=1650,
             click_full_choices=20, click_full_right=20, click_full_timed=20, click_full_median_ms=1725,
         )  # fmt: skip
+        # The `time_ms` of the sixty run 1,050 to 2,200, so their median (the mean of the 30th and 31st, 1,600 and 1,650) is 1,625; the
+        # `first_at` less `shown_at` of the 57 that have one is 400 + 10 n, median 510; three have none (`NO_FIRST`).
+        self.numbers_are(s21, press_median_ms=1625, look_median_ms=510, look_none=3)
 
     def test_s006_s021_each_candidate_is_counted_by_its_own_field_and_a_candidate_with_no_tile_is_not_right(self) -> None:
         # Wrong if: one count stands for two candidates, the release is read from the down line, or `none` counts as a hit.
@@ -91,6 +94,22 @@ class Statement21(Reckoned):
         self.numbers_are(s21, median_ms=2999)
         s21 = self.form(self.only_d(with_changes(times(3000))), "s021", "fails", S21)
         self.numbers_are(s21, median_ms=3000, right=57)
+
+    def test_s006_s021_the_median_of_an_even_count_of_timed_choices_is_the_mean_of_the_two_middle_times(self) -> None:
+        # Wrong if: the upper or the lower of the two middle times is taken. Two choices made with two fingers (mid-1 7 is made one, so
+        # that the 57 right stay 57) leave 58 timed: 29 at `low` and 29 at `high`, so the median is their mean. 2,998 and 3,000 give 2,999
+        # and hold (the upper would fail); 2,999 and 3,001 give 3,000 and fail (the lower would hold).
+        fingers = {**SPECIAL[("click-mid-2", 3)], "back_differs": 0, "time_ms": 90000}
+        for low, high, verdict, median in ((2998, 3000, "holds", 2999), (2999, 3001, "fails", 3000)):
+            with self.subTest(low=low, high=high):
+                changes = times(high)
+                for n in range(1, 21):
+                    changes["click-mid-1"][n] = {"time_ms": low}
+                for n in (1, 2, 4, 5, 6, 7, 8, 9, 10, 11):  # ten choices of mid-2 (the third is made with two fingers, already)
+                    changes["click-mid-2"][n] = {"time_ms": low}
+                changes["click-mid-1"][7] = dict(fingers)
+                s21 = self.form(self.only_d(with_changes(changes)), "s021", verdict, S21)
+                self.numbers_are(s21, choices=60, right=57, timed=58, median_ms=median, click_mid_1_timed=19)
 
     def test_s006_s021_the_choice_with_two_fingers_is_not_timed_but_the_one_with_no_record_is(self) -> None:
         # Wrong if: the time of the two-finger choice (90,000 here) is in the median, or the no-record choice's is left out.
