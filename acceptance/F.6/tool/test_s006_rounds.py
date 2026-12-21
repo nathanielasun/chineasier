@@ -12,7 +12,7 @@ import json
 import re
 import unittest
 
-from f6_reckon_case import ALL_FILES, FROM_C, NAMES, RESULT_FILES, ROUND_A_ONLY, Reckoned, session, session_b
+from f6_reckon_case import ALL_FILES, FROM_C, NAMES, RESULT_FILES, ROUND_A_ONLY, S15, S15_B, S15_LONG, S15_MAX, Reckoned, session, session_b
 from f6_sessions import ATLAS, COMMIT, cover, fields, good, leg
 from f6_sessions_b import (
     COMMIT_B,
@@ -603,7 +603,8 @@ class Power(Reckoned):
         self.assertEqual(["power"], out.missing.get("s001"))
         self.assertEqual(["power"], out.missing.get("s002"))
         self.assertNotIn("s015", out.missing)
-        self.form(out, "s015", "holds")
+        # A session of 5b is given apart, so statement 15's numbers carry `b_lost_frames` beside the rule.
+        self.form(out, "s015", "holds", S15 | S15_MAX | S15_LONG | S15_B)
 
 
 class NoSession(Reckoned):
