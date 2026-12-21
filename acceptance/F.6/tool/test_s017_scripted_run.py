@@ -73,6 +73,14 @@ PANELS_5A_WITHOUT_END = 11
 PARTS_5B = 7
 # Round 5c's parts add panels of their own, which the floor does not count: it is kept at the least that is certain.
 PANELS_AT_LEAST = PANELS_5A_WITHOUT_END + PARTS_5B
+# Round 5c's panels and questions, each a `panel` line in a scripted run (the plan's section 9: "some twenty-two panels and
+# questions"), counted from the `leg` line of `owner-family`, the last of 5b, to `done`: the way out 1, part 1 1, part 2 2
+# (its panel and `rings_confused`), part 3 six (its three panels and `felt_free`, `felt_held`, `patterns_differ`), part 4 six
+# (its panel and the questions `tap_late`, `tap_too_many`, `fast_softer`, `tap_heard`, `keep_stop_taps`), part 5 1 and the
+# end 1, which is 18; the floor leaves one for a question the page does not ask in a scripted run.
+PANELS_5C_AT_LEAST = 17
+# Between the last `stop` line and the `leg` line of `named-taps`: the five questions of part 4 and the panel of part 5.
+PANELS_AFTER_THE_STOPS_AT_LEAST = 6
 # The first leg of each part of 5b that has a leg: the panel that asks for it stands between it and the leg before it.
 FIRST_LEGS_5B = ("events-60k", "pad-far", "pad-most", "owner-named", "owner-family")
 
@@ -377,11 +385,18 @@ class Round5c(unittest.TestCase):
         self.assertEqual(["edge", "far", "near"], sorted(f["kind"] for k, f in part if k == "stop"))
         self.assertEqual({"full", "mid"}, {f["sheet"] for k, f in part if k == "show"})
 
-    def test_s017_the_panel_of_keep_stop_taps_is_passed_where_a_tap_at_a_stop_was_asked_for(self) -> None:
-        # Wrong if: a stop asked for a tap and no panel was shown after it in the leg or after the leg.
+    def test_s017_the_panels_of_round_5c_are_each_passed_and_the_one_of_keep_stop_taps_stands_between_the_last_stop_and_named_taps(self) -> None:
+        # Wrong if: panels of parts 1 to 5 are left out (fewer than the plan lists), or the panels after the last stop and before
+        # the leg of `named-taps` are fewer than the questions of part 4 and the panel of part 5, so that the panel of
+        # `keep_stop_taps`, shown where a tap at a stop was asked for, is not one of them.
         log = seventeen().log()
-        index = max(i for i, (k, f) in enumerate(log) if k == "stop")
-        self.assertTrue([1 for k, _ in log[index:] if k == "panel"], "a panel after the last stop")
+        owner_family = max(i for i, (k, f) in enumerate(log) if k == "leg" and f.get("name") == "owner-family")
+        done = max(i for i, (k, f) in enumerate(log) if k == "done")
+        self.assertGreaterEqual(len([1 for k, _ in log[owner_family:done] if k == "panel"]), PANELS_5C_AT_LEAST, "a panel line for each panel of 5c")
+        last_stop = max(i for i, (k, f) in enumerate(log) if k == "stop")
+        named = next(i for i, (k, f) in enumerate(log) if i > last_stop and k == "leg" and f.get("name") == "named-taps")
+        self.assertGreaterEqual(len([1 for k, _ in log[last_stop:named] if k == "panel"]), PANELS_AFTER_THE_STOPS_AT_LEAST,
+                                "a panel after the last stop for each question of part 4 (keep_stop_taps among them) and the one of part 5")
 
 
 class SelfChecks(unittest.TestCase):
