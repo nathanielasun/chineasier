@@ -815,7 +815,9 @@ stops_made <n>`, the count of `tap` lines with `cause=stop` and `made=1`; and `r
 of the four settings of the `trackpad` line (`force_suppressed`, `actuate_detents`, `actuation_strength`,
 `first_click_threshold`), the value as written, `none` included; and `read tap_first_call_us <µs or none>`, the
 `call_us` of the session's first `tap` line with `made=1` (first as the lines stand in the log), or `none` where
-there is none (a scripted run has none, since it makes no tap).
+there is none (a scripted run has none, since it makes no tap). Where sessions of 5b and 5c are given apart, `read
+lag_max_ms_<leg>` of a leg that both rounds have (`family-near`, `family-far` and `family-max`) is printed twice,
+5b's first.
 
 **A leg's numbers.** Frames with `at` under 1000 are left out of everything but what a rule below
 says of "every frame" (a frame with `at=1000` is in). Of the rest, in a leg named `far-60k`, the

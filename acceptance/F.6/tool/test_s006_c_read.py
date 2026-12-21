@@ -10,8 +10,9 @@ from __future__ import annotations
 import re
 import unittest
 
-from f6_reckon_case import Reckoned
-from f6_sessions_c import STAMP_ALL, held, owner_taps_lines, scripted_all, session_c
+from f6_reckon_case import Reckoned, session_b
+from f6_sessions_b import STAMP_B, good_b
+from f6_sessions_c import STAMP_ALL, STAMP_C, good_c, held, owner_taps_lines, scripted_all, session_c
 
 
 class ReadLines(Reckoned):
@@ -107,6 +108,17 @@ class ReadLines(Reckoned):
             parts[key] = bare(parts[key])
         self.assertEqual("none", self.only_c(parts).read["tap_first_call_us"])
         self.assertEqual("none", self.go([(STAMP_ALL, scripted_all())]).read["tap_first_call_us"])
+
+    def test_s006_lag_max_of_a_leg_both_rounds_have_is_printed_twice_5bs_first(self) -> None:
+        # Satisfied by the code as it stands (it pins the order of decision 18). Wrong if: only one of the two is printed, or 5c's comes first, or a lag of one round is read into the other's line.
+        add = lambda lag: lambda lines: [x + f" lag={lag}" if x.startswith("frame at=196 ") else x for x in lines]  # noqa: E731
+        b = session_b(family_near=add(3.5)(good_b()["family-near"]))
+        c = session_c(family_near=add(7.5)(good_c()["family-near"]))
+        out = self.go([(STAMP_B, b), (STAMP_C, c)])
+        lines = [x for x in out.stdout.splitlines() if x.startswith("read lag_max_ms_family_near ")]
+        self.assertEqual(["read lag_max_ms_family_near 3.5", "read lag_max_ms_family_near 7.5"], lines, out.stdout)
+        # 5c's legs that 5b has not are printed once.
+        self.assertEqual(1, len([x for x in out.stdout.splitlines() if x.startswith("read lag_max_ms_owner_taps ")]))
 
 
 if __name__ == "__main__":
