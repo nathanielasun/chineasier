@@ -1835,7 +1835,8 @@ def for_the_lead_c(c: Session, b: Session | None) -> list[str]:
     it, after round 5b's (where the sessions of 5b and 5c are one, a scripted run of the three rounds, a name already
     printed is not printed again); its answers that no statement reads; the `taps-off` line's cause; the asks that no
     `tap` line answers, a lower bound, since the page's own set of asks not answered is not logged; the longest call;
-    the stop taps made; and the settings of the trackpad."""
+    the stop taps made; the settings of the trackpad; and the length of the first call that made a tap, as the lines
+    stand in the log, or `none` where no tap was made."""
     lines = []
     for name in LEGS_C:
         leg = c.read(name)
@@ -1853,6 +1854,10 @@ def for_the_lead_c(c: Session, b: Session | None) -> list[str]:
     if c.trackpad is not None:
         for key in TRACKPAD_KEYS:
             lines.append(f"read trackpad_{key} {c.trackpad.get(key, 'none')}")
+    # The first call that made a tap, which never sets the breaker however long it takes (the lead's decision 13).
+    first = next((x for x in c.taps if x.get("made") == "1"), None)
+    first_us = number(first.get("call_us", "")) if first is not None else None
+    lines.append(f"read tap_first_call_us {'none' if first_us is None else shown(plain(first_us))}")
     return lines
 
 
