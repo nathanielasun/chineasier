@@ -83,6 +83,20 @@ LEGS_B = (
     "owner-family",
 )
 LEGS = LEGS_A + LEGS_B
+#: Round 5c's legs, among them three of round 5b's names run again; no `seen` line of 5c is read.
+LEGS_C = (
+    "family-near",
+    "family-far",
+    "family-max",
+    "family-long",
+    "named-rings-1",
+    "named-rings-2",
+    "taps-free",
+    "taps-held",
+    "taps-kinds",
+    "owner-taps",
+    "named-taps",
+)
 LEG_STATS = (
     "median_ms",
     "p95_ms",
@@ -203,6 +217,10 @@ BACK_WITHIN = 100
 TAP_ANSWERS = ("tap_late", "tap_too_many", "fast_softer")
 TAP_ANSWERS_BESIDE = ("stop_taps", "keep_stop_taps", "tap_heard", "patterns_differ", "softest", "main_kind")
 STOP_KINDS = ("near", "far", "edge")
+#: The lines for the lead of round 5c: its answers that no statement reads, and the four settings of the `trackpad`
+#: line, each printed as written.
+ANSWERS_READ_C = ("felt_free", "rings_confused", "tap_heard")
+TRACKPAD_KEYS = ("force_suppressed", "actuate_detents", "actuation_strength", "first_click_threshold")
 
 #: The frame rule: the median at most 17 ms, at most 5 in 100 frames over 20 ms, and at most 2
 #: frames over 42 ms.
@@ -362,6 +380,8 @@ class Session:
         self.asks: list[dict[str, str]] = []
         #: The `taps-off` lines: at most one in a session.
         self.taps_off: list[dict[str, str]] = []
+        #: The `trackpad` line's fields, as written: the first, where there are several.
+        self.trackpad: dict[str, str] | None = None
         #: The last leg of each name so far, to which a line that names its leg by `leg=` is given.
         last_of: dict[str, Leg] = {}
         leg: Leg | None = None
@@ -460,6 +480,9 @@ class Session:
                     {"pass": leg.passes, "stop": leg.stops, "taps": leg.forms}[keyword].append(found)
             elif keyword == "taps-off":
                 self.taps_off.append(found)
+            elif keyword == "trackpad":
+                if self.trackpad is None:
+                    self.trackpad = found
             elif keyword == "pad":
                 # Only a let-go with a time in a leg, by anything but the page itself, cuts the leg short.
                 at = number(found.get("at", ""))
@@ -1781,8 +1804,41 @@ def for_the_lead(given: Given) -> list[str]:
         for name in LEGS_B:
             leg = given.b.leg(name)
             if leg is not None:
-                lag = max((f["lag"] for f in leg.frames), default=Decimal(0))
-                lines.append(f"read lag_max_ms_{name.replace('-', '_')} {shown(plain(lag))}")
+                lines.append(lag_line(leg))
+    if given.c is not None:
+        lines += for_the_lead_c(given.c, given.b)
+    return lines
+
+
+def lag_line(leg: Leg) -> str:
+    """The largest `lag` among all the frame lines of a leg, 0 where none has the field."""
+    lag = max((f["lag"] for f in leg.frames), default=Decimal(0))
+    return f"read lag_max_ms_{leg.name.replace('-', '_')} {shown(plain(lag))}"
+
+
+def for_the_lead_c(c: Session, b: Session | None) -> list[str]:
+    """Round 5c's lines for the lead: the largest lag of each of its legs that is present, taken as its statements take
+    it, after round 5b's (where the sessions of 5b and 5c are one, a scripted run of the three rounds, a name already
+    printed is not printed again); its answers that no statement reads; the `taps-off` line's cause; the asks that no
+    `tap` line answers, a lower bound, since the page's own set of asks not answered is not logged; the longest call;
+    the stop taps made; and the settings of the trackpad."""
+    lines = []
+    for name in LEGS_C:
+        leg = c.read(name)
+        if leg is not None and not (c is b and name in LEGS_B):
+            lines.append(lag_line(leg))
+    for name in ANSWERS_READ_C:
+        if name in c.answers_written:
+            lines.append(f"read {name} {c.answers_written[name]}")
+    lines.append(f"read taps_off {c.taps_off[0].get('why', 'none') if c.taps_off else 'none'}")
+    seqs = [int(v) for v in numbers_in(c.taps + c.asks, "seq") if v == v.to_integral_value() and v >= 1]
+    answered = {int(v) for v in numbers_in(c.taps, "seq") if v == v.to_integral_value()}
+    lines.append(f"read taps_unanswered {sum(1 for k in range(1, max(seqs, default=0) + 1) if k not in answered)}")
+    lines.append(f"read tap_call_us_max {shown(plain(max(numbers_in(c.taps, 'call_us'), default=Decimal(0))))}")
+    lines.append(f"read stops_made {sum(1 for x in c.taps if x.get('cause') == 'stop' and x.get('made') == '1')}")
+    if c.trackpad is not None:
+        for key in TRACKPAD_KEYS:
+            lines.append(f"read trackpad_{key} {c.trackpad.get(key, 'none')}")
     return lines
 
 
