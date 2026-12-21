@@ -493,7 +493,7 @@ def scripted_c_parts() -> dict[str, list[str]]:
     parts["taps-free"] = probe_leg("taps-free", FREE_BASE, [(300 * k, 0, 0, 1, 0) for k in range(1, 4)], [300 * k + 150 for k in range(1, 4)], secs=24)
     parts["taps-held"] = probe_leg("taps-held", HELD_BASE, [(300 * k, 0, 0, 1, 0) for k in range(1, 4)], [300 * k + 150 for k in range(1, 4)], seq0=4, secs=40)
     parts["taps-kinds"] = leg_b("taps-kinds", [16] * 4, sheet="mid", hand=1, secs=0, p_from=12, p_to=12, p=12) + [
-        f"tap seq={7 + k} leg=taps-kinds cause=kind pattern={pattern} n={k + 1} kind={k + 1} run=0 made=0 why=no_pad rx={9500000 + 100 * k}.0 touch_at=none late_ms=none call_us=0 held=0 touches=0"
+        f"tap seq={7 + k} leg=taps-kinds cause=kind pattern={pattern} n={k + 1} kind={k + 1} run={k % 2} made=0 why=no_pad rx={9500000 + 100 * k}.0 touch_at=none late_ms=none call_us=0 held=0 touches=0"
         for k, pattern in enumerate(("generic", "alignment", "levelChange"))
     ]
     leg = [leg_line("owner-taps", sheet="full", hand=1, secs=180, p_from=6.125, p_to=48, **KEPT) + " form=1 slow_ms=100 gap_ms=60 stops=0"]

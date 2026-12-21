@@ -8,21 +8,28 @@ file with the network unused, and every command of these tests runs under `F6_CU
 
 - the pure tests of the pad (`cargo test --locked --offline --test logic`) pass: they link no call on the pointer;
 - `f6-harness --scripted --into DIR` ends with status 0, never 87, within the scripted limit; its last line is a
-  folder under DIR whose `session.log` has `round=both`, a `panel` line for each panel of both rounds, frames in
+  folder under DIR whose `session.log` has `round=all`, a `panel` line for each panel of the three rounds, frames in
   every leg that a scripted run makes, a `refused` line for the T it played, no `pad` line with `on=1`, no `answer`
   line, and ends with `done`; and a frame with `fam=1` exists, and every such frame has `uploads` of at least 1
   (the sign that the counter of uploads counts: statements 9 and 11 rest on its being 0 elsewhere);
-- its folder holds `pad.jsonl` (the pad's own log, which the reckoning never reads) with played `touch` and `scroll`
-  lines and no `cursor` line;
-- `reckon.py`, given that folder, prints a number for each of statements 13, 14 and 15, numbers of 1, 2 and 9 drawn
-  from the legs of both rounds, and every number that a scripted run of 5a gives, and writes no file;
+- its folder holds `pad.jsonl` (the pad's own log, which the reckoning reads for statement 18 alone) with played
+  `touch` and `scroll` lines, a `tap` line for each `tap` line of the log (each `made=0`, `why=no_pad`) and no `cursor`
+  line;
+- `reckon.py`, given that folder, prints a number for each of statements 13, 14, 15, 18 and 19, numbers of 1, 2 and 9
+  drawn from the legs of rounds 5a and 5b, and every number that a scripted run of 5a gives, and writes no file;
 - the log shows the parts of 5b played, and not their legs alone: a `kept` line and an `index` line for each sheet; a
   `family` line in each family leg (of 100 words or more in the first two); four named tiles and four choices in
-  `owner-named`, with an `early-touch`, a cancelled choice and a right one; in `owner-family` the `set` lines 150, 120,
-  150 and 180, a family lit by touch and one that never arrived in full; and `played` lines of events, touches and keys;
+  `owner-named`, with an `early-touch`, a cancelled choice and a right one; in `owner-family` the `set` lines 120, 90,
+  120 and 150, a family lit by touch and one that never arrived in full; the parts of 5c played too (a `trackpad` line;
+  a `kept` line with `family_rest_ms=150`; its family legs, `family-long` with three lightings; two targets and two
+  choices in each ring leg, one of each `ring`, and two heavy in `named-taps`; three `tap` lines with `cause=probe` and
+  three `press` lines in each of `taps-free` and `taps-held`; a tap of each pattern in `taps-kinds`; and in `owner-taps`
+  a `taps` line for each form, `pass` lines under each, a `stop` line of each kind and a `show` line of each sheet);
+  and `played` lines of events, touches and keys;
 - the lines the run writes to check itself say right, each with at least one of its kind (`scroll-check` of a slide
   right and one down, `pinch-check` about a point off the stage's middle, `flip-check`, `hit-check`, `played-outside`,
-  `marker-check`, `family-check`; SESSION.md, "The lines of a scripted run alone");
+  `marker-check` with the four readings of 5c's rings in each ring leg, `family-check`; SESSION.md, "The lines of a
+  scripted run alone");
 - the harness's source holds the calls on the pointer in `src/pad/cursor.rs` alone, and holds nowhere any call that
   posts an event to the system, makes a mouse, key or scroll event, taps the system's events, or hides, locks or moves
   the pointer otherwise (the plan's two lists).
@@ -41,33 +48,30 @@ import unittest
 from collections import defaultdict
 from pathlib import Path
 
+from f6_scripted import legs_of, pad_lines, seventeen, sources, word
 from f6_support import (
     EXECUTABLES,
-    PIXI,
     SCRIPTED_LIMIT,
     TRAP,
-    MINUTE,
-    Ran,
-    app_manifest,
-    build_all,
-    copy_pixi,
     environment_without_network,
-    make_copy,
     run,
     said,
     scratch,
 )
 
-# The legs a scripted run makes with frames: round 5a's but the owner's five and the sleep's, and round 5b's but the
-# second named leg. `shader-check` runs by its reads and is held to its `leg` line alone (SESSION.md).
+# The legs a scripted run makes with frames: round 5a's but the owner's five and the sleep's, round 5b's but the
+# second named leg, and every leg of round 5c. `shader-check` runs by its reads and is held to its `leg` line alone
+# (SESSION.md).
 LEGS_A = ("owner-read", "far-60k", "pinch-60k", "most-13k", "most-60k", "most-wide", "slide-far", "slide-read", "slide-near", "pinch-steps")
 LEGS_B = ("events-60k", "family-near", "family-far", "family-max", "pad-far", "pad-most", "owner-named", "owner-family")
+LEGS_C = ("family-long", "named-rings-1", "named-rings-2", "taps-free", "taps-held", "taps-kinds", "owner-taps", "named-taps")
 # The titles of the panels are the builder's, so the test counts and places them and names none. Round 5a's scripted run
 # passes 12 panels (intro 1, reading 3, speed 3, steadiness 2, marks 1, sleep 1, end 1: the build's return for 5a lists
 # each); the end panel of the combined run is 5b's, so 11 are 5a's. Round 5b has parts 0 to 6 (plan section 2), each with
 # at least one panel, the last being the end. The floor is the least that is certain, and the places below do the rest.
 PANELS_5A_WITHOUT_END = 11
 PARTS_5B = 7
+# Round 5c's parts add panels of their own, which the floor does not count: it is kept at the least that is certain.
 PANELS_AT_LEAST = PANELS_5A_WITHOUT_END + PARTS_5B
 # The first leg of each part of 5b that has a leg: the panel that asks for it stands between it and the leg before it.
 FIRST_LEGS_5B = ("events-60k", "pad-far", "pad-most", "owner-named", "owner-family")
@@ -108,109 +112,6 @@ NAMED_NOWHERE_IN_PAGE = (
     r"style\s*(?:\.\s*cursor|\[\s*['\"]cursor['\"]\s*\])\s*=\s*['\"`]\s*none",
     r"setProperty\(\s*['\"`]cursor['\"`]\s*,\s*['\"`]\s*none",
 )
-COMMENTS = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
-TEXT_SUFFIXES = {".rs", ".js", ".mjs", ".cjs", ".css", ".html"}
-
-
-def word(name: str) -> re.Pattern[str]:
-    return re.compile(r"(?<![A-Za-z0-9_])" + re.escape(name) + r"(?![A-Za-z0-9_])")
-
-
-def sources(tree: Path) -> dict[str, str]:
-    """The harness's source, `src/` (its binaries and `src/pad/` among it) and `page/` but for PixiJS's two files and
-    the face, as text with its comments left out, by path under the app's folder."""
-    app = tree / "harness" / "F.6" / "app"
-    found: dict[str, str] = {}
-    for top in (app / "src", app / "page"):
-        for path in sorted(top.rglob("*")):
-            relative = path.relative_to(app)
-            if not path.is_file() or path.suffix not in TEXT_SUFFIXES or "face" in relative.parts or path.name in PIXI:
-                continue
-            found[relative.as_posix()] = COMMENTS.sub("", path.read_text(errors="replace"))
-    return found
-
-
-class Seventeen:
-    """The copy, the build, the pure tests and the scripted run of this statement, each made once, on first use. A failure
-    is kept and told to every test that asks."""
-
-    def __init__(self) -> None:
-        self.env = environment_without_network()
-        self._made: dict[str, object] = {}
-        self._failed: dict[str, str] = {}
-
-    def once(self, key: str, make):  # noqa: ANN001, ANN201
-        if key in self._failed:
-            raise AssertionError(self._failed[key])
-        if key not in self._made:
-            try:
-                self._made[key] = make()
-            except Exception as error:  # noqa: BLE001 - kept to be told
-                self._failed[key] = f"{type(error).__name__}: {error}" if not isinstance(error, AssertionError) else str(error)
-                raise AssertionError(self._failed[key]) from error
-        return self._made[key]
-
-    def tree(self) -> Path:
-        def make() -> Path:
-            tree = make_copy()
-            copy_pixi(tree)  # fails, with the sentence that names the commands, where PixiJS is not installed
-            return tree
-
-        return self.once("tree", make)  # type: ignore[return-value]
-
-    def executables(self) -> dict[str, str]:
-        return self.once("built", lambda: build_all(self.tree(), self.env, pixi=False))  # type: ignore[return-value]
-
-    def logic(self):  # noqa: ANN201
-        def make():  # noqa: ANN202
-            self.executables()
-            manifest = app_manifest(self.tree())
-            return run(
-                ["cargo", "test", "--locked", "--offline", "--test", "logic", "--manifest-path", str(manifest)],
-                cwd=self.tree(),
-                env=self.env,
-                timeout=45 * MINUTE,
-            )
-
-        return self.once("logic", make)
-
-    def scripted(self) -> Ran:
-        def make() -> Ran:
-            exe = self.executables()["f6-harness"]
-            into = scratch("f6-seventeen-")
-            where = scratch("f6-seventeen-cwd-")
-            started = time.monotonic()
-            done = run([exe, "--scripted", "--into", str(into)], cwd=where, env=self.env, timeout=SCRIPTED_LIMIT + 2 * MINUTE)
-            return Ran(done, into, time.monotonic() - started)
-
-        return self.once("scripted", make)  # type: ignore[return-value]
-
-    def folder(self) -> Path:
-        ran = self.scripted()
-        lines = [x for x in ran.done.stdout.splitlines() if x.strip()]
-        assert lines, "the run printed nothing: " + said(ran.done)
-        return Path(lines[-1].strip())
-
-    def log(self) -> list[tuple[str, dict[str, str]]]:
-        text = (self.folder() / "session.log").read_text()
-        out = []
-        for line in text.splitlines():
-            words = line.split()
-            if words and not line.startswith("#"):
-                out.append((words[0], dict(w.split("=", 1) for w in words[1:] if "=" in w)))
-        return out
-
-
-_seventeen: Seventeen | None = None
-
-
-def seventeen() -> Seventeen:
-    global _seventeen
-    if _seventeen is None:
-        _seventeen = Seventeen()
-    return _seventeen
-
-
 class Trap(unittest.TestCase):
     def test_s017_every_run_of_every_test_is_under_the_cursor_trap(self) -> None:
         # Wrong if: the shared environment leaves the variable out or sets it to another value, so that a run without
@@ -266,15 +167,15 @@ class ScriptedRun(unittest.TestCase):
         self.assertIn(ran.into.resolve(), folder.resolve().parents)
         self.assertTrue((folder / "session.log").is_file())
 
-    def test_s017_the_session_says_round_both_and_goes_through_every_part_to_done(self) -> None:
+    def test_s017_the_session_says_round_all_and_goes_through_every_part_to_done(self) -> None:
         # Wrong if: a leg that a scripted run makes has no frame, the panels are not all passed, or the run does not end with done.
         log = seventeen().log()
         first = log[0]
         self.assertEqual("session", first[0])
-        self.assertEqual("both", first[1].get("round"), first)
+        self.assertEqual("all", first[1].get("round"), first)
         self.assertEqual("1", first[1].get("scripted"))
         panels = [f for k, f in log if k == "panel"]
-        self.assertGreaterEqual(len(panels), PANELS_AT_LEAST, "a panel line for each panel of both rounds")
+        self.assertGreaterEqual(len(panels), PANELS_AT_LEAST, "a panel line for each panel of the three rounds")
         since_leg, seen_first = 0, set()
         for kind, fields in log:
             if kind == "panel":
@@ -286,6 +187,20 @@ class ScriptedRun(unittest.TestCase):
                     self.assertGreaterEqual(since_leg, 1, f"no panel line between the leg before and {name}: its panel was not passed")
                 since_leg = 0
         self.assertEqual(set(FIRST_LEGS_5B), seen_first, "a first leg of 5b is missing")
+        # Round 5c starts at the second `family-near`: a panel stands between the leg before it and that one.
+        panels_before, count, last_5b = 0, 0, None
+        for kind, fields in log:
+            if kind == "panel":
+                panels_before += 1
+            elif kind == "leg":
+                if fields["name"] == "family-near":
+                    count += 1
+                    if count == 2:
+                        last_5b = panels_before
+                        break
+                panels_before = 0
+        self.assertEqual(2, count, "family-near stands once in 5b and once in 5c")
+        self.assertGreaterEqual(last_5b or 0, 1, "no panel line before round 5c's first leg")
         frames: dict[str, int] = defaultdict(int)
         current = None
         for kind, fields in log:
@@ -294,7 +209,7 @@ class ScriptedRun(unittest.TestCase):
                 frames[current] += 0
             elif kind == "frame" and current is not None:
                 frames[current] += 1
-        for name in (*LEGS_A, *LEGS_B):
+        for name in (*LEGS_A, *LEGS_B, *LEGS_C):
             with self.subTest(leg=name):
                 self.assertGreaterEqual(frames.get(name, 0), 1, f"no frame in {name}: {dict(frames)}")
         self.assertIn("shader-check", frames, "the leg line of shader-check")
@@ -313,6 +228,14 @@ class ScriptedRun(unittest.TestCase):
         self.assertIn("scroll", kinds, "a played scroll")
         self.assertNotIn("cursor", kinds, "a scripted run makes no call on the cursor")
         self.assertEqual([], [x for x in lines if x.get("kind") == "scroll" and "precise" not in x], "a scroll line has `precise`")
+        taps = [x for x in lines if x.get("kind") == "tap"]
+        in_log = [f for k, f in seventeen().log() if k == "tap"]
+        self.assertTrue(in_log, "the log holds `tap` lines")
+        self.assertEqual(len(in_log), len(taps), "a `tap` line of pad.jsonl for each `tap` line of the log")
+        self.assertEqual(sorted(int(f["seq"]) for f in in_log), sorted(int(x["seq"]) for x in taps))
+        for x in taps:
+            with self.subTest(seq=x.get("seq")):
+                self.assertEqual((0, "no_pad"), (x.get("made"), x.get("why")), x)
 
     def test_s017_the_played_t_is_refused_and_no_pad_is_held_and_nothing_is_answered(self) -> None:
         # Wrong if: no `refused` line follows the T it played, a hold was made, or an answer was written by no hand.
@@ -324,22 +247,23 @@ class ScriptedRun(unittest.TestCase):
 
     @staticmethod
     def by_leg(log: list[tuple[str, dict[str, str]]]) -> dict[str, list[tuple[str, dict[str, str]]]]:
-        """The lines of each leg, from its `leg` line to the next (a leg of 5b stands once in a scripted run)."""
-        legs: dict[str, list[tuple[str, dict[str, str]]]] = {}
-        current = None
-        for kind, fields in log:
-            if kind == "leg":
-                current = fields["name"]
-                legs[current] = []
-            elif current is not None:
-                legs[current].append((kind, fields))
-        return legs
+        """The lines of each leg, from its `leg` line to the next: the first standing of a leg (round 5b's, where a family
+        leg stands twice)."""
+        return {name: segments[0] for name, segments in legs_of(log).items()}
+
+    @staticmethod
+    def by_leg_c(log: list[tuple[str, dict[str, str]]]) -> dict[str, list[tuple[str, dict[str, str]]]]:
+        """The lines of each leg's last standing: round 5c's, for the legs that stand in it."""
+        return {name: segments[-1] for name, segments in legs_of(log).items()}
 
     def test_s017_the_start_of_5b_is_written_with_its_kept_line_and_both_indexes(self) -> None:
-        # Wrong if: the `kept` line or an `index` line of either sheet is missing (plan section 8: the start of 5b).
+        # Wrong if: the `kept` line of either start or an `index` line of either sheet is missing (plan section 8: the start of 5b
+        # and of 5c).
         log = seventeen().log()
-        self.assertEqual(1, len([1 for k, _ in log if k == "kept"]), "one `kept` line")
-        self.assertEqual(["full", "mid"], sorted(f.get("sheet", "") for k, f in log if k == "index"), "an `index` line for each of mid and full")
+        kept = [f for k, f in log if k == "kept"]
+        self.assertEqual(2, len(kept), "a `kept` line at the start of 5b's parts and one at the start of 5c's")
+        self.assertEqual("150", kept[-1].get("family_rest_ms"), "round 5c's `kept` line has `family_rest_ms=150`")
+        self.assertEqual({"full", "mid"}, {f.get("sheet", "") for k, f in log if k == "index"}, "an `index` line for each of mid and full")
 
     def test_s017_every_family_leg_lit_a_family_and_the_far_legs_lit_one_of_a_hundred_words(self) -> None:
         # Wrong if: a family leg holds no `family` line (the index, build and fade were never run), or the families of
@@ -366,11 +290,11 @@ class ScriptedRun(unittest.TestCase):
         self.assertTrue([c for c in choices if c.get("how") == "lift" and c.get("right") == "1"], "a choice right at the lift")
 
     def test_s017_owner_family_played_its_keys_its_lightings_and_a_lighting_cut_short(self) -> None:
-        # Wrong if: `[` and `]` wrote no `set` lines of 150, 120, 150 and 180 in turn, no family was lit by touch, or no
+        # Wrong if: `[` and `]` wrote no `set` lines of 120, 90, 120 and 150 in turn, no family was lit by touch, or no
         # lighting that never arrived in full (`whole=0`, `arrive_ms=none`) was written for the families cut at once.
         part = self.by_leg(seventeen().log())["owner-family"]
         values = [float(f["value"]) for k, f in part if k == "set" and f.get("name") == "family_rest_ms"]
-        self.assertEqual([150.0, 120.0, 150.0, 180.0], values)
+        self.assertEqual([120.0, 90.0, 120.0, 150.0], values)
         lit = [f for k, f in part if k == "family"]
         self.assertTrue([f for f in lit if f.get("by") == "touch"], "no family lit by touch")
         self.assertTrue([f for f in lit if f.get("whole") == "0" and f.get("arrive_ms") == "none"], f"no lighting cut short: {lit}")
@@ -386,6 +310,78 @@ class ScriptedRun(unittest.TestCase):
         lit = [f for f in frames if f.get("fam") == "1"]
         self.assertTrue(lit, "no frame with fam=1: the families were never built in a scripted run")
         self.assertEqual([], [f for f in lit if int(f.get("uploads", "0")) < 1], "a frame that builds a family has uploads of at least 1")
+
+
+class Round5c(unittest.TestCase):
+    """The parts of round 5c played, and not their legs alone (SESSION.md, "The order of a session of round 5c")."""
+
+    @staticmethod
+    def leg(name: str) -> list[tuple[str, dict[str, str]]]:
+        return ScriptedRun.by_leg_c(seventeen().log())[name]
+
+    def test_s017_the_trackpad_line_stands_among_the_start_lines(self) -> None:
+        # Wrong if: no `trackpad` line was written, or it stands after the first leg.
+        log = seventeen().log()
+        kinds = [k for k, _ in log]
+        self.assertEqual(1, kinds.count("trackpad"), "one `trackpad` line")
+        self.assertLess(kinds.index("trackpad"), kinds.index("leg"), "among the start lines")
+
+    def test_s017_the_family_legs_of_5c_lit_families_and_family_long_three(self) -> None:
+        # Wrong if: a family leg of 5c holds no `family` line, near and far under 100 words, or family-long not three.
+        for name in ("family-near", "family-far", "family-max", "family-long"):
+            with self.subTest(leg=name):
+                lit = [f for k, f in self.leg(name) if k == "family"]
+                self.assertTrue(lit, f"no `family` line in 5c's {name}")
+                if name in ("family-near", "family-far"):
+                    self.assertGreaterEqual(max(int(f["words"]) for f in lit), 100, f"{name}: {lit}")
+                if name == "family-long":
+                    self.assertEqual(3, len(lit), lit)
+
+    def test_s017_each_ring_leg_names_two_tiles_one_of_each_ring_and_named_taps_two_heavy_ones(self) -> None:
+        # Wrong if: a ring leg has not two targets and two choices, or not one of each ring, or named-taps not two heavy ones.
+        for name in ("named-rings-1", "named-rings-2"):
+            part = self.leg(name)
+            with self.subTest(leg=name):
+                self.assertEqual(2, len([1 for k, _ in part if k == "target"]))
+                self.assertEqual(2, len([1 for k, _ in part if k == "choice"]))
+                self.assertEqual(["heavy", "thin"], sorted(f["ring"] for k, f in part if k == "target"))
+        part = self.leg("named-taps")
+        self.assertEqual(["heavy", "heavy"], [f["ring"] for k, f in part if k == "target"])
+        self.assertEqual(2, len([1 for k, _ in part if k == "choice"]))
+        self.assertEqual("1", [f for k, f in part if k == "taps"][0].get("form"), "the taps of form 1")
+
+    def test_s017_the_probe_legs_hold_three_probe_taps_with_a_touch_down_and_three_presses(self) -> None:
+        # Wrong if: a probe leg has not three `tap` lines with `cause=probe` and a touch down (`touches` 1) and three `press` lines.
+        for name in ("taps-free", "taps-held"):
+            part = self.leg(name)
+            with self.subTest(leg=name):
+                taps = [f for k, f in part if k == "tap"]
+                self.assertEqual(3, len(taps))
+                self.assertEqual({"probe"}, {f["cause"] for f in taps})
+                self.assertEqual({"1"}, {f["touches"] for f in taps}, "a played touch kept still")
+                self.assertEqual(3, len([1 for k, _ in part if k == "press"]))
+
+    def test_s017_taps_kinds_plays_a_tap_of_each_pattern_single_and_in_a_run(self) -> None:
+        # Wrong if: a pattern is not tapped, or no tap is single (`run=0`) or none is in a quick run (`run=1`).
+        taps = [f for k, f in self.leg("taps-kinds") if k == "tap"]
+        self.assertEqual({"generic", "alignment", "levelChange"}, {f["pattern"] for f in taps})
+        self.assertEqual({"0", "1"}, {f["run"] for f in taps})
+        self.assertEqual({"kind"}, {f["cause"] for f in taps})
+
+    def test_s017_owner_taps_has_a_taps_line_for_each_form_passes_under_each_a_stop_of_each_kind_and_each_sheet(self) -> None:
+        # Wrong if: a form 0 to 3 has no `taps` line or no `pass` line under it, a kind of stop is missing, or a sheet not shown.
+        part = self.leg("owner-taps")
+        forms = {f["form"] for k, f in part if k == "taps"}
+        self.assertEqual({"0", "1", "2", "3"}, forms)
+        self.assertEqual({"0", "1", "2", "3"}, {f["form"] for k, f in part if k == "pass"}, "a passing in each form")
+        self.assertEqual(["edge", "far", "near"], sorted(f["kind"] for k, f in part if k == "stop"))
+        self.assertEqual({"full", "mid"}, {f["sheet"] for k, f in part if k == "show"})
+
+    def test_s017_the_panel_of_keep_stop_taps_is_passed_where_a_tap_at_a_stop_was_asked_for(self) -> None:
+        # Wrong if: a stop asked for a tap and no panel was shown after it in the leg or after the leg.
+        log = seventeen().log()
+        index = max(i for i, (k, f) in enumerate(log) if k == "stop")
+        self.assertTrue([1 for k, _ in log[index:] if k == "panel"], "a panel after the last stop")
 
 
 class SelfChecks(unittest.TestCase):
@@ -464,12 +460,33 @@ class SelfChecks(unittest.TestCase):
 
     def test_s017_every_marker_check_reads_azurite_for_the_ring_and_for_the_selected_tile(self) -> None:
         # Wrong if: no `marker-check` line was written for the ring or for the selected tile, or a pixel read back
-        # differs from Azurite in any channel (`diff` not 0).
+        # differs from Azurite in any channel (`diff` not 0), but `ring-thin-outer`, whose pixel lies on paper.
         found = self.lines("marker-check")
         self.assertEqual({"ring", "selected"}, {f.get("what") for f in found} & {"ring", "selected"}, f"{found}")
         for f in found:
+            if f.get("what") == "ring-thin-outer":
+                continue
             with self.subTest(line=f):
                 self.assertEqual("0", f.get("diff"), f)
+
+    def test_s017_the_four_readings_of_the_rings_are_made_in_each_ring_leg(self) -> None:
+        # Wrong if: a ring leg lacks one of the four readings, the three on the ring are not Azurite, the pixel beyond the
+        # thin ring's outer edge reads as the ring (diff under 100: it lies on paper), or a reading is not of the right target.
+        log = seventeen().log()
+        legs = ScriptedRun.by_leg_c(log)
+        for name in ("named-rings-1", "named-rings-2"):
+            part = legs[name]
+            checks = {f["what"]: f for k, f in part if k == "marker-check" and f.get("what", "").startswith("ring-")}
+            self.assertEqual({"ring-heavy", "ring-heavy-outer", "ring-thin", "ring-thin-outer"}, set(checks), f"{name}: {checks}")
+            for what, f in checks.items():
+                with self.subTest(leg=name, what=what):
+                    if what == "ring-thin-outer":
+                        self.assertGreaterEqual(int(f["diff"]), 100, f)
+                    else:
+                        self.assertEqual("0", f["diff"], f)
+            rings = {f["tile"]: f.get("ring") for k, f in part if k == "target"}
+            self.assertEqual("heavy", rings.get(checks["ring-heavy"]["tile"]), f"{name}: the heavy reading is on a heavy target")
+            self.assertEqual("thin", rings.get(checks["ring-thin"]["tile"]), f"{name}: the thin reading is on a thin target")
 
     def test_s017_every_family_check_that_was_made_reads_azurite(self) -> None:
         # Wrong if: no `family-check` line has a `diff`, or one has a `diff` that is not 0. A line with `got=none` (no bar
@@ -500,10 +517,10 @@ class Reckoning(unittest.TestCase):
                     pass
         return printed
 
-    def test_s017_the_reckoning_prints_a_number_for_13_14_and_15_and_for_1_2_and_9_from_both_rounds(self) -> None:
-        # Wrong if: a statement of 5b prints nothing, or 1, 2 and 9 take the legs of one round alone, or a file is written.
+    def test_s017_the_reckoning_prints_a_number_for_13_14_15_18_and_19_and_for_1_2_and_9_from_both_rounds(self) -> None:
+        # Wrong if: a statement of 5b or 5c prints nothing, or 1, 2 and 9 take the legs of one round alone, or a file is written.
         printed = self.reckoned()
-        for name in ("s013", "s014", "s015"):
+        for name in ("s013", "s014", "s015", "s018", "s019"):
             self.assertTrue(printed.get(name), f"no number printed for {name}")
         self.assertIn("events_60k_median_ms", printed["s001"])
         self.assertIn("pad_far_median_ms", printed["s001"])
