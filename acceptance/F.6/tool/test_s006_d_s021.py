@@ -10,6 +10,7 @@ from __future__ import annotations
 import unittest
 
 from f6_reckon_case import S21, S21_C, Reckoned
+from f6_sessions_b import PAD_ON
 from f6_sessions_c import COMMIT_C, STAMP_C, good_c
 from f6_sessions_d import STAMP_D, good_d, session_d, with_changes
 
@@ -34,7 +35,7 @@ class Statement21(Reckoned):
             s21, choices=60, right=57, timed=59, median_ms=1650,
             click_mid_1_choices=20, click_mid_1_right=19, click_mid_1_timed=20, click_mid_1_median_ms=1525,
             click_mid_2_choices=20, click_mid_2_right=18, click_mid_2_timed=19, click_mid_2_median_ms=1650,
-            click_full_choices=20, click_full_right=20, click_full_timed=20, click_full_median_ms=1775,
+            click_full_choices=20, click_full_right=20, click_full_timed=20, click_full_median_ms=1725,
         )  # fmt: skip
 
     def test_s006_s021_each_candidate_is_counted_by_its_own_field_and_a_candidate_with_no_tile_is_not_right(self) -> None:
@@ -136,12 +137,25 @@ class Statement21(Reckoned):
         self.assertEqual(1, len([x for x in out.stdout.splitlines() if x.startswith("s021 no result ")]), out.stdout)
 
     def test_s006_s021_a_leg_run_again_is_read_in_its_last_standing_and_one_cut_short_is_passed_over(self) -> None:
-        # Wrong if: the first standing is read, or a standing that is only its leg line hides the one before it.
-        parts = good_d()
-        short = [x for x in parts["click-mid-1"] if x.startswith("leg ")]
-        parts["click-mid-1"] = parts["click-mid-1"] + short
-        s21 = self.form(self.only_d(parts), "s021", "holds", S21)
-        self.numbers_are(s21, choices=60, click_mid_1_choices=20)
+        # Wrong if: the first standing is read, a standing cut short is read, or one that is only cut short hides the whole one.
+        leg = "click-mid-1"
+        whole = good_d()[leg]
+        cut = [PAD_ON, *with_changes(counts={leg: 5})[leg][1:-1], "pad on=0 cause=focus trial=0 at=300.5"]  # five choices, then cut short
+        bare = [PAD_ON, whole[1], "pad on=0 cause=focus trial=0 at=300.5"]  # the leg line alone, then cut short
+        for lines in (cut + [PAD_ON] + whole[1:], whole + cut, whole + bare, bare + whole):
+            with self.subTest(first=lines[1][:20], n=len(lines)):
+                parts = good_d()
+                parts[leg] = lines
+                s21 = self.form(self.only_d(parts), "s021", "holds", S21)
+                self.numbers_are(s21, choices=60, right=57, click_mid_1_choices=20, click_mid_1_right=19)
+        # Two whole standings that differ: the last is read, not the first.
+        worse = with_changes({leg: {1: {"picked": "X"}}})[leg]
+        for first, last, verdict, right in ((whole, worse, "fails", 56), (worse, whole, "holds", 57)):
+            with self.subTest(verdict=verdict):
+                parts = good_d()
+                parts[leg] = first + last
+                s21 = self.form(self.only_d(parts), "s021", verdict, S21)
+                self.numbers_are(s21, choices=60, right=right, click_mid_1_choices=20)
 
     def test_s006_s021_a_session_of_5c_beside_it_adds_the_heavier_ring_figures_and_a_note(self) -> None:
         # Wrong if: the figures of 5c are named differently, or are given where no session of 5c is, or the note is not the form's.
