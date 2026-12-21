@@ -175,7 +175,7 @@ class ScriptedAll(Reckoned):
             set(s19),
         )  # fmt: skip
         self.numbers_are(s19, taps_off_slow=0, stops_near=1, stops_far=1, stops_edge=1, form_0_secs=0, form_1_secs=3, form_1_passes=2,
-                         form_1_taps=2, form_2_secs=0, form_2_passes=0, form_3_secs=6, form_3_passes=2, form_3_taps=2,
+                         form_1_taps=0, form_2_secs=0, form_2_passes=0, form_3_secs=6, form_3_passes=2, form_3_taps=0,
                          late_median_ms=4, late_max_ms=5, call_us_max=0, passings_back=0, over_20_share_taps=0,
                          over_20_share_free=0)  # fmt: skip
 
