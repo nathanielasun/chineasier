@@ -95,45 +95,123 @@ export function offBlock(x, y, i, j, w) {
 }
 
 /**
+ * How long the record of a touch is kept after the touch ends, in ms (round 5d): so that a click's up
+ * that comes after its touch has lifted still finds in it where the line stood at the release and how
+ * far the finger slid.
+ */
+export const KEPT_AFTER_MS = 300;
+
+/**
  * The finger's rule of the lift, over one scene's selection. `select(tile, by)` changes the
  * selection where `tile` differs from it, and is the page's; this keeps, for the touch in hand,
  * what was selected when it began.
+ *
+ * In round 5d's legs (`reset(true)`; the plan of round 5d, section 2, "The line, under the finger")
+ * two things differ. A `move` over paper leaves the line where it is, so that within a touch paper
+ * keeps the last tile, at any distance; a `down` over paper still puts the line on nothing. And the
+ * finger keeps the touch's record, every `down` and `move` it takes from the touch's `down` to its
+ * `up` or `cancel`, each sample with its `at` on the application's clock, its point on the trackpad
+ * (`x` and `y` from 0 to 1 from its upper left), the camera of the frame on the stage when it was
+ * taken, the tile under its point at that camera or -1 for paper (`raw`), the line's tile after it
+ * (`line`), and whether it changed the line (`changed`). Nothing of the touch is dropped while it is
+ * down. The record is kept for `KEPT_AFTER_MS` after the touch ends (`keptOf`), and emptied when a
+ * new touch begins, at the start of every leg (`reset`), and as `free` changes the sheet
+ * (`restart`). The lift's take-back is the page's, from this record (`takeBack`). Every leg of 5a to
+ * 5c resets it without, and takes the touches exactly as before, keeping no record.
  */
 export class Finger {
   constructor() {
-    /** Whether a touch is down, and what was selected when it began. */
-    this.down = false;
-    this.began = -1;
+    /** How many touches the finger has taken since the page began, which names each touch (`touch`). */
+    this.touches = 0;
+    this.reset();
   }
 
   /**
-   * Takes one of the pen's messages, `{ kind, x, y }`, with `under(x, y)` the tile under a point
+   * Takes one of the pen's messages, `{ kind, x, y, at }`, with `under(x, y)` the tile under a point
    * of the trackpad (-1 over paper, or null where a touch selects nothing at this `p`), `now` the
-   * selection, and `select(tile, by)` to change it. Returns nothing.
+   * selection, and `select(tile, by)` to change it, which gives whether it changed; `camera`, the
+   * camera of the frame on the stage, is kept with each sample in round 5d's legs. Returns nothing.
    */
-  take(event, under, now, select) {
+  take(event, under, now, select, camera = null) {
     if (event.kind === "down") {
       this.down = true;
       this.began = now();
+      this.touches += 1;
+      this.touch = this.touches;
+      this.record = [];
+      this.endedAt = null;
+      this.clicked = null;
       const tile = under(event.x, event.y);
-      if (tile !== null) select(tile, "down");
+      const changed = tile !== null && select(tile, "down") === true;
+      this.note(event, tile, now(), changed, camera);
     } else if (event.kind === "move") {
       if (!this.down) return;
       const tile = under(event.x, event.y);
-      if (tile !== null) select(tile, "move");
+      // In round 5d's legs paper keeps the line: a move over paper changes nothing.
+      const changed = tile !== null && !(this.paper && tile < 0) && select(tile, "move") === true;
+      this.note(event, tile, now(), changed, camera);
     } else if (event.kind === "up") {
       // What was selected just before the lift stays selected; the lift's own point is not read.
+      if (this.down) this.endedAt = event.at;
       this.down = false;
     } else if (event.kind === "cancel") {
-      if (this.down) select(this.began, "cancel");
+      if (this.down) {
+        select(this.began, "cancel");
+        this.endedAt = event.at;
+      }
       this.down = false;
     }
   }
 
-  /** Forgets the touch in hand, as at the start of a leg. */
-  reset() {
+  /** Keeps one sample of the touch in hand, in round 5d's legs alone. */
+  note(event, tile, line, changed, camera) {
+    if (!this.paper) return;
+    this.record.push({
+      at: event.at,
+      x: event.x,
+      y: event.y,
+      camera: camera ? { cx: camera.cx, cy: camera.cy, p: camera.p } : null,
+      raw: tile ?? -1,
+      line,
+      changed,
+    });
+  }
+
+  /**
+   * The record of the touch named `touch`, where it is still kept at the moment `at`: while that touch
+   * is down, and for `KEPT_AFTER_MS` after it ended; null where another touch has begun since, or where
+   * it is no longer kept.
+   */
+  keptOf(touch, at) {
+    if (touch === null || touch !== this.touch) return null;
+    if (this.down || (this.endedAt !== null && at - this.endedAt <= KEPT_AFTER_MS)) return this.record;
+    return null;
+  }
+
+  /**
+   * In `free`, as the page changes the sheet (round 5d): the record is emptied and the touch kept in
+   * hand. The page's script has just cleared the line, so what was selected when the touch began is
+   * the new sheet's nothing, to which a cancel goes back.
+   */
+  restart() {
+    this.record = [];
+    this.began = -1;
+  }
+
+  /**
+   * Forgets the touch in hand, as at the start of a leg: in round 5d's legs with `paper`, which keeps
+   * the line over paper and keeps the record; in every other leg without, as built.
+   */
+  reset(paper = false) {
     this.down = false;
     this.began = -1;
+    this.paper = paper;
+    /** The touch in hand or the last one, by its number, or null; when it ended, on the application's clock, or null while down. */
+    this.touch = null;
+    this.endedAt = null;
+    this.record = [];
+    /** The number of the last click whose down came within the touch, or null (a `lift` line's `after_click`). */
+    this.clicked = null;
   }
 }
 
