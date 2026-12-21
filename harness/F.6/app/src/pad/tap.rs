@@ -7,9 +7,13 @@
 //!   touches) is read first and the core let go; then `rules::decide` says whether the tap is made
 //!   or only counted, before anything else is done. Either way the tap's line is written to
 //!   `pad.jsonl` and the page is answered on the channel (`tapped`), so that the page writes its
-//!   `tap` line as in a sitting. In this step of the build no tap is made by any run: where
-//!   `decide` would give `Make`, which only a run with the pad can reach and which no agent starts,
-//!   the tap is counted as `no_pad`.
+//!   `tap` line as in a sitting.
+//! - `actuate`: the one call to AppKit's haptic feedback, private to this file, reached from `ask`
+//!   alone and only where `decide` gave `Make`, which needs a run with the pad. In every other run a
+//!   tap asked for is counted, written and answered, and AppKit is not called. Its first statement
+//!   is its guard, `rules::ends_at_tap`, which ends the process with 87 before any call in a run
+//!   without the pad, so that a path that ever came round `decide` would show itself by the status.
+//!   No other file names AppKit's haptic types.
 //! - The reading of four of the system's settings of the trackpad, which the page writes into the
 //!   `trackpad` line (harness/F.6/SESSION.md, "Round 5c's lines"), so that where no tap is felt the
 //!   lead can see at once whether the system's own switch was off. Each is read by running
@@ -31,6 +35,9 @@ use std::sync::OnceLock;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
+use objc2_app_kit::{
+    NSHapticFeedbackManager, NSHapticFeedbackPattern, NSHapticFeedbackPerformanceTime, NSHapticFeedbackPerformer as _,
+};
 use serde_json::{Map, Value, json};
 
 use crate::clock::now_ms;
@@ -67,6 +74,15 @@ impl Pattern {
             Self::LevelChange => "levelChange",
         }
     }
+
+    /// AppKit's pattern of the same name (0, 1 and 2).
+    fn appkit(self) -> NSHapticFeedbackPattern {
+        match self {
+            Self::Generic => NSHapticFeedbackPattern::Generic,
+            Self::Alignment => NSHapticFeedbackPattern::Alignment,
+            Self::LevelChange => NSHapticFeedbackPattern::LevelChange,
+        }
+    }
 }
 
 /// One tap asked for by the page, as `pad_tap` hands it over: `seq`, its number in the session;
@@ -83,9 +99,7 @@ pub fn ask(seq: u64, pattern: Pattern, cause: &str, touch_at: Option<f64>) {
     let rx = now_ms();
     let decision = rules::decide(crate::run::pad(), false, None);
     let (made, why, call_us): (i32, &str, u64) = match decision {
-        // This step of the build makes no tap: `Make`, which only a run with the pad reaches, is
-        // counted as a run without the pad's tap is.
-        Decision::Make => (0, "no_pad", 0),
+        Decision::Make => (1, "made", actuate(pattern)),
         Decision::Count(why) => (0, why, 0),
     };
     log::put(
@@ -100,6 +114,24 @@ pub fn ask(seq: u64, pattern: Pattern, cause: &str, touch_at: Option<f64>) {
         "kind": "tapped", "seq": seq, "made": made, "why": why, "rx": rx,
         "call_us": call_us, "held": held, "touches": touches,
     }));
+}
+
+/// The one call to AppKit's haptic feedback: the default performer, asked for at each call, makes
+/// `pattern` now, without waiting for the screen's next drawing. Main thread. Reached only from
+/// `ask`, after `rules::decide` gave `Make`. Its first statement is the guard, as the first statement
+/// of the one function on the cursor is the trap: in a run without the pad it ends the process with
+/// 87 before any call. Gives how long the call took, in whole microseconds.
+fn actuate(pattern: Pattern) -> u64 {
+    if rules::ends_at_tap(crate::run::pad()) {
+        eprintln!(
+            "f6: the function that makes a tap was reached in a run without the pad, and the process ends before any call"
+        );
+        std::process::exit(87);
+    }
+    let performer = NSHapticFeedbackManager::defaultPerformer();
+    let started = Instant::now();
+    performer.performFeedbackPattern_performanceTime(pattern.appkit(), NSHapticFeedbackPerformanceTime::Now);
+    u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX)
 }
 
 /// The domain of the trackpad's settings.
