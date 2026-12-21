@@ -1,8 +1,8 @@
 // The harness's page. It leads a session through its parts in order, draws the sheets of file
 // 08 as design C2 has them, moves the camera along the legs, and writes the log in the form of
 // harness/F.6/SESSION.md. The application says which round the session is of (`plan.round`):
-// `5a` (`--sitting 5a`), `5b` (`--sitting 5b`), `both` (`--scripted`, the parts of 5a and then
-// those of 5b) or `sleep` (`--sleep`).
+// `5a` (`--sitting 5a`), `5b` (`--sitting 5b`), `all` (`--scripted`, the parts of 5a, then those
+// of 5b, then those of 5c) or `sleep` (`--sleep`).
 //
 // Round 5b (the plan of round 5b, section 2) begins with its own start: the start lines, the
 // trial, the atlas at the height kept, the `kept` line, one reply each of `mid` and `full`, and
@@ -2291,7 +2291,7 @@ async function session(face) {
   await steadinessPart();
   await marksPart();
   await sleepPart(partTitle(5, "sleep"));
-  if (plan.round === "both") {
+  if (plan.round === "all") {
     beginRoundB();
     await makeIndexes();
     if (!(await roundBParts())) return;

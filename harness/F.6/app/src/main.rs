@@ -7,9 +7,10 @@
 //!                                    as a record, and asked of nobody again
 //! f6-harness --sleep                 the owner's session of the sleep part alone
 //! f6-harness --scripted [--into DIR] an agent's run, which goes through the parts of round
-//!                                    5a and then those of round 5b and gives no result; its
-//!                                    session is written under DIR where given, and
-//!                                    otherwise under the repository's data/harness/F.6/
+//!                                    5a, then those of round 5b, then those of round 5c, and
+//!                                    gives no result; its session is written under DIR where
+//!                                    given, and otherwise under the repository's
+//!                                    data/harness/F.6/
 //! f6-harness --sheets-out DIR        writes the three made-up sheets into DIR as day.json,
 //!                                    mid.json and full.json, and ends, opening no window
 //! ```
@@ -65,8 +66,9 @@ enum Round {
     A,
     /// `--sitting 5b`: the owner's session of round 5b.
     B,
-    /// `--scripted`: an agent's run, through the parts of round 5a and then those of round 5b.
-    Both,
+    /// `--scripted`: an agent's run, through the parts of round 5a, then those of round 5b, then
+    /// those of round 5c (the plan of round 5c, section 1, and its question L8).
+    All,
     /// `--sleep`: the owner's session of the sleep part alone.
     Sleep,
 }
@@ -77,14 +79,14 @@ impl Round {
         match self {
             Self::A => "5a",
             Self::B => "5b",
-            Self::Both => "both",
+            Self::All => "all",
             Self::Sleep => "sleep",
         }
     }
 
     /// An agent's run, which gives no result.
     fn scripted(self) -> bool {
-        self == Self::Both
+        self == Self::All
     }
 }
 
@@ -107,9 +109,9 @@ fn mode(words: &[String]) -> Result<Mode, String> {
     match words {
         [flag, word] if flag == "--sitting" && word == "5a" => window(Round::A, None),
         [flag, word] if flag == "--sitting" && word == "5b" => window(Round::B, None),
-        [flag] if flag == "--scripted" => window(Round::Both, None),
-        [a, b, dir] if a == "--scripted" && b == "--into" => window(Round::Both, Some(dir)),
-        [a, dir, b] if a == "--into" && b == "--scripted" => window(Round::Both, Some(dir)),
+        [flag] if flag == "--scripted" => window(Round::All, None),
+        [a, b, dir] if a == "--scripted" && b == "--into" => window(Round::All, Some(dir)),
+        [a, dir, b] if a == "--into" && b == "--scripted" => window(Round::All, Some(dir)),
         [flag] if flag == "--sleep" => window(Round::Sleep, None),
         [flag, dir] if flag == "--sheets-out" => Ok(Mode::SheetsOut(PathBuf::from(dir))),
         // The plain start, `--sitting` with any other word or beside another, and every other
@@ -287,7 +289,7 @@ impl Face {
 
 /// What the application holds while it runs.
 struct Harness {
-    /// The round of the session. A scripted run (`Round::Both`) never sleeps the machine and
+    /// The round of the session. A scripted run (`Round::All`) never sleeps the machine and
     /// never goes to full screen.
     round: Round,
     /// The three made-up sheets, made before the first asking.
@@ -320,7 +322,7 @@ struct Plan {
     scripted: bool,
     /// The session is the sleep part alone (`--sleep`).
     sleep: bool,
-    /// The round of the session, as its `session` line names it: `5a`, `5b`, `both` or
+    /// The round of the session, as its `session` line names it: `5a`, `5b`, `all` or
     /// `sleep`.
     round: &'static str,
     /// The session's folder, its full path.
@@ -603,7 +605,7 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
     let sitting = match round {
         Round::A => Some("5a"),
         Round::B => Some("5b"),
-        Round::Both | Round::Sleep => None,
+        Round::All | Round::Sleep => None,
     };
     f6_harness::commands::started(&name, scripted, sitting);
     // The pad's half of the start: the permit, granted by `--sitting 5b` alone, the attach of an
@@ -741,7 +743,7 @@ mod tests {
     fn a_scripted_run_takes_its_folder_and_nothing_else_does() {
         let into = |line: &str| match mode(&words(line)) {
             Ok(Mode::Window {
-                round: Round::Both,
+                round: Round::All,
                 into,
             }) => into,
             _ => panic!("`{line}` is no scripted run"),
@@ -772,14 +774,14 @@ mod tests {
         assert_eq!(round("--sitting 5b"), Round::B);
         assert_eq!(round("--sitting 5a"), Round::A);
         assert_eq!(round("--sleep"), Round::Sleep);
-        assert_eq!(round("--scripted"), Round::Both);
+        assert_eq!(round("--scripted"), Round::All);
         assert_eq!(
-            ["5a", "5b", "both", "sleep"],
-            [Round::A, Round::B, Round::Both, Round::Sleep].map(Round::word)
+            ["5a", "5b", "all", "sleep"],
+            [Round::A, Round::B, Round::All, Round::Sleep].map(Round::word)
         );
         // Only the scripted run is scripted: it never sleeps the machine nor goes to full
         // screen.
-        assert!(Round::Both.scripted());
+        assert!(Round::All.scripted());
         for owner in [Round::A, Round::B, Round::Sleep] {
             assert!(!owner.scripted(), "{owner:?}");
         }
@@ -793,6 +795,7 @@ mod tests {
             "--sitting",
             "--sitting 5c",
             "--sitting both",
+            "--sitting all",
             "--sitting sleep",
             "--sitting 5B",
             "--sitting 5b 5a",
