@@ -632,8 +632,9 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
     session.append(&[line])?;
     // Read once, as the harness starts, and written by the page into the `display` line.
     let panel = Panel::read();
-    // The trackpad's four settings, read once, before the window opens, and written by the page
-    // into the `trackpad` line (`pad/tap.rs`).
+    // The trackpad's six settings, round 5c's four and `Clicking` from its two domains (round 5d),
+    // read once, before the window opens, and written by the page into the `trackpad` line
+    // (`pad/tap.rs`).
     f6_harness::tap::read_settings();
     let covered = Covered::read(&face_folder());
     let sheets = make_sheets(covered.as_ref());
