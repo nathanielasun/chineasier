@@ -5,7 +5,7 @@
 
 It reads `<session>/session.log` of each session given, in the form that `harness/F.6/SESSION.md`
 sets, and for statement 18 alone the session's `pad.jsonl` besides, works out the numbers of
-statements 1 to 5, 9, 11 to 16, 18 and 19, applies each statement's rule, and writes `sNNN.json` into
+statements 1 to 5, 9, 11 to 16, 18, 19 and 21, applies each statement's rule, and writes `sNNN.json` into
 the results folder, in the form of `acceptance/README.md`.
 
 Each session's `session` line names its round (`5a` where it names none): `5a`, `5b`, `5c`, `5d`, `all` (a
@@ -15,7 +15,8 @@ of the four rounds may be given together. Each statement takes its parts from th
 its rule names: 3, 5, 11, 12 and 16 from round 5a; 4 from the session of `sleep` where one is given,
 else from round 5a; 1, 2 and 9 from round 5a and round 5b, each leg and answer from the session of its
 own round; 14 from round 5b; 13, 15 and 18 from round 5c, with round 5b's figures beside 13
-and 15 where a session of 5b is given apart from 5c's; 19 from round 5d. A result carries the commit of the session of
+and 15 where a session of 5b is given apart from 5c's; 19 and 21 from round 5d, with round 5c's figures of its heavier
+ring beside 21 where a session of 5c is given. A result carries the commit of the session of
 the last round it draws on. A statement whose round was not given has no result, and says which.
 Two sessions of one round, a scripted session beside any other, and a session of `both` or `all`
 that is not scripted are refused with status 2, and nothing is written.
@@ -28,7 +29,8 @@ leg, a leg of round 5c that statements 13 and 18 read, and a leg of round 5d, is
 result is written where no file was there, or where the statement is named in `--replace`; a file
 whose JSON equals the result is left and told `unchanged`, and one that differs is left and told
 `kept`. A scripted session gives no result at all: its numbers are printed, one line
-`sNNN <name> <value>` each, with a line for each part that is missing. Last come the lines
+`sNNN <name> <value>` each, with a line for each part that is missing, but that statements 19 and 21 do not name
+the counts and answers of an owner's legs, which a scripted run's short legs of round 5d never have. Last come the lines
 `read <name> <value>` that no statement reads and the lead does.
 
 The folders are given; nothing is read or written anywhere else. With `--session` or `--results`
@@ -50,7 +52,7 @@ from decimal import Decimal
 from pathlib import Path
 
 UNIT = "F.6"
-STATEMENTS = (1, 2, 3, 4, 5, 9, 11, 12, 13, 14, 15, 16, 18, 19)
+STATEMENTS = (1, 2, 3, 4, 5, 9, 11, 12, 13, 14, 15, 16, 18, 19, 21)
 NUMBER = re.compile(r"^-?\d+(\.\d+)?$")
 
 #: The legs that the reckoning reads, by the plans' names (section 3 of each); a leg of another
@@ -169,6 +171,7 @@ DRAWS_ON = {
     16: ("5a",),
     18: ("5c",),
     19: ("5d",),
+    21: ("5d",),
 }
 #: The statements that the power line bars, each with the rounds whose sessions it reads for it.
 POWER_BARS = {1: ("5a", "5b"), 2: ("5a", "5b"), 15: ("5c",)}
@@ -224,6 +227,31 @@ FREE_ANSWERS = ("tap_late", "tap_too_many", "line_jumped", "click_wrong")
 #: The parts of statement 19 that a scripted run, whose `free` is short and whose taps are not made, is not held to: an
 #: owner's counts and answers. Its numbers are printed, and no line names those parts.
 SCRIPTED_SPARED_19 = ("kept-taps", "kept-fast", "tap_late", "tap_too_many")
+#: Statement 21, round 5d's: the three legs of its rule, in the order a lacking one is named, each of twenty choices;
+#: the `taps` of a choice made with the taps as kept; the rule in force that a choice's click must name; and the least
+#: right, nineteen in twenty, and the bound of the median time from the tile shown to the press.
+CLICK_LEGS = ("click-mid-1", "click-mid-2", "click-full")
+CLICK_CHOICES = 20
+CHOICE_TAPS = Decimal(3)
+RULE_IN_FORCE = "at_press"
+RIGHT_IN_20 = 19
+CLICK_MEDIAN_UNDER = 3000
+#: The click that picked nothing because two fingers were down: its choice is not timed.
+NOT_TIMED = "fingers"
+#: Statement 21's candidates, each read from the choice's `click` line with `edge=down` but `at_release`, which is read
+#: from its line with `edge=up`; and the reasons a click picked nothing.
+CANDIDATES = ("at_press", "at_release", "back300", "back150", "back100", "longest", "raw")
+PICKED_NOTHING = ("fingers", "no_record", "no_touch")
+#: The legs of 5d beside statement 21's rule, the kinds of a tempting target, the two marks, and the kinds of a click.
+CLICK_BESIDE = ("click-tempt", "click-12", "click-48")
+TEMPT = "click-tempt"
+TEMPT_KINDS = ("edge", "touching")
+MARKS = "marks"
+MARK_KINDS = ("plate", "ring")
+MARK_ANSWERS = ("mark_seen", "mark_kept")
+CLICK_HOWS = ("press", "tap", "unknown")
+#: The parts of statement 21 that a scripted run, whose legs of 5d hold two choices each, is not held to.
+SCRIPTED_SPARED_21 = ("choices",)
 #: The lines for the lead of round 5c: its answers that no statement reads, and the four settings of the `trackpad`
 #: line, each printed as written.
 ANSWERS_READ_C = ("felt_free", "rings_confused", "tap_heard")
@@ -337,8 +365,25 @@ class Leg:
         #: Round 5d's `show` and `wrong` lines among the leg's (those of `free`).
         self.shows: list[dict[str, str]] = []
         self.wrongs: list[dict[str, str]] = []
+        #: Round 5d's `click` lines (each edge) and `lift` lines among the leg's: a choice's click and its lift are looked
+        #: for among the lines of the leg it stands in, so that a leg run again is read whole and alone.
+        self.clicks: list[dict[str, str]] = []
+        self.lifts: list[dict[str, str]] = []
         #: A `pad` line with `on=0`, a number for `at` and a cause other than `page` stands among its lines.
         self.cut = False
+
+    def click(self, n: str | None, edge: str) -> dict[str, str] | None:
+        """The leg's first `click` line of that number and edge, or None (and None for a number that is `none`)."""
+        if n is None or n == "none":
+            return None
+        return next((x for x in self.clicks if x.get("n") == n and x.get("edge") == edge), None)
+
+    def lift_after(self, n: str | None) -> dict[str, str] | None:
+        """The leg's first `lift` line whose `after_click` is that number, or None (and None for a number that is
+        `none`)."""
+        if n is None or n == "none":
+            return None
+        return next((x for x in self.lifts if x.get("after_click") == n), None)
 
     @property
     def counted(self) -> list[dict[str, Decimal]]:
@@ -390,6 +435,9 @@ class Session:
         self.asks: list[dict[str, str]] = []
         #: The `taps-off` lines: at most one in a session.
         self.taps_off: list[dict[str, str]] = []
+        #: Round 5d's `click` lines (each edge) and `lift` lines, wherever they stand, in the order of the file.
+        self.clicks: list[dict[str, str]] = []
+        self.lifts: list[dict[str, str]] = []
         #: The `trackpad` line's fields, as written: the first, where there are several.
         self.trackpad: dict[str, str] | None = None
         #: The last leg of each name so far, to which a line that names its leg by `leg=` is given.
@@ -491,6 +539,10 @@ class Session:
             elif keyword in ("show", "wrong"):
                 if leg is not None:
                     {"show": leg.shows, "wrong": leg.wrongs}[keyword].append(found)
+            elif keyword in ("click", "lift"):
+                (self.clicks if keyword == "click" else self.lifts).append(found)
+                if leg is not None:
+                    (leg.clicks if keyword == "click" else leg.lifts).append(found)
             elif keyword == "taps-off":
                 self.taps_off.append(found)
             elif keyword == "trackpad":
@@ -1653,6 +1705,146 @@ def statement_19(d: Session) -> Reckoning:
     return r
 
 
+class Chosen:
+    """A choice of a leg of round 5d, with what the reckoning reads beside its `choice` line: the `click` lines with
+    `edge=down` and `edge=up` whose `n` is its `click_n`, and the `lift` line whose `after_click` is that number, each
+    looked for among the lines of the leg the choice stands in (an empty down where its line is not there)."""
+
+    def __init__(self, leg: Leg, line: dict[str, str]) -> None:
+        self.line = line
+        self.target = line.get("target")
+        n = line.get("click_n")
+        self.down = leg.click(n, "down") or {}
+        self.up = leg.click(n, "up")
+        self.lift = leg.lift_after(n)
+
+    @property
+    def right(self) -> bool:
+        return self.line.get("right") == "1"
+
+    @property
+    def why(self) -> str | None:
+        return self.down.get("why")
+
+    @property
+    def timed(self) -> bool:
+        """Not made with two fingers down: a choice whose click picked nothing for another reason is timed."""
+        return self.why != NOT_TIMED
+
+    def candidate(self, name: str) -> str | None:
+        """What a candidate gives: `at_release` from the up's line (None where the up never came), each other from the
+        down's."""
+        if name == "at_release":
+            return None if self.up is None else self.up.get("at_release")
+        return self.down.get(name)
+
+    def hits(self, tile: str | None) -> bool:
+        """Whether a tile is the target: a candidate that gives no tile (`none`) is not right."""
+        return tile is not None and tile != "none" and tile == self.target
+
+
+def chosen_numbers(chosen: list[Chosen]) -> dict[str, Decimal | int]:
+    """The choices, those right, those timed, and the median `time_ms` of those timed (0 where there is none)."""
+    timed = [x.line for x in chosen if x.timed]
+    return {
+        "choices": len(chosen),
+        "right": sum(1 for x in chosen if x.right),
+        "timed": len(timed),
+        "median_ms": median_or_0(numbers_in(timed, "time_ms")),
+    }
+
+
+def beside_numbers(chosen: list[Chosen], base: str) -> dict[str, Decimal | int]:
+    """The figures of choices beside statement 21's rule: `<base>_choices`, `<base>_right` and `<base>_median_ms`."""
+    found = chosen_numbers(chosen)
+    return {f"{base}_{key}": found[key] for key in ("choices", "right", "median_ms")}
+
+
+def statement_21(d: Session, c: Session | None) -> Reckoning:
+    """Round 5d's: a named tile is chosen by a click at the smallest size. Each of the legs `click-mid-1`, `click-mid-2`
+    and `click-full` is taken by its `leg` line alone (the last not cut short); where one is lacking, it is named alone
+    and nothing more is reckoned. The sixty choices hold the rule; every candidate, the lift after each choice read from
+    the `lift` lines, the choices that picked nothing by their `why`, the legs `click-tempt`, `click-12`, `click-48` and
+    `marks`, the answers on the marks, the clicks of each kind and, where a session of round 5c is given, its heavier
+    ring's choices by lift stand beside it. A scripted run is not held to the twenty choices of a leg."""
+    r = Reckoning(21)
+    legs = {}
+    for name in CLICK_LEGS:
+        leg = d.any_leg(name)
+        if leg is None:
+            r.lack(name, "the leg is not in the session, or every standing of it was cut short")
+            return r
+        legs[name] = leg
+    by_leg = {name: [Chosen(leg, line) for line in leg.choices] for name, leg in legs.items()}
+    chosen = [x for name in CLICK_LEGS for x in by_leg[name]]
+    short = [f"{name} has {len(by_leg[name])}" for name in CLICK_LEGS if len(by_leg[name]) != CLICK_CHOICES]
+    if short:
+        r.lack("choices", f"{'; '.join(short)} choice lines, not {CLICK_CHOICES}")
+    if any(number(x.line.get("taps", "")) != CHOICE_TAPS for x in chosen):
+        r.lack("taps", "a choice of the three legs has a taps other than 3: it was not made with the taps as kept")
+    if any(x.down.get("rule") != RULE_IN_FORCE for x in chosen):
+        r.lack("rule", f"the click of a choice of the three legs names a rule other than {RULE_IN_FORCE}, or is not in its leg")
+    r.numbers.update(chosen_numbers(chosen))
+    for name in CLICK_LEGS:
+        base = name.replace("-", "_")
+        r.numbers.update({f"{base}_{key}": value for key, value in chosen_numbers(by_leg[name]).items()})
+    # Beside the rule: each candidate on the same sixty choices, the clicks of a tap and those with no up.
+    for name in CANDIDATES:
+        r.numbers[f"cand_{name}"] = sum(1 for x in chosen if x.hits(x.candidate(name)))
+    r.numbers["choices_tap"] = sum(1 for x in chosen if x.down.get("how") == "tap")
+    r.numbers["choices_no_up"] = sum(1 for x in chosen if x.up is None)
+    # The choices on which the take-back from the press would have picked otherwise, and which of the two was right.
+    differs = [x for x in chosen if x.line.get("back_differs") == "1"]
+    r.numbers["back_differs"] = len(differs)
+    r.numbers["back_differs_press_right"] = sum(1 for x in differs if x.hits(x.down.get("at_press")))
+    r.numbers["back_differs_back_right"] = sum(1 for x in differs if x.hits(x.down.get("back300")))
+    # The lift after each choice, from the `lift` line that names its click, whenever it came.
+    lifted = [x for x in chosen if x.lift is not None]
+    r.numbers["lifted"] = len(lifted)
+    r.numbers["lifted_right"] = sum(1 for x in lifted if x.hits(x.lift.get("left")))
+    for why in PICKED_NOTHING:
+        r.numbers[f"nothing_{why}"] = sum(1 for x in chosen if x.why == why)
+    lines = [x.line for x in chosen]
+    r.numbers["look_median_ms"] = median_or_0(differences(lines, "first_at", "shown_at"))
+    r.numbers["look_none"] = sum(1 for line in lines if line.get("first_at") == "none")
+    r.numbers["press_median_ms"] = median_or_0(numbers_in(lines, "time_ms"))
+    # The legs beside it, each where it is there: the tempting leg by its kinds, and the marks by theirs.
+    for name in CLICK_BESIDE:
+        leg = d.any_leg(name)
+        if leg is None:
+            continue
+        mine = [Chosen(leg, line) for line in leg.choices]
+        r.numbers.update(beside_numbers(mine, name.replace("-", "_")))
+        if name == TEMPT:
+            for kind in TEMPT_KINDS:
+                r.numbers.update(beside_numbers([x for x in mine if x.line.get("tempt") == kind], f"tempt_{kind}"))
+    marks = d.any_leg(MARKS)
+    if marks is not None:
+        mine = [Chosen(marks, line) for line in marks.choices]
+        for kind in MARK_KINDS:
+            r.numbers.update(beside_numbers([x for x in mine if x.line.get("mark") == kind], f"marks_{kind}"))
+            values = numbers_in([x for x in marks.targets if x.get("mark") == kind], "value")
+            r.numbers[f"marks_{kind}_value_median"] = median_or_0(values)
+    for name in MARK_ANSWERS:
+        if name in d.answers:
+            r.numbers[name] = d.answers[name]
+    # Every click down of round 5d's legs, by its kind.
+    downs = [x for x in d.clicks if x.get("edge") == "down" and x.get("leg", "none") != "none"]
+    for how in CLICK_HOWS:
+        r.numbers[f"clicks_{how}"] = sum(1 for x in downs if x.get("how") == how)
+    if c is not None:
+        by_lift = statement_13(c, None).numbers
+        for key in ("choices", "right", "median_ms"):
+            r.numbers[f"c_heavy_{key}"] = by_lift[f"{RING_RULED}_{key}"]
+        r.notes.append(f"Round 5c's figures beside it come from {c.stamp} on {c.commit}.")
+    if d.scripted:
+        r.missing = [(part, reason) for part, reason in r.missing if part not in SCRIPTED_SPARED_21]
+    if not r.missing:
+        n = r.numbers
+        r.holds = n["right"] * 20 >= RIGHT_IN_20 * n["choices"] and n["median_ms"] < CLICK_MEDIAN_UNDER
+    return r
+
+
 # ---------------------------------------------------------------- the command
 
 
@@ -1724,6 +1916,7 @@ class Given:
             16: lambda: statement_16(a),
             18: lambda: statement_18(c),
             19: lambda: statement_19(d),
+            21: lambda: statement_21(d, c),
         }[statement]()
 
     def commit(self, statement: int) -> str:
@@ -1860,7 +2053,7 @@ def for_the_lead_c(c: Session, b: Session | None) -> list[str]:
 def main(words: list[str]) -> int:
     parser = argparse.ArgumentParser(
         prog="reckon.py",
-        description="The results of statements 1 to 5, 9, 11 to 16, 18 and 19 of unit F.6 from the logs of one session or several.",
+        description="The results of statements 1 to 5, 9, 11 to 16, 18, 19 and 21 of unit F.6 from the logs of one session or several.",
     )
     parser.add_argument(
         "--session",
