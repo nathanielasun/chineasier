@@ -13,16 +13,17 @@ scripted run, which goes through the parts of the three), `both` (a scripted run
 which went through the parts of 5a and 5b) or `sleep`. Each statement takes its parts from the rounds
 its rule names: 3, 5, 11, 12 and 16 from round 5a; 4 from the session of `sleep` where one is given,
 else from round 5a; 1, 2 and 9 from round 5a and round 5b, each leg and answer from the session of its
-own round; 14 from round 5b; 13, 15, 18 and 19 from round 5c, with round 5b's figures beside
-13 and 15 where a session of 5b is given. A result carries the commit of the session of the last round it draws
-on. A statement whose round was not given has no result, and says which. Two sessions of one round,
-a scripted session beside any other, and a session of `both` or `all` that is not scripted are
-refused with status 2, and nothing is written.
+own round; 14 from round 5b; 13, 15, 18 and 19 from round 5c, with round 5b's figures beside 13
+and 15 where a session of 5b is given apart from 5c's. A result carries the commit of the session of
+the last round it draws on. A statement whose round was not given has no result, and says which.
+Two sessions of one round, a scripted session beside any other, and a session of `both` or `all`
+that is not scripted are refused with status 2, and nothing is written.
 
 A statement that lacks a part has no result, and one line `sNNN no result <part> (...)` names the
 first part missing in the order the statement lists them. A session by hand that was not on mains
 power with Low Power Mode off has no result for those of statements 1, 2 and 15 that draw on it.
-Of each leg's name the reckoning reads the last leg that is present and was not cut short. A
+Of each leg's name the reckoning reads the last leg that is present and was not cut short; a family
+leg, and a leg of round 5c that statements 13, 18 and 19 read, is taken by its `leg` line alone. A
 result is written where no file was there, or where the statement is named in `--replace`; a file
 whose JSON equals the result is left and told `unchanged`, and one that differs is left and told
 `kept`. A scripted session gives no result at all: its numbers are printed, one line
@@ -181,7 +182,9 @@ RING_RULED = "heavy"
 RING_UNNAMED = "thin"
 #: The counts of a ring's words by their characters: one to four, and five or more.
 CHARS_APART = 4
-#: Statement 14: `family_rest_ms` as file 08 section 4.16 starts it, where the session has no answer.
+#: Statement 14: `family_rest_ms` as round 5b's session began with it (its `kept` line says 180), where the session
+#: has no answer. The page starts at 150, file 08 section 4.16's value, from round 5c's code on; statement 14 stays
+#: round 5b's, so its starting value stays 5b's here and its result is unchanged.
 FAMILY_REST_MS = Decimal(180)
 #: Statement 15: the lightings of each of the two legs, the least words and the longest arrival.
 LIGHTINGS_A_LEG = 5
@@ -1845,14 +1848,14 @@ def for_the_lead_c(c: Session, b: Session | None) -> list[str]:
 def main(words: list[str]) -> int:
     parser = argparse.ArgumentParser(
         prog="reckon.py",
-        description="The results of statements 1 to 5, 9 and 11 to 16 of unit F.6 from the logs of one session or several.",
+        description="The results of statements 1 to 5, 9, 11 to 16, 18 and 19 of unit F.6 from the logs of one session or several.",
     )
     parser.add_argument(
         "--session",
         required=True,
         type=Path,
         action="append",
-        help="the folder of a session, which holds session.log; once for each session, one of each round at most",
+        help="the folder of a session, which holds session.log (and pad.jsonl, read for statement 18); once for each session, one of each round at most",
     )
     parser.add_argument("--results", required=True, type=Path, help="the folder the results are written into")
     parser.add_argument("--replace", help="the statements whose results are written over a file that differs, as 1,13")
