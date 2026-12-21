@@ -1268,6 +1268,12 @@ function setPadPart(n, tag = "") {
  * as AppKit gives a touch, so that the application's flip of `y` is walked through; there they go
  * through the application's rule of the pen, and its messages come back on the channel as the
  * trackpad's would. Each batch is sent once the one before has been taken, so none overtakes another.
+ *
+ * Round 5d's played clicks are steps among them, `{ at, click, pressure }` with `click` the edge,
+ * `down` or `up`, and `pressure` whether a down is played with its pressure (`clicks`). The steps due by
+ * a frame go in their order, each run of touches by `play_touches` and each run of clicks by
+ * `play_clicks`, which plays them into the functions that take the trackpad's real clicks and is
+ * refused in a run with the pad; each run of clicks writes its `played what=clicks` line as it is asked.
  */
 class Player {
   constructor(leg) {
@@ -1283,13 +1289,35 @@ class Player {
     line("played", { what: "touches", leg: this.leg, n: steps.length });
   }
 
+  /**
+   * Adds played clicks, each `{ at, click, pressure }` at a time of the leg, among the steps: a step of a
+   * touch and a click at the same `at` go in the order they were added.
+   */
+  clicks(steps) {
+    this.steps.push(...steps);
+    this.steps.sort((a, b) => a.at - b.at);
+  }
+
   /** Sends every step due by the leg's time `at`. */
   frame(at) {
     const due = [];
     while (this.steps.length > 0 && this.steps[0].at <= at) due.push(this.steps.shift());
-    if (due.length === 0) return;
-    const touches = due.map((step) => ({ id: step.id, phase: step.phase, x: step.x, y: 1 - step.y }));
-    this.sent = this.sent.then(() => invoke("play_touches", { touches }));
+    let k = 0;
+    while (k < due.length) {
+      const clicking = due[k].click !== undefined;
+      let end = k;
+      while (end < due.length && (due[end].click !== undefined) === clicking) end += 1;
+      const run = due.slice(k, end);
+      k = end;
+      if (clicking) {
+        const played = run.map((step) => ({ edge: step.click, pressure: step.pressure === true }));
+        line("played", { what: "clicks", leg: this.leg, n: played.length });
+        this.sent = this.sent.then(() => invoke("play_clicks", { clicks: played }));
+      } else {
+        const touches = run.map((step) => ({ id: step.id, phase: step.phase, x: step.x, y: 1 - step.y }));
+        this.sent = this.sent.then(() => invoke("play_touches", { touches }));
+      }
+    }
   }
 }
 
