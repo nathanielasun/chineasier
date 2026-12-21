@@ -15,10 +15,12 @@
 //!   without the pad, so that a path that ever came round `decide` would show itself by the status.
 //!   No other file names AppKit's haptic types.
 //! - Two guards of a run with the pad, which `decide` reads: no tap is made within
-//!   `rules::FLOOR_MS` of the last one made (`rate`), and once a call has taken longer than
-//!   `rules::BREAKER_US` every later tap of the start is counted (`breaker`) and the page is told,
-//!   once, on the channel (`taps-off`, `why` `slow`), so that a call that blocks the main thread
-//!   cannot go on costing frames.
+//!   `rules::FLOOR_MS` of the last one made (`rate`), and once the breaker is set every later tap
+//!   of the start is counted (`breaker`) and the page is told, once, on the channel (`taps-off`,
+//!   `why` `slow`), so that a call that blocks the main thread cannot go on costing frames.
+//!   `rules::breaks` says whether a call sets it: from the second call made in the start on, one
+//!   that took longer than `rules::BREAKER_US`; the first call never does, however long it takes,
+//!   since AppKit may make its performer ready in it. Its `call_us` is written like any other.
 //! - The reading of four of the system's settings of the trackpad, which the page writes into the
 //!   `trackpad` line (harness/F.6/SESSION.md, "Round 5c's lines"), so that where no tap is felt the
 //!   lead can see at once whether the system's own switch was off. Each is read by running
@@ -90,8 +92,8 @@ impl Pattern {
     }
 }
 
-/// Whether a call of this start has taken longer than `rules::BREAKER_US`, after which every tap is
-/// counted (`breaker`).
+/// Whether the breaker is set in this start (`rules::breaks`), after which every tap is counted
+/// (`breaker`). Never reset within the start.
 static BROKEN: AtomicBool = AtomicBool::new(false);
 /// The application's clock, read just before the call, of the last tap made in this start.
 static LAST_MADE: Mutex<Option<f64>> = Mutex::new(None);
@@ -118,12 +120,17 @@ pub fn ask(seq: u64, pattern: Pattern, cause: &str, touch_at: Option<f64>) {
     let touches = crate::core::with(|core| core.live.len());
     let held = crate::mode::ON.load(Ordering::SeqCst);
     let rx = now_ms();
-    let decision = rules::decide(crate::run::pad(), BROKEN.load(Ordering::SeqCst), since_last_made(rx));
+    let since_made_ms = since_last_made(rx);
+    let decision = rules::decide(crate::run::pad(), BROKEN.load(Ordering::SeqCst), since_made_ms);
     let (made, why, call_us): (i32, &str, u64) = match decision {
         Decision::Make => {
+            // Whether this is the first call that makes a tap in this start: no tap was made before it, as
+            // `since_made_ms`, read before this call is noted, says. The first never sets the breaker
+            // (`rules::breaks`).
+            let first = since_made_ms.is_none();
             let call_us = actuate(pattern);
             note_made(rx);
-            if call_us > rules::BREAKER_US {
+            if rules::breaks(call_us, first) {
                 // Only `Make` reaches here, and none comes once the breaker is set: the page is told once.
                 BROKEN.store(true, Ordering::SeqCst);
                 stream::send(json!({ "kind": "taps-off", "why": "slow", "call_us": call_us }));
