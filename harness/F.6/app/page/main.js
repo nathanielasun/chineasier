@@ -48,12 +48,12 @@ import { invoke, line, raw, flush, num } from "./log.js";
 import { ask, sameSheet } from "./reply.js";
 import { makeApplication, readPixel, channels, strength, clamp, PAPER, BLANK } from "./draw.js";
 import { Atlas, HEIGHT as ATLAS_HEIGHT } from "./atlas.js";
-import { KEPT, FAMILY_REST_MS, FADE_MS, marksOf } from "./kept.js";
+import { KEPT, FAMILY_REST_MS, FADE_MS, marksOf, CLICK_RULE, TAKE_BACK } from "./kept.js";
 import { drawPictures, pictureSource } from "./marks.js";
 import { Scene, P_NEAR, SQUARES_PX, SLID_KINDS } from "./scene.js";
 import { frameUniforms } from "./batch.js";
 import { runTrials, aimAt } from "./trial.js";
-import { HitTable, Finger, touchSelects, padToSheet, sheetToPad, offBlock } from "./select.js";
+import { HitTable, Finger, touchSelects, padToSheet, sheetToPad, offBlock, takeBack, pickOf, ruleOf, lineAt, pathBetween, cut3 } from "./select.js";
 import { showNamed } from "./named.js";
 import { chooseTargets, onStage, apart, ringTargets, SEED_C } from "./choices.js";
 import { FamilyIndex } from "./families.js";
@@ -781,7 +781,9 @@ function select(scene, tile, by, at = sinceLegBegan()) {
  * touches it goes through the finger's rule of the lift over that leg's scene, at the camera of the
  * frame on the stage, and then to the leg's own hook; anywhere else it is left. In a leg with taps
  * (round 5c) each change by a `down` or a `move` goes through the rule of a tap (`passing`) as its
- * `select` line is written, and a `down` times the touch's changes from it.
+ * `select` line is written, and a `down` times the touch's changes from it. In round 5d's legs the
+ * finger keeps paper's line and the touch's record, each sample at the camera of the frame on the
+ * stage, and the page does round 5d's part (`penD`) before the leg's hook.
  */
 function onPen(event) {
   if (probe && probe.pen) {
@@ -803,11 +805,258 @@ function onPen(event) {
   const change = (tile, by) => {
     const from = scene.selected;
     const at = sinceLegBegan();
-    if (select(scene, tile, by, at) && taking.taps && (by === "down" || by === "move")) passing(scene, from, tile, by, at, event.at);
+    const changed = select(scene, tile, by, at);
+    if (changed && taking.taps && (by === "down" || by === "move")) passing(scene, from, tile, by, at, event.at);
+    return changed;
   };
-  finger.take(event, under, () => scene.selected, change);
+  const held = finger.down;
+  finger.take(event, under, () => scene.selected, change, camera);
+  if (dLeg) penD(scene, event, held);
   if (taking.taps && event.kind === "down") taps.down(event.at);
   if (taking.hook) taking.hook(event, before);
+}
+
+// ---------------------------------------------------------------- the click (round 5d)
+
+/**
+ * Round 5d's clicks and lifts (the plan of round 5d, sections 2 and 3): whether the page takes the
+ * channel's `click` messages and writes their lines (`on`), which round 5d's start sets, so that every
+ * part of 5a to 5c writes exactly what it wrote; the count of clicks and of lifts through the session,
+ * which numbers them (`n` and `lifts`); the click down in hand, from its down to its up, or null
+ * (`down`: `{ n, downAt, touch, scene, late }`, `touch` the number of the touch in hand at the down or
+ * null, and `late` the pen's messages that came after it with an `at` at or before its own); and the
+ * last lift of the leg in hand, `{ n, upAt, left }`, or null (`lastLift`), which a tap-to-click picks
+ * from. The down in hand is forgotten at every `mode` message with `on=0`, at the start of every leg of
+ * 5d and at the next down; the last lift at the start of every leg of 5d and as `free` changes the
+ * sheet (`clearForSheetD`), so that no tap-to-click picks a tile of a sheet no longer shown.
+ */
+const clicks = { on: false, n: 0, lifts: 0, down: null, lastLift: null };
+
+/**
+ * The mark of the pick in force, `plate` or `ring` (the form of round 5d, `mark`): `ring` until the
+ * answer `mark_seen`, and in a scripted run until its key. Only a `mark` line's writer changes it. A
+ * `pick` line's `drawn` is reckoned from it.
+ */
+const pickMark = { which: "ring" };
+
+/**
+ * The leg of round 5d that runs, from its first frame to its last, or null (`beginD`): `{ name, entry,
+ * shown, onClick, onLift }`. `entry` is the leg's entry among round 5d's parts, which `ruleOf` reads;
+ * `shown()`, where given, is the `shown_at` of the target in hand on the application's clock, or null
+ * where no target is in hand; `onClick(down)` and `onLift(lift)`, where given, are the leg's own, called
+ * once a click down's lines or a lift's are written. The leg's scene is `touchLeg.scene`.
+ */
+let dLeg = null;
+
+/** What the take-back and the picker need of the sheet and the stage, at the camera of the frame on the stage now. */
+const geometryOf = (scene) => ({
+  pad: { width: plan.pad_width_mm, height: plan.pad_height_mm },
+  stage,
+  camera: { cx: running.camera.cx, cy: running.camera.cy, p: running.camera.p },
+  blockOf: (t) => ({ i: scene.ti[t], j: scene.tj[t], w: scene.tw[t] }),
+});
+
+/** A value of a line, or `none` where it is null. */
+const orNone = (value) => (value === null || value === undefined ? "none" : value);
+
+/**
+ * Round 5d's part of one of the pen's messages in its legs, once the finger has taken it, `held`
+ * saying whether a touch was in hand before it. A `move` whose point lies over paper starts the
+ * family's rest clock again (the lead's D13), as a change of the line does, so that a finger crossing
+ * paper lights nothing and one that rests beside its tile lights the line's families. The `up` of the
+ * touch in hand is the lift (`liftD`); an `up` while no touch is in hand, and a `cancel`, write none.
+ */
+function penD(scene, event, held) {
+  if (event.kind === "move" && finger.down) {
+    const last = finger.record[finger.record.length - 1];
+    if (last !== undefined && last.at === event.at && last.raw < 0) scene.selectedAt = sinceLegBegan();
+  } else if (event.kind === "up" && held) {
+    liftD(scene, event);
+  }
+}
+
+/**
+ * The lift (the plan of round 5d, section 2, "The line, under the finger", item 6): the take-back at the
+ * `up`'s `at`, from the touch's record, the `up`'s own point not read; its `lift` line, every time; and,
+ * where it acts, the line moved to the tile it gives, with its `select … by=lift` line directly after,
+ * which asks for no tap. The lift is kept as the leg's last, for a tap-to-click.
+ */
+function liftD(scene, event) {
+  clicks.lifts += 1;
+  const n = clicks.lifts;
+  const at = sinceLegBegan();
+  const r = takeBack(finger.record, event.at, TAKE_BACK, geometryOf(scene), scene.selected);
+  line("lift", {
+    n,
+    leg: running.name,
+    at,
+    up_at: event.at,
+    under: nodeOf(scene, r.shown),
+    earlier: nodeOf(scene, r.earlier),
+    young: r.young,
+    path_mm: r.pathMm,
+    depth_mm: orNone(r.depthMm),
+    since_ms: orNone(r.sinceMs),
+    cam: r.cam,
+    acted: r.acted ? 1 : 0,
+    left: nodeOf(scene, r.gives),
+    after_click: orNone(finger.clicked),
+    p: running.camera.p,
+  });
+  if (r.acted) select(scene, r.gives, "lift", at);
+  clicks.lastLift = { n, upAt: event.at, left: r.gives };
+  if (dLeg.onLift) dLeg.onLift({ n, upAt: event.at, left: r.gives, acted: r.acted, afterClick: finger.clicked });
+}
+
+/**
+ * Changes the pick of `scene` to `tile` (by `ord`, -1 for none) and writes its `pick` line: `by` is
+ * `click`, with the click's number, or `script`. `drawn` is `none` where nothing is picked and in
+ * `marks`, where the pick is not drawn; elsewhere `plate` where the mark in force is the plate and the
+ * tile's plate is filled, and `ring` otherwise.
+ */
+function setPick(scene, tile, by, clickN, at) {
+  scene.picked = tile;
+  const what = tile >= 0 ? "tile" : "none";
+  const plate = tile >= 0 ? scene.plateWords[tile] : "none";
+  const drawn = what === "none" || running.name === "marks" ? "none" : pickMark.which === "plate" && plate === "filled" ? "plate" : "ring";
+  line("pick", { at, leg: running.name, what, tile: nodeOf(scene, tile), by, click_n: orNone(clickN), drawn, plate, p: running.camera.p });
+}
+
+/** The page's script clears the pick of `scene`, with its `pick … by=script` line, where a tile is picked. */
+function clearPick(scene, at = sinceLegBegan()) {
+  if (scene.picked >= 0) setPick(scene, -1, "script", null, at);
+}
+
+/**
+ * The start of a leg of round 5d, in its first frame and before the leg takes any message of the pen
+ * (the plan of round 5d, section 2, "The pick", item 11): the down in hand and the last lift forgotten,
+ * and the line and the pick cleared where each stands on a tile, each with its `by=script` line, so
+ * that every leg begins with both on nothing. `options` are the leg's `roundD`.
+ */
+function beginD(name, scene, options, at) {
+  clicks.down = null;
+  clicks.lastLift = null;
+  select(scene, -1, "script", at);
+  clearPick(scene, at);
+  dLeg = { name, entry: options.entry ?? null, shown: options.shown ?? null, onClick: options.onClick ?? null, onLift: options.onLift ?? null };
+}
+
+/**
+ * In `free`, as the page changes the sheet (the plan of round 5d, section 5, part 3): the line and the
+ * pick of the sheet left cleared, each with its `by=script` line where it stood on a tile and no `pass`
+ * line; the touch's record emptied, the touch kept in hand (`Finger.restart`); and the last lift
+ * forgotten. The caller then shows the other sheet and writes its `show` line.
+ */
+function clearForSheetD(scene, at = sinceLegBegan()) {
+  select(scene, -1, "script", at);
+  clearPick(scene, at);
+  finger.restart();
+  clicks.lastLift = null;
+}
+
+/**
+ * The channel's `click` message (the plan of round 5d, section 3), once round 5d's start has turned the
+ * clicks on: a down writes its line and may pick; an up writes its line where its down is in hand.
+ */
+function onClick(message) {
+  if (!clicks.on) return;
+  if (message.edge === "down") clickDown(message);
+  else if (message.edge === "up") clickUp(message);
+}
+
+/**
+ * A click's down (the plan of round 5d, section 2, "The pick, made by a click"): its `click` line, with
+ * every candidate and the rule in force for the leg (`ruleOf`), reckoned by `pickOf` at the message's
+ * `at` from the record of the touch in hand; then, where its effect is `select`, `move` or `clear`, the
+ * pick changed and its `pick … by=click` line directly after. While no leg of 5d runs it writes
+ * `leg=none` and `why=leg`, reckons nothing and changes nothing. It is kept as the down in hand, in
+ * place of any other, and as the last click within the touch in hand.
+ */
+function clickDown(message) {
+  clicks.n += 1;
+  const n = clicks.n;
+  const T = message.at;
+  const d = dLeg;
+  const scene = d !== null && touchLeg ? touchLeg.scene : null;
+  const inHand = scene !== null && finger.down;
+  const at = scene !== null ? sinceLegBegan() : "none";
+  const shownAt = scene !== null && d.shown ? d.shown() : null;
+  const early = shownAt !== null && T - shownAt < hello.durations.early_touch_ms ? 1 : 0;
+  const before = scene !== null ? scene.picked : -1;
+  const r = pickOf({
+    T,
+    how: message.how,
+    fingers: message.fingers,
+    rule: scene !== null ? ruleOf(d.entry, plan.scripted) : CLICK_RULE,
+    leg: scene !== null,
+    inHand,
+    record: finger.record,
+    line: scene !== null ? scene.selected : -1,
+    before,
+    lastLift: clicks.lastLift,
+    geometry: scene !== null ? geometryOf(scene) : null,
+  });
+  const node = (tile) => (scene !== null ? nodeOf(scene, tile) : "none");
+  line("click", {
+    n,
+    leg: scene !== null ? d.name : "none",
+    edge: "down",
+    at,
+    down_at: T,
+    how: message.how,
+    fingers: message.fingers,
+    pressure_ms: typeof message.pressure_ms === "number" ? message.pressure_ms : "none",
+    early,
+    before: node(before),
+    at_press: node(r.atPress),
+    raw: node(r.raw),
+    earlier: node(r.earlier),
+    young: orNone(r.young),
+    path_mm: orNone(r.pathMm),
+    depth_mm: orNone(r.depthMm),
+    since_ms: orNone(r.sinceMs),
+    cam: orNone(r.cam),
+    rule: r.rule,
+    back300: node(r.back300),
+    back150: node(r.back150),
+    back100: node(r.back100),
+    longest: node(r.longest),
+    lift_n: orNone(r.liftN),
+    picked: node(r.picked),
+    effect: r.effect,
+    why: r.why,
+    p: scene !== null ? running.camera.p : "none",
+  });
+  clicks.down = { n, downAt: T, touch: inHand ? finger.touch : null, scene, late: 0 };
+  if (inHand) finger.clicked = n;
+  if (r.effect === "select" || r.effect === "move" || r.effect === "clear") setPick(scene, r.picked, "click", n, at);
+  if (scene !== null && d.onClick) d.onClick({ n, downAt: T, early, ...r });
+}
+
+/**
+ * A click's up, where its down is in hand: its `click … edge=up` line, with where the line stood at the
+ * release and how far the finger slid since the down, from the record of the touch that was in hand at
+ * the down while the finger keeps it (`Finger.keptOf`), and `none` for both where no touch was in hand
+ * at the down or its record is no longer kept. An up never picks. An up with no down in hand writes
+ * nothing here: `pad.jsonl` keeps its line.
+ */
+function clickUp(message) {
+  const down = clicks.down;
+  if (down === null) return;
+  clicks.down = null;
+  const record = down.touch !== null ? finger.keptOf(down.touch, message.at) : null;
+  const pad = { width: plan.pad_width_mm, height: plan.pad_height_mm };
+  line("click", {
+    n: down.n,
+    leg: dLeg !== null ? dLeg.name : "none",
+    edge: "up",
+    at: dLeg !== null && running ? sinceLegBegan() : "none",
+    up_at: message.at,
+    at_release: record !== null ? nodeOf(down.scene, lineAt(record, message.at, down.scene.selected)) : "none",
+    slid_mm: record !== null ? cut3(pathBetween(record, down.downAt, message.at, pad)) : "none",
+    stage_max: message.stage_max,
+    late: down.late,
+  });
 }
 
 /**
@@ -917,6 +1166,8 @@ function onMode(message) {
   } else {
     hold.on = false;
     hold.last = message;
+    // Round 5d: a let-go may send a click's up elsewhere, so the down in hand is forgotten.
+    clicks.down = null;
     line("pad", { on: 0, cause: message.cause ?? "none", trial: message.trial === true ? 1 : 0, at });
     showHold();
     if (hold.leg && message.cause !== "page" && hold.cut === null) {
@@ -954,7 +1205,12 @@ function onChannel(message) {
     case "move":
     case "up":
     case "cancel":
+      // Round 5d's `late`: a pen's message that came after the click down in hand, timed at or before it.
+      if (clicks.down !== null && message.at <= clicks.down.downAt) clicks.down.late += 1;
       onPen(message);
+      break;
+    case "click":
+      onClick(message);
       break;
     case "scroll":
     case "magnify":
@@ -1181,8 +1437,13 @@ function slidReader(scene, kinds) {
  * From round 5c's start on, the frame lines gain `taps`, the taps asked for since the frame before.
  * Each frame's callback raises the rule of a tap's count of frames as it begins, and each leg begins
  * the rule afresh; the leg's timers are cancelled once its last frame has run.
+ *
+ * Round 5d's legs give `roundD` with `touch` (`{ entry, shown, onClick, onLift }`, as `dLeg` holds
+ * them): the finger keeps paper's line and the touch's record, the leg's first frame clears the line
+ * and the pick and forgets the click down in hand and the last lift (`beginD`) before `before` runs,
+ * and from then until its last frame the leg takes the clicks and writes its lifts.
  */
-async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = false, slid = null, after = null, about = "", band = null, roundB = false, touch = null, before: ahead = null, families = false, moves = false, extra = {} }) {
+async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = false, slid = null, after = null, about = "", band = null, roundB = false, touch = null, before: ahead = null, families = false, moves = false, extra = {}, roundD = null }) {
   hide();
   const ratio = window.devicePixelRatio;
   const valuesOf = typeof v === "function" ? v : () => v;
@@ -1218,7 +1479,7 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
   applied.taps = 0;
   taps.begin();
   if (touch) {
-    finger.reset();
+    finger.reset(roundD !== null);
     touchLeg = { scene: current, ...touch };
   }
   movesLeg = moves;
@@ -1274,6 +1535,7 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
           current.restartMarks();
         }
         running.camera = camera;
+        if (k === 0 && roundD) beginD(name, touchLeg ? touchLeg.scene : current, roundD, at);
         if (ahead) ahead(k, at, camera);
         const lights = roundB ? current.lights : null;
         const fam = lights
@@ -1345,6 +1607,7 @@ async function leg(name, scene, { secs, path, pFrom, pTo, v = values, hand = fal
   });
   // The leg's last frame has run: none of its timers asks for anything more.
   clearTimers();
+  dLeg = null;
   running = null;
   touchLeg = null;
   movesLeg = false;
