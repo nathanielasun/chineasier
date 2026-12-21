@@ -1361,8 +1361,9 @@ verdict out from the line's own fields and holds the fields to the played path:
 - Every `tap` line of the log, and every `tap` line of `pad.jsonl`, says `made=0` and `why=no_pad`.
 - In the harness's source, read as statement 17's check reads it (comments left out, each name found whole between
   characters that cannot stand in a name): `src/pad/tap.rs` holds `NSHapticFeedbackManager`,
-  `performFeedbackPattern_performanceTime` and `ends_at_tap` (the guard of the one function that makes the call; the
-  third is added to the plan's two names, since no other test holds that the guard is there); no other file holds any
+  `performFeedbackPattern_performanceTime`, `ends_at_tap` and `breaks` (the guard of the one function that makes the
+  call, and the pure function that decides whether a call sets the breaker, which `tap.rs` is to call and not repeat
+  inline; the last two are added to the plan's two names, since no other test holds that they are there); no other file holds any
   of `NSHapticFeedbackManager`, `NSHapticFeedbackPerformer`, `NSHapticFeedbackPattern`,
   `NSHapticFeedbackPerformanceTime`, `defaultPerformer`, `performFeedbackPattern_performanceTime` and
   `performFeedbackPattern`; and `MultitouchSupport`, `MTActuatorCreateFromDeviceID`, `MTActuatorOpen`,

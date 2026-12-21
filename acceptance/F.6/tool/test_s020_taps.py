@@ -20,7 +20,7 @@ import f6_taps as T
 from f6_scripted import COMMENTS, legs_of, pad_lines, seventeen, sources, word
 
 OWN_HOME = "src/pad/tap.rs"
-IN_TAP_RS = ("NSHapticFeedbackManager", "performFeedbackPattern_performanceTime", "ends_at_tap")
+IN_TAP_RS = ("NSHapticFeedbackManager", "performFeedbackPattern_performanceTime", "ends_at_tap", "breaks")
 IN_TAP_RS_ALONE = (
     "NSHapticFeedbackManager",
     "NSHapticFeedbackPerformer",
@@ -159,7 +159,8 @@ class TapLines(unittest.TestCase):
 
 class Source(unittest.TestCase):
     def test_s020_tap_rs_holds_the_haptic_call_and_the_guard_that_ends_a_run_without_the_pad(self) -> None:
-        # Wrong if: the one home of the call is not there, or does not hold the manager, the one method or the guard `ends_at_tap`.
+        # Wrong if: the one home of the call is not there, or does not hold the manager, the one method, the guard `ends_at_tap` or
+        # `breaks` (decision 13: the pure function is what the call's path asks, so that the pure tests try the rule that runs).
         found = sources(seventeen().tree())
         self.assertIn(OWN_HOME, found, "src/pad/tap.rs is the one home of the call that makes a tap")
         for name in IN_TAP_RS:
