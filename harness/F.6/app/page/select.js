@@ -13,6 +13,16 @@
 // the characters' strength is half (4.7's smooth step is symmetric); the comparison is of `p`, so
 // that no rounding of a strength decides at the edge. Further out a touch selects nothing in 5b:
 // the selection of a region, the other branch of 4.8, is left out (the plan's L6(a)).
+//
+// Round 5d (the plan of round 5d, section 2) has two states. The line, under the finger, is the
+// selection above; in round 5d's legs alone (`Finger.reset(true)`) paper keeps it on the last tile
+// within a touch, the finger keeps a record of every sample of the touch in hand with its camera,
+// and the page settles the line at the lift by the take-back (`takeBack`). The pick is made by a
+// click, at its down (`pickOf`), by the rule in force (`ruleOf`, with `CLICK_RULE` of `kept.js`),
+// and every candidate rule is reckoned beside it on the same record. Every leg of 5a to 5c keeps the
+// finger as it was built. The module reads no window: a script can try it.
+
+import { CLICK_RULE, TAKE_BACK } from "./kept.js";
 
 /** The table of which tile holds each step of a sheet, built from a scene's blocks. */
 export class HitTable {
@@ -125,4 +135,275 @@ export class Finger {
     this.down = false;
     this.began = -1;
   }
+}
+
+// ---------------------------------------------------------------- round 5d: the take-back and the pick
+
+/** How far back a tap-to-click looks for the lift whose tile it picks, in ms (the plan of round 5d, section 2, item 7). */
+export const TAP_LIFT_MS = 300;
+/** How far back the candidate `longest` looks, in ms: twice the take-back's W, as round 5c's replay of the lifts looked. */
+export const LONGEST_MS = 600;
+/** The W of each candidate take-back reckoned back from a press, in ms; each with `TAKE_BACK`'s X and E. */
+export const CANDIDATE_W = Object.freeze({ back300: 300, back150: 150, back100: 100 });
+/** The two values of the rule in force, by the names of the `click` line's fields. */
+export const CLICK_RULES = Object.freeze(["at_press", "back300"]);
+
+/**
+ * A distance in mm cut to three decimals (the form of round 5d, "Distances"): the greatest number of
+ * three decimals that is not above it, so 0.19996 is 0.199. The take-back compares the measures so cut,
+ * and the line writes them. A millionth of a thousandth is added before the cut, so that a measure
+ * that is a whole number of thousandths, worked out with the error of floating point just below it
+ * (0.2 as 0.19999999999999998), is not cut a thousandth lower.
+ */
+export function cut3(mm) {
+  return Math.floor(mm * 1000 + 1e-6) / 1000;
+}
+
+/** The index of the last sample of `record` whose `at` is at or before `at`, or -1 where every sample is later. */
+function lastAtOrBefore(record, at) {
+  for (let k = record.length - 1; k >= 0; k--) if (record[k].at <= at) return k;
+  return -1;
+}
+
+/** The straight distance between two samples, in mm of the trackpad: across by `pad.width`, down by `pad.height`. */
+function mmBetween(a, b, pad) {
+  return Math.hypot((a.x - b.x) * pad.width, (a.y - b.y) * pad.height);
+}
+
+/**
+ * The distance in mm of the trackpad from a sample's point to the nearest point of a block, the block
+ * `{ i, j, w }` (from i to i + w across and from 2j to 2j + 2 down, in units) taken onto the trackpad
+ * as `sheetToPad` takes it, with the sample's own camera; 0 inside it. The mapping is the same along
+ * each axis alone, so the nearest point is the sample's point held within the block on each axis.
+ */
+function offMm(sample, block, pad, stage) {
+  const lo = sheetToPad(block.i, 2 * block.j, sample.camera, stage);
+  const hi = sheetToPad(block.i + block.w, 2 * block.j + 2, sample.camera, stage);
+  const dx = Math.max(lo.x - sample.x, 0, sample.x - hi.x);
+  const dy = Math.max(lo.y - sample.y, 0, sample.y - hi.y);
+  return Math.hypot(dx * pad.width, dy * pad.height);
+}
+
+/** Whether two cameras are the same: the same centre and the same `p`. Where either is unknown, nothing says they differ. */
+function sameCamera(a, b) {
+  if (!a || !b) return true;
+  return a.cx === b.cx && a.cy === b.cy && a.p === b.p;
+}
+
+/**
+ * The take-back (the plan of round 5d, section 2, "The take-back, exactly"), given a touch's `record`
+ * and a moment `T` on the application's clock: `rule` is `{ w, x, e }` (W in ms, X and E in mm);
+ * `geometry` is `{ pad, stage, camera, blockOf }`, the trackpad's size in mm (`width`, `height`), the
+ * stage's in px, the camera of the frame on the stage at `T`, and `blockOf(tile)`, a tile's block
+ * `{ i, j, w }`; `line` is the line's tile now, which an empty record gives. Tiles are by `ord`, -1 for
+ * none. Gives:
+ *
+ * - `shown`, the line's tile after the last sample at or before `T` (the first sample standing for `T`
+ *   where `T` comes before it), and `raw`, the tile under that sample's point, paper not kept;
+ * - `earlier`, the line's tile after the window's first sample, which is the last sample at or before
+ *   `T − W`, or the touch's first sample where it has none so early (`young` 1);
+ * - `pathMm`, the sum of the straight distances between the successive samples of the window, up to the
+ *   last at or before `T`, and `depthMm`, the greatest distance over the same samples from a sample's
+ *   point to the nearest point of `earlier`'s block, each at its own camera, or null where `earlier` is
+ *   none; each cut to three decimals (`cut3`);
+ * - `sinceMs`, `T` less the `at` of the last sample at or before `T` at which the line changed, or null
+ *   where none did;
+ * - `cam`, 1 where the camera at `T` is not that of the window's first sample;
+ * - `acted`, true where `earlier` is a tile other than `shown`, `pathMm` is under X and `depthMm` under
+ *   E; and `gives`, `earlier` where it acted and `shown` otherwise.
+ *
+ * Where the record holds no sample, which happens only after `restart` and before the finger has
+ * moved, it gives the line's tile and does not act: `young` 1, `pathMm` 0, `cam` 0, and none for
+ * `raw`, `earlier`, `depthMm` and `sinceMs`.
+ */
+export function takeBack(record, T, rule, geometry, line = -1) {
+  if (record.length === 0) {
+    return { shown: line, raw: -1, earlier: -1, young: 1, pathMm: 0, depthMm: null, sinceMs: null, cam: 0, acted: false, gives: line };
+  }
+  const last = Math.max(lastAtOrBefore(record, T), 0);
+  const from = lastAtOrBefore(record, T - rule.w);
+  const young = from < 0 ? 1 : 0;
+  const first = Math.min(Math.max(from, 0), last);
+  const shown = record[last].line;
+  const earlier = record[first].line;
+  let path = 0;
+  for (let k = first + 1; k <= last; k++) path += mmBetween(record[k - 1], record[k], geometry.pad);
+  let depth = null;
+  if (earlier >= 0) {
+    const block = geometry.blockOf(earlier);
+    depth = 0;
+    for (let k = first; k <= last; k++) depth = Math.max(depth, offMm(record[k], block, geometry.pad, geometry.stage));
+  }
+  let sinceMs = null;
+  for (let k = last; k >= 0; k--) {
+    if (record[k].changed) {
+      sinceMs = T - record[k].at;
+      break;
+    }
+  }
+  const pathMm = cut3(path);
+  const depthMm = depth === null ? null : cut3(depth);
+  const cam = sameCamera(geometry.camera, record[first].camera) ? 0 : 1;
+  const acted = earlier >= 0 && earlier !== shown && pathMm < rule.x && depthMm < rule.e;
+  return { shown, raw: record[last].raw, earlier, young, pathMm, depthMm, sinceMs, cam, acted, gives: acted ? earlier : shown };
+}
+
+/**
+ * The candidate `longest`: the tile the line stood on longest in the `span` ms before `T`, within the
+ * touch, as round 5c's replay of the lifts reckoned it. Each sample's line holds from its `at` to the
+ * next sample's, the last to `T`; the time before the window's first sample counts for the line after
+ * the last sample at or before `T − span`, and none before the touch's first sample. Nothing counts as
+ * no tile; where two tiles stood alike, the one met first. -1 where no tile stood.
+ */
+export function longest(record, T, span = LONGEST_MS) {
+  if (record.length === 0) return -1;
+  const end = Math.max(T, record[0].at);
+  const t0 = end - span;
+  const i0 = Math.max(lastAtOrBefore(record, t0), 0);
+  const time = new Map();
+  let cur = record[i0].line;
+  let from = Math.max(t0, record[0].at);
+  for (let k = i0 + 1; k < record.length && record[k].at <= end; k++) {
+    time.set(cur, (time.get(cur) ?? 0) + record[k].at - from);
+    cur = record[k].line;
+    from = record[k].at;
+  }
+  time.set(cur, (time.get(cur) ?? 0) + end - from);
+  let best = -1;
+  let most = -Infinity;
+  for (const [tile, ms] of time) {
+    if (tile >= 0 && ms > most) {
+      best = tile;
+      most = ms;
+    }
+  }
+  return best;
+}
+
+/**
+ * The line's tile after the last sample of `record` at or before `at`, the first sample standing for
+ * `at` where `at` comes before it, and `line` where the record is empty: a click's `at_release`.
+ */
+export function lineAt(record, at, line = -1) {
+  if (record.length === 0) return line;
+  return record[Math.max(lastAtOrBefore(record, at), 0)].line;
+}
+
+/**
+ * The path of a touch between two moments, in mm of the trackpad, uncut: the sum of the straight
+ * distances between successive samples from the last at or before `from` (the touch's first where it
+ * has none so early) to the last at or before `to`; 0 for an empty record. A click's `slid_mm`, from its
+ * down to its up.
+ */
+export function pathBetween(record, from, to, pad) {
+  if (record.length === 0) return 0;
+  const last = Math.max(lastAtOrBefore(record, to), 0);
+  const first = Math.min(Math.max(lastAtOrBefore(record, from), 0), last);
+  let path = 0;
+  for (let k = first + 1; k <= last; k++) path += mmBetween(record[k - 1], record[k], pad);
+  return path;
+}
+
+/**
+ * The rule in force for a click in a leg (the plan of round 5d, section 2, "One kept value names the
+ * rule"): `rule`, `CLICK_RULE` unless given, in every case but one; the other value only where
+ * `scripted` is true and the leg's `entry` (its entry among round 5d's parts) carries `scriptedRule:
+ * "other"`, which a scripted run's `click-tempt` alone does. This is the one reader of `scriptedRule`:
+ * no key, panel or leg changes the rule, so in the owner's sitting every leg runs on `CLICK_RULE`.
+ */
+export function ruleOf(entry, scripted, rule = CLICK_RULE) {
+  if (scripted === true && entry !== null && entry !== undefined && entry.scriptedRule === "other") {
+    return rule === "at_press" ? "back300" : "at_press";
+  }
+  return rule;
+}
+
+/**
+ * A click's effect (the plan of round 5d, section 2, "The pick", item 2): `none` wherever `why` is not
+ * `none`; otherwise, from the tile picked before (`before`) and the tile the click picks (`picked`), by
+ * `ord` with -1 for none: `select` where nothing was picked and a tile is; `move` where another tile is;
+ * `keep` where the same tile is, so that a click does not toggle; `clear` where none is and a tile was;
+ * else `none`.
+ */
+export function effectOf(why, before, picked) {
+  if (why !== "none") return "none";
+  if (picked >= 0) return before < 0 ? "select" : picked === before ? "keep" : "move";
+  return before >= 0 ? "clear" : "none";
+}
+
+/**
+ * What a click's down picks, and every field of its `click` line from `at_press` to `why` (the plan of
+ * round 5d, section 2, "The pick, made by a click", and the form's `click` line). Given:
+ *
+ * - `T`, the click message's `at`; `how` (`press`, `tap` or `unknown`) and `fingers`, the message's;
+ * - `rule`, the rule in force for the leg (`ruleOf`); `leg`, whether a leg of round 5d runs;
+ * - `inHand`, whether the page holds a touch in hand, and `record`, its record;
+ * - `line`, the line's tile at `T`, and `before`, the tile picked before;
+ * - `lastLift`, the last `lift` of the leg as `{ n, upAt, left }`, or null;
+ * - `geometry`, as `takeBack` takes it, and `takeBackRule`, `TAKE_BACK` unless given.
+ *
+ * Gives `{ rule, atPress, raw, earlier, young, pathMm, depthMm, sinceMs, cam, back300, back150, back100,
+ * longest, liftN, picked, effect, why }`, tiles by `ord` with -1 for none and numbers null for none.
+ *
+ * - With no leg of 5d, nothing is reckoned: `why` is `leg`.
+ * - A tap-to-click reckons nothing from a record: it picks the `left` of the last lift where that lift's
+ *   `upAt` is no more than `TAP_LIFT_MS` before `T`, whatever the rule (`liftN`).
+ * - A press (`press`, or `unknown`, which is taken as one) with no touch in hand gives the line's tile
+ *   as `atPress` and nothing more; with a touch in hand, `atPress` and every measure are the take-back's
+ *   at `T` with W of 300 ms, and the three candidates the take-back's with W of 300, 150 and 100 ms.
+ * - `why` is the first that holds: `fingers` with two or more fingers down; `no_record` for a press with
+ *   no touch in hand or an empty record; `no_touch` for a tap-to-click with no lift so lately; `none`.
+ * - `picked` is none wherever `why` is not `none`; else the lift's `left` for a tap-to-click, and for a
+ *   press the tile its `rule` names: `atPress` under `at_press`, `back300` under `back300`.
+ */
+export function pickOf({ T, how, fingers, rule, leg, inHand, record, line, before, lastLift, geometry, takeBackRule = TAKE_BACK }) {
+  const out = {
+    rule,
+    atPress: -1,
+    raw: -1,
+    earlier: -1,
+    young: null,
+    pathMm: null,
+    depthMm: null,
+    sinceMs: null,
+    cam: null,
+    back300: -1,
+    back150: -1,
+    back100: -1,
+    longest: -1,
+    liftN: null,
+    picked: -1,
+    effect: "none",
+    why: "leg",
+  };
+  if (!leg) return out;
+  const press = how !== "tap";
+  let near = null;
+  if (!press) {
+    near = lastLift !== null && lastLift !== undefined && T - lastLift.upAt <= TAP_LIFT_MS ? lastLift : null;
+    out.liftN = near === null ? null : near.n;
+  } else if (!inHand) {
+    out.atPress = line;
+  } else {
+    const at300 = takeBack(record, T, { ...takeBackRule, w: CANDIDATE_W.back300 }, geometry, line);
+    out.atPress = at300.shown;
+    out.raw = at300.raw;
+    out.earlier = at300.earlier;
+    out.young = at300.young;
+    out.pathMm = at300.pathMm;
+    out.depthMm = at300.depthMm;
+    out.sinceMs = at300.sinceMs;
+    out.cam = at300.cam;
+    out.back300 = at300.gives;
+    out.back150 = takeBack(record, T, { ...takeBackRule, w: CANDIDATE_W.back150 }, geometry, line).gives;
+    out.back100 = takeBack(record, T, { ...takeBackRule, w: CANDIDATE_W.back100 }, geometry, line).gives;
+    out.longest = longest(record, T);
+  }
+  if (fingers >= 2) out.why = "fingers";
+  else if (press && (!inHand || record.length === 0)) out.why = "no_record";
+  else if (!press && near === null) out.why = "no_touch";
+  else out.why = "none";
+  if (out.why === "none") out.picked = press ? (rule === "back300" ? out.back300 : out.atPress) : near.left;
+  out.effect = effectOf(out.why, before, out.picked);
+  return out;
 }

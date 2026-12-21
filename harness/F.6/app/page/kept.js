@@ -18,6 +18,26 @@ export const FAMILY_REST_MS = 150;
 export const FADE_MS = 150;
 
 /**
+ * The rule in force for a click (the plan of round 5d, section 2, "The rule in force for a click, and
+ * why", and the lead's decision D1): the tile a press picks. `at_press` is the tile the blue line stands
+ * on at the press; `back300` is the take-back reckoned back from the press (`TAKE_BACK`, with its own
+ * W). This is the one place the rule is chosen: the owner's word, or the sitting's figures, change it
+ * here and nowhere else. Every click's line names the rule it was taken under (`rule`), and the picker
+ * takes it from `ruleOf` (`select.js`) alone, which gives the other value only to a scripted run's
+ * leg whose entry asks for it.
+ */
+export const CLICK_RULE = "at_press";
+
+/**
+ * The take-back (the owner's answer Q125; the plan of round 5d, section 2, "The take-back, exactly"),
+ * in force at a lift in round 5d's legs, and reckoned back from every press with a touch in hand for
+ * the candidates of its line: `w`, how far back it looks, in ms; `x`, the path under which the finger
+ * travelled in that time, and `e`, the depth under which it stayed outside the earlier tile's block,
+ * both in millimetres of the trackpad. Starting values, from the replay of round 5c's sitting.
+ */
+export const TAKE_BACK = Object.freeze({ w: 300, x: 1.5, e: 0.2 });
+
+/**
  * The ends of `marks_px` and `p_far` that follow `read_px` (file 08 section 4.16): `marks_px`
  * ends where `read_px` begins, its lower end is two thirds of its upper end, and `p_far` is that
  * lower end. From KEPT, they are 3.5 to 5.25, and 3.5.
