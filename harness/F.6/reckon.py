@@ -219,6 +219,8 @@ BACK_WITHIN = 100
 #: Statement 19's answers of part 4 asked where the form kept is not 0, and its answers beside the rule.
 TAP_ANSWERS = ("tap_late", "tap_too_many", "fast_softer")
 TAP_ANSWERS_BESIDE = ("stop_taps", "keep_stop_taps", "tap_heard", "patterns_differ", "softest", "main_kind")
+#: The answers of `taps-kinds`, the only numbers beside `taps_off_slow` where a slow call left the leg out.
+KINDS_ANSWERS = ("patterns_differ", "softest", "main_kind")
 STOP_KINDS = ("near", "far", "edge")
 #: The lines for the lead of round 5c: its answers that no statement reads, and the four settings of the `trackpad`
 #: line, each printed as written.
@@ -1571,8 +1573,10 @@ def passings_back(passes: list[dict[str, str]]) -> int:
 
 def statement_19(c: Session) -> Reckoning:
     """Round 5c's: the taps kept are wanted and come in time. The leg `owner-taps` is taken by its `leg` line alone (the
-    last not cut short). A form of 0 kept, or a call too slow anywhere in the session (a `taps-off why=slow` line), fails
-    it wherever the leg and the answer `tap_form` stand, whatever else is lacking."""
+    last not cut short). A call too slow anywhere in the session (a `taps-off why=slow` line) fails it, with or without
+    the leg and the answer `tap_form`, since the harness leaves the leg out after a slow call in part 3; where the leg is
+    not there, its numbers are `taps_off_slow` and the answers of `taps-kinds` that the session holds. A form of 0 kept
+    fails it where the leg and the answer `tap_form` stand, whatever else is lacking."""
     r = Reckoning(19)
     leg = c.any_leg(OWNER_TAPS)
     if leg is None:
@@ -1632,8 +1636,15 @@ def statement_19(c: Session) -> Reckoning:
     for name in TAP_ANSWERS_BESIDE:
         if name in c.answers:
             r.numbers[name] = c.answers[name]
-    if leg is not None and form is not None and (form == 0 or slow):
-        # The owner does not want the taps, or a tap did not come in time: it fails whatever else is lacking.
+    if slow:
+        # A tap did not come in time: it fails wherever the line stands, whatever else is lacking. Without the leg, the
+        # numbers that need the leg or its answers are not given.
+        r.missing = []
+        r.holds = False
+        if leg is None:
+            r.numbers = {"taps_off_slow": 1} | {name: c.answers[name] for name in KINDS_ANSWERS if name in c.answers}
+    elif leg is not None and form is not None and form == 0:
+        # The owner does not want the taps: it fails whatever else is lacking.
         r.missing = []
         r.holds = False
     elif not r.missing:
