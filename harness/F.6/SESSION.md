@@ -1329,6 +1329,9 @@ verdict out from the line's own fields and holds the fields to the played path:
   for a `stop`, and whose `pattern` is the `main` of the last `taps` line before the naming line where the verdict is
   `main`, and that line's `soft` where it is `soft`. The `tap` lines' `seq` of the whole log run from 1 with none
   missing.
+  Every `tap` line of `owner-taps` and of `named-taps` with `cause` tile or stop is named by a `pass` or `stop` line of
+  its leg, so that no ask is made outside a passing or a stop. Every `taps` line of a scripted run says
+  `main=alignment` and `soft=levelChange`.
 - `named-rings-1` and `named-rings-2` have no `tap` line and every `choice` of theirs has `taps=0`.
 - Every `tap` line of the log, and every `tap` line of `pad.jsonl`, says `made=0` and `why=no_pad`.
 - In the harness's source, read as statement 17's check reads it (comments left out, each name found whole between
