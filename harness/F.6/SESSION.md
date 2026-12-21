@@ -1,4 +1,4 @@
-# The log of a session of the harness `F.6`, and the reckoning that reads it (rounds 5a and 5b)
+# The log of a session of the harness `F.6`, and the reckoning that reads it (rounds 5a, 5b and 5c)
 
 This file sets the form that the application writes and `reckon.py` reads, for the sheet of
 file 08 as drawn from round five. It is the builder's contract: the tests of statement 6
@@ -9,15 +9,23 @@ finds a form here that cannot be written, the builder says so and does not choos
 plan (`round-five-plan.md`, with this round's brief) says why each statement is what it is. The
 earlier design's lines (`rebuilt`, `step`, `quarters`, `twice`, `ink`) and its legs are gone, and
 the answers' names are written with underscores. Round 5b adds lines of its own, the statements 13
-to 15, and the reckoning of several sessions at once; statement 17 is a test and has no number here. Where a
-paragraph says "round 5a's" or "round 5b's" it names the round of the session that holds the lines it reads
-(the first line of every session says which).
+to 15, and the reckoning of several sessions at once. Round 5c (the plan `round-five-c-plan.md` and its log
+form, folded in below under "Round 5c's lines") adds the tap, its lines, the statements 18 and 19, the
+reckoning of three sessions at once, and moves statements 13 and 15 to its legs; statements 17 and 20 are
+tests and have no number here. Where a paragraph says "round 5a's", "round 5b's" or "round 5c's" it names the
+round of the session that holds the lines it reads (the first line of every session says which). Where a line
+of round 5c changes one of 5a's or 5b's, the older paragraph says so in a sentence of its own, and "Round 5c's
+lines" holds the rest.
 
 ## A session and its lines
 
-A session is a folder that holds one file, `session.log`: text in UTF-8, one line for each
+A session is a folder that holds `session.log`: text in UTF-8, one line for each
 fact, in the order the facts were made. The owner's sessions are written under
-`data/harness/F.6/`. A scripted run started with `--into DIR` writes its folder under `DIR`.
+`data/harness/F.6/`. A scripted run started with `--into DIR` writes its folder under `DIR`. From round 5b's
+code on the folder holds `pad.jsonl` too (below), which the reckoning reads for statement 18 alone. A
+made-up session of the tests is a folder named by its stamp that holds `session.log`, and `pad.jsonl` as well
+where the statement it is made for reads it (18); a made-up folder without `pad.jsonl` stands for a session
+that has none.
 
 - A line is a keyword, then fields, each `name=value`, separated by single spaces. A value
   holds no space: a space in a text, such as a face's name, is written `_`.
@@ -42,13 +50,14 @@ Each kind is given with its fields, then what they mean, then one example line. 
 of the examples are made up, but for those the text itself gives (file 08 sections 4.7,
 4.15 and 4.16), and the commit and the digest are placeholders of the right length.
 
-**`session commit=<40 hex digits> scripted=<0 or 1> round=<5a, 5b, both or sleep>`.** The first
+**`session commit=<40 hex digits> scripted=<0 or 1> round=<5a, 5b, 5c, both, all or sleep>`.** The first
 line, once. `commit` is the commit the harness was built on. `scripted=1` marks an agent's run,
 which gives no result file. `round` says which round the session is of: `5a` for `--sitting 5a`,
-`5b` for `--sitting 5b`, `both` for `--scripted`, which goes through the parts of 5a and then of 5b,
-and `sleep` for `--sleep`. A line without `round` is read as `5a`, so that the log of the 5a sitting
-stays valid. `round=both` is written only with `scripted=1`; the reckoning refuses a session that
-pairs `both` with `scripted=0`. A session's **stamp** is the name of its folder, the moment it began
+`5b` for `--sitting 5b`, `5c` for `--sitting 5c`, `all` for `--scripted`, which goes through the parts of
+5a, then 5b, then 5c, and `sleep` for `--sleep`. `both` is no longer written, and is still read as before
+(a scripted run of 5a and 5b), so that the scripted folders kept from round 5b still reckon. A line without
+`round` is read as `5a`, so that the log of the 5a sitting stays valid. `round=both` and `round=all` are
+written only with `scripted=1`; the reckoning refuses either paired with `scripted=0`. A session's **stamp** is the name of its folder, the moment it began
 in UTC (`2026-12-20T13-35-25Z`), with `-2`, `-3` and so on after it where a folder of that name was
 already there, and `-scripted` last for a scripted run. No line holds it. The reckoning names a
 session by it in a result's note, and the made-up sessions of the tests are folders named by such a
@@ -174,14 +183,17 @@ allowed for `owner-read`, 600. The names are the plan's (section 3):
 `read_low`, `read_high`, `height` and `unmet` are the constants 5.25, 7, 0.8 and 0.3.
 `owner-named` and `owner-named-12` have `secs=0`, since they end by count. The line of `owner-family`
 gains `rest_ms`, the value of `family_rest_ms` in force as the leg begins. The `leg` line of an owner's
-leg of 5b is written only once the pad is held, after its `pad on=1` line.
+leg of 5b is written only once the pad is held, after its `pad on=1` line. Round 5c's names are
+`family-long`, `named-rings-1`, `named-rings-2`, `taps-free`, `taps-held`, `taps-kinds`, `owner-taps` and
+`named-taps`, with `family-near`, `family-far` and `family-max` written again under 5b's names (below, "Round
+5c's lines": the `leg` line).
 `leg name=slide-read sheet=mid hand=0 read_low=6 read_high=8 height=0.92 unmet=0.5 p_from=7 p_to=7 secs=20`
 `leg name=owner-family sheet=mid hand=1 read_low=5.25 read_high=7 height=0.8 unmet=0.3 p_from=6.125 p_to=48 secs=90 rest_ms=180`
 
 **`frame at=<ms> ms=<ms> p=<p> cx=<units> cy=<units> calls=<n> plates=<n> chars=<n>
 squares=<n> stitches=<n> signs=<n> marks=<n> uploads=<n> script_ms=<ms> sr=<0 to 1>
 sm=<0 to 1> sq=<0 to 1> mk=<n> mkd=<0 to 1> mk_on=<n> mk_mid=<n> events=<n> touches=<n>
-sel=<0 or 1> fam=<0 or 1> lag=<ms>`.** One for each frame after the leg's first. `at` is the time since the leg's first frame and `ms` the time since
+sel=<0 or 1> fam=<0 or 1> lag=<ms> taps=<n>`.** One for each frame after the leg's first. `at` is the time since the leg's first frame and `ms` the time since
 the frame before, as the web view's frames give them. `cx` and `cy` are the point of the
 sheet at the stage's centre. `calls` counts the frame's draw calls. `plates`, `chars`,
 `squares`, `stitches`, `signs` and `marks` count the instances the frame's draws included,
@@ -201,7 +213,10 @@ the frame before, the trackpad's or played; `touches` counts the pen's messages 
 differs from the one the frame before drew; `fam` is 1 where a family's lines were built and written to
 the graphics chip in this frame, the one frame whose `uploads` a lighting may make over 0. `lag` is the
 time from the frame's own timestamp to the moment its callback began, in ms to one decimal: it tells a
-main thread that was busy from a frame that the display gave late. No rule reads `lag`.
+main thread that was busy from a frame that the display gave late. No rule reads `lag`. `taps` is round
+5c's: the count of taps the page asked for since the frame before (by a `pass`, a `stop`, a probe or a kind of
+part 3), whether the application made them or only counted them; a `frame` line without it is read as having
+0, so that every line of 5a and 5b stays valid.
 `frame at=1016.7 ms=16.7 p=7 cx=12.25 cy=-3.5 calls=14 plates=5230 chars=11410 squares=0 stitches=212 signs=640 marks=0 uploads=0 script_ms=1.9 sr=0.5 sm=0 sq=0 mk=0 mkd=0 mk_on=0 mk_mid=0 events=0 touches=0 sel=0 fam=0 lag=0.4`
 
 **`cover at=<ms> p=<p> tiles_need=<n> tiles_missing=<n> chars_need=<n> chars_missing=<n>
@@ -259,7 +274,9 @@ the time since its leg's first frame, as a `frame` line's `at` counts, and `p` t
 first frame after a `set` line is the first `frame` line after it in the file. A change of sheet has the sheet's name as its
 value. In round 5b, `family_rest_ms` is written once for each press of `[` or `]` in `owner-family`
 that changed the value: the new value, from 60 to 600 in steps of 30, `at` on the page's clock and
-`p` then; a press at either end, which changes nothing, writes no line.
+`p` then; a press at either end, which changes nothing, writes no line. Since the rest now starts at 150, the
+scripted run's `owner-family`, which presses `[` twice and `]` twice, writes the values 120, 90, 120 and 150,
+where it wrote 150, 120, 150 and 180.
 `set name=read_px_low value=5.75 at=48210.3 p=7.6`
 `set name=family_rest_ms value=210 at=31250.4 p=12`
 
@@ -272,7 +289,7 @@ now written with underscores, as the reckoning's numbers are. Round 5b's names, 
 for N, are `readable_kept`, `marks_far_clear`, `trial_vanished`, `trial_back`, `escape_back`,
 `stutter_pad_far`, `stutter_pad_most`, `rest_not_late` and `slide_lit_nothing`, and one number,
 `family_rest_ms`, the value kept at the end of `owner-family` in ms, written before the two questions
-that name it.
+that name it. Round 5c's names are in "Round 5c's lines", under `answer`.
 `answer name=pale_readable value=1`
 `answer name=family_rest_ms value=210`
 
@@ -313,7 +330,10 @@ lines, and say by their `at=none`, where they have an `at`, that no leg ran.
 **`kept read_low=<p> read_high=<p> height=<units> unmet=<0 to 1> marks_low=<p> marks_high=<p>
 p_far=<p> family_rest_ms=<ms> fade_ms=<ms>`.** Once, as 5b's parts begin, in a session of `5b` and
 in a scripted run alike: the constants in force for every leg of 5b. It is the line that begins the
-5b part of a scripted run. No statement reads it.
+5b part of a scripted run. No statement reads it. A session of 5c writes it once, among its start lines; a
+scripted run of `all` writes it twice, as its 5b parts begin and again as its 5c parts begin. From round 5c's
+code on its `family_rest_ms` is 150, file 08 section 4.16's value, in every round, the scripted run's 5b parts
+among them.
 `kept read_low=5.25 read_high=7 height=0.8 unmet=0.3 marks_low=3.5 marks_high=5.25 p_far=3.5 family_rest_ms=180 fade_ms=150`
 
 **`index sheet=<mid or full> steps=<n> hit_ms=<ms> chars=<n> family_ms=<ms> capacity=<n>
@@ -362,6 +382,11 @@ characters, `w` and `h` its block's width and height in units (`h` is always 2),
 same in millimetres of the trackpad, whose 127 by 77 mm the stage stands for (`w x p x 127 / stage
 width` and `h x p x 77 / stage height`), and `shown_at` the application's clock, asked after the frame
 that shows the tile was presented.
+Round 5c adds one field at the end, `ring=<thin or heavy>`: `thin` where the tile is ringed as file 08
+section 4.6 rings a route's tile (0.11 units outside the plate, `clamp(0.045 p, 1.5, 3)` px wide) and `heavy`
+where it is ringed 0.11 units outside the plate and 3 px wide at every size; the `n` of a round 5c leg runs from 1
+to 20 in each named leg, every target of `named-taps` is `heavy`, and a `target` line without `ring` (round 5b's)
+is read as `thin`.
 `target n=3 leg=owner-named tile=w05521 chars=2 w=3 h=2 mm_w=2.154 mm_h=1.437 shown_at=812455.2 p=6.125`
 
 **`early-touch n=<1 to 20> leg=<name> down_at=<core ms> shown_at=<core ms> why=<soon or down>`.** A touch
@@ -378,7 +403,10 @@ selection held when it ended: what the lift kept, or for a cancel what the selec
 `first` is what the `down` selected. `off_units` is the distance from the `down`'s point to the nearest
 point of the target's block, in units (0 inside it), and `off_mm` the same in millimetres of the
 trackpad. The reckoning reads `right`, `how`, `time_ms`, `slid`, `off_units` and `off_mm` as the line
-gives them and works none of them out again.
+gives them and works none of them out again. Round 5c adds two fields at the end, `ring=<thin or heavy>`, the
+ring of its target, and `taps=<0 to 3>`, the form of the taps in force while the choice was made (0 in
+`named-rings-1` and `named-rings-2`, where the trackpad never taps); a `choice` line without them is read as
+`ring=thin taps=0`.
 `choice n=3 leg=owner-named target=w05521 selected=w05521 right=1 how=lift shown_at=812455.2 first_at=813020.7 end_at=814388.1 time_ms=1932.9 slid=1 first=w05470 off_units=14.2 off_mm=10.2 p=6.125`
 
 **`family lit_at=<ms> arrive_ms=<ms or none> build_ms=<ms> leg=<name> tile=<node> families=<n>
@@ -418,17 +446,237 @@ them) and `after_ms`, the time from the screen shown to the touch; where none ca
 the line is `touched=0` alone. Only a session by hand has it, since a scripted run's T is refused.
 `trial-touch touched=1 x=0.12 y=0.86 after_ms=2310.4`
 
+## Round 5c's lines
+
+The kinds below are written by a session of round 5c and by the 5c part of a scripted run, with the changes to
+5a's and 5b's lines that the paragraphs above name. The plan `round-five-c-plan.md` says what each is for. Where
+this file settles something that the plan and the form of 5c left open, it says so, and the commit that folds it
+in says which.
+
+**What stays, and the rules added.**
+
+- Every rule of 5a's and 5b's forms stands. Unknown keywords and fields are left out by the reader, so a reader
+  of round 5b reads a session of 5c without failing.
+- **Three more fields on the application's clock.** `rx` of a `tap` line (the application's clock read just
+  before the call), `touch_at` of the `tap`, `pass` and `stop` lines (the `at` of the channel's message that
+  caused the tap), and `at` of a `press` line, the one field named `at` that is not on the page's clock: it is
+  the key event's own time on the application's clock. `late_ms`, `stood` and `since_tap` are differences of two
+  such fields and measure no time within a leg. Only differences of two fields of one clock mean anything.
+  `lit_at` of the `family` line stays on the page's clock.
+- **A tap's number.** Every tap the page asks for has a number, `seq`, counted from 1 through the whole session.
+  A `pass`, `stop` or probe that asks for a tap names it; the application's reply names it again, and the page
+  writes the `tap` line from that reply. A `pass` or `stop` that asks for no tap has `seq=none`.
+- **A line belongs to the leg whose `leg` line it follows**, as for every kind: a leg's lines run from its `leg`
+  line to the next. The `leg=` field of a `tap` line names the leg that asked for the tap, which is the leg the
+  line stands in except where the application's reply came after the leg ended (the line is then written under
+  the next `leg` line and still names the leg that asked). The reckoning reads a leg's `tap` lines by their
+  position and by `leg=` as the paragraph of each statement says, and where a made-up session is written the two
+  agree.
+- **`pad.jsonl` is read by the reckoning for one statement**, 18 (below, "Statement 18"). Every other statement
+  reads `session.log` alone. A folder without `pad.jsonl`, or a `pad.jsonl` without a `device` line, gives
+  statement 18 no result and changes nothing else.
+- **Names of patterns.** A pattern of the tap is `generic`, `alignment` or `levelChange`, AppKit's three
+  (`NSHapticFeedbackPattern` 0, 1 and 2). The owner sees them only as kinds 1, 2 and 3, in that order.
+- **The forms of the taps.** `0`, no tap; `1`, every tile with the main pattern; `2`, tiles reached slowly with
+  the main pattern and tiles crossed fast with the soft one; `3`, fast crossings thinned to one tap for each
+  `gap_ms`.
+- **A tile is named by its node** as the sheet gives it, which holds no space; `none` stands for no tile.
+
+**`leg`.** 5a's form, with the names above, each with its sheet, `hand`, `p_from`, `p_to` and `secs` as the
+plan's section 3 gives them. Each leg of round 5c runs on the constants 5.25, 7, 0.8 and 0.3. The named legs and
+`taps-kinds` have `secs=0`, since they end by count; `taps-free` has `secs=24`, the longest it can run (two
+seconds, five gaps of at most four, and two seconds), and `taps-held` has `secs=40`, the page's own bound (the
+plan said 40 for both; a note of its second reading asked for the one it can reach, and nothing reads `secs`). The
+`leg` line of `owner-taps` and of `named-taps` gains the taps in force as it begins: `form=<0 to 3>
+slow_ms=<ms> gap_ms=<ms> stops=<0 or 1>`. The `leg` line of an owner's leg with the pad is written only once the pad
+is held, after its `pad on=1` line, as in 5b; `taps-free` holds no pad, and its `leg` line follows the Return that
+begins it. A scripted run's `owner-taps` opens at 12 px to a unit, so that a pinch of +300 per cent reaches 48
+exactly, and its `leg` line keeps `p_from=6.125` and `p_to=48` as the leg's plan has them; a scripted run's `leg`
+lines differ from a session's in length and opening size alone.
+`leg name=owner-taps sheet=full hand=1 read_low=5.25 read_high=7 height=0.8 unmet=0.3 p_from=6.125 p_to=48 secs=180 form=1 slow_ms=100 gap_ms=60 stops=0`
+
+**`answer`.** The new names, each 1 for Y and 0 for N unless said otherwise: `felt_free` and `felt_held`
+(whether a tap was felt with the pad free and held), `patterns_differ`, `softest` (1, 2 or 3, the kind felt
+softest in the quick runs; only where `patterns_differ` is 1), `main_kind` (1, 2 or 3, the kind the owner wants
+each time a finger reaches one word; only where `patterns_differ` is 1), `tap_form` (0 to 3, the form in force at
+the end of `owner-taps`), `tap_value` (in ms: `slow_ms` where `tap_form` is 2, `gap_ms` where it is 3, and 0
+otherwise), `stop_taps` (whether the taps at the stops were on at the end), `tap_late`, `tap_too_many` and
+`fast_softer` (whether, with the taps as left, crossing many words quickly felt softer than reaching one slowly;
+these three only where `tap_form` is not 0), `tap_heard`, `keep_stop_taps` (only where a tap at a stop was asked
+for during the leg, whether or not the application made it) and `rings_confused` (whether the thick ring was ever
+hard to tell from the line under the finger, asked after `named-rings-2`). `trial_vanished` and `trial_back` are
+written again, from the trial of round 5c's start. `tap_form`, `tap_value` and `stop_taps` are written before the
+questions that name them.
+`answer name=tap_form value=3`
+
+**`marker-check`.** In a scripted run alone, with four more values of `what`, read in `named-rings-1` and
+`named-rings-2`: `ring-heavy`, a pixel in the middle of the heavier ring's width on the right side of the first
+target with `ring=heavy` (1.5 px beyond the ring's inner edge); `ring-heavy-outer`, a pixel 2.25 px beyond that
+ring's inner edge; `ring-thin`, a pixel in the middle of the thin ring's width on the right side of the first
+target with `ring=thin` (0.75 px beyond its inner edge); and `ring-thin-outer`, a pixel 2.25 px beyond the thin
+ring's inner edge. `expect` is Azurite in all four, `30,90,168`, and `diff` is the greatest difference of a channel
+between `got` and it. The first three are right at `diff=0`. `ring-thin-outer` is right at `diff` of 100 or more,
+since that pixel lies 0.75 px beyond the thin ring's outer edge, on paper, where the shader draws nothing: Paper,
+`243,244,242`, differs from Azurite by 213 in its red, and a pixel half covered would differ by about 107, so
+no `diff` under 100 is right. Each of the two legs writes the four, each read in the frame that first draws its
+target, before any selection, so a scripted run writes eight. They are read at 6.125 px to a unit. The test of
+statement 17 holds `diff=0` for every `marker-check` line but `ring-thin-outer`, which it holds to 100 or more.
+`marker-check what=ring-heavy-outer tile=w02207 got=30,90,168 expect=30,90,168 diff=0`
+`marker-check what=ring-thin-outer tile=w03019 got=243,244,242 expect=30,90,168 diff=213`
+
+**`trackpad force_suppressed=<value or none> actuate_detents=<value or none> actuation_strength=<value or none>
+first_click_threshold=<value or none>`.** Once, among the start lines after the three `sheet` lines, in every start
+with a window (a scripted run of `all` writes it among its start lines too, once): four of the system's settings of
+the trackpad as `/usr/bin/defaults read com.apple.AppleMultitouchTrackpad <key>` prints them (the keys
+`ForceSuppressed`, `ActuateDetents`, `ActuationStrength` and `FirstClickThreshold`), each a whole number as
+printed, or `none` where the key is absent or the read failed or took more than two seconds. No rule reads it; the
+reckoning prints its values as `read` lines.
+`trackpad force_suppressed=0 actuate_detents=1 actuation_strength=1 first_click_threshold=1`
+
+**`tap seq=<n> leg=<name or none> cause=<tile, stop, probe or kind> pattern=<generic, alignment or levelChange>
+n=<n or none> kind=<1, 2, 3 or none> run=<0, 1 or none> made=<0 or 1> why=<made, no_pad, rate or breaker>
+rx=<core ms> touch_at=<core ms or none> late_ms=<ms or none> call_us=<µs> held=<0 or 1> touches=<n>`.** One for
+each tap the page asked for, written when the application's reply (`tapped`, on the channel) comes. `cause` is
+`tile` for a `pass`, `stop` for a `stop`, `probe` for a tap of `taps-free` or `taps-held`, and `kind` for a tap of
+`taps-kinds`. `n` is the tap's number within its leg for a probe or a kind, and `none` otherwise; `kind` is the
+kind played (1 `generic`, 2 `alignment`, 3 `levelChange`) and `run` is 1 for a tap of a quick run and 0 for a
+single tap, for a kind alone. `made` is 1 where the application called AppKit to make the tap, and `why` says why
+not where it did not: `no_pad` in every run without the pad, `rate` where a tap was made less than 8 ms before,
+`breaker` once a call has taken more than 50 ms in this start. `rx` is the application's clock read just before
+the call (or before the count, where none was made). `touch_at` is the `at` of the channel's message that caused
+the tap, and `none` for a probe or a kind; `late_ms` is `rx − touch_at`, or `none`. `call_us` is how long the call
+took, in whole microseconds, and 0 where none was made. `held` is 1 where the pad was held as the call was made,
+and `touches` the count of touches down then, resting ones among them. A tap asked for whose reply never comes
+writes no `tap` line.
+`tap seq=412 leg=owner-taps cause=tile pattern=alignment n=none kind=none run=none made=1 why=made rx=81301122.31 touch_at=81301118.90 late_ms=3.41 call_us=87 held=1 touches=1`
+
+**`press at=<core ms> leg=<name> key=Space`.** One for each press of Space in the legs `taps-free` and
+`taps-held`, repeats left out. `at` is the key event's own time on the application's clock (in a scripted run, the
+application's clock read as the page plays the press). A press elsewhere writes no line.
+`press at=81242210.04 leg=taps-held key=Space`
+
+**`taps-off why=<slow or not_felt> at=<ms or none> call_us=<µs or none>`.** Once at most, where the taps are
+turned off for the rest of the session: `slow` where the application says that a call took more than 50 ms (with
+that call's `call_us`), and `not_felt` where the owner answered N to `felt_held` and no `taps-off` line stands
+before it. A cause that comes once a `taps-off` line stands writes nothing more. `at` is the leg's time where a
+leg runs, else `none`.
+`taps-off why=not_felt at=none call_us=none`
+
+**`taps form=<0 to 3> slow_ms=<ms> gap_ms=<ms> stops=<0 or 1> main=<pattern> soft=<pattern or none> at=<ms>
+by=<start or key>`.** At the start of `owner-taps` and of `named-taps` (`by=start`, `at=0`), and in `owner-taps` at
+each key that changes one of them (`by=key`): `1`, `2`, `3` and `0` the form, `[` and `]` the value of the form in
+force (`slow_ms` in form 2, `gap_ms` in form 3, each from 30 to 300 ms in steps of 10), and `S` the taps at the
+stops. `main` and `soft` are the patterns as part 3 settled them. A press that changes nothing writes no line.
+`taps form=2 slow_ms=110 gap_ms=60 stops=1 main=alignment soft=levelChange at=40122.7 by=key`
+
+**`pass seq=<n or none> at=<ms> touch_at=<core ms> leg=<name> sheet=<mid or full> tile=<node> from=<node or none>
+by=<down or move> stood=<ms or none> since_tap=<ms or none> frame=<n> form=<0 to 3> slow_ms=<ms> gap_ms=<ms>
+tap=<main, soft or none> why=<tapped, off, frame or gap> p=<p>`.** One for each passing in `owner-taps` and
+`named-taps`: each time the pen's `down` or `move` changes the selection to a tile other than the one selected just
+before (the plan's section 5, "The rule of a tap"). `at` is the leg's time and `touch_at` the pen's message's own
+`at`. `stood` is `touch_at` less the `touch_at` of the last change of the selection by this touch, or of its `down`,
+and `none` for a passing made by a `down`. `since_tap` is `touch_at` less the `touch_at` of the last tap the page
+asked for in this leg (by a `pass` or a `stop`), or `none` before the first. `frame` is the page's count of frames
+at the passing. `tap` and `why` are the rule's verdict, the first case that applies: `none` with `off` (form 0, or
+every tap off by `taps-off`); `none` with `gap` (form 3, `since_tap` a number under `gap_ms`); `none` with `frame`
+(a tap was already asked for in this frame, which is to say that an earlier `pass` or `stop` line of the leg with
+`why=tapped` carries the same `frame`); `soft` with `tapped` (form 2, `stood` a number under `slow_ms`); else
+`main` with `tapped`. A change of the selection by a `cancel`, by the page's script, or to paper writes no `pass`
+line, nor does a `down` onto the tile already selected; a move back from paper onto a tile writes one. A `pass`
+line stands directly after the `select` line of its change (5b's `select` line, with `by=down` or `by=move` and
+`what=tile`), with no line between, and names the same `tile`; so every such `select` line of `owner-taps` and
+`named-taps` is followed by a `pass` line, and no other `select` line is.
+`pass seq=413 at=40188.3 touch_at=81301140.62 leg=owner-taps sheet=full tile=w51022 from=w51021 by=move stood=21.72 since_tap=21.72 frame=2410 form=2 slow_ms=110 gap_ms=60 tap=soft why=tapped p=6.4`
+
+**`stop kind=<near, far or edge> seq=<n or none> at=<ms> touch_at=<core ms> leg=<name> frame=<n> form=<0 to 3>
+stops=<0 or 1> tap=<main or none> why=<tapped, off, stops_off or frame> p=<p>`.** One for each stop in
+`owner-taps`: `near` where a `magnify` brings `p` from under the nearest view (48) to it, `far` where one brings it
+from over the furthest view of the leg (6.125) to it, and `edge` where a `scroll` moves the stage's centre onto the
+edge of the disc that holds it on the sheet from inside it, once for each arrival at the edge. The keys `=` and
+`-` make no stop. Written whether or not the taps at the stops are on, so that the count of stops is known:
+`why=stops_off` where they were off, `off` in form 0, `frame` where a tap was already asked for in this frame.
+`stop kind=near seq=520 at=61002.9 touch_at=81321951.20 leg=owner-taps frame=3612 form=3 stops=1 tap=main why=tapped p=48`
+
+**`show sheet=<mid or full> at=<ms> p=<p>`.** In `owner-taps`, at its start (`at=0`) and at each `C`, which
+changes the sheet shown between `full` and `mid`. Each sheet keeps its own camera across the changes, and the
+selection of the sheet left is cleared by the page's script before the other is shown: where a tile was selected,
+that writes a `select … what=none tile=none by=script` line, and no `pass` line.
+`show sheet=mid at=52210.0 p=6.125`
+
+## The order of a session of round 5c
+
+A session of `round=5c` holds, in this order: `session`, `build`, `power`, `display`, `precision`, `stage`, `face`,
+the three `sheet` lines, `trackpad`, the scene's `trial` lines, `atlas`, `kept`, the two `index` lines; the `pad`
+lines of the pad's trial and the answers `trial_vanished` and `trial_back`; the legs `family-near`, `family-far`,
+`family-max` and `family-long`; `named-rings-1` and `named-rings-2`, each between a `pad on=1 cause=key at=none`
+line and a `pad on=0 cause=page at=none` line, with their twenty `target` and `choice` lines, and the answer
+`rings_confused` after the second; `taps-free`, with no `pad` line, its `tap` and `press` lines, and the answer
+`felt_free`; then, unless a `taps-off` line stands before it, `taps-held`, between its `pad` pair, with its `tap` and
+`press` lines, and the answer `felt_held`; then, unless a `taps-off` line stands before it, `taps-kinds` between its
+`pad` pair with its `tap` lines and the answers `patterns_differ` and, where that is 1, `softest` and `main_kind`;
+then, unless a `taps-off` line stands before it, `owner-taps` between its `pad` pair, with its `taps`, `show`,
+`select`, `pass`, `stop`, `tap` and `family` lines, followed by the answers `tap_form`, `tap_value` and `stop_taps`,
+then, where `tap_form` is not 0, `tap_late`, `tap_too_many` and `fast_softer`, then `tap_heard` and, where a tap at a
+stop was asked for, `keep_stop_taps`; `named-taps` between its `pad` pair, with its `taps` line, twenty `target` and
+`choice` lines, and its `pass` and `tap` lines where taps are on; and `done`. A `taps-off why=not_felt` line follows
+the answer `felt_held` where that is 0 and no `taps-off` line stands before it. A `taps-off why=slow` line may stand
+wherever a reply said so, with what follows it as its paragraph says. A leg cut short is followed by its `pad on=0`
+line with a number for `at`, and then, where the owner runs it again, by a `pad on=1 cause=key at=none` line and the
+whole leg once more, as in 5b; where the owner leaves it out, by none of its answers: no `rings_confused` after a
+`named-rings-2` left out, no `felt_held` after a `taps-held` left out, and so on (a `taps-held` left out is followed
+by the kinds and part 4 with the taps on, since nothing has shown that a tap is not felt; a `taps-kinds` left out by
+none of its three answers). A `refused` line may stand wherever the owner pressed T where no panel asked for it. No
+`reply`, `shader-check`, `look` or `events-60k` is written in 5c.
+
+A scripted run (`round=all`) holds 5a's lines and 5b's as before (with `owner-family`'s `set` lines now 120, 90, 120
+and 150), then the lines of 5c in the order above, with the short legs of the plan's section 9: no `pad on=1` line,
+no `answer` line, `played` lines, `panel` lines, every `tap` line with `made=0` and `why=no_pad`, `press` lines of
+the Space presses it plays, and the `marker-check` lines above; no `taps-off` line. The `trackpad` line is written
+once, among the start lines after the `sheet` lines. The `kept` line stands at the start of 5b's parts and again at
+the start of 5c's. In the scripted run `named-rings-1` and `named-rings-2` name two tiles each, one `ring=thin` and
+one `ring=heavy`; `taps-free` and `taps-held` hold three `tap` lines with `cause=probe` and a played touch kept still
+(so that `touches` is 1) and a `press` after each; `taps-kinds` plays one round of three blocks; `owner-taps` plays
+the path below; `named-taps` names two heavy tiles with the taps of form 1 asked for and counted. The panel of
+`keep_stop_taps` is shown where a tap at a stop was asked for, whether or not it was made, so that a scripted run
+passes it.
+
+**The played path of `owner-taps` in a scripted run** (the plan's section 9). The page's script finds, nearest the
+stage's centre, a row of thirteen word tiles each next to the one before, A0 to A12, and the nearest point of paper
+beside A9. For each of the forms 1, 2, 3 and 0 in turn (the leg opens in form 1 at 12 px, and the keys 2, 3 and 0 are
+played between), one touch, each step played by the first frame at or after its time from the touch's start: a `down`
+at A0's centre at 0 ms; a `move` to A1 at 300 and to A2 at 600; one batch of `move`s to A3, A4, A5 and A6 at 900; one
+batch to A7 and A8 at 940; a `move` to A9 at 1,250; a `move` onto the paper beside A9 at 1,550 and back onto A9 at
+1,850; and the `up` at 2,150; then 300 ms before the next key. Then, still in form 0, a fresh touch: a `down` onto A9,
+which is already selected and writes no `pass` line; a `move` onto A10 300 ms later, a passing (`why=off`); 300 ms later
+a second played touch, which cancels the first, so that the selection goes back to A9 with a `select … by=cancel`
+line and no `pass` line; and 100 ms later the `ended` of both touches. Then the key 1; the key S; a played `magnify`
+of +300 per cent about the middle, which brings `p` to 48 (`stop kind=near` with a tap), and one more, at the bound
+(no `stop`); a played `magnify` of −95 per cent, which brings `p` to 6.125 (`stop kind=far`); played `scroll`s of 2,000
+points to the left until the centre is held at the disc's edge (`stop kind=edge` with a tap at the first, none at the
+next); the key C, which clears the selection of `full`, A9, by the page's script (a `select … what=none by=script`
+line and no `pass` line) and writes `show sheet=mid`; on `mid` a fresh touch, a `down` and two `move`s onto tiles,
+which write `pass` lines, and its `up`; and the leg ends. In form 1 the batch at 900 gives one tap and three
+`why=frame`; in form 2 the `move` to A7, 40 ms after A6, is `soft`; in form 3 the second and later of the batch at 900
+are `why=gap`; in form 0 every passing is `why=off`. These follow from the rule whatever the frames' lengths but for
+form 2's `soft`, which needs the two batches to fall in different frames, so frames under 40 ms: statement 20's test
+asks of form 2 only that one `soft` stands, and works every line's verdict out from its own fields.
+
+**The questions of a scripted run** are passed by keys chosen so that every part is played: `felt_free` by N,
+`felt_held` by Y, `patterns_differ` by Y, `softest` by 3 and `main_kind` by 2 (so that `soft` is `levelChange` and
+`main` is `alignment` and form 2 can be chosen), and every question of part 4 and `rings_confused` by N.
+
 ## The legs
 
 The names are the plan's (section 3), and the reckoning reads these and no other: `shader-check`,
 `owner-read`, `far-60k`, `pinch-60k`, `most-13k`, `most-60k`, `most-wide`, `owner-far`,
 `owner-most`, `slide-far`, `slide-read`, `slide-near`, `pinch-steps`, `owner-steady`,
 `owner-marks` and `wake`, and round 5b's `events-60k`, `family-near`, `family-far`, `family-max`,
-`pad-far`, `pad-most`, `owner-named`, `owner-named-12` and `owner-family`. A leg of round 5a stands once
-in a session. A leg of round 5b may stand more than once: an owner's leg that the pad was let go in is
+`pad-far`, `pad-most`, `owner-named`, `owner-named-12` and `owner-family`, and round 5c's `family-long`,
+`named-rings-1`, `named-rings-2`, `taps-free`, `taps-held`, `taps-kinds`, `owner-taps` and `named-taps`. A leg of
+round 5a stands once in a session. A leg of round 5b may stand more than once: an owner's leg that the pad was let go in is
 run again whole, from a new `leg` line of the same name, and the reckoning takes one of them (below). In
 a number's name a hyphen is written as an underscore: `far-60k` is `far_60k`, `slide-read` is
-`slide_read`, `owner-named-12` is `owner_named_12`.
+`slide_read`, `owner-named-12` is `owner_named_12`, `named-rings-1` is `named_rings_1`.
 
 ## The order of a session
 
@@ -448,7 +696,9 @@ owner runs it again, by a `pad on=1 cause=key at=none` line and the whole leg on
 may stand wherever the owner pressed T where no panel asked for it. No `reply` line and no `shader-check`
 leg is written in 5b.
 
-A scripted run (`round=both`) holds 5a's lines as now, with the `session` line saying `round=both`
+A session of `round=5c` and a scripted run of `round=all` are in "The order of a session of round 5c", above.
+
+A scripted run (`round=both`, as round 5b's code wrote it) holds 5a's lines as now, with the `session` line saying `round=both`
 and `scripted=1`; then 5b's lines in the order above from the `kept` line on, in their short forms: the
 legs of the plan's section 8, the `look` lines with no answer, `played` lines, a `refused` line after the
 played T, `panel` lines, no `pad on=1`, no `answer`; then `done`. The start lines (`session` to `atlas`)
@@ -460,19 +710,22 @@ are written once.
 
 `--session` is given once for each session, one at least, and `--results` once; the folders exist. With
 either left out, the command writes nothing and ends with a status other than 0. It reads
-`<session>/session.log` of each, writes only into the results folder, changes nothing under
-`harness/F.6/`, nothing in the folder it is run from and nothing in a session's folder, and ends with
-status 0 where it read the logs, whatever the verdicts. It covers statements 1 to 5, 9 and 11 to 16. A
-log with no `session` line has no result for any statement: for each of those twelve the command prints
-`sNNN no result session`.
+`<session>/session.log` of each (and, for statement 18 alone, `<session>/pad.jsonl`), writes only into the
+results folder, changes nothing under `harness/F.6/`, nothing in the folder it is run from and nothing in a
+session's folder, and ends with status 0 where it read the logs, whatever the verdicts. It covers statements 1 to
+5, 9, 11 to 16, 18 and 19. A log with no `session` line has no result for any statement: for each of those sixteen
+the command prints `sNNN no result session`.
 
 ### Several sessions
 
 **The rounds.** Each session's `session` line gives its round (`5a` where it has none), and a session's
 stamp is its folder's name. The command refuses, with status 2, a sentence on standard error, nothing
-written to the results folder and nothing printed as a result: two sessions of one round; a scripted
-session (`scripted=1`) beside any other session; and a session of `round=both` with `scripted=0`. The
-order of the `--session` words decides nothing: the rounds do.
+written to the results folder and nothing printed as a result: a session that names a round that is none of
+`5a`, `5b`, `5c`, `both`, `all` and `sleep`; two sessions of one round, 5c among them; a scripted
+session (`scripted=1`) beside any other session; and a session of `round=both` or `round=all` with `scripted=0`
+(its sentence says that it is of all the rounds and was not scripted: only a scripted run is). The
+order of the `--session` words decides nothing: the rounds do. A session of round 5c is told by `round=5c` on its
+`session` line and by nothing else.
 
 **What each statement takes from which round.**
 
@@ -481,22 +734,29 @@ order of the `--session` words decides nothing: the rounds do.
 | 3, 5, 11, 12, 16 | round 5a (a scripted run's 5a parts in a run of `both`) |
 | 4 | the session of round `sleep` where one is given, else round 5a |
 | 1, 2, 9 | round 5a and round 5b, as their rules say: a 5a leg and answer from the session of 5a, a 5b leg and answer from the session of 5b, and nothing from whichever session happens to hold a line of that name |
-| 13, 14, 15 | round 5b |
+| 14 | round 5b |
+| 13, 15, 18, 19 | round 5c, with round 5b's figures beside 13 and 15 where a session of 5b is given |
 
-A statement whose round is not among those given prints `sNNN no result round-5b (no session of round 5b
-was given)` (or `round-5a`, naming the first round that is lacking, 5a before 5b) and writes nothing. A
-session of `round=both` stands for both rounds, and gives no result file (below).
+Statements 13 and 15 were round 5b's and are round 5c's now: a session of 5a and one of 5b together give no result
+for them. A statement whose round is not among those given prints `sNNN no result round-5b (no session of round 5b
+was given)` (or `round-5a` or `round-5c`, naming the first round that is lacking, 5a before 5b before 5c) and
+writes nothing. A scripted session of `round=all` stands for 5a, 5b and 5c at once, and one of `round=both` for 5a
+and 5b (so that a scripted folder of round 5b still reckons, and prints `no result round-5c` for 13, 15, 18 and
+19); neither gives a result file (below).
 
 **Power** bars statements 1, 2 and 15 (see "Mains power") where any session by hand that they draw on
 was off mains power or had Low Power Mode on, or has no `power` line.
 
-**The commit and the note.** A result's `commit` is that of the session of round 5b where the statement
-draws on one, else that of the one session it draws on (the order of the rounds decides, and neither the
-clock nor the order of commits in git). Where a result draws on two sessions (statements 1, 2 and 9 when
+**The commit and the note.** A result's `commit` is that of the session of the last round its statement draws
+on, in the order 5a, 5b, 5c, but for statement 4 with a sleep session (the order of the rounds decides, and neither
+the clock nor the order of commits in git): 5b's for 1, 2, 9 and 14, 5a's for 3, 5, 11, 12 and 16, 5c's for 13, 15,
+18 and 19. Where a result draws on two sessions (statements 1, 2 and 9 when
 a session of each round is given), its note begins "Its parts come from two sessions: round 5a's of
 {stamp} on {commit} and round 5b's of {stamp} on {commit}." with each stamp and each commit as the
 sessions have them, and its numbers gain `sessions`, 2. A result drawn from one session has no
-`sessions` number, and none is printed in a scripted run.
+`sessions` number, and none is printed in a scripted run. Statements 13 and 15 add, where a session of 5b is given,
+a sentence to their note: "Round 5b's figures beside it come from {stamp} on {commit}." with the 5b session's stamp
+and commit.
 
 **A leg cut short.** The reckoning takes, of each leg name, the last leg that is present (it has at
 least one frame counted) and was not cut short. A leg is cut short where, among its lines (every line from
@@ -532,7 +792,16 @@ holds: `read readable_kept <0 or 1>` and `read marks_far_clear <0 or 1>`, each w
 answer of that name; `read first_gap_max_ms <ms>`, the largest `gap_ms` among the `first` lines of the
 sessions given, where there is one; and, for each leg of round 5b that is taken, `read
 lag_max_ms_<leg> <ms>`, the largest `lag` among all the frame lines of that leg (0 where none has the
-field), with the leg's hyphens written as underscores.
+field), with the leg's hyphens written as underscores. Round 5c adds `read lag_max_ms_<leg> <ms>` for each leg of
+5c that is present, and, where a session of 5c is given: `read felt_free <0 or 1>`, `read rings_confused <0 or 1>`
+and `read tap_heard <0 or 1>`, each where the session holds an answer of that name; `read taps_off <none, slow or
+not_felt>`, from the session's `taps-off` line; `read taps_unanswered <n>`, a lower bound, the count of `seq`
+numbers from 1 to the greatest named by any `pass`, `stop` or `tap` line that no `tap` line carries (the page's own
+set of asks not yet answered is not logged, so that a last ask of a probe or a kind that never came back is not
+seen); `read tap_call_us_max <µs>`, the greatest `call_us` among all the `tap` lines (0 where there is none); `read
+stops_made <n>`, the count of `tap` lines with `cause=stop` and `made=1`; and `read trackpad_<key> <value>` for each
+of the four settings of the `trackpad` line (`force_suppressed`, `actuate_detents`, `actuation_strength`,
+`first_click_threshold`), the value as written, `none` included.
 
 **A leg's numbers.** Frames with `at` under 1000 are left out of everything but what a rule below
 says of "every frame" (a frame with `at=1000` is in). Of the rest, in a leg named `far-60k`, the
@@ -553,7 +822,11 @@ statement 15 read every frame, those of the first second among them, and so its 
 (`family-near`, `family-far` and `family-max`) are read whole: the leg taken is the last not cut short that
 is present and, where none of its name is, the last not cut short with its `leg` line and the frames it has,
 of whatever `at`. A family leg therefore counts as present by its `leg` line and one frame, though no frame
-of it is at 1000 ms.
+of it is at 1000 ms. The legs of round 5c that statements 13, 18 and 19 read (`named-rings-1`, `named-rings-2`,
+`named-taps`, `taps-free`, `taps-held` and `owner-taps`) are present by their `leg` line alone, as the legs they read
+are for their `choice`, `tap`, `press`, `pass` and `stop` lines: the leg taken is the last of its name not cut short
+that has a `leg` line, whatever frames it has (a leg that was run through in under a second has none at 1000 ms).
+Statement 15's `family-long` is read whole as the other family legs are.
 
 **The frame rule** for a leg: `median_ms` at most 17, at most 5 in 100 of the frames over 20 ms
 (the count over 20 ms times 100 at most 5 times the count of frames, in whole numbers), and
@@ -568,8 +841,8 @@ not by 0.10000000000000009.
 `"F.6"`, `statement` the number, `verdict` `holds` or `fails`, `commit` the session's, and
 `numbers` an object of numbers only, truths as 0 and 1, each a single number and never a list.
 `note` is a sentence, where one is named below. The files that the reckoning writes are `s001.json`
-to `s005.json`, `s009.json`, `s011.json` to `s016.json`; statement 17 is a test and has no result of
-the reckoning. A result is written once its statement is not lacking a part; a verdict of `fails` is a
+to `s005.json`, `s009.json`, `s011.json` to `s016.json`, `s018.json` and `s019.json`; statements 17 and 20 are
+tests and have no result of the reckoning. A result is written once its statement is not lacking a part; a verdict of `fails` is a
 result too.
 
 **Lacking a part.** A statement is lacking where a part that it needs, which each statement
@@ -583,10 +856,10 @@ lacks one part of statement 1 still gives the rest their results.
 `source=ac low_power=0`, or that has none, has no result for the statements that draw on it among 1, 2
 and 15, whatever its other lines: the command prints `s001 no result power (...)`, `s002 no result power
 (...)` and `s015 no result power (...)`, and this comes before any part that is missing. Statements 1
-and 2 draw on both sessions and are barred by either; 15 draws on the session of round 5b alone. The
+and 2 draw on both sessions and are barred by either; 15 draws on the session of round 5c alone. The
 other statements do not read the `power` line.
 
-**A scripted session** (`scripted=1`, a run of `round=both`) gives no result file at all and has no
+**A scripted session** (`scripted=1`, a run of `round=both` or `round=all`) gives no result file at all and has no
 owner's part: it runs no owner's leg but `owner-read`, which it plays by presses that write the `set`
 lines and the `open` lines (plan section 9), and it writes no answer and does not sleep; of round 5b
 it runs the short legs of the plan's section 8. The command prints the numbers of
@@ -779,29 +1052,45 @@ eye scaled the glyph's quad, where the program will draw its atlas at the height
 
 ### Statement 13: a named tile is found by the finger
 
-Round 5b's. Needs the leg `owner-named` (the last not cut short) and, in it, twenty `choice` lines; the
-parts are named `owner-named` and `choices` (a leg whose `choice` lines are not twenty: a scripted run's
-four). The choices of the leg are its `choice` lines; an `early-touch` line is no choice and is not
-counted. Numbers, each named with the leg's name, `owner_named_`, and then: `choices` (the count, 20),
-`right` (the count with `right` 1), `right_share` (`right` over `choices`), `lifts` (the count with
-`how=lift`), `median_ms` (the median of `time_ms` over the lines with `how=lift` alone, the mean of the
-two in the middle for an even count, 0 where there is none), `slid_share` (the count with `slid` 1 over
-`choices`), `off_units_median` and `off_mm_median` (the medians of `off_units` and `off_mm` over every
-choice), `mm_w_median` and `mm_h_median` (the medians of `mm_w` and `mm_h` over the `target` lines of
-the leg), and `char_height_pt`, the `height` of the leg's `leg` line times its `p_from`: a character's
-height in points (CSS px); and `stage_width` and `stage_height`, those of the last `stage` line before
-the leg's `leg` line. Where the leg `owner-named-12` is present (the last not cut short, with its own
-`choice` lines), the same eleven numbers of its own, `owner_named_12_choices` and the rest, from that
-leg's lines alone; its absence is no part missing, and its figures are in no rule.
+Round 5c's (it was 5b's, and a session of 5b alone gives no result for it now). Needs the legs `named-rings-1` and
+`named-rings-2`, each the last of its name that was not cut short; the parts are named `named-rings-1`,
+`named-rings-2`, `choices` and `taps`, in that order. The choices of a leg are its `choice` lines; an `early-touch`
+line is no choice and is not counted. `choices` is lacking where either leg has not twenty `choice` lines, or where
+the `choice` lines with `ring=heavy` of the two legs together are not twenty. `taps` is lacking where a `choice`
+line of either leg has a `taps` other than 0, or a `tap` line stands among the leg's lines or names it by `leg=`
+(the choices were not made as the rule says).
 
-It **holds** where `owner_named_choices` is 20, `owner_named_right_share` is at least 0.9 (the count
-`right` times 10 at least 9 times `choices`, in whole numbers) and `owner_named_median_ms` is under 3000
-(strictly). A choice that ends at a cancel is not right and counts in `choices`, not in `lifts` and not
-in the median. The `choice` lines of `owner-named-12` are in no rule.
+**A ring's figures.** For each ring `heavy` and `thin`, from the `choice` lines of the two legs with that `ring`
+and the `target` lines of the two legs with that `ring`, the numbers are named with the ring and then a name from
+this list, as `heavy_median_ms`: `choices` (the count), `right` (the count with `right` 1), `right_share` (`right`
+over `choices`), `lifts` (the count with `how=lift`), `median_ms` (the median of `time_ms` over the lifts, the mean
+of the two in the middle for an even count, 0 where there is none), `look_median_ms` and `slide_median_ms` (the
+medians, over the lifts, of `first_at` less `shown_at` and of `end_at` less `first_at`, worked out on the decimals as
+written, 0 where there is none), `slid_share` (the count with `slid` 1 over `choices`), `off_units_median` and
+`off_mm_median` (the medians of `off_units` and `off_mm` over every choice of the ring), `mm_w_median` (the median
+of `mm_w` over the ring's `target` lines), and `chars_1`, `chars_2`, `chars_3`, `chars_4` and `chars_5_or_more`, the
+count of the ring's `target` lines whose `chars` is that number (or five and over). The same sixteen numbers of
+the leg `named-taps` (the last not cut short, where it is present and has at least one `choice` line) are named
+`named_taps_<name>`; its absence is no part missing, and its figures are in no rule. Besides: `char_height_pt`, the
+`height` of the `leg` line of `named-rings-1` times its `p_from`; and `stage_width` and `stage_height`, those of
+the last `stage` line before that `leg` line. Where a session of round 5b is given and holds the leg `owner-named`
+(the last not cut short, with at least one `choice` line), eleven more numbers of its own, `owner_named_choices`,
+`owner_named_right`, `owner_named_right_share`, `owner_named_lifts`, `owner_named_median_ms`,
+`owner_named_slid_share`, `owner_named_off_units_median`, `owner_named_off_mm_median`, `owner_named_mm_w_median`,
+`owner_named_mm_h_median` and `owner_named_char_height_pt`, worked out as round 5b's statement 13 worked them out
+(the `mm_h` and the height in points from that leg's lines), and the same eleven for `owner-named-12` as
+`owner_named_12_<name>`; their absence is no part missing, and they are in no rule.
+
+It **holds** where `heavy_choices` is 20, `heavy_right` times 10 is at least 9 times `heavy_choices` (in whole
+numbers: at least 18 of 20), and `heavy_median_ms` is under 3000 (strictly). A choice that ends at a cancel is not
+right and counts in `choices`, not in `lifts` and not in the medians. The thin ring's choices, `named-taps` and
+round 5b's are in no rule. The note says, where a session of 5b is given, "Round 5b's figures beside it come from
+{stamp} on {commit}."
 
 ### Statement 14: a rest of `family_rest_ms` is right
 
-Round 5b's. Needs the leg `owner-family` (the last not cut short); in it at least one `select` line with
+Round 5b's, whose wording and code do not change: its rest by default stays 180 here, since the session of 5b it
+reads began at 180 (its `kept` line says so), while the page now starts at 150. Needs the leg `owner-family` (the last not cut short); in it at least one `select` line with
 `by=move`, and at least one `family` line with `by=touch`; and the answers `rest_not_late` and
 `slide_lit_nothing`; the parts are named `owner-family`, `slide`, `touch-family`, `rest_not_late` and
 `slide_lit_nothing`, in that order. Numbers: `rest_kept` (the answer `family_rest_ms`, or 180 where the
@@ -820,24 +1109,37 @@ phrases is in the note.
 
 ### Statement 15: a family of about a hundred words arrives within `fade_ms`
 
-Round 5b's. Needs the legs `family-near` and `family-far` (each the last not cut short), each with five
-`family` lines (the part `lightings` otherwise: a scripted run's two); the parts are named `family-near`,
-`family-far` and `lightings`. Of the ten lines, all counted whatever their `by`: each has `words` of at
-least 90 and an `arrive_ms` that is a number of at most 175; `arrive_ms=none` is a lighting that never
-arrived in full. A lighting's **arrival frames** are the `frame` lines of its leg, every frame of the leg
-included (those of the first second among them), whose `at` is more than the lighting's `lit_at` and
-at most `lit_at` plus `arrive_ms`, worked out on the decimals as written and rounded to nine places as
-the form's rule of decimals has it (so that the frame drawn in full is in, and the frame in which the rest
-ended is not); a lighting that never arrived has none. A frame is lost where its `ms` is over 20
-(strictly). Numbers: `lightings` (the count of the ten lines); `words_min` (the least `words`);
-`arrive_max_ms` (the greatest `arrive_ms` that is a number, 0 where none is); `build_max_ms` (the greatest
-`build_ms`); `never_arrived` (the lightings with `arrive_ms=none`); `lost_frames` (the count of arrival
-frames, over the ten lightings, that are lost); and, where the leg `family-max` is present (the last not
-cut short), `max_lightings` (its `family` lines), `max_arrive_max_ms` and `max_build_max_ms`, which are
-given beside the rule and are in none; the absence of that leg is no part missing.
+Round 5c's, on the rule of round 5b (it was 5b's). Needs the legs `family-near` and `family-far` (each the last not
+cut short), each with five `family` lines (the part `lightings` otherwise: a scripted run's two); the parts are
+named `family-near`, `family-far` and `lightings`. Of the ten lines, all counted whatever their `by`: each has
+`words` of at least 90 and an `arrive_ms` that is a number of at most 175; `arrive_ms=none` is a lighting that never
+arrived in full. A lighting's **arrival frames** are the `frame` lines of its leg, every frame of the leg included
+(those of the first second among them), whose `at` is more than the lighting's `lit_at` and at most `lit_at` plus
+`arrive_ms`, worked out on the decimals as written and rounded to nine places (so that the frame drawn in full is
+in, and the frame in which the rest ended is not); a lighting that never arrived has none. A frame is lost where its
+`ms` is over 20 (strictly). Numbers: `lightings` (the count of the ten lines); `words_min`; `arrive_max_ms` (the
+greatest `arrive_ms` that is a number, 0 where none is); `build_max_ms`; `never_arrived`; `lost_frames` (the count of
+arrival frames, over the ten lightings, that are lost); where the leg `family-max` is present (the last not cut
+short), `max_lightings`, `max_arrive_max_ms` and `max_build_max_ms`; where the leg `family-long` is present (the last
+not cut short), `long_lightings` (its `family` lines), `long_arrive_max_ms` (the greatest `arrive_ms` that is a
+number, 0 where none is), `long_frames_in` and `long_over_20_in` (its arrival frames over all its lightings, and the
+count of them that are lost), and `long_frames_out` and `long_over_20_out` (every other `frame` line of the leg,
+the frame in which a lighting was built among them, and the count of them with `ms` over 20); and, where a session of
+round 5b is given and holds its legs `family-near` and `family-far` (each the last not cut short), `b_lost_frames`,
+the count of lost arrival frames in those two legs, worked as above from that session's lines. These are given beside
+the rule and are in none; the absence of `family-max`, `family-long` or the session of 5b is no part missing.
 
-It **holds** where `lightings` is 10, `words_min` is at least 90, `arrive_max_ms` is at most 175,
-`never_arrived` is 0 and `lost_frames` is 0. Power bars it (see "Mains power").
+It **holds** where `lightings` is 10, `words_min` is at least 90, `arrive_max_ms` is at most 175, `never_arrived` is 0
+and `lost_frames` is 0. Power bars it (see "Mains power"), and it draws on the session of round 5c alone. The note
+says, whatever sessions are given: "Round 5b's run of this statement failed on one frame of 34 ms, 84 ms into the
+second lighting of family-far (session 2026-12-20T20-52-55Z, commit 7c92f6e); that run's result is not in git." Where
+a session of round 5b is given, the note says besides what that session's lines give: "Round 5b's session {stamp} had
+no frame over 20 ms within its arrivals." where `b_lost_frames` is 0, and else, for each such frame in the order of
+the legs `family-near`, `family-far` and of the lines, "Round 5b's session {stamp} had a frame over 20 ms within an
+arrival: {leg} at {at} ms, {ms} ms long, {into} ms into lighting {k}." with `{at}` the frame's `at`, `{ms}` its `ms`,
+`{into}` its `at` less the `lit_at` of its lighting, `{k}` the lighting's place among the leg's `family` lines from 1,
+each number as written in the line or worked out on the decimals as written and written without a needless `.0`.
+And it says, where a session of 5b is given, "Round 5b's figures beside it come from {stamp} on {commit}."
 
 ### Statement 16: the marks' clutter
 
@@ -847,43 +1149,190 @@ the greatest `mk_on` and the greatest `mk_mid` among every `frame` line of the l
 included). It **holds** where `marks_clear` is 1. The note says, in the words `stand-in pictures`,
 that the marks are the designer's stand-in pictures.
 
+### Statement 18: a tap is felt with the pad held
+
+Round 5c's. Needs the leg `taps-held` (the last not cut short), at least six `tap` lines of it with `made=1`,
+`held=1` and `touches` of at least 1 (**the six** are the first six of them, by their place in the leg), the answer
+`felt_held`, and the session's `pad.jsonl` with a `device` line; the parts are named `taps-held`, `taps`,
+`felt_held` and `pad.jsonl`, in that order, and `pad.jsonl` is named where the folder holds no such file or the
+file holds no `device` line (`s018 no result pad.jsonl (the session of round 5c has no pad.jsonl, or it has no
+device line)`).
+
+**A tap's press** is the first `press` line of the leg whose `at` is after the tap's `rx` and at most 1,500 ms after
+it (`rx < at <= rx + 1500`): a press at the tap's own `rx`, or 1,500.1 ms after it, is not its press. A tap's
+press is looked for over every `tap` line of the leg with `made=1` (those after the sixth and those with `touches`
+0 among them). **A stray** is a `press` line of the leg that is the press of no such tap: a second press within one
+tap's 1,500 ms is a stray, since only the first is its press. The six taps' times are their `rx` in `session.log`;
+the `tap` lines of `pad.jsonl` are not read for their times.
+
+**The lines read from `pad.jsonl`** are its `touch`, `click`, `pressure` and `tap` lines whose `tag` is `taps-held`,
+by their `t` (the application's clock), and its one `device` line (it stands wherever the session's first touch put
+it, and has no `part` and no `tag`), whose `width_mm` and `height_mm` give the trackpad's size. A `touch` line's `x`
+and `y` are fractions of the trackpad's width and height, and its `stroke` names the finger. **A touch's movement in
+a window** is the greatest distance, in millimetres, from its place as the window begins to where any of its `touch`
+lines within the window puts it, the distance worked out as the square root of (the difference of `x` times
+`width_mm`) squared plus (the difference of `y` times `height_mm`) squared; its place as the window begins is where
+the last `touch` line of the same `stroke` before the window put it, or, where the leg has none, where its first
+`touch` line within the window puts it. A window in which no touch has a line has no movement. **The window after a
+tap** runs from the tap's `rx` to 100 ms after it, and **the window before** from 700 ms before the tap to 600 ms
+before it, each closed at both ends. The movement of a window is the greatest over the touches that have lines in it.
+
+Numbers, the rule's: `taps` (6, the count of the six), `matched` (of the six, the count that have a press),
+`strays` (over the leg), `felt_held` (the answer), `clicks_near` (the count of `click` lines of the leg that fall in
+a window after any of the six), `moved_after` (the count of the six after which a touch moved more than 0.25 mm in
+the window after) and `moved_before` (the count of the six windows before in which a touch moved more than 0.25
+mm). Beside the rule: `free_taps` (the `tap` lines of the leg `taps-free`, the last not cut short, with `made=1`; 0
+where the leg is not there), `free_matched` (of them, the count that have a press of that leg), `free_strays`,
+`felt_free` (the answer, 0 where there is none), `match_median_ms` and `match_max_ms` (the median and the greatest of
+`at` less `rx` over the matched of the six, 0 where none), `move_after_max_mm` and `move_before_max_mm` (the greatest
+movement in the windows after and before the six, 0 where none), `pressure_after` and `pressure_before` (the count
+of `pressure` lines in the windows after and before the six) and `call_us_max` (the greatest `call_us` of the `tap`
+lines of the two legs). The values of the `trackpad` line are in the `read` lines, since a value can be `none`.
+
+It **holds** where `matched` is at least 5, `strays` is at most 1, `felt_held` is 1, `clicks_near` is 0 and
+`moved_after` is at most `moved_before` plus 1. A session with no such leg, or whose leg has fewer than six such
+taps, gives no result, and so does one whose folder holds no `pad.jsonl` or whose `pad.jsonl` holds no `device` line.
+The free stretch has no movement half. In a scripted run the command prints `taps`, `matched`, `strays`, `free_taps`,
+`free_matched`, `free_strays`, `match_median_ms`, `match_max_ms` and `call_us_max` from `session.log`, and the numbers
+that need `pad.jsonl` only where its `device` line is there.
+
+### Statement 19: the taps kept
+
+Round 5c's. Needs the leg `owner-taps` (the last not cut short; a session with a `taps-off why=not_felt` line, in
+which the leg was not run, has no result for it), the answers `tap_form` and `tap_value`, `pass` lines of the leg on
+both sheets (`sheet=mid` and `sheet=full`), at least twenty kept taps, a kept `pass` with `stood` under 50, and, where
+`tap_form` is not 0, the answers `tap_late`, `tap_too_many` and `fast_softer`; the parts are named `owner-taps`,
+`tap_form`, `tap_value`, `sheets`, `kept-taps`, `kept-fast`, `tap_late`, `tap_too_many` and `fast_softer`, in that
+order. A `pass` line is **of the kept form** where its `form` is `tap_form` and, in form 2, its `slow_ms` is
+`tap_value`, or, in form 3, its `gap_ms` is `tap_value`. **A kept tap** is a `tap` line of the leg with `cause=tile`
+and `made=1` whose `seq` is the `seq` of a `pass` line of the kept form. `kept-taps` is lacking where there are fewer
+than twenty kept taps; `kept-fast` where no `pass` line of the kept form has a `stood` that is a number under 50 (a
+`stood` of `none` is not under 50).
+
+Numbers, the rule's: `tap_form`, `tap_value`, `kept_passes` (the `pass` lines of the kept form), `kept_taps`,
+`kept_fast` (the `pass` lines of the kept form with `stood` under 50), `taps_off_slow` (1 where a `taps-off` line
+with `why=slow` stands anywhere in the session, else 0), and the answers `tap_late`, `tap_too_many` and `fast_softer`
+where they were given. Beside the rule: `stop_taps` and the answers `keep_stop_taps`, `tap_heard`,
+`patterns_differ`, `softest` and `main_kind`, each where given; `stops_near`, `stops_far` and `stops_edge` (the
+leg's `stop` lines of each kind); for each form k from 0 to 3, `form_<k>_secs`, `form_<k>_passes` and
+`form_<k>_taps` (the leg's time in the form, in seconds, the count of its `pass` lines of that `form`, and the count
+of kept-style taps named by them: `tap` lines with `cause=tile` and `made=1` whose `seq` is that of a `pass` line of
+that `form`; the seconds from the `taps` lines, each form's stretch running from a `taps` line's `at` to the next's,
+and the last to the `at` of the leg's last `frame` line, divided by 1000); `late_median_ms` and `late_max_ms` (over the
+`tap` lines of the leg whose `late_ms` is a number, 0 where none); `call_us_max` (over all the `tap` lines of the
+leg); `passings_back` (the count of `pass` lines whose `tile` is the `from` of the `pass` line before them in the leg,
+where the line before them asked for a tap (`seq` a number) and their `touch_at` is at most 100 ms after its
+`touch_at`); and `over_20_share_taps` and `over_20_share_free` (the share of the leg's `frame` lines with `ms` over 20
+among those with `taps` of 1 or more, and among those with none, each 0 where there are no such frames).
+
+It **fails** where `tap_form` is 0 (the owner does not want the taps), or where a `taps-off` line with `why=slow` stands
+anywhere in the session, since a call took more than 50 ms; the leg and the answers `tap_form` must be there for a
+verdict of either (otherwise no result, naming the first part lacking). Otherwise it **holds** where `kept_taps` is at
+least 20, `kept_fast` is at least 1, the `pass` lines of the leg stand on both sheets, `tap_late` and `tap_too_many` are
+0 and `fast_softer` is 1; and **fails** where those parts are there and one of the three answers is the other way. In
+a scripted run the command prints the numbers that need no answer: `taps_off_slow`, `stops_*`, `form_*`, `late_*`,
+`call_us_max`, `passings_back` and `over_20_share_*`.
+
 ## `pad.jsonl`, beside `session.log`
 
 Every session folder made by a start with a window from round 5b's code on, a scripted run's among them,
-holds `pad.jsonl` as well as `session.log`: the application's own log of the pad, which the reckoning never
-reads (the 5a sitting's folder, made before, has none; a made-up session of the tests holds `session.log`
-alone). It is one JSON object a line, each with `kind`, `t` (the event's time where there is one; a played
+holds `pad.jsonl` as well as `session.log`: the application's own log of the pad, which the reckoning reads
+for statement 18 alone ("Statement 18") and for nothing else (the 5a sitting's folder, made before, has none; a
+made-up session of the tests holds `session.log`, and `pad.jsonl` where statement 18 is to be reckoned). It is one JSON object a line, each with `kind`, `t` (the event's time where there is one; a played
 event's is the moment it was played), `rx` (the moment the application took it), `part` and `tag` (the part's
 number, 0 to 6, and the leg's name, as the page gives them through `pad_part`), and the fields of its kind:
 `event`, `cursor` (one for each call on the cursor, with `call` and `result`), `nativekey`, `touch` (with
 AppKit's own `x` and `y`, `y` from the lower left: the channel sends `y` flipped), `scroll` (with `dx`, `dy`,
 `phase`, `momentum`, `after_lift`, `fingers` and `precise`, 1 where AppKit says its deltas are points, as a
 trackpad gives them, and 0 where they are lines), `magnify` (with `magnification`, `phase`, the `x` and `y`
-sent and `mid`), `click`, `pressure`, `diag`, and the watcher's own lines. A scripted run starts no watcher
+sent and `mid`), `click` (with `edge`, `stroke` and `stage`), `pressure` (with `stroke`, `value` and `stage`), `diag`, and
+the watcher's own lines. A `touch` line has `phase`, `stroke`, `x`, `y`, `resting` and `fingers`, and the one `device`
+line, written once at the first touch of a start with no `part` and no `tag`, has `width_mm` and `height_mm`. Round
+5c adds the `tap` kind, written by `src/pad/tap.rs` for each tap asked for, in every run with a window:
+`{"kind": "tap", "t": <core ms>, "rx": <core ms>, "part": <n>, "tag": "<leg>", "seq": <n>, "pattern": "<pattern>",
+"cause": "<cause>", "touch_at": <core ms or null>, "made": <0 or 1>, "why": "<why>", "call_us": <µs>, "held": <0 or
+1>, "touches": <n>}`, whose `t` and `rx` are both the application's clock read just before the call, and whose other
+fields are those of the `tap` line of `session.log`; `part` is round 5c's part number (0 the start, 1 to 5 the
+parts, 6 the end) where a session of 5c or the 5c parts of a scripted run are in hand. The channel's `key` message
+gains `at`, the key event's own time on the application's clock, which the page writes as a `press` line's `at`;
+nothing in `pad.jsonl` changes for it. A scripted run starts no watcher
 and makes no call on the cursor, so its file has no `cursor` line, and its `touch`, `scroll` and `magnify`
 lines are the played ones.
 
-## What a scripted run must show (statement 17's test reads it)
+## What a scripted run must show (the tests of statements 17 and 20 read it)
 
 `f6-harness --scripted --into DIR`, with `F6_CURSOR_TRAP=1` set, ends with status 0 (never 87) within
 420 seconds, and its last line on standard output is the session's folder under `DIR`. That folder's
-`session.log` has `round=both` in its `session` line; a `panel` line for each panel of both rounds (the
-test counts at least 18, and looks for one before each of 5b's first legs, the titles being the builder's); frames in every leg that a scripted run makes,
-which are the legs of 5a but `owner-far`, `owner-most`, `owner-steady`, `owner-marks` and `wake`, and those
-of 5b but `owner-named-12` (the leg `shader-check`, which runs by its reads, is held to its `leg` line
-alone); a `refused` line for the T it played; no `pad` line with `on=1`; no `answer` line; and ends with
-`done`. The parts of 5b are played and not their legs alone (the plan's section 8), and the log shows it: a
+`session.log` has `round=all` in its `session` line; a `panel` line for each panel of the three rounds (the
+test counts at least 18 and looks for one before each of 5b's and 5c's first legs, the titles being the builder's);
+frames in every leg that a scripted run makes, which are the legs of 5a but `owner-far`, `owner-most`,
+`owner-steady`, `owner-marks` and `wake`, those of 5b but `owner-named-12`, and every leg of 5c (the leg
+`shader-check`, which runs by its reads, is held to its `leg` line alone); a `refused` line for the T it played; no
+`pad` line with `on=1`; no `answer` line; and ends with `done`. The parts of 5b are played and not their legs alone (the plan's section 8), and the log shows it: a
 `kept` line and an `index` line for each of `mid` and `full`; a `family` line in each of `family-near`,
 `family-far` and `family-max`, with `words` of 100 or more in the first two; in `owner-named` four `target`
 lines and four `choice` lines, at least one `select` line, an `early-touch` line, a `choice` with `how=cancel`
 (not right) and a `choice` with `how=lift` and `right=1`; in `owner-family` the `set name=family_rest_ms`
-lines with the values 150, 120, 150 and 180 in turn, a `family` line with `by=touch`, and a `family` line
+lines with the values 120, 90, 120 and 150 in turn, a `family` line with `by=touch`, and a `family` line
 with `whole=0` and `arrive_ms=none` (the lighting that the next selection cut short); and `played` lines for
-`events`, `touches` and `key`. `reckon.py` given that folder prints a number for each of statements 13, 14 and 15, the numbers
-of 1, 2 and 9 drawn from the legs of both rounds, and every number that a scripted run of 5a gives, and
-writes no file. Beside `session.log` the folder holds `pad.jsonl`, with at least one `touch` line and one
-`scroll` line (the played ones, the scroll with its `precise` field) and no `cursor` line. The `atlas` line of the run says `height=0.8`, and the counts of statement 3's
+`events`, `touches` and `key`. The parts of 5c are played too: a `trackpad` line; a `kept` line with
+`family_rest_ms=150`; a `family` line in each of `family-near`, `family-far`, `family-max` and `family-long` (of
+100 words or more but in `family-max`; three in `family-long`); two `target` and two `choice` lines in each of
+`named-rings-1` and `named-rings-2`, one with each `ring`, and two with `ring=heavy` in `named-taps`; in each of
+`taps-free` and `taps-held` three `tap` lines with `cause=probe` and three `press` lines; in `taps-kinds` a `tap`
+line of each pattern, single and in a run; in `owner-taps` a `taps` line for each of the forms 1, 2, 3 and 0,
+`pass` lines under each, a `stop` line of each of `near`, `far` and `edge`, and a `show` line of each sheet; every
+`tap` line says `made=0` and `why=no_pad`, and `pad.jsonl` holds a `tap` line for each `tap` line of the log, each
+with `made=0` and `why=no_pad`. `reckon.py` given that folder prints a number for each of statements 13, 14, 15, 18
+and 19, the numbers of 1, 2 and 9 drawn from the legs of rounds 5a and 5b, and every number that a scripted run of
+5a gives, and writes no file. Beside `session.log` the folder holds `pad.jsonl`, with at least one `touch` line and
+one `scroll` line (the played ones, the scroll with its `precise` field) and no `cursor` line. Statement 20's test
+holds the lines of `owner-taps` to the plan's rule of a tap (its claims are in the test's own file). The `atlas` line of the run says `height=0.8`, and the counts of statement 3's
 `atlas` line follow it (`cell=92 glyph_px=76.8 pages=3`).
+
+### What statement 20 holds the taps of a scripted run to
+
+Statement 20's test reads the scripted run that statement 17's test makes (one run, made once). It works each
+verdict out from the line's own fields and holds the fields to the played path:
+
+- Each `pass` line's `tap` and `why` are what the rule gives from its own `form`, `stood`, `since_tap`, `frame`,
+  `slow_ms` and `gap_ms`, the first case that applies: form 0, none and `off`; form 3 with `since_tap` a number under
+  `gap_ms`, none and `gap`; an earlier `pass` or `stop` line of the leg with `why=tapped` and the same `frame` (the
+  `frame` case is worked out from those lines, since a line's own `frame` cannot say it), none and `frame`; form 2 with
+  `stood` a number under `slow_ms`, `soft`; else `main`. `seq` is a number exactly where `why` is `tapped`.
+- The fields are what the played path makes them: a passing made by a `down` has `stood=none`; in each touch of the
+  path (a touch begins with a `pass` line `by=down`) the passings to A1, A2 and A3 have `stood` within 50 ms of 300, and
+  so does the move back from paper onto A9, since the move onto paper counts as a change; the second and later passings
+  of a batch (A4, A5 and A6 of the batch at 900 ms, A8 of the batch at 940 ms) have `stood` under 10 ms; and
+  `since_tap` is `none` until the leg's first tap and, on every later passing, equals its `touch_at` less that of the
+  last `pass` or `stop` line before it whose `seq` is not `none`.
+- No two `pass` or `stop` lines of the leg with a number for `seq` share a `frame`. Form 1 has a `pass` line with
+  `why=frame`, form 2 one with `tap=soft` and form 3 one with `why=gap` (a form is the `form` of the line).
+- In `owner-taps` and `named-taps` each `pass` line stands directly after a `select` line with `by=down` or
+  `by=move`, `what=tile` and the same `tile`; each such `select` line is followed by a `pass` line, and no other
+  `select` line is. The played cancel (a `select` with `by=cancel` and `what=tile`), the page's clearing of the
+  selection at C (`by=script`, `what=none`), the move onto paper (`by=move`, `what=none`) and the `down` onto the tile
+  already selected (no `pass` line has its `tile` equal to its `from`) write no `pass` line; the move back from paper
+  onto a tile writes one, with `from=none`.
+- The first pinch to each bound and the first slide onto the edge write a `stop` line each of `near`, `far` and
+  `edge`, with a tap (`tap=main`, `why=tapped` and a number for `seq`); the later pinches and slides at the bound
+  write none, so the leg holds exactly one `stop` line of each kind.
+- Every `seq` named by a `pass` or `stop` line has its `tap` line, whose `cause` is `tile` for a `pass` and `stop`
+  for a `stop`, and whose `pattern` is the `main` of the last `taps` line before the naming line where the verdict is
+  `main`, and that line's `soft` where it is `soft`. The `tap` lines' `seq` of the whole log run from 1 with none
+  missing.
+- `named-rings-1` and `named-rings-2` have no `tap` line and every `choice` of theirs has `taps=0`.
+- Every `tap` line of the log, and every `tap` line of `pad.jsonl`, says `made=0` and `why=no_pad`.
+- In the harness's source, read as statement 17's check reads it (comments left out, each name found whole between
+  characters that cannot stand in a name): `src/pad/tap.rs` holds `NSHapticFeedbackManager`,
+  `performFeedbackPattern_performanceTime` and `ends_at_tap` (the guard of the one function that makes the call; the
+  third is added to the plan's two names, since no other test holds that the guard is there); no other file holds any
+  of `NSHapticFeedbackManager`, `NSHapticFeedbackPerformer`, `NSHapticFeedbackPattern`,
+  `NSHapticFeedbackPerformanceTime`, `defaultPerformer`, `performFeedbackPattern_performanceTime` and
+  `performFeedbackPattern`; and `MultitouchSupport`, `MTActuatorCreateFromDeviceID`, `MTActuatorOpen`,
+  `MTActuatorActuate`, `MTActuatorClose`, `CGSActuateDeviceWithPattern`, `dlopen` and `dlsym` stand nowhere.
+- The pure tests of `tests/logic.rs` pass (statement 17's run of them) and `tests/logic.rs` tries the tap's decision:
+  it holds the names `decide` and `ends_at_tap` and the three words `no_pad`, `breaker` and `rate`.
 
 ### The lines of a scripted run alone
 
@@ -938,6 +1387,9 @@ first named tile, in the first frame that draws it (`ring`), and of the line rou
 selected (`selected`). `expect` is Azurite, and `diff` the greatest difference of a channel between `got` and
 it. Right is `diff=0`.
 `marker-check what=ring tile=w00417 got=30,90,168 expect=30,90,168 diff=0`
+Round 5c's `named-rings-1` and `named-rings-2` write four more of these each (`ring-heavy`, `ring-heavy-outer`,
+`ring-thin` and `ring-thin-outer`; "Round 5c's lines", under `marker-check`), of which `ring-thin-outer` is right at a
+`diff` of 100 or more and not at 0.
 
 **`family-check leg=<name> what=bar p=<p> got=<r,g,b> diff=<0 to 255>`.** Once in each family leg, in the
 first frame that draws the family in full where a bar of it is on the stage: the pixel at the middle of a bar,
