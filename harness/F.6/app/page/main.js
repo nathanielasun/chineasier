@@ -70,6 +70,8 @@ const PIXI = window.PIXI;
  * nothing is stopped, and a scripted run's keys go through `play` as in round 5a.
  */
 const nativeKeys = { on: false };
+/** The owner's sittings that are runs with the pad, as `pad_hello` and the `session` line name them: 5b and, from round 5c on, 5c. */
+const SITTINGS_WITH_THE_PAD = ["5b", "5c"];
 window.addEventListener(
   "keydown",
   (event) => {
@@ -987,7 +989,7 @@ async function openChannel() {
   const channel = new window.__TAURI__.core.Channel();
   channel.onmessage = onChannel;
   hello = await invoke("pad_hello", { channel });
-  nativeKeys.on = hello.sitting === "5b" && hello.monitor === true;
+  nativeKeys.on = SITTINGS_WITH_THE_PAD.includes(hello.sitting) && hello.monitor === true;
 }
 
 /** What the application said of this start as the channel opened (`pad_hello`): its durations among it. */
@@ -5237,8 +5239,9 @@ async function startLines() {
 }
 
 /**
- * What the window says where, in the owner's sitting of 5b, the application's key monitor is not in
- * place (`pad_hello`): T, which only the monitor reads, would reach nothing, and no panel would say why.
+ * What the window says where, in the owner's sitting of 5b or 5c, the application's key monitor is not
+ * in place (`pad_hello`): T, which only the monitor reads, would reach nothing, and no panel would say
+ * why.
  */
 const NO_MONITOR =
   "The keys' monitor could not be put in place, so the key T can hold nothing and the session cannot go on. " +
@@ -5248,8 +5251,9 @@ async function main() {
   await openChannel();
   plan = await invoke("harness_plan", { width: window.innerWidth, height: window.innerHeight });
   await startLines();
-  // The owner's sitting of 5b alone, before any panel asks for anything: never a scripted run or 5a.
-  if (plan.round === "5b" && !plan.scripted && hello.monitor !== true) {
+  // The owner's sittings of 5b and 5c alone, before any panel asks for anything: never a scripted run
+  // or 5a.
+  if (SITTINGS_WITH_THE_PAD.includes(plan.round) && !plan.scripted && hello.monitor !== true) {
     await failed(NO_MONITOR);
     return;
   }
