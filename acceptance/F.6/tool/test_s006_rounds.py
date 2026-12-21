@@ -1,8 +1,9 @@
-"""Statement 6 of unit F.6, the part for several sessions: a session of round 5a and one of round 5b together.
+"""Statement 6 of unit F.6, the part for several sessions: a session of round 5a and one of round 5b together
+(the three rounds together are in `test_s006_c_rounds.py`).
 
 Made-up sessions in the form of `harness/F.6/SESSION.md`, each in a folder named by its stamp, with the numbers
-worked out by hand. A comment of one line on a made-up session says which wrong reckoning it catches. Statements
-13 to 15 are in `test_s006_touch.py` and `test_s006_families.py`.
+worked out by hand. A comment of one line on a made-up session says which wrong reckoning it catches. Statement
+14 is in `test_s006_touch.py`; 13, 15, 18 and 19, which round 5c took, are in the `test_s006_c_*.py` files.
 """
 
 from __future__ import annotations
@@ -11,7 +12,7 @@ import json
 import re
 import unittest
 
-from f6_reckon_case import NAMES, RESULT_FILES, ROUND_A_ONLY, Reckoned, session, session_b
+from f6_reckon_case import ALL_FILES, FROM_C, NAMES, RESULT_FILES, ROUND_A_ONLY, Reckoned, session, session_b
 from f6_sessions import ATLAS, COMMIT, cover, fields, good, leg
 from f6_sessions_b import (
     COMMIT_B,
@@ -24,8 +25,6 @@ from f6_sessions_b import (
     good_b,
     hand_leg,
     leg_b,
-    named_leg,
-    named_rows,
     scripted,
     select_line,
 )
@@ -42,17 +41,22 @@ def before_done(parts: dict[str, list[str]], name: str, lines: list[str]) -> dic
 
 
 class TwoSessions(Reckoned):
-    def test_s006_a_session_of_each_round_gives_twelve_results_each_with_the_commit_it_draws_on(self) -> None:
-        # Wrong if: a result of 13 to 15 is not written, or a commit is the 5a session's where the statement draws on 5b.
+    def test_s006_a_session_of_each_of_5a_and_5b_gives_ten_results_each_with_the_commit_it_draws_on(self) -> None:
+        # Wrong if: a result of 13, 15, 18 or 19 is written from the sessions of 5a and 5b (they draw on round 5c), a
+        # result of 14 is not, or a commit is the 5a session's where the statement draws on 5b.
         out = self.both()
         self.assertEqual([f"{n}.json" for n in RESULT_FILES], out.files)
         for name in RESULT_FILES:
             self.form(out, name, "holds")
-        for name in FROM_BOTH + ("s013", "s014", "s015"):
+        for name in FROM_BOTH + ("s014",):
             self.assertEqual(COMMIT_B, out.results[name]["commit"], name)
         for name in ROUND_A_ONLY:
             self.assertEqual(COMMIT, out.results[name]["commit"], name)
-        self.assertEqual([], [x for x in out.stdout.splitlines() if " no result " in x], out.stdout)
+        self.assertEqual(
+            sorted(f"{n} no result round-5c (no session of round 5c was given)" for n in FROM_C),
+            sorted(x for x in out.stdout.splitlines() if " no result " in x),
+            out.stdout,
+        )
 
     def test_s006_the_order_of_the_session_words_decides_nothing_and_the_rounds_do(self) -> None:
         # Wrong if: the last session given is the one that is read, or the first.
@@ -156,17 +160,23 @@ class FromTheRoundsTheRulesName(Reckoned):
         )  # fmt: skip
 
     def test_s006_a_round_not_given_is_named_and_writes_nothing(self) -> None:
-        # Wrong if: a result of 1, 2 or 9 is written from one session, or the missing round is not named in the words.
+        # Wrong if: a result of 1, 2 or 9 is written from one session, or the missing round is not named in the words, 5a before
+        # 5b before 5c.
         out = self.reckon(session())
         self.assertEqual([f"{n}.json" for n in ROUND_A_ONLY], out.files)
-        for name in FROM_BOTH + ("s013", "s014", "s015"):
+        for name in FROM_BOTH:
             self.assertEqual(["round-5b"], out.missing[name], name)
             self.assertIn(f"{name} no result round-5b (no session of round 5b was given)", out.stdout)
+        for name in FROM_C:
+            self.assertEqual(["round-5c"], out.missing[name], name)
+            self.assertIn(f"{name} no result round-5c (no session of round 5c was given)", out.stdout)
         out = self.go([(STAMP_B, good_b())])
-        self.assertEqual(["s013.json", "s014.json", "s015.json"], out.files)
-        for name in FROM_BOTH + ROUND_A_ONLY:
+        self.assertEqual(["s014.json"], out.files)
+        for name in ("s001", "s002", "s009") + ROUND_A_ONLY:
             self.assertEqual(["round-5a"], out.missing[name], name)
             self.assertIn(f"{name} no result round-5a (no session of round 5a was given)", out.stdout)
+        for name in FROM_C:
+            self.assertEqual(["round-5c"], out.missing[name], name)
 
     def test_s006_statement_4_is_read_in_the_session_of_the_sleep_where_one_is_given(self) -> None:
         # Wrong if: the context line of the session of 5a is read where a sleep session was given, or its commit is.
@@ -253,8 +263,8 @@ class Replace(Reckoned):
         for name in RESULT_FILES:
             if name != "s001":
                 self.assertTrue(kept.verdicts[name].startswith(f"{name} unchanged "), kept.verdicts[name])
-        named = self.go(sessions, results=first.folder, replace="13")
-        self.assertTrue(named.verdicts["s013"].startswith("s013 unchanged "), "naming a statement that does not differ writes and tells nothing new")
+        named = self.go(sessions, results=first.folder, replace="14")
+        self.assertTrue(named.verdicts["s014"].startswith("s014 unchanged "), "naming a statement that does not differ writes and tells nothing new")
         self.assertTrue(named.verdicts["s001"].startswith("s001 kept "), "naming another statement does not write this one")
         self.assertEqual(old, (first.folder / "s001.json").read_text())
         written = self.go(sessions, results=first.folder, replace="1")
@@ -265,22 +275,22 @@ class Replace(Reckoned):
                 self.assertTrue(written.verdicts[name].startswith(f"{name} unchanged "), written.verdicts[name])
 
     def test_s006_replace_takes_a_list_of_numbers_with_or_without_their_leading_zeros(self) -> None:
-        # Wrong if: only the first number of the list is read, or 009 is not a number.
+        # Wrong if: only the first number of the list is read, or 014 is not a number.
         first = self.both()
         wrong_b = session_b(
             events_60k=leg_b("events-60k", [18] * 100, sheet="full", p=[0.697] * 50 + [12] * 50, plates=[60000] * 50 + [8000] * 50),
-            owner_named=[PAD_ON, *named_leg(rows=named_rows(right=[0] * 4 + [1] * 16)), "pad on=0 cause=page trial=0 at=none"],
+            answers_family=["answer name=family_rest_ms value=180", "answer name=rest_not_late value=0", "answer name=slide_lit_nothing value=1"],
         )
         sessions = [(STAMP_A, good()), (STAMP_B, wrong_b)]
-        for words in ("1,13", "001,013", "13,1"):
+        for words in ("1,14", "001,014", "14,1"):
             with self.subTest(replace=words):
                 base = self.both()
                 out = self.go(sessions, results=base.folder, replace=words)
                 self.assertEqual(f"s001 fails {self.path(base, 's001')}", out.verdicts["s001"])
-                self.assertRegex(out.verdicts["s013"], r"^s013 fails ")
+                self.assertRegex(out.verdicts["s014"], r"^s014 fails ")
         kept = self.go(sessions, results=first.folder)
         self.assertTrue(kept.verdicts["s001"].startswith("s001 kept "))
-        self.assertTrue(kept.verdicts["s013"].startswith("s013 kept "))
+        self.assertTrue(kept.verdicts["s014"].startswith("s014 kept "))
 
     def test_s006_a_statement_with_no_result_leaves_the_file_that_is_there(self) -> None:
         # Wrong if: a file is removed or emptied where its statement now lacks a part.
@@ -398,17 +408,6 @@ class Cut(Reckoned):
         parts = session()
         parts["owner-far"] = parts["owner-far"] + ["pad on=0 cause=escape trial=0 at=100.5"]
         self.lacks(self.both(parts), "s001", "owner-far")
-
-    def test_s006_of_a_leg_of_owner_named_run_again_the_choices_read_are_the_last_whole_leg_s_alone(self) -> None:
-        # Wrong if: forty choices are read, or the first run's right ones are read.
-        poor = named_leg(rows=named_rows(right=0))
-        good_run = named_leg(rows=named_rows(right=1))
-        lines = [PAD_ON, *poor, "pad on=0 cause=focus trial=0 at=300.5", PAD_ON, *good_run, "pad on=0 cause=page trial=0 at=none"]
-        s13 = self.form(self.both(b=session_b(owner_named=lines)), "s013", "holds")
-        self.numbers_are(s13, owner_named_choices=20, owner_named_right=20)
-        lines = [PAD_ON, *good_run, "pad on=0 cause=page trial=0 at=none", PAD_ON, *poor, "pad on=0 cause=escape trial=0 at=300.5"]
-        s13 = self.form(self.both(b=session_b(owner_named=lines)), "s013", "holds")
-        self.numbers_are(s13, owner_named_right=20)
 
 
 class Statement1Widened(Reckoned):
@@ -580,8 +579,9 @@ class Statement9Widened(Reckoned):
 
 
 class Power(Reckoned):
-    def test_s006_a_session_of_5b_off_mains_power_bars_the_speed_and_the_families_and_no_other(self) -> None:
-        # Wrong if: 15 is not barred, 13 or 14 or 9 is, or a session of one round is read for the other's power.
+    def test_s006_a_session_of_5b_off_mains_power_bars_the_speed_and_no_other(self) -> None:
+        # Wrong if: 1 or 2 is not barred, 14 or 9 is, 15 follows the session of 5b (it draws on 5c's), or a session of one
+        # round is read for the other's power.
         for line in ("power source=battery low_power=0 low_power_by=foundation", "power source=ac low_power=1 low_power_by=foundation", None):
             with self.subTest(power=line):
                 b = good_b()
@@ -589,38 +589,31 @@ class Power(Reckoned):
                 if line:
                     b["head"].insert(1, line)
                 out = self.both(b=b)
-                for name in ("s001", "s002", "s015"):
+                for name in ("s001", "s002"):
                     self.assertEqual(["power"], out.missing.get(name), (name, out.stdout))
-                self.assertEqual([f"{n}.json" for n in RESULT_FILES if n not in ("s001", "s002", "s015")], out.files)
-                for name in ("s003", "s004", "s005", "s009", "s011", "s012", "s013", "s014", "s016"):
+                self.assertEqual([f"{n}.json" for n in RESULT_FILES if n not in ("s001", "s002")], out.files)
+                for name in ("s003", "s004", "s005", "s009", "s011", "s012", "s014", "s016"):
                     self.form(out, name, "holds")
 
     def test_s006_a_session_of_5a_off_mains_power_bars_1_and_2_and_not_15(self) -> None:
         # Wrong if: 15 follows the session of 5a, which it does not draw on.
         parts = good()
         parts["head"] = [x.replace("source=ac", "source=battery") for x in parts["head"]]
-        out = self.both(a=parts)
+        out = self.three(a=parts)
         self.assertEqual(["power"], out.missing.get("s001"))
         self.assertEqual(["power"], out.missing.get("s002"))
         self.assertNotIn("s015", out.missing)
         self.form(out, "s015", "holds")
 
-    def test_s006_power_is_told_before_a_part_that_is_missing_in_5b(self) -> None:
-        # Wrong if: a session off mains power and short of a part names the part.
-        b = session_b(family_near=None)
-        b["head"] = [x.replace("source=ac", "source=battery") for x in b["head"]]
-        out = self.both(b=b)
-        self.assertEqual(["power"], out.missing.get("s015"), out.stdout)
-
 
 class NoSession(Reckoned):
-    def test_s006_a_log_without_the_session_line_has_no_result_for_the_twelve(self) -> None:
-        # Wrong if: a log that is no session's is reckoned all the same, or 13 to 15 are left out of the twelve.
+    def test_s006_a_log_without_the_session_line_has_no_result_for_the_sixteen(self) -> None:
+        # Wrong if: a log that is no session's is reckoned all the same, or 18 and 19 are left out of the sixteen.
         parts = good_b()
         parts["head"] = parts["head"][1:]
         out = self.go([(STAMP_B, parts)])
         self.assertEqual([], out.files)
-        self.assertEqual({name: ["session"] for name in RESULT_FILES}, out.missing, out.stdout)
+        self.assertEqual({name: ["session"] for name in ALL_FILES}, out.missing, out.stdout)
 
 
 class Notes(Reckoned):
