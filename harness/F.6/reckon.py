@@ -192,11 +192,9 @@ WORDS_LEAST = 90
 ARRIVE_MOST = 175
 #: A frame of an arrival that is lost: its `ms` over this.
 LOST_OVER = 20
-#: Statement 18: the taps of `taps-held` it reads, the least of them felt and the most presses that are no tap's; a
-#: tap's press comes after its `rx` and at most this many ms after it.
+#: Statement 18: the taps of `taps-held` it reads; a tap's press, beside the rule since round 5d's rewording, comes after
+#: its `rx` and at most this many ms after it.
 SIX = 6
-FELT_LEAST = 5
-STRAYS_MOST = 1
 PRESS_WITHIN = 1500
 #: Statement 18's windows of `pad.jsonl`, in ms of the application's clock from a tap's `rx`, each closed at both ends:
 #: the window after a tap, and the window before it, of the same length, 700 to 600 ms before.
@@ -1467,11 +1465,21 @@ class Pad:
         return sum(1 for t in times if any(low <= t <= high for low, high in windows))
 
 
+#: Statement 18's note, whatever sessions are given and whatever the verdict: round 5c's felt half failed, and the
+#: rewording of round 5d (the plan's L3, way (c)) keeps that in the statement's words, here and in the numbers.
+FELT_HALF_FAILED = (
+    "Round 5c's trial of whether a tap made with the pad held is felt through a finger at rest matched 3 of 6 taps where 5"
+    " were asked, and failed (session 2026-12-21T11-58-18Z, commit 10816db); the design does not rest on it."
+)
+
+
 def statement_18(c: Session) -> Reckoning:
-    """Round 5c's: a tap is felt with the pad held, and moves no touch it is felt through. The leg `taps-held` is taken
-    by its `leg` line alone (the last not cut short); its first six taps made with the pad held and a touch down, their
-    presses and the strays from `session.log`, and the windows round each from `pad.jsonl`."""
+    """Round 5c's, as round 5d rewords it: a tap made with the pad held moves no touch it is made under. The leg
+    `taps-held` is taken by its `leg` line alone (the last not cut short); its first six taps made with the pad held and
+    a touch down from `session.log`, and the windows round each from `pad.jsonl`. The felt half, which failed in 5c, is
+    no part of the rule: its presses, strays and the answer `felt_held` stand beside it whatever the verdict."""
     r = Reckoning(18)
+    r.notes.append(FELT_HALF_FAILED)
     leg = c.any_leg(HELD_LEG)
     made = made_taps(leg)
     presses = presses_of(leg)
@@ -1485,7 +1493,11 @@ def statement_18(c: Session) -> Reckoning:
         r.numbers["strays"] = strays
         if len(six) < SIX:
             r.lack("taps", f"{len(six)} tap lines of the leg made with the pad held and a touch down, not {SIX}")
-    felt = answer_part(c, r, "felt_held")
+    # The answer is beside the rule, and no part it needs: 0 where a session by hand has none, as `felt_free` is.
+    if "felt_held" in c.answers:
+        r.numbers["felt_held"] = c.answers["felt_held"]
+    elif not c.scripted:
+        r.numbers["felt_held"] = 0
     # The free stretch, beside the rule: its taps made, the presses that match them, and its strays.
     free = c.any_leg(FREE_LEG)
     free_made = made_taps(free)
@@ -1519,13 +1531,7 @@ def statement_18(c: Session) -> Reckoning:
         r.numbers["pressure_before"] = Pad.within(pad.pressures, before)
     if not r.missing:
         n = r.numbers
-        r.holds = (
-            n["matched"] >= FELT_LEAST
-            and n["strays"] <= STRAYS_MOST
-            and felt == 1
-            and n["clicks_near"] == 0
-            and n["moved_after"] <= n["moved_before"] + 1
-        )
+        r.holds = n["clicks_near"] == 0 and n["moved_after"] <= n["moved_before"] + 1
     return r
 
 
