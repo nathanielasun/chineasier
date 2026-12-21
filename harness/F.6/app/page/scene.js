@@ -105,8 +105,11 @@ export class Scene {
      */
     this.selected = -1;
     this.named = -1;
+    /** The named tile's ring, `thin` (section 4.6's) or `heavy` (round 5c's), which `showNamed` sets. */
+    this.namedRing = "thin";
     this.added = [];
     this.ring = null;
+    this.ringHeavy = null;
     this.selLine = null;
     /** Round 5b's families as they light and go out (`addFamilies`), or null. */
     this.lights = null;
@@ -360,6 +363,8 @@ export class Scene {
    * the named tile, as a route's tile is ringed (4.15 item 11), and the line round the selected
    * tile (item 12), with file 08 section 4.6's distances and widths. Made once, as round 5b's
    * start builds the scene's index, and sent to the graphics chip with the scene's other batches.
+   * Round 5c adds the heavier ring (the plan of round 5c, section 7): its inner edge 0.11 units
+   * outside the plate, where the ring of 4.6 stands, and 3 px wide at every size.
    */
   addMarkers(renderer) {
     const marker = (name, line) => {
@@ -383,6 +388,7 @@ export class Scene {
       return { group, batch };
     };
     this.ring = marker("ring", [0.11, 0.045, 1.5, 3]);
+    this.ringHeavy = marker("ring-heavy", [0.11, 0, 3, 3]);
     this.selLine = marker("selected", [0.07, 0.11, 3, 6]);
     renderer.resetState();
   }
@@ -461,11 +467,16 @@ export class Scene {
     // 10, the families' bars, then their knots, at every size.
     if (lights) lights.drawBarsAndKnots(renderer);
     if (this.ring) {
-      // 11, the named tile's ring, which is not drawn where the tile is also selected, since the
-      // thicker line stands in its place (4.6); then 12, the line round the selected tile.
-      this.aimMarker(this.ring, this.named !== this.selected ? this.named : -1);
+      // 11, the named tile's ring, thin or heavy as it was named with, which is not drawn where the
+      // tile is also selected, since the thicker line stands in its place (4.6); then 12, the line
+      // round the selected tile.
+      const named = this.named !== this.selected ? this.named : -1;
+      const heavy = this.namedRing === "heavy";
+      this.aimMarker(this.ring, heavy ? -1 : named);
+      this.aimMarker(this.ringHeavy, heavy ? named : -1);
       this.aimMarker(this.selLine, this.selected);
       if (this.ring.group.uniforms.uBox[3] > 0) this.ring.batch.drawWhole(renderer);
+      if (this.ringHeavy.group.uniforms.uBox[3] > 0) this.ringHeavy.batch.drawWhole(renderer);
       if (this.selected >= 0) this.selLine.batch.drawWhole(renderer);
     }
     if (sm > 0 && this.marks.length > 0) d.marks = this.marksBatch.drawWhole(renderer);

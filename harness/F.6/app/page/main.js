@@ -2376,8 +2376,9 @@ async function makeIndexes(sheets = ["mid", "full"]) {
 /**
  * Draws one frame of `scene` with every program that round 5b adds, before any leg: the families
  * at a strength that shows nothing, threads under and over the plates and bars and knots, and the
- * ring and the selection line round tiles off the stage. The graphics chip makes what it needs to
- * draw with a program the first time it draws with it, and a leg's frame should not be that time.
+ * ring, round 5c's heavier ring and the selection line round tiles off the stage. The graphics chip
+ * makes what it needs to draw with a program the first time it draws with it, and a leg's frame
+ * should not be that time.
  */
 function warmRoundB(scene) {
   const index = indexes[scene.name].family;
@@ -2397,9 +2398,13 @@ function warmRoundB(scene) {
   scene.selected = far;
   scene.named = far;
   drawStill(scene, camera);
-  // The ring is not drawn on the tile selected: a second frame with it on the tile alone.
+  // The ring is not drawn on the tile selected: a second frame with it on the tile alone, and a
+  // third with round 5c's heavier ring in its place.
   scene.selected = -1;
   drawStill(scene, camera);
+  scene.namedRing = "heavy";
+  drawStill(scene, camera);
+  scene.namedRing = "thin";
   scene.lights.reset(-1);
   scene.named = -1;
 }
