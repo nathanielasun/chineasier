@@ -11,8 +11,10 @@
 //! beside the cursor's for the same reason:
 //!
 //! - [`decide`]: whether a tap the page asks for is made, or only counted and why: in a run
-//!   without the pad, after a call slower than [`BREAKER_US`], and within [`FLOOR_MS`] of the last
-//!   tap made. Only [`Decision::Make`] may lead to the system's call (`tap.rs`).
+//!   without the pad, once the breaker is set, and within [`FLOOR_MS`] of the last tap made. Only
+//!   [`Decision::Make`] may lead to the system's call (`tap.rs`).
+//! - [`breaks`]: whether a call that made a tap sets the breaker: not the first call of the start,
+//!   however long it takes, and from the second on a call slower than [`BREAKER_US`].
 //! - [`ends_at_tap`]: whether the one function that makes a tap ends the process with 87 before
 //!   the call (`tap.rs`, its first statement), as [`ends_at_cursor`] is for the cursor.
 //!
@@ -81,7 +83,8 @@ pub fn why_refused(entry: &Entry) -> Option<&'static str> {
 pub const FLOOR_MS: f64 = 8.0;
 
 /// A call that takes longer than this, in µs, turns every later tap of the start into a count, so
-/// that a call that blocks the main thread cannot go on costing frames.
+/// that a call that blocks the main thread cannot go on costing frames; but the first call of the
+/// start never does ([`breaks`]).
 pub const BREAKER_US: u64 = 50_000;
 
 /// Whether a tap the page asks for is made, and where it is not, why: `"no_pad"`, `"breaker"` or
@@ -95,10 +98,10 @@ pub enum Decision {
 }
 
 /// Whether a tap asked for is made: `pad` is whether this is a run with the pad, `broken` whether
-/// a call of this start has taken longer than [`BREAKER_US`], and `since_made_ms` how long ago the
-/// last tap was made, where one was. The first case that applies: a run without the pad counts
-/// every tap, whatever else holds, so that it reaches no call; then the breaker; then the floor.
-/// Only [`Decision::Make`] may lead to the system's call.
+/// the breaker is set in this start ([`breaks`]), and `since_made_ms` how long ago the last tap
+/// was made, where one was. The first case that applies: a run without the pad counts every tap,
+/// whatever else holds, so that it reaches no call; then the breaker; then the floor. Only
+/// [`Decision::Make`] may lead to the system's call.
 #[must_use]
 pub fn decide(pad: bool, broken: bool, since_made_ms: Option<f64>) -> Decision {
     if !pad {
@@ -111,6 +114,17 @@ pub fn decide(pad: bool, broken: bool, since_made_ms: Option<f64>) -> Decision {
         return Decision::Count("rate");
     }
     Decision::Make
+}
+
+/// Whether a call that made a tap sets the breaker: `call_us` is how long the call took, in µs,
+/// and `first` whether it is the first call that makes a tap in this start. The first never sets
+/// it, however long it takes: AppKit may make its performer ready in that call, and no agent can
+/// measure it, so a slow first call would otherwise end the taps of the owner's sitting at the
+/// first probe. From the second call on, one of more than [`BREAKER_US`] sets it, and one of
+/// exactly [`BREAKER_US`] does not. Once set, the breaker is never reset within the start.
+#[must_use]
+pub fn breaks(call_us: u64, first: bool) -> bool {
+    !first && call_us > BREAKER_US
 }
 
 /// Whether the one function that makes a tap ends the process with 87 before the call: in every

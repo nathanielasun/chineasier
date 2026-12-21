@@ -339,10 +339,11 @@ mod the_guards {
     }
 }
 
-/// The trackpad's tap (the plan of round 5c, section 5): whether a tap asked for is made, and the
-/// guard of the one function that makes it. `rules.rs` is taken in above, by its path.
+/// The trackpad's tap (the plan of round 5c, section 5): whether a tap asked for is made, whether a
+/// call that made one sets the breaker (the lead's decision 13 of round 5c's repair), and the guard
+/// of the one function that makes it. `rules.rs` is taken in above, by its path.
 mod the_tap {
-    use super::rules::{BREAKER_US, Decision, FLOOR_MS, decide, ends_at_tap};
+    use super::rules::{BREAKER_US, Decision, FLOOR_MS, breaks, decide, ends_at_tap};
 
     #[test]
     fn a_run_without_the_pad_counts_every_tap_and_makes_none_whatever_else_holds() {
@@ -391,6 +392,33 @@ mod the_tap {
     #[test]
     fn the_breaker_is_a_call_of_more_than_fifty_ms() {
         assert_eq!(BREAKER_US, 50_000);
+    }
+
+    #[test]
+    fn the_first_call_made_in_a_start_never_sets_the_breaker_however_long_it_takes() {
+        assert!(!breaks(200_000, true), "a first call of 200 ms");
+        assert!(!breaks(50_001, true), "a first call just over 50 ms");
+        assert!(!breaks(u64::MAX, true), "a first call of any length");
+        assert!(!breaks(0, true));
+    }
+
+    #[test]
+    fn a_later_call_of_more_than_fifty_ms_sets_the_breaker_and_one_of_exactly_fifty_does_not() {
+        assert!(breaks(50_001, false), "a later call of 50.001 ms");
+        assert!(breaks(200_000, false), "a later call of 200 ms");
+        assert!(!breaks(50_000, false), "a later call of exactly 50 ms");
+        assert!(!breaks(49_999, false));
+        assert!(!breaks(0, false));
+    }
+
+    #[test]
+    fn only_a_later_call_over_the_breakers_bound_sets_it() {
+        for first in [false, true] {
+            for call_us in [0, 1, 49_999, 50_000, 50_001, 200_000, u64::MAX] {
+                let wanted = !first && call_us > BREAKER_US;
+                assert_eq!(breaks(call_us, first), wanted, "call_us={call_us} first={first}");
+            }
+        }
     }
 }
 
