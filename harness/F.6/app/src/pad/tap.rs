@@ -1,23 +1,106 @@
 //! New in round 5c (the plan of round 5c, section 5), and not carried from unit F.1: the
-//! trackpad's tap. The page decides when a tap is due; this file is the application's side of it.
+//! trackpad's tap. The page decides when a tap is due and asks through `pad_tap`
+//! (`commands.rs`), which hands the work to the main thread; this file is the application's side
+//! of it.
 //!
-//! In this step of the build it holds one thing: the reading of four of the system's settings of
-//! the trackpad, which the page writes into the `trackpad` line (harness/F.6/SESSION.md, "Round
-//! 5c's lines"), so that where no tap is felt the lead can see at once whether the system's own
-//! switch was off. Each is read by running `/usr/bin/defaults read com.apple.AppleMultitouchTrackpad
-//! <key>` once, as the application starts and before its window opens, with a limit of two seconds
-//! each; the four are read side by side, so that the start waits two seconds at most. The values are
-//! kept for the life of the process, and `pad_hello` gives them to the page as `trackpad`. Reading
-//! the user's own settings calls nothing on the network, holds nothing of the project, and touches
-//! neither the pointer nor the trackpad. Which of these keys, if any, governs a program's tap is not
-//! known (the plan's question L11); no rule reads the line.
+//! - [`ask`]: one tap asked for, on the main thread. What it needs of the core (the count of live
+//!   touches) is read first and the core let go; then `rules::decide` says whether the tap is made
+//!   or only counted, before anything else is done. Either way the tap's line is written to
+//!   `pad.jsonl` and the page is answered on the channel (`tapped`), so that the page writes its
+//!   `tap` line as in a sitting. In this step of the build no tap is made by any run: where
+//!   `decide` would give `Make`, which only a run with the pad can reach and which no agent starts,
+//!   the tap is counted as `no_pad`.
+//! - The reading of four of the system's settings of the trackpad, which the page writes into the
+//!   `trackpad` line (harness/F.6/SESSION.md, "Round 5c's lines"), so that where no tap is felt the
+//!   lead can see at once whether the system's own switch was off. Each is read by running
+//!   `/usr/bin/defaults read com.apple.AppleMultitouchTrackpad <key>` once, as the application
+//!   starts and before its window opens, with a limit of two seconds each; the four are read side by
+//!   side, so that the start waits two seconds at most. The values are kept for the life of the
+//!   process, and `pad_hello` gives them to the page as `trackpad`. Reading the user's own settings
+//!   calls nothing on the network, holds nothing of the project, and touches neither the pointer nor
+//!   the trackpad. Which of these keys, if any, governs a program's tap is not known (the plan's
+//!   question L11); no rule reads the line.
+//!
+//! Of `mode`, this file reads whether the pad is held (`mode::ON`) and nothing else: it neither
+//! holds nor lets go the pad, and a tap is not activity for the idle clock (`mode::touched` is not
+//! called), so that a tap never keeps the pad held by itself.
 
 use std::io::Read as _;
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
+
+use crate::clock::now_ms;
+use crate::rules::{self, Decision};
+use crate::{fields, log, stream};
+
+/// A pattern of the tap, by the names the page and the log give AppKit's three: `generic`,
+/// `alignment` and `levelChange`, which the owner sees as kinds 1, 2 and 3.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pattern {
+    Generic,
+    Alignment,
+    LevelChange,
+}
+
+impl Pattern {
+    /// The pattern of a name the page gives, and none for any other word.
+    #[must_use]
+    pub fn named(word: &str) -> Option<Self> {
+        match word {
+            "generic" => Some(Self::Generic),
+            "alignment" => Some(Self::Alignment),
+            "levelChange" => Some(Self::LevelChange),
+            _ => None,
+        }
+    }
+
+    /// The pattern's name, as the log writes it.
+    #[must_use]
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Generic => "generic",
+            Self::Alignment => "alignment",
+            Self::LevelChange => "levelChange",
+        }
+    }
+}
+
+/// One tap asked for by the page, as `pad_tap` hands it over: `seq`, its number in the session;
+/// `pattern`; `cause`, the page's word for what asked (`tile`, `stop`, `probe` or `kind`); and
+/// `touch_at`, the `at` of the channel's message that caused it, where one did. Main thread.
+///
+/// Its decision is the first thing worked out after what it reads: the live touches, read from the
+/// core, which is let go before anything else, whether the pad is held, and the application's clock.
+/// It writes the tap's line to `pad.jsonl` and sends `tapped` to the page.
+pub fn ask(seq: u64, pattern: Pattern, cause: &str, touch_at: Option<f64>) {
+    // Every live touch the application knows, resting ones among them; the core is let go here.
+    let touches = crate::core::with(|core| core.live.len());
+    let held = crate::mode::ON.load(Ordering::SeqCst);
+    let rx = now_ms();
+    let decision = rules::decide(crate::run::pad(), false, None);
+    let (made, why, call_us): (i32, &str, u64) = match decision {
+        // This step of the build makes no tap: `Make`, which only a run with the pad reaches, is
+        // counted as a run without the pad's tap is.
+        Decision::Make => (0, "no_pad", 0),
+        Decision::Count(why) => (0, why, 0),
+    };
+    log::put(
+        "tap",
+        fields! {
+            "t" => rx, "rx" => rx, "seq" => seq, "pattern" => pattern.word(), "cause" => cause,
+            "touch_at" => touch_at, "made" => made, "why" => why, "call_us" => call_us,
+            "held" => i32::from(held), "touches" => touches,
+        },
+    );
+    stream::send(json!({
+        "kind": "tapped", "seq": seq, "made": made, "why": why, "rx": rx,
+        "call_us": call_us, "held": held, "touches": touches,
+    }));
+}
 
 /// The domain of the trackpad's settings.
 const DOMAIN: &str = "com.apple.AppleMultitouchTrackpad";

@@ -15,7 +15,8 @@
 //! `pad_hello` says as well whether the key monitor is in place (`monitor`), so that the page
 //! stops the web view's own keys only where the monitor gives them; and, from round 5c on, the
 //! four settings of the trackpad that `tap.rs` read as the application started (`trackpad`), which
-//! the page writes into the `trackpad` line.
+//! the page writes into the `trackpad` line. `pad_tap` is new in round 5c (the plan of round 5c,
+//! section 5): the page asks for a tap, which `tap.rs` makes or counts on the main thread.
 //!
 //! No command here turns write mode on: only the key T does.
 
@@ -35,7 +36,7 @@ use tauri::ipc::Channel;
 
 use crate::clock::{now_ms, wall_ms};
 use crate::cursor::{self, Permit};
-use crate::{core, fields, keys, log, mode, stream, view};
+use crate::{core, fields, keys, log, mode, stream, tap, view};
 
 /// The label of F.6's one window.
 const WINDOW: &str = "main";
@@ -118,6 +119,19 @@ pub fn pad_part(part: i64, tag: String) {
 #[tauri::command]
 pub fn now() -> f64 {
     now_ms()
+}
+
+/// The page asks for a tap (the plan of round 5c, section 5): `seq`, its number in the session;
+/// `pattern`, `generic`, `alignment` or `levelChange`; `cause`, what asked; and `touch_at`, the
+/// `at` of the channel's message that caused it, where one did. The command does nothing itself
+/// but name the work and hand it to the main thread, where `tap::ask` decides, makes or counts,
+/// and answers on the channel. A pattern of no other name asks for nothing, and no answer comes.
+#[tauri::command]
+pub fn pad_tap(seq: u64, pattern: String, cause: String, touch_at: Option<f64>) {
+    let Some(pattern) = tap::Pattern::named(&pattern) else {
+        return;
+    };
+    mode::on_main(move || tap::ask(seq, pattern, &cause, touch_at));
 }
 
 // ---------------------------------------------------------------------------------------
