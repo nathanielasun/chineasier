@@ -159,10 +159,10 @@ class Statement19(Reckoned):
     def test_s006_s019_a_frame_of_two_taps_counts_as_one_with_taps_and_the_shares_are_by_frame(self) -> None:
         # Wrong if: only frames of taps=1 are read, or a frame with none is in the first share, or the shares are by time.
         def twice(lines: list[str]) -> list[str]:
-            return [x.replace("taps=0", "taps=2").replace("ms=16 ", "ms=30 ") if x.startswith("frame at=18000 ") else x for x in lines]
+            return [x.replace("taps=1", "taps=2").replace("ms=16 ", "ms=30 ") if x.startswith("frame at=17400 ") else x for x in lines]
 
         s19 = self.form(self.only_c(edit(twice)), "s019", "holds", S19)
-        self.numbers_are(s19, over_20_share_taps=3 / 21, over_20_share_free=0.0125)
+        self.numbers_are(s19, over_20_share_taps=3 / 20, over_20_share_free=0.0125)
 
     def test_s006_s019_a_passing_back_is_a_pass_to_the_tile_the_last_one_came_from_within_100_ms(self) -> None:
         # Wrong if: any pass to an earlier tile counts, or the 100 ms is not read, or the pass before must not have asked.
