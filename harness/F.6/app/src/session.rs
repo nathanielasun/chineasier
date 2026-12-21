@@ -35,7 +35,8 @@ pub struct Session {
 
 impl Session {
     /// Makes the session's folder, under `into` where it is given, and writes the first line of
-    /// its log: the session's `round` is `5a`, `5b`, `both` (a scripted run's alone) or `sleep`.
+    /// its log: the session's `round` is `5a`, `5b`, `5c`, `all` (a scripted run's alone) or
+    /// `sleep`.
     pub fn start(round: &str, scripted: bool, into: Option<&Path>) -> io::Result<Self> {
         let parent = match into {
             Some(folder) => std::path::absolute(folder)?,
@@ -133,8 +134,8 @@ mod tests {
     #[test]
     fn the_first_line_names_the_round() {
         assert_eq!(
-            first_line("both", true),
-            format!("session commit={COMMIT} scripted=1 round=both")
+            first_line("all", true),
+            format!("session commit={COMMIT} scripted=1 round=all")
         );
         assert_eq!(
             first_line("5b", false),

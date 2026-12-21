@@ -10,7 +10,7 @@
 //!
 //! It refuses unless the process was given a permit at its start:
 //!
-//! - the application, only when it was started with `--sitting 5b`;
+//! - the application, only when it was started with `--sitting 5b` or `--sitting 5c`;
 //! - the watcher, for reading the pointer and for giving the cursor back;
 //! - `f6-restore`, for giving the cursor back.
 //!
@@ -35,7 +35,7 @@ pub const TRAP_STATUS: i32 = 87;
 /// Who may call on the cursor, given once at the start of a process.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Permit {
-    /// The application, started with `--sitting 5b`.
+    /// The application, started with `--sitting 5b` or `--sitting 5c`.
     Session,
     /// The watcher: reads the pointer, attaches and shows.
     Watcher,
@@ -74,7 +74,7 @@ pub enum Answer {
 /// Why a call was not made.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Refusal {
-    /// The process holds no permit: a start that was not the owner's sitting of 5b.
+    /// The process holds no permit: a start that was not the owner's sitting of 5b or 5c.
     NoPermit,
     /// The permit does not cover this call.
     NotCovered,

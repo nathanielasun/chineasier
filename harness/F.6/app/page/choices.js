@@ -4,15 +4,33 @@
 // word tiles of the sheet whose block lies wholly on the stage at least two units in from its edge:
 // each at least fifteen units from the one before, none named in an earlier attempt, and in the mix
 // of lengths that those tiles have, so that the blocks' sizes are the sheet's own.
+//
+// Round 5c's named legs (the plan of round 5c, section 7) choose theirs in the same way by a seed of
+// their own, and `ringTargets` gives each of the twenty of `named-rings-1` and `named-rings-2` its
+// ring, thin or heavy, and their order, so that the two rings have the same mix of word lengths and
+// every stretch of the leg the same mix of rings. The module reads no window: a script can try it.
 
 /** The seed of the targets, which with the attempt's number gives the same targets on every run. */
 const SEED = 20261220;
+/**
+ * Round 5c's seed of the targets of its named legs, whose attempt's number counts on across them
+ * (the plan of round 5c, section 7), so that a tile named in round 5b's sitting is unlikely to come
+ * again.
+ */
+export const SEED_C = 20261221;
+/** The seed of the order of the rings, which with the attempt's number gives the same order on every run. */
+const RING_SEED = 20261222;
+/** The six orders of two thin rings (`T`) and two heavy (`H`) in a block of four places. */
+const ORDERS = ["TTHH", "THTH", "THHT", "HTTH", "HTHT", "HHTT"];
 /** How far in from the stage's edge a target's block lies, and how far a target is from the one before, in units. */
 const IN_FROM_EDGE = 2;
 const APART = 15;
 
-/** A small generator of numbers from 0 to 1, the same for one seed on every run (mulberry32). */
-function generator(seed) {
+/**
+ * A small generator of numbers from 0 to 1, the same for one seed on every run (mulberry32). Round
+ * 5c's probes of part 3 draw their gaps from it too (`taps.js`).
+ */
+export function generator(seed) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -64,10 +82,10 @@ export function apart(scene, a, b) {
  * seen at `camera` (`cx`, `cy`, `p`), in the order they are named, for attempt `attempt`, none of
  * them in `excluded`. The count of each length of word among them is that length's share of the
  * candidates times `count`, its fractions given by the largest remainders, so that the mix of
- * lengths is the sheet's own.
+ * lengths is the sheet's own. `seed` is round 5b's unless given: round 5c's legs give `SEED_C`.
  */
-export function chooseTargets(scene, stage, camera, count, attempt, excluded) {
-  const next = generator(SEED + attempt);
+export function chooseTargets(scene, stage, camera, count, attempt, excluded, seed = SEED) {
+  const next = generator(seed + attempt);
   const byLength = new Map();
   for (const k of onStage(scene, stage, camera, excluded)) {
     const length = scene.tw[k] - 1;
@@ -103,4 +121,74 @@ export function chooseTargets(scene, stage, camera, count, attempt, excluded) {
     chosen.push(k);
   }
   return chosen;
+}
+
+/**
+ * The rings of a leg of round 5c's part 2, `named-rings-1` or `named-rings-2` (`leg`), and the order
+ * its targets are named in (the plan of round 5c, section 7), from `chosen`, the targets that
+ * `chooseTargets` gave for attempt `attempt`, with a generator of its own, the seed 20261222 and the
+ * attempt's number. Three steps:
+ *
+ * 1. The targets are taken as a set: by the length of their word, each length's tiles by `ord`.
+ * 2. Each length is split between the rings: its tiles, put in the generator's order, give the first
+ *    half to the thin ring and the second half to the heavy, and where its count is odd its last tile
+ *    is left over. The tiles left over, from the shortest length to the longest, go to the heavy ring,
+ *    the thin, the heavy and so on in `named-rings-1`, and to the thin, the heavy and so on in
+ *    `named-rings-2`. Twenty is even, so the tiles left over are even in number: each ring has ten,
+ *    and every length is given to the two rings alike or one apart.
+ * 3. The places fall in blocks of four, and each block takes one of the six orders of two thin and
+ *    two heavy by `floor(6 * next())`. Each place then takes, of its ring's tiles not yet named, in the
+ *    order `chooseTargets` gave them, the first that stands fifteen units from the target before it,
+ *    or where none does, the first not yet named. No stretch of the leg holds more than two of one
+ *    ring in a row but across the join of two blocks.
+ *
+ * Returns the targets in the order they are named, each `{ tile, ring }`, `ring` being `thin` or
+ * `heavy`. Where `chosen` is not twenty, as it is not where the stage holds too few tiles, the places
+ * still follow the blocks, and a ring whose tiles are all named gives its place to the other.
+ */
+export function ringTargets(scene, chosen, attempt, leg) {
+  const next = generator(RING_SEED + attempt);
+  // 1. The set, by length, each length's tiles by `ord`.
+  const byLength = new Map();
+  for (const k of [...chosen].sort((a, b) => a - b)) {
+    const length = scene.tw[k] - 1;
+    if (!byLength.has(length)) byLength.set(length, []);
+    byLength.get(length).push(k);
+  }
+  // 2. Each length split between the rings, and the tiles left over given by turns.
+  const ringOf = new Map();
+  const over = [];
+  for (const length of [...byLength.keys()].sort((a, b) => a - b)) {
+    const list = shuffle(byLength.get(length), next);
+    const half = Math.floor(list.length / 2);
+    list.forEach((k, i) => {
+      if (i < half) ringOf.set(k, "thin");
+      else if (i < 2 * half) ringOf.set(k, "heavy");
+      else over.push(k);
+    });
+  }
+  const turns = leg === "named-rings-2" ? ["thin", "heavy"] : ["heavy", "thin"];
+  over.forEach((k, i) => ringOf.set(k, turns[i % 2]));
+  // 3. The order: blocks of four places, each of one of the six orders, filled from each ring's tiles
+  // in the order `chooseTargets` gave them.
+  const pools = {
+    thin: chosen.filter((k) => ringOf.get(k) === "thin"),
+    heavy: chosen.filter((k) => ringOf.get(k) === "heavy"),
+  };
+  const places = [];
+  while (places.length < chosen.length) {
+    for (const letter of ORDERS[Math.floor(6 * next())]) places.push(letter === "T" ? "thin" : "heavy");
+  }
+  const named = new Set();
+  const out = [];
+  for (const wanted of places.slice(0, chosen.length)) {
+    const other = wanted === "thin" ? "heavy" : "thin";
+    const ring = pools[wanted].some((k) => !named.has(k)) ? wanted : other;
+    const before = out.length > 0 ? out[out.length - 1].tile : null;
+    const free = pools[ring].filter((k) => !named.has(k));
+    const tile = free.find((k) => before === null || apart(scene, k, before)) ?? free[0];
+    named.add(tile);
+    out.push({ tile, ring });
+  }
+  return out;
 }

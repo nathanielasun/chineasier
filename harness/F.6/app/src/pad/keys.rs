@@ -4,10 +4,12 @@
 //! Fn-Return. `handle` reads Control, Option and Command besides Shift, and `take_key_down` takes
 //! them (`Mods`), as `played::play_key` gives them. Every key but T is passed on to the page, its
 //! repeats as well, with its modifier keys, and the page's listeners choose, as they do of the web
-//! view's keys. Cut: the keys of F.1's page by name (`page_key`) and of its brush (`brush_key`),
-//! the armed keys and the machine's (`armable`, `arm`, `session::armed_key`), the sight key `V`,
-//! the pass key `P` and its disarm of a kill, and part 9's pairing of keys and taps (`Part9`,
-//! `capture`, `heard`, `take_shift`, `flush`).
+//! view's keys. From round 5c on (the plan of round 5c, section 5, "Keys") the `key` message gives
+//! `at` besides, the key event's own time on the application's clock (the `t` of its `nativekey`
+//! line), which the page writes as a `press` line's `at`. Cut: the keys of F.1's page by name
+//! (`page_key`) and of its brush (`brush_key`), the armed keys and the machine's (`armable`,
+//! `arm`, `session::armed_key`), the sight key `V`, the pass key `P` and its disarm of a kill,
+//! and part 9's pairing of keys and taps (`Part9`, `capture`, `heard`, `take_shift`, `flush`).
 //!
 //! The keyboard, read natively: one monitor of the application's own key events, in place in a
 //! run with the pad only. It sees every key before the web view does and passes every one on but
@@ -93,8 +95,9 @@ fn handle(event: &NSEvent) {
 }
 
 /// What the monitor does with a key going down, once the event is taken apart: its virtual
-/// code, whether it repeats, the modifier keys held, its time and when it was received. Main
-/// thread.
+/// code, whether it repeats, the modifier keys held, its time (`t`, the event's own, on the
+/// application's clock) and when it was received. Every key but T goes to the page as a `key`
+/// message with its time as `at`. Main thread.
 pub fn take_key_down(key_code: u16, repeat: bool, mods: Mods, t: f64, rx: f64) {
     // Escape turns the switch off before anything else is done, and attaches the cursor every
     // time it is pressed, whatever the switch holds (`mode::escape`).
@@ -123,6 +126,7 @@ pub fn take_key_down(key_code: u16, repeat: bool, mods: Mods, t: f64, rx: f64) {
     stream::send(json!({
         "kind": "key", "code": code_of(key_code), "repeat": repeat,
         "shift": mods.shift, "meta": mods.command, "control": mods.control, "option": mods.option,
+        "at": t,
     }));
 }
 

@@ -7,8 +7,12 @@
 /** `read_px` from 5.25 to 7 px to a unit, a character 0.8 units high, and `unmet_ink` 0.3. */
 export const KEPT = Object.freeze({ readLow: 5.25, readHigh: 7, height: 0.8, unmet: 0.3 });
 
-/** `family_rest_ms`, file 08 section 4.16's starting value, in ms. */
-export const FAMILY_REST_MS = 180;
+/**
+ * `family_rest_ms`, file 08 section 4.16's value, in ms: 150, the value the owner kept in round 5b's
+ * sitting, in every round of every start from round 5c's code on (the plan of round 5c, section 1).
+ * Round 5b's sitting began at 180, its value then; `reckon.py` keeps that number for statement 14.
+ */
+export const FAMILY_REST_MS = 150;
 
 /** `fade_ms`, file 07's, in ms. */
 export const FADE_MS = 150;

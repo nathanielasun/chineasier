@@ -12,14 +12,14 @@ from __future__ import annotations
 import sys
 import unittest
 
-from f6_reckon_case import NAMES, RESULT_FILES, ROUND_A_ONLY, S2, S3, S4, S4_WAKE, S9, S11, Reckoned, leg_names, session
+from f6_reckon_case import ALL_FILES, FROM_C, NAMES, RESULT_FILES, ROUND_A_ONLY, S2, S3, S4, S4_WAKE, S9, S11, Reckoned, leg_names, session
 from f6_sessions import ATLAS, CONTEXT, FACE, cover, fields, frame, leg, leg_line, replies, slide as slide_lines
 from f6_sessions_b import scripted
 from f6_support import RECKON, run, said
 
 
 class Holds(Reckoned):
-    def test_s006_a_session_that_holds_gives_nine_results_that_hold(self) -> None:
+    def test_s006_a_session_that_holds_gives_ten_results_that_hold(self) -> None:
         # Wrong if: a result is not written for each statement, or a number is not what the lines give.
         out = self.both(session())
         self.assertEqual([f"{name}.json" for name in RESULT_FILES], out.files)
@@ -55,7 +55,12 @@ class Holds(Reckoned):
                          mismatches=0)  # fmt: skip
         for name in ("s009", "s011", "s012", "s016"):
             self.form(out, name, "holds")
-        self.assertEqual([], [line for line in out.stdout.splitlines() if " no result " in line], out.stdout)
+        # The four statements that draw on round 5c are the only ones with no result, each in the form's words.
+        self.assertEqual(
+            sorted(f"{name} no result round-5c (no session of round 5c was given)" for name in FROM_C),
+            sorted(line for line in out.stdout.splitlines() if " no result " in line),
+            out.stdout,
+        )
 
     def test_s006_the_notes_say_what_the_form_says(self) -> None:
         # Wrong if: a note is missing its words, or the words of a fallback stand where no fallback was taken.
@@ -492,7 +497,7 @@ class Lacking(Reckoned):
         parts["head"] = parts["head"][1:]
         out = self.reckon(parts)
         self.assertEqual([], out.files)
-        self.assertEqual({name: ["session"] for name in RESULT_FILES}, out.missing, out.stdout)
+        self.assertEqual({name: ["session"] for name in ALL_FILES}, out.missing, out.stdout)
 
 
 class Power(Reckoned):
@@ -515,7 +520,7 @@ class Power(Reckoned):
                 self.assertEqual(["power"], out.missing.get("s001"), out.stdout)
                 self.assertEqual(["power"], out.missing.get("s002"), out.stdout)
                 self.assertEqual([f"{n}.json" for n in RESULT_FILES if n not in ("s001", "s002")], out.files)
-                for name in ("s003", "s004", "s005", "s009", "s011", "s012", "s013", "s014", "s015", "s016"):
+                for name in ("s003", "s004", "s005", "s009", "s011", "s012", "s014", "s016"):
                     self.form(out, name, "holds")
 
     def test_s006_power_is_told_before_a_part_that_is_missing(self) -> None:
@@ -562,23 +567,22 @@ class Scripted(Reckoned):
         self.numbers_are(s11, corner_diff=0, inside_diff=1, s40_diff=3, corner_ok=1, s40_ok=1, shader_ok_count=6, uploads_max=0)
         # Statement 12 has no answer in a scripted session, but its `open` line gives four numbers.
         self.numbers_are(out.printed["s012"], open_day_p=7.67, open_day_whole_p=6.84, open_day_read_high=7.67, open_day_middle=1)
-        # Statements 13 to 15 print what four named tiles, the hand's leg and two lightings a leg give, worked out
-        # by hand from the made-up lines of `f6_sessions_b` (the plan's section 8 names the reasons of no result).
-        self.numbers_are(out.printed["s013"], owner_named_choices=4, owner_named_right=4, owner_named_right_share=1,
-                         owner_named_lifts=4, owner_named_median_ms=1250, owner_named_slid_share=0.5,
-                         owner_named_off_units_median=2.5, owner_named_off_mm_median=1.75, stage_width=1083.6)  # fmt: skip
+        # Statement 14 prints what the hand's leg gives, worked out by hand from the made-up lines of `f6_sessions_b`; 13,
+        # 15, 18 and 19 draw on round 5c, which a scripted run of both rounds has none of (the plan's section 8).
+        self.assertNotIn("s013", out.printed)
+        self.assertNotIn("s015", out.printed)
+        self.assertNotIn("s018", out.printed)
+        self.assertNotIn("s019", out.printed)
         self.numbers_are(out.printed["s014"], rest_kept=180, rest_presses=2, select_moves=4, finger_selects=5,
                          touch_families=2, touch_share=0.4)  # fmt: skip
         self.assertEqual({"rest_kept", "rest_presses", "select_moves", "finger_selects", "touch_families", "touch_share"}, set(out.printed["s014"]))
-        self.numbers_are(out.printed["s015"], lightings=4, words_min=100, arrive_max_ms=165, build_max_ms=3.1, never_arrived=0,
-                         lost_frames=0, max_lightings=2, max_arrive_max_ms=172, max_build_max_ms=9.5)  # fmt: skip
         self.assertEqual(
             {"s001": sorted(["owner-far", "stutter_far", "stutter_pad_far"]),
              "s002": sorted(["owner-most", "stutter_most", "stutter_pad_most"]),
              "s004": sorted(["context", "sheet_back", "wake"]), "s009": ["steady"],
              "s012": sorted(["pale_readable", "read_px_high", "read_px_low", "readable", "char_height", "unmet_ink"]),
-             "s013": ["choices"], "s014": sorted(["rest_not_late", "slide_lit_nothing"]), "s015": ["lightings"],
-             "s016": sorted(["marks_clear", "owner-marks"])},
+             "s013": ["round-5c"], "s014": sorted(["rest_not_late", "slide_lit_nothing"]), "s015": ["round-5c"],
+             "s016": sorted(["marks_clear", "owner-marks"]), "s018": ["round-5c"], "s019": ["round-5c"]},
             {k: sorted(v) for k, v in out.missing.items()},
             out.stdout,
         )  # fmt: skip

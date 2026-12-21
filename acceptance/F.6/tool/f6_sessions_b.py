@@ -314,6 +314,19 @@ def good_b() -> dict[str, list[str]]:
     return parts
 
 
+
+
+def good_b_12() -> dict[str, list[str]]:
+    """`good_b` with the leg `owner-named-12` run, as the sitting of 5b ran it with the owner's yes to its question:
+    twenty right lifts at p=12, placed after `owner-named` and before `owner-family`."""
+    parts = good_b()
+    out: dict[str, list[str]] = {}
+    for key, value in parts.items():
+        if key == "owner-family":
+            out["owner-named-12"] = held(named_leg("owner-named-12", p=12, rows=named_12_rows()))
+        out[key] = value
+    return out
+
 def scripted_b(parts: dict[str, list[str]] | None = None) -> dict[str, list[str]]:
     """The 5b lines as a scripted run writes them, from `kept` on: the short legs, four named tiles, two
     lightings in each family leg and one at each size in `family-max`, no hold, no answer, a `refused` line

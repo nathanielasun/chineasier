@@ -291,7 +291,7 @@ mod the_guards {
     #[test]
     fn each_reason_refuses_alone() {
         let cases: [(Entry, &str); 8] = [
-            (Entry { permit: false, ..all() }, "the application was not started with --sitting 5b"),
+            (Entry { permit: false, ..all() }, "the application was not started with --sitting 5b or 5c"),
             (Entry { way_out_shown: false, ..all() }, "the page has not shown the way out"),
             (Entry { watcher_ready: false, ..all() }, "the watcher is not running"),
             (Entry { trial_not_back: true, ..all() }, "the pointer did not come back after the trial: close the harness"),
@@ -309,9 +309,9 @@ mod the_guards {
     fn the_first_reason_in_the_order_is_the_one_given() {
         // Each reason in turn, with every later one also refusing: the earlier is given.
         let nothing = Entry::default();
-        assert_eq!(why_refused(&nothing), Some("the application was not started with --sitting 5b"));
+        assert_eq!(why_refused(&nothing), Some("the application was not started with --sitting 5b or 5c"));
         let order = [
-            "the application was not started with --sitting 5b",
+            "the application was not started with --sitting 5b or 5c",
             "the page has not shown the way out",
             "the watcher is not running",
             "the pointer did not come back after the trial: close the harness",
@@ -336,6 +336,89 @@ mod the_guards {
             steps[k](&mut entry);
         }
         assert_eq!(why_refused(&entry), None);
+    }
+}
+
+/// The trackpad's tap (the plan of round 5c, section 5): whether a tap asked for is made, whether a
+/// call that made one sets the breaker (the lead's decision 13 of round 5c's repair), and the guard
+/// of the one function that makes it. `rules.rs` is taken in above, by its path.
+mod the_tap {
+    use super::rules::{BREAKER_US, Decision, FLOOR_MS, breaks, decide, ends_at_tap};
+
+    #[test]
+    fn a_run_without_the_pad_counts_every_tap_and_makes_none_whatever_else_holds() {
+        assert_eq!(decide(false, false, None), Decision::Count("no_pad"));
+        assert_eq!(decide(false, false, Some(1000.0)), Decision::Count("no_pad"));
+        assert_eq!(decide(false, true, None), Decision::Count("no_pad"), "before the breaker");
+        assert_eq!(decide(false, false, Some(7.9)), Decision::Count("no_pad"), "before the floor");
+    }
+
+    #[test]
+    fn after_the_breaker_every_tap_is_counted() {
+        assert_eq!(decide(true, true, None), Decision::Count("breaker"));
+        assert_eq!(decide(true, true, Some(1000.0)), Decision::Count("breaker"));
+        assert_eq!(decide(true, true, Some(7.9)), Decision::Count("breaker"), "before the floor");
+    }
+
+    #[test]
+    fn a_tap_within_8_ms_of_the_last_made_is_counted_and_one_8_ms_after_is_made() {
+        assert_eq!(decide(true, false, Some(7.9)), Decision::Count("rate"));
+        assert_eq!(decide(true, false, Some(0.0)), Decision::Count("rate"));
+        assert_eq!(decide(true, false, Some(8.0)), Decision::Make);
+        assert_eq!(decide(true, false, Some(FLOOR_MS)), Decision::Make);
+        assert_eq!(decide(true, false, Some(1000.0)), Decision::Make);
+        assert_eq!(decide(true, false, None), Decision::Make, "the first tap of the start");
+    }
+
+    #[test]
+    fn only_a_run_with_the_pad_and_neither_breaker_nor_floor_is_made() {
+        for pad in [false, true] {
+            for broken in [false, true] {
+                for since in [None, Some(0.0), Some(7.9), Some(8.0), Some(500.0)] {
+                    let made = decide(pad, broken, since) == Decision::Make;
+                    let wanted = pad && !broken && since.is_none_or(|ms| ms >= 8.0);
+                    assert_eq!(made, wanted, "pad={pad} broken={broken} since={since:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_guard_of_the_one_function_that_makes_a_tap_ends_every_run_without_the_pad() {
+        assert!(ends_at_tap(false), "a run without the pad ends with 87 before any call");
+        assert!(!ends_at_tap(true), "a run with the pad goes on to the call");
+    }
+
+    #[test]
+    fn the_breaker_is_a_call_of_more_than_fifty_ms() {
+        assert_eq!(BREAKER_US, 50_000);
+    }
+
+    #[test]
+    fn the_first_call_made_in_a_start_never_sets_the_breaker_however_long_it_takes() {
+        assert!(!breaks(200_000, true), "a first call of 200 ms");
+        assert!(!breaks(50_001, true), "a first call just over 50 ms");
+        assert!(!breaks(u64::MAX, true), "a first call of any length");
+        assert!(!breaks(0, true));
+    }
+
+    #[test]
+    fn a_later_call_of_more_than_fifty_ms_sets_the_breaker_and_one_of_exactly_fifty_does_not() {
+        assert!(breaks(50_001, false), "a later call of 50.001 ms");
+        assert!(breaks(200_000, false), "a later call of 200 ms");
+        assert!(!breaks(50_000, false), "a later call of exactly 50 ms");
+        assert!(!breaks(49_999, false));
+        assert!(!breaks(0, false));
+    }
+
+    #[test]
+    fn only_a_later_call_over_the_breakers_bound_sets_it() {
+        for first in [false, true] {
+            for call_us in [0, 1, 49_999, 50_000, 50_001, 200_000, u64::MAX] {
+                let wanted = !first && call_us > BREAKER_US;
+                assert_eq!(breaks(call_us, first), wanted, "call_us={call_us} first={first}");
+            }
+        }
     }
 }
 
