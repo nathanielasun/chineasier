@@ -18,6 +18,14 @@
 //! - [`ends_at_tap`]: whether the one function that makes a tap ends the process with 87 before
 //!   the call (`tap.rs`, its first statement), as [`ends_at_cursor`] is for the cursor.
 //!
+//! Round 5d adds the kind of a click (the plan of round 5d, section 3), so that it can be tried
+//! without AppKit:
+//!
+//! - [`how_of`]: whether a click's down is a press of the trackpad, a click that the system made
+//!   of a tap, or neither can be told, from the age of the last pressure line and the count of live
+//!   touches that do not rest. `capture::take_click` calls it and writes its word on the `click`
+//!   line of `pad.jsonl` and on the channel's `click` message. It decides nothing of the pointer.
+//!
 //! Pure; `tests/logic.rs` takes it in by path.
 
 /// Whether the one function on the cursor ends the process before any call: in every run without
@@ -133,4 +141,50 @@ pub fn breaks(call_us: u64, first: bool) -> bool {
 #[must_use]
 pub fn ends_at_tap(pad: bool) -> bool {
     !pad
+}
+
+/// A pressure line that came this many ms before a click's down, or less, makes the click a press
+/// ([`how_of`]). The logs of round 5c show the burst of pressure of every press on the map 6 to 30 ms
+/// before its down, and none before a click made of a tap; the bound is not fitted to them.
+pub const PRESSURE_BEFORE_MS: f64 = 50.0;
+
+/// The kind of a click, by the words of the `click` line's `how` (the plan of round 5d, section 3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum How {
+    /// A press of the trackpad: a pressure line came at or before the down, and no more than
+    /// [`PRESSURE_BEFORE_MS`] before it.
+    Press,
+    /// A click that the system made of a tap: no pressure line came so lately, and no touch that
+    /// does not rest is live.
+    Tap,
+    /// Neither can be told: no pressure line came so lately, and a touch that does not rest is
+    /// live. The page takes it as a press.
+    Unknown,
+}
+
+impl How {
+    /// The word of the `click` line and of the channel's message: `press`, `tap` or `unknown`.
+    #[must_use]
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Press => "press",
+            Self::Tap => "tap",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
+/// The kind of a click's down: `pressure_age_ms` is the down's time less that of the last pressure
+/// line of the session, `None` where none has come, and `live` the count of live touches that do not
+/// rest. A press where the age is from 0 to [`PRESSURE_BEFORE_MS`], both included; else a tap where
+/// `live` is 0; else unknown. An age below 0, of a pressure line timed after the down, is no press.
+#[must_use]
+pub fn how_of(pressure_age_ms: Option<f64>, live: usize) -> How {
+    if pressure_age_ms.is_some_and(|age| (0.0..=PRESSURE_BEFORE_MS).contains(&age)) {
+        How::Press
+    } else if live == 0 {
+        How::Tap
+    } else {
+        How::Unknown
+    }
 }
