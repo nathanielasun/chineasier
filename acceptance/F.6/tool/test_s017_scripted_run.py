@@ -8,14 +8,14 @@ file with the network unused, and every command of these tests runs under `F6_CU
 
 - the pure tests of the pad (`cargo test --locked --offline --test logic`) pass: they link no call on the pointer;
 - `f6-harness --scripted --into DIR` ends with status 0, never 87, within the scripted limit; its last line is a
-  folder under DIR whose `session.log` has `round=all`, a `panel` line for each panel of the three rounds, frames in
+  folder under DIR whose `session.log` has `round=all`, a `panel` line for each panel of the four rounds, frames in
   every leg that a scripted run makes, a `refused` line for the T it played, no `pad` line with `on=1`, no `answer`
   line, and ends with `done`; and a frame with `fam=1` exists, and every such frame has `uploads` of at least 1
   (the sign that the counter of uploads counts: statements 9 and 11 rest on its being 0 elsewhere);
 - its folder holds `pad.jsonl` (the pad's own log, which the reckoning reads for statement 18 alone) with played
-  `touch` and `scroll` lines, a `tap` line for each `tap` line of the log (each `made=0`, `why=no_pad`) and no `cursor`
-  line;
-- `reckon.py`, given that folder, prints a number for each of statements 13, 14, 15, 18 and 19, numbers of 1, 2 and 9
+  `touch`, `scroll`, `pressure` and `click` lines, a `tap` line for each `tap` line of the log (each `made=0`,
+  `why=no_pad`) and no `cursor` line;
+- `reckon.py`, given that folder, prints a number for each of statements 13, 14, 15, 18, 19 and 21, numbers of 1, 2 and 9
   drawn from the legs of rounds 5a and 5b, and every number that a scripted run of 5a gives, and writes no file;
 - the log shows the parts of 5b played, and not their legs alone: a `kept` line and an `index` line for each sheet; a
   `family` line in each family leg (of 100 words or more in the first two); four named tiles and four choices in
@@ -25,11 +25,15 @@ file with the network unused, and every command of these tests runs under `F6_CU
   choices in each ring leg, one of each `ring`, and two heavy in `named-taps`; three `tap` lines with `cause=probe` and
   three `press` lines in each of `taps-free` and `taps-held`; a tap of each pattern in `taps-kinds`; and in `owner-taps`
   a `taps` line for each form, `pass` lines under each, a `stop` line of each kind and a `show` line of each sheet);
-  and `played` lines of events, touches and keys;
+  and, of 5d, a `trackpad` line with `clicking` and `clicking_bt`, two targets and two choices by click in `marks` (one
+  with each `mark`), in each of `click-mid-1`, `click-mid-2`, `click-tempt` and `click-full` (those of `click-tempt` one
+  `edge` and one `touching`), one in each of `click-12` and `click-48`, and in `free` a `show` line of each sheet and the
+  `click`, `pick`, `lift`, `mark` and `wrong` lines of its played path), and `played` lines of events, touches, keys and
+  clicks;
 - the lines the run writes to check itself say right, each with at least one of its kind (`scroll-check` of a slide
   right and one down, `pinch-check` about a point off the stage's middle, `flip-check`, `hit-check`, `played-outside`,
-  `marker-check` with the four readings of 5c's rings in each ring leg, `family-check`; SESSION.md, "The lines of a
-  scripted run alone");
+  `marker-check` with the four readings of 5c's rings in each ring leg and the five readings of 5d's marks in `marks`,
+  `family-check`; SESSION.md, "The lines of a scripted run alone");
 - the harness's source holds the calls on the pointer in `src/pad/cursor.rs` alone, and holds nowhere any call that
   posts an event to the system, makes a mouse, key or scroll event, taps the system's events, or hides, locks or moves
   the pointer otherwise (the plan's two lists).
@@ -66,6 +70,11 @@ from f6_support import (
 LEGS_A = ("owner-read", "far-60k", "pinch-60k", "most-13k", "most-60k", "most-wide", "slide-far", "slide-read", "slide-near", "pinch-steps")
 LEGS_B = ("events-60k", "family-near", "family-far", "family-max", "pad-far", "pad-most", "owner-named", "owner-family")
 LEGS_C = ("family-long", "named-rings-1", "named-rings-2", "taps-free", "taps-held", "taps-kinds", "owner-taps", "named-taps")
+LEGS_D = ("marks", "click-mid-1", "click-mid-2", "click-tempt", "click-full", "click-12", "click-48", "free")
+# Round 5d's panels (the plan's section 9): a panel stands before each leg of 5d, and the panels from the leg `named-taps` to
+# `done` are, at the least certain, those of the six parts of 5d (the way out, marks, the click legs, free, the questions, the end)
+# and the questions `mark_seen`, `mark_kept`, `tap_late`, `tap_too_many`, `line_jumped` and `click_wrong`.
+PANELS_5D_AT_LEAST = 12
 # The titles of the panels are the builder's, so the test counts and places them and names none. Round 5a's scripted run
 # passes 12 panels (intro 1, reading 3, speed 3, steadiness 2, marks 1, sleep 1, end 1: the build's return for 5a lists
 # each); the end panel of the combined run is 5b's, so 11 are 5a's. Round 5b has parts 0 to 6 (plan section 2), each with
@@ -110,6 +119,8 @@ NAMED_NOWHERE = (
     "postEvent", "sendEvent", "CGEvent::post", "post_to_pid", "post_to_psn", "tap_create", "new_mouse_event",
     "new_keyboard_event", "new_scroll_wheel_event", "set_cursor_grab", "set_cursor_visible", "set_cursor_position",
     "set_cursor_icon", "set_ignore_cursor_events",
+    # Round 5d's played clicks go into the capture's own functions, and no mouse event is made to be handed to a view.
+    "mouseEventWithType", "otherEventWithType", "mouseEventWithEventRef",
     # The crate's taps for one process, which `CGEventTapCreate` and `tap_create` do not name by the word.
     "CGEventTapCreateForPid", "CGEventTapCreateForPSN", "tap_create_for_pid", "tap_create_for_psn",
 )  # fmt: skip
@@ -218,13 +229,30 @@ class ScriptedRun(unittest.TestCase):
                 frames[current] += 0
             elif kind == "frame" and current is not None:
                 frames[current] += 1
-        for name in (*LEGS_A, *LEGS_B, *LEGS_C):
+        for name in (*LEGS_A, *LEGS_B, *LEGS_C, *LEGS_D):
             with self.subTest(leg=name):
                 self.assertGreaterEqual(frames.get(name, 0), 1, f"no frame in {name}: {dict(frames)}")
         self.assertIn("shader-check", frames, "the leg line of shader-check")
         for name in ("owner-far", "owner-most", "owner-steady", "owner-marks", "wake", "owner-named-12"):
             self.assertNotIn(name, frames, f"a scripted run makes no {name}")
         self.assertEqual("done", log[-1][0])
+
+    def test_s017_a_panel_stands_before_each_leg_of_5d_and_the_panels_after_named_taps_are_at_least_twelve(self) -> None:
+        # Wrong if: a leg of 5d starts with no panel passed since the leg before it, or fewer than 12 panels stand between the leg
+        # `named-taps` and `done`.
+        log = seventeen().log()
+        since_leg, previous = 0, None
+        for kind, fields in log:
+            if kind == "panel":
+                since_leg += 1
+            elif kind == "leg":
+                name = fields["name"]
+                if name in LEGS_D and previous != name:
+                    self.assertGreaterEqual(since_leg, 1, f"no panel line between the leg before and {name}")
+                since_leg, previous = 0, name
+        named = max(i for i, (k, f) in enumerate(log) if k == "leg" and f.get("name") == "named-taps")
+        done = max(i for i, (k, f) in enumerate(log) if k == "done")
+        self.assertGreaterEqual(len([1 for k, _ in log[named:done] if k == "panel"]), PANELS_5D_AT_LEAST)
 
     def test_s017_the_folder_holds_the_pads_own_log_with_the_played_touches_and_scrolls_and_no_cursor_line(self) -> None:
         # Wrong if: pad.jsonl is not made in a scripted run, holds no played touch or scroll (they never crossed the
@@ -237,6 +265,8 @@ class ScriptedRun(unittest.TestCase):
         self.assertIn("scroll", kinds, "a played scroll")
         self.assertNotIn("cursor", kinds, "a scripted run makes no call on the cursor")
         self.assertEqual([], [x for x in lines if x.get("kind") == "scroll" and "precise" not in x], "a scroll line has `precise`")
+        self.assertIn("pressure", kinds, "a played pressure line (round 5d's clicks)")
+        self.assertIn("click", kinds, "a played click line (round 5d's clicks)")
         taps = [x for x in lines if x.get("kind") == "tap"]
         in_log = [f for k, f in seventeen().log() if k == "tap"]
         self.assertTrue(in_log, "the log holds `tap` lines")
@@ -309,9 +339,9 @@ class ScriptedRun(unittest.TestCase):
         self.assertTrue([f for f in lit if f.get("whole") == "0" and f.get("arrive_ms") == "none"], f"no lighting cut short: {lit}")
 
     def test_s017_the_harness_says_what_it_played(self) -> None:
-        # Wrong if: no `played` line names events, touches and keys (plan section 8).
+        # Wrong if: no `played` line names events, touches, keys and clicks (plan sections 8 and 9).
         played = {f.get("what") for k, f in seventeen().log() if k == "played"}
-        self.assertLessEqual({"events", "touches", "key"}, played)
+        self.assertLessEqual({"events", "touches", "key", "clicks"}, played)
 
     def test_s017_a_frame_that_builds_a_family_writes_to_the_chip(self) -> None:
         # Wrong if: no frame has fam=1 (nothing was drawn), or one has uploads of 0 (the counter of uploads does not count).
@@ -476,14 +506,25 @@ class SelfChecks(unittest.TestCase):
 
     def test_s017_every_marker_check_reads_azurite_for_the_ring_and_for_the_selected_tile(self) -> None:
         # Wrong if: no `marker-check` line was written for the ring or for the selected tile, or a pixel read back
-        # differs from Azurite in any channel (`diff` not 0), but `ring-thin-outer`, whose pixel lies on paper.
+        # differs from Azurite in any channel (`diff` not 0), but `ring-thin-outer`, whose pixel lies on paper, and the five of
+        # 5d's marks (`pick-*`), which the test below reads.
         found = self.lines("marker-check")
         self.assertEqual({"ring", "selected"}, {f.get("what") for f in found} & {"ring", "selected"}, f"{found}")
         for f in found:
-            if f.get("what") == "ring-thin-outer":
+            if f.get("what") == "ring-thin-outer" or str(f.get("what", "")).startswith("pick-"):
                 continue
             with self.subTest(line=f):
                 self.assertEqual("0", f.get("diff"), f)
+
+    def test_s017_the_five_readings_of_the_marks_are_made_in_marks_four_within_1_and_the_outer_edge_of_the_line_exact(self) -> None:
+        # Wrong if: `marks` lacks one of `pick-plate`, `pick-plate-line`, `pick-ring`, `pick-ring-line` and `pick-line-outer`, one of
+        # the first four reads a colour more than 1 away from its expected in a channel, or `pick-line-outer` is not exact (`diff` 0).
+        part = ScriptedRun.by_leg_c(seventeen().log())["marks"]
+        checks = {f["what"]: f for k, f in part if k == "marker-check" and f.get("what", "").startswith("pick-")}
+        self.assertEqual({"pick-plate", "pick-plate-line", "pick-ring", "pick-ring-line", "pick-line-outer"}, set(checks), checks)
+        for what, f in checks.items():
+            with self.subTest(what=what):
+                self.assertLessEqual(int(f["diff"]), 0 if what == "pick-line-outer" else 1, f)
 
     def test_s017_the_four_readings_of_the_rings_are_made_in_each_ring_leg(self) -> None:
         # Wrong if: a ring leg lacks one of the four readings, the three on the ring are not Azurite, the pixel beyond the
@@ -533,10 +574,10 @@ class Reckoning(unittest.TestCase):
                     pass
         return printed
 
-    def test_s017_the_reckoning_prints_a_number_for_13_14_15_18_and_19_and_for_1_2_and_9_from_both_rounds(self) -> None:
-        # Wrong if: a statement of 5b or 5c prints nothing, or 1, 2 and 9 take the legs of one round alone, or a file is written.
+    def test_s017_the_reckoning_prints_a_number_for_13_14_15_18_19_and_21_and_for_1_2_and_9_from_both_rounds(self) -> None:
+        # Wrong if: a statement of 5b, 5c or 5d prints nothing, or 1, 2 and 9 take the legs of one round alone, or a file is written.
         printed = self.reckoned()
-        for name in ("s013", "s014", "s015", "s018", "s019"):
+        for name in ("s013", "s014", "s015", "s018", "s019", "s021"):
             self.assertTrue(printed.get(name), f"no number printed for {name}")
         self.assertIn("events_60k_median_ms", printed["s001"])
         self.assertIn("pad_far_median_ms", printed["s001"])
@@ -586,6 +627,67 @@ class StaticCheck(unittest.TestCase):
             self.assertEqual(
                 [], [p for p, text in found.items() if p.startswith("page/") and re.search(pattern, text)], f"{pattern} stands in the page"
             )
+
+
+    def test_s017_no_name_that_starts_one_of_the_three_mouse_event_selectors_stands_in_the_source(self) -> None:
+        # Wrong if: a crate's method for the selector (`mouseEventWithType_location_modifierFlags_...`, which continues the name with an
+        # underscore) stands anywhere: the names of the plan's list are also looked for as the start of a name.
+        found = sources(seventeen().tree())
+        self.assertTrue(found, "the harness has no source")
+        for start in ("mouseEventWithType", "otherEventWithType", "mouseEventWithEventRef"):
+            pattern = re.compile(r"(?<![A-Za-z0-9_])" + start)
+            self.assertEqual([], [p for p, text in found.items() if pattern.search(text)], f"{start}... stands in the source")
+
+
+class Round5d(unittest.TestCase):
+    """The parts of round 5d played, and not their legs alone (SESSION.md, "The played path of a scripted run in round 5d")."""
+
+    @staticmethod
+    def leg(name: str) -> list[tuple[str, dict[str, str]]]:
+        return ScriptedRun.by_leg_c(seventeen().log())[name]
+
+    def test_s017_the_one_trackpad_line_carries_clicking_and_clicking_bt(self) -> None:
+        # Wrong if: the `trackpad` line has no `clicking` or `clicking_bt`, or there is more than one of the line.
+        found = [f for k, f in seventeen().log() if k == "trackpad"]
+        self.assertEqual(1, len(found), found)
+        self.assertIn("clicking", found[0])
+        self.assertIn("clicking_bt", found[0])
+
+    def test_s017_marks_has_two_targets_and_two_choices_by_click_one_with_each_mark(self) -> None:
+        # Wrong if: `marks` has not two targets and two choices, a choice is not by click, or the two targets are not marked one plate and
+        # one ring.
+        part = self.leg("marks")
+        targets = [f for k, f in part if k == "target"]
+        choices = [f for k, f in part if k == "choice"]
+        self.assertEqual(2, len(targets))
+        self.assertEqual(2, len(choices))
+        self.assertEqual({"click"}, {f["how"] for f in choices})
+        self.assertEqual(["plate", "ring"], sorted(f["mark"] for f in targets))
+
+    def test_s017_each_click_leg_has_two_targets_and_two_choices_by_click_and_click_tempt_one_of_each_tempt(self) -> None:
+        # Wrong if: a leg of the clicks has not two targets and two choices by click, or `click-tempt` has not one `edge` and one
+        # `touching`, or `click-12` and `click-48` have not one each.
+        for name in ("click-mid-1", "click-mid-2", "click-tempt", "click-full"):
+            part = self.leg(name)
+            with self.subTest(leg=name):
+                self.assertEqual(2, len([1 for k, _ in part if k == "target"]))
+                choices = [f for k, f in part if k == "choice"]
+                self.assertEqual(2, len(choices))
+                self.assertEqual({"click"}, {f["how"] for f in choices})
+        self.assertEqual(["edge", "touching"], sorted(f["tempt"] for k, f in self.leg("click-tempt") if k == "target"))
+        for name in ("click-12", "click-48"):
+            part = self.leg(name)
+            with self.subTest(leg=name):
+                self.assertEqual(1, len([1 for k, _ in part if k == "target"]))
+                self.assertEqual(1, len([1 for k, _ in part if k == "choice"]))
+
+    def test_s017_free_shows_each_sheet_and_writes_the_click_pick_lift_mark_and_wrong_lines_of_its_path(self) -> None:
+        # Wrong if: the half of `full` is never shown (the page's change of sheet), or the leg lacks a kind of line its played path writes.
+        part = self.leg("free")
+        self.assertEqual({"mid", "full"}, {f["sheet"] for k, f in part if k == "show"})
+        kinds = {k for k, _ in part}
+        for kind in ("click", "pick", "lift", "mark", "wrong"):
+            self.assertIn(kind, kinds, f"no `{kind}` line in free")
 
 
 if __name__ == "__main__":
