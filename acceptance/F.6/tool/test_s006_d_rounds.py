@@ -150,6 +150,54 @@ class ScriptedAll(Reckoned):
         return self.go([(STAMP_ALL_D, parts)])
 
 
+def taps_off_lines(out) -> list[str]:  # noqa: ANN001
+    """The values of the `read taps_off` lines the command printed, in the order they stand."""
+    return [x.split()[2] for x in out.stdout.splitlines() if x.startswith("read taps_off ")]
+
+
+def d_with_taps_off(why: str):  # noqa: ANN201
+    """The good session of 5d with a `taps-off` line of that `why` in `marks`, before the leg's last line."""
+    parts = good_d()
+    parts["marks"] = parts["marks"][:-1] + [f"taps-off why={why} at=4500 call_us=61000", parts["marks"][-1]]
+    return parts
+
+
+class TapsOff(Reckoned):
+    def test_s006_read_taps_off_is_printed_once_for_each_session_of_5c_and_of_5d_5cs_first(self) -> None:
+        # Wrong if: one line stands for both sessions (the last or the first wins), the line of 5d comes before 5c's, or a value is taken
+        # from the other session's `taps-off` line.
+        c_slow = session_c(owner_taps=None, felt_free=["answer name=felt_free value=1", "taps-off why=slow at=5000 call_us=62000"])
+        c_not_felt = session_c(owner_taps=None, felt_held=["answer name=felt_held value=0", "taps-off why=not_felt at=none call_us=none"])
+        for c, d, expected in (
+            (c_slow, good_d(), ["slow", "none"]),
+            (good_c(), d_with_taps_off("slow"), ["none", "slow"]),
+            (c_not_felt, d_with_taps_off("slow"), ["not_felt", "slow"]),
+            (good_c(), good_d(), ["none", "none"]),
+        ):
+            with self.subTest(expected=expected):
+                out = self.go([(STAMP_D, d), (STAMP_C, c)])  # given 5d first: the order of the rounds decides
+                self.assertEqual(expected, taps_off_lines(out), out.stdout)
+
+    def test_s006_read_taps_off_is_printed_once_for_a_session_of_5c_or_of_5d_alone(self) -> None:
+        # Wrong if: the line is left out where only one of the two rounds is given, or printed twice.
+        self.assertEqual(["none"], taps_off_lines(self.only_c()))
+        self.assertEqual(["slow"], taps_off_lines(self.only_d(d_with_taps_off("slow"))))
+        self.assertEqual(["none"], taps_off_lines(self.only_d()))
+
+    def test_s006_sessions_of_5a_and_5b_give_no_read_taps_off_line(self) -> None:
+        # Satisfied by the code as it stands, if it prints the line for 5c alone (it pins what must stay). Wrong if: a line is printed
+        # for a round that makes no tap.
+        out = self.go([(STAMP_A, good()), (STAMP_B, good_b())])
+        self.assertEqual([], taps_off_lines(out), out.stdout)
+        out = self.go([(STAMP_A, good()), (STAMP_B, good_b()), (STAMP_C, good_c())])
+        self.assertEqual(["none"], taps_off_lines(out), out.stdout)
+
+    def test_s006_a_scripted_run_of_all_four_prints_read_taps_off_once(self) -> None:
+        # Wrong if: the scripted run, which stands for 5c and 5d at once, prints the line for each of them.
+        out = self.go([(STAMP_ALL_D, scripted_all_d())])
+        self.assertEqual(1, len(taps_off_lines(out)), out.stdout)
+
+
 _unused = (unittest,)
 
 if __name__ == "__main__":
