@@ -1,8 +1,8 @@
 // The harness's page. It leads a session through its parts in order, draws the sheets of file
 // 08 as design C2 has them, moves the camera along the legs, and writes the log in the form of
 // harness/F.6/SESSION.md. The application says which round the session is of (`plan.round`):
-// `5a` (`--sitting 5a`), `5b` (`--sitting 5b`), `all` (`--scripted`, the parts of 5a, then those
-// of 5b, then those of 5c) or `sleep` (`--sleep`).
+// `5a` (`--sitting 5a`), `5b` (`--sitting 5b`), `5c` (`--sitting 5c`), `all` (`--scripted`, the
+// parts of 5a, then those of 5b, then those of 5c) or `sleep` (`--sleep`).
 //
 // Round 5b (the plan of round 5b, section 2) begins with its own start: the start lines, the
 // trial, the atlas at the height kept, the `kept` line, one reply each of `mid` and `full`, and
@@ -10,12 +10,15 @@
 // A scripted run writes the `kept` line once 5a's parts are done, and goes on to the same parts.
 //
 // Round 5c (the plan of round 5c, section 2) has its parts in one list, `ROUND_C_PARTS`, which a
-// scripted run goes through once 5b's parts are done, and the owner's session of 5c after its
-// introduction: its start, with a second `kept` line, and the way out read again; part 1, the
-// families by themselves, with `family-long`; part 2, the named tiles with two rings; part 3,
-// whether a tap of the trackpad is felt, with the pad free and held, and three kinds of tap; part 4,
-// the taps in use on the map, `owner-taps`; and part 5, the named tiles once more with the taps as
-// kept. The rule of a tap is `taps.js`; the page asks the application for each tap (`pad_tap`)
+// scripted run goes through once 5b's parts are done, and the owner's session of 5c (`sessionC`)
+// after its introduction: its start, with its `kept` line (a scripted run's second), the way out
+// read again and, by hand, the pad's trial; part 1, the families by themselves, with `family-long`;
+// part 2, the named tiles with two rings; part 3, whether a tap of the trackpad is felt, with the
+// pad free and held, and three kinds of tap; part 4, the taps in use on the map, `owner-taps`; and
+// part 5, the named tiles once more with the taps as kept. A part's panel that asks for T holds the
+// pad in the owner's session, and the page gives it back after the part's leg; a scripted run passes
+// each such panel by T, which holds nothing.
+// The rule of a tap is `taps.js`; the page asks the application for each tap (`pad_tap`)
 // without waiting, and writes its `tap` line when the reply comes on the channel (`tapped`). A
 // scripted run makes no tap: the application counts each, and says so in its reply.
 //
@@ -4284,6 +4287,43 @@ async function sessionB(face) {
 // ---------------------------------------------------------------- round 5c
 
 /**
+ * The owner's session of round 5c (`--sitting 5c`), as the plan of round 5c's section 2 has it and as
+ * round 5b's is built: the screen about power where the `power` line does not say mains power with Low
+ * Power Mode off, the introduction and full screen, the start lines with the trial of the scene's means
+ * and the atlas, and then the parts of round 5c (`roundCParts`): the rest of the start with the way out
+ * read again and the pad's trial, and parts 1 to 5, whose panels that ask for T now hold the pad. A part
+ * that gives `false` has ended the session itself (the trial's pointer did not come back, or a Return
+ * on a refused T closed the harness), and no part follows it. No `reply` line, no `shader-check`, no
+ * `look` and no `events-60k` is written in it.
+ */
+async function sessionC(face) {
+  if (!onMains(plan.power)) {
+    show("Mains power", powerScreen(plan.power));
+    await key(["Enter"], "Enter");
+  }
+  show(
+    "Round 5c",
+    `<p>This session asks three things: whether you can feel the trackpad tap under your finger while
+     the pad is held, and which way of tapping is right when a finger crosses many words quickly;
+     whether a thicker ring lets you find a named word sooner at the smallest size; and, once more,
+     whether a family of about a hundred words comes in without a lost frame. It takes about
+     seventeen minutes.</p>
+     <p>At times the pointer will be frozen and hidden. The way out is on the sheet, and the band
+     beneath the map shows its first three steps whenever the pad is held.</p>
+     <p>Press <kbd>Return</kbd> to go to full screen.</p>`,
+  );
+  await key(["Enter"], "Enter");
+  await invoke("set_full", { on: true });
+  await settle();
+  await startParts(face);
+  part = "start";
+  show("Starting", "<p>Nothing to do: wait while the page prepares the sheets, about half a minute.</p>");
+  await painted();
+  if (!(await roundCParts())) return;
+  await done();
+}
+
+/**
  * The parts of round 5c, in the order of the plan of round 5c, section 2: one list, which a scripted
  * run goes through once round 5b's parts are done and the owner's session of 5c goes through after
  * its introduction. Each is an async function; a part that gives `false` has ended the session
@@ -4342,17 +4382,20 @@ async function startC() {
   return true;
 }
 
+/** The title of round 5c's trial of the pad and of its two questions, in part 0. */
+const TRIAL_C_TITLE = "A trial of the pad";
+
 /**
- * Part 0, the way out read again (the plan of round 5c, section 2): the way out shown whole as the
- * sheet gives it, as round 5b's panel shows it, and Return once it has been read, after which the page
- * tells the application so (`way_out_shown`), without which no hold is allowed. A scripted run passes
- * it by Return, and makes no trial, since a run without the pad holds nothing.
- *
- * In the owner's session the trial of five seconds follows here, round 5b's (`trial`), with its two
- * questions, and an N to the second ends the session (`notBack`): that is the build's step 5, which
- * makes `--sitting 5c`. Until then no session of round 5c is made by hand, and a page that came here
- * outside a scripted run would stop with an error before any hold, rather than go on without the
- * trial.
+ * Part 0, the way out read again and the pad's trial (the plan of round 5c, section 2): the way out
+ * shown whole as the sheet gives it, as round 5b's panel shows it, and Return once it has been read,
+ * after which the page tells the application so (`way_out_shown`), without which no hold is allowed.
+ * Then, in the owner's session, the first hold of the start, a short one: round 5b's trial of five
+ * seconds (`trial`), word for word, with its first second not judged and its two questions apart,
+ * `trial_vanished` and `trial_back`. An N to the second ends the session as in round 5b (`notBack`):
+ * no other part begins, every later hold is refused, the watcher is told to watch the pointer once the
+ * harness ends, and the screen gives the keys that close the harness. A Return on a refused T closes
+ * the harness. Either gives `false`. A scripted run passes the way out by Return and makes no trial,
+ * since a run without the pad holds nothing.
  */
 async function wayOutC() {
   part = "way out";
@@ -4369,7 +4412,13 @@ async function wayOutC() {
   );
   await key(["Enter"], "Enter");
   await invoke("way_out_shown");
-  if (!plan.scripted) throw new Error("round 5c's trial of the pad is not built yet (the build's step 5)");
+  if (plan.scripted) return true;
+  const back = await trial(TRIAL_C_TITLE);
+  if (back === null) return false;
+  if (!back) {
+    await notBack(TRIAL_C_TITLE);
+    return false;
+  }
   return true;
 }
 
@@ -5276,6 +5325,7 @@ async function main() {
     return;
   }
   if (plan.round === "5b") await sessionB(face);
+  else if (plan.round === "5c") await sessionC(face);
   else await session(face);
 }
 
