@@ -9,6 +9,11 @@
 // their scenes drawn once. Its parts follow, from `ROUND_B_PARTS`; every one runs on `KEPT`.
 // A scripted run writes the `kept` line once 5a's parts are done, and goes on to the same parts.
 //
+// Round 5c (the plan of round 5c, section 2) has its parts in one list, `ROUND_C_PARTS`, which a
+// scripted run goes through once 5b's parts are done, and the owner's session of 5c after its
+// introduction: its start, with a second `kept` line, and the way out read again; and part 1, the
+// families by themselves, with `family-long`. Its later parts are still to come.
+//
 // Round 5a's session, part by part (the plan of round five, section 2):
 // 0. The start: the start lines, the trial of the scene's means, the face and the atlas, the
 //    replies of `mid` and `full`, the scenes of the three sheets built and drawn once, and the
@@ -521,7 +526,7 @@ const coreNow = () => invoke("now");
 
 /**
  * `family_rest_ms` in force (file 08 section 4.16): 150 ms, which only the owner's `[` and `]` change, in
- * `owner-family`.
+ * `owner-family`; round 5c's start sets it to 150 again (`beginRoundC`).
  */
 let familyRestMs = FAMILY_REST_MS;
 
@@ -2266,9 +2271,10 @@ async function startParts(face) {
 
 /**
  * Round 5a's session (`--sitting 5a`), or a scripted run's, in the parts of the plan of round
- * five, section 2; a scripted run then goes on to round 5b's parts. A scripted run shows each
- * panel for a moment and passes it through the same function as the key; it makes no leg of
- * the owner's, writes no answer, never goes to full screen and never sleeps, and ends by itself.
+ * five, section 2; a scripted run then goes on to round 5b's parts, and then to round 5c's. A
+ * scripted run shows each panel for a moment and passes it through the same function as the key;
+ * it makes no leg of the owner's, writes no answer, never goes to full screen and never sleeps, and
+ * ends by itself.
  */
 async function session(face) {
   const { scripted } = plan;
@@ -2313,6 +2319,7 @@ async function session(face) {
     beginRoundB();
     await makeIndexes();
     if (!(await roundBParts())) return;
+    if (!(await roundCParts())) return;
   }
   await done();
 }
@@ -2332,6 +2339,14 @@ const ROUND_B_PARTS = [looksPart, familiesPart, wayOutPart, movingPart, namedPar
  * the reading part of 5a set in a scripted run.
  */
 function beginRoundB() {
+  keptLine();
+  Object.assign(values, KEPT);
+  padBand.on = true;
+  showHold();
+}
+
+/** The `kept` line: the values every leg of rounds 5b and 5c runs on, with `family_rest_ms` and `fade_ms`. */
+function keptLine() {
   const { marksLow, marksHigh, pFar } = marksOf(KEPT);
   line("kept", {
     read_low: KEPT.readLow,
@@ -2344,9 +2359,6 @@ function beginRoundB() {
     family_rest_ms: FAMILY_REST_MS,
     fade_ms: FADE_MS,
   });
-  Object.assign(values, KEPT);
-  padBand.on = true;
-  showHold();
 }
 
 /** Round 5b's parts, in turn. Gives whether they all came to their end. */
@@ -2552,14 +2564,21 @@ async function familyLeg(name, tile, stages) {
   scene.selected = -1;
 }
 
+/** The cycles of `family-long` (the plan of round 5c, section 3): thirty, and three in a scripted run. */
+const LONG_CYCLES = 30;
+const SCRIPTED_LONG_CYCLES = 3;
+
 /**
  * `family-near`, `family-far` and `family-max` (the plan of round 5b, section 3): the family
  * nearest a hundred words, at 12 px to a unit with its tile at the centre and at the furthest
  * view on the sheet's middle, five cycles each; and the largest family, two cycles at 12 px to a
  * unit with its tile at the centre and then two at the furthest view. A scripted run gives the
- * first two two cycles each and the last one at each size.
+ * first two two cycles each and the last one at each size. Round 5c runs them again as they were,
+ * and then, where `long`, `family-long` (the plan of round 5c, section 3): the cycle of `family-far`
+ * on the same tile, at the furthest view on the sheet's middle, thirty times, and three in a
+ * scripted run.
  */
-async function familyLegs() {
+async function familyLegs(long = false) {
   const scene = scenes.full;
   const index = indexes.full.family;
   const far = { cx: 0, cy: 0, p: furthestP(scene) };
@@ -2571,6 +2590,9 @@ async function familyLegs() {
     { camera: onTile(scene, index.maxTile, FAMILY_P), cycles: maxCycles },
     { camera: far, cycles: maxCycles },
   ]);
+  if (!long) return;
+  const longCycles = plan.scripted ? SCRIPTED_LONG_CYCLES : LONG_CYCLES;
+  await familyLeg("family-long", index.nearTile, [{ camera: far, cycles: longCycles }]);
 }
 
 // ---------------------------------------------------------------- the events (round 5b, part 1)
@@ -3995,6 +4017,120 @@ async function sessionB(face) {
   hide();
   if (!(await roundBParts())) return;
   await done();
+}
+
+// ---------------------------------------------------------------- round 5c
+
+/**
+ * The parts of round 5c, in the order of the plan of round 5c, section 2: one list, which a scripted
+ * run goes through once round 5b's parts are done and the owner's session of 5c goes through after
+ * its introduction. Each is an async function; a part that gives `false` has ended the session
+ * itself, and no part follows it. Part 0 is the start (its start lines) and the way out read again;
+ * part 1 the families by themselves, with `family-long`.
+ */
+const ROUND_C_PARTS = [startC, wayOutC, familiesC];
+
+/**
+ * Round 5c's parts, in turn, and then the end, whose number `pad.jsonl` is told (0 the start, 1 to 5
+ * the parts, 6 the end). Gives whether they all came to their end.
+ */
+async function roundCParts() {
+  await flush();
+  for (const each of ROUND_C_PARTS) {
+    if ((await each()) === false) return false;
+  }
+  await setPadPart(6);
+  return true;
+}
+
+/**
+ * Round 5c begins (the plan of round 5c, section 2, part 0): its `kept` line, with `family_rest_ms`
+ * of 150, file 08 section 4.16's value; every leg from here on runs on `KEPT` and on that rest,
+ * whatever a scripted run's parts of 5b left (its `owner-family` moves the rest, and leaves it at
+ * 150); and the band shows the pad's line, as in round 5b.
+ */
+function beginRoundC() {
+  keptLine();
+  Object.assign(values, KEPT);
+  familyRestMs = FAMILY_REST_MS;
+  padBand.on = true;
+  showHold();
+}
+
+/**
+ * Part 0, the start lines of round 5c that the page writes once the application's and the page's
+ * first ones stand (harness/F.6/SESSION.md, "The order of a session of round 5c"): the `kept` line;
+ * then, where the scenes of `mid` and `full` do not stand yet, as in the owner's session of 5c, one
+ * JSON reply of each, written as no `reply` line, their scenes built and drawn once, and their two
+ * `index` lines. A scripted run has them from its parts of 5b, and writes the `kept` line alone, a
+ * second time.
+ */
+async function startC() {
+  part = "start";
+  await setPadPart(0);
+  beginRoundC();
+  await flush();
+  if (!indexes.mid || !indexes.full) {
+    await replyOnce(["mid", "full"]);
+    await makeScenes(["mid", "full"]);
+    await makeIndexes();
+  }
+  return true;
+}
+
+/**
+ * Part 0, the way out read again (the plan of round 5c, section 2): the way out shown whole as the
+ * sheet gives it, as round 5b's panel shows it, and Return once it has been read, after which the page
+ * tells the application so (`way_out_shown`), without which no hold is allowed. A scripted run passes
+ * it by Return, and makes no trial, since a run without the pad holds nothing.
+ *
+ * In the owner's session the trial of five seconds follows here, round 5b's (`trial`), with its two
+ * questions, and an N to the second ends the session (`notBack`): that is the build's step 5, which
+ * makes `--sitting 5c`. Until then no session of round 5c is made by hand, and a page that came here
+ * outside a scripted run would stop with an error before any hold, rather than go on without the
+ * trial.
+ */
+async function wayOutC() {
+  part = "way out";
+  await setPadPart(0);
+  show(
+    "The way out",
+    `<p>Read it before the pad is held. Here it is, as the sheet gives it. While the pad is held the
+     pointer is frozen and hidden. If one step does not give it back, take the next.</p>
+     ${WAY_OUT}
+     <p>An external mouse does not help: while the pad is held the pointer is detached from every
+     pointing device. The first three steps stand in the band beneath the map whenever the pad is
+     held.</p>
+     <p>Press <kbd>Return</kbd> when you have read it.</p>`,
+  );
+  await key(["Enter"], "Enter");
+  await invoke("way_out_shown");
+  if (!plan.scripted) throw new Error("round 5c's trial of the pad is not built yet (the build's step 5)");
+  return true;
+}
+
+/**
+ * Part 1, the families by themselves (the plan of round 5c, section 2): hands off and the pad free,
+ * `family-near`, `family-far` and `family-max` as in round 5b with the rest of 150 ms, and then
+ * `family-long`. F and G are not offered: no statement of round 5c reads a `seen` line.
+ */
+async function familiesC() {
+  part = "families";
+  await setPadPart(1);
+  const title = partTitle(1, "families, by themselves");
+  const full = scenes.full;
+  drawStill(full, { cx: 0, cy: 0, p: furthestP(full) });
+  show(
+    title,
+    `<p>Nothing to do for about a minute and a half, and the pad stays free. The largest sheet stands
+     still, and the words of one family light up in blue and go out again, over and over: that coming
+     and going is meant. Watch, or rest.</p>
+     <p>Press <kbd>Return</kbd> to begin.</p>`,
+    "low",
+  );
+  await key(["Enter"], "Enter");
+  await familyLegs(true);
+  return true;
 }
 
 /**
