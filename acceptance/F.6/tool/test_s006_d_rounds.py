@@ -72,7 +72,7 @@ class Four(Reckoned):
         out = self.four(b=good_b_12(), c=c)
         self.assertEqual(["power"], out.missing.get("s015"), out.stdout)
         self.form(out, "s019", "holds")
-        self.form(out, "s021", "holds")
+        self.form(out, "s021", "holds", S21 | S21_C)
 
     def test_s006_the_results_of_19_and_21_that_differ_are_kept_unless_named_and_then_written(self) -> None:
         # Wrong if: 21 is written for --replace 19, or a number is read as one only, or the other thirteen are rewritten.
