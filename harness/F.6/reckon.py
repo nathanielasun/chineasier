@@ -7,14 +7,15 @@ It reads `<session>/session.log` of each session given, in the form that `harnes
 sets, works out the numbers of statements 1 to 5, 9 and 11 to 16, applies each statement's rule,
 and writes `sNNN.json` into the results folder, in the form of `acceptance/README.md`.
 
-Each session's `session` line names its round (`5a` where it names none): `5a`, `5b`, `both` (a
-scripted run, which goes through the parts of both) or `sleep`. Each statement takes its parts
-from the rounds its rule names: 3, 5, 11, 12 and 16 from round 5a; 4 from the session of `sleep`
-where one is given, else from round 5a; 1, 2 and 9 from round 5a and round 5b, each leg and answer
-from the session of its own round; 13, 14 and 15 from round 5b. A statement whose round was not
-given has no result, and says which. Two sessions of one round, a scripted session beside any
-other, and a session of `both` that is not scripted are refused with status 2, and nothing is
-written.
+Each session's `session` line names its round (`5a` where it names none): `5a`, `5b`, `5c`, `all` (a
+scripted run, which goes through the parts of the three), `both` (a scripted run of round 5b's code,
+which went through the parts of 5a and 5b) or `sleep`. Each statement takes its parts from the rounds
+its rule names: 3, 5, 11, 12 and 16 from round 5a; 4 from the session of `sleep` where one is given,
+else from round 5a; 1, 2 and 9 from round 5a and round 5b, each leg and answer from the session of its
+own round; 13, 14 and 15 from round 5b. A result carries the commit of the session of the last round it draws
+on. A statement whose round was not given has no result, and says which. Two sessions of one round,
+a scripted session beside any other, and a session of `both` or `all` that is not scripted are
+refused with status 2, and nothing is written.
 
 A statement that lacks a part has no result, and one line `sNNN no result <part> (...)` names the
 first part missing in the order the statement lists them. A session by hand that was not on mains
@@ -125,9 +126,12 @@ SEEN_KINDS = ("flicker", "late")
 SLIDE_LEGS = ("slide-far", "slide-read", "slide-near")
 #: The answers of statement 12, in the order its parts are listed.
 READING_ANSWERS = ("read_px_low", "read_px_high", "char_height", "unmet_ink", "readable", "pale_readable")
-#: The rounds a `session` line may name, and the round of a line that names none.
-ROUNDS = ("5a", "5b", "both", "sleep")
+#: The rounds a `session` line may name, and the round of a line that names none. `both` is a scripted run of
+#: rounds 5a and 5b, as round 5b's code wrote it; `all` a scripted run of the three, as round 5c's code writes it.
+ROUNDS = ("5a", "5b", "5c", "both", "all", "sleep")
 ROUND_UNNAMED = "5a"
+#: The rounds of which a session is only ever a scripted run, each with the words its refusal names it by.
+SCRIPTED_ROUNDS = {"both": "both rounds", "all": "all three rounds"}
 #: The round or rounds each statement draws on, in the order a missing one is named; statement 4
 #: draws on the session of `sleep` instead of round 5a's where one is given.
 DRAWS_ON = {
@@ -1109,16 +1113,19 @@ class Refused(Exception):
 
 
 class Given:
-    """The sessions given, by round: `a` stands for round 5a, `b` for round 5b, `sleep` for the sleep part
-    alone; a scripted run of `both` stands for 5a and 5b at once."""
+    """The sessions given, by round: `a` stands for round 5a, `b` for round 5b, `c` for round 5c, `sleep` for the
+    sleep part alone; a scripted run of `all` stands for 5a, 5b and 5c at once, and one of `both` for 5a and 5b."""
 
     def __init__(self, sessions: list[Session]) -> None:
         by_round: dict[str, Session] = {}
         for session in sessions:
             if session.round not in ROUNDS:
                 raise Refused(f"the session {session.stamp} names the round {session.round}, which is none of {', '.join(ROUNDS)}")
-            if session.round == "both" and not session.scripted:
-                raise Refused(f"the session {session.stamp} is of both rounds and was not scripted: only a scripted run is")
+            if session.round in SCRIPTED_ROUNDS and not session.scripted:
+                raise Refused(
+                    f"the session {session.stamp} is of {SCRIPTED_ROUNDS[session.round]} and was not scripted: only a"
+                    " scripted run is"
+                )
             if session.scripted and len(sessions) > 1:
                 raise Refused(f"the session {session.stamp} is scripted, and a scripted session is reckoned alone")
             if session.round in by_round:
@@ -1127,15 +1134,17 @@ class Given:
                     " and the reckoning takes one session of each round"
                 )
             by_round[session.round] = session
-        both = by_round.get("both")
-        self.a = by_round.get("5a") or both
-        self.b = by_round.get("5b") or both
+        every = by_round.get("all")
+        whole = every or by_round.get("both")
+        self.a = by_round.get("5a") or whole
+        self.b = by_round.get("5b") or whole
+        self.c = by_round.get("5c") or every
         self.sleep = by_round.get("sleep")
         self.scripted = any(session.scripted for session in sessions)
         self.sessions = sessions
 
     def of(self, round_: str) -> Session | None:
-        return {"5a": self.a, "5b": self.b}[round_]
+        return {"5a": self.a, "5b": self.b, "5c": self.c}[round_]
 
     def lacking(self, statement: int) -> str | None:
         """The first round the statement draws on that was not given."""
@@ -1162,12 +1171,12 @@ class Given:
         }[statement]()
 
     def commit(self, statement: int) -> str:
-        """The commit of the session of round 5b where the statement draws on one, else of the one session it draws on."""
+        """The commit of the session of the last round the statement draws on, in the order of `DRAWS_ON` (5a, 5b,
+        5c), but the sleep session's for statement 4 where one is given: 5b's for 1, 2, 9 and 14, 5a's for 3, 5, 11,
+        12 and 16, 5c's for 13, 15, 18 and 19."""
         if statement == 4 and self.sleep is not None:
             return self.sleep.commit
-        if "5b" in DRAWS_ON[statement]:
-            return self.b.commit
-        return self.a.commit
+        return self.of(DRAWS_ON[statement][-1]).commit
 
     def two(self, statement: int) -> bool:
         """Whether the statement draws on two sessions: one of round 5a and another of round 5b."""
