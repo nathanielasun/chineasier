@@ -174,9 +174,19 @@ def stop_problems(leg: list[Line]) -> list[str]:
 def tap_problems(log: list[Line], leg: list[Line]) -> list[str]:
     """Every `seq` a `pass` or `stop` names has its `tap` line, of the `cause` that is its own and of the `pattern` that is the
     `main` of the last `taps` line before the naming line (`soft` of it where the verdict is `soft`); the `seq` of the `tap`
-    lines of the whole log run from 1 with none missing."""
+    lines of the whole log run from 1 with none missing. Besides: every `tap` line of the leg's own name with `cause` tile or stop
+    is named by a `pass` or `stop` line of the leg (an ask outside a passing or a stop is a fault), and every `taps` line of the
+    leg has the patterns that a scripted run fixes: `main` alignment and `soft` levelChange, which differ."""
     out: list[str] = []
     taps = {f["seq"]: f for k, f in log if k == "tap"}
+    named = {f["seq"] for kind, f in leg if kind in PASS_OR_STOP and number(f.get("seq")) is not None}
+    names = {f.get("leg") for kind, f in leg if kind in PASS_OR_STOP}
+    for k, f in log:
+        if k == "tap" and f.get("leg") in names and f.get("cause") in ("tile", "stop") and f.get("seq") not in named:
+            out.append(f"tap {f.get('seq')} of the leg {f.get('leg')} with cause {f.get('cause')} is named by no `pass` or `stop` line")
+    for kind, f in leg:
+        if kind == "taps" and (f.get("main"), f.get("soft")) != ("alignment", "levelChange"):
+            out.append(f"a `taps` line has main={f.get('main')} soft={f.get('soft')}, a scripted run's are alignment and levelChange")
     seqs = sorted(int(f["seq"]) for k, f in log if k == "tap")
     if seqs != list(range(1, len(seqs) + 1)):
         out.append(f"the `seq` of the tap lines are {seqs[:5]}... and are not 1 to {len(seqs)}")
