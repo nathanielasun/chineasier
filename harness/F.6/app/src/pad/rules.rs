@@ -31,7 +31,7 @@ pub fn ends_at_cursor(trap_set: bool, pad: bool, rescue: bool) -> bool {
 /// What `mode::enter` knows when the key T asks it to hold the pad.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Entry {
-    /// The process holds `Permit::Session`, which `--sitting 5b` alone grants.
+    /// The process holds `Permit::Session`, which `--sitting 5b` and `--sitting 5c` alone grant.
     pub permit: bool,
     /// The page has shown the way out (`way_out_shown`).
     pub way_out_shown: bool,
@@ -55,7 +55,7 @@ pub struct Entry {
 #[must_use]
 pub fn why_refused(entry: &Entry) -> Option<&'static str> {
     if !entry.permit {
-        Some("the application was not started with --sitting 5b")
+        Some("the application was not started with --sitting 5b or 5c")
     } else if !entry.way_out_shown {
         Some("the page has not shown the way out")
     } else if !entry.watcher_ready {

@@ -307,11 +307,12 @@ pub fn setup(app: &tauri::AppHandle, window: &tauri::WebviewWindow) -> Result<()
 }
 
 /// The pad's half of a start, in every run with a window, once `pad.jsonl` is open with its first
-/// line: the session's permit, granted by `--sitting 5b` alone; the attach of an ordinary start;
-/// the guard; the watcher, handed the session's `lock`; and the ticker. Each but the permit makes
-/// no call and puts nothing in place outside a run with the pad, and the permit is granted only in
-/// one. The start's line is on the disk before the watcher is started, since the watcher appends
-/// its own lines straight to the file and would otherwise race the log's thread to it.
+/// line: the session's permit, granted by `--sitting 5b` and `--sitting 5c` alone; the attach of an
+/// ordinary start; the guard; the watcher, handed the session's `lock`; and the ticker. Each but
+/// the permit makes no call and puts nothing in place outside a run with the pad, and the permit is
+/// granted only in one. The start's line is on the disk before the watcher is started, since the
+/// watcher appends its own lines straight to the file and would otherwise race the log's thread to
+/// it.
 pub fn start(session: &Path, lock: &File) {
     if crate::run::pad() {
         cursor::grant(Permit::Session);
