@@ -5,7 +5,7 @@
 
 It reads `<session>/session.log` of each session given, in the form that `harness/F.6/SESSION.md`
 sets, and for statement 18 alone the session's `pad.jsonl` besides, works out the numbers of
-statements 1 to 5, 9, 11 to 16 and 18, applies each statement's rule, and writes `sNNN.json` into
+statements 1 to 5, 9, 11 to 16, 18 and 19, applies each statement's rule, and writes `sNNN.json` into
 the results folder, in the form of `acceptance/README.md`.
 
 Each session's `session` line names its round (`5a` where it names none): `5a`, `5b`, `5c`, `all` (a
@@ -13,8 +13,8 @@ scripted run, which goes through the parts of the three), `both` (a scripted run
 which went through the parts of 5a and 5b) or `sleep`. Each statement takes its parts from the rounds
 its rule names: 3, 5, 11, 12 and 16 from round 5a; 4 from the session of `sleep` where one is given,
 else from round 5a; 1, 2 and 9 from round 5a and round 5b, each leg and answer from the session of its
-own round; 14 from round 5b; 13, 15 and 18 from round 5c, with round 5b's figures beside 13
-and 15 where a session of 5b is given. A result carries the commit of the session of the last round it draws
+own round; 14 from round 5b; 13, 15, 18 and 19 from round 5c, with round 5b's figures beside
+13 and 15 where a session of 5b is given. A result carries the commit of the session of the last round it draws
 on. A statement whose round was not given has no result, and says which. Two sessions of one round,
 a scripted session beside any other, and a session of `both` or `all` that is not scripted are
 refused with status 2, and nothing is written.
@@ -48,7 +48,7 @@ from decimal import Decimal
 from pathlib import Path
 
 UNIT = "F.6"
-STATEMENTS = (1, 2, 3, 4, 5, 9, 11, 12, 13, 14, 15, 16, 18)
+STATEMENTS = (1, 2, 3, 4, 5, 9, 11, 12, 13, 14, 15, 16, 18, 19)
 NUMBER = re.compile(r"^-?\d+(\.\d+)?$")
 
 #: The legs that the reckoning reads, by the plans' names (section 3 of each); a leg of another
@@ -96,8 +96,9 @@ LEG_STATS = (
 )
 #: The fields of a `frame` line that the reckoning reads; a line without one of them is left out.
 FRAME_FIELDS = ("at", "ms", "p", "plates", "chars", "uploads", "sr", "sm", "sq", "mk", "mkd", "mk_on", "mk_mid")
-#: Round 5b's fields of a `frame` line, read as 0 where a line has none, so that 5a's lines stay valid.
-FRAME_FIELDS_B = ("events", "touches", "sel", "fam", "lag")
+#: Round 5b's fields of a `frame` line, and round 5c's `taps`, each read as 0 where a line has none, so that the lines
+#: of the rounds before stay valid.
+FRAME_FIELDS_B = ("events", "touches", "sel", "fam", "lag", "taps")
 #: The kinds of a `cover` line, each with its `_need` and `_missing`.
 COVER_KINDS = ("tiles", "chars", "squares", "stitches")
 COVER_FIELDS = tuple(f"{kind}_{side}" for kind in COVER_KINDS for side in ("need", "missing"))
@@ -150,6 +151,7 @@ DRAWS_ON = {
     15: ("5c",),
     16: ("5a",),
     18: ("5c",),
+    19: ("5c",),
 }
 #: The statements that the power line bars, each with the rounds whose sessions it reads for it.
 POWER_BARS = {1: ("5a", "5b"), 2: ("5a", "5b"), 15: ("5c",)}
@@ -190,6 +192,17 @@ PAD_KINDS = ("touch", "click", "pressure", "tap")
 HELD_LEG = "taps-held"
 FREE_LEG = "taps-free"
 NO_PAD = "the session of round 5c has no pad.jsonl, or it has no device line"
+#: Statement 19: the leg it reads, the least of its kept taps made, the bound under which a passing's `stood` is a
+#: fast crossing, the forms of the taps, and the bound of a passing back to the tile before, in ms of its `touch_at`.
+OWNER_TAPS = "owner-taps"
+KEPT_TAPS_LEAST = 20
+FAST_UNDER = 50
+FORMS = (0, 1, 2, 3)
+BACK_WITHIN = 100
+#: Statement 19's answers of part 4 asked where the form kept is not 0, and its answers beside the rule.
+TAP_ANSWERS = ("tap_late", "tap_too_many", "fast_softer")
+TAP_ANSWERS_BESIDE = ("stop_taps", "keep_stop_taps", "tap_heard", "patterns_differ", "softest", "main_kind")
+STOP_KINDS = ("near", "far", "edge")
 
 #: The frame rule: the median at most 17 ms, at most 5 in 100 frames over 20 ms, and at most 2
 #: frames over 42 ms.
@@ -291,6 +304,11 @@ class Leg:
         self.taps: list[dict[str, str]] = []
         #: Round 5c's `press` lines of the leg, given to it by their `leg=` as its `tap` lines are.
         self.presses: list[dict[str, str]] = []
+        #: Round 5c's `pass`, `stop` and `taps` lines among the leg's: each written in the leg, as the page handles a
+        #: pen's message, a pinch, a slide or a key.
+        self.passes: list[dict[str, str]] = []
+        self.stops: list[dict[str, str]] = []
+        self.forms: list[dict[str, str]] = []
         #: A `pad` line with `on=0`, a number for `at` and a cause other than `page` stands among its lines.
         self.cut = False
 
@@ -339,8 +357,11 @@ class Session:
         self.context: dict[str, Decimal] | None = None
         #: Whether the session was the sleep part alone: `alone part=sleep`.
         self.alone = False
-        #: Every `tap` line of round 5c, in the order of the file.
+        #: Every `tap` line of round 5c, in the order of the file, and every `pass` and `stop` line.
         self.taps: list[dict[str, str]] = []
+        self.asks: list[dict[str, str]] = []
+        #: The `taps-off` lines: at most one in a session.
+        self.taps_off: list[dict[str, str]] = []
         #: The last leg of each name so far, to which a line that names its leg by `leg=` is given.
         last_of: dict[str, Leg] = {}
         leg: Leg | None = None
@@ -432,6 +453,13 @@ class Session:
                 owner = last_of.get(found.get("leg", ""), leg)
                 if owner is not None:
                     owner.presses.append(found)
+            elif keyword in ("pass", "stop", "taps"):
+                if keyword != "taps":
+                    self.asks.append(found)
+                if leg is not None:
+                    {"pass": leg.passes, "stop": leg.stops, "taps": leg.forms}[keyword].append(found)
+            elif keyword == "taps-off":
+                self.taps_off.append(found)
             elif keyword == "pad":
                 # Only a let-go with a time in a leg, by anything but the page itself, cuts the leg short.
                 at = number(found.get("at", ""))
@@ -1473,6 +1501,127 @@ def statement_18(c: Session) -> Reckoning:
     return r
 
 
+def of_kept_form(line: dict[str, str], form: Decimal, value: Decimal | None) -> bool:
+    """A `pass` line of the kept form: its `form` is `tap_form` and, in form 2, its `slow_ms`, in form 3, its `gap_ms`,
+    is `tap_value`."""
+    if number(line.get("form", "")) != form:
+        return False
+    if form == 2:
+        return number(line.get("slow_ms", "")) == value
+    if form == 3:
+        return number(line.get("gap_ms", "")) == value
+    return True
+
+
+def form_seconds(leg: Leg) -> dict[int, Decimal]:
+    """The leg's time in each form, in seconds: each form's stretch runs from a `taps` line's `at` to the next's, and
+    the last to the `at` of the leg's last `frame` line."""
+    marks = [(number(x.get("at", "")), number(x.get("form", ""))) for x in leg.forms]
+    marks = [(at, form) for at, form in marks if at is not None and form is not None]
+    ends = [at for at, _ in marks[1:]] + [leg.frames[-1]["at"] if leg.frames else None]
+    seconds = {k: Decimal(0) for k in FORMS}
+    for (at, form), end in zip(marks, ends):
+        if form in FORMS and end is not None and end > at:
+            seconds[int(form)] += end - at
+    return {k: v / 1000 for k, v in seconds.items()}
+
+
+def passings_back(passes: list[dict[str, str]]) -> int:
+    """The `pass` lines whose `tile` is the `from` of the `pass` line before them in the leg, where that line asked for a
+    tap (its `seq` a number) and their `touch_at` is at most 100 ms after its `touch_at`."""
+    count = 0
+    for before, now in itertools.pairwise(passes):
+        then, at = number(before.get("touch_at", "")), number(now.get("touch_at", ""))
+        if (
+            now.get("tile") == before.get("from")
+            and number(before.get("seq", "")) is not None
+            and then is not None
+            and at is not None
+            and 0 <= at - then <= BACK_WITHIN
+        ):
+            count += 1
+    return count
+
+
+def statement_19(c: Session) -> Reckoning:
+    """Round 5c's: the taps kept are wanted and come in time. The leg `owner-taps` is taken by its `leg` line alone (the
+    last not cut short). A form of 0 kept, or a call too slow anywhere in the session (a `taps-off why=slow` line), fails
+    it wherever the leg and the answer `tap_form` stand, whatever else is lacking."""
+    r = Reckoning(19)
+    leg = c.any_leg(OWNER_TAPS)
+    if leg is None:
+        r.lack(OWNER_TAPS, "the leg is not in the session, every run of it was cut short, or it was not run since no tap was felt")
+    form = answer_part(c, r, "tap_form")
+    value = answer_part(c, r, "tap_value")
+    slow = any(x.get("why") == "slow" for x in c.taps_off)
+    r.numbers["taps_off_slow"] = 1 if slow else 0
+    if leg is not None:
+        passes = leg.passes
+        tile_taps = [x for x in leg.taps if x.get("cause") == "tile" and x.get("made") == "1"]
+
+        def taps_named(lines: list[dict[str, str]]) -> int:
+            """The tile taps made whose `seq` is that of one of the lines."""
+            seqs = {x.get("seq") for x in lines if number(x.get("seq", "")) is not None}
+            return sum(1 for x in tile_taps if x.get("seq") in seqs)
+
+        sheets = {x.get("sheet") for x in passes}
+        if not {"mid", "full"} <= sheets:
+            r.lack("sheets", f"the leg's pass lines stand on {', '.join(sorted(s for s in sheets if s)) or 'no sheet'}, not on both mid and full")
+        if form is not None and (form in (0, 1) or value is not None):
+            kept = [x for x in passes if of_kept_form(x, form, value)]
+            stood = [number(x.get("stood", "")) for x in kept]
+            r.numbers["kept_passes"] = len(kept)
+            r.numbers["kept_taps"] = taps_named(kept)
+            r.numbers["kept_fast"] = sum(1 for s in stood if s is not None and s < FAST_UNDER)
+            if r.numbers["kept_taps"] < KEPT_TAPS_LEAST:
+                r.lack("kept-taps", f"{r.numbers['kept_taps']} taps made by passings of the form kept, not {KEPT_TAPS_LEAST}")
+            if r.numbers["kept_fast"] < 1:
+                r.lack("kept-fast", f"no passing of the form kept has a stood under {FAST_UNDER} ms")
+        # Beside the rule: the stops, each form's time, passings and taps, how late the taps came and the calls took,
+        # the passings back, and the frames over 20 ms with a tap asked for in them and without.
+        for kind in STOP_KINDS:
+            r.numbers[f"stops_{kind}"] = sum(1 for x in leg.stops if x.get("kind") == kind)
+        seconds = form_seconds(leg)
+        for k in FORMS:
+            mine = [x for x in passes if number(x.get("form", "")) == k]
+            r.numbers[f"form_{k}_secs"] = seconds[k]
+            r.numbers[f"form_{k}_passes"] = len(mine)
+            r.numbers[f"form_{k}_taps"] = taps_named(mine)
+        late = numbers_in(leg.taps, "late_ms")
+        r.numbers["late_median_ms"] = median_or_0(late)
+        r.numbers["late_max_ms"] = max(late, default=0)
+        r.numbers["call_us_max"] = max(numbers_in(leg.taps, "call_us"), default=0)
+        r.numbers["passings_back"] = passings_back(passes)
+        tapped = [f for f in leg.frames if f["taps"] >= 1]
+        free = [f for f in leg.frames if f["taps"] < 1]
+        r.numbers["over_20_share_taps"] = share(sum(1 for f in tapped if f["ms"] > LOST_OVER), len(tapped))
+        r.numbers["over_20_share_free"] = share(sum(1 for f in free if f["ms"] > LOST_OVER), len(free))
+    # The three answers of part 4 are asked, and needed, where the form kept is not 0.
+    answered = {}
+    for name in TAP_ANSWERS:
+        if form is not None and form != 0:
+            answered[name] = answer_part(c, r, name)
+        elif name in c.answers:
+            r.numbers[name] = answered[name] = c.answers[name]
+    for name in TAP_ANSWERS_BESIDE:
+        if name in c.answers:
+            r.numbers[name] = c.answers[name]
+    if leg is not None and form is not None and (form == 0 or slow):
+        # The owner does not want the taps, or a tap did not come in time: it fails whatever else is lacking.
+        r.missing = []
+        r.holds = False
+    elif not r.missing:
+        n = r.numbers
+        r.holds = (
+            n["kept_taps"] >= KEPT_TAPS_LEAST
+            and n["kept_fast"] >= 1
+            and answered["tap_late"] == 0
+            and answered["tap_too_many"] == 0
+            and answered["fast_softer"] == 1
+        )
+    return r
+
+
 # ---------------------------------------------------------------- the command
 
 
@@ -1541,6 +1690,7 @@ class Given:
             15: lambda: statement_15(c, b),
             16: lambda: statement_16(a),
             18: lambda: statement_18(c),
+            19: lambda: statement_19(c),
         }[statement]()
 
     def commit(self, statement: int) -> str:
