@@ -51,6 +51,7 @@ from pathlib import Path
 from f6_scripted import legs_of, pad_lines, seventeen, sources, word
 from f6_support import (
     EXECUTABLES,
+    PIXI,
     SCRIPTED_LIMIT,
     TRAP,
     environment_without_network,
