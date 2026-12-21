@@ -107,6 +107,39 @@ class SlowCall(Reckoned):
         self.assertEqual("fails", out.results["s019"]["verdict"], out.describe())
         self.numbers_are(out.results["s019"]["numbers"], taps_off_slow=1)
 
+    def test_s006_s019_the_failures_come_ahead_of_the_parts_that_are_lacking(self) -> None:
+        # Wrong if: `kept-taps`, `sheets` or `kept-fast` is named as lacking where a slow call, `tap_late` or `tap_too_many` stands.
+        def seq(x: str) -> int:
+            return int(x.split()[1].split("=")[1])
+
+        def no_taps_after(free: list[str], n: int, upto: int = 99) -> list[str]:
+            return [x for x in free if not (x.startswith("tap seq=") and n < seq(x) <= upto)]
+
+        def answered(**values: int) -> list[str]:
+            base = {"tap_late": 0, "tap_too_many": 0, "line_jumped": 1, "click_wrong": 0, **values}
+            return [f"answer name={k} value={v}" for k, v in base.items()] + ["answer name=mark_kept value=2"]
+
+        # (1) a slow call with no tap made after it: every sheet is under twenty taps (mid has the ten of seq 1 to 10, full none)
+        parts = session_d()
+        free = no_taps_after(parts["free"], 10)
+        parts["free"] = free[:-1] + [SLOW, free[-1]]
+        out = self.only_d(parts)
+        self.assertEqual("fails", out.results["s019"]["verdict"], out.describe())
+        # (2) `tap_late` yes with twelve taps on `full` (seq 26 to 37 of the 24)
+        parts = session_d()
+        parts["free"] = no_taps_after(parts["free"], 37)
+        parts["questions"] = answered(tap_late=1)
+        out = self.only_d(parts)
+        self.assertEqual("fails", out.results["s019"]["verdict"], out.describe())
+        # (3) `tap_too_many` yes with `full` having no pass line and `mid` no passing by gap
+        parts = session_d()
+        parts["free"] = [
+            x.replace("why=gap", "why=frame") for x in parts["free"] if not (x.startswith("pass ") and " sheet=full " in x)
+        ]
+        parts["questions"] = answered(tap_too_many=1)
+        out = self.only_d(parts)
+        self.assertEqual("fails", out.results["s019"]["verdict"], out.describe())
+
     def test_s006_s019_of_a_session_of_5c_alone_has_no_result_and_names_round_5d_whatever_it_holds(self) -> None:
         # Wrong if: 19 is still read from the slow call of a session of 5c.
         for name, parts in (("taps-free", slow_in_free()), ("taps-held", slow_in_held()), ("taps-kinds", slow_in_kinds())):
