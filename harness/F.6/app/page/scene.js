@@ -38,6 +38,18 @@ function plateOf(state) {
   return { kind: 0, colour: BLANK, ink: UNMET_CODE };
 }
 
+/**
+ * The word for a plate's state of 4.6, as a `target` line and a `pick` line write it (round 5d): by the
+ * same tests, in the same order, as `plateOf`.
+ */
+export function plateWord(state) {
+  if (state.met && state.value !== null && !state.inferred) return "filled";
+  if (state.met && state.inferred) return "inferred";
+  if (state.met) return "guide";
+  if (state.frontier) return "frontier";
+  return "unmet";
+}
+
 /** A character's own square for its state, or null where it has none (an unmet character). */
 function squareOf(state) {
   if (!state || !state.met) return null;
@@ -105,6 +117,11 @@ export class Scene {
      */
     this.selected = -1;
     this.named = -1;
+    /**
+     * Round 5d's pick, by `ord`, or -1: the tile a click picked, which only a click and the page's
+     * script change (`main.js`, `setPick`).
+     */
+    this.picked = -1;
     /** The named tile's ring, `thin` (section 4.6's) or `heavy` (round 5c's), which `showNamed` sets. */
     this.namedRing = "thin";
     this.added = [];
@@ -127,6 +144,8 @@ export class Scene {
     let reachX = 0;
     let reachY = 0;
     const plates = new Array(n);
+    /** Each tile's plate state as a word (`plateWord`), by `ord`, for round 5d's `pick` lines. */
+    this.plateWords = new Array(n);
     for (let k = 0; k < n; k++) {
       const t = tiles[k];
       this.ti[k] = t.i;
@@ -135,6 +154,7 @@ export class Scene {
       reachX = Math.max(reachX, Math.abs(t.i), Math.abs(t.i + t.w));
       reachY = Math.max(reachY, Math.abs(2 * t.j), Math.abs(2 * t.j + 2));
       plates[k] = plateOf(states.nodes[k]);
+      this.plateWords[k] = plateWord(states.nodes[k]);
     }
     this.reachX = reachX;
     this.reachY = reachY;
