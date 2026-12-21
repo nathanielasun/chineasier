@@ -26,8 +26,11 @@ const ORDERS = ["TTHH", "THTH", "THHT", "HTTH", "HTHT", "HHTT"];
 const IN_FROM_EDGE = 2;
 const APART = 15;
 
-/** A small generator of numbers from 0 to 1, the same for one seed on every run (mulberry32). */
-function generator(seed) {
+/**
+ * A small generator of numbers from 0 to 1, the same for one seed on every run (mulberry32). Round
+ * 5c's probes of part 3 draw their gaps from it too (`taps.js`).
+ */
+export function generator(seed) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
