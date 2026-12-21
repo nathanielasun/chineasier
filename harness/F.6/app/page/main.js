@@ -11,8 +11,9 @@
 //
 // Round 5c (the plan of round 5c, section 2) has its parts in one list, `ROUND_C_PARTS`, which a
 // scripted run goes through once 5b's parts are done, and the owner's session of 5c after its
-// introduction: its start, with a second `kept` line, and the way out read again; and part 1, the
-// families by themselves, with `family-long`. Its later parts are still to come.
+// introduction: its start, with a second `kept` line, and the way out read again; part 1, the
+// families by themselves, with `family-long`; and part 2, the named tiles with two rings. Its parts
+// of the tap come in the build's next step.
 //
 // Round 5a's session, part by part (the plan of round five, section 2):
 // 0. The start: the start lines, the trial of the scene's means, the face and the atlas, the
@@ -47,7 +48,7 @@ import { frameUniforms } from "./batch.js";
 import { runTrials, aimAt } from "./trial.js";
 import { HitTable, Finger, touchSelects, padToSheet, sheetToPad, offBlock } from "./select.js";
 import { showNamed } from "./named.js";
-import { chooseTargets, onStage, apart } from "./choices.js";
+import { chooseTargets, onStage, apart, ringTargets, SEED_C } from "./choices.js";
 import { FamilyIndex } from "./families.js";
 
 const PIXI = window.PIXI;
@@ -4026,9 +4027,9 @@ async function sessionB(face) {
  * run goes through once round 5b's parts are done and the owner's session of 5c goes through after
  * its introduction. Each is an async function; a part that gives `false` has ended the session
  * itself, and no part follows it. Part 0 is the start (its start lines) and the way out read again;
- * part 1 the families by themselves, with `family-long`.
+ * part 1 the families by themselves, with `family-long`; part 2 the named tiles with two rings.
  */
-const ROUND_C_PARTS = [startC, wayOutC, familiesC];
+const ROUND_C_PARTS = [startC, wayOutC, familiesC, ringsC];
 
 /**
  * Round 5c's parts, in turn, and then the end, whose number `pad.jsonl` is told (0 the start, 1 to 5
@@ -4130,6 +4131,75 @@ async function familiesC() {
   );
   await key(["Enter"], "Enter");
   await familyLegs(true);
+  return true;
+}
+
+/** The named tiles of each leg of round 5c's part 2 in a scripted run (the plan of round 5c, section 9). */
+const SCRIPTED_RING_TARGETS = 2;
+
+/**
+ * How many draws of named tiles round 5c's legs have made in this session: the attempt's number of
+ * the last. It counts on across `named-rings-1`, `named-rings-2` and each run of either again (the
+ * plan of round 5c, section 7), so that no two draws share a seed.
+ */
+let attemptC = 0;
+
+/**
+ * The targets of a leg of round 5c's part 2, `named-rings-1` or `named-rings-2`, each with its ring
+ * (the plan of round 5c, section 7): twenty chosen as round 5b's are, by round 5c's seed and the
+ * attempt's number, none named before in the session, and given their rings and their order by
+ * `ringTargets`. A scripted run names two (its section 9): thin and then heavy in `named-rings-1`,
+ * heavy and then thin in `named-rings-2`, so that both rings are drawn and read in each; the order of
+ * the blocks is the owner's alone.
+ */
+function drawRings(name, scene, camera) {
+  attemptC += 1;
+  const count = plan.scripted ? SCRIPTED_RING_TARGETS : TARGETS;
+  const chosen = chooseTargets(scene, stage, camera, count, attemptC, namedBefore, SEED_C);
+  if (!plan.scripted) return ringTargets(scene, chosen, attemptC, name);
+  const turns = name === "named-rings-2" ? ["heavy", "thin"] : ["thin", "heavy"];
+  return chosen.map((tile, k) => ({ tile, ring: turns[k % turns.length] }));
+}
+
+/**
+ * Part 2, the named tiles with two rings (the plan of round 5c, section 2): `mid` still on its middle
+ * at the middle of `read_px`, 6.125 px to a unit; `named-rings-1`, an owner's leg with the pad held,
+ * twenty tiles each ringed thin or heavy and named in turn, with the trackpad never tapping; then
+ * twenty more in `named-rings-2`, a hold of its own; and after it the question `rings_confused`. A leg
+ * cut short is run again whole with twenty new tiles, or left out; a `named-rings-2` left out is
+ * followed by no question. A scripted run passes each panel by T and names two tiles a leg.
+ */
+async function ringsC() {
+  part = "named";
+  await setPadPart(2);
+  const title = partTitle(2, "the named tiles");
+  const count = plan.scripted ? SCRIPTED_RING_TARGETS : TARGETS;
+  const words = { 2: ["two", "Two"], 20: ["twenty", "Twenty"] }[count] ?? [String(count), String(count)];
+  const still = () => drawStill(scenes.mid, { cx: 0, cy: 0, p: MIDDLE_OF_READ });
+  const ringLeg = (name) => () =>
+    namedLeg(name, MIDDLE_OF_READ, { draw: (scene, camera) => drawRings(name, scene, camera), taps: () => 0 });
+  still();
+  await padLeg(
+    title,
+    `<p>Press <kbd>T</kbd> to hold the pad. A word is named ${words[0]} times, one after another: its tile
+     gets a blue ring, thin for some words and thick for others, and the word is written beneath the
+     sheet. Touch the trackpad: the tile under your finger gets a thick blue line round it. Slide until
+     your line is on the ringed tile, where it takes the ring's place, and lift. Two fingers and the
+     keys do not move the sheet here, and a second finger on the pad ends that word's try as missed.
+     Keep your finger off the trackpad until the ring is there. The trackpad does not tap in this
+     part.</p>`,
+    ringLeg("named-rings-1"),
+  );
+  still();
+  const second = await padLeg(
+    title,
+    `<p>${words[1]} more, in the same way, with thin and thick rings mixed as before. Press <kbd>T</kbd> to
+     hold the pad.</p>`,
+    ringLeg("named-rings-2"),
+  );
+  if (second) {
+    await question("rings_confused", title, "<p>Was the thick ring ever hard to tell from the line under your finger?</p>");
+  }
   return true;
 }
 
