@@ -2494,14 +2494,19 @@ async function sleepAlone() {
 
 // ---------------------------------------------------------------- the session
 
-/** The four settings of the trackpad, by the names of the `trackpad` line's fields, in its order. */
-const TRACKPAD = ["force_suppressed", "actuate_detents", "actuation_strength", "first_click_threshold"];
+/**
+ * The six settings of the trackpad, by the names of the `trackpad` line's fields, in its order: round
+ * 5c's four, then `clicking` and `clicking_bt`, whether "Tap to click" is on for the built-in and the
+ * Bluetooth trackpad (round 5d; the plan of round 5d, section 3).
+ */
+const TRACKPAD = ["force_suppressed", "actuate_detents", "actuation_strength", "first_click_threshold", "clicking", "clicking_bt"];
 
 /**
  * The three `sheet` lines, as the application made the sheets, and after them the `trackpad` line
- * (round 5c; harness/F.6/SESSION.md): four of the system's settings of the trackpad as the application
- * read them as it started and gave them with `pad_hello`, each a whole number, or `none` where it was
- * absent, could not be read or took too long. Once in every start with a window.
+ * (round 5c, with two fields more from round 5d; harness/F.6/SESSION.md): six of the system's settings
+ * of the trackpad as the application read them as it started and gave them with `pad_hello`, each a
+ * whole number, or `none` where it was absent, could not be read or took too long. Once in every start
+ * with a window. No rule reads them, and nothing is changed by them.
  */
 function sheetLines() {
   for (const each of plan.sheets) raw(each);

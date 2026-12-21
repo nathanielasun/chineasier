@@ -14,8 +14,10 @@
 //! rehearsal: its made-up full screen, its keyboard not given and its activation policy.
 //! `pad_hello` says as well whether the key monitor is in place (`monitor`), so that the page
 //! stops the web view's own keys only where the monitor gives them; and, from round 5c on, the
-//! four settings of the trackpad that `tap.rs` read as the application started (`trackpad`), which
-//! the page writes into the `trackpad` line. `pad_tap` is new in round 5c (the plan of round 5c,
+//! settings of the trackpad that `tap.rs` read as the application started (`trackpad`), which the
+//! page writes into the `trackpad` line: four in round 5c, and from round 5d on six, with
+//! `clicking` and `clicking_bt`, whether "Tap to click" is on for each trackpad (the plan of round
+//! 5d, section 3). `pad_tap` is new in round 5c (the plan of round 5c,
 //! section 5): the page asks for a tap, which `tap.rs` makes or counts on the main thread.
 //!
 //! No command here turns write mode on: only the key T does.
