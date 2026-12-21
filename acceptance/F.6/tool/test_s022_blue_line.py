@@ -280,5 +280,139 @@ class PadJsonl(unittest.TestCase):
                     self.assertTrue([t for t in pressures if 0 <= at - t <= 50], f"no pressure line within 50 ms before {at}")
 
 
+# ---------------------------------------------------------------------------------------
+# The readers tried on logs made up by hand (no run: a reader that finds nothing, or the wrong thing, is seen here)
+# ---------------------------------------------------------------------------------------
+
+
+def lift_line(n: str = "1", under: str = "A", earlier: str = "B", path: str = "0.2", depth: str = "0.01", acted: str = "1", left: str = "B", **more: str) -> Line:
+    return ("lift", {"n": n, "under": under, "earlier": earlier, "path_mm": path, "depth_mm": depth, "acted": acted, "left": left, **more})
+
+
+def click_down(n: str = "1", **more: str) -> Line:
+    fields = {
+        "n": n, "edge": "down", "how": "press", "rule": "at_press", "at_press": "A", "earlier": "A", "path_mm": "0", "depth_mm": "0",
+        "back300": "A", "picked": "A", "before": "none", "effect": "select", "why": "none", "lift_n": "none", "down_at": "1000",
+    }
+    fields.update(more)
+    return ("click", fields)
+
+
+def pick_line(click_n: str = "1", tile: str = "A", **more: str) -> Line:
+    return ("pick", {"by": "click", "click_n": click_n, "tile": tile, "what": "tile" if tile != "none" else "none", "leg": "click-full", **more})
+
+
+class ReadersOnMadeUpLogs(unittest.TestCase):
+    def test_s022_the_reader_of_the_take_back_names_a_lift_off_by_one_limit_a_wrong_left_or_a_wrong_acted(self) -> None:
+        # Wrong if: a lift that disagrees with the take-back (path 1.5 or depth 0.2 that acted, one under both that did not, a left other
+        # than earlier, earlier equal to under or none that acted) is passed, or a right one is named.
+        right = (lift_line(), lift_line(path="1.49", depth="0.19"), lift_line(path="1.5", acted="0", left="A"), lift_line(depth="0.2", acted="0", left="A"),
+                 lift_line(depth="none", acted="0", left="A"), lift_line(earlier="A", acted="0", left="A"), lift_line(earlier="none", acted="0", left="A"))  # fmt: skip
+        self.assertEqual([], B.lift_problems(list(right)))
+        for name, fault in {
+            "path 1.5 acted": lift_line(path="1.5"), "depth 0.2 acted": lift_line(depth="0.2"), "depth none acted": lift_line(depth="none"),
+            "under 1.49 not acted": lift_line(path="1.49", acted="0", left="A"), "left wrong": lift_line(left="A"),
+            "same tile acted": lift_line(earlier="A", left="A"), "earlier none acted": lift_line(earlier="none", left="none"),
+        }.items():  # fmt: skip
+            with self.subTest(fault=name):
+                self.assertTrue(B.lift_problems([fault]), name)
+
+    def test_s022_the_reader_of_the_select_after_a_lift_names_a_missing_a_stray_and_a_wrong_select(self) -> None:
+        # Wrong if: an acted lift with no `select` by=lift directly after it, a `select` by=lift after a lift that did not act, or one that
+        # names another tile, is passed.
+        sel = ("select", {"by": "lift", "tile": "B", "what": "tile", "at": "5"})
+        self.assertEqual([], B.lift_select_problems([lift_line(), sel]))
+        self.assertEqual([], B.lift_select_problems([lift_line(acted="0", left="A")]))
+        self.assertTrue(B.lift_select_problems([lift_line()]), "no select")
+        self.assertTrue(B.lift_select_problems([lift_line(acted="0", left="A"), sel]), "a select after a lift that did not act")
+        self.assertTrue(B.lift_select_problems([lift_line(), ("select", {**sel[1], "tile": "A"})]), "the wrong tile")
+        self.assertTrue(B.lift_select_problems([("click", {"edge": "down"}), sel]), "a select by lift after no lift")
+
+    def test_s022_the_reader_of_back300_names_a_wrong_tile_and_a_tile_where_no_path_was_read(self) -> None:
+        # Wrong if: the take-back from the press (path under 1.5 mm) is not what `back300` is held to, or a tile where `path_mm` is none.
+        self.assertEqual([], B.back300_problems([click_down(earlier="B", back300="B"), click_down("2", path_mm="none", depth_mm="none", back300="none")]))
+        self.assertTrue(B.back300_problems([click_down(earlier="B", back300="A")]), "the take-back acts")
+        self.assertTrue(B.back300_problems([click_down(earlier="B", path_mm="1.5", back300="B")]), "the path is 1.5 mm")
+        self.assertTrue(B.back300_problems([click_down(path_mm="none", depth_mm="none", back300="A")]), "no path read")
+
+    def test_s022_the_reader_of_the_rule_names_a_rule_that_is_neither_value(self) -> None:
+        # Wrong if: a click with `rule=raw` or no rule is passed.
+        self.assertEqual([], B.click_rule_problems([click_down(), click_down("2", rule="back300")]))
+        self.assertTrue(B.click_rule_problems([click_down(rule="raw")]))
+        self.assertTrue(B.click_rule_problems([("click", {"n": "1", "edge": "down"})]))
+
+    def test_s022_the_reader_of_the_pick_names_a_tile_other_than_its_rule_s_and_one_where_nothing_was_to_be_picked(self) -> None:
+        # Wrong if: `picked` held to the other rule's tile, a tile with why=fingers, or a tap-to-click picking by its rule, is passed.
+        both = dict(at_press="A", back300="B", earlier="B")
+        self.assertEqual([], B.picked_problems([click_down(picked="A", **both), click_down("2", rule="back300", picked="B", **both)]))
+        self.assertTrue(B.picked_problems([click_down(picked="B", **both)]), "at_press says A")
+        self.assertTrue(B.picked_problems([click_down(rule="back300", picked="A", **both)]), "back300 says B")
+        self.assertTrue(B.picked_problems([click_down(why="fingers", picked="A")]), "two fingers pick nothing")
+        self.assertEqual([], B.picked_problems([click_down(why="no_record", picked="none")]))
+        lift = lift_line("7", left="B", up_at="800")
+        self.assertEqual([], B.picked_problems([lift, click_down(how="tap", lift_n="7", down_at="1100", picked="B", **both)]), "300 ms is within")
+        self.assertTrue(B.picked_problems([lift, click_down(how="tap", lift_n="7", down_at="1100.5", picked="B", **both)]), "over 300 ms: nothing")
+        self.assertTrue(B.picked_problems([lift, click_down(how="tap", lift_n="7", down_at="1100", picked="A", **both)]), "by the rule, not the lift")
+
+    def test_s022_the_reader_of_the_effect_names_each_wrong_word_for_what_was_before_and_what_is_picked(self) -> None:
+        # Wrong if: select, move, keep, clear and none are not each held to their case, or an effect other than none stands over a `why`.
+        for before, picked, why, effect in (("none", "A", "none", "select"), ("B", "A", "none", "move"), ("A", "A", "none", "keep"),
+                                            ("A", "none", "none", "clear"), ("none", "none", "none", "none"), ("A", "A", "fingers", "none")):  # fmt: skip
+            with self.subTest(effect=effect):
+                self.assertEqual([], B.effect_problems([click_down(before=before, picked=picked, why=why, effect=effect)]))
+                other = "keep" if effect != "keep" else "move"
+                self.assertTrue(B.effect_problems([click_down(before=before, picked=picked, why=why, effect=other)]))
+
+    def test_s022_the_reader_of_the_pick_line_names_a_missing_a_stray_and_a_wrongly_named_one(self) -> None:
+        # Wrong if: a select with no `pick` directly after, a `pick` after a keep or after no click, a pick of another tile or click, or a
+        # pick of a clear that does not say none, is passed.
+        self.assertEqual([], B.pick_problems([click_down(), pick_line()]))
+        self.assertEqual([], B.pick_problems([click_down(effect="clear", picked="none", before="A"), pick_line(tile="none")]))
+        self.assertEqual([], B.pick_problems([click_down(effect="keep", before="A")]))
+        self.assertTrue(B.pick_problems([click_down()]), "no pick after a select")
+        self.assertTrue(B.pick_problems([click_down(effect="keep", before="A"), pick_line()]), "a pick after a keep")
+        self.assertTrue(B.pick_problems([click_down(), pick_line(tile="B")]), "another tile")
+        self.assertTrue(B.pick_problems([click_down(), pick_line(click_n="2")]), "another click")
+        self.assertTrue(B.pick_problems([click_down(effect="clear", picked="none", before="A"), pick_line(tile="A")]), "a clear names a tile")
+        self.assertTrue(B.pick_problems([pick_line()]), "a pick after no click")
+
+    def test_s022_the_reader_of_the_drawing_names_a_pick_drawn_by_the_wrong_mark_and_one_drawn_in_marks(self) -> None:
+        # Wrong if: plate and ring are not told by the last `mark` line and the pick's `plate`, or `marks` and a pick of nothing are drawn.
+        def log_of(mark: str, **more: str) -> tuple[list[Line], list[Line]]:
+            pick = pick_line(**{"plate": "filled", "drawn": "plate", **more})
+            whole = [("mark", {"which": mark}), pick]
+            return [pick], whole
+
+        for mark, more, ok in (
+            ("plate", {}, "plate"), ("ring", {}, "ring"), ("plate", {"plate": "empty"}, "ring"), ("plate", {"leg": "marks"}, "none"),
+            ("plate", {"tile": "none", "what": "none"}, "none"),
+        ):  # fmt: skip
+            with self.subTest(mark=mark, more=more):
+                lines, whole = log_of(mark, **more)
+                lines[0][1]["drawn"] = ok
+                self.assertEqual([], B.drawn_problems(lines, whole))
+                lines[0][1]["drawn"] = "ring" if ok != "ring" else "plate"
+                self.assertTrue(B.drawn_problems(lines, whole))
+
+    def test_s022_the_reader_of_the_choice_names_another_how_a_selected_that_is_not_the_pick_and_a_wrong_right(self) -> None:
+        # Wrong if: a choice of how=tap, one whose `selected` is not its click's `picked`, a wrong `right` or one naming no click is passed.
+        def choice(**more: str) -> Line:
+            return ("choice", {"n": "1", "leg": "click-full", "click_n": "1", "how": "click", "selected": "A", "target": "A", "right": "1", **more})
+
+        down = click_down(leg="click-full")
+        self.assertEqual([], B.choice_problems([down, choice()]))
+        self.assertEqual([], B.choice_problems([down, choice(target="B", right="0")]))
+        for name, fault in {"how": choice(how="tap"), "selected": choice(selected="B", right="0"), "right": choice(right="0"),
+                            "right 1 for a wrong tile": choice(target="B"), "no click": choice(click_n="9")}.items():  # fmt: skip
+            with self.subTest(fault=name):
+                self.assertTrue(B.choice_problems([down, fault]), name)
+
+    def test_s022_the_lines_of_5d_are_the_legs_of_5d_from_their_leg_line_to_the_next(self) -> None:
+        # Wrong if: a line before the first leg of 5d, or a leg of another round, is among them, or a panel between two legs is left out.
+        whole: list[Line] = [("x", {}), ("leg", {"name": "far-60k"}), ("y", {}), ("leg", {"name": "marks"}), ("z", {}), ("panel", {}),
+                             ("leg", {"name": "named-taps"}), ("w", {}), ("leg", {"name": "free"}), ("v", {})]  # fmt: skip
+        self.assertEqual(["leg", "z", "panel", "leg", "v"], [k for k, _ in B.d_lines(whole)])
+
+
 if __name__ == "__main__":
     unittest.main()
