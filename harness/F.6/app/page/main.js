@@ -580,9 +580,10 @@ let tapsOffWhy = null;
 /** Whether the notice that a call took too long has been shown, which it is once. */
 let slowShown = false;
 /**
- * The key event's own time on the application's clock of the key about to be heard, which a `press`
- * line writes: until the key message gives its own (the build's step 5), only a scripted run sets it,
- * from the application's clock as it plays the press.
+ * The key event's own time on the application's clock of the key being heard, which a `press` line
+ * writes, or null: in a run with the pad, the `at` of the key monitor's message (`onKeyMessage`); in a
+ * scripted run, the application's clock read as the page plays the press. A `press` line with none
+ * writes `at=none`.
  */
 let lastKeyAt = null;
 /**
@@ -852,14 +853,18 @@ function onMove(event) {
 }
 
 /**
- * A key from the application's key monitor, `{ code, repeat, shift, meta, control, option }`, in a
- * run with the pad: dispatched on `window` as an untrusted key-down of the same code, repeat and
+ * A key from the application's key monitor, `{ code, repeat, shift, meta, control, option, at }`, in
+ * a run with the pad: dispatched on `window` as an untrusted key-down of the same code, repeat and
  * modifier keys, as a scripted run's `play` dispatches its keys, so that every listener of the page
  * hears it as it would hear the web view's own and chooses as it does now: the panels and F and G
- * take no repeat, and `=`, `-`, `[` and `]` step at each.
+ * take no repeat, and `=`, `-`, `[` and `]` step at each. Its `at`, the key event's own time on the
+ * application's clock (round 5c), is kept as `lastKeyAt` while the key is dispatched, so that part
+ * 3's listener writes a `press` line with the moment of the press and not of its arrival; the
+ * dispatch is synchronous, and the time is let go after it, so that no later key takes it.
  */
 function onKeyMessage(message) {
   if (!nativeKeys.on) return;
+  lastKeyAt = typeof message.at === "number" && Number.isFinite(message.at) ? message.at : null;
   window.dispatchEvent(
     new KeyboardEvent("keydown", {
       code: message.code,
@@ -871,6 +876,7 @@ function onKeyMessage(message) {
       altKey: message.option === true,
     }),
   );
+  lastKeyAt = null;
 }
 
 /**
