@@ -2211,7 +2211,7 @@ async function sleepAlone() {
   await painted();
   await makeApp();
   layoutStage("file07");
-  for (const each of plan.sheets) raw(each);
+  sheetLines();
   await flush();
   replies.mid = (await ask("mid", "json")).reply;
   states.mid = await invoke("map_states", { sheet: "mid" });
@@ -2226,6 +2226,21 @@ async function sleepAlone() {
 
 // ---------------------------------------------------------------- the session
 
+/** The four settings of the trackpad, by the names of the `trackpad` line's fields, in its order. */
+const TRACKPAD = ["force_suppressed", "actuate_detents", "actuation_strength", "first_click_threshold"];
+
+/**
+ * The three `sheet` lines, as the application made the sheets, and after them the `trackpad` line
+ * (round 5c; harness/F.6/SESSION.md): four of the system's settings of the trackpad as the application
+ * read them as it started and gave them with `pad_hello`, each a whole number, or `none` where it was
+ * absent, could not be read or took too long. Once in every start with a window.
+ */
+function sheetLines() {
+  for (const each of plan.sheets) raw(each);
+  const read = (hello && hello.trackpad) || {};
+  line("trackpad", Object.fromEntries(TRACKPAD.map((name) => [name, Number.isInteger(read[name]) ? read[name] : "none"])));
+}
+
 /**
  * The start lines that follow the introduction: the stage, the face, the sheets, the trial of
  * the scene's means, the atlas and the marks' pictures.
@@ -2234,7 +2249,7 @@ async function startParts(face) {
   await makeApp();
   layoutStage("file07");
   line("face", face.fields);
-  for (const each of plan.sheets) raw(each);
+  sheetLines();
   await flush();
   family = face.family;
   part = "trial";
