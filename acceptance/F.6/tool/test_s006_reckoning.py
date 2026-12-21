@@ -12,7 +12,7 @@ from __future__ import annotations
 import sys
 import unittest
 
-from f6_reckon_case import ALL_FILES, FROM_C, NAMES, RESULT_FILES, ROUND_A_ONLY, S2, S3, S4, S4_WAKE, S9, S11, Reckoned, leg_names, session
+from f6_reckon_case import ALL_FILES, FROM_C, FROM_D, NAMES, RESULT_FILES, ROUND_A_ONLY, S2, S3, S4, S4_WAKE, S9, S11, Reckoned, leg_names, session
 from f6_sessions import ATLAS, CONTEXT, FACE, cover, fields, frame, leg, leg_line, replies, slide as slide_lines
 from f6_sessions_b import scripted
 from f6_support import RECKON, run, said
@@ -55,9 +55,11 @@ class Holds(Reckoned):
                          mismatches=0)  # fmt: skip
         for name in ("s009", "s011", "s012", "s016"):
             self.form(out, name, "holds")
-        # The four statements that draw on round 5c are the only ones with no result, each in the form's words.
+        # The five statements that draw on round 5c or 5d are the only ones with no result, each in the form's words (5c's three
+        # name round 5c, 19 and 21 round 5d).
         self.assertEqual(
-            sorted(f"{name} no result round-5c (no session of round 5c was given)" for name in FROM_C),
+            sorted([f"{name} no result round-5c (no session of round 5c was given)" for name in FROM_C]
+                   + [f"{name} no result round-5d (no session of round 5d was given)" for name in FROM_D]),
             sorted(line for line in out.stdout.splitlines() if " no result " in line),
             out.stdout,
         )
@@ -573,6 +575,7 @@ class Scripted(Reckoned):
         self.assertNotIn("s015", out.printed)
         self.assertNotIn("s018", out.printed)
         self.assertNotIn("s019", out.printed)
+        self.assertNotIn("s021", out.printed)
         self.numbers_are(out.printed["s014"], rest_kept=180, rest_presses=2, select_moves=4, finger_selects=5,
                          touch_families=2, touch_share=0.4)  # fmt: skip
         self.assertEqual({"rest_kept", "rest_presses", "select_moves", "finger_selects", "touch_families", "touch_share"}, set(out.printed["s014"]))
@@ -582,7 +585,7 @@ class Scripted(Reckoned):
              "s004": sorted(["context", "sheet_back", "wake"]), "s009": ["steady"],
              "s012": sorted(["pale_readable", "read_px_high", "read_px_low", "readable", "char_height", "unmet_ink"]),
              "s013": ["round-5c"], "s014": sorted(["rest_not_late", "slide_lit_nothing"]), "s015": ["round-5c"],
-             "s016": sorted(["marks_clear", "owner-marks"]), "s018": ["round-5c"], "s019": ["round-5c"]},
+             "s016": sorted(["marks_clear", "owner-marks"]), "s018": ["round-5c"], "s019": ["round-5d"], "s021": ["round-5d"]},
             {k: sorted(v) for k, v in out.missing.items()},
             out.stdout,
         )  # fmt: skip
