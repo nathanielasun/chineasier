@@ -237,9 +237,6 @@ class Refused(Reckoned):
 
 
 class Replace(Reckoned):
-    def path(self, out, name: str) -> str:
-        return str(out.folder / f"{name}.json")
-
     def test_s006_a_result_that_is_new_is_written_and_told_by_its_verdict(self) -> None:
         # Wrong if: the line opens with another word, or has no path.
         out = self.both()

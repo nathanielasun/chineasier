@@ -37,9 +37,6 @@ ALL_NAMES = {"s013": S13 | S13_TAPS | S13_B | S13_12, "s015": S15 | S15_MAX | S1
 
 
 class Three(Reckoned):
-    def path(self, out, name: str) -> str:
-        return str(out.folder / f"{name}.json")
-
     def test_s006_a_session_of_each_of_the_three_rounds_gives_thirteen_results_each_with_the_commit_it_draws_on(self) -> None:
         # Wrong if: 13, 15 or 18 is not written, or has the commit of 5a or 5b, or 14 has 5c's, or 19 or 21 is written from 5c.
         out = self.three(b=good_b_12())

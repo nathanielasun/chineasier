@@ -361,6 +361,10 @@ class Reckoned(unittest.TestCase):
             self.assertIn(name, numbers, f"no number {name}")
             self.assertAlmostEqual(value, numbers[name], places=6, msg=name)
 
+    def path(self, out: Outcome, name: str) -> str:
+        """The path the reckoning prints for a result: its file in the results folder."""
+        return str(out.folder / f"{name}.json")
+
     def note(self, outcome: Outcome, name: str) -> str:
         self.assertIn(name, outcome.results, outcome.describe())
         return outcome.results[name].get("note", "")
