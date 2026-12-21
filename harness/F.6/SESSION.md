@@ -1340,7 +1340,9 @@ verdict out from the line's own fields and holds the fields to the played path:
   `performFeedbackPattern`; and `MultitouchSupport`, `MTActuatorCreateFromDeviceID`, `MTActuatorOpen`,
   `MTActuatorActuate`, `MTActuatorClose`, `CGSActuateDeviceWithPattern`, `dlopen` and `dlsym` stand nowhere.
 - The pure tests of `tests/logic.rs` pass (statement 17's run of them) and `tests/logic.rs` tries the tap's decision:
-  it holds the names `decide` and `ends_at_tap` and the three words `no_pad`, `breaker` and `rate`.
+  it holds the names `decide` and `ends_at_tap`, the three reasons as quoted words (`"no_pad"`, `"breaker"` and
+  `"rate"`), `Decision::Count` and `Decision::Make`, a call 7.9 ms after the last made (written `7.9`, or `7900` in
+  microseconds) and one 8 ms after (a number 8, or `FLOOR_MS`), and `ends_at_tap(false)` and `ends_at_tap(true)`.
 
 ### The lines of a scripted run alone
 

@@ -181,8 +181,8 @@ class Source(unittest.TestCase):
 
 class PureTests(unittest.TestCase):
     def test_s020_the_pure_tests_of_the_taps_decision_pass_and_try_the_run_without_the_pad_the_rate_and_the_breaker(self) -> None:
-        # Wrong if: tests/logic.rs does not name `decide` and `ends_at_tap` and the words no_pad, breaker and rate, or the
-        # pure tests (run once, for statement 17) do not pass.
+        # Wrong if: tests/logic.rs does not try the plan's cases of `decide` (the reasons no_pad, breaker and rate as quoted
+        # words, 7.9 ms and 8 ms, Make and Count) and `ends_at_tap` with false and true, or the pure tests (run once, for statement 17) do not pass.
         done = seventeen().logic()
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertRegex(done.stdout, r"test result: ok\. [1-9]\d* passed; 0 failed")
@@ -191,8 +191,17 @@ class PureTests(unittest.TestCase):
         text = COMMENTS.sub("", path.read_text(errors="replace"))
         for name in ("decide", "ends_at_tap"):
             self.assertTrue(word(name).search(text), f"tests/logic.rs does not try {name}")
-        for part in ("no_pad", "breaker", "rate"):
-            self.assertTrue(re.search(part, text), f"tests/logic.rs has no test about {part}")
+        # The plan's section 5 names the cases: a run without the pad, a call after the breaker and a call 7.9 ms after the last
+        # made, each counted with its reason, a call 8 ms after, made, and `ends_at_tap` with both values. A word standing in a
+        # name (`enumerate`) is no test of the floor, so the reasons are looked for as the quoted words of `Decision::Count`.
+        for reason in ("no_pad", "breaker", "rate"):
+            self.assertRegex(text, r'"' + reason + r'"', f"tests/logic.rs does not expect the reason {reason} of a count")
+        self.assertRegex(text, r"Decision::Count", "tests/logic.rs does not expect a count")
+        self.assertRegex(text, r"Decision::Make", "tests/logic.rs does not expect a made tap")
+        self.assertRegex(text, r"(?<![0-9.])7(\.9)?(?![0-9.])|(?<![0-9])7_?900(?![0-9])", "tests/logic.rs does not try a call just under 8 ms (7.9) after the last made")
+        self.assertRegex(text, r"(?<![0-9.])8(\.0+)?(?![0-9.])|FLOOR_MS", "tests/logic.rs does not try a call 8 ms after the last made")
+        for value in ("false", "true"):
+            self.assertRegex(text, r"ends_at_tap\(\s*" + value + r"\s*\)", f"tests/logic.rs does not try ends_at_tap({value})")
 
 
 if __name__ == "__main__":
