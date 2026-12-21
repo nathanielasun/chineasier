@@ -11,7 +11,7 @@ import re
 import unittest
 
 from f6_reckon_case import Reckoned
-from f6_sessions_c import held, owner_taps_lines, session_c
+from f6_sessions_c import STAMP_ALL, held, owner_taps_lines, scripted_all, session_c
 
 
 class ReadLines(Reckoned):
@@ -80,6 +80,33 @@ class ReadLines(Reckoned):
         read = self.only_c(session_c(owner_taps=held(slow(owner_taps_lines())))).read
         self.assertAlmostEqual(7.5, float(read["lag_max_ms_owner_taps"]))
         self.assertAlmostEqual(0, float(read["lag_max_ms_named_taps"]))
+
+    def test_s006_the_first_call_that_made_a_tap_is_printed_as_tap_first_call_us(self) -> None:
+        # Wrong if: the greatest call is printed in its place, or the line of a later tap, or no line at all (lead's decision 13).
+        # A first made tap of 61,234 us and a later one of 900: the first call never sets the breaker, however long it takes.
+        first = lambda lines: [x.replace(" call_us=412 ", " call_us=61234 ") if x.startswith("tap seq=1 ") else x.replace(" call_us=90 ", " call_us=900 ") if x.startswith("tap seq=2 ") else x for x in lines]  # noqa: E731
+        parts = session_c()
+        parts["taps-free"] = first(parts["taps-free"])
+        out = self.only_c(parts)
+        self.assertEqual("61234", out.read["tap_first_call_us"])
+        self.assertEqual("61234", out.read["tap_call_us_max"])
+        self.assertEqual("412", self.only_c().read["tap_first_call_us"])
+
+    def test_s006_the_first_tap_line_with_made_1_is_the_first_call_and_a_count_is_not_a_call(self) -> None:
+        # Wrong if: the first `tap` line is read whether made or not, or the first made one by its `seq` and not by its place in the log.
+        unmade = lambda lines: [x.replace(" made=1 why=made ", " made=0 why=rate ").replace(" call_us=412 ", " call_us=0 ") if x.startswith("tap seq=1 ") else x.replace(" call_us=90 ", " call_us=900 ") if x.startswith("tap seq=2 ") else x for x in lines]  # noqa: E731
+        parts = session_c()
+        parts["taps-free"] = unmade(parts["taps-free"])
+        self.assertEqual("900", self.only_c(parts).read["tap_first_call_us"])
+
+    def test_s006_tap_first_call_us_is_none_where_no_tap_was_made(self) -> None:
+        # Wrong if: no line is printed where none was made, or it says 0, or a scripted run (every tap counted) has a number.
+        bare = lambda lines: [x for x in lines if not x.startswith("tap ")]  # noqa: E731
+        parts = session_c()
+        for key in ("taps-free", "taps-held", "taps-kinds", "owner-taps", "named-taps"):
+            parts[key] = bare(parts[key])
+        self.assertEqual("none", self.only_c(parts).read["tap_first_call_us"])
+        self.assertEqual("none", self.go([(STAMP_ALL, scripted_all())]).read["tap_first_call_us"])
 
 
 if __name__ == "__main__":

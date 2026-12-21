@@ -542,8 +542,11 @@ each tap the page asked for, written when the application's reply (`tapped`, on 
 kind played (1 `generic`, 2 `alignment`, 3 `levelChange`) and `run` is 1 for a tap of a quick run and 0 for a
 single tap, for a kind alone. `made` is 1 where the application called AppKit to make the tap, and `why` says why
 not where it did not: `no_pad` in every run without the pad, `rate` where a tap was made less than 8 ms before,
-`breaker` once a call has taken more than 50 ms in this start. `rx` is the application's clock read just before
-the call (or before the count, where none was made). `touch_at` is the `at` of the channel's message that caused
+`breaker` once the breaker is set in this start. **The breaker**: the first call that makes a tap in a start never
+sets it, however long it takes (AppKit may make its performer ready in that call, and no agent can measure it), and
+its `call_us` is written on its `tap` line like any other; from the second call made in the start on, a call of more
+than 50 ms (more than 50,000 µs: exactly 50,000 does not) sets it, and it is never reset within a start. `rx` is the
+application's clock read just before the call (or before the count, where none was made). `touch_at` is the `at` of the channel's message that caused
 the tap, and `none` for a probe or a kind; `late_ms` is `rx − touch_at`, or `none`. `call_us` is how long the call
 took, in whole microseconds, and 0 where none was made. `held` is 1 where the pad was held as the call was made,
 and `touches` the count of touches down then, resting ones among them. A tap asked for whose reply never comes
@@ -557,7 +560,8 @@ application's clock read as the page plays the press). A press elsewhere writes 
 
 **`taps-off why=<slow or not_felt> at=<ms or none> call_us=<µs or none>`.** Once at most, where the taps are
 turned off for the rest of the session: `slow` where the application says that a call took more than 50 ms (with
-that call's `call_us`), and `not_felt` where the owner answered N to `felt_held` and no `taps-off` line stands
+that call's `call_us`; the first call made in a start is never one, since it never sets the breaker, as the `tap`
+line's paragraph says), and `not_felt` where the owner answered N to `felt_held` and no `taps-off` line stands
 before it. A cause that comes once a `taps-off` line stands writes nothing more. `at` is the leg's time where a
 leg runs, else `none`. After it, no part asks for a tap: the leg in which a `slow` line comes goes on to its end
 with no tap and its questions are asked as usual, and the parts still to come that need a tap are left out (the
@@ -809,7 +813,9 @@ set of asks not yet answered is not logged, so that a last ask of a probe or a k
 seen); `read tap_call_us_max <µs>`, the greatest `call_us` among all the `tap` lines (0 where there is none); `read
 stops_made <n>`, the count of `tap` lines with `cause=stop` and `made=1`; and `read trackpad_<key> <value>` for each
 of the four settings of the `trackpad` line (`force_suppressed`, `actuate_detents`, `actuation_strength`,
-`first_click_threshold`), the value as written, `none` included.
+`first_click_threshold`), the value as written, `none` included; and `read tap_first_call_us <µs or none>`, the
+`call_us` of the session's first `tap` line with `made=1` (first as the lines stand in the log), or `none` where
+there is none (a scripted run has none, since it makes no tap).
 
 **A leg's numbers.** Frames with `at` under 1000 are left out of everything but what a rule below
 says of "every frame" (a frame with `at=1000` is in). Of the rest, in a leg named `far-60k`, the
@@ -1362,7 +1368,14 @@ verdict out from the line's own fields and holds the fields to the played path:
 - The pure tests of `tests/logic.rs` pass (statement 17's run of them) and `tests/logic.rs` tries the tap's decision:
   it holds the names `decide` and `ends_at_tap`, the three reasons as quoted words (`"no_pad"`, `"breaker"` and
   `"rate"`), `Decision::Count` and `Decision::Make`, a call 7.9 ms after the last made (written `7.9`, or `7900` in
-  microseconds) and one 8 ms after (a number 8, or `FLOOR_MS`), and `ends_at_tap(false)` and `ends_at_tap(true)`.
+  microseconds) and one 8 ms after (a number 8, or `FLOOR_MS`), and `ends_at_tap(false)` and `ends_at_tap(true)` It also tries the
+  breaker's decision, the pure function `breaks(call_us, first)` of `rules.rs`, which takes the call's microseconds
+  (a `u64`) and whether it is the first call that makes a tap in the start, and says whether the call sets the
+  breaker: false for a first call of any length, true for a later call of more than 50,000, false for one of exactly
+  50,000. `tests/logic.rs` holds the name `breaks` and calls of it as `breaks(<microseconds>, true)` for a first call and
+  `breaks(<microseconds>, false)` for a later one (`_` in the number and a `u64` suffix allowed), among them a first
+  call of more than 50,000 (200,000 is the lead's case) and a later one of more than 50,000 (50,001). The test reads
+  them by text, as it reads the other names; the cases are tried by the pure tests that pass.
 
 ### The lines of a scripted run alone
 

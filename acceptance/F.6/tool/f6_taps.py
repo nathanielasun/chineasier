@@ -8,6 +8,8 @@ made up by hand without a run (`test_s020_taps.py` holds a log of that kind for 
 
 from __future__ import annotations
 
+import re
+
 Line = tuple[str, dict[str, str]]
 PASS_OR_STOP = ("pass", "stop")
 
@@ -218,4 +220,26 @@ def never_made(log: list[Line], pad: list[dict[str, object]]) -> list[str]:
     for x in pad:
         if x.get("kind") == "tap" and (x.get("made"), x.get("why")) != (0, "no_pad"):
             out.append(f"pad.jsonl tap {x.get('seq')}: made={x.get('made')} why={x.get('why')}")
+    return out
+
+
+# `breaks(call_us, first)`: the pure function of `rules.rs` that says whether a call of that many microseconds sets the breaker
+# (SESSION.md, "What statement 20 holds the taps of a scripted run to"). A call of it is read by its text: a whole number of
+# microseconds (`_` and a `u64` suffix allowed) and the word `true` or `false`.
+BREAKS_CALL = re.compile(r"(?<![A-Za-z0-9_])breaks\(\s*([0-9][0-9_]*)(?:u64)?\s*,\s*(true|false)\s*\)")
+BREAKER_US = 50_000
+
+
+def breaks_tried(text: str) -> list[str]:
+    """What `tests/logic.rs` (comments left out) lacks of the cases of `breaks`: a call of `breaks(` at all, a first call of
+    more than 50,000 microseconds (the second argument `true`), which does not break, and a later call of more than 50,000
+    (`false`), which does. An empty list says the cases are there."""
+    calls = [(int(n.replace("_", "")), first == "true") for n, first in BREAKS_CALL.findall(text)]
+    out = []
+    if "breaks(" not in text:
+        return ["tests/logic.rs does not try `breaks(`"]
+    if not any(us > BREAKER_US and first for us, first in calls):
+        out.append("tests/logic.rs does not try a first call of more than 50,000 microseconds (`breaks(<number>, true)`)")
+    if not any(us > BREAKER_US and not first for us, first in calls):
+        out.append("tests/logic.rs does not try a later call of more than 50,000 microseconds (`breaks(<number>, false)`)")
     return out
