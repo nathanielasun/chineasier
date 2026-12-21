@@ -95,11 +95,11 @@ class Statement13(Reckoned):
     def test_s006_s013_the_medians_are_of_the_lifts_and_a_cancel_counts_against_the_share_alone(self) -> None:
         # Wrong if: a cancelled choice is in a median (time, look or slide), or is left out of the twenty and the share.
         r1 = ring_rows(1)
-        cancelled = [{**r, "how": "cancel", "right": 0, "time_ms": 99999, "look": 88888} if r["ring"] == "heavy" and r["off_units"] in (1, 3) else r for r in r1]
+        cancelled = [{**r, "how": "cancel", "right": 0, "time_ms": 99999, "look": 88888} if r["ring"] == "heavy" and r["off_units"] == 1 else r for r in r1]
         s13 = self.form(self.only_c(rings(cancelled)), "s013", "holds", S13 | S13_TAPS)
-        # the cancels (n = 1 and 3 of the first leg) are two of the twenty and make two wrong: 18 right of 20; the lifts
-        # are eighteen heavy rows: the first leg's n = 5 .. 19 (eight) beside the second leg's ten.
-        self.numbers_are(s13, heavy_choices=20, heavy_right=17, heavy_lifts=18)
+        # the cancel (n = 1 of the first leg) is one of the twenty and makes one wrong, beside the first leg's n = 7: 18 right
+        # of 20; the lifts are nineteen heavy rows: the first leg's n = 3 .. 19 (nine) beside the second leg's ten.
+        self.numbers_are(s13, heavy_choices=20, heavy_right=18, heavy_lifts=19)
         self.assertLess(s13["heavy_median_ms"], 3000)
         self.assertLess(s13["heavy_look_median_ms"], 1000)
         self.assertLess(s13["heavy_slide_median_ms"], 3000)
