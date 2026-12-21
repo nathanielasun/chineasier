@@ -1260,11 +1260,12 @@ the harness can write: the line `taps-off why=slow` stands in `taps-free` (its l
 and `named-taps` is sat with no tap (`taps form=0`, its choices `taps=0`, no `pass` or `tap` line). Its statement 19
 **fails**, with `taps_off_slow` for its one number. Its statements 13 and 15 read their own legs, which the slow
 line does not touch, and give the verdict that those legs give. Its statement 18 gives no result, naming
-`taps-held`, since the leg is not there. A slow call in `taps-held` leaves the same, but for the leg `taps-held`,
-the answer `felt_held` and the kinds' answers not being left out (the leg and `felt_held` stand, with the taps made
-until the call, and `taps-kinds` and `owner-taps` do not): statement 19 fails in the same way, and statement 18 is
-worked as its rule says, which gives no result naming `taps` where fewer than six taps were made with the pad held
-and a touch down (the harness asks for no more after the slow call).
+`taps-held`, since the leg is not there. A slow call in `taps-held` leaves the same, except that the leg
+`taps-held` and the answer `felt_held` stand (with the taps made until the call); `taps-kinds`, its three answers and
+`owner-taps` do not. The kinds' answers are among the numbers of statement 19 only where the call came in
+`taps-kinds`. Statement 19 fails in the same way, and statement 18 is worked as its rule says, which gives no result
+naming `taps` where fewer than six taps were made with the pad held and a touch down (the harness asks for no more
+after the slow call).
 
 ## `pad.jsonl`, beside `session.log`
 
