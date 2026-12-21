@@ -21,8 +21,9 @@
 //! `take_click` sends one `click` message on the pad's channel, the core let go first, so that the
 //! page can pick a word at the down. A pressure line keeps its time and stage in the core for them.
 //! The scripted run's clicks and their pressure are played into `take_click` and `take_pressure`
-//! (`played.rs`), which take the real ones. Nothing here makes an event, posts one to the system,
-//! or calls on the cursor.
+//! (`played.rs`), which take the real ones. A Look Up asked of the pad's view writes its
+//! `quicklook` line here and goes nowhere ([`quicklook`]). Nothing here makes an event, posts one
+//! to the system, or calls on the cursor.
 
 use objc2_app_kit::{NSEvent, NSEventPhase, NSTouchPhase, NSView};
 use serde_json::{Value, json};
@@ -400,4 +401,15 @@ pub fn take_click(t: f64, rx: f64, edge: &str, stage: isize) {
         );
         stream::send(json!({"kind": "click", "edge": "up", "at": t, "rx": rx, "stage_max": stage_max}));
     }
+}
+
+/// Look Up asked of the pad's view (`quickLookWithEvent:`, the plan of round 5d, section 3, and its
+/// choice L14), which the view passes nowhere: its `quicklook` line in `pad.jsonl`, and nothing sent.
+/// No rule reads the line; it shows that the system asked. It is no activity for the idle clock, and
+/// it holds nothing and lets nothing go. Main thread.
+pub fn quicklook(event: &NSEvent) {
+    let rx = now_ms();
+    let t = event.timestamp() * 1000.0;
+    let stroke = core::with(|core| core.pen.current()).map_or(-1, |s| s as i64);
+    log::put("quicklook", fields! {"t" => t, "rx" => rx, "stroke" => stroke});
 }
