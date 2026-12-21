@@ -12,7 +12,8 @@ scripted run, which goes through the parts of the three), `both` (a scripted run
 which went through the parts of 5a and 5b) or `sleep`. Each statement takes its parts from the rounds
 its rule names: 3, 5, 11, 12 and 16 from round 5a; 4 from the session of `sleep` where one is given,
 else from round 5a; 1, 2 and 9 from round 5a and round 5b, each leg and answer from the session of its
-own round; 13, 14 and 15 from round 5b. A result carries the commit of the session of the last round it draws
+own round; 14 and 15 from round 5b; 13 from round 5c, with round 5b's figures beside it
+where a session of 5b is given. A result carries the commit of the session of the last round it draws
 on. A statement whose round was not given has no result, and says which. Two sessions of one round,
 a scripted session beside any other, and a session of `both` or `all` that is not scripted are
 refused with status 2, and nothing is written.
@@ -143,7 +144,7 @@ DRAWS_ON = {
     9: ("5a", "5b"),
     11: ("5a",),
     12: ("5a",),
-    13: ("5b",),
+    13: ("5c",),
     14: ("5b",),
     15: ("5b",),
     16: ("5a",),
@@ -154,6 +155,14 @@ POWER_BARS = {1: ("5a", "5b"), 2: ("5a", "5b"), 15: ("5b",)}
 NAMED_CHOICES = 20
 RIGHT_IN_10 = 9
 NAMED_MEDIAN_UNDER = 3000
+#: Statement 13 of round 5c: its two legs of twenty named tiles each, the ring its rule is of, and the ring of a line
+#: that names none (round 5b's lines).
+RING_LEGS = ("named-rings-1", "named-rings-2")
+RINGS = ("heavy", "thin")
+RING_RULED = "heavy"
+RING_UNNAMED = "thin"
+#: The counts of a ring's words by their characters: one to four, and five or more.
+CHARS_APART = 4
 #: Statement 14: `family_rest_ms` as file 08 section 4.16 starts it, where the session has no answer.
 FAMILY_REST_MS = Decimal(180)
 #: Statement 15: the lightings of each of the two legs, the least words and the longest arrival.
@@ -256,6 +265,11 @@ class Leg:
         self.choices: list[dict[str, str]] = []
         self.families: list[dict[str, str]] = []
         self.sets: list[dict[str, str]] = []
+        #: Round 5c's `tap` lines that stand among the leg's lines, whatever leg their `leg=` names.
+        self.taps_among: list[dict[str, str]] = []
+        #: Round 5c's `tap` lines of the leg: those whose `leg=` names it, the reply of an ask that came after the leg
+        #: ended among them (`Session` gives each to the last leg of the name it carries, else to the leg it stands in).
+        self.taps: list[dict[str, str]] = []
         #: A `pad` line with `on=0`, a number for `at` and a cause other than `page` stands among its lines.
         self.cut = False
 
@@ -302,6 +316,10 @@ class Session:
         self.context: dict[str, Decimal] | None = None
         #: Whether the session was the sleep part alone: `alone part=sleep`.
         self.alone = False
+        #: Every `tap` line of round 5c, in the order of the file.
+        self.taps: list[dict[str, str]] = []
+        #: The last leg of each name so far, to which a line that names its leg by `leg=` is given.
+        last_of: dict[str, Leg] = {}
         leg: Leg | None = None
         #: The last `stage` line so far, which a `leg` line keeps.
         stage: dict[str, Decimal] | None = None
@@ -354,6 +372,7 @@ class Session:
                 if "name" in found:
                     leg = Leg(found["name"], found, stage)
                     self.legs.append(leg)
+                    last_of[leg.name] = leg
                 else:
                     leg = None
             elif keyword == "done":
@@ -377,6 +396,15 @@ class Session:
                     {"select": leg.selects, "target": leg.targets, "choice": leg.choices, "family": leg.families}[
                         keyword
                     ].append(found)
+            elif keyword == "tap":
+                # The page writes it when the application's reply comes, which may be after the leg that asked has ended:
+                # its `leg=` names the leg that asked, and the line is that leg's wherever it stands.
+                self.taps.append(found)
+                if leg is not None:
+                    leg.taps_among.append(found)
+                owner = last_of.get(found.get("leg", ""), leg)
+                if owner is not None:
+                    owner.taps.append(found)
             elif keyword == "pad":
                 # Only a let-go with a time in a leg, by anything but the page itself, cuts the leg short.
                 at = number(found.get("at", ""))
@@ -959,28 +987,111 @@ def named_numbers(leg: Leg) -> dict[str, Decimal | int]:
     return {f"{base}_{key}": value for key, value in stats.items()}
 
 
-def statement_13(b: Session) -> Reckoning:
+def ring_of(line: dict[str, str]) -> str:
+    """The ring of a `target` or `choice` line: `thin` where it names none, as round 5b's lines do."""
+    return line.get("ring", RING_UNNAMED)
+
+
+def differences(lines: list[dict[str, str]], later: str, earlier: str) -> list[Decimal]:
+    """Over the lines where both fields are numbers, the one less the other, on the decimals as written."""
+    out = []
+    for line in lines:
+        a, b = number(line.get(later, "")), number(line.get(earlier, ""))
+        if a is not None and b is not None:
+            out.append(a - b)
+    return out
+
+
+def ring_numbers(choices: list[dict[str, str]], targets: list[dict[str, str]]) -> dict[str, Decimal | int]:
+    """Statement 13's sixteen numbers of a set of named tiles, from its `choice` and `target` lines: the medians of
+    time, look and slide over the choices that ended at a lift, those of the distances over every choice, the median
+    width of the blocks and the count of the words by their characters over the targets."""
+    lifts = [c for c in choices if c.get("how") == "lift"]
+    right = sum(1 for c in choices if c.get("right") == "1")
+    stats: dict[str, Decimal | int] = {
+        "choices": len(choices),
+        "right": right,
+        "right_share": share(right, len(choices)),
+        "lifts": len(lifts),
+        "median_ms": median_or_0(numbers_in(lifts, "time_ms")),
+        "look_median_ms": median_or_0(differences(lifts, "first_at", "shown_at")),
+        "slide_median_ms": median_or_0(differences(lifts, "end_at", "first_at")),
+        "slid_share": share(sum(1 for c in choices if c.get("slid") == "1"), len(choices)),
+        "off_units_median": median_or_0(numbers_in(choices, "off_units")),
+        "off_mm_median": median_or_0(numbers_in(choices, "off_mm")),
+        "mm_w_median": median_or_0(numbers_in(targets, "mm_w")),
+    }
+    chars = numbers_in(targets, "chars")
+    for k in range(1, CHARS_APART + 1):
+        stats[f"chars_{k}"] = sum(1 for x in chars if x == k)
+    stats[f"chars_{CHARS_APART + 1}_or_more"] = sum(1 for x in chars if x > CHARS_APART)
+    return stats
+
+
+def beside_b(b: Session | None, c: Session) -> Session | None:
+    """The session of round 5b whose figures stand beside a statement of round 5c: one given apart from the session of
+    5c. A scripted run of all three rounds is one session, whose legs of a name shared by 5b and 5c are 5c's, so its
+    own 5b figures are not set beside."""
+    return b if b is not None and b is not c else None
+
+
+def b_sentence(b: Session) -> str:
+    return f"Round 5b's figures beside it come from {b.stamp} on {b.commit}."
+
+
+def statement_13(c: Session, b: Session | None) -> Reckoning:
+    """Round 5c's: the two legs of named tiles, each taken by its `leg` line alone (the last not cut short), the rule
+    held of the heavier ring's twenty choices, the thin ring's figures, `named-taps`' and round 5b's beside it."""
     r = Reckoning(13)
-    leg = b.leg("owner-named")
-    if leg is None:
-        r.lack("owner-named", "the leg is not in the session, or has no frame from 1000 ms on, or every run of it was cut short")
-    else:
-        r.numbers.update(named_numbers(leg))
-        if leg.stage is not None:
-            r.numbers["stage_width"] = leg.stage["width"]
-            r.numbers["stage_height"] = leg.stage["height"]
-        if len(leg.choices) != NAMED_CHOICES:
-            r.lack("choices", f"{len(leg.choices)} choice lines in the leg, not {NAMED_CHOICES}")
-    # The leg at 12 px to a unit is given beside, in no rule, and its absence is no part missing.
-    twelve = b.leg("owner-named-12")
-    if twelve is not None:
-        r.numbers.update(named_numbers(twelve))
+    legs = []
+    for name in RING_LEGS:
+        leg = c.any_leg(name)
+        if leg is None:
+            r.lack(name, "the leg is not in the session, or every run of it was cut short")
+        else:
+            legs.append(leg)
+    choices = [x for leg in legs for x in leg.choices]
+    targets = [x for leg in legs for x in leg.targets]
+    for ring in RINGS:
+        mine = ring_numbers([x for x in choices if ring_of(x) == ring], [x for x in targets if ring_of(x) == ring])
+        r.numbers.update({f"{ring}_{key}": value for key, value in mine.items()})
+    first = c.any_leg(RING_LEGS[0])
+    if first is not None:
+        r.numbers["char_height_pt"] = first.height * first.p_from if first.height is not None and first.p_from is not None else 0
+        if first.stage is not None:
+            r.numbers["stage_width"] = first.stage["width"]
+            r.numbers["stage_height"] = first.stage["height"]
+    short = [f"{leg.name} has {len(leg.choices)}" for leg in legs if len(leg.choices) != NAMED_CHOICES]
+    ruled = r.numbers[f"{RING_RULED}_choices"]
+    if short or ruled != NAMED_CHOICES:
+        told = "; ".join(short) if short else f"the two legs have {ruled} choice lines with ring={RING_RULED}"
+        r.lack("choices", f"{told}, not {NAMED_CHOICES}")
+    # A tap in a leg of the rings, by a choice made with the taps on or by a `tap` line among its lines or naming it,
+    # means its choices were not made as the rule says.
+    tapped = [x for x in choices if number(x.get("taps", "0")) != 0]
+    among = [x for leg in legs for x in leg.taps_among] + [x for x in c.taps if x.get("leg") in RING_LEGS]
+    if tapped or among:
+        r.lack("taps", "a choice of a leg of the rings was made with the taps on, or a tap line stands in it or names it")
+    # The leg of named tiles with the taps kept is given beside, in no rule, and its absence is no part missing.
+    with_taps = c.any_leg("named-taps")
+    if with_taps is not None and with_taps.choices:
+        mine = ring_numbers(with_taps.choices, with_taps.targets)
+        r.numbers.update({f"named_taps_{key}": value for key, value in mine.items()})
+    # Round 5b's two legs of named tiles, each worked out as round 5b's statement 13 worked them out.
+    b = beside_b(b, c)
+    if b is not None:
+        for name in ("owner-named", "owner-named-12"):
+            leg = b.any_leg(name)
+            if leg is not None and leg.choices:
+                r.numbers.update(named_numbers(leg))
+        r.notes.append(b_sentence(b))
     if not r.missing:
         n = r.numbers
+        heavy = f"{RING_RULED}_"
         r.holds = (
-            n["owner_named_choices"] == NAMED_CHOICES
-            and n["owner_named_right"] * 10 >= RIGHT_IN_10 * n["owner_named_choices"]
-            and n["owner_named_median_ms"] < NAMED_MEDIAN_UNDER
+            n[heavy + "choices"] == NAMED_CHOICES
+            and n[heavy + "right"] * 10 >= RIGHT_IN_10 * n[heavy + "choices"]
+            and n[heavy + "median_ms"] < NAMED_MEDIAN_UNDER
         )
     return r
 
@@ -1153,7 +1264,7 @@ class Given:
         return next((round_ for round_ in DRAWS_ON[statement] if self.of(round_) is None), None)
 
     def reckon(self, statement: int) -> Reckoning:
-        a, b = self.a, self.b
+        a, b, c = self.a, self.b, self.c
         if statement == 4:
             return statement_4(self.sleep or a)
         return {
@@ -1164,7 +1275,7 @@ class Given:
             9: lambda: statement_9(a, b),
             11: lambda: statement_11(a),
             12: lambda: statement_12(a),
-            13: lambda: statement_13(b),
+            13: lambda: statement_13(c, b),
             14: lambda: statement_14(b),
             15: lambda: statement_15(b),
             16: lambda: statement_16(a),
