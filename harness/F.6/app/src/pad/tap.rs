@@ -14,6 +14,11 @@
 //!   is its guard, `rules::ends_at_tap`, which ends the process with 87 before any call in a run
 //!   without the pad, so that a path that ever came round `decide` would show itself by the status.
 //!   No other file names AppKit's haptic types.
+//! - Two guards of a run with the pad, which `decide` reads: no tap is made within
+//!   `rules::FLOOR_MS` of the last one made (`rate`), and once a call has taken longer than
+//!   `rules::BREAKER_US` every later tap of the start is counted (`breaker`) and the page is told,
+//!   once, on the channel (`taps-off`, `why` `slow`), so that a call that blocks the main thread
+//!   cannot go on costing frames.
 //! - The reading of four of the system's settings of the trackpad, which the page writes into the
 //!   `trackpad` line (harness/F.6/SESSION.md, "Round 5c's lines"), so that where no tap is felt the
 //!   lead can see at once whether the system's own switch was off. Each is read by running
@@ -31,8 +36,8 @@
 
 use std::io::Read as _;
 use std::process::{Command, Stdio};
-use std::sync::OnceLock;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use objc2_app_kit::{
@@ -85,6 +90,22 @@ impl Pattern {
     }
 }
 
+/// Whether a call of this start has taken longer than `rules::BREAKER_US`, after which every tap is
+/// counted (`breaker`).
+static BROKEN: AtomicBool = AtomicBool::new(false);
+/// The application's clock, read just before the call, of the last tap made in this start.
+static LAST_MADE: Mutex<Option<f64>> = Mutex::new(None);
+
+/// How long before `rx` the last tap of this start was made, or none before the first.
+fn since_last_made(rx: f64) -> Option<f64> {
+    LAST_MADE.lock().unwrap_or_else(PoisonError::into_inner).map(|at| rx - at)
+}
+
+/// Keeps `rx` as the moment of the last tap made.
+fn note_made(rx: f64) {
+    *LAST_MADE.lock().unwrap_or_else(PoisonError::into_inner) = Some(rx);
+}
+
 /// One tap asked for by the page, as `pad_tap` hands it over: `seq`, its number in the session;
 /// `pattern`; `cause`, the page's word for what asked (`tile`, `stop`, `probe` or `kind`); and
 /// `touch_at`, the `at` of the channel's message that caused it, where one did. Main thread.
@@ -97,9 +118,18 @@ pub fn ask(seq: u64, pattern: Pattern, cause: &str, touch_at: Option<f64>) {
     let touches = crate::core::with(|core| core.live.len());
     let held = crate::mode::ON.load(Ordering::SeqCst);
     let rx = now_ms();
-    let decision = rules::decide(crate::run::pad(), false, None);
+    let decision = rules::decide(crate::run::pad(), BROKEN.load(Ordering::SeqCst), since_last_made(rx));
     let (made, why, call_us): (i32, &str, u64) = match decision {
-        Decision::Make => (1, "made", actuate(pattern)),
+        Decision::Make => {
+            let call_us = actuate(pattern);
+            note_made(rx);
+            if call_us > rules::BREAKER_US {
+                // Only `Make` reaches here, and none comes once the breaker is set: the page is told once.
+                BROKEN.store(true, Ordering::SeqCst);
+                stream::send(json!({ "kind": "taps-off", "why": "slow", "call_us": call_us }));
+            }
+            (1, "made", call_us)
+        }
         Decision::Count(why) => (0, why, 0),
     };
     log::put(
