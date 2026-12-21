@@ -1233,13 +1233,30 @@ where the line before them asked for a tap (`seq` a number) and their `touch_at`
 `touch_at`); and `over_20_share_taps` and `over_20_share_free` (the share of the leg's `frame` lines with `ms` over 20
 among those with `taps` of 1 or more, and among those with none, each 0 where there are no such frames).
 
-It **fails** where `tap_form` is 0 (the owner does not want the taps), or where a `taps-off` line with `why=slow` stands
-anywhere in the session, since a call took more than 50 ms; the leg and the answers `tap_form` must be there for a
-verdict of either (otherwise no result, naming the first part lacking). Otherwise it **holds** where `kept_taps` is at
+It **fails** where a `taps-off` line with `why=slow` stands anywhere in the session, since a call to make a tap took
+more than 50 ms: with or without the leg `owner-taps` and the answer `tap_form`, since the harness leaves the leg out
+after a slow call in `taps-free`, `taps-held` or `taps-kinds`, and the taps did not come in time all the same. It
+also **fails** where `tap_form` is 0 (the owner does not want the taps); for that verdict alone the leg and the answer
+`tap_form` must be there (otherwise no result, naming the first part lacking). Where a slow line stands and the leg
+`owner-taps` is not there, the numbers are `taps_off_slow` (1) and, each where the session holds the answer,
+`patterns_differ`, `softest` and `main_kind`; the others need the leg or its answers and are not given. Where the leg
+is there, a slow line fails it likewise, with the numbers that the leg and its answers give. Otherwise it **holds** where `kept_taps` is at
 least 20, `kept_fast` is at least 1, the `pass` lines of the leg stand on both sheets, `tap_late` and `tap_too_many` are
 0 and `fast_softer` is 1; and **fails** where those parts are there and one of the three answers is the other way. In
 a scripted run the command prints the numbers that need no answer: `taps_off_slow`, `stops_*`, `form_*`, `late_*`,
 `call_us_max`, `passings_back` and `over_20_share_*`.
+
+**A slow call in `taps-free`, and statements 13, 15 and 18.** The session a slow call in `taps-free` leaves is one
+the harness can write: the line `taps-off why=slow` stands in `taps-free` (its leg goes on with no tap, and
+`felt_free` is answered as usual), no `taps-held`, `taps-kinds` or `owner-taps` follows and none of their answers,
+and `named-taps` is sat with no tap (`taps form=0`, its choices `taps=0`, no `pass` or `tap` line). Its statement 19
+**fails**, with `taps_off_slow` for its one number. Its statements 13 and 15 read their own legs, which the slow
+line does not touch, and give the verdict that those legs give. Its statement 18 gives no result, naming
+`taps-held`, since the leg is not there. A slow call in `taps-held` leaves the same, but for the leg `taps-held`,
+the answer `felt_held` and the kinds' answers not being left out (the leg and `felt_held` stand, with the taps made
+until the call, and `taps-kinds` and `owner-taps` do not): statement 19 fails in the same way, and statement 18 is
+worked as its rule says, which gives no result naming `taps` where fewer than six taps were made with the pad held
+and a touch down (the harness asks for no more after the slow call).
 
 ## `pad.jsonl`, beside `session.log`
 

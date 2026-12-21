@@ -109,9 +109,11 @@ class Statement19(Reckoned):
         self.numbers_are(s19, tap_form=0)
 
     def test_s006_s019_a_taps_off_slow_line_fails_wherever_it_stands(self) -> None:
-        # Wrong if: only the leg's own lines are read, or the failure is none where the rest holds.
+        # Wrong if: only the leg's own lines are read, or the failure is none where the rest holds. Each session is one the harness
+        # can write: a slow call in `owner-taps` still writes `tap_form` and the rest, and one in `named-taps` follows the leg. A slow
+        # call in `taps-held` is followed by no `owner-taps`, and is tried in `test_s006_c_slow.py`.
         line = "taps-off why=slow at=12345 call_us=61000"
-        for where in ("taps-held", "owner-taps", "named-taps"):
+        for where in ("owner-taps", "named-taps"):
             with self.subTest(part=where):
                 parts = session_c()
                 parts[where] = parts[where][:-1] + [line] + parts[where][-1:]
