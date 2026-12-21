@@ -84,21 +84,52 @@ class ReadLines(Reckoned):
 
     def test_s006_the_first_call_that_made_a_tap_is_printed_as_tap_first_call_us(self) -> None:
         # Wrong if: the greatest call is printed in its place, or the line of a later tap, or no line at all (lead's decision 13).
-        # A first made tap of 61,234 us and a later one of 900: the first call never sets the breaker, however long it takes.
-        first = lambda lines: [x.replace(" call_us=412 ", " call_us=61234 ") if x.startswith("tap seq=1 ") else x.replace(" call_us=90 ", " call_us=900 ") if x.startswith("tap seq=2 ") else x for x in lines]  # noqa: E731
+        # Session 1 (first call small, a later one greater) is the one that a reckoning printing the greatest call fails; session 2
+        # (first call slow, later ones small) is the one that a reckoning printing a later call fails, and is the case the decision
+        # repairs: the first call never sets the breaker, however long it takes.
+        def calls(**by_seq: int):
+            def edit(lines: list[str]) -> list[str]:
+                out = []
+                for x in lines:
+                    m = re.match(r"tap seq=(\d+) ", x)
+                    if m and f"s{m.group(1)}" in by_seq:
+                        x = re.sub(r" call_us=\d+ ", f" call_us={by_seq[f's{m.group(1)}']} ", x)
+                    out.append(x)
+                return out
+            return edit
+
         parts = session_c()
-        parts["taps-free"] = first(parts["taps-free"])
+        parts["taps-free"] = calls(s1=412, s2=900, s4=61000)(parts["taps-free"])
+        out = self.only_c(parts)
+        self.assertEqual("412", out.read["tap_first_call_us"])
+        self.assertEqual("61000", out.read["tap_call_us_max"])
+        parts = session_c()
+        parts["taps-free"] = calls(s1=61234, s2=900)(parts["taps-free"])
         out = self.only_c(parts)
         self.assertEqual("61234", out.read["tap_first_call_us"])
         self.assertEqual("61234", out.read["tap_call_us_max"])
         self.assertEqual("412", self.only_c().read["tap_first_call_us"])
 
     def test_s006_the_first_tap_line_with_made_1_is_the_first_call_and_a_count_is_not_a_call(self) -> None:
-        # Wrong if: the first `tap` line is read whether made or not, or the first made one by its `seq` and not by its place in the log.
-        unmade = lambda lines: [x.replace(" made=1 why=made ", " made=0 why=rate ").replace(" call_us=412 ", " call_us=0 ") if x.startswith("tap seq=1 ") else x.replace(" call_us=90 ", " call_us=900 ") if x.startswith("tap seq=2 ") else x for x in lines]  # noqa: E731
+        # Wrong if: the first `tap` line is read whether made or not (its call_us is 0 and it is a count), or the greatest made
+        # call is read in place of the first made one. Seq 1 is not made, seq 2 is the first made (900), seq 4 is greater (61,000).
+        def edit(lines: list[str]) -> list[str]:
+            out = []
+            for x in lines:
+                if x.startswith("tap seq=1 "):
+                    x = x.replace(" made=1 why=made ", " made=0 why=rate ").replace(" call_us=412 ", " call_us=0 ")
+                elif x.startswith("tap seq=2 "):
+                    x = x.replace(" call_us=90 ", " call_us=900 ")
+                elif x.startswith("tap seq=4 "):
+                    x = x.replace(" call_us=90 ", " call_us=61000 ")
+                out.append(x)
+            return out
+
         parts = session_c()
-        parts["taps-free"] = unmade(parts["taps-free"])
-        self.assertEqual("900", self.only_c(parts).read["tap_first_call_us"])
+        parts["taps-free"] = edit(parts["taps-free"])
+        out = self.only_c(parts)
+        self.assertEqual("900", out.read["tap_first_call_us"])
+        self.assertEqual("61000", out.read["tap_call_us_max"])
 
     def test_s006_tap_first_call_us_is_none_where_no_tap_was_made(self) -> None:
         # Wrong if: no line is printed where none was made, or it says 0, or a scripted run (every tap counted) has a number.
