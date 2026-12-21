@@ -8,9 +8,10 @@ sets, and for statement 18 alone the session's `pad.jsonl` besides, works out th
 statements 1 to 5, 9, 11 to 16, 18 and 19, applies each statement's rule, and writes `sNNN.json` into
 the results folder, in the form of `acceptance/README.md`.
 
-Each session's `session` line names its round (`5a` where it names none): `5a`, `5b`, `5c`, `all` (a
-scripted run, which goes through the parts of the three), `both` (a scripted run of round 5b's code,
-which went through the parts of 5a and 5b) or `sleep`. Each statement takes its parts from the rounds
+Each session's `session` line names its round (`5a` where it names none): `5a`, `5b`, `5c`, `5d`, `all` (a
+scripted run, which goes through the parts of the four; one made by round 5c's code went through the first three),
+`both` (a scripted run of round 5b's code, which went through the parts of 5a and 5b) or `sleep`. A session of each
+of the four rounds may be given together. Each statement takes its parts from the rounds
 its rule names: 3, 5, 11, 12 and 16 from round 5a; 4 from the session of `sleep` where one is given,
 else from round 5a; 1, 2 and 9 from round 5a and round 5b, each leg and answer from the session of its
 own round; 14 from round 5b; 13, 15, 18 and 19 from round 5c, with round 5b's figures beside 13
@@ -145,11 +146,12 @@ SLIDE_LEGS = ("slide-far", "slide-read", "slide-near")
 #: The answers of statement 12, in the order its parts are listed.
 READING_ANSWERS = ("read_px_low", "read_px_high", "char_height", "unmet_ink", "readable", "pale_readable")
 #: The rounds a `session` line may name, and the round of a line that names none. `both` is a scripted run of
-#: rounds 5a and 5b, as round 5b's code wrote it; `all` a scripted run of the three, as round 5c's code writes it.
-ROUNDS = ("5a", "5b", "5c", "both", "all", "sleep")
+#: rounds 5a and 5b, as round 5b's code wrote it; `all` a scripted run of the four, as round 5d's code writes it (one
+#: made by round 5c's code went through the first three, and has no legs of 5d).
+ROUNDS = ("5a", "5b", "5c", "5d", "both", "all", "sleep")
 ROUND_UNNAMED = "5a"
 #: The rounds of which a session is only ever a scripted run, each with the words its refusal names it by.
-SCRIPTED_ROUNDS = {"both": "both rounds", "all": "all three rounds"}
+SCRIPTED_ROUNDS = {"both": "both rounds", "all": "all four rounds"}
 #: The round or rounds each statement draws on, in the order a missing one is named; statement 4
 #: draws on the session of `sleep` instead of round 5a's where one is given.
 DRAWS_ON = {
@@ -1677,8 +1679,9 @@ class Refused(Exception):
 
 
 class Given:
-    """The sessions given, by round: `a` stands for round 5a, `b` for round 5b, `c` for round 5c, `sleep` for the
-    sleep part alone; a scripted run of `all` stands for 5a, 5b and 5c at once, and one of `both` for 5a and 5b."""
+    """The sessions given, by round: `a` stands for round 5a, `b` for round 5b, `c` for round 5c, `d` for round 5d,
+    `sleep` for the sleep part alone; a scripted run of `all` stands for 5a, 5b, 5c and 5d at once (one made before round
+    5d has no legs of 5d, and its statements of 5d lack their legs), and one of `both` for 5a and 5b."""
 
     def __init__(self, sessions: list[Session]) -> None:
         by_round: dict[str, Session] = {}
@@ -1703,12 +1706,13 @@ class Given:
         self.a = by_round.get("5a") or whole
         self.b = by_round.get("5b") or whole
         self.c = by_round.get("5c") or every
+        self.d = by_round.get("5d") or every
         self.sleep = by_round.get("sleep")
         self.scripted = any(session.scripted for session in sessions)
         self.sessions = sessions
 
     def of(self, round_: str) -> Session | None:
-        return {"5a": self.a, "5b": self.b, "5c": self.c}[round_]
+        return {"5a": self.a, "5b": self.b, "5c": self.c, "5d": self.d}[round_]
 
     def lacking(self, statement: int) -> str | None:
         """The first round the statement draws on that was not given."""
@@ -1738,8 +1742,8 @@ class Given:
 
     def commit(self, statement: int) -> str:
         """The commit of the session of the last round the statement draws on, in the order of `DRAWS_ON` (5a, 5b,
-        5c), but the sleep session's for statement 4 where one is given: 5b's for 1, 2, 9 and 14, 5a's for 3, 5, 11,
-        12 and 16, 5c's for 13, 15, 18 and 19."""
+        5c, 5d), but the sleep session's for statement 4 where one is given: 5b's for 1, 2, 9 and 14, 5a's for 3, 5, 11,
+        12 and 16, 5c's for 13, 15 and 18, 5d's for 19 and 21."""
         if statement == 4 and self.sleep is not None:
             return self.sleep.commit
         return self.of(DRAWS_ON[statement][-1]).commit
