@@ -256,6 +256,12 @@ SCRIPTED_SPARED_21 = ("choices",)
 #: line, each printed as written.
 ANSWERS_READ_C = ("felt_free", "rings_confused", "tap_heard")
 TRACKPAD_KEYS = ("force_suppressed", "actuate_detents", "actuation_strength", "first_click_threshold")
+#: The lines for the lead of round 5d: the lag of each of its legs, the two settings of the `trackpad` line it adds, its
+#: answers (each printed as written, where the session holds it), and the two values a click's `rule` may have.
+LEGS_D = ("marks", "click-mid-1", "click-mid-2", "click-tempt", "click-full", "click-12", "click-48", "free")
+TRACKPAD_KEYS_D = ("clicking", "clicking_bt")
+ANSWERS_READ_D = ("mark_seen", "mark_kept", "line_jumped", "click_wrong")
+CLICK_RULES = ("at_press", "back300")
 
 #: The frame rule: the median at most 17 ms, at most 5 in 100 frames over 20 ms, and at most 2
 #: frames over 42 ms.
@@ -435,9 +441,14 @@ class Session:
         self.asks: list[dict[str, str]] = []
         #: The `taps-off` lines: at most one in a session.
         self.taps_off: list[dict[str, str]] = []
-        #: Round 5d's `click` lines (each edge) and `lift` lines, wherever they stand, in the order of the file.
+        #: Round 5d's `click` lines (each edge) and `lift` lines, wherever they stand, in the order of the file, each kind
+        #: alone and the two together with their keyword; and its `wrong` lines.
         self.clicks: list[dict[str, str]] = []
         self.lifts: list[dict[str, str]] = []
+        self.clicks_and_lifts: list[tuple[str, dict[str, str]]] = []
+        self.wrongs: list[dict[str, str]] = []
+        #: The `pad` lines with `on=0`, whatever their `at`, counted by their `cause`, in the order each cause first came.
+        self.letgo: dict[str, int] = {}
         #: The `trackpad` line's fields, as written: the first, where there are several.
         self.trackpad: dict[str, str] | None = None
         #: The last leg of each name so far, to which a line that names its leg by `leg=` is given.
@@ -537,10 +548,13 @@ class Session:
                 if leg is not None:
                     {"pass": leg.passes, "stop": leg.stops, "taps": leg.forms}[keyword].append(found)
             elif keyword in ("show", "wrong"):
+                if keyword == "wrong":
+                    self.wrongs.append(found)
                 if leg is not None:
                     {"show": leg.shows, "wrong": leg.wrongs}[keyword].append(found)
             elif keyword in ("click", "lift"):
                 (self.clicks if keyword == "click" else self.lifts).append(found)
+                self.clicks_and_lifts.append((keyword, found))
                 if leg is not None:
                     (leg.clicks if keyword == "click" else leg.lifts).append(found)
             elif keyword == "taps-off":
@@ -553,6 +567,8 @@ class Session:
                 at = number(found.get("at", ""))
                 if leg is not None and found.get("on") == "0" and at is not None and found.get("cause") != "page":
                     leg.cut = True
+                if found.get("on") == "0" and "cause" in found:
+                    self.letgo[found["cause"]] = self.letgo.get(found["cause"], 0) + 1
             elif keyword == "first":
                 gap = number(found.get("gap_ms", ""))
                 if gap is not None:
@@ -2010,6 +2026,8 @@ def for_the_lead(given: Given) -> list[str]:
                 lines.append(lag_line(leg))
     if given.c is not None:
         lines += for_the_lead_c(given.c, given.b)
+    if given.d is not None:
+        lines += for_the_lead_d(given.d, given.c)
     return lines
 
 
@@ -2048,6 +2066,61 @@ def for_the_lead_c(c: Session, b: Session | None) -> list[str]:
     first_us = number(first.get("call_us", "")) if first is not None else None
     lines.append(f"read tap_first_call_us {'none' if first_us is None else shown(plain(first_us))}")
     return lines
+
+
+def for_the_lead_d(d: Session, c: Session | None) -> list[str]:
+    """Round 5d's lines for the lead, after round 5c's: the largest lag of each of its legs that is present; the two
+    settings of the trackpad it adds, each where the line has it; its answers, each where the session holds it, as
+    given; the W lines; the clicks down of its legs by the rule in force; the lifts that acted; the presses on which the
+    take-back would have picked otherwise; the lines of those two kinds on which the camera moved; the lifts that left
+    another tile than their click picked; and the let-goes by their cause. Where the session of 5d is not the session of
+    5c, its `taps-off` line's cause is printed after 5c's, since `read taps_off` reads every session given."""
+    lines = []
+    for name in LEGS_D:
+        leg = d.read(name)
+        if leg is not None:
+            lines.append(lag_line(leg))
+    if d.trackpad is not None:
+        for key in TRACKPAD_KEYS_D:
+            if key in d.trackpad:
+                lines.append(f"read {key} {d.trackpad[key]}")
+    for name in ANSWERS_READ_D:
+        if name in d.answers_written:
+            lines.append(f"read {name} {d.answers_written[name]}")
+    lines.append(f"read wrong_keys {len(d.wrongs)}")
+    downs = [x for x in d.clicks if x.get("edge") == "down" and x.get("leg", "none") != "none"]
+    for rule in CLICK_RULES:
+        lines.append(f"read click_rule_{rule} {sum(1 for x in downs if x.get('rule') == rule)}")
+    lifts = [x for x in d.lifts if x.get("leg", "none") != "none"]
+    acted = [x for x in lifts if x.get("acted") == "1"]
+    lines.append(f"read lift_acted {len(acted)}")
+    differs = [x for x in downs if x.get("back300", "none") != "none" and x.get("back300") != x.get("at_press")]
+    lines.append(f"read press_back_differs {len(differs)}")
+    lines.append(f"read cam_acted {sum(1 for x in acted + differs if x.get('cam') == '1')}")
+    lines.append(f"read lift_parts_pick {lifts_parting(d)}")
+    for cause, count in d.letgo.items():
+        lines.append(f"read letgo_{cause} {count}")
+    if d is not c:
+        lines.append(f"read taps_off {d.taps_off[0].get('why', 'none') if d.taps_off else 'none'}")
+    return lines
+
+
+def lifts_parting(d: Session) -> int:
+    """The `lift` lines of 5d's legs whose `after_click` names a click that picked a tile and whose `left` is another
+    tile than it picked. The click is the last `click` line with that `n` and `edge=down` before the lift, as the lines
+    stand in the log."""
+    count = 0
+    picked: dict[str, str] = {}
+    for keyword, line in d.clicks_and_lifts:
+        if keyword == "click":
+            if line.get("edge") == "down":
+                picked[line.get("n", "")] = line.get("picked", "none")
+        elif line.get("leg", "none") != "none":
+            tile = picked.get(line.get("after_click", "none"), "none")
+            left = line.get("left", "none")
+            if tile != "none" and left != "none" and left != tile:
+                count += 1
+    return count
 
 
 def main(words: list[str]) -> int:
