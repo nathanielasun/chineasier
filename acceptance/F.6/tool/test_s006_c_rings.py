@@ -56,6 +56,16 @@ class Statement13(Reckoned):
                          heavy_choices=20, thin_choices=20)  # fmt: skip
         self.assertEqual(out.rounds["5c"][1], out.results["s013"]["commit"])
 
+    def test_s006_s013_the_stage_is_the_last_stage_line_before_the_leg_of_named_rings_1(self) -> None:
+        # Wrong if: the first stage line of the session is read, or the last of the file, or one after the leg.
+        before = ["stage kind=file07 width=1200 height=700 ratio=2 window_width=1440 window_height=900 whole=1"]
+        late = ["stage kind=counts width=1400 height=813 ratio=2 window_width=1440 window_height=900 whole=0"]
+        parts = session_c()
+        parts["trial-pad"] = parts["trial-pad"] + before
+        parts["rings-confused"] = late + parts["rings-confused"]
+        s13 = self.form(self.only_c(parts), "s013", "holds", S13 | S13_TAPS)
+        self.numbers_are(s13, stage_width=1200, stage_height=700)
+
     def test_s006_s013_the_rings_are_told_apart_by_the_ring_of_a_line(self) -> None:
         # Wrong if: the heavy ring is the odd n, or the first of the two legs: with the labels swapped the figures swap.
         flipped1 = [{**r, "ring": "thin" if r["ring"] == "heavy" else "heavy"} for r in ring_rows(1)]
