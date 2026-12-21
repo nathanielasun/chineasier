@@ -99,22 +99,34 @@ class Statement19(Reckoned):
 
     def test_s006_s019_nineteen_taps_on_a_sheet_give_no_result_naming_kept_taps_and_twenty_hold(self) -> None:
         # Wrong if: the least is nineteen or twenty-one, or a tap not made, or of cause `key`, is a tap of the sheet.
-        for old, new in (("made=1", "made=0"), ("cause=tile", "cause=key")):
-            with self.subTest(change=new):
-                done = [False]
+        # The good session's `free` has 25 tapped passings on `mid` (the taps of seq 1 to 25) and 24 on `full` (seq 26 to 49), so
+        # spoiling `lose` of a sheet's taps leaves 25 - lose and 24 - lose: nineteen where lose is 6 (mid) or 5 (full), twenty at one less.
+        spoilt = {
+            "not made": lambda x: x.replace("made=1", "made=0").replace("why=made", "why=no_pad").replace("held=1", "held=0"),
+            "cause key": lambda x: x.replace("cause=tile", "cause=key"),
+        }
+        for how, spoil in spoilt.items():
+            for sheet, first, left in (("mid", 1, 25), ("full", 26, 24)):
+                for kept, verdict in ((19, None), (20, "holds")):
+                    with self.subTest(how=how, sheet=sheet, kept=kept):
+                        lose = left - kept
+                        gone = set(range(first, first + lose))
 
-                def mark(free: list[str], old: str = old, new: str = new) -> list[str]:
-                    out = []
-                    for x in free:
-                        if x.startswith("tap seq=") and not done[0] and any(f"seq={n} " in x for n in range(26, 30)):
-                            x = x.replace(old, new)
-                            done[0] = True
-                        out.append(x)
-                    return out
+                        def spoil_taps(free: list[str], gone: set[int] = gone, spoil=spoil) -> list[str]:  # noqa: ANN001
+                            out = []
+                            for x in free:
+                                if x.startswith("tap seq=") and int(x.split()[1].split("=")[1]) in gone:
+                                    x = spoil(x)
+                                out.append(x)
+                            return out
 
-                parts = with_free(mark)
-                s19 = self.only_d(parts)
-                self.assertEqual(["kept-taps"], s19.missing.get("s019"), s19.describe())
+                        out = self.only_d(with_free(spoil_taps))
+                        if verdict is None:
+                            self.assertEqual(["kept-taps"], out.missing.get("s019"), out.describe())
+                            self.assertNotIn("s019", out.results)
+                        else:
+                            self.assertNotIn("s019", out.missing, out.describe())
+                            self.assertEqual("holds", out.results["s019"]["verdict"], out.describe())
 
     def test_s006_s019_a_sheet_with_no_passing_by_gap_gives_no_result_naming_kept_fast(self) -> None:
         # Wrong if: `why=frame` is read as a `gap`, or only one sheet needs one.
