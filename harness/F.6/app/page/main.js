@@ -3252,6 +3252,10 @@ const SCRIPTED_TARGETS = 4;
 const EARLY_MS = 300;
 /** After a choice, how long the sheet stands without a ring before the next tile is named, in ms. */
 const AFTER_CHOICE_MS = 500;
+/** Round 5c's heavier ring is this wide at every size, in px (the plan of round 5c, section 7). */
+const HEAVY_RING_PX = 3;
+/** A scripted run's outer reading of each ring lies this far beyond the ring's inner edge, in px. */
+const RING_OUTER_PX = 2.25;
 /** What the band says beneath the named word from an `early-touch` line until the next touch comes down. */
 const TOO_SOON = "Too soon to count: lift, and touch again.";
 
@@ -3340,14 +3344,8 @@ function playedChoices(scene, hit, camera, targets) {
     const c = centre(t);
     const touch = (after, id, phase, x, y) => ({ at: at + after, id, phase, ...pad(x, y) });
     switch (roles[n - 1]) {
-      case "slide": {
-        const toward = c.x > camera.cx ? -1 : 1;
-        const from = { x: c.x + toward * 3 * block(t).w, y: c.y };
-        const out = [touch(400, 1, "began", from.x, from.y)];
-        for (let s = 1; s <= 10; s++) out.push(touch(400 + 30 * s, 1, "moved", from.x + ((c.x - from.x) * s) / 10, c.y));
-        out.push(touch(760, 1, "ended", c.x, c.y));
-        return out;
-      }
+      case "slide":
+        return slideSteps(scene, camera, t, at);
       case "outside": {
         const o = beside(t) ?? { x: block(t).i + block(t).w + half, y: c.y };
         return [touch(400, 1, "began", c.x, c.y), touch(500, 1, "ended", o.x, o.y)];
@@ -3372,6 +3370,23 @@ function playedChoices(scene, hit, camera, targets) {
 }
 
 /**
+ * The steps of a played touch that finds the tile `t` of `scene` by a slide and lifts on it, from the
+ * moment its clock came, the leg's time `at`: down three blocks away from it, on the side of the
+ * stage's centre, 400 ms after; ten moves to its centre, one each 30 ms; and the lift there at 760 ms.
+ */
+function slideSteps(scene, camera, t, at) {
+  const touch = (after, id, phase, x, y) => ({ at: at + after, id, phase, ...sheetToPad(x, y, camera, stage) });
+  const w = scene.tw[t];
+  const c = { x: scene.ti[t] + w / 2, y: 2 * scene.tj[t] + 1 };
+  const toward = c.x > camera.cx ? -1 : 1;
+  const from = { x: c.x + toward * 3 * w, y: c.y };
+  const out = [touch(400, 1, "began", from.x, from.y)];
+  for (let s = 1; s <= 10; s++) out.push(touch(400 + 30 * s, 1, "moved", from.x + ((c.x - from.x) * s) / 10, c.y));
+  out.push(touch(760, 1, "ended", c.x, c.y));
+  return out;
+}
+
+/**
  * A leg of named tiles (statement 13; the plan of round 5b, section 6, "The named tile"): `mid`
  * still on its middle at `p`, with its targets named one at a time by `showNamed`. Before each is
  * shown the page clears the selection, so that the thick line of the last choice does not stand
@@ -3381,20 +3396,40 @@ function playedChoices(scene, hit, camera, targets) {
  * tile waits; the next touch is the choice's, which ends at its lift, keeping what was selected
  * just before it, or at a cancel. Then the `choice` line, 500 ms of the sheet without a ring, and
  * the next tile. Families do not light here (the plan's O3). A scripted run plays its touches.
+ *
+ * A leg of round 5c gives `roundC` (the plan of round 5c, section 7): `draw(scene, camera)`, which
+ * gives its targets in the order they are named, each `{ tile, ring }`, and `taps()`, the form of the
+ * taps in force, which its `choice` lines write. Each target is shown with its ring, and its `target`
+ * and `choice` lines end with `ring` (and the `choice` with `taps`); a scripted run plays a slide to
+ * each target and a lift on it, and reads back the four readings of the two rings in place of round
+ * 5b's two, and writes no `hit-check` and no `played-outside` line, which are `owner-named`'s.
  */
-async function namedLeg(name, p) {
+async function namedLeg(name, p, roundC = null) {
   const scene = scenes.mid;
   const hit = indexes.mid.hit;
   const tiles = scene.reply.tiles;
   const camera = { cx: 0, cy: 0, p };
-  attempts[name] = (attempts[name] ?? 0) + 1;
-  const targets = chooseTargets(scene, stage, camera, plan.scripted ? SCRIPTED_TARGETS : TARGETS, attempts[name], namedBefore);
+  let targets;
+  /** Each target's ring, in round 5c's legs; null in round 5b's, whose lines name none. */
+  let rings = null;
+  if (roundC) {
+    const drawn = roundC.draw(scene, camera);
+    targets = drawn.map((x) => x.tile);
+    rings = drawn.map((x) => x.ring);
+  } else {
+    attempts[name] = (attempts[name] ?? 0) + 1;
+    targets = chooseTargets(scene, stage, camera, plan.scripted ? SCRIPTED_TARGETS : TARGETS, attempts[name], namedBefore);
+  }
   for (const t of targets) namedBefore.add(t);
   const mmAcross = plan.pad_width_mm / stage.width;
   const mmDown = plan.pad_height_mm / stage.height;
   const node = (t) => (t >= 0 ? tiles[t].node : "none");
   const player = plan.scripted ? new Player(name) : null;
-  const played = player ? playedChoices(scene, hit, camera, targets) : null;
+  const played = !player
+    ? null
+    : roundC
+      ? { steps: (n, at) => slideSteps(scene, camera, targets[n - 1], at), paper: false }
+      : playedChoices(scene, hit, camera, targets);
   const checked = { points: 0, agree: 0 };
   let n = 0;
   /** `next` (the sheet without a ring until `restUntil`), `showing`, `asking` (the clock asked) or `waiting`. */
@@ -3432,6 +3467,7 @@ async function namedLeg(name, p) {
       off_units: off,
       off_mm: off * p * mmAcross,
       p,
+      ...(rings ? { ring: rings[n - 1], taps: roundC.taps() } : {}),
     });
     touch = null;
     showNamed(scene, -1, family);
@@ -3471,6 +3507,7 @@ async function namedLeg(name, p) {
       mm_h: 2 * p * mmDown,
       shown_at: shownAt,
       p,
+      ...(rings ? { ring: rings[n - 1] } : {}),
     });
     phase = "waiting";
     if (touch && !touch.judged) judge();
@@ -3485,7 +3522,7 @@ async function namedLeg(name, p) {
       }
       n += 1;
       select(scene, -1, "script", at);
-      showNamed(scene, targets[n - 1], family);
+      showNamed(scene, targets[n - 1], family, rings ? rings[n - 1] : "thin");
       phase = "showing";
       shownFrame = k;
     } else if (phase === "showing" && k > shownFrame) {
@@ -3501,11 +3538,18 @@ async function namedLeg(name, p) {
    * A scripted run reads back, once each, a pixel in the middle of the ring's width on the right
    * side of the first named tile, in the frame that first draws it, and one in the middle of the line
    * round the first tile selected: each is to be Azurite. Lines that the form does not list.
+   *
+   * In a leg of round 5c it reads, in place of those two, the four readings of the two rings
+   * (harness/F.6/SESSION.md, `marker-check`), each in the frame that first draws the first target of
+   * its ring, before any selection: on the right side of the tile, the middle of the ring's width
+   * (`ring-heavy`, `ring-thin`) and a point 2.25 px beyond its inner edge (`ring-heavy-outer`, in the
+   * heavier ring, and `ring-thin-outer`, on paper beyond the thin one).
    */
-  const marked = { ring: false, selected: false };
-  const readMarker = (what, t, off, width) => {
+  const marked = { ring: false, selected: false, thin: false, heavy: false };
+  /** Reads the pixel `beyond` px outside a line round `t` whose inner edge is `off` units outside its plate. */
+  const readMarker = (what, t, off, beyond) => {
     const x = scene.ti[t] + scene.tw[t] - 0.3 + off;
-    const sx = stage.width / 2 + (x - camera.cx) * p + width / 2;
+    const sx = stage.width / 2 + (x - camera.cx) * p + beyond;
     const sy = stage.height / 2 + (2 * scene.tj[t] + 1 - camera.cy) * p;
     const got = readPixel(app.renderer, sx, sy);
     const diff = Math.max(...AZURITE.map((c, q) => Math.abs(got[q] - c)));
@@ -3513,13 +3557,24 @@ async function namedLeg(name, p) {
   };
   const after = (k) => {
     if (!plan.scripted) return;
-    if (!marked.ring && phase === "showing" && k === shownFrame && scene.selected !== targets[n - 1]) {
+    const first = phase === "showing" && k === shownFrame && scene.selected !== targets[n - 1];
+    if (rings) {
+      const ring = rings[n - 1];
+      if (first && !marked[ring]) {
+        marked[ring] = true;
+        const width = ring === "heavy" ? HEAVY_RING_PX : clamp(0.045 * p, 1.5, 3);
+        readMarker(`ring-${ring}`, targets[n - 1], 0.11, width / 2);
+        readMarker(`ring-${ring}-outer`, targets[n - 1], 0.11, RING_OUTER_PX);
+      }
+      return;
+    }
+    if (!marked.ring && first) {
       marked.ring = true;
-      readMarker("ring", targets[n - 1], 0.11, clamp(0.045 * p, 1.5, 3));
+      readMarker("ring", targets[n - 1], 0.11, clamp(0.045 * p, 1.5, 3) / 2);
     }
     if (!marked.selected && scene.selected >= 0) {
       marked.selected = true;
-      readMarker("selected", scene.selected, 0.07, clamp(0.11 * p, 3, 6));
+      readMarker("selected", scene.selected, 0.07, clamp(0.11 * p, 3, 6) / 2);
     }
   };
 
@@ -3575,7 +3630,7 @@ async function namedLeg(name, p) {
     },
   });
   showNamed(scene, -1, family);
-  if (player) {
+  if (player && !roundC) {
     // Lines that the form does not list: the table's tile under every played point, against every
     // tile tested, and whether a tile with paper beside it took the lift outside.
     line("hit-check", { leg: name, points: checked.points, agree: checked.agree });
