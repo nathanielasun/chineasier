@@ -4,16 +4,17 @@
     python3 harness/F.6/reckon.py --session <folder> [--session <folder> ...] --results <folder> [--replace N[,N...]]
 
 It reads `<session>/session.log` of each session given, in the form that `harness/F.6/SESSION.md`
-sets, works out the numbers of statements 1 to 5, 9 and 11 to 16, applies each statement's rule,
-and writes `sNNN.json` into the results folder, in the form of `acceptance/README.md`.
+sets, and for statement 18 alone the session's `pad.jsonl` besides, works out the numbers of
+statements 1 to 5, 9, 11 to 16 and 18, applies each statement's rule, and writes `sNNN.json` into
+the results folder, in the form of `acceptance/README.md`.
 
 Each session's `session` line names its round (`5a` where it names none): `5a`, `5b`, `5c`, `all` (a
 scripted run, which goes through the parts of the three), `both` (a scripted run of round 5b's code,
 which went through the parts of 5a and 5b) or `sleep`. Each statement takes its parts from the rounds
 its rule names: 3, 5, 11, 12 and 16 from round 5a; 4 from the session of `sleep` where one is given,
 else from round 5a; 1, 2 and 9 from round 5a and round 5b, each leg and answer from the session of its
-own round; 14 from round 5b; 13 and 15 from round 5c, with round 5b's figures beside each
-where a session of 5b is given. A result carries the commit of the session of the last round it draws
+own round; 14 from round 5b; 13, 15 and 18 from round 5c, with round 5b's figures beside 13
+and 15 where a session of 5b is given. A result carries the commit of the session of the last round it draws
 on. A statement whose round was not given has no result, and says which. Two sessions of one round,
 a scripted session beside any other, and a session of `both` or `all` that is not scripted are
 refused with status 2, and nothing is written.
@@ -47,7 +48,7 @@ from decimal import Decimal
 from pathlib import Path
 
 UNIT = "F.6"
-STATEMENTS = (1, 2, 3, 4, 5, 9, 11, 12, 13, 14, 15, 16)
+STATEMENTS = (1, 2, 3, 4, 5, 9, 11, 12, 13, 14, 15, 16, 18)
 NUMBER = re.compile(r"^-?\d+(\.\d+)?$")
 
 #: The legs that the reckoning reads, by the plans' names (section 3 of each); a leg of another
@@ -148,6 +149,7 @@ DRAWS_ON = {
     14: ("5b",),
     15: ("5c",),
     16: ("5a",),
+    18: ("5c",),
 }
 #: The statements that the power line bars, each with the rounds whose sessions it reads for it.
 POWER_BARS = {1: ("5a", "5b"), 2: ("5a", "5b"), 15: ("5c",)}
@@ -171,6 +173,23 @@ WORDS_LEAST = 90
 ARRIVE_MOST = 175
 #: A frame of an arrival that is lost: its `ms` over this.
 LOST_OVER = 20
+#: Statement 18: the taps of `taps-held` it reads, the least of them felt and the most presses that are no tap's; a
+#: tap's press comes after its `rx` and at most this many ms after it.
+SIX = 6
+FELT_LEAST = 5
+STRAYS_MOST = 1
+PRESS_WITHIN = 1500
+#: Statement 18's windows of `pad.jsonl`, in ms of the application's clock from a tap's `rx`, each closed at both ends:
+#: the window after a tap, and the window before it, of the same length, 700 to 600 ms before.
+AFTER = (Decimal(0), Decimal(100))
+BEFORE = (Decimal(-700), Decimal(-600))
+#: A touch moved in a window where it moved more than this many millimetres of the trackpad.
+MOVED_OVER_MM = Decimal("0.25")
+#: The kinds of `pad.jsonl` line statement 18 reads by their `tag`, and the leg whose tag it reads.
+PAD_KINDS = ("touch", "click", "pressure", "tap")
+HELD_LEG = "taps-held"
+FREE_LEG = "taps-free"
+NO_PAD = "the session of round 5c has no pad.jsonl, or it has no device line"
 
 #: The frame rule: the median at most 17 ms, at most 5 in 100 frames over 20 ms, and at most 2
 #: frames over 42 ms.
@@ -270,6 +289,8 @@ class Leg:
         #: Round 5c's `tap` lines of the leg: those whose `leg=` names it, the reply of an ask that came after the leg
         #: ended among them (`Session` gives each to the last leg of the name it carries, else to the leg it stands in).
         self.taps: list[dict[str, str]] = []
+        #: Round 5c's `press` lines of the leg, given to it by their `leg=` as its `tap` lines are.
+        self.presses: list[dict[str, str]] = []
         #: A `pad` line with `on=0`, a number for `at` and a cause other than `page` stands among its lines.
         self.cut = False
 
@@ -287,9 +308,11 @@ class Leg:
 class Session:
     """What a log holds, line by line, as SESSION.md reads it."""
 
-    def __init__(self, text: str, stamp: str = "") -> None:
+    def __init__(self, text: str, stamp: str = "", folder: Path | None = None) -> None:
         #: The name of the session's folder, the moment it began.
         self.stamp = stamp
+        #: The session's folder, where statement 18 reads `pad.jsonl`.
+        self.folder = folder
         self.commit: str | None = None
         self.scripted = False
         self.round = ROUND_UNNAMED
@@ -405,6 +428,10 @@ class Session:
                 owner = last_of.get(found.get("leg", ""), leg)
                 if owner is not None:
                     owner.taps.append(found)
+            elif keyword == "press":
+                owner = last_of.get(found.get("leg", ""), leg)
+                if owner is not None:
+                    owner.presses.append(found)
             elif keyword == "pad":
                 # Only a let-go with a time in a leg, by anything but the page itself, cuts the leg short.
                 at = number(found.get("at", ""))
@@ -1273,6 +1300,179 @@ def statement_16(session: Session) -> Reckoning:
     return r
 
 
+def made_taps(leg: Leg | None) -> list[tuple[dict[str, str], Decimal]]:
+    """The leg's `tap` lines with `made=1` and a number for `rx`, each with its `rx`, in the order of the file."""
+    if leg is None:
+        return []
+    out = []
+    for tap in leg.taps:
+        rx = number(tap.get("rx", ""))
+        if tap.get("made") == "1" and rx is not None:
+            out.append((tap, rx))
+    return out
+
+
+def presses_of(leg: Leg | None) -> list[Decimal]:
+    """The `at` of the leg's `press` lines, in the order of the file."""
+    return [] if leg is None else numbers_in(leg.presses, "at")
+
+
+def press_of(rx: Decimal, presses: list[Decimal]) -> int | None:
+    """A tap's press: the place of the first `press` line of the leg whose `at` is after the tap's `rx` and at most
+    1,500 ms after it, or None."""
+    return next((k for k, at in enumerate(presses) if rx < at and at - rx <= PRESS_WITHIN), None)
+
+
+def matching(taps: list[tuple[dict[str, str], Decimal]], presses: list[Decimal]) -> tuple[list[int | None], int]:
+    """Each tap's press, and the count of strays: the presses that are the press of no tap given."""
+    pressed = [press_of(rx, presses) for _, rx in taps]
+    taken = {k for k in pressed if k is not None}
+    return pressed, sum(1 for k in range(len(presses)) if k not in taken)
+
+
+def dec(value: object) -> Decimal | None:
+    """A value of `pad.jsonl` as a number, or None where it is none."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return Decimal(value)
+    return value if isinstance(value, Decimal) else None
+
+
+class Pad:
+    """What statement 18 reads of a session's `pad.jsonl`: its one `device` line, for the trackpad's size in
+    millimetres, and its `touch`, `click`, `pressure` and `tap` lines whose `tag` is the leg's, by their `t`."""
+
+    def __init__(self, width_mm: Decimal, height_mm: Decimal, lines: list[dict]) -> None:
+        self.width_mm = width_mm
+        self.height_mm = height_mm
+        timed = [(dec(x.get("t")), x) for x in lines]
+        timed = sorted(((t, x) for t, x in timed if t is not None), key=lambda e: e[0])
+        self.clicks = [t for t, x in timed if x["kind"] == "click"]
+        self.pressures = [t for t, x in timed if x["kind"] == "pressure"]
+        #: Each touch's lines, by its `stroke`: the time and the place, as fractions of the trackpad.
+        self.strokes: dict[object, list[tuple[Decimal, Decimal, Decimal]]] = {}
+        for t, x in timed:
+            px, py = dec(x.get("x")), dec(x.get("y"))
+            if x["kind"] == "touch" and px is not None and py is not None:
+                self.strokes.setdefault(x.get("stroke"), []).append((t, px, py))
+
+    @classmethod
+    def read(cls, folder: Path | None, tag: str) -> Pad | None:
+        """The file of the folder, or None where there is none or it has no `device` line with the trackpad's size."""
+        if folder is None:
+            return None
+        device = None
+        lines = []
+        try:
+            with (folder / "pad.jsonl").open(encoding="utf-8") as file:
+                for raw in file:
+                    # Only the device line and the lines of the leg are parsed: the file holds every event of the start.
+                    if '"device"' not in raw and f'"{tag}"' not in raw:
+                        continue
+                    try:
+                        x = json.loads(raw, parse_float=Decimal)
+                    except ValueError:
+                        continue
+                    if not isinstance(x, dict):
+                        continue
+                    if x.get("kind") == "device" and device is None:
+                        device = x
+                    elif x.get("kind") in PAD_KINDS and x.get("tag") == tag:
+                        lines.append(x)
+        except OSError:
+            return None
+        if device is None:
+            return None
+        width, height = dec(device.get("width_mm")), dec(device.get("height_mm"))
+        if width is None or height is None:
+            return None
+        return cls(width, height, lines)
+
+    def movement(self, low: Decimal, high: Decimal) -> Decimal | None:
+        """The greatest distance, in millimetres, that a touch moved in the window from `low` to `high`: from its place
+        as the window begins (where its last line before the window put it, or, where it has none, its first line
+        within the window) to where any of its lines within the window puts it. None where no touch has a line in it."""
+        most = None
+        for points in self.strokes.values():
+            within = [p for p in points if low <= p[0] <= high]
+            if not within:
+                continue
+            before = [p for p in points if p[0] < low]
+            _, x0, y0 = before[-1] if before else within[0]
+            for _, x, y in within:
+                d = (((x - x0) * self.width_mm) ** 2 + ((y - y0) * self.height_mm) ** 2).sqrt()
+                most = d if most is None or d > most else most
+        return most
+
+    @staticmethod
+    def within(times: list[Decimal], windows: list[tuple[Decimal, Decimal]]) -> int:
+        """The count of the lines whose time falls in any of the windows, each line counted once."""
+        return sum(1 for t in times if any(low <= t <= high for low, high in windows))
+
+
+def statement_18(c: Session) -> Reckoning:
+    """Round 5c's: a tap is felt with the pad held, and moves no touch it is felt through. The leg `taps-held` is taken
+    by its `leg` line alone (the last not cut short); its first six taps made with the pad held and a touch down, their
+    presses and the strays from `session.log`, and the windows round each from `pad.jsonl`."""
+    r = Reckoning(18)
+    leg = c.any_leg(HELD_LEG)
+    made = made_taps(leg)
+    presses = presses_of(leg)
+    pressed, strays = matching(made, presses)
+    six = [(tap, rx, k) for (tap, rx), k in zip(made, pressed) if tap.get("held") == "1" and (number(tap.get("touches", "")) or 0) >= 1][:SIX]
+    if leg is None:
+        r.lack(HELD_LEG, "the leg is not in the session, or every run of it was cut short")
+    else:
+        r.numbers["taps"] = len(six)
+        r.numbers["matched"] = sum(1 for _, _, k in six if k is not None)
+        r.numbers["strays"] = strays
+        if len(six) < SIX:
+            r.lack("taps", f"{len(six)} tap lines of the leg made with the pad held and a touch down, not {SIX}")
+    felt = answer_part(c, r, "felt_held")
+    # The free stretch, beside the rule: its taps made, the presses that match them, and its strays.
+    free = c.any_leg(FREE_LEG)
+    free_made = made_taps(free)
+    free_pressed, free_strays = matching(free_made, presses_of(free))
+    r.numbers["free_taps"] = len(free_made)
+    r.numbers["free_matched"] = sum(1 for k in free_pressed if k is not None)
+    r.numbers["free_strays"] = free_strays
+    if "felt_free" in c.answers:
+        r.numbers["felt_free"] = c.answers["felt_free"]
+    elif not c.scripted:
+        r.numbers["felt_free"] = 0
+    waits = [presses[k] - rx for _, rx, k in six if k is not None]
+    r.numbers["match_median_ms"] = median_or_0(waits)
+    r.numbers["match_max_ms"] = max(waits, default=0)
+    calls = numbers_in([x for one in (leg, free) if one is not None for x in one.taps], "call_us")
+    r.numbers["call_us_max"] = max(calls, default=0)
+    pad = Pad.read(c.folder, HELD_LEG)
+    if pad is None:
+        r.lack("pad.jsonl", NO_PAD)
+    else:
+        after = [(rx + AFTER[0], rx + AFTER[1]) for _, rx, _ in six]
+        before = [(rx + BEFORE[0], rx + BEFORE[1]) for _, rx, _ in six]
+        moved_after = [pad.movement(low, high) for low, high in after]
+        moved_before = [pad.movement(low, high) for low, high in before]
+        r.numbers["clicks_near"] = Pad.within(pad.clicks, after)
+        r.numbers["moved_after"] = sum(1 for d in moved_after if d is not None and d > MOVED_OVER_MM)
+        r.numbers["moved_before"] = sum(1 for d in moved_before if d is not None and d > MOVED_OVER_MM)
+        r.numbers["move_after_max_mm"] = max((d for d in moved_after if d is not None), default=0)
+        r.numbers["move_before_max_mm"] = max((d for d in moved_before if d is not None), default=0)
+        r.numbers["pressure_after"] = Pad.within(pad.pressures, after)
+        r.numbers["pressure_before"] = Pad.within(pad.pressures, before)
+    if not r.missing:
+        n = r.numbers
+        r.holds = (
+            n["matched"] >= FELT_LEAST
+            and n["strays"] <= STRAYS_MOST
+            and felt == 1
+            and n["clicks_near"] == 0
+            and n["moved_after"] <= n["moved_before"] + 1
+        )
+    return r
+
+
 # ---------------------------------------------------------------- the command
 
 
@@ -1340,6 +1540,7 @@ class Given:
             14: lambda: statement_14(b),
             15: lambda: statement_15(c, b),
             16: lambda: statement_16(a),
+            18: lambda: statement_18(c),
         }[statement]()
 
     def commit(self, statement: int) -> str:
@@ -1462,7 +1663,7 @@ def main(words: list[str]) -> int:
         except OSError as error:
             print(f"reckon.py: the log could not be read: {error}", file=sys.stderr)
             return 1
-        sessions.append(Session(text, Path(os.path.abspath(folder)).name))
+        sessions.append(Session(text, Path(os.path.abspath(folder)).name, folder))
     if any(session.commit is None for session in sessions):
         for statement in STATEMENTS:
             print(f"s{statement:03d} no result session (the log has no session line)")
