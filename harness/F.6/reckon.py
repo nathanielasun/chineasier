@@ -12,7 +12,7 @@ scripted run, which goes through the parts of the three), `both` (a scripted run
 which went through the parts of 5a and 5b) or `sleep`. Each statement takes its parts from the rounds
 its rule names: 3, 5, 11, 12 and 16 from round 5a; 4 from the session of `sleep` where one is given,
 else from round 5a; 1, 2 and 9 from round 5a and round 5b, each leg and answer from the session of its
-own round; 14 and 15 from round 5b; 13 from round 5c, with round 5b's figures beside it
+own round; 14 from round 5b; 13 and 15 from round 5c, with round 5b's figures beside each
 where a session of 5b is given. A result carries the commit of the session of the last round it draws
 on. A statement whose round was not given has no result, and says which. Two sessions of one round,
 a scripted session beside any other, and a session of `both` or `all` that is not scripted are
@@ -146,11 +146,11 @@ DRAWS_ON = {
     12: ("5a",),
     13: ("5c",),
     14: ("5b",),
-    15: ("5b",),
+    15: ("5c",),
     16: ("5a",),
 }
 #: The statements that the power line bars, each with the rounds whose sessions it reads for it.
-POWER_BARS = {1: ("5a", "5b"), 2: ("5a", "5b"), 15: ("5b",)}
+POWER_BARS = {1: ("5a", "5b"), 2: ("5a", "5b"), 15: ("5c",)}
 #: Statement 13: the choices of a leg of named tiles, the share of them right, and the median time.
 NAMED_CHOICES = 20
 RIGHT_IN_10 = 9
@@ -1140,27 +1140,81 @@ def lightings(lines: list[dict[str, str]]) -> list[dict[str, Decimal | None]]:
     return out
 
 
-def arrival_lost(leg: Leg, light: dict[str, Decimal | None]) -> int:
-    """The frames of a lighting's arrival that are lost: every frame of the leg whose `at` is over `lit_at` and at
-    most `lit_at` plus `arrive_ms`, on the decimals as written, with `ms` over 20."""
+def in_arrival(f: dict[str, Decimal], light: dict[str, Decimal | None]) -> bool:
+    """Whether a frame is of a lighting's arrival: its `at` over `lit_at` and at most `lit_at` plus `arrive_ms`, on the
+    decimals as written. A lighting that never arrived has none."""
     if light["arrive_ms"] is None:
-        return 0
-    end = light["lit_at"] + light["arrive_ms"]
-    return sum(
-        1
-        for f in leg.frames
-        if f["at"] > light["lit_at"] and (f["at"] - end).quantize(PLACES) <= 0 and f["ms"] > LOST_OVER
-    )
+        return False
+    return f["at"] > light["lit_at"] and (f["at"] - (light["lit_at"] + light["arrive_ms"])).quantize(PLACES) <= 0
 
 
-def statement_15(b: Session) -> Reckoning:
-    """The lightings read every frame of their legs, those of the first second among them, so a family leg is
-    taken by `Session.read`: the last that is present and not cut short, or where none of its name is present,
-    the last not cut short, whose frames are all of its first second."""
+def arrival_lost(leg: Leg, light: dict[str, Decimal | None]) -> int:
+    """The frames of a lighting's arrival that are lost: every frame of the leg in its arrival with `ms` over 20."""
+    return sum(1 for f in leg.frames if in_arrival(f, light) and f["ms"] > LOST_OVER)
+
+
+def written(value: Decimal) -> str:
+    """A number for a sentence as the log writes it, without a needless `.0`."""
+    if value == value.to_integral_value():
+        return str(int(value))
+    return format(value.normalize(), "f")
+
+
+def long_numbers(r: Reckoning, leg: Leg) -> None:
+    """Statement 15's figures of `family-long`, beside the rule: its lightings, its longest arrival, and its frames
+    within the arrivals and outside them (the frame in which a lighting was built among those outside), each frame
+    counted once, with the count of each kind over 20 ms."""
+    lit = lightings(leg.families)
+    r.numbers["long_lightings"] = len(lit)
+    r.numbers["long_arrive_max_ms"] = max((x["arrive_ms"] for x in lit if x["arrive_ms"] is not None), default=0)
+    inside = [f for f in leg.frames if any(in_arrival(f, light) for light in lit)]
+    outside = [f for f in leg.frames if not any(in_arrival(f, light) for light in lit)]
+    r.numbers["long_frames_in"] = len(inside)
+    r.numbers["long_over_20_in"] = sum(1 for f in inside if f["ms"] > LOST_OVER)
+    r.numbers["long_frames_out"] = len(outside)
+    r.numbers["long_over_20_out"] = sum(1 for f in outside if f["ms"] > LOST_OVER)
+
+
+def b_lost(r: Reckoning, b: Session) -> None:
+    """Round 5b's lost frames within the arrivals of its own `family-near` and `family-far`, beside 5c's rule: their
+    count, and a sentence for each (or one that says there were none) in the order of the legs and of the lines."""
+    legs = [b.read(name) for name in ("family-near", "family-far")]
+    if any(leg is None for leg in legs):
+        return
+    told = []
+    for leg in legs:
+        lost = []
+        for k, light in enumerate(lightings(leg.families), 1):
+            for place, f in enumerate(leg.frames):
+                if in_arrival(f, light) and f["ms"] > LOST_OVER:
+                    lost.append((place, k, f, light))
+        for _, k, f, light in sorted(lost, key=lambda x: (x[0], x[1])):
+            told.append(
+                f"Round 5b's session {b.stamp} had a frame over 20 ms within an arrival: {leg.name} at {written(f['at'])}"
+                f" ms, {written(f['ms'])} ms long, {written(f['at'] - light['lit_at'])} ms into lighting {k}."
+            )
+    r.numbers["b_lost_frames"] = len(told)
+    r.notes += told or [f"Round 5b's session {b.stamp} had no frame over 20 ms within its arrivals."]
+
+
+#: Statement 15's note, whatever sessions are given: round 5b's run failed, and its result is kept out of git.
+ROUND_5B_FAILED = (
+    "Round 5b's run of this statement failed on one frame of 34 ms, 84 ms into the second lighting of family-far"
+    " (session 2026-12-20T20-52-55Z, commit 7c92f6e); that run's result is not in git."
+)
+
+
+def statement_15(c: Session, b: Session | None) -> Reckoning:
+    """Round 5c's, on round 5b's rule. The lightings read every frame of their legs, those of the first second among
+    them, so a family leg is taken by `Session.read`: the last that is present and not cut short, or where none of its
+    name is present, the last not cut short, whose frames are all of its first second. `family-max`, `family-long` and
+    round 5b's own lost frames stand beside the rule."""
     r = Reckoning(15)
+    r.notes.append(ROUND_5B_FAILED)
+    b = beside_b(b, c)
     legs = []
     for name in ("family-near", "family-far"):
-        leg = b.read(name)
+        leg = c.read(name)
         if leg is None:
             r.lack(name, "the leg is not in the session, or every run of it was cut short")
         else:
@@ -1178,13 +1232,20 @@ def statement_15(b: Session) -> Reckoning:
         r.numbers["build_max_ms"] = max(light["build_ms"] for _, light in lit)
     r.numbers["never_arrived"] = sum(1 for _, light in lit if light["arrive_ms"] is None)
     r.numbers["lost_frames"] = sum(arrival_lost(leg, light) for leg, light in lit)
-    # The largest family is given beside, in no rule, and its absence is no part missing.
-    largest = b.read("family-max")
+    # The largest family, the long leg and round 5b's lost frames are given beside, in no rule, and the absence of
+    # any of them is no part missing.
+    largest = c.read("family-max")
     if largest is not None:
         most = lightings(largest.families)
         r.numbers["max_lightings"] = len(most)
         r.numbers["max_arrive_max_ms"] = max((x["arrive_ms"] for x in most if x["arrive_ms"] is not None), default=0)
         r.numbers["max_build_max_ms"] = max((x["build_ms"] for x in most), default=0)
+    long = c.read("family-long")
+    if long is not None:
+        long_numbers(r, long)
+    if b is not None:
+        b_lost(r, b)
+        r.notes.append(b_sentence(b))
     if not r.missing:
         n = r.numbers
         r.holds = (
@@ -1277,7 +1338,7 @@ class Given:
             12: lambda: statement_12(a),
             13: lambda: statement_13(c, b),
             14: lambda: statement_14(b),
-            15: lambda: statement_15(b),
+            15: lambda: statement_15(c, b),
             16: lambda: statement_16(a),
         }[statement]()
 
