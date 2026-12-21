@@ -31,10 +31,18 @@ from f6_reckon_case import (
 )
 from f6_sessions import COMMIT, good
 from f6_sessions_b import STAMP_A, STAMP_B, good_b, good_b_12
-from f6_sessions_c import STAMP_C, good_c, session_c
+from f6_sessions_c import STAMP_C, good_c, scripted_all, session_c
 from f6_sessions_d import STAMP_ALL_D, STAMP_D, good_d, scripted_all_d, session_d
 
 ALL_NAMES = {"s013": S13 | S13_TAPS | S13_B | S13_12, "s015": S15 | S15_MAX | S15_LONG | S15_B, "s021": S21 | S21_C}
+
+
+def without(*keys: str) -> dict[str, list[str]]:
+    """The scripted run of all four rounds with those parts of 5d taken away."""
+    parts = scripted_all_d()
+    for key in keys:
+        del parts[key]
+    return parts
 
 
 class Four(Reckoned):
@@ -145,6 +153,32 @@ class ScriptedAll(Reckoned):
         out = self.reckon_all(scripted_all_d())
         for name in ("s019", "s021"):
             self.assertNotIn(name, out.missing, out.stdout)
+
+    def test_s006_a_scripted_run_with_a_leg_of_5d_missing_names_that_leg_alone_and_never_a_part_of_the_owners_counts(self) -> None:
+        # Satisfied by the code as it stands, if it reads the parts of a scripted run so (it pins what must stay). Wrong if: a scripted run
+        # that has no `free` names `kept-taps`, `kept-fast` or an answer for 19 (it makes no tap and has no answer), one that lacks a
+        # leg of 21 names `choices` (its legs hold two choices, not twenty), or a statement names two parts or the part that comes later.
+        # The run made before round 5d has none of 5d's legs, and one made with them but not `free` or `click-full` lacks that one.
+        cases = (
+            ("made before 5d", scripted_all(), {"s019": ["free"], "s021": ["click-mid-1"]}),
+            ("no free", without("free-d"), {"s019": ["free"]}),
+            ("no click-full", without("click-full-d"), {"s021": ["click-full"]}),
+            ("no click-mid-2", without("click-mid-2-d"), {"s021": ["click-mid-2"]}),
+            ("none of the three", without("click-mid-1-d", "click-mid-2-d", "click-full-d"), {"s021": ["click-mid-1"]}),
+        )
+        for label, parts, expected in cases:
+            with self.subTest(label):
+                out = self.reckon_all_with(parts)
+                self.assertEqual(expected, {k: v for k, v in out.missing.items() if k in FROM_D}, out.stdout)
+                for name in ("s019", "s021"):
+                    lines = [x for x in out.stdout.splitlines() if x.startswith(f"{name} no result ")]
+                    self.assertEqual(1 if name in expected else 0, len(lines), out.stdout)
+                    if name not in expected:
+                        self.assertIn(name, out.printed, out.stdout)
+                self.assertEqual([], out.files)
+
+    def reckon_all_with(self, parts: dict[str, list[str]]):  # noqa: ANN201
+        return self.go([(STAMP_ALL_D, parts)])
 
     def reckon_all(self, parts: dict[str, list[str]]):  # noqa: ANN201
         return self.go([(STAMP_ALL_D, parts)])
