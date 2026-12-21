@@ -1710,6 +1710,12 @@ session holds that answer. Where the leg is not there (a `fails` without it), th
 answers the session holds. In a scripted run the command prints every number above that needs no answer, which is every number but the
 four answers.
 
+**A scripted run is not held to the owner's counts and answers.** It makes no tap, so no sheet has its twenty taps made or a passing
+the owner crossed fast, and it has no answer. So in a scripted run statement 19 names none of the parts `kept-taps`, `kept-fast`,
+`tap_late` and `tap_too_many`, and prints its numbers wherever its leg `free` stands with the `taps` and `sheets` parts there. Where the
+leg of 5d that it needs is missing (a scripted run made before round 5d has none, or one whose `free` was left out), it names that leg
+alone: `s019 no result free (...)`, once, and no other part.
+
 **A slow call.** The session that a slow call leaves is one the harness can write (the plan's "Where a tap call takes too long"): the
 line `taps-off why=slow` stands in the leg in which the call came; the leg goes on with no tap, and every part still to come that
 needs a tap is left out. A `free` that followed has each sheet short of twenty, and 19 still **fails**, with the numbers above. A
@@ -1770,6 +1776,10 @@ It **holds** where `right` is at least 57 (at least nineteen in twenty of the si
 times `choices`) and `median_ms` is under 3000 (strictly); it **fails** where those parts are there and one is the other way. Where a
 session of 5c is given, the note says "Round 5c's figures beside it come from {stamp} on {commit}." with the 5c session's stamp and
 commit. In a scripted run the command prints every number above as far as its lines give it.
+
+**A scripted run is not held to the owner's counts.** Its legs of 5d have two choices each, not twenty, so in a scripted run statement 21
+does not name `choices`, and prints its numbers. Where a leg of 5d that it needs is missing, it names that leg alone, the first in the
+order of the statement (`s021 no result click-mid-1 (...)` for a run with none), once, and no other part.
 
 ## `pad.jsonl`, beside `session.log`
 
