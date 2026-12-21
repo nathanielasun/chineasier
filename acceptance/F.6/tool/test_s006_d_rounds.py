@@ -25,6 +25,8 @@ from f6_reckon_case import (
     S15_B,
     S15_LONG,
     S15_MAX,
+    S21,
+    S21_C,
     Reckoned,
 )
 from f6_sessions import COMMIT, good
@@ -32,7 +34,7 @@ from f6_sessions_b import STAMP_A, STAMP_B, good_b, good_b_12
 from f6_sessions_c import STAMP_C, good_c, session_c
 from f6_sessions_d import STAMP_ALL_D, STAMP_D, good_d, scripted_all_d, session_d
 
-ALL_NAMES = {"s013": S13 | S13_TAPS | S13_B | S13_12, "s015": S15 | S15_MAX | S15_LONG | S15_B}
+ALL_NAMES = {"s013": S13 | S13_TAPS | S13_B | S13_12, "s015": S15 | S15_MAX | S15_LONG | S15_B, "s021": S21 | S21_C}
 
 
 class Four(Reckoned):
