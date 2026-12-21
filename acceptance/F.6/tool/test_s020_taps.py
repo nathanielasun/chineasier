@@ -205,8 +205,8 @@ class PureTests(unittest.TestCase):
 
     def test_s020_the_pure_tests_try_that_the_first_call_made_in_a_start_never_breaks_and_a_later_one_over_50_ms_does(self) -> None:
         # Wrong if: tests/logic.rs does not try `breaks` with a first call of over 50,000 microseconds (200,000 in the lead's
-        # decision 13) and a later one of over 50,000 (50,001), so that a first call that sets the breaker, or a breaker that
-        # never sets, would pass unseen. The cases pass or fail with the run of the pure tests, held by the test above.
+        # decision 13), a later one of over 50,000 (50,001) and a later one of exactly 50,000 (false), so that a first call that sets the breaker, a
+        # breaker that never sets, or a `>=` in place of the `>`, would pass unseen. The cases pass or fail with the run of the pure tests, held by the test above.
         path = seventeen().tree() / "harness" / "F.6" / "app" / "tests" / "logic.rs"
         self.assertTrue(path.is_file(), "tests/logic.rs")
         text = COMMENTS.sub("", path.read_text(errors="replace"))

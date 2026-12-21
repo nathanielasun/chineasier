@@ -232,8 +232,9 @@ BREAKER_US = 50_000
 
 def breaks_tried(text: str) -> list[str]:
     """What `tests/logic.rs` (comments left out) lacks of the cases of `breaks`: a call of `breaks(` at all, a first call of
-    more than 50,000 microseconds (the second argument `true`), which does not break, and a later call of more than 50,000
-    (`false`), which does. An empty list says the cases are there."""
+    more than 50,000 microseconds (the second argument `true`), which does not break, a later call of more than 50,000
+    (`false`), which does, and a later call of exactly 50,000 (`false`), which does not, so that a comparison that is `>=` and
+    not `>` is seen. An empty list says the cases are there."""
     calls = [(int(n.replace("_", "")), first == "true") for n, first in BREAKS_CALL.findall(text)]
     out = []
     if "breaks(" not in text:
@@ -242,4 +243,6 @@ def breaks_tried(text: str) -> list[str]:
         out.append("tests/logic.rs does not try a first call of more than 50,000 microseconds (`breaks(<number>, true)`)")
     if not any(us > BREAKER_US and not first for us, first in calls):
         out.append("tests/logic.rs does not try a later call of more than 50,000 microseconds (`breaks(<number>, false)`)")
+    if not any(us == BREAKER_US and not first for us, first in calls):
+        out.append("tests/logic.rs does not try a later call of exactly 50,000 microseconds (`breaks(50_000, false)`)")
     return out

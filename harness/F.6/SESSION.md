@@ -1376,7 +1376,8 @@ verdict out from the line's own fields and holds the fields to the played path:
   breaker: false for a first call of any length, true for a later call of more than 50,000, false for one of exactly
   50,000. `tests/logic.rs` holds the name `breaks` and calls of it as `breaks(<microseconds>, true)` for a first call and
   `breaks(<microseconds>, false)` for a later one (`_` in the number and a `u64` suffix allowed), among them a first
-  call of more than 50,000 (200,000 is the lead's case) and a later one of more than 50,000 (50,001). The test reads
+  call of more than 50,000 (200,000 is the lead's case), a later one of more than 50,000 (50,001) and a later one of exactly
+  50,000 (`breaks(50_000, false)`, so that a `>=` is seen). The test reads
   them by text, as it reads the other names; the cases are tried by the pure tests that pass.
 
 ### The lines of a scripted run alone
