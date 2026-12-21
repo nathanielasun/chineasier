@@ -181,6 +181,29 @@ class Statement18(Reckoned):
         s18 = self.form(self.only_c(session_c(taps_free=free)), "s018", "holds", S18)
         self.numbers_are(s18, free_taps=5, free_matched=4)
 
+NOTE_18 = (
+    "Round 5c's trial of whether a tap made with the pad held is felt through a finger at rest matched 3 of 6 taps where 5 were asked, "
+    "and failed (session 2026-12-21T11-58-18Z, commit 10816db); the design does not rest on it."
+)
+
+
+class Statement18Note(Reckoned):
+    def test_s006_s018_its_note_is_the_fixed_sentence_alone_whether_it_holds_or_fails_and_whatever_sessions_are_given(self) -> None:
+        # Wrong if: the note is left out or worded otherwise, carries more, or depends on the verdict or on the sessions given.
+        held_ok = self.only_c()
+        self.assertEqual("holds", held_ok.results["s018"]["verdict"])
+        self.assertEqual(NOTE_18, self.note(held_ok, "s018"))
+        failing = self.only_c(session_c(pad_jsonl=held_pad(clicks=(3060,))))
+        self.assertEqual("fails", failing.results["s018"]["verdict"])
+        self.assertEqual(NOTE_18, self.note(failing, "s018"))
+        # a session that matched 3 of 6 taps (the same figures as the note) still holds, with the same note
+        presses = list(HELD_PRESSES)
+        three = self.only_c(with_presses(presses[:3]))
+        self.assertEqual(NOTE_18, self.note(three, "s018"))
+        # with sessions of the other rounds beside it
+        for out in (self.three(), self.four()):
+            self.assertEqual(NOTE_18, self.note(out, "s018"))
+
 
 if __name__ == "__main__":
     unittest.main()
