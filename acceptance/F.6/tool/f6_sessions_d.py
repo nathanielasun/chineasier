@@ -106,7 +106,9 @@ def tile(code: str | None, leg: str, n: int) -> str:
     return f"{prefix}{LEG_CODE[leg]}{n:04d}"
 
 
-def default_row(leg: str, n: int, mark: str = "none", tempt: str = "none", value: object = "none") -> dict[str, object]:
+def default_row(
+    leg: str, n: int, mark: str = "none", tempt: str = "none", value: object = "none", special: bool = True
+) -> dict[str, object]:
     row: dict[str, object] = dict(
         how="press", fingers=1, pressure_ms=15.5, why="none", up=True, tap_lift=False, early=0,
         at_press="T", raw="T", earlier="T", young=0, path_mm=0, depth_mm=0, since_ms=500.0, cam=0, back300="T", back150="T",
@@ -114,7 +116,8 @@ def default_row(leg: str, n: int, mark: str = "none", tempt: str = "none", value
         lift=dict(left="T", acted=0, delay=105), time_ms=LEG_TIME[leg] + 50 * n, mark=mark, tempt=tempt, value=value,
         right=None,
     )  # fmt: skip
-    row.update(SPECIAL.get((leg, n), {}))
+    if special:  # a scripted run's choices are its played paths' (SESSION.md), and take none of the good session's deviations
+        row.update(SPECIAL.get((leg, n), {}))
     return row
 
 
@@ -551,7 +554,7 @@ def scripted_d_parts() -> dict[str, list[str]]:
     def rows(leg: str, times: list[float], specials: dict[int, dict[str, object]] | None = None, **kw: object) -> list[dict[str, object]]:
         out = []
         for n, ms in enumerate(times, 1):
-            row = default_row(leg, n, **kw)  # type: ignore[arg-type]
+            row = default_row(leg, n, special=False, **kw)  # type: ignore[arg-type]
             row["time_ms"] = ms
             row.update((specials or {}).get(n, {}))
             out.append(row)
