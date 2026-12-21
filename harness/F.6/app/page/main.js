@@ -1916,9 +1916,11 @@ const onMains = (power) => power.source === "ac" && power.low_power === "0";
 
 /**
  * The screen shown where the `power` line does not say mains power with Low Power Mode off: what
- * was read, how to put it right, and that Return goes on all the same.
+ * was read, how to put it right, and that Return goes on all the same, with what then has no
+ * verdict: by default the words of rounds 5a and 5b, which stay as they were; round 5c gives its
+ * own, since off mains power its one result with no verdict is the one about a family's frames.
  */
-function powerScreen(power) {
+function powerScreen(power, unjudged = "the two results of speed then have no verdict") {
   const said = [];
   if (power.source === "battery") said.push("The laptop is running on its battery.");
   else if (power.source !== "ac") said.push("The harness could not read whether the laptop is on mains power.");
@@ -1929,8 +1931,8 @@ function powerScreen(power) {
     laptop's power adapter, and in System Settings, under Battery, set Low Power Mode to Never.
     Then close the harness with <kbd>Command</kbd> and <kbd>Q</kbd> and start it again: it reads
     both only as it starts.</p>
-    <p>Or press <kbd>Return</kbd> to go on all the same. Everything is measured as it is, but the
-    two results of speed then have no verdict.</p>`;
+    <p>Or press <kbd>Return</kbd> to go on all the same. Everything is measured as it is, but
+    ${unjudged}.</p>`;
 }
 
 /** An answer of the owner's, written only in a session by hand. */
@@ -4298,7 +4300,7 @@ async function sessionB(face) {
  */
 async function sessionC(face) {
   if (!onMains(plan.power)) {
-    show("Mains power", powerScreen(plan.power));
+    show("Mains power", powerScreen(plan.power, "the result about a family's frames then has no verdict"));
     await key(["Enter"], "Enter");
   }
   show(
