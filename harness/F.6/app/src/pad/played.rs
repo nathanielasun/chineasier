@@ -11,6 +11,12 @@
 //! - `play_key`: a key into the key monitor's own function, `keys::take_key_down`, so that a
 //!   scripted run walks the refusal of a hold and Escape's attach through `NoCalls` under the
 //!   trap. Refused in a run with the pad, as `play_touches` is.
+//! - `play_clicks` (round 5d, the plan of round 5d, section 3): clicks of the trackpad into the
+//!   documented path's own `capture::take_click`, each down that has its pressure after a pressure
+//!   line into `capture::take_pressure` at the same moment, as a real press has its pressure before
+//!   its down. Its first statement refuses a run with the pad, so that no played click can come into
+//!   the owner's session. It reaches those two functions and nothing else: no event is made, none is
+//!   posted to the system, and nothing is handed to a view.
 //!
 //! A played event's `t` and `rx` are both the moment it was played, on the application's clock.
 
@@ -56,6 +62,17 @@ pub struct PlayedEvent {
     pub dy: f64,
     #[serde(default)]
     pub by: f64,
+}
+
+/// One played click of the trackpad (round 5d): `edge` is `down` or `up`, and a down with
+/// `pressure` is played after a pressure line of value 0 and stage 1 at the same moment, so that it
+/// is a press (`rules::how_of`). A down without it is a click whose kind cannot be told where a
+/// played touch is live, and one made of a tap where none is. `pressure` on an up plays nothing.
+#[derive(Debug, Clone, Deserialize)]
+pub struct PlayedClick {
+    pub edge: String,
+    #[serde(default)]
+    pub pressure: bool,
 }
 
 thread_local! {
@@ -160,6 +177,42 @@ pub fn play_events(events: Vec<PlayedEvent>) -> Result<usize, String> {
         })
         .map_err(|error| format!("the played events could not be started: {error}"))?;
     Ok(count)
+}
+
+/// Plays `clicks`, in their order, on the main thread, each at the moment it is played: a down that
+/// has its pressure into `capture::take_pressure` and then `capture::take_click`, at one moment, and
+/// every other edge into `capture::take_click` alone, with the stage the edge gives (1 for a down, 0
+/// for an up, as `capture::click` gives a real one). Gives how many there were.
+///
+/// # Errors
+///
+/// In a run with the pad, where nothing is played, which is the first thing it reads; and where an
+/// edge is neither `down` nor `up`, where nothing is played either.
+#[tauri::command]
+pub fn play_clicks(clicks: Vec<PlayedClick>) -> Result<usize, String> {
+    if crate::run::pad() {
+        return Err("no click is played in a run with the pad".to_string());
+    }
+    if let Some(click) = clicks.iter().find(|click| click.edge != "down" && click.edge != "up") {
+        return Err(format!("no edge `{}`: down or up", click.edge));
+    }
+    let count = clicks.len();
+    mode::on_main(move || {
+        for click in &clicks {
+            play_click(click);
+        }
+    });
+    Ok(count)
+}
+
+/// One played click into the documented path, its pressure first where it has it. Main thread.
+fn play_click(click: &PlayedClick) {
+    let now = now_ms();
+    let down = click.edge == "down";
+    if down && click.pressure {
+        capture::take_pressure(now, now, 0.0, 1);
+    }
+    capture::take_click(now, now, &click.edge, isize::from(down));
 }
 
 /// Plays one key, by its virtual key code (17 for T, 53 for Escape), with the modifier keys

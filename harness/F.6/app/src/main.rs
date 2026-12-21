@@ -673,7 +673,8 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
             f6_harness::commands::pad_tap,
             f6_harness::played::play_touches,
             f6_harness::played::play_events,
-            f6_harness::played::play_key
+            f6_harness::played::play_key,
+            f6_harness::played::play_clicks
         ])
         .on_window_event(|_window, event| {
             // The window's events in a run with the pad alone (the plan of round 5b, section 5).
