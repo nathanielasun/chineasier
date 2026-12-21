@@ -1262,8 +1262,15 @@ is a tile other than their `at_press` (where `back300` is `none` it differs from
 moved within the window of a take-back that decided or would have decided); `read lift_parts_pick`, the `lift` lines of 5d's legs
 whose `after_click` names a click that picked a tile (the `click` line with that `n` and `edge=down` has a `picked` other than `none`) and
 whose `left` is another tile than that `picked`; and `read letgo_<cause>`, for each cause that stands on a `pad` line with `on=0` in the
-session of 5d, the count of those lines of that cause, whatever their `at`. `read taps_off`, `read tap_call_us_max` and the other
-`read` lines of 5b and 5c are still printed as they were.
+session of 5d, the count of those lines of that cause, whatever their `at`. `read tap_call_us_max` and the other `read` lines of 5b
+and 5c are still printed as they were.
+
+**`read taps_off` is printed once for each session that can hold a `taps-off` line.** Both a session of round 5c and a session of
+round 5d can, since the taps are made in both, so one `read taps_off <none, slow or not_felt>` line is printed for each of them that is
+given, its value worked out from that session's own `taps-off` line alone (`none` where it holds none), and the line of the session of
+5c comes first, the order of the rounds. A session of 5a or of 5b is given no line, since neither makes a tap. Where a session of 5c
+and one of 5d are both given the command prints two lines, and where one of them is given, one. A scripted run of `all` is one
+session and prints the line once, its value that of the one session's `taps-off` line, `none` where it holds none.
 
 **A leg's numbers.** Frames with `at` under 1000 are left out of everything but what a rule below
 says of "every frame" (a frame with `at=1000` is in). Of the rest, in a leg named `far-60k`, the
@@ -1707,7 +1714,7 @@ four answers.
 line `taps-off why=slow` stands in the leg in which the call came; the leg goes on with no tap, and every part still to come that
 needs a tap is left out. A `free` that followed has each sheet short of twenty, and 19 still **fails**, with the numbers above. A
 `taps-off` line in the session of round 5c does not touch statement 19, which reads the session of round 5d alone; `read taps_off`
-still reads it from every session given.
+still reads it from the session of 5c and from that of 5d, each on its own line.
 
 ### Statement 21: a named tile is chosen by a click
 
