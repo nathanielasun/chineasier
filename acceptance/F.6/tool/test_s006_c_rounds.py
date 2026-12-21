@@ -121,12 +121,15 @@ class Three(Reckoned):
         self.assertTrue(out.done.stderr.strip())
 
     def test_s006_a_session_of_5c_off_mains_power_bars_15_alone_of_the_three_it_gives_and_a_session_of_5b_does_not_bar_it(self) -> None:
-        # Wrong if: power bars only 15 (the plan named 1, 2 and 15 before 5c), or follows the wrong session.
+        # Wrong if: power bars only 15 (the plan named 1, 2 and 15 before 5c), or follows the wrong session. 19 and 21 draw on round 5d, which
+        # is not given, so they are the other two statements without a result.
         c = session_c()
         c["head"] = [x.replace("source=ac", "source=battery") for x in c["head"]]
         out = self.three(b=good_b_12(), c=c)
         self.assertEqual(["power"], out.missing.get("s015"), out.stdout)
-        self.assertEqual({"s015"}, set(out.missing), out.stdout)
+        self.assertEqual({"s015", "s019", "s021"}, set(out.missing), out.stdout)
+        for name in FROM_D:
+            self.assertEqual(["round-5d"], out.missing[name], name)
         for name in ("s013", "s018"):
             self.form(out, name, "holds", ALL_NAMES.get(name))
         b = session_b()
