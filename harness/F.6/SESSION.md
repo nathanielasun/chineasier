@@ -1732,7 +1732,10 @@ line alone), and, in this order, the parts named `click-mid-1`, `click-mid-2`, `
 - `choices` is lacking where a leg has not twenty `choice` lines;
 - `taps` is lacking where a `choice` line of the three legs has a `taps` other than 3;
 - `rule` is lacking where the `click` line with `edge=down` that a `choice` line names by `click_n` (its `n`) has a `rule` other
-  than `at_press`, since those choices were not made as the rule says.
+  than `at_press`, since those choices were not made as the rule says. It is lacking too where a `choice` line of the three legs
+  names by `click_n` no `click` line with `edge=down` among the lines of its own leg (the `click` lines from its `leg` line to the
+  next, so a click of another leg, which the number may name since the numbers run through the session, does not stand for it, nor does a number that only a `click` line with `edge=up` carries), or says
+  `click_n=none`: the rule that the pick came by cannot be read, so the choice cannot be taken as made by the rule.
 
 **The choices** are the `choice` lines of the three legs, sixty of them. A choice is **right** where its `right` is 1 (its `selected`
 is its `target`); a choice whose click picked nothing (the `click` line's `why` is not `none`: `fingers`, `no_record` or `no_touch`)
