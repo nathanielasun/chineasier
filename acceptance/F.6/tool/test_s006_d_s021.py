@@ -7,6 +7,7 @@ which wrong reckoning it catches. All fail until the builder writes the reckonin
 
 from __future__ import annotations
 
+import re
 import unittest
 
 from f6_reckon_case import S21, S21_C, Reckoned
@@ -131,6 +132,31 @@ class Statement21(Reckoned):
             out.append(x)
         parts["click-mid-1"] = out
         self.lacks(self.only_d(parts), "s021", "rule")
+
+    def test_s006_s021_a_choice_naming_no_down_click_of_its_own_leg_gives_no_result_naming_rule(self) -> None:
+        # Satisfied by the code as it stands, if it reads the click of the choice's own leg (it pins what must stay).
+        # Wrong if: a choice with no click to read its rule from is counted as made by the rule, or the click of another leg whose number
+        # the choice names stands for its own, or an up line stands for the down. Each of the three legs, choice 5, four ways.
+        for leg in LEGS:
+            other = LEGS[(LEGS.index(leg) + 1) % 3]
+            for how in ("unknown", "none", "other_leg", "up_only"):
+                with self.subTest(leg=leg, how=how):
+                    parts = good_d()
+                    choice = next(x for x in parts[leg] if x.startswith("choice n=5 "))
+                    own = re.search(r" click_n=(\d+)", choice).group(1)  # type: ignore[union-attr]
+                    theirs = re.search(r" click_n=(\d+)", next(x for x in parts[other] if x.startswith("choice n=5 "))).group(1)  # type: ignore[union-attr]
+                    lines = parts[leg]
+                    if how == "unknown":
+                        lines = [x.replace(f" click_n={own} ", " click_n=999999 ") if x == choice else x for x in lines]
+                    elif how == "none":
+                        lines = [x.replace(f" click_n={own} ", " click_n=none ") if x == choice else x for x in lines]
+                    elif how == "other_leg":
+                        lines = [x.replace(f" click_n={own} ", f" click_n={theirs} ") if x == choice else x for x in lines]
+                    else:  # the down line of its click is gone, its up line stays
+                        lines = [x for x in lines if not (x.startswith(f"click n={own} ") and " edge=down " in x)]
+                    self.assertNotEqual(parts[leg], lines, "the case changes the leg")
+                    parts[leg] = lines
+                    self.lacks(self.only_d(parts), "s021", "rule")
 
     def test_s006_s021_choices_of_a_leg_not_twenty_give_no_result_naming_choices(self) -> None:
         # Wrong if: nineteen are enough, or twenty-one are cut to twenty.
