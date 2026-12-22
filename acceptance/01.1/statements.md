@@ -12,7 +12,9 @@
 2. **a second `fetch` with the network off succeeds**: the first brings each source and
    model into its place byte for byte, and the second asks nothing of the network. A kept
    file that was changed or removed, or a file left by a run cut short, is not taken for
-   the download, and what such a run left beside a kept file is put aside. One `fetch`
-   works on an archive at a time, and a run that has ended or was killed holds up no
-   other. The command `pipeline fetch` runs the same on the places of `places.py`.
+   the download. `fetch` removes the temporary name that it makes for the entry it is at
+   and deletes nothing else: no other file or folder, whether in its place, under a name
+   the lock had before or behind a link. One `fetch` works on an archive at a time, and a
+   run that has ended or was killed holds up no other. The command `pipeline fetch` runs
+   the same on the places of `places.py`.
    - test

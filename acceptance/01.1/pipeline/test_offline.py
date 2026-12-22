@@ -255,55 +255,150 @@ def test_s002_a_run_that_failed_does_not_hold_up_the_next(
     assert kept_path(places, "bravo-src").read_bytes() == content_of("bravo-src")
 
 
-# --- What a run cut short left beside a kept file -------------------------------------------
+# --- What is beside a kept file -------------------------------------------------------------
 
-GUESSED = ["{}.part", "{}.partial", "{}.tmp", "{}.download", ".{}", ".{}.part"]
-# The name the code downloads under, read from the builder's `fetch.py` at the proof phase.
-# It is the builder's and not the text's: change it here if the code's name changes.
+# The one thing `fetch` removes: the temporary name it makes for the entry it is at, which a
+# run that was killed can leave. The name is read from the builder's `fetch.py` at the proof
+# phase. It is the builder's and not the text's: change it here if the code's name changes.
 BUILDERS = ".{}.part"
 
 
-@pytest.mark.parametrize("made", ["a second name", "a part"])
-@pytest.mark.parametrize("left", GUESSED)
-def test_s002_what_is_left_beside_a_kept_source_is_put_aside(
-    served: Served, stood: Places, reached: list[object], left: str, made: str
+def left_by_a_dead_run(
+    served: Served, stood: Places, reached: list[object], ident: str, made: str
 ) -> None:
     serve_all(served, stood)
     assert main(["fetch"]) == 0
-    place = kept_path(stood, "alpha-src")
-    beside = place.parent / left.format(place.name)
+    place = kept_path(stood, ident)
+    beside = place.parent / BUILDERS.format(place.name)
     if made == "a second name":
         # A run killed after the file got its name and before the other name was removed.
         os.link(place, beside)
     else:
-        beside.write_bytes(content_of("alpha-src")[:7])
+        beside.write_bytes(content_of(ident)[:7])
     served.stop()
     reached.clear()
     assert main(["fetch"]) == 0
     assert reached == []
-    assert list(place.parent.iterdir()) == [place]
-    assert place.read_bytes() == content_of("alpha-src")
+    assert not os.path.lexists(beside)
+    assert place.read_bytes() == content_of(ident)
+
+
+@pytest.mark.parametrize("made", ["a second name", "a part"])
+def test_s002_what_is_left_beside_a_kept_source_is_put_aside(
+    served: Served, stood: Places, reached: list[object], made: str
+) -> None:
+    left_by_a_dead_run(served, stood, reached, "alpha-src", made)
 
 
 @pytest.mark.parametrize("made", ["a second name", "a part"])
 def test_s002_what_is_left_beside_a_kept_model_is_put_aside(
     served: Served, stood: Places, reached: list[object], made: str
 ) -> None:
-    # The models folder is shared, so only the name that a run of `fetch` makes is tried.
+    left_by_a_dead_run(served, stood, reached, MODEL[0], made)
+
+
+def put(folder: Path, files: dict[str, bytes]) -> None:
+    for name, content in files.items():
+        path = folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+
+
+def held(folder: Path, names: dict[str, bytes]) -> dict[str, bytes | None]:
+    """What `folder` now holds under each of the names: its bytes, or None if it is gone."""
+    return {
+        n: (folder / n).read_bytes() if (folder / n).is_file() else None for n in names
+    }
+
+
+# A person's note, a folder of theirs, and a file under an earlier name of the download.
+NOT_FETCHS = {
+    "notes.txt": b"read the licence again\n",
+    "unpacked/inner.txt": b"one line\n",
+    "alpha-old.txt": b"an earlier download\n",
+}
+
+
+@pytest.mark.parametrize("kept", ["there", "missing"])
+def test_s002_what_is_not_fetchs_stays_beside_a_kept_source(
+    served: Served, stood: Places, kept: str
+) -> None:
+    serve_all(served, stood)
+    assert main(["fetch"]) == 0
+    place = kept_path(stood, "alpha-src")
+    put(place.parent, NOT_FETCHS)
+    if kept == "missing":
+        place.unlink()
+    assert main(["fetch"]) == 0
+    assert held(place.parent, NOT_FETCHS) == NOT_FETCHS
+    assert place.read_bytes() == content_of("alpha-src")
+
+
+@pytest.mark.parametrize("kept", ["there", "missing"])
+def test_s002_what_is_not_fetchs_stays_in_the_models_folder(
+    served: Served, stood: Places, kept: str
+) -> None:
+    others = {
+        "installed.json": b"{}\n",
+        "another.onnx": b"another model\n",
+        "unpacked/inner.txt": b"one line\n",
+        ".another.onnx.part": b"the temporary name of no entry of this lock\n",
+    }
     serve_all(served, stood)
     assert main(["fetch"]) == 0
     place = kept_path(stood, MODEL[0])
-    beside = place.parent / BUILDERS.format(place.name)
-    if made == "a second name":
-        os.link(place, beside)
-    else:
-        beside.write_bytes(content_of(MODEL[0])[:7])
-    served.stop()
-    reached.clear()
+    put(place.parent, others)
+    if kept == "missing":
+        place.unlink()
     assert main(["fetch"]) == 0
-    assert reached == []
-    assert list(place.parent.iterdir()) == [place]
+    assert held(place.parent, others) == others
     assert place.read_bytes() == content_of(MODEL[0])
+
+
+def test_s002_a_file_under_the_name_the_lock_had_before_is_not_removed(
+    served: Served, stood: Places, capsys: pytest.CaptureFixture[str]
+) -> None:
+    serve_all(served, stood)
+    assert main(["fetch"]) == 0
+    old = kept_path(stood, "alpha-src")
+    # The entry's `file` and address are corrected, its version is not, and the new address
+    # answers 404: the file under the old name is the only copy there is.
+    renamed = stood.lock.read_text(encoding="utf-8").replace(
+        "alpha.txt", "alpha-new.txt"
+    )
+    stood.lock.write_text(renamed, encoding="utf-8")
+    capsys.readouterr()
+    assert main(["fetch"]) == 1
+    assert "alpha-src" in capsys.readouterr().err
+    assert old.is_file() and old.read_bytes() == content_of("alpha-src")
+
+
+@pytest.mark.parametrize("kept", ["there", "missing"])
+@pytest.mark.parametrize("link", ["the version folder", "the id folder"])
+def test_s002_nothing_is_removed_from_a_folder_that_a_link_leads_to(
+    served: Served, stood: Places, tmp_path: Path, link: str, kept: str
+) -> None:
+    serve_all(served, stood)
+    place = kept_path(stood, "alpha-src")
+    elsewhere = tmp_path / "elsewhere"
+    others = {"notes.txt": b"a note\n", "unpacked/inner.txt": b"one line\n"}
+    if link == "the version folder":
+        linked, holds = place.parent, elsewhere
+    else:
+        linked, holds = place.parent.parent, elsewhere / place.parent.name
+        # Beside the version folder too.
+        others_beside = {"another-version/a.txt": b"an earlier version\n"}
+        put(elsewhere, others_beside)
+    put(holds, others)
+    linked.parent.mkdir(parents=True, exist_ok=True)
+    linked.symlink_to(elsewhere, target_is_directory=True)
+    if kept == "there":
+        place.write_bytes(content_of("alpha-src"))
+    before = {str(p): p.read_bytes() for p in elsewhere.rglob("*") if p.is_file()}
+    assert main(["fetch"]) == 0
+    after = {str(p): p.read_bytes() for p in elsewhere.rglob("*") if p.is_file()}
+    assert before.items() <= after.items(), "a file of the folder elsewhere is gone"
+    assert place.read_bytes() == content_of("alpha-src")
 
 
 # --- The command and its places -------------------------------------------------------------
