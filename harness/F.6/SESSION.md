@@ -1857,7 +1857,8 @@ these statuses: 0, where it went through every part and wrote `done`; 3, where i
 window could not be kept aside, so that it ended rather than cover the screen (the next section), with no `done` line; and 87, where
 the cursor's guard ended it, which never happens in a run that is right.
 Where the run's clock ends it (status 3), the clock asks the application to end, and the process ends by itself, with status 3, no later
-than five seconds after the clock has asked, even if the application's main thread does not answer, and it writes nothing as it does so; this holds in a scripted run
+than five seconds after the clock goes off (the thread that ends it is started before the clock says or asks anything), even if the application's main thread does not answer, and it writes nothing as it does so. This
+holds while the main thread has not begun its own end: once the application's loop has returned and the main thread is ending the run in the ordinary way, nothing watches that end. It holds in a scripted run
 alone, and a sitting's end is as it was. A scripted run holds no pointer, so nothing is left to give back when it ends so.
 
 ### The window of a scripted run stands aside
