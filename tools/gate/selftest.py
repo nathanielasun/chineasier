@@ -1134,7 +1134,7 @@ SEAMS_LIST = "## Stage 1\n\n" + "\n".join(
     )
 )
 HELP = seams.Argument("HELP", ("-h", "--help"), False)
-GROUP = [HELP, seams.Argument("COMMAND", (), False)]
+GROUP = [HELP, seams.Argument("COMMAND", (), False, steps=True)]
 # What the parser of a pipeline gives in which every sub-command of `01.1` is there, one with
 # an argument and an option more that a call may leave out.
 SUBCOMMANDS = {
@@ -1196,12 +1196,14 @@ def parser_printed(cli: str, *python: str) -> list[Failure]:
             commands = seams.read_commands(Path(folder), python or (sys.executable,))
         except seams.NoParser as error:
             return [Failure("trial", "", 0, f"no parser: {error}")]
-    return [
-        Failure("trial", path, 0, f"{argument.name} {' '.join(argument.options)} {'required' if argument.required else 'free'}")
-        for path, arguments in commands.items()
-        for argument in arguments
-        if argument.name != "HELP"
-    ]
+    found: list[Failure] = []
+    for path, arguments in commands.items():
+        for argument in arguments:
+            if argument.name != "HELP":
+                said = [argument.name, *argument.options, "required" if argument.required else "free"]
+                said += ["sub-command"] if argument.steps else []
+                found.append(Failure("trial", path, 0, " ".join(said) + "."))
+    return found
 
 
 @dataclass(frozen=True)
@@ -4135,22 +4137,47 @@ CASES = [
     Case(
         "seams: a sub-command with an argument more that is required",
         lambda: subcommanded("fetch", HELP, seams.Argument("SOURCE")),
-        ("requires `SOURCE` of `fetch`, which a call may leave out as the text writes the command",),
+        ("requires `SOURCE` of `pipeline fetch`, which a call may leave out as the text writes the command",),
     ),
     Case(
         "seams: a sub-command that requires an argument that the text puts in brackets",
         lambda: subcommanded("texts prove", seams.Argument("MODEL"), seams.Argument("DIR")),
-        ("requires `DIR` of `texts prove`",),
+        ("requires `DIR` of `pipeline texts prove`",),
     ),
     Case(
         "seams: a sub-command that requires an option that the text does not give",
         lambda: subcommanded("clips ingest", seams.Argument("VOICE"), seams.Argument("PACE", ("-p", "--pace"))),
-        ("requires `--pace` of `clips ingest`",),
+        ("requires `--pace` of `pipeline clips ingest`",),
     ),
     Case(
         "seams: a group of sub-commands that requires an option",
         lambda: subcommanded("clips", *GROUP, seams.Argument("STORE", ("--store",))),
-        ("requires `--store` of `clips ingest`",),
+        ("requires `--store` of `pipeline clips`",),
+    ),
+    Case(
+        "seams: a group of sub-commands that takes an argument by place, which it requires",
+        lambda: subcommanded("clips", HELP, seams.Argument("STORE"), *GROUP[1:]),
+        ("`01.1` builds `clips ingest`, and the parser of `pipeline/src/pipeline/cli.py` has `pipeline clips` take `STORE` by place",),
+    ),
+    Case(
+        "seams: a group of sub-commands that takes an argument by place, which a call may leave out",
+        lambda: subcommanded("clips", HELP, seams.Argument("STORE", (), False), *GROUP[1:]),
+        ("has `pipeline clips` take `STORE` by place beside the sub-command, where the text writes no such word",),
+    ),
+    Case(
+        "seams: a command `pipeline` that takes an argument by place before every sub-command",
+        lambda: subcommanded("", HELP, seams.Argument("STORE"), *GROUP[1:]),
+        ("has `pipeline` take `STORE` by place beside the sub-command",) * 4,
+    ),
+    Case(
+        "seams: a sub-command that requires a sub-command of its own",
+        lambda: subcommanded("fetch", HELP, seams.Argument("COMMAND", steps=True)),
+        ("requires `COMMAND` of `pipeline fetch`",),
+    ),
+    Case(
+        "seams: an option of the name that a parser above requires as well",
+        lambda: subcommanded("review", *GROUP, seams.Argument("SPEAKER", ("--speaker",))),
+        ("requires `--speaker` of `pipeline review`",),
     ),
     Case(
         "seams: a sub-command without the option of its name",
@@ -4186,12 +4213,12 @@ CASES = [
             "    return made\n"
         ),
         (
-            ":0: trial: COMMAND  free",
-            "flags:0: trial: FILE  required",
-            "clips:0: trial: CLIPS  required",
-            "clips ingest:0: trial: VOICE  required",
-            "clips ingest:0: trial: LIMIT  free",
-            "clips ingest:0: trial: PACE -p --pace required",
+            ":0: trial: COMMAND free sub-command.",
+            "flags:0: trial: FILE required.",
+            "clips:0: trial: CLIPS required sub-command.",
+            "clips ingest:0: trial: VOICE required.",
+            "clips ingest:0: trial: LIMIT free.",
+            "clips ingest:0: trial: PACE -p --pace required.",
         ),
     ),
     Case(

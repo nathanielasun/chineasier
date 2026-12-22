@@ -20,8 +20,10 @@ section 3 of its file writes the command. Three kinds are taught.
   where it stands in square brackets, and a word that begins with two hyphens an option.
   The code is read by making the parser that `parser()` of `CLI` returns. The path exists,
   its arguments by place open with those of the text, in their order, each option of the
-  text exists, and nothing is required that the text does not give. Any other option or
-  argument passes, since the text does not list them all in one place.
+  text exists, and nothing is required that the text does not give, by this sub-command or
+  by a parser above it on the path. A parser above takes nothing by place but the
+  sub-command, since a word of the call would be taken for it. Any other option or argument
+  passes, since the text does not list them all in one place.
 - **A function of the speech package** (`FUNCTION`): the unit writes in `speech/`, and
   section 3 writes the name with brackets after it, as `track(audio, range)`. The first
   such place gives the arguments. One function of that name is defined at the top level of
@@ -75,17 +77,22 @@ UNTAUGHT = "a kind not taught"
 PIPELINE_SECTION = re.compile(r"^### 3\.1 Pipeline\b.*?(?=^### |\Z)", re.M | re.S)
 
 # Run in the pipeline's environment: prints, as JSON, each path of sub-commands of the
-# parser with its arguments. An argument is the name that the parser's help gives it, its
-# options, of which one given by place has none, and whether it is required. Sub-commands
-# are an argument by place of the parser that has them, as argparse keeps them.
+# parser with its arguments, each by the fields of `Argument`. Its name is the one that the
+# parser's help gives it. Sub-commands are an argument by place of the parser that has them,
+# as argparse keeps them.
 PRINT_COMMANDS = """\
 import argparse, json
 from pipeline.cli import parser
 
 def walk(made, path, found):
     found[" ".join(path)] = [
-        [a.metavar if isinstance(a.metavar, str) else a.dest.upper(), list(a.option_strings), bool(a.required)]
-        for a in made._actions
+        {
+            "name": action.metavar if isinstance(action.metavar, str) else action.dest.upper(),
+            "options": list(action.option_strings),
+            "required": bool(action.required),
+            "steps": isinstance(action, argparse._SubParsersAction),
+        }
+        for action in made._actions
     ]
     for action in made._actions:
         if isinstance(action, argparse._SubParsersAction):
@@ -119,6 +126,7 @@ class Argument:
     name: str
     options: tuple[str, ...] = ()  # empty for an argument given by place
     required: bool = True
+    steps: bool = False  # whether it is the place of the next word of the path
 
 
 # The arguments of each sub-command, by its path: `clips ingest`. The empty path is that of
@@ -183,6 +191,16 @@ def listing(names: Iterable[str]) -> str:
     return ", ".join(f"`{name}`" for name in names) or "none"
 
 
+def unmet(shown: str, arguments: list[Argument], given: list[Argument]) -> str | None:
+    """What the parser of the sub-command `shown` requires beyond the arguments that a call
+    gives it, as the text writes the command."""
+    needs = [argument for argument in arguments if argument.required and argument not in given]
+    if not needs:
+        return None
+    names = listing(argument.options[-1] if argument.options else argument.name for argument in needs)
+    return f"the parser of `{CLI}` requires {names} of `{shown}`, which a call may leave out as the text writes the command"
+
+
 def wrong_subcommand(written: str, commands: Commands) -> str | None:
     """Holds a sub-command of the pipeline to the text, by the parser's own arguments."""
     words = written.split(" ")
@@ -211,20 +229,23 @@ def wrong_subcommand(written: str, commands: Commands) -> str | None:
     lacking = [option for option in options if option not in known]
     if lacking:
         return f"the parser of `{CLI}` gives {shown} no option {listing(lacking)}: it has {listing(known)}"
+
+    # Each parser above it on the path, which the call gives the next word of the path alone.
+    for end in range(len(path)):
+        higher = commands[" ".join(path[:end])]
+        group = " ".join(["pipeline", *path[:end]])
+        strays = [argument.name for argument in higher if not argument.options and not argument.steps]
+        if strays:
+            return (
+                f"the parser of `{CLI}` has `{group}` take {listing(strays)} by place beside the sub-command, "
+                "where the text writes no such word"
+            )
+        wrong = unmet(group, higher, [argument for argument in higher if argument.steps])
+        if wrong is not None:
+            return wrong
     given = [argument for argument, word in zip(by_place, places) if not word.startswith("[")]
-    # An option that a parser above this one requires is required of the call too.
-    outer = [argument for end in range(len(path)) for argument in commands[" ".join(path[:end])] if argument.options]
-    more = [
-        argument.options[-1] if argument.options else argument.name
-        for argument in [*outer, *arguments]
-        if argument.required and argument not in given and not set(argument.options) & set(options)
-    ]
-    if more:
-        return (
-            f"the parser of `{CLI}` requires {listing(more)} of {shown}, which a call may leave out as the "
-            "text writes the command"
-        )
-    return None
+    given += [argument for argument in arguments if set(argument.options) & set(options)]
+    return unmet(" ".join(["pipeline", *path]), arguments, given)
 
 
 def tree_of(text: str) -> ast.Module | None:
@@ -373,7 +394,7 @@ def read_commands(folder: Path, python: tuple[str, ...] = (*toolchain.UV, "pytho
     if done.returncode != 0 or not isinstance(printed, dict):
         raise NoParser((done.stderr.strip() or done.stdout.strip() or "it printed nothing").splitlines()[-1])
     return {
-        path: [Argument(name, tuple(options), required) for name, options, required in arguments]
+        path: [Argument(**{**fields, "options": tuple(fields["options"])}) for fields in arguments]
         for path, arguments in printed.items()
     }
 
