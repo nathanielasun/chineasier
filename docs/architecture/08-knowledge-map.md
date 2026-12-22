@@ -1583,13 +1583,14 @@ other is the width of a route's ring, 3 px at every size (4.6).
   a bar under the 好 in each. Nearer in, from 28 px to a unit, 你 and 好 in 你好 each come
   to stand on a square of their own colour, and the square behind 好 is the colour of the
   tile 好.
-- **The parts.** "Show more" on 好 opens its view, where 女 and 子 stand beneath it. In the
-  view of 你, 亻 stands beside the one-off piece. 亻 is never asked on its own, so its
-  square is hollow, and the piece is in Ink on paper. None of them is on the sheet.
-- **Trying.** In the writing view the learner presses the trackpad on 好, which selects it:
-  its plate turns blue, and its family stays lit wherever the finger goes. The learner
-  presses Return. `map_try` takes `write` on `char:好`, file 07 asks for 好 by hand, and the
-  answer is wrong. Back on the map the tile's colour moves toward red.
+- **The parts.** The learner presses the trackpad on 好, which selects it: its plate turns
+  blue, and its family stays lit wherever the finger goes. "Show more" then opens its
+  view, where 女 and 子 stand beneath it. In the view of 你, 亻 stands beside the one-off
+  piece. 亻 is never asked on its own, so its square is hollow, and the piece is in Ink on
+  paper. None of them is on the sheet.
+- **Trying.** In the writing view, with 好 selected, the learner presses Return. `map_try`
+  takes `write` on `char:好`, file 07 asks for 好 by hand, and the answer is wrong. Back on
+  the map the tile's colour moves toward red.
 - **A destination.** The learner pinches out, finds the picture of a computer among the
   marks, goes nearer, presses the trackpad on 电脑 and then presses `D`. Its plate is ringed
   and numbered. Nearer in, from 28 px to a unit, 电 and 脑 are each ringed inside it, since
