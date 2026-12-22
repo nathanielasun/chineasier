@@ -1849,6 +1849,45 @@ holds the lines of `owner-taps` to the plan's rule of a tap (its claims are in t
 lines of 5d's legs to the rules of "Round 5d's rules" ("What statements 17 and 22 hold the scripted run of round 5d to", below). The `atlas` line of the run says `height=0.8`, and the counts of statement 3's
 `atlas` line follow it (`cell=92 glyph_px=76.8 pages=3`).
 
+A scripted run's window stands aside (the next section), and so its log has one `window` line with `placed=aside`, which says that its
+window stood aside (`seen_width` and `seen_height` of 24 or less, `level=floating`, `focusable=0`), and no `window` line with
+`placed=moved`. It has no `page-hidden` line: a run whose page was hidden for a moment has frames that paused and timings that are not
+sound, so it fails and is made again. It has a `stray` line just before `done`, whose `keys` is 0. A scripted run ends with one of
+these statuses: 0, where it went through every part and wrote `done`; 3, where its own clock of 420 seconds ended it; 4, where its
+window could not be kept aside, so that it ended rather than cover the screen (the next section), with no `done` line; and 87, where
+the cursor's guard ended it, which never happens in a run that is right.
+
+### The window of a scripted run stands aside
+
+This holds for a scripted run (`--scripted`, `round=all`) alone, so that an agent's run goes on while the owner works at the machine.
+In a sitting (`--sitting` with any word) none of it holds: the window is as it was, built visible and focused, centred or full
+screen, with its menu and its keys, and writes none of the four lines at the end of "The lines of a scripted run alone".
+
+- **The window is never activated and takes no key.** The application does not become the active application when the run starts,
+  and the window can never become the key window or the main window, whatever is clicked. So no key of the person at the machine is
+  sent to it.
+- **No Dock icon and no menu.** The application has no icon in the Dock and no menu bar of its own, so that no key of the menu
+  (quit, hide, close, minimise) acts on it.
+- **The window floats on every desktop.** Its level is the floating level. It stands on every Space and over full-screen
+  applications, is left out of the cycle of windows and of Mission Control's rearranging, is not hidden by "Hide Others", and cannot
+  be moved or resized by the person.
+- **The window keeps the size it had**, so that the stage is the same as before (the `screen` line's `shown_width` and
+  `shown_height`, the stage's width and height).
+- **Only a corner of it is on the screen.** Its upper right corner, a square of 24 by 24 points (the corner), lies at the lower left
+  corner of the main screen's working area (the screen less the menu bar and the Dock), and the rest of the window lies off the
+  screen, to the left and below. The part of the window that lies on the working area is `seen`: its width and its height, in points.
+  The run refuses to go on where `seen_width` or `seen_height` is over 26 (the corner and 2 points for the rounding of a frame to
+  whole pixels): it hides the window, says so on the terminal, writes a `window` line with `placed=moved` and the frame found, and ends
+  with status 4, without a `done` line. A window that the system moves or resizes after it was placed writes a `window` line with
+  `placed=moved` where its frame differs from the last one written, and is hidden and ends the run with status 4 where `seen` is
+  then over 26; the run never moves it back.
+- **The page drops the input of the person at the machine and counts it.** Every key, scroll, pinch, click and context menu that
+  comes to the page from a person, and not from the script, is stopped before the page acts on it. The script's own keys and events
+  are not stopped. The counts are written in the `stray` line.
+- **The page says when it is hidden.** Where the web view stops showing the page (the display sleeps or the screen is locked, or the
+  window is wholly covered after all), the page writes a `page-hidden` line at once and sends it, without waiting for a frame, so
+  that it stands in the log even in a run that then stalls; when it is shown again it writes a `page-shown` line in the same way.
+
 ### The played path of a scripted run in round 5d
 
 **What the scripted run must exercise**, in round 5d's part of one session of `round=all`, under `F6_CURSOR_TRAP=1`. The terms used: a "slide and click" is a played touch put down three tiles to the left of the target, moved to its centre in three steps 100 ms apart, resting 400 ms, then a played click down with its pressure, its up 110 ms later, and the touch's up 35 ms after that. Every played click down has its pressure but the tap-to-click of `click-mid-2` and the last click of `free`. "Past an edge by d" means to a point d mm outside a block, across a side that it shares with a neighbour. Where a path below rests "by a side", it rests at a point 0.5 mm inside that shared side, so that its path to the side and past it is 0.55 mm, under 1.5, whatever the length of the word.
@@ -2080,6 +2119,38 @@ first frame that draws the family in full where a bar of it is on the stage: the
 to be Azurite. Right is `diff=0`. Where no bar is on the stage the line is `family-check leg=<name> what=bar
 got=none`, with no `diff` and no `p`: the check was not made, which says neither right nor wrong.
 `family-check leg=family-near what=bar p=12 got=30,90,168 diff=0`
+
+A scripted run also writes four lines about its window and about the person at the machine (the section "The window of a scripted
+run stands aside", above, says what they are for). They check nothing, the reckoning reads none of them, and a session by hand has none.
+
+Every number in them is written as the form's numbers are, with at most three decimals, and a minus sign before a negative one.
+
+**`window placed=<aside or moved> left=<pt> top=<pt> width=<pt> height=<pt> seen_width=<pt> seen_height=<pt> level=floating focusable=0 spaces=all`.**
+No field of it is a time. `left` and `top` are the upper left of the window's frame in points, measured from the upper left of the main
+screen with `top` growing downward, so that each is negative where the frame lies left of or above the screen. For a working area at 0 and 0 of 1440 by 900 points and a
+frame of 1440 by 900 the corner puts the frame at `left=-1416` and `top=876`. `width` and `height` are the frame's size. `seen_width` and `seen_height` are the size of `seen` (the part of the frame on
+the working area), 0 on a side where they do not meet. `level=floating` says that the window is at the floating level, `focusable=0`
+that it cannot take the keyboard, and `spaces=all` that it stands on every Space. `placed=aside` is written once, directly after the
+`power` line, when the window has been placed and its `seen` is within 26 on each side. `placed=moved` is written when the frame
+changes after that, or when the window could not be placed (above), and carries the frame then found; where it stands, the run's
+tests fail (statement 17).
+`window placed=aside left=-1416 top=876 width=1440 height=900 seen_width=24 seen_height=24 level=floating focusable=0 spaces=all`
+
+**`page-hidden at=<ms> leg=<name or none> part=<n>`.** Written at once each time the page's visibility state becomes hidden. `at` is the
+page's own clock, in ms since the page loaded (not counted from a leg's first frame, as a field named `at` is in the legs' lines; this
+is the one exception, and it is the same clock as the `at` of `page-shown`). `leg` is the leg that was running, or `none` where no leg
+ran. `part` is the part number that the page then holds (the number that `pad.jsonl`'s lines carry as `part` at that moment). The
+line also goes to the terminal. A run that holds one fails and is made again.
+`page-hidden at=61240.8 leg=pinch-steps part=2`
+
+**`page-shown at=<ms> after_ms=<ms>`.** Written at once each time the page's visibility state becomes visible after having been
+hidden. `at` is the page's clock as for `page-hidden`; `after_ms` is `at` less the `at` of the `page-hidden` line it ends.
+`page-shown at=61312.4 after_ms=71.6`
+
+**`stray keys=<n> scrolls=<n> gestures=<n> clicks=<n>`.** Written once, just before `done`, in a run that ends with `done`. Whole numbers: the
+person's key presses (`keys`, always 0, since the window can never take the keyboard), scroll events (`scrolls`), pinches (`gestures`) and
+clicks and context menus (`clicks`) that reached the page and were stopped. No field is a time.
+`stray keys=0 scrolls=0 gestures=0 clicks=0`
 
 ## The files of `--sheets-out`, and the commands that the tests of 7 and 10 run
 
