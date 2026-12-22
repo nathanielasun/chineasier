@@ -851,8 +851,9 @@ function onPen(event) {
  * null, and `late` the pen's messages that came after it with an `at` at or before its own); and the
  * last lift of the leg in hand, `{ n, upAt, left }`, or null (`lastLift`), which a tap-to-click picks
  * from. The down in hand is forgotten at every `mode` message with `on=0`, at the start of every leg of
- * 5d and at the next down; the last lift at the start of every leg of 5d and as `free` changes the
- * sheet (`clearForSheetD`), so that no tap-to-click picks a tile of a sheet no longer shown.
+ * 5d, as `free` changes the sheet and at the next down; the last lift at the start of every leg of 5d
+ * and as `free` changes the sheet (`clearForSheetD`), so that no up and no tap-to-click reads a tile of
+ * a sheet no longer shown.
  */
 const clicks = { on: false, n: 0, lifts: 0, down: null, lastLift: null };
 
@@ -971,13 +972,17 @@ function beginD(name, scene, options, at) {
 /**
  * In `free`, as the page changes the sheet (the plan of round 5d, section 5, part 3): the line and the
  * pick of the sheet left cleared, each with its `by=script` line where it stood on a tile and no `pass`
- * line; the touch's record emptied, the touch kept in hand (`Finger.restart`); and the last lift
- * forgotten. The caller then shows the other sheet and writes its `show` line.
+ * line; the touch's record emptied, the touch kept in hand (`Finger.restart`); and the down in hand and
+ * the last lift forgotten, with no line (harness/F.6/SESSION.md, items 7 and 8 of the pick; the lead's
+ * decisions R1 and R2 of round 5d's repair). The sheet the press was made on is gone, so an up that
+ * comes after the change writes no line, as an up with no down in hand does, and `pad.jsonl` keeps its
+ * line. The caller then shows the other sheet and writes its `show` line.
  */
 function clearForSheetD(scene, at = sinceLegBegan()) {
   select(scene, -1, "script", at);
   clearPick(scene, at);
   finger.restart();
+  clicks.down = null;
   clicks.lastLift = null;
 }
 
@@ -6431,11 +6436,12 @@ async function freeD(entry) {
  * moved by two fingers within 6.125 to 48 and held on the disc of the sheet's reach, `=` and `-` as in
  * `owner-taps`; one finger moves the line, a click picks, every passing goes through the rule of the
  * taps of `TAPS_D`, and families light after 150 ms. At the first half's end the page changes the sheet:
- * the line and the pick of `mid` cleared, the touch in hand kept with its record emptied
- * (`clearForSheetD`), and `full` shown, with its `show` line. W writes a `wrong` line naming the last
- * click down or lift of the leg, and M changes the mark of the pick, with its `mark` line; their
- * listener is added as the leg begins and removed as it ends, and takes no repeat and no key held with
- * Command, Control or Option. The band's second line gives the sheet, the mark and the two keys.
+ * the line and the pick of `mid` cleared, the touch in hand kept with its record emptied, the down in
+ * hand and the last lift forgotten (`clearForSheetD`), and `full` shown, with its `show` line. W writes
+ * a `wrong` line naming the last click down or lift of the leg, and M changes the mark of the pick, with
+ * its `mark` line; their listener is added as the leg begins and removed as it ends, and takes no repeat
+ * and no key held with Command, Control or Option. The band's second line gives the sheet, the mark and
+ * the two keys.
  */
 async function freeLegD(entry) {
   const mid = scenes.mid;
