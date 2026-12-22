@@ -318,8 +318,13 @@ trackpad tap or click anything.
   event is ever posted to the system. It makes no leg of yours and writes no answer. It never
   goes to full screen and never puts the laptop to sleep. An agent or the gate may make such a
   run while you work, and all you may see of it, for a few minutes, is a small square at the
-  lower left corner of the screen (just above the Dock, or just right of it, where the Dock is
-  shown there), in front of your windows: it takes no key and can be left
+  lower left corner of the screen, in front of your windows. Where the Dock is kept shown, the
+  square stands at the corner just above the Dock or just right of it, and a strip of the
+  window lies below or beside it, in the Dock's band: 24 points wide one way and as long as the
+  Dock is thick the other (for example 24 points by 45 below the square, or 64 by 24 beside
+  it). The window is in front of your windows but behind the Dock, and the Dock draws only as
+  long as its icons, so you may see that strip wherever the Dock's own tile does not cover it.
+  With the Dock hidden, the square is all there is. The square takes no key and can be left
   alone, it cannot be moved or resized, nor quit from the keyboard, and it goes by itself when
   the run ends.
   A click on it makes the harness the active application, with nothing in it to type into,
