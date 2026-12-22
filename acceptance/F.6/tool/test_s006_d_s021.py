@@ -11,10 +11,10 @@ from __future__ import annotations
 import re
 import unittest
 
-from f6_reckon_case import S21, S21_C, Reckoned
+from f6_reckon_case import S21, S21_C, S21_SLIP, Reckoned
 from f6_sessions_b import PAD_ON
 from f6_sessions_c import COMMIT_C, STAMP_C, good_c
-from f6_sessions_d import SPECIAL, STAMP_D, good_d, session_d, with_changes
+from f6_sessions_d import LEG_BASE, SPECIAL, STAMP_D, good_d, session_d, with_changes
 
 LEGS = ("click-mid-1", "click-mid-2", "click-full")
 # The sentence the note says first, whatever sessions are given (SESSION.md, "Statement 21"): the half that failed, with the
@@ -40,6 +40,16 @@ def times(ms: float, **but: float) -> dict[str, dict[int, dict[str, object]]]:
         leg, n = key.rsplit("_", 1)
         out[leg.replace("_", "-")][int(n)] = {"time_ms": value}
     return out
+
+
+def passed(ago: float, tile: str = "X", frm: str | None = "T", stood: object = 450, **more: object) -> dict[str, object]:
+    """A `pass` line `ago` ms before the press: the line came onto `tile` from `frm`, where it had stood `stood` ms."""
+    return dict(ago=ago, tile=tile, frm=frm, stood=stood, **more)
+
+
+def slid(since: float = 40, *passes: dict[str, object], **more: object) -> dict[str, object]:
+    """A press on the neighbour `X`, `since` ms after the line came onto it; the `pass` lines given, or one from the target."""
+    return dict(at_press="X", picked="X", since_ms=since, passes=list(passes) or [passed(since)], **more)
 
 
 class Statement21(Reckoned):
@@ -248,6 +258,133 @@ class Statement21(Reckoned):
         self.numbers_are(s21, c_heavy_choices=20, c_heavy_right=19, c_heavy_median_ms=2025)
         self.assertIn(f"Round 5c's figures beside it come from {STAMP_C} on {COMMIT_C}.", self.note(out, "s021"))
         self.form(self.only_d(), "s021", "holds", S21)
+
+    # -----------------------------------------------------------------------------------
+    # The candidate `slip` (SESSION.md, "Statement 21")
+    # -----------------------------------------------------------------------------------
+
+    def one(self, row: dict[str, object], leg: str = "click-mid-1", n: int = 1) -> dict:
+        """The numbers of the good session with the one choice changed. Unchanged, the choice is a right press with no `pass`
+        line, so `cand_at_press` and `cand_slip` are 56; with `at_press` the neighbour, `cand_at_press` is 55."""
+        out = self.only_d(with_changes({leg: {n: row}}))
+        return self.form(out, "s021", "holds", S21)
+
+    def test_s006_s021_with_no_pass_line_slip_is_the_tile_at_the_press_and_a_tap_gives_no_tile(self) -> None:
+        # Wrong if: a press with no `pass` line gives no tile, or the tap-to-click is counted (57 of the sixty, or 96 presses).
+        # Of the 96 choices 95 were made by a press; the tile at the press is the target in 88 of them.
+        s21 = self.form(self.only_d(), "s021", "holds", S21)
+        self.numbers_are(s21, cand_slip=56, slip_press_choices=95, slip_press_right=88, slip_free_changed=0)
+
+    def test_s006_s021_a_slip_under_100_ms_before_the_press_from_a_tile_stood_on_100_ms_gives_that_tile(self) -> None:
+        # Wrong if: the slip is not forgiven, a press by `unknown` is not a press, or either limit is on the wrong side: since_ms
+        # 99.999 and a stand of exactly 100 are within; a `touch_at` 0.004 ms off the reckoned time is the same time.
+        for label, row in (
+            ("held long enough", slid()),
+            ("how unknown", slid(how="unknown", pressure_ms=None)),
+            ("just inside 100 ms", slid(99.999)),
+            ("stood exactly 100", slid(40, passed(40, stood=100))),
+            ("touch_at 0.004 off", slid(40, passed(40, off=0.004))),
+        ):
+            with self.subTest(label):
+                self.numbers_are(self.one(row), cand_at_press=55, cand_slip=56)
+
+    def test_s006_s021_a_press_that_is_no_slip_gives_the_tile_at_the_press(self) -> None:
+        # Wrong if: a stand under 100 ms is forgiven, since_ms of 100 is within, a landing (`by=down`) or the line's coming from
+        # nothing (`from=none`) is taken for a slide, or a `stood` that is no number is read.
+        for label, row in (
+            ("stood too briefly", slid(40, passed(40, stood=60))),
+            ("stood just under", slid(40, passed(40, stood=99.999))),
+            ("at exactly 100 ms", slid(100)),
+            ("a landing on another tile", slid(67, passed(67, by="down", stood=None))),
+            (
+                "a landing on blank space",
+                slid(20, passed(20, frm=None, stood=300), before_click=["select at=1 leg=click-mid-1 what=none by=down p=6.125"]),
+            ),
+            ("no stood", slid(40, passed(40, stood=None))),
+        ):
+            with self.subTest(label):
+                self.numbers_are(self.one(row), cand_at_press=55, cand_slip=55)
+
+    def test_s006_s021_after_a_second_fingers_cancel_the_look_back_stays_within_the_new_touch(self) -> None:
+        # Wrong if: the stay on a tile of the touch before the cancel is added, or the target of that touch is what `slip` gives.
+        cancel = "select at=1 leg=click-mid-1 what=tile tile=w10001 by=cancel p=6.125"
+        landed = slid(20, passed(60, tile="Q", frm="T", stood=None, by="down"), passed(20, tile="X", frm="Q", stood=40), before_click=[cancel])
+        self.numbers_are(self.one(landed), cand_at_press=55, cand_slip=55)
+        on_the_line = slid(20, passed(20, stood=50), before_click=[cancel])
+        self.numbers_are(self.one(on_the_line), cand_at_press=55, cand_slip=55)
+
+    def test_s006_s021_a_pass_line_that_is_not_the_one_of_the_change_gives_the_tile_at_the_press(self) -> None:
+        # Wrong if: any `pass` line near the time is read: none at the reckoned time, one onto another tile, one of another leg,
+        # or one 0.01 ms off.
+        for label, row in (
+            ("no pass at that time", slid(40, passed(400))),
+            ("another tile's", slid(40, passed(40, tile="Q"))),
+            ("another leg's", slid(40, passed(40, leg="click-mid-2"))),
+            ("0.01 ms off", slid(40, passed(40, off=0.01))),
+            ("0.01 ms off the other way", slid(40, passed(40, off=-0.01))),
+        ):
+            with self.subTest(label):
+                self.numbers_are(self.one(row), cand_at_press=55, cand_slip=55)
+
+    def test_s006_s021_a_slip_that_spoils_a_right_choice_counts_against_the_candidate(self) -> None:
+        # Wrong if: the candidate is given the target wherever the press or the tile slid from is it.
+        row = dict(since_ms=40, passes=[passed(40, tile="T", frm="Q")])
+        self.numbers_are(self.one(row), cand_at_press=56, cand_slip=55, slip_press_right=87)
+
+    def test_s006_s021_the_candidate_is_read_whatever_the_clicks_why(self) -> None:
+        # Wrong if: a press that picked nothing is given no tile, unlike the other candidates.
+        row = slid(fingers=2, why="fingers", effect="none")
+        row["picked"] = None
+        s21 = self.one(row)
+        self.numbers_are(s21, right=56, cand_at_press=55, cand_slip=56)
+
+    def test_s006_s021_the_named_choices_by_a_press_count_the_legs_beside_the_sixty(self) -> None:
+        # Wrong if: `slip_press_*` are of the sixty alone, a choice of `marks` or `click-12` is not counted, or a tap-to-click is
+        # a press. The fifth of `click-12` and the fourth of `marks` are wrong presses; each is a slip here.
+        changes = {"click-12": {5: slid()}, "marks": {4: slid()}}
+        s21 = self.form(self.only_d(with_changes(changes)), "s021", "holds", S21)
+        self.numbers_are(s21, cand_slip=56, slip_press_choices=95, slip_press_right=90)
+        tap = dict(how="tap", pressure_ms=None, at_press=None, since_ms=None, tap_lift=True, lift=None)
+        s21 = self.form(self.only_d(with_changes({"marks": {1: tap}})), "s021", "holds", S21)
+        self.numbers_are(s21, slip_press_choices=94, slip_press_right=87)
+        out = self.only_d(session_d(marks=None, click_tempt=None, click_12=None, click_48=None))
+        self.assertIn("s021", out.results, out.describe())
+        self.numbers_are(out.results["s021"]["numbers"], slip_press_choices=59, slip_press_right=56)
+
+    def test_s006_s021_slip_free_changed_counts_the_presses_of_free_that_would_pick_another_tile(self) -> None:
+        # Wrong if: a press that picked nothing is counted, a press that is no slip is, an `unknown` is not a press, or the number
+        # is given where the session has no `free`.
+        def freed(*cases: tuple[int, str, int]) -> dict[str, list[str]]:
+            parts = good_d()
+            lines = list(parts["free"])
+            for k, why, stood in cases:  # the k-th click of `free`, made 40 ms after a slide from another tile
+                at = next(i for i, x in enumerate(lines) if x.startswith("click n=") and " edge=down " in x
+                          and f" down_at={LEG_BASE['free'] + 20_000 * k} " in x)  # fmt: skip
+                line = lines[at].replace(" since_ms=500 ", " since_ms=40 ").replace(" why=none ", f" why={why} ")
+                if why != "none":
+                    line = re.sub(r" picked=\S+ effect=\S+ ", " picked=none effect=none ", line)
+                slide = (
+                    f"pass seq=none at={2000 * k - 40} touch_at={LEG_BASE['free'] + 20_000 * k - 40} leg=free sheet=mid "
+                    f"tile=w{70000 + k - 1} from=w79999 by=move stood={stood} since_tap=none frame={9000 + k} form=3 slow_ms=100 "
+                    "gap_ms=60 tap=none why=gap p=6.125"
+                )
+                lines[at : at + 1] = [slide, line]
+            parts["free"] = lines
+            return parts
+
+        for label, cases, changed in (
+            ("one slip", ((1, "none", 450),), 1),
+            ("one too brief", ((1, "none", 60),), 0),
+            ("a slip that picked nothing beside one that picked", ((1, "none", 450), (2, "fingers", 450)), 1),
+            ("an unknown press too", ((1, "none", 450), (3, "none", 450)), 2),
+        ):
+            with self.subTest(label):
+                s21 = self.form(self.only_d(freed(*cases)), "s021", "holds", S21)
+                self.numbers_are(s21, slip_free_changed=changed)
+        out = self.only_d(session_d(free=None))
+        self.assertIn("s021", out.results, out.describe())
+        numbers = out.results["s021"]["numbers"]
+        self.assertEqual(S21_SLIP - {"slip_free_changed"}, {n for n in numbers if n.startswith("slip_")}, numbers)
 
 
 if __name__ == "__main__":

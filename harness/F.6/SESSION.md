@@ -1048,6 +1048,7 @@ Every click's line carries what each candidate would give, where it has somethin
 | `longest` | the tile the line stood on longest in the 600 ms before the press, as in 5c's replay of the lifts (`sitting-5c-rule-scripts/rules.py`, which looked over 2W); the readers of the presses looked over 300 ms |
 | `raw` | the tile under the last sample, with paper not kept |
 | `lift_left` | the tile left by the first lift after the click, where the finger lifted before it clicked again: the `left` of the `lift` line whose `after_click` names the click, whenever it came |
+| `slip` | the rule the owner adopted after the sitting, reckoned by the reckoning from the `click` and `pass` lines and written on no line: see "Statement 21" |
 
 A click on a moving finger is untested, since no press of 5c came without a pause before it. Each click line's `path_mm` and `since_ms` show whether 5d's presses did. Under the rule in force the mark goes where the line stands at the press, so at a press the two never part. They part afterwards only as the finger moves on, or where the lift's take-back moves the line back. The reckoning counts the lifts after which they parted so (`read lift_parts_pick`, section 8). The questions `line_jumped` and `click_wrong`, and the key W, say whether either was felt as wrong.
 
@@ -1781,6 +1782,12 @@ Numbers, the rule's: `choices` (the count of the sixty), `right`, `timed` and `m
   `edge=up` and the same `n` (none where that up never came). A candidate that gives no tile (`none`) counts as not right, as every
   candidate does on a click made of a tap, whose fields are all `none`; the candidates are read from the `click` lines whatever the
   `why`; `choices_tap` (the choices whose click has `how=tap`) and `choices_no_up` (those whose click has no `edge=up` line);
+- what the candidate `slip` ("The candidate `slip`", below) would have picked: `cand_slip`, how many of the sixty it gets right (its
+  tile equal to the `target`); `slip_press_choices`, of the choices of the legs `marks`, `click-mid-1`, `click-mid-2`, `click-tempt`,
+  `click-full`, `click-12` and `click-48` (each the last not cut short, where present), those whose click was made by a press (`how` is
+  `press` or `unknown`); `slip_press_right`, how many of those it gets right; and, where the leg `free` is present (the last not cut
+  short), `slip_free_changed`, of its `click` lines with `edge=down`, `how` `press` or `unknown` and `why=none`, the count whose
+  candidate is not the line's `picked` (a press whose `why` is not `none` picks nothing under either rule and is not counted);
 - `back_differs` (the choices whose `choice` line says `back_differs=1`), `back_differs_press_right` (of those, the count whose
   `at_press` is the target) and `back_differs_back_right` (of those, the count whose `back300` is the target);
 - `lifted` (the choices after which the finger lifted before it clicked again: those for which a `lift` line has `after_click`
@@ -1808,6 +1815,28 @@ no rule holds. Round 5d asked as well that at least 57 of the sixty be right, an
 note says, first and whatever sessions are given and whatever the verdict: "Round 5d asked as well that at least 57 of the sixty choices pick the named tile, and 54 did: that half failed (session 2026-12-22T19-36-44Z, commit d4022b4), and the design was changed on it (file 08 section 4.8)." Where a
 session of 5c is given, the note says after it "Round 5c's figures beside it come from {stamp} on {commit}." with the 5c session's stamp and
 commit. In a scripted run the command prints every number above as far as its lines give it.
+
+**The candidate `slip`** is the rule the owner adopted after the sitting, replayed on the choices: a press forgives a slip (file 08
+section 4.8). It reads two kinds of line, the choice's `click` line with `edge=down`, `c`, and the `pass` lines of the same standing of
+its leg. The `click` line alone says when the line last changed within the touch (`since_ms`) and what it stands on (`at_press`), but
+not the tile the line came from nor how long it had stood there; the `pass` line of that change says both, in `from` and `stood`. It
+needs no `select` line and no `pad.jsonl`, and rebuilds no history. The steps, on the decimals as written:
+
+1. No `c`: no tile.
+2. `c`'s `how` is neither `press` nor `unknown` (a tap-to-click): no tile.
+3. `X` is `c`'s `at_press` (`none` is no tile). Where its `since_ms` is no number, or is 100 or more: **`X`**.
+4. `C` is `c`'s `down_at` less its `since_ms`, both on the application's clock. The line read is the last `pass` line of the leg with
+   `tile=X` whose `touch_at` differs from `C` by 0.005 at most. Where there is none: **`X`**.
+5. Where that line's `by` is not `move`, or its `from` is `none`, or its `stood` is no number or is under 100: **`X`**.
+6. Otherwise: **its `from`**.
+
+`stood` is the right figure because it is the stay within the touch. The page keeps one time, at which it sets the line's last change:
+it sets it at every change of the line by a `down` or a `move`, and also at every touch's `down`, whether or not the down changed the
+line. The `stood` of a pass made by a move is the change's time less that one, so it is the time since the later of "the line came onto
+`from`" and "this touch came down": how long the line had stood on `from` within the touch, the time the finger spent over paper
+(when the line kept its tile) counted. So the look back never crosses the beginning of a touch, a second finger's cancel (the next
+down sets the time anew) or a change the script made (the line is put on nothing, so the next change says `from=none`). The candidate
+is read whatever the click's `why`, as the other candidates are.
 
 **A scripted run is not held to the owner's counts.** Its legs of 5d have two choices each, not twenty, so in a scripted run statement 21
 does not name `choices`, and prints its numbers. Where a leg of 5d that it needs is missing, it names that leg alone, the first in the

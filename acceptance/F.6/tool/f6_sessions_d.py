@@ -10,6 +10,11 @@ rows of `SPECIAL`, each of which deviates in one way, so that every candidate of
 - a clean choice picks its target `T` by a press, with every candidate `T`, its up at `T`, and a lift after it that leaves `T`;
 - `X` is a neighbour of the target and `Q` another tile; a candidate that is `none` gives no tile.
 
+A row may also carry `passes`, the `pass` lines that stand before its click (each a dict of `ago`, the ms before the press's
+down that its `touch_at` lies; `tile`, `frm`, `by`, `stood` as the line has them, the tiles as `T`, `X`, `Q` or None; `off`,
+added to the `touch_at`; and `leg`, another leg's name where the line is that leg's), and `before_click`, whole lines that
+stand there too. The candidate `slip` of statement 21 is read from them; a row with none leaves it the tile at the press.
+
 The wrong candidates besides the three rows that have none (`mid-2` 3, 5 and 9, which are not clean on purpose): the tile at the
 press 1 (`mid-1` 7), the release 2 (that one and `full` 4, whose click had no up), `back300` 3 (`mid-1` 9 and 12, `full` 2),
 `back150` 4 (`mid-1` 7, `mid-2` 14 and 17, `full` 8), `back100` 5 (`mid-1` 7, 3 and 5, `mid-2` 14, `full` 6), `longest` 6
@@ -21,7 +26,7 @@ from __future__ import annotations
 
 from f6_sessions import ATLAS, COMMIT, FACE, POWER, fields, fmt, frame, good, leg_line
 from f6_sessions_b import ATLAS_B, INDEX, PAD_OFF, PAD_ON, KEPT, leg_b
-from f6_sessions_c import KEPT_LINE_C, OWNER_BASE, TRACKPAD, TRIAL_PAD, pass_line, scripted_all
+from f6_sessions_c import KEPT_LINE_C, OWNER_BASE, TRACKPAD, TRIAL_PAD, num, pass_line, scripted_all
 
 COMMIT_D = "d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5"
 STAMP_D = "2026-12-22T14-00-00Z"
@@ -164,6 +169,14 @@ class LegWriter:
             out.append(
                 f"lift n={led.lift} leg={name} at={fmt(at - 40)} up_at={down_at - 8} under={target} earlier={target} young=1 path_mm=0 "
                 f"depth_mm=none since_ms=none cam=0 acted=0 left={target} after_click=none p={fmt(p)}"
+            )
+        out += row.get("before_click", [])  # type: ignore[operator]
+        for seq, p_line in enumerate(row.get("passes", []), 1):  # type: ignore[arg-type]
+            touch_at = round(down_at - p_line["ago"] + p_line.get("off", 0), 3)
+            out.append(
+                f"pass seq=none at={fmt(round(at - p_line['ago'], 3))} touch_at={fmt(touch_at)} leg={p_line.get('leg') or name} sheet=mid "
+                f"tile={tile(p_line['tile'], name, n)} from={tile(p_line['frm'], name, n)} by={p_line.get('by', 'move')} "
+                f"stood={num(p_line['stood'])} since_tap=none frame={1000 * n + seq} form=3 slow_ms=100 gap_ms=60 tap=none why=gap p={fmt(p)}"
             )
         led.click += 1
         k = led.click
