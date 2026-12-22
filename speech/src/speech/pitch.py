@@ -42,6 +42,10 @@ class Range:
     low_hz: float
     high_hz: float
 
+    def __post_init__(self) -> None:
+        if not 0 < self.low_hz < self.high_hz:
+            raise ValueError(f"no pitch lies from {self.low_hz} to {self.high_hz} Hz")
+
 
 @dataclass(frozen=True)
 class Params:

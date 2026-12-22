@@ -10,11 +10,12 @@ import pytest
 from numpy.typing import NDArray
 
 from speech import pitch
-from speech.pitch import Audio, Params
+from speech.pitch import Audio, Params, Range
 
 Floats = NDArray[np.float64]
 
 RATE = 16_000
+NONE = math.nan
 
 
 def sound(samples: Floats, rate: int = RATE) -> Audio:
@@ -133,3 +134,9 @@ def test_what_the_one_rate_cannot_hold_is_taken_away(rate: int) -> None:
 def test_a_sound_at_the_one_rate_is_left_as_it_is() -> None:
     wave = steady(200.0, 0.1).astype(np.float32)
     np.testing.assert_array_equal(pitch._at_track_rate(Audio(wave, RATE)), wave)
+
+
+def test_a_range_holds_a_pitch() -> None:
+    for low, high in ((0.0, 400.0), (400.0, 90.0), (200.0, 200.0), (NONE, 200.0)):
+        with pytest.raises(ValueError):
+            Range(low, high)
