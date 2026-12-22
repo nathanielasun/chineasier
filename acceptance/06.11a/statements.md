@@ -7,6 +7,9 @@
    table `SCORERS` is listed there with its version. Nothing stands before that line,
    and nothing but messages stands on standard output: what it logs, and what an
    operation prints, with `print` or by writing to descriptor 1, is on standard error.
+   What was written there just before the process died, by an abort, a kill or an exit,
+   is there too. Started with standard error closed, the service writes its first line
+   and its answers all the same, and nothing else on standard output.
    Started with no `DIR`, or with more than
    one, it writes no line to standard output and ends with status 2.
    - test

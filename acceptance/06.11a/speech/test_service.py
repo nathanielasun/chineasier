@@ -398,6 +398,90 @@ def test_s001_what_an_operation_prints_is_on_standard_error_and_not_among_messag
     assert "written to descriptor 1" in service.errors(), service.errors()
 
 
+# The core acts on a service that dies (section 4.11), and what the service wrote last is
+# what says why (file 00 section 9: logs go to standard error). Each of these operations
+# writes one line and ends the process at once, so that nothing of the service runs after.
+DYING = r"""
+import os, signal, sys
+from speech import service
+
+def aborts(*args, **kwargs):
+    os.write(2, b"the last words\n")
+    os.abort()
+
+def is_killed(*args, **kwargs):
+    print("the last words", file=sys.stderr, flush=True)
+    os.kill(os.getpid(), signal.SIGKILL)
+
+def exits(*args, **kwargs):
+    os.write(2, b"the last words\n")
+    os._exit(3)
+
+service.OPERATIONS["aborts"] = aborts
+service.OPERATIONS["is_killed"] = is_killed
+service.OPERATIONS["exits"] = exits
+sys.exit(service.main([sys.argv[1]]))
+"""
+
+DEATHS = {"aborts": -signal.SIGABRT, "is_killed": -signal.SIGKILL, "exits": 3}
+
+
+@pytest.mark.parametrize("op", DEATHS)
+def test_s001_the_last_words_of_a_service_that_dies_are_on_standard_error(
+    start: Start, tmp_path: Path, op: str
+) -> None:
+    service = with_more(start, tmp_path, DYING)
+    assert service.message().get("ready") is True
+    service.send(json.dumps({"id": "r1", "op": op}))
+    assert service.line() is None, "a line from a service that died at its request"
+    assert service.process.wait(LIMIT) == DEATHS[op], service.errors()
+    # To the end of the pipe.
+    reader = service.readers[1]
+    reader.join(LIMIT)
+    assert not reader.is_alive(), "standard error has not closed"
+    assert "the last words\n" in service.errors(), service.errors()
+
+
+# Closes its standard error and becomes the service, with one more operation, which writes
+# to descriptor 2. `Popen` cannot itself start a process with a descriptor closed.
+WITHOUT_STANDARD_ERROR = r"""
+import os, sys
+os.close(2)
+os.execv(sys.executable, [sys.executable, "-c", sys.argv[1], sys.argv[2]])
+"""
+
+WRITES_TO_2 = r"""
+import os, sys
+from speech import service
+
+def writes(*args, **kwargs):
+    os.write(2, b"written to descriptor 2\n")
+    return {}
+
+service.OPERATIONS["writes"] = writes
+sys.exit(service.main([sys.argv[1]]))
+"""
+
+
+# What goes wrong without a standard error may turn on which thread comes first, so the
+# service is started several times.
+def test_s001_started_with_standard_error_closed_its_output_is_still_messages(
+    start: Start, tmp_path: Path
+) -> None:
+    words = [sys.executable, "-c", WITHOUT_STANDARD_ERROR, WRITES_TO_2]
+    for _ in range(10):
+        service = start([*words, str(tmp_path / "speech")], tmp_path)
+        first = service.message()
+        assert set(first) == {"ready", "scorers", "memory_mb"}, first
+        assert first["ready"] is True
+        # The write may fail, as there is nowhere for it to go, or succeed. The request is
+        # answered either way.
+        answer = service.ask("r1", "writes")
+        assert answer.get("id") == "r1" and isinstance(answer.get("ok"), bool), answer
+        check_pong(service.ask("r2", "ping"), "r2")
+        check_end(service)  # No line stands after the answers either.
+
+
 # --- 2. The default command, with the network off --------------------------------------------
 
 
