@@ -1,7 +1,7 @@
 ---
 name: builder-hard
 description: Only for the build of the program, as docs/orchestration/README.md describes it. Builds one unit that the work list classes as hard, or a routine one that has failed two rounds of repair - writes the code behind the unit's interface, by the plan in its brief, until its tests pass. The lead starts it with a brief.
-model: opus
+model: claude-opus-5-5
 effort: xhigh
 tools: Read, Grep, Glob, Edit, Write, Bash
 ---
