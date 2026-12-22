@@ -2,13 +2,15 @@
 unit 06.11a, which the builder thought of and those tests do not hold."""
 
 import json
+import os
 import subprocess
 import sys
+import threading
 from typing import Any
 
 # The service with operations that misbehave.
 SCRIPT = """\
-import os, sys
+import ctypes, os, sys
 from speech import service
 
 def prints(request):
@@ -16,7 +18,23 @@ def prints(request):
     os.write(1, b"written to the descriptor\\n")
     return {}
 
+def native(request):
+    # As native code of a library writes: past Python, which sees no failure of it.
+    written = ctypes.CDLL(None, use_errno=True).write(2, b"native\\n", 7)
+    return {"written": written}
+
+def much(request):
+    os.write(1, b"x" * 1_000_000 + b"the end of much\\n")
+    print("y" * 1_000_000 + "the end of print")
+    return {}
+
+def raises(request):
+    raise RuntimeError("raised")
+
 service.OPERATIONS["prints"] = prints
+service.OPERATIONS["native"] = native
+service.OPERATIONS["much"] = much
+service.OPERATIONS["raises"] = raises
 service.OPERATIONS["no_json"] = lambda request: {"score": float("nan")}
 service.OPERATIONS["no_type"] = lambda request: {"value": object()}
 sys.exit(service.main(["speech"]))
@@ -60,3 +78,61 @@ def test_a_line_that_cannot_be_decoded_is_no_request() -> None:
     answers, _ = served(not_utf8, too_deep, request("ping"))
     assert [a["id"] for a in answers] == [None, None, "ping"]
     assert [a["error"]["code"] for a in answers[:2]] == ["speech.bad_request"] * 2
+
+
+def test_the_reader_of_the_log_may_go_away_in_the_middle_of_a_run() -> None:
+    with subprocess.Popen(
+        [sys.executable, "-c", SCRIPT],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    ) as service:
+        assert service.stdin and service.stdout and service.stderr
+        watchdog = threading.Timer(30, service.kill)
+        watchdog.start()
+        try:
+
+            def ask(op: str) -> Any:
+                assert service.stdin and service.stdout
+                service.stdin.write(request(op) + b"\n")
+                service.stdin.flush()
+                return json.loads(service.stdout.readline())
+
+            assert json.loads(service.stdout.readline())["ready"] is True
+            assert ask("prints")["ok"] is True
+            assert service.stderr.readline() == b"printed by Python\n"
+            service.stderr.close()
+            for op in ["prints", "much", "much"]:
+                assert ask(op) == {"id": op, "ok": True}
+            # No write to the log fails, nor raises SIGPIPE, in native code either.
+            assert ask("native") == {"id": "native", "ok": True, "written": 7}
+            assert ask("raises")["error"]["code"] == "speech.internal"
+            assert ask("ping")["ok"] is True
+            service.stdin.close()
+            assert service.stdout.read() == b""
+            assert service.wait() == 0
+        finally:
+            watchdog.cancel()
+
+
+def test_the_log_is_whole_when_the_service_ends() -> None:
+    _, logged = served(request("much"))
+    assert "the end of much" in logged
+    assert "the end of print" in logged
+
+
+def test_started_wrongly_with_nobody_reading_its_log_it_ends_with_status_2() -> None:
+    reading, writing = os.pipe()
+    os.close(reading)
+    try:
+        done = subprocess.run(
+            [sys.executable, "-m", "speech"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=writing,
+            timeout=30,
+            check=False,
+        )
+    finally:
+        os.close(writing)
+    assert (done.returncode, done.stdout) == (2, b"")

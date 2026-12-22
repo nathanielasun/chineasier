@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import atexit
+import contextlib
 import json
 import os
 import resource
@@ -41,15 +43,16 @@ def main(arguments: list[str] | None = None) -> int:
 
     With no `arguments`, those of the process are taken.
     """
+    parent = os.getppid()
+    messages = _take_standard_output()
+    _take_log()
     if arguments is None:
         arguments = sys.argv[1:]
     # The folder is for the units that load a model from it. Nothing here reads it.
     if len(arguments) != 1:
         print("usage: python -m speech DIR", file=sys.stderr)
         return 2
-    parent = os.getppid()
     threading.Thread(target=_end_with_parent, args=(parent,), daemon=True).start()
-    messages = _take_standard_output()
     scorers = [{"name": name, "version": version} for name, version in SCORERS.items()]
     try:
         _send(messages, {"ready": True, "scorers": scorers, "memory_mb": _memory_mb()})
@@ -92,6 +95,53 @@ def _take_standard_output() -> int:
     os.dup2(2, 1)
     sys.stdout = sys.stderr
     return messages
+
+
+def _take_log() -> None:
+    """Puts a pipe of the service's own between what writes the log and standard error.
+
+    Whoever reads standard error may go away at any time, and a write would then fail: in
+    the service's code, in an operation's, or in native code of a library, which no handler
+    of Python's sees. So descriptors 1 and 2 lead to a pipe that a thread of the service
+    reads, and a write to them does not fail, nor raise `SIGPIPE`. The thread copies what
+    it reads to standard error, and drops what cannot be written there.
+
+    The thread needs Python's lock, so native code that holds the lock while it writes more
+    than the pipe holds would wait for good. And what is still in the pipe when the process
+    is killed or crashes is lost.
+    """
+    standard_error = os.dup(2)
+    reading, writing = os.pipe()
+    os.dup2(writing, 1)
+    os.dup2(writing, 2)
+    os.close(writing)
+    copier = threading.Thread(
+        target=_copy_log, args=(reading, standard_error), daemon=True
+    )
+    copier.start()
+    atexit.register(_end_log, copier, standard_error)
+
+
+def _copy_log(reading: int, standard_error: int) -> None:
+    while chunk := os.read(reading, 65536):
+        with contextlib.suppress(OSError):
+            _write(standard_error, chunk)
+
+
+def _end_log(copier: threading.Thread, standard_error: int) -> None:
+    """Lets the copying finish as the process ends, so that the log is whole.
+
+    It waits a fifth of `shutdown_ms` at the most: a reader of standard error that has
+    stopped reading does not keep the service from ending.
+    """
+    with contextlib.suppress(OSError):
+        sys.stderr.flush()
+    # With the pipe's writing ends closed, the copier reaches its end.
+    nowhere = os.open(os.devnull, os.O_WRONLY)
+    os.dup2(nowhere, 1)
+    os.dup2(nowhere, 2)
+    os.close(nowhere)
+    copier.join(SHUTDOWN_MS / 5 / 1000)
 
 
 def _encode(message: dict[str, object]) -> bytes:
