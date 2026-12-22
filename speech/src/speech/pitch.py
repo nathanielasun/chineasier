@@ -175,8 +175,8 @@ def _at_track_rate(audio: Audio) -> NDArray[np.float64]:
 
 # The threshold under which a trough of the difference function is taken for the period is not
 # one number: it is spread from 0 to 1 by a prior, the Beta distribution of 2 and this, whose
-# mean is 2 / (2 + THRESHOLD_BETA). The method's authors tried means of 0.1, 0.15 and 0.2. This
-# is the last, which finds the most voice: the other tracker guards against what is not voice.
+# mean is 2 / (2 + THRESHOLD_BETA), here 0.2. An own guess, and a willing one: a higher mean
+# finds more voice, and the other tracker guards against what is not voice.
 THRESHOLD_BETA = 8.0
 
 # What is left of a threshold's weight for the deepest trough, where none is under it.
