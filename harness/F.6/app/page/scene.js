@@ -183,6 +183,12 @@ export class Scene {
     const plates = new Array(n);
     /** Each tile's plate state as a word (`plateWord`), by `ord`, for round 5d's `pick` lines. */
     this.plateWords = new Array(n);
+    /**
+     * Each tile's scale value, by `ord`, where its plate shows one (filled with it, or an inferred
+     * plate's band of its colour), else null: round 5d's `target` lines, and the order of value in
+     * which `markTargets` pairs the targets of `marks`.
+     */
+    this.values = new Array(n);
     for (let k = 0; k < n; k++) {
       const t = tiles[k];
       this.ti[k] = t.i;
@@ -192,6 +198,9 @@ export class Scene {
       reachY = Math.max(reachY, Math.abs(2 * t.j), Math.abs(2 * t.j + 2));
       plates[k] = plateOf(states.nodes[k]);
       this.plateWords[k] = plateWord(states.nodes[k]);
+      const shows = this.plateWords[k] === "filled" || this.plateWords[k] === "inferred";
+      const value = states.nodes[k].value;
+      this.values[k] = shows && value !== null && value !== undefined ? value : null;
     }
     this.reachX = reachX;
     this.reachY = reachY;
