@@ -418,11 +418,11 @@ was. What a press does on the map is file 08's (its section 4.8).
 
 - **A press is told from a tap by what the trackpad reports.** The click of a press comes
   while the pen's touch is down, and the pad reports a pressure with it: an event of the
-  pad's own pressure value (below), whose time is at or before that of the click's down.
-  The click that the system makes of a tap has neither. It comes after the lift, and no
-  pressure event comes with it. So the layer sends `press` for a click that has both, and
-  for no other. A light tap is therefore never a press, whatever the system's "Tap to
-  click" is set to.
+  pad's own pressure value (below), whose time lies within that touch and is at or before
+  that of the click's down. The click that the system makes of a tap has neither. It
+  comes after the lift, and no pressure event comes with it. So the layer sends `press`
+  for a click that has both, and for no other. A light tap is therefore never a press,
+  whatever the system's "Tap to click" is set to.
 - **By the events' own times.** A pressure event can reach the layer after the click it
   came before, as about half of them did in hands-on test 6 (section 7). So the layer
   compares the times that the events carry, and not the order in which it received them,
@@ -1546,7 +1546,7 @@ is the owner's decision.
 | The cursor comes back after the app is killed: visible, and moving with the trackpad. Hiding and detaching both end with the process (4.1). | Hands-on test 1 found it so: the app was killed outright in write mode, once in a step that chooses and once in the middle of a character, and each time the cursor was seen and moved with no help from a watcher | A small watchdog process, which shows the cursor and attaches it when the app's process ends. Not needed on this system |
 | Parking the cursor again when the window moves keeps touches arriving, with no flash of the cursor | Hands-on test 1 found it so, with the pad held, for a move and a change of size from the keyboard and for going to and from full screen, three times each: every touch asked for arrived, the cursor was parked again within 36 ms, and it was not seen. A change of screen was not tried | Give the pad back when the window moves, and take it again at the next touch on the stage |
 | Where gestures are asked for, the system's scroll and magnify events still reach the layer while the cursor is parked, frozen and hidden | Hands-on test 1 found it so: each of five slides sent 55 to 76 scroll events and coasted on after the lift, and each of five pinches sent 14 to 18 magnify events | The layer works both out from the two touches it sees, and sends the same `scroll` and `magnify` events. Not needed |
-| On the map, a press of the trackpad is told from a light tap by what the trackpad reports: the click of a press comes while the touch is down and with a pressure event stamped at or before the click's down, and the click made of a tap has neither (4.1) | Hands-on test 6 found it so on this machine's trackpad, in its last sitting, with tap-to-click on: each of 112 presses had a pressure event stamped 3 to 16 ms before its click's down, and none of 8 light taps had one. Each tap's click came 5 to 17 ms after its lift. Of the 112 pressure events, 52 were received after the click they came before, which is why the layer goes by the events' own times. The test read the events in a harness of its own, and the layer's `press` is tried when it is built (section 8, step 2) | Not needed on this trackpad. The README's list for the build has the default for one that reports no pressure |
+| On the map, a press of the trackpad is told from a light tap by what the trackpad reports: the click of a press comes while the touch is down and with a pressure event stamped within that touch, at or before the click's down, and the click made of a tap has neither (4.1) | Hands-on test 6 found it so on this machine's trackpad, in its last sitting, with tap-to-click on: each of 112 presses had a pressure event stamped 3 to 16 ms before its click's down, and none of 8 light taps had one. Each tap's click came 5 to 17 ms after its lift. Of the 112 pressure events, 52 were received after the click they came before, which is why the layer goes by the events' own times. The test read the events in a harness of its own, and the layer's `press` is tried when it is built (section 8, step 2) | Not needed on this trackpad. The README's list for the build has the default for one that reports no pressure |
 | One-finger writing rarely triggers a system gesture | Count interruptions over a week of use | Suggest turning the gestures off in System Settings |
 | The grey reference drawn with the brush, at the learner's weight and at the share `reference_share`, which makes it about as wide as an ordinary stroke (4.6), reads well under the ink: as a guide to trace, and as the grade behind a right answer, where the rim of grey round a stroke pressed lightly must not be taken for a stroke off its place | The owner's eye in the first build that draws it, with strokes pressed lightly and firmly at the least weight, the starting one and the greatest | Move `reference_share`; or go back to the printed outline |
 | Ink through a channel to a canvas keeps up with the finger | Hands-on test 1 found it so: the owner saw no lag, with a plain line and with the brush drawn. Section 4.6 has the figures | Live ink in the native layer |
@@ -1601,10 +1601,12 @@ data. The rest follow at step 4.
    A second finger that begins as resting and then stops resting sends the same `cancel`,
    and no `up` follows for the pen.
    With `gestures` true, a click whose down falls within the pen's touch, with a pressure
-   event stamped before it, sends one `press` whose `at` is the time of the click's down,
-   and it sends the same where that pressure event is delivered after the click. A click
-   that follows a lift, as the system makes of a tap, sends none, and neither does a click
-   made with two fingers down.
+   event stamped within that touch and at or before the click's down, sends one `press`
+   whose `at` is the time of the click's down, and it sends the same where that pressure
+   event is delivered after the click. A click within the pen's touch that has no such
+   event sends none, though an earlier touch had a pressure event. A click that follows a
+   lift, as the system makes of a tap, sends none, and neither does a click made with two
+   fingers down.
    With `gestures` false none of the four is sent: no `cancel` for a second finger, no
    `scroll`, no `magnify` and no `press`.
 3. **Trace buffer and file.** A removed stroke stays in the file with `removed_at` set.
