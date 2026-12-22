@@ -302,16 +302,22 @@ void main() {
 const AZURITE = "vec3(30.0, 90.0, 168.0) / 255.0";
 
 /**
- * A line of Azurite round one tile's plate, drawn from uniforms alone, so that moving it writes no
- * buffer (round 5b): the line round the selected tile (4.15 item 12), whose inner edge is 0.07
- * units outside the plate and which is `clamp(0.11 p, 3, 6)` px wide, and the ring of a route's
- * tile (item 11), which the named tile is shown by, 0.11 units outside the plate and
- * `clamp(0.045 p, 1.5, 3)` px wide (file 08 section 4.6); and round 5c's heavier ring, at the same
- * distance and 3 px wide at every size (`clamp(0 p, 3, 3)`). `uBox` is the tile's block (i, j, w) and
- * 1 where the line is drawn; `uLine` the distance of the line's inner edge outside the plate, in
- * units, and the width's `clamp(k p, least, most)` as (k, least, most). The plate stands 0.3 units
- * inside its block with corners of radius 0.2 units, and the line follows it at its distance, so
- * that its corners are rounded by that much more. The one instance reads no data of its own.
+ * A line round one tile's plate, drawn from uniforms alone, so that moving it writes no buffer
+ * (round 5b): the line round the selected tile (4.15 item 12), whose inner edge is 0.07 units
+ * outside the plate and which is `clamp(0.11 p, 3, 6)` px wide, and the ring of a route's tile (item
+ * 11), which the named tile is shown by, 0.11 units outside the plate and `clamp(0.045 p, 1.5, 3)` px
+ * wide (file 08 section 4.6); and round 5c's heavier ring, at the same distance and 3 px wide at every
+ * size (`clamp(0 p, 3, 3)`). `uBox` is the tile's block (i, j, w) and 1 where the line is drawn; `uLine`
+ * the distance of the line's inner edge outside the plate, in units, and the width's `clamp(k p, least,
+ * most)` as (k, least, most). The plate stands 0.3 units inside its block with corners of radius 0.2
+ * units, and the line follows it at its distance, so that its corners are rounded by that much more.
+ * The one instance reads no data of its own.
+ *
+ * Round 5d's light blue ring, the mark R (the plan of round 5d, section 4), is drawn by the same
+ * shaders inside the plate: its `uLine` is `[−(e + w)/p, 0, w, w]` (`Scene.aimPickRing`), so that the
+ * line lies from e + w to e px within the plate's edge, and the quad, which reaches `off + width +
+ * 1/uRatio` outside the plate, reaches 1/uRatio where e is 0 and covers the ring wherever e is more.
+ * `uInk` is the line's colour: Azurite for the three lines of rounds 5b and 5c, Azurite light for R.
  */
 export const MARKER_VERTEX = `
 uniform vec4 uBox;
@@ -337,6 +343,7 @@ void main() {
 }`;
 
 export const MARKER_FRAGMENT = `${FRAGMENT_HEAD}
+uniform vec3 uInk;
 in vec2 vLocal;
 flat in vec2 vHalf;
 flat in float vRadius;
@@ -349,7 +356,7 @@ void main() {
   float ring = abs(d - vBand.x - 0.5 * vBand.y) - 0.5 * vBand.y;
   float a = clamp(0.5 - ring * uRatio, 0.0, 1.0);
   if (a <= 0.0) discard;
-  finalColor = vec4(${AZURITE} * a, a);
+  finalColor = vec4(uInk * a, a);
 }`;
 
 /**

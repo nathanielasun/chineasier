@@ -38,6 +38,20 @@ export const CLICK_RULE = "at_press";
 export const TAKE_BACK = Object.freeze({ w: 300, x: 1.5, e: 0.2 });
 
 /**
+ * The lighter plate, the mark P of round 5d (the plan of round 5d, section 4): the share of the way to
+ * Blank by which the fill of a plate filled with a scale value is veiled, `c + 0.35 × (255 − c)` in each
+ * sRGB channel, rounded. A trial value, not the owner's "slight": the least veil that moves the lightest
+ * plate of the scale, the value 1, by the scale's smallest step.
+ */
+export const PICK_VEIL = 0.35;
+
+/**
+ * Azurite light, `#8EACD4`: Azurite and Blank half and half, in sRGB. The colour of the mark R of round
+ * 5d, the light blue ring just inside the plate's edge (the plan of round 5d, section 4).
+ */
+export const AZURITE_LIGHT = 0x8eacd4;
+
+/**
  * The ends of `marks_px` and `p_far` that follow `read_px` (file 08 section 4.16): `marks_px`
  * ends where `read_px` begins, its lower end is two thirds of its upper end, and `p_far` is that
  * lower end. From KEPT, they are 3.5 to 5.25, and 3.5.
