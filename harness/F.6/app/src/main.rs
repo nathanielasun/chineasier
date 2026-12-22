@@ -53,7 +53,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -221,8 +221,14 @@ fn sheets_out(folder: &Path) -> Result<(), String> {
 /// The window's size, in points, before macOS fits it to the screen: this laptop's screen.
 const WINDOW_WIDTH: f64 = 1_440.0;
 const WINDOW_HEIGHT: f64 = 900.0;
-/// A scripted run ends by the clock after this, whether or not frames came.
+/// A scripted run ends by the clock after this, and after the time its repeats are allowed besides, whether or not
+/// frames came.
 const SCRIPTED_LIMIT: Duration = Duration::from_secs(420);
+/// The most by which the legs that a scripted run runs again lengthen its limit, so that no run lasts longer than
+/// 600 s (harness/F.6/SESSION.md, "The run's clock").
+const REPEAT_CAP: Duration = Duration::from_secs(180);
+/// The time the repeats of a scripted run are allowed so far, in ms, held to [`REPEAT_CAP`].
+static REPEAT_ALLOWED_MS: AtomicU64 = AtomicU64::new(0);
 /// The status of a scripted run that the clock ended.
 const ENDED_BY_THE_CLOCK: i32 = 3;
 /// A scripted run's process ends by itself no later than this after its clock goes off (the thread
@@ -273,6 +279,17 @@ fn end_now(code: i32) -> ! {
     // SAFETY: `_exit` ends the process at once and returns to nothing; it runs no code of this
     // process, and the session's lock, a lock on an open file, goes with the process.
     unsafe { libc::_exit(code) }
+}
+
+/// The allowance of the repeats once `more` ms are added to the `held` ms: their sum, held to [`REPEAT_CAP`].
+fn allowed_ms(held: u64, more: u64) -> u64 {
+    let cap = u64::try_from(REPEAT_CAP.as_millis()).unwrap_or(u64::MAX);
+    held.saturating_add(more).min(cap)
+}
+
+/// The time after which the clock ends a scripted run whose repeats are allowed `allowed` ms.
+fn scripted_limit(allowed: u64) -> Duration {
+    SCRIPTED_LIMIT + Duration::from_millis(allowed)
 }
 
 /// Prints a line on the terminal the harness was started from, unless the end is asked for.
@@ -613,6 +630,17 @@ async fn sleep_machine(state: State<'_, Harness>) -> Result<(), String> {
     }
 }
 
+/// Lengthens a scripted run's clock by the `ms` that a try of a leg took, which the page is about to run again
+/// because it was hidden in it. Refused in every other start, which runs no leg again.
+#[tauri::command]
+fn allow_repeat(state: State<'_, Harness>, ms: u64) -> Result<(), String> {
+    if !state.round.scripted() {
+        return Err("only a scripted run runs a leg again".to_owned());
+    }
+    let _ = REPEAT_ALLOWED_MS.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |held| Some(allowed_ms(held, ms)));
+    Ok(())
+}
+
 /// Ends the application with `code`. The session's folder is printed once the window has
 /// closed.
 #[tauri::command]
@@ -720,6 +748,7 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
             set_full,
             sleep_machine,
             finish,
+            allow_repeat,
             f6_harness::commands::pad_hello,
             f6_harness::commands::pad_part,
             f6_harness::commands::now,
@@ -796,7 +825,15 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
                 aside::place(app.handle(), &window)?;
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
-                    std::thread::sleep(SCRIPTED_LIMIT);
+                    let started = Instant::now();
+                    // The allowance of the repeats is read again at each waking: it grows as legs are run again.
+                    let limit = loop {
+                        let limit = scripted_limit(REPEAT_ALLOWED_MS.load(Ordering::SeqCst));
+                        match limit.checked_sub(started.elapsed()) {
+                            Some(left) if !left.is_zero() => std::thread::sleep(left),
+                            _ => break limit,
+                        }
+                    };
                     // The clock's own end is set going first, on a thread of its own: the process
                     // ends by itself, with the clock's status and writing nothing, once the main
                     // thread has had `SCRIPTED_GRACE` to answer; where it answered, it ends the
@@ -811,7 +848,7 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
                     });
                     say(&format!(
                         "the scripted run ended by the clock after {} s",
-                        SCRIPTED_LIMIT.as_secs()
+                        limit.as_secs()
                     ));
                     end(&handle, ENDED_BY_THE_CLOCK);
                 });
@@ -964,6 +1001,17 @@ mod tests {
         ] {
             assert!(mode(&words(refused)).is_err(), "{refused}");
         }
+    }
+
+    #[test]
+    fn the_repeats_lengthen_a_scripted_runs_limit_by_their_sum_and_180_s_at_the_most() {
+        assert_eq!(allowed_ms(0, 5_000), 5_000);
+        assert_eq!(allowed_ms(5_000, 4_100), 9_100);
+        assert_eq!(allowed_ms(170_000, 20_000), 180_000);
+        assert_eq!(allowed_ms(0, u64::MAX), 180_000);
+        assert_eq!(allowed_ms(180_000, u64::MAX), 180_000);
+        assert_eq!(scripted_limit(0), Duration::from_secs(420));
+        assert_eq!(scripted_limit(allowed_ms(0, u64::MAX)), Duration::from_secs(600));
     }
 
     #[test]
