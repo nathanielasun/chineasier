@@ -10,6 +10,8 @@ import json
 import os
 import resource
 import sys
+import threading
+import time
 import traceback
 from collections.abc import Callable
 
@@ -18,6 +20,10 @@ from speech.contracts import boundary_error
 # The scorers the package has, each name with its version, `major.minor` (file 00 section
 # 10). The unit that builds a scorer adds it here, and the first line lists what is here.
 SCORERS: dict[str, str] = {}
+
+# The setting `shutdown_ms` (file 06 section 4.15). No setting reaches the service but in a
+# request (section 4.11), and it needs this one before any request has come.
+SHUTDOWN_MS = 1000
 
 
 def ping(request: dict[str, object]) -> dict[str, object]:
@@ -41,6 +47,8 @@ def main(arguments: list[str] | None = None) -> int:
     if len(arguments) != 1:
         print("usage: python -m speech DIR", file=sys.stderr)
         return 2
+    parent = os.getppid()
+    threading.Thread(target=_end_with_parent, args=(parent,), daemon=True).start()
     messages = _take_standard_output()
     scorers = [{"name": name, "version": version} for name, version in SCORERS.items()]
     try:
@@ -50,6 +58,19 @@ def main(arguments: list[str] | None = None) -> int:
     except BrokenPipeError:
         pass  # Nobody reads the answers any more, so there is nothing left to do.
     return 0
+
+
+def _end_with_parent(parent: int) -> None:
+    """Ends the process once the one that started it is gone (section 4.11).
+
+    Its input may stay open then, since `uv run` stands between the core and Python. An
+    orphan is handed to process 1, so a parent of 1 means it was gone before the first
+    look. The look comes five times in each `shutdown_ms`, and the end is immediate,
+    since the thread that reads the input cannot be woken and nobody is left to answer.
+    """
+    while parent != 1 and os.getppid() == parent:
+        time.sleep(SHUTDOWN_MS / 5 / 1000)
+    os._exit(0)
 
 
 def _memory_mb() -> float:
