@@ -1871,9 +1871,18 @@ screen, with its menu and its keys, and writes none of the four lines at the end
 - **The window floats on every desktop.** Its level is the floating level. It stands on every Space and over full-screen
   applications, is left out of the cycle of windows and of Mission Control's rearranging, is not hidden by "Hide Others", and cannot
   be moved or resized by the person.
-- **The window keeps the size it had**, so that the stage is the same as before (the `screen` line's `shown_width` and
-  `shown_height`, the stage's width and height).
-- **Only a corner of it is on the screen.** Its upper right corner, a square of 24 by 24 points (the corner), lies at the lower left
+- **The window has no title bar** and no border, since the system brings a titled window back onto the screen and leaves a
+  borderless one where it is put. It has no edge to drag, so it is not made unresizable by a call of its own.
+- **The window keeps the inner size it had**, which is the page's size, so that the stage is the same as before (the `screen` line's
+  `shown_width` and `shown_height`, the stage's width and height are unchanged). With no title bar the window's frame and its inner
+  area are the same size.
+- **A placing is tried unseen.** The window is transparent (alpha 0) from before it is first ordered in, and it is made opaque
+  (alpha 1) only once its frame, read back, leaves no more than 26 points on each side on any attached screen. The order the run is
+  held to is: made transparent; ordered in and placed (the form does not say whether the move to the corner comes before the
+  ordering in or after it, and the `window placed=aside` line says that the placing held); the frame read back; and, only where the
+  read-back is within the bound, shown. Where the read-back is over the bound the window is hidden while it is still transparent, so
+  that a refused window is never seen.
+- **Only a corner of it is on the screen.** Its upper right corner, which with no title bar is the page's own upper right corner, a square of 24 by 24 points (the corner), lies at the lower left
   corner of the main screen's working area (the screen less the menu bar and the Dock), and the rest of the window lies off the
   screen, to the left and below. The part of the window that lies on the working area is `seen`: its width and its height, in points.
   The run refuses to go on where `seen_width` or `seen_height` is over 26 (the corner and 2 points for the rounding of a frame to
