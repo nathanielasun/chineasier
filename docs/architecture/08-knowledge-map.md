@@ -980,8 +980,8 @@ furthest and a nearest view and an opening of its own (4.5).
   figure of a trial.
 - **Pinching and the keys** change the distance. The distance has no fixed stops: `p` may
   be any number from the furthest view to the nearest. A pinch changes it as the fingers
-  move, and a key by one step for each press (4.8). A change of distance keeps one point
-  of the sheet where it stands on the stage:
+  move, and a key by one step for each press (4.8). A change of distance by either keeps
+  one point of the sheet where it stands on the stage, or in the second case keeps none:
   - **With a tile selected whose middle is on the stage**, that middle, wherever the
     fingers are.
   - **With a tile selected whose middle is off the stage**, no point is kept. The view
