@@ -1447,7 +1447,7 @@ fields sheet. The sounds sheet is small, and the same scene draws it.
 | Characters | A glyph for each slot that holds a character: its place, its glyph in the atlas, and two inks, the one it has on its plate and the one it has on its own square, so that the move from one to the other (4.6) rebuilds nothing | As the plates do |
 | Characters' own squares | A small rounded rectangle for each character of a word of two characters or more | As the plates do |
 | Stitches | A line for each stitch | Never |
-| Pattern signs | The corner marks and the dots of a gap, as lines and points with widths in px. They are not glyphs. | Never |
+| Pattern signs | The corner marks and the dots of a gap, as lines and points with widths in px. They are not glyphs. | As the plates do |
 | What follows the finger, the selection and the route | A family's threads, bars and knots, the rings and numbers of a route, the line round the tile under the finger, and the regions' marks. They are few. | The tile under the finger, the selection or the route changes |
 
 A trial sheet of 13,000 tiles held 13,000 plates, 29,089 characters, at most 28,237
