@@ -1887,9 +1887,11 @@ screen, with its menu and its keys, and writes none of the four lines at the end
   that a refused window is never seen.
 - **Only a corner of it is on the screen.** Its upper right corner, which with no title bar is the page's own upper right corner, a square of 24 by 24 points (the corner), lies at the lower left
   corner of the main screen's working area (the screen less the menu bar and the Dock), and the rest of the window lies off the
-  screen, to the left and below. The part of the window that is seen is `seen`: the largest part of the window's frame that lies on
-  the whole frame of any one attached screen (the menu bar and the Dock count as screen here, and the main screen's working area
-  does not limit it), its width and its height, in points. It is reckoned when the window is placed, again whenever the window's
+  screen, to the left and below. The part of the window that is seen is `seen`, which is defined here and nowhere else: on the main
+  screen, the part of the window's frame that lies on that screen's working area (the screen less the menu bar and the Dock); on any
+  other attached screen, the part that lies on that screen's whole frame; `seen` is the largest of these parts, its width and its
+  height in points. So with the Dock shown, the strip of the window behind or beside the Dock, no wider than the corner, is not
+  counted, and a frame brought back onto the main screen is still caught, since the working area is nearly all of it. It is reckoned when the window is placed, again whenever the window's
   frame changes, and again whenever the screens change (one is joined, removed or moved). A run does not start its page where more
   than the corner would lie on any screen.
   The run refuses to go on where `seen_width` or `seen_height` is over 26 (the corner and 2 points for the rounding of a frame to
@@ -2144,8 +2146,7 @@ Every number in them is written as the form's numbers are, with at most three de
 **`window placed=<aside or moved> left=<pt> top=<pt> width=<pt> height=<pt> seen_width=<pt> seen_height=<pt> level=<floating, a number or none> focusable=<0, 1 or none> spaces=<all, current or none> titled=<0, 1 or none>`.**
 No field of it is a time. `left` and `top` are the upper left of the window's frame in points, measured from the upper left of the main
 screen with `top` growing downward, so that each is negative where the frame lies left of or above the screen. For a working area at 0 and 0 of 1440 by 900 points and a
-frame of 1440 by 868 the corner puts the frame at `left=-1416` and `top=876`. `width` and `height` are the frame's size. `seen_width` and `seen_height` are the size of `seen` (the largest part of the frame that lies on the whole frame of any one attached
-screen, not on the main screen's working area alone), 0 on a side where they do not meet. `level`, `focusable` and `spaces` are read back from the window itself after it is placed, and not written from what was asked
+frame of 1440 by 868 the corner puts the frame at `left=-1416` and `top=876`. `width` and `height` are the frame's size. `seen_width` and `seen_height` are the size of `seen` (the largest part of the frame that lies on a screen, as "The window of a scripted run stands aside" defines `seen`), 0 on a side where they do not meet. `level`, `focusable` and `spaces` are read back from the window itself after it is placed, and not written from what was asked
 for. `level` is `floating` where the window's level is the floating level, or else the level's number as a whole number, or `none`
 where it could not be read. `focusable` is 1 where the window can become the key window and 0 where it cannot, or `none` where it
 could not be read. `spaces` is `all` where the window stands on every Space, `current` where it stands on the current Space alone, or
