@@ -154,8 +154,6 @@ def test_s001_a_field_the_table_does_not_have_is_refused(tmp_path: Path) -> None
 @pytest.mark.parametrize(
     ("field", "value"),
     [
-        *[("version", v) for v in ("", ".", "..", "1/2", "../1", "1 2", "1+2")],
-        *[("file", f) for f in ("", ".", "..", "a/b.txt", "../b.txt", "/b.txt", "b/")],
         *[
             ("url", u)
             for u in (
@@ -222,6 +220,89 @@ def test_s001_a_faulty_lock_stops_fetch_before_anything_is_downloaded(
     assert places.files() == {}
 
 
+# The forms that are no plain name, for each of the three fields that name a folder or a file.
+NOT_PLAIN = [
+    "",
+    ".",
+    "..",
+    ".hidden",
+    "../../escaped",
+    "/escaped",
+    "a/b",
+    "b/",
+    "a\\b",
+    "1 2",
+    "1+2",
+    "a\nb",
+    "a\0b",
+]
+
+
+@pytest.mark.parametrize("value", NOT_PLAIN)
+@pytest.mark.parametrize("field", ["id", "version", "file"])
+def test_s001_a_name_that_is_not_plain_is_refused(
+    tmp_path: Path, field: str, value: str
+) -> None:
+    # An entry whose ID is at fault has no good ID to be named by, so only the field is held.
+    names = "" if field == "id" else "echo-bad"
+    refused(tmp_path, field, [good("echo-bad", **{field: value})], None, names)
+
+
+@pytest.mark.parametrize("field", ["name", "licence"])
+def test_s001_an_empty_name_or_licence_is_refused(tmp_path: Path, field: str) -> None:
+    refused(tmp_path, field, [good("echo-bad", **{field: ""})], None, "echo-bad")
+
+
+@pytest.mark.parametrize("kind", ["sources", "models"])
+def test_s001_two_ids_that_differ_by_capitals_alone_are_one_id_twice(
+    tmp_path: Path, kind: str
+) -> None:
+    tables = [good("echo-bad", file="a.txt"), good("Echo-Bad", file="b.txt")]
+    with pytest.raises(lock.LockError) as raised:
+        read(tmp_path, *((tables, []) if kind == "sources" else ([], tables)))
+    message = str(raised.value)
+    assert "echo-bad" in message.lower(), message
+    assert re.search(r"\bid\b", message, re.IGNORECASE), message
+
+
+def test_s001_two_models_file_names_that_differ_by_capitals_alone_are_one(
+    tmp_path: Path,
+) -> None:
+    models = [good("alpha-model", file="m.onnx"), good("echo-bad", file="M.onnx")]
+    with pytest.raises(lock.LockError) as raised:
+        read(tmp_path, [], models)
+    message = str(raised.value)
+    assert re.search(r"\bfile\b", message, re.IGNORECASE), message
+    assert "echo-bad" in message or "alpha-model" in message, message
+
+
+def everything(folder: Path) -> dict[str, bytes | None]:
+    """Every file and folder under `folder`, so that a write anywhere in it is seen."""
+    return {str(p): p.read_bytes() if p.is_file() else None for p in folder.rglob("*")}
+
+
+@pytest.mark.parametrize("value", ["../../escaped", "an absolute path", ""])
+@pytest.mark.parametrize(
+    ("kind", "field"),
+    [("source", "id"), ("source", "version"), ("source", "file"), ("model", "file")],
+)
+def test_s001_a_name_that_would_leave_its_folder_stops_fetch_before_any_write(
+    served: Served, places: Places, tmp_path: Path, kind: str, field: str, value: str
+) -> None:
+    serve_all(served, places)
+    bad = entry("echo-bad", served.url("/alpha.txt"), "e.txt", SOURCES[0][3])
+    # The absolute path lies in the test's own folder, so that a write there is seen.
+    bad[field] = str(tmp_path / "escaped") if value == "an absolute path" else value
+    text = places.lock.read_text(encoding="utf-8")
+    added = lock_text([bad]) if kind == "source" else lock_text([], [bad])
+    places.lock.write_text(text + "\n" + added, encoding="utf-8")
+    before = everything(tmp_path)
+    with pytest.raises(lock.LockError):
+        fetch(places.lock, places.archive, places.models)
+    assert served.requests == []
+    assert everything(tmp_path) == before
+
+
 # --- A new entry ----------------------------------------------------------------------------
 
 
@@ -282,6 +363,30 @@ def test_s001_new_entries_are_downloaded_reported_and_succeed_once_written_in(
     stood.write(tables)
     served.stop()
     assert main(["fetch"]) == 0
+
+
+def test_s001_the_size_of_a_new_entrys_download_is_said_under_its_id(
+    served: Served, places: Places, capsys: pytest.CaptureFixture[str]
+) -> None:
+    contents = {"alpha-src": b"a" * 12347, "bravo-src": b"b" * 135091}
+    tables = []
+    for ident, content in contents.items():
+        served.answers[f"/{ident}"] = Answer(content)
+        url = served.url(f"/{ident}")
+        tables.append(entry(ident, url, f"{ident}.txt", content, new=True))
+    places.write(tables)
+    with pytest.raises(FetchError):
+        fetch(places.lock, places.archive, places.models)
+    output = capsys.readouterr().out
+    # Digits set in groups, as 12,347 or 12_347, are the same digits.
+    lines = [re.sub(r"(?<=\d)[,_](?=\d)", "", line) for line in output.splitlines()]
+    for ident, content in contents.items():
+        said = [
+            n for n, line in enumerate(lines) if re.search(rf"\b{len(content)}\b", line)
+        ]
+        assert said, output
+        named = [i for line in lines[: said[0] + 1] for i in contents if i in line]
+        assert named and named[-1] == ident, output
 
 
 def test_s001_the_function_raises_for_an_entry_not_pinned_yet(
@@ -377,6 +482,25 @@ def test_s001_a_download_that_fails_stops_fetch_and_is_not_kept(
     assert "bravo-src" in str(raised.value)
     assert not kept_path(places, "bravo-src").exists()
     assert served.requests == ["/alpha.txt", "/bravo.bin"]
+
+
+def test_s001_a_redirect_to_an_address_the_lock_could_not_name_is_not_followed(
+    served: Served, places: Places, reached: list[object]
+) -> None:
+    served.answers["/a"] = Answer(
+        b"", status=302, location="http://elsewhere.invalid/a"
+    )
+    places.write([entry("alpha-src", served.url("/a"), "a.txt", b"a")])
+    with pytest.raises(FetchError) as raised:
+        fetch(places.lock, places.archive, places.models)
+    assert "alpha-src" in str(raised.value)
+    assert served.requests == ["/a"]
+    assert reached and not any("invalid" in str(address) for address in reached), (
+        reached
+    )
+    assert not places.kept("alpha-src", "a.txt").parent.exists() or not list(
+        places.kept("alpha-src", "a.txt").parent.iterdir()
+    )
 
 
 def test_s001_the_command_ends_with_status_1_and_names_the_source(

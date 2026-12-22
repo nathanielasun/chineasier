@@ -6,7 +6,10 @@ from __future__ import annotations
 import hashlib
 import json
 import socketserver
+import subprocess
+import sys
 import threading
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -24,8 +27,11 @@ class Answer:
     status: int = 200
     # Send only this many bytes of the body, though the header gives its whole length.
     cut_at: int | None = None
-    # After the bytes up to `cut_at`, hold the connection open until the server stops.
+    # After the bytes up to `cut_at`, hold the connection open until the server is told to
+    # send the rest, or stops.
     stall: bool = False
+    # Where the answer is a redirect, the address it sends on to.
+    location: str | None = None
 
 
 class _Server(ThreadingHTTPServer):
@@ -47,6 +53,7 @@ class Served:
         self.headers: list[str] = []
         self.stalled = threading.Event()
         self._release = threading.Event()
+        self._stopped = False
         served = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -58,12 +65,15 @@ class Served:
                 answer = served.answers.get(self.path, Answer(b"not here", status=404))
                 self.send_response(answer.status)
                 self.send_header("Content-Length", str(len(answer.body)))
+                if answer.location is not None:
+                    self.send_header("Location", answer.location)
                 self.end_headers()
                 self.wfile.write(answer.body[: answer.cut_at])
                 self.wfile.flush()
                 if answer.stall:
                     served.stalled.set()
-                    served._release.wait(LIMIT)
+                    if served._release.wait(LIMIT) and not served._stopped:
+                        self.wfile.write(answer.body[answer.cut_at :])
 
             def log_message(self, format: str, *args: object) -> None:
                 pass
@@ -76,10 +86,13 @@ class Served:
             daemon=True,
         )
         self._thread.start()
-        self._stopped = False
 
     def url(self, path: str) -> str:
         return f"http://127.0.0.1:{self.port}{path}"
+
+    def release(self) -> None:
+        """Lets a stalled answer send its rest."""
+        self._release.set()
 
     def stop(self) -> None:
         """The network off: any request to the server's address now fails."""
@@ -168,6 +181,12 @@ class Places:
     def kept(self, ident: str, file: str, version: str = "1.0") -> Path:
         return self.archive / ident / version / file
 
+    def entry_files(self) -> dict[str, bytes]:
+        """The files under `data/` but those directly in the archive's folder, where the
+        file that a run holds its lock on may stand, under whatever name."""
+        directly = self.archive.relative_to(self.top)
+        return {n: c for n, c in self.files().items() if Path(n).parent != directly}
+
     def files(self) -> dict[str, bytes]:
         """Every file under `data/`, so that two looks can be held to each other."""
         return {
@@ -209,6 +228,57 @@ def kept_path(places: Places, ident: str) -> Path:
 
 def content_of(ident: str) -> bytes:
     return next(c for i, _, _, c in (*SOURCES, MODEL) if i == ident)
+
+
+# The command `pipeline fetch` in a process of its own, on the lock, the archive and the
+# models folder that its three arguments name.
+COMMAND = """
+import sys
+from pathlib import Path
+from pipeline import places
+from pipeline.cli import main
+lock, archive, models = map(Path, sys.argv[1:4])
+places.lock_file = lambda: lock
+places.sources = lambda: archive
+places.models = lambda: models
+sys.exit(main(["fetch"]))
+"""
+
+
+def command_line(places: Places) -> list[str]:
+    return [
+        sys.executable,
+        "-c",
+        COMMAND,
+        *map(str, (places.lock, places.archive, places.models)),
+    ]
+
+
+def start(places: Places) -> subprocess.Popen[bytes]:
+    return subprocess.Popen(
+        command_line(places), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE
+    )
+
+
+def wait_for_the_stall(
+    served: Served, places: Places, running: subprocess.Popen
+) -> None:
+    """Until the server has sent the first part of a file to `running` and what `running`
+    makes of it has stopped changing."""
+    deadline = time.monotonic() + LIMIT
+    while not served.stalled.wait(0.02):
+        assert running.poll() is None, running.communicate(timeout=LIMIT)[1].decode()
+        assert time.monotonic() < deadline, "the download was not asked for"
+    # A moment to write what has come, if it writes as the bytes arrive.
+    deadline = time.monotonic() + 1.0
+    seen: dict[str, bytes] | None = None
+    while time.monotonic() < deadline:
+        now = places.entry_files()
+        if now == seen and any(now.values()):
+            break
+        seen = now
+        time.sleep(0.1)
+    assert running.poll() is None, "the run ended before the download did"
 
 
 def lines_naming(output: str, ident: str) -> list[str]:
