@@ -55,7 +55,7 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::ipc::{InvokeResponseBody, Response};
-use tauri::{AppHandle, LogicalSize, State, WebviewWindow};
+use tauri::{AppHandle, State, WebviewWindow};
 
 use f6_harness::clock::wall_ms;
 use f6_harness::fields;
@@ -728,20 +728,24 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
                 "main",
                 tauri::WebviewUrl::App("index.html".into()),
             )
-            .title("F.6: the map at full size")
-            .inner_size(WINDOW_WIDTH, WINDOW_HEIGHT)
-            .center();
-            // A scripted run's window is built hidden, so that it is placed before it is seen; it
-            // neither takes the keyboard nor makes the application active, can never become the key
-            // window, and floats (`aside.rs`).
+            .title("F.6: the map at full size");
+            // A scripted run's window is built with no title bar and no shadow, with the inner size
+            // the page had and already at the corner, and hidden, so that it is placed before it is
+            // seen; it neither takes the keyboard nor makes the application active, can never become
+            // the key window, and floats (`aside.rs`). Every other start's window is as it was.
             let window = if scripted {
+                let frame = aside::asked((WINDOW_WIDTH, WINDOW_HEIGHT))?;
                 window
+                    .inner_size(frame.width, frame.height)
+                    .position(frame.left, frame.top)
+                    .decorations(false)
+                    .shadow(false)
                     .visible(false)
                     .focused(false)
                     .focusable(false)
                     .always_on_top(true)
             } else {
-                window
+                window.inner_size(WINDOW_WIDTH, WINDOW_HEIGHT).center()
             }
             .build()?;
             // The pad's half of the setup: in every run with a window, the handle by which the
@@ -750,15 +754,10 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
             // puts nothing in place outside a run with the pad (`pad/commands.rs`, `setup`).
             f6_harness::commands::setup(app.handle(), &window)?;
             if scripted {
-                // A scripted run's window keeps the size it had, and stands aside: only a corner of
-                // it lies on the screen, so that WebKit, which stops a page's frames while its window
-                // is wholly covered, keeps drawing while the owner works in front of it. It goes to no
-                // full screen.
-                let (work_width, work_height, frame_width, frame_height) = screen(&window)?;
-                window.set_size(LogicalSize::new(
-                    WINDOW_WIDTH.min(work_width - frame_width),
-                    WINDOW_HEIGHT.min(work_height - frame_height),
-                ))?;
+                // A scripted run's window keeps the inner size the page had, and stands aside: only
+                // a corner of it lies on the screen, so that WebKit, which stops a page's frames while
+                // its window is wholly covered, keeps drawing while the owner works in front of it. It
+                // goes to no full screen.
                 aside::place(app.handle(), &window)?;
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {

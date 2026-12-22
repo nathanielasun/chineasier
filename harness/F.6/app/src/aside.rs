@@ -3,11 +3,18 @@
 //!
 //! WebKit stops a page's frames while the page's window is wholly covered, and every wait of the
 //! page waits on a frame, so a scripted run whose window the owner's own windows covered stalled
-//! until its clock ended it. Its window therefore keeps the size it had, so that the stage is the
-//! same, floats at the floating level on every Space, can take no key, and lies off the screen but
-//! for its upper right corner: a square of [`CORNER`] points at the lower left corner of the main
-//! screen's working area (the screen less the menu bar and the Dock). WebKit keeps drawing a page
-//! while any part of its window can be seen.
+//! until its clock ended it. Its window therefore keeps the inner size the page had, so that the
+//! stage is the same, floats at the floating level on every Space, can take no key, and lies off
+//! the screen but for its upper right corner: a square of [`CORNER`] points at the lower left
+//! corner of the main screen's working area (the screen less the menu bar and the Dock). WebKit
+//! keeps drawing a page while any part of its window can be seen.
+//!
+//! The window has no title bar, since AppKit brings a titled window back onto the screen when it
+//! is ordered in (the first trial read its frame back at the screen's upper left) and leaves a
+//! borderless one where it is put. Its frame is then its inner area, and the corner on the screen
+//! is the page's own upper right corner. `main.rs` builds it hidden, already at the corner, with
+//! the size [`asked`] gives: the inner size the page had in the titled window, which AppKit fitted
+//! to the working area.
 //!
 //! The part of the window that is seen is `seen`: the largest part of the window's frame that lies
 //! on the whole frame of any one attached screen (the menu bar and the Dock count as screen here),
@@ -32,13 +39,13 @@ use objc2::rc::Retained;
 use objc2::runtime::{NSObjectProtocol, ProtocolObject};
 use objc2_app_kit::{
     NSApplicationDidChangeScreenParametersNotification, NSFloatingWindowLevel, NSScreen, NSWindow,
-    NSWindowCollectionBehavior,
+    NSWindowCollectionBehavior, NSWindowStyleMask,
 };
 use objc2_foundation::{
-    MainThreadMarker, NSActivityOptions, NSNotification, NSNotificationCenter, NSProcessInfo,
-    NSRect, ns_string,
+    MainThreadMarker, NSActivityOptions, NSNotification, NSNotificationCenter, NSPoint,
+    NSProcessInfo, NSRect, NSSize, ns_string,
 };
-use tauri::{AppHandle, LogicalPosition, Manager as _, WebviewWindow, Window, WindowEvent};
+use tauri::{AppHandle, Manager as _, WebviewWindow, Window, WindowEvent};
 
 use crate::{ASIDE_REFUSED, Harness, end, say};
 
@@ -59,6 +66,13 @@ const BEHAVIOUR: NSWindowCollectionBehavior = NSWindowCollectionBehavior::CanJoi
     .union(NSWindowCollectionBehavior::FullScreenAuxiliary)
     .union(NSWindowCollectionBehavior::CanJoinAllApplications);
 
+/// The style of the titled window that the page had before, tao's for a window with decorations:
+/// what such a frame adds to its content is what the page gave to the title bar.
+const TITLED: NSWindowStyleMask = NSWindowStyleMask::Titled
+    .union(NSWindowStyleMask::Closable)
+    .union(NSWindowStyleMask::Miniaturizable)
+    .union(NSWindowStyleMask::Resizable);
+
 /// A rectangle in points, measured from the upper left of the main screen, `top` growing downward.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rect {
@@ -75,6 +89,17 @@ pub fn corner(work: Rect, frame: (f64, f64)) -> (f64, f64) {
     (
         work.left + CORNER - frame.0,
         work.top + work.height - CORNER,
+    )
+}
+
+/// The inner size the page had in a titled window whose content was asked to be `wanted`, where a
+/// titled frame adds `adds` (its width and height) to its content and AppKit fitted that frame to
+/// the working area `work`: the content less what the frame would make too large for the area.
+#[must_use]
+pub fn inner(wanted: (f64, f64), work: Rect, adds: (f64, f64)) -> (f64, f64) {
+    (
+        wanted.0.min(work.width - adds.0),
+        wanted.1.min(work.height - adds.1),
     )
 }
 
@@ -173,6 +198,8 @@ fn ns_window_of(window: &Window) -> tauri::Result<&NSWindow> {
 /// screen (the first of AppKit's screens, the one with the menu bar, whose lower left is AppKit's
 /// origin and whose upper left is where the window's position is measured from).
 struct Screens {
+    /// The main screen itself.
+    main: Retained<NSScreen>,
     /// The main screen's height: AppKit measures upward from its lower left.
     main_height: f64,
     /// The main screen's working area: the screen less the menu bar and the Dock.
@@ -190,12 +217,13 @@ impl Screens {
         })?;
         let main_height = main.frame().size.height;
         Ok(Self {
-            main_height,
             work: top_left(main.visibleFrame(), main_height),
             whole: screens
                 .iter()
                 .map(|screen| top_left(screen.frame(), main_height))
                 .collect(),
+            main,
+            main_height,
         })
     }
 }
@@ -209,6 +237,62 @@ fn top_left(rect: NSRect, main_height: f64) -> Rect {
         width: rect.size.width,
         height: rect.size.height,
     }
+}
+
+/// A [`Rect`] as AppKit's rectangle: the inverse of [`top_left`].
+fn appkit(rect: Rect, main_height: f64) -> NSRect {
+    NSRect::new(
+        NSPoint::new(rect.left, main_height - (rect.top + rect.height)),
+        NSSize::new(rect.width, rect.height),
+    )
+}
+
+/// A frame as the terminal is told it: `left=<pt> top=<pt> width=<pt> height=<pt>`.
+fn told(rect: Rect) -> String {
+    format!(
+        "left={} top={} width={} height={}",
+        num(rect.left),
+        num(rect.top),
+        num(rect.width),
+        num(rect.height)
+    )
+}
+
+/// The frame a scripted run's window is built with, from the upper left of the main screen: the
+/// inner size the page had in the titled window, whose content was asked to be `wanted` and whose
+/// frame AppKit fitted to the main screen's working area (1440 by 868 on this laptop, whose working
+/// area is 1440 by 900 and whose title bar takes 32), and the place that puts only the window's
+/// upper right corner on the screen. With no title bar the frame is the inner area. Main thread, in
+/// `.setup`, before the window is built.
+///
+/// # Errors
+///
+/// Where it is not on the main thread or no screen is attached.
+pub fn asked(wanted: (f64, f64)) -> tauri::Result<Rect> {
+    let mtm = main_thread()?;
+    let screens = Screens::read(mtm)?;
+    let content = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(wanted.0, wanted.1));
+    let titled = NSWindow::frameRectForContentRect_styleMask(content, TITLED, mtm);
+    let adds = (
+        titled.size.width - content.size.width,
+        titled.size.height - content.size.height,
+    );
+    let (width, height) = inner(wanted, screens.work, adds);
+    let (left, top) = corner(screens.work, (width, height));
+    let frame = Rect {
+        left,
+        top,
+        width,
+        height,
+    };
+    say(&format!(
+        "the scripted run's window is built with no title bar, hidden, at {}: the working area is {}, and a title bar would take {} by {}",
+        told(frame),
+        told(screens.work),
+        num(adds.0),
+        num(adds.1),
+    ));
+    Ok(frame)
 }
 
 /// The window's frame as AppKit holds it, in points, from the upper left of the main screen.
@@ -279,21 +363,27 @@ fn refuse(app: &AppHandle, window: &Window, found: Rect, seen: (f64, f64)) {
     end(app, ASIDE_REFUSED);
 }
 
-/// Places the scripted run's window aside: in `.setup`, on the main thread, once its size is set.
-/// The window cannot be resized, stands on every Space, cannot be hidden by "Hide Others" nor moved,
-/// stands at the floating level, is put so that only its upper right corner lies on the working
-/// area, at the area's lower left, and is ordered in at the front of its level without taking the
-/// keyboard and without making the application active. Its frame is then read back: where the
-/// system put more of it on the screen than the corner, the run refuses to go on; otherwise the
-/// `window` line with `placed=aside` is written, directly after the `power` line.
+/// Whether the window is moved to the corner again once it is ordered in, as well as before: the
+/// placing that decision 12 of the brief tries second, where AppKit brings the borderless window
+/// back onto the screen when it is ordered in.
+const MOVED_AGAIN_AFTER_ORDERING_IN: bool = false;
+
+/// Places the scripted run's window aside: in `.setup`, on the main thread, once it is built hidden
+/// with no title bar, at the corner and with the page's size ([`asked`]). The window stands on every
+/// Space, cannot be hidden by "Hide Others" nor moved, stands at the floating level, is put (again,
+/// where it is not there) so that only its upper right corner lies on the working area, at the
+/// area's lower left, and is ordered in at the front of its level without taking the keyboard and
+/// without making the application active. Before it is ordered in, AppKit is asked what it would do
+/// with that frame on the main screen (`constrainFrameRect:toScreen:`), and its answer is told on
+/// the terminal, as a diagnosis and not as the decision. The decision is the frame read back once
+/// the window is ordered in: where it shows more of the window than the corner on any screen, the
+/// run refuses to go on; otherwise the `window` line with `placed=aside` is written, directly after
+/// the `power` line.
 ///
 /// # Errors
 ///
-/// Where the window or its screen cannot be read or set.
+/// Where the window or the screens cannot be read.
 pub fn place(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> {
-    // After the size is set, so that the size AppKit gave stays: a drag at the corner can then not
-    // lay the stage out again in the middle of a leg.
-    window.set_resizable(false)?;
     let plain = window.as_ref().window();
     let ns_window = ns_window_of(&plain)?;
     ns_window.setCollectionBehavior(BEHAVIOUR);
@@ -304,13 +394,46 @@ pub fn place(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> {
     ns_window.setLevel(NSFloatingWindowLevel);
     let mtm = main_thread()?;
     let screens = Screens::read(mtm)?;
-    let frame = frame_of(ns_window, screens.main_height);
-    let (left, top) = corner(screens.work, (frame.width, frame.height));
-    window.set_position(LogicalPosition::new(left, top))?;
+    let built = frame_of(ns_window, screens.main_height);
+    let (left, top) = corner(screens.work, (built.width, built.height));
+    let wanted = Rect {
+        left,
+        top,
+        width: built.width,
+        height: built.height,
+    };
+    let to_corner = || {
+        ns_window.setFrameTopLeftPoint(NSPoint::new(left, screens.main_height - top));
+    };
+    if built != wanted {
+        to_corner();
+    }
+    let before = frame_of(ns_window, screens.main_height);
+    let would = top_left(
+        ns_window
+            .constrainFrameRect_toScreen(appkit(wanted, screens.main_height), Some(&screens.main)),
+        screens.main_height,
+    );
+    say(&format!(
+        "the scripted run's window: asked {}; built {}; before it is ordered in {}; AppKit's constrainFrameRect:toScreen: would give {} (a diagnosis, not the decision)",
+        told(wanted),
+        told(built),
+        told(before),
+        told(would),
+    ));
     ns_window.orderFrontRegardless();
+    if MOVED_AGAIN_AFTER_ORDERING_IN {
+        to_corner();
+    }
     let screens = Screens::read(mtm)?;
     let found = frame_of(ns_window, screens.main_height);
     let shown = seen(found, &screens.whole);
+    say(&format!(
+        "the scripted run's window: read back {} once ordered in, of which {} by {} on a screen",
+        told(found),
+        num(shown.0),
+        num(shown.1),
+    ));
     if over(shown) {
         refuse(app, &plain, found, shown);
         return Ok(());
@@ -421,6 +544,31 @@ mod tests {
         width: 1_440.0,
         height: 900.0,
     };
+
+    #[test]
+    fn the_page_keeps_the_size_it_had_under_a_title_bar_fitted_to_the_working_area() {
+        // This laptop: a working area of 1440 by 900 and a title bar of 32, so that the page of a
+        // window asked for 1440 by 900 had 1440 by 868 (the `screen` line of every run before).
+        assert_eq!(inner((1_440.0, 900.0), MAIN, (0.0, 32.0)), (1_440.0, 868.0));
+        // A working area larger than the window asked for leaves the window as asked.
+        assert_eq!(
+            inner(
+                (1_440.0, 900.0),
+                rect(0.0, 25.0, 1_728.0, 1_092.0),
+                (0.0, 32.0)
+            ),
+            (1_440.0, 900.0)
+        );
+        // A Dock below takes its height from the page as AppKit's fitting did.
+        assert_eq!(
+            inner(
+                (1_440.0, 900.0),
+                rect(0.0, 24.0, 1_440.0, 806.0),
+                (0.0, 32.0)
+            ),
+            (1_440.0, 774.0)
+        );
+    }
 
     #[test]
     fn on_one_screen_the_corner_of_the_window_is_a_square_of_24() {
