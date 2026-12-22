@@ -1019,9 +1019,9 @@ furthest and a nearest view and an opening of its own (4.5).
 07 section 4.1, and the trackpad is the stage, as in a lesson. A tile has two states here,
 and it can be in both at once or in neither. The tile **under the finger** is the one that
 the line of Azurite of 4.6 is round, and a touch puts the line there. The **selected**
-tile is the one that a press chose, or that a key or search did (below), and it is drawn
-as the blue plate (4.6). A **press** is the trackpad pushed down to its click with the
-finger on it.
+tile is the one that a press chose, or that an arrow key, search or the return from an
+attempt did (below), and it is drawn as the blue plate (4.6). A **press** is the trackpad
+pushed down to its click with the finger on it.
 
 1. Touch anywhere. The line is round the tile under the finger.
 2. Slide. The line follows the finger.
