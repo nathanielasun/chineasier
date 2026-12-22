@@ -222,8 +222,9 @@ change that closes the finding. Where the lead answers a finding with a rule of 
 that reaches further than the finding did, the reviewer reads that rule before a builder
 builds it. In the pilot both routine units took a second round of repair, and in both the
 second round took back what the lead's first instruction had asked for beyond the finding:
-a log that could never fail, where one line had been lost, and the removal of every
-leftover file, where one temporary name had been left behind.
+that no failure of the log, at any moment, should stop the service or lose an answer,
+where the finding was that the service ended once the reader of its log had gone; and the
+removal of every leftover file, where one temporary name had been left behind.
 
 ## 5. A workflow is put together for each unit
 
