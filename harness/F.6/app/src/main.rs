@@ -15,7 +15,10 @@
 //!                                    then those of round 5c, then those of round 5d; it gives
 //!                                    no result, and its session is written under DIR where
 //!                                    given, and otherwise under the repository's
-//!                                    data/harness/F.6/
+//!                                    data/harness/F.6/; its window stands aside while the
+//!                                    owner works: a corner of 24 points at the lower left of
+//!                                    the screen, in front, on every desktop, and the rest off
+//!                                    the screen; it never takes the keyboard (`aside.rs`)
 //! f6-harness --sheets-out DIR        writes the three made-up sheets into DIR as day.json,
 //!                                    mid.json and full.json, and ends, opening no window
 //! ```
@@ -34,6 +37,7 @@
 //! takes the session's lock before its folder is made, ending with status 75 where another
 //! session holds it, and writes the pad's own log, `pad.jsonl`, beside the session's.
 
+mod aside;
 mod panel;
 mod place;
 mod power;
@@ -218,6 +222,9 @@ const WINDOW_HEIGHT: f64 = 900.0;
 const SCRIPTED_LIMIT: Duration = Duration::from_secs(420);
 /// The status of a scripted run that the clock ended.
 const ENDED_BY_THE_CLOCK: i32 = 3;
+/// The status of a scripted run whose window could not be kept aside (`aside.rs`): it ends rather
+/// than cover the owner's screen.
+const ASIDE_REFUSED: i32 = 4;
 /// The stage of file 07 section 4.1: the trackpad's proportions, this laptop's own since the
 /// harness of round 5a reads no pad, and the share of the window's width it takes
 /// (`stage_width`, file 07 section 4.23).
@@ -311,8 +318,8 @@ impl Face {
 
 /// What the application holds while it runs.
 struct Harness {
-    /// The round of the session. A scripted run (`Round::All`) never sleeps the machine and
-    /// never goes to full screen.
+    /// The round of the session. A scripted run (`Round::All`) never sleeps the machine, never
+    /// goes to full screen, and its window stands aside (`aside.rs`).
     round: Round,
     /// The three made-up sheets, made before the first asking.
     sheets: Vec<Made>,
@@ -689,7 +696,13 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
             f6_harness::played::play_key,
             f6_harness::played::play_clicks
         ])
-        .on_window_event(|_window, event| {
+        .on_window_event(move |window, event| {
+            // A scripted run's window stands aside, and is watched for a move by the system
+            // (`aside.rs`).
+            if scripted {
+                aside::window_event(window, event);
+                return;
+            }
             // The window's events in a run with the pad alone (the plan of round 5b, section 5).
             if !f6_harness::run::pad() {
                 return;
@@ -710,7 +723,19 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
             )
             .title("F.6: the map at full size")
             .inner_size(WINDOW_WIDTH, WINDOW_HEIGHT)
-            .center()
+            .center();
+            // A scripted run's window is built hidden, so that it is placed before it is seen; it
+            // neither takes the keyboard nor makes the application active, can never become the key
+            // window, and floats (`aside.rs`).
+            let window = if scripted {
+                window
+                    .visible(false)
+                    .focused(false)
+                    .focusable(false)
+                    .always_on_top(true)
+            } else {
+                window
+            }
             .build()?;
             // The pad's half of the setup: in every run with a window, the handle by which the
             // played events and the pad's own ends of a hold reach the main thread, where the
@@ -718,14 +743,16 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
             // puts nothing in place outside a run with the pad (`pad/commands.rs`, `setup`).
             f6_harness::commands::setup(app.handle(), &window)?;
             if scripted {
-                // A scripted run's window takes the screen's area under the menu bar, and goes
-                // to no full screen.
+                // A scripted run's window keeps the size it had, and stands aside: only a corner of
+                // it lies on the screen, so that WebKit, which stops a page's frames while its window
+                // is wholly covered, keeps drawing while the owner works in front of it. It goes to no
+                // full screen.
                 let (work_width, work_height, frame_width, frame_height) = screen(&window)?;
                 window.set_size(LogicalSize::new(
                     WINDOW_WIDTH.min(work_width - frame_width),
                     WINDOW_HEIGHT.min(work_height - frame_height),
                 ))?;
-                window.center()?;
+                aside::place(app.handle(), &window)?;
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
                     std::thread::sleep(SCRIPTED_LIMIT);
