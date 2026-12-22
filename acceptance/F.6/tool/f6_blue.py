@@ -154,8 +154,8 @@ def pick_problems(lines: list[Line]) -> list[str]:
 
 
 def drawn_problems(lines: list[Line], log: list[Line]) -> list[str]:
-    """Each `pick` line's `drawn`: `none` where its `what` is `none` and in `marks`, else `plate` where the last `mark` line before it
-    (in the whole log) says `which=plate` and its own `plate` is `filled`, `ring` otherwise."""
+    """Each `pick` line's `drawn`: `none` where its `what` is `none` and in `marks`, else the `which` of the last `mark` line before it
+    (in the whole log), whatever its own `plate` says. Before any `mark` line the mark is `ring`."""
     out = []
     last_mark = "ring"
     seen = {id(f) for _, f in lines}
@@ -164,7 +164,7 @@ def drawn_problems(lines: list[Line], log: list[Line]) -> list[str]:
             last_mark = f.get("which", last_mark)
         if kind != "pick" or id(f) not in seen:
             continue
-        want = "none" if (f.get("what") == "none" or f.get("leg") == "marks") else ("plate" if last_mark == "plate" and f.get("plate") == "filled" else "ring")
+        want = "none" if (f.get("what") == "none" or f.get("leg") == "marks") else last_mark
         if f.get("drawn") != want:
             out.append(f"pick at {f.get('at')} leg={f.get('leg')}: drawn={f.get('drawn')}, wanted {want}")
     return out
