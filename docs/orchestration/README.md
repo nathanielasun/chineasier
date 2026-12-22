@@ -437,45 +437,75 @@ Sonnet 5.5 did. A subscription meters use in its own way, and in the same order.
 | Haiku 5.5 | 0.10 | 0.50 | Scout and gate runner |
 
 Four things keep a unit's cost down: a brief that points at sections; tests written first,
-so that a fault is found by the gate and not by a second review; look-ups by the cheapest
-model; and a limit of two rounds of repair.
+so that what a test can find is found by the gate; look-ups by the cheapest model; and a
+limit of two rounds of repair.
 
 **What the pilot measured.** The pilot was run on 22 December 2026, in under three hours
 by the clock, on units `06.11a`, `01.1` and `06.6`, with the two checks of the gate that
-stage 1 needed first. The figures are tokens in millions, as the runner reported them for
-each run of an agent, reading and writing together, so no price is worked out from them. A
-run that takes an agent up again counts what it read before a second time. The lead's own
-tokens are the session's, and are not in the table.
+stage 1 needed first. The figures below are summed from the record that Claude Code keeps
+of every request an agent made. An agent sends what it has read so far again with each
+request, and the maker keeps that part ready, so that it is read back at a lower price:
+that is a **cached read**, and nine tokens in ten of the pilot were of that kind. The cost
+is worked out at the list prices above, with a cached read at a tenth of the price of
+reading and the first keeping of a text at one and a quarter times it. That is the maker's
+usual rule, and it is not in the table above, so the dollars are an estimate. A
+subscription is not billed this way, and the figures say where the work went more than
+what was paid.
 
-| Work | Class | Rounds of repair | Test writer | Builder | Reviewer | Scouts and other readers | All |
-|---|---|---|---|---|---|---|---|
-| `06.11a`, the service | routine | 2 | 0.29 | 0.36 | 0.46 | 0.02 | 1.12 |
-| `01.1`, lock and fetch | routine | 2 | 0.38 | 0.34 | 0.47 | 0.17 | 1.36 |
-| `06.6`, pitch | hard | 0 | 0.27 | 0.57 | 0.19 | 0.28 | 1.32 |
-| The gate's checks of the seams and of English | | 1 | 0.09 | 0.43 | | 0.16 | 0.68 |
-| Look-ups for the pilot as a whole | | | | | | 0.16 | 0.16 |
-| All | | | 1.03 | 1.70 | 1.11 | 0.79 | 4.64 |
+| Work | Class | Rounds of repair | Tokens, millions | Of them written | Test writer | Builder | Reviewer | Others | All, in dollars |
+|---|---|---|---|---|---|---|---|---|---|
+| `06.11a`, the service | routine | 2 | 8.9 | 0.18 | 1.32 | 1.73 | 11.12 | 0.00 | 14.17 |
+| `01.1`, lock and fetch | routine | 2 | 7.6 | 0.19 | 1.84 | 1.19 | 7.36 | 0.05 | 10.44 |
+| `06.6`, pitch | hard | 0 | 11.9 | 0.28 | 1.56 | 5.97 | 6.36 | 0.04 | 13.93 |
+| The gate's checks of the seams and of English | | 1 | 13.0 | 0.14 | 0.42 | 10.09 | | 0.85 | 11.36 |
+| For the pilot as a whole | | | 4.4 | 0.07 | | | | 2.64 | 2.64 |
+| All the agents | | | 45.8 | 0.87 | 5.14 | 18.98 | 24.85 | 3.58 | 52.54 |
+| The lead's own session | | | 46.0 | 0.30 | | | | | 56.83 |
 
-So a unit cost between 1.1 and 1.4 million tokens, and what the pilot shows of where they
-went is this.
+The columns from the test writer's to the last are dollars. "Others" are the scouts, the
+gate runner, and the agents that read a text and reported on it without a role of
+section 3: a check of the two gate checks, a check of two briefs before they were used,
+and a check of this section against the pilot's records. The row for the pilot as a whole
+holds those last two and three look-ups that served no one unit. The gate's two checks
+were built by one agent on Opus 5.6, which is counted as their builder.
 
-- **A round of repair costs about as much as the first build.** Each round is a test
-  writer's proofs, a builder's repair and a reviewer's read. The two routine units took two
-  rounds each, and the hard unit, which took none, cost no more than they did.
-- **The reviewer is a routine unit's largest cost**, at three reads of about 0.15 million
-  each. Five of its seven reads found faults that the gate had passed, thirteen findings
+What the figures show is this.
+
+- **A unit cost between 10 and 14 dollars of agents' work**, and between 8 and 12 million
+  tokens. The hard unit, which took no round of repair, cost as much as the dearer of the
+  two routine ones, which took two.
+- **The reviewer is the largest cost of every unit**, and nearly half of all the agents'
+  cost. Five of its seven reads found faults that the gate had passed, twelve findings
   about the code in all, and the two reads that found nothing were the last of their
   units.
-- **The builder of a hard unit**, at xhigh effort, spent 0.57 million tokens in three runs,
-  against about 0.35 million for a routine builder with two repairs. It stopped once of
-  itself, before it wrote code, on finding that a dependency sent telemetry, and that
-  stop was worth more than the tokens.
-- **A plan cross-checked before use saves a round.** The briefs of `01.1` and `06.6` were
-  read by a second model before any agent started from them, for 0.16 million tokens, and
-  ten faults were mended there, among them a pitch model that the plan loaded from a
-  package where the text has it pinned in the lock.
-- **The owner was asked nothing while the pilot ran.** What it left for the owner is in the
-  report that closed it and in the stage's pull request.
+- **The lead cost as much as all its agents together.** Its session is long, and each of
+  its 200 requests read the whole of it again. A lead that hands a long piece of work to
+  an agent, and keeps its own session short, spends less.
+- **A long run by one agent costs more than its length**, for the same reason. The gate's
+  two checks were built in one run of 48 requests and cost as much as a unit. Work that
+  can be cut into runs with a fresh start is cheaper so.
+- **A round of repair costs about as much as a unit's first tests, build and review
+  together.** Each round is a test writer's proofs, a builder's repair and a reviewer's
+  read.
+- **The builder of a hard unit**, at xhigh effort, cost about four times what a routine
+  builder with two repairs did: 5.97 dollars against 1.73 and 1.19. It stopped once of
+  itself, before it wrote code, on finding that a dependency sent telemetry.
+- **Look-ups cost almost nothing**: seventeen of them, a tenth of a dollar in all.
+- **The briefs of `01.1` and `06.6` were read by a second model before any agent started
+  from them**, for 0.83 dollars. It returned ten findings and the briefs were written
+  again. The pilot cannot say what that saved: `01.1` still took two rounds of repair.
+- **The gate runner lost the exit status in its one run**, through a name that the shell
+  keeps for itself. Its role file now gives the line to use, and section 4 gives the run
+  to the lead where agents are started by hand.
+- **A working copy passed from one agent to the next as commits on the unit's branch.**
+  An agent that was taken up again for a repair kept what it had read, and needed no new
+  brief.
+- **The owner was asked nothing while the pilot ran.** What the pilot left for the owner
+  goes into the stage's pull request.
+
+The message that Claude Code shows when an agent ends gives one number of tokens. That
+number is the size of the agent's last request, and not the sum of its requests: the lead
+took it for the sum while the pilot ran, and it is about a tenth of it.
 
 The pilot's agents were started by hand, one unit at a time, so it did not try the scripts
 of section 5.
@@ -508,7 +538,9 @@ beyond, which is one more reason to ask a scout one small question at a time.
    and how long the owner's part took. It also shows what an outline cannot: how a working
    copy passes from one agent to the next, and whether the lightest model runs the gate
    reliably. This outline is corrected from what the pilot shows before the rest is begun.
-   Section 12 has what the pilot measured, and sections 4 and 8 what it changed.
+   Section 12 has what the pilot measured. What it changed is in sections 4 and 8, in two
+   rules of `AGENTS.md` (a dependency that sends, and no crash report), and in the gate
+   runner's role file.
 6. Stages 1 to 9 in the README's order.
 
 Stage 0 and each later stage have a branch of their own, to which the lead joins the
