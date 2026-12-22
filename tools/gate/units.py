@@ -8,14 +8,26 @@ what the test writer committed, and the tests pass.
 
 What is owed fails nothing, and is returned apart from the failures: a test that waits
 for a unit not yet joined, a slow test with no result, a slow test whose result was made on
-another tree than the one that stands, and a check by hand with no result. A slow test's
-result names the commit it was made on, and says nothing of a tree that differs from that
-commit outside `RESULTS`, where the results are committed after it.
+another tree than the one that stands, a check by hand with no result, and a test that
+skipped itself for a fetched file which is not there. A slow test's result names the commit it
+was made on, and says nothing of a tree that differs from that commit outside `RESULTS`, where
+the results are committed after it.
+
+A test under `pipeline/` or `speech/` that needs a file under `data/` looks for it first, and
+where it is not there skips itself with the reason `needs data: ` and the file's path from
+the top of the tree: letters and digits of ASCII, `.`, `_`, `-` and `/`, beginning `data/`,
+with no part `..`, and nothing after it. The gate then looks for the path itself. Where nothing
+is there, the test counts neither as passed nor as failed, in the trial of an empty interface
+too, and its statement is owed unless one of its tests failed; the slow part writes no result
+for it. Where something is there, the test failed. Every other skip is a failure, among them
+one with a reason of another form, an expected failure, a skip of a whole module, and any
+skip under `tool/`, `rust/` or `web/`.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -69,6 +81,9 @@ PYTHON_NUMBER = re.compile(r"^test_s(\d{3})_\w")
 RUST_NUMBER = re.compile(r"^s(\d{3})_\w")
 WEB_NUMBER = re.compile(r"^s(\d{3}) \S")
 
+# The reason with which a test of pytest says that it skipped itself for a fetched file.
+NEEDS_DATA = re.compile(r"needs data: (data/[A-Za-z0-9._/-]*)")
+
 
 class NoVerdict(Exception):
     """The gate cannot say whether the tests pass: a tool it needs is not there."""
@@ -110,9 +125,16 @@ class Report:
     owed: list[Failure] = field(default_factory=list)
 
 
-# What ran a folder's tests gives back: each test's name with whether it passed, and an
-# error where the tests could not be run at all.
-Outcome = tuple[dict[str, bool], str | None]
+@dataclass(frozen=True)
+class Needs:
+    """A test that did not fail, and of which at least one case skipped itself for a file."""
+
+    paths: frozenset[str]
+
+
+# What ran a folder's tests gives back: each test's name with whether it passed, or the files
+# it skipped itself for, and an error where the tests could not be run at all.
+Outcome = tuple[dict[str, bool | Needs], str | None]
 Runner = Callable[[Path, str, str, list[int]], Outcome]
 # What is given a line naming each part of the work as it begins: in the gate, `Progress.part`
 # of `progress.py`, which writes it where standard error is a terminal.
@@ -449,16 +471,39 @@ def read_cargo(printed: str, status: int, last: str) -> Outcome:
     return found, (last if status != 0 and not found else None)
 
 
+def needed_by(case: ElementTree.Element) -> str | None:
+    """The file that one case of pytest's report skipped itself for, or nothing where it did
+    not skip, or skipped for another reason, or also failed."""
+    marks = [child for child in case if child.tag in ("failure", "error", "skipped")]
+    if len(marks) != 1 or marks[0].tag != "skipped" or marks[0].get("type") != "pytest.skip":
+        return None  # An expected failure is a `skipped` of the type `pytest.xfail`.
+    match = NEEDS_DATA.fullmatch(marks[0].get("message") or "")
+    if match is None or ".." in match.group(1).split("/"):
+        return None
+    return match.group(1)
+
+
 def read_junit(text: str) -> Outcome:
-    found: dict[str, bool] = {}
+    """What became of each test, by pytest's report. The cases of a parametrised test are one
+    test: it failed where one of them did, and otherwise needs every file that one of them
+    skipped itself for."""
+    found: dict[str, bool | Needs] = {}
     try:
         cases = list(ElementTree.fromstring(text).iter("testcase"))
     except ElementTree.ParseError:
         return {}, "the report that pytest left could not be read"
     for case in cases:
         name = (case.get("name") or "").split("[", 1)[0]
-        passed = not any(child.tag in ("failure", "error", "skipped") for child in case)
-        found[name] = found.get(name, True) and passed
+        path = needed_by(case)
+        before = found.get(name, True)
+        if path is not None:
+            if before is not False:
+                paths = before.paths if isinstance(before, Needs) else frozenset()
+                found[name] = Needs(paths | {path})
+        elif any(child.tag in ("failure", "error", "skipped") for child in case):
+            found[name] = False
+        else:
+            found[name] = before
     return found, None
 
 
@@ -697,6 +742,8 @@ def check_unit(
 
     by_number = {statement.number: statement for statement in statements}
     passed: dict[int, bool] = {}
+    failed: set[int] = set()  # The statements with a test that failed.
+    needed: dict[int, set[str]] = {}  # For each statement, the files that are not there.
     for runner in RUNNERS:
         mine = [test for test in tests if test.runner == runner and test.number in by_number]
         mine = [test for test in mine if test.number not in left_out]
@@ -713,6 +760,7 @@ def check_unit(
             for test in mine:
                 assert test.number is not None
                 passed[test.number] = False
+                failed.add(test.number)
             continue
         # A runner that ran the tests and still says that something failed, by its status or
         # its error, fails the folder, unless a test of a statement failed and says why: a doc
@@ -723,6 +771,7 @@ def check_unit(
             for test in mine:
                 assert test.number is not None
                 passed[test.number] = False
+                failed.add(test.number)
         seen: set[str] = set()
         for test in mine:
             assert test.number is not None
@@ -733,9 +782,24 @@ def check_unit(
             if test.name not in outcomes:
                 fail(statement, f"`{test.name}` was not run")
                 passed[test.number] = False
+                failed.add(test.number)
                 continue
             good = outcomes[test.name]
+            if isinstance(good, Needs):
+                # The gate looks for each file itself, and trusts nothing the test says beyond
+                # its path. Anything at the path, a link that leads nowhere too, is there.
+                there = sorted(path for path in good.paths if os.path.lexists(root / path))
+                if not there:
+                    needed.setdefault(test.number, set()).update(good.paths)
+                    continue
+                names = ", ".join(f"`{path}`" for path in there)
+                fail(statement, f"`{test.name}` skipped for a file that is there, {names}")
+                passed[test.number] = False
+                failed.add(test.number)
+                continue
             passed[test.number] = passed.get(test.number, True) and good
+            if not good:
+                failed.add(test.number)
             if empty:
                 if good and not statement.empty:
                     fail(statement, f"`{test.name}` passes before the unit has code, and is not marked as passing on empty code")
@@ -744,10 +808,16 @@ def check_unit(
             elif not good and not (slow and statement.slow):
                 fail(statement, f"`{test.name}` fails")
 
+    for number, paths in sorted(needed.items()):
+        if number not in failed:
+            names = ", ".join(f"`{path}`" for path in sorted(paths))
+            owe(by_number[number], f"it needs what has not been fetched: {names}")
+
     if slow and not empty:
         head = git(root, "rev-parse", "HEAD")[1]
         for statement in statements:
-            if statement.slow and statement.number in passed:
+            owed_for_data = statement.number in needed and statement.number not in failed
+            if statement.slow and statement.number in passed and not owed_for_data:
                 where = root / slow_result(unit, statement)
                 where.parent.mkdir(parents=True, exist_ok=True)
                 result = {
