@@ -1098,8 +1098,9 @@ def chained() -> list[Failure]:
 # ---------------------------------------------------------------------------------------
 
 # A file whose section 3.1 gives commands of the pipeline and whose section 3.2 a function
-# of a crate, and a file of the speech package, which writes `track` with its arguments
-# across two lines, and later with fewer.
+# of a crate; a file whose section 3.1 gives commands of the Rust core; and a file of the
+# speech package, which writes `track` with its arguments across two lines, and later with
+# fewer.
 SEAMS_01 = (
     "# Graph\n\n## 3. Interfaces\n\n"
     "### 3.1 Pipeline commands (developer-facing)\n\n"
@@ -1112,6 +1113,10 @@ SEAMS_01 = (
     "### 3.2 The crate\n\n"
     "| Function | Returns |\n|---|---|\n| `node(id)` | A node. |\n\n"
     "## 4. Design\n"
+)
+SEAMS_04 = (
+    "# Building\n\n## 3. Interfaces\n\n### 3.1 Spelling\n\n"
+    "| Command | Does |\n|---|---|\n| `spell_next` | Gives the next letter. |\n\n## 4. Design\n"
 )
 SEAMS_06 = (
     "# Speech\n\n## 3. Interfaces\n\n"
@@ -1132,6 +1137,7 @@ SEAMS_LIST = "## Stage 1\n\n" + "\n".join(
         ("06.2", "`ping`, `clip_tone`", "`speech/`"),
         ("06.3", "`speech install`", "`speech/`"),
         ("06.4", "`judge`", "`speech/`, `src-tauri/`"),
+        ("04.9", "`spell_next`", "`crates/lesson/`, `pipeline/`"),
     )
 )
 HELP = seams.Argument("HELP", ("-h", "--help"), False)
@@ -1168,7 +1174,8 @@ def seamed(
 ) -> list[Failure]:
     """The check of the seams for these units, with the parser's sub-commands and the speech
     package's modules as given. With no `commands` the parser cannot be made."""
-    found = {key: Document(key, f"{key}.md", text) for key, text in (("01", SEAMS_01), ("06", SEAMS_06))}
+    texts = {"01": SEAMS_01, "04": SEAMS_04, "06": SEAMS_06}
+    found = {key: Document(key, f"{key}.md", text) for key, text in texts.items()}
     listed = Document("list.md", "list.md", SEAMS_LIST)
 
     def made() -> dict[str, list[seams.Argument]]:
@@ -1217,6 +1224,22 @@ def parser_printed(cli: str, beside: dict[str, str] | None = None, tool: str | N
                 said += [f"group {argument.one_of}"] if argument.one_of else []
                 found.append(Failure("trial", path, 0, " ".join(said) + "."))
     return found
+
+
+def seams_of_a_repository(cli: str) -> list[Failure]:
+    """The whole check of the seams on a repository where `01.4`, a unit that writes in
+    `pipeline/`, is in flight, and whose pipeline is a small package with this `cli.py`."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        tracking(root)
+        for name, text in {
+            "docs/orchestration/work-list.md": SEAMS_LIST,
+            "docs/architecture/01-graph.md": SEAMS_01,
+        }.items():
+            (root / name).parent.mkdir(parents=True)
+            (root / name).write_text(text)
+        small_package(root / "pipeline", {"src/pipeline/cli.py": cli})
+        return seams.check(root, {"01.4"})
 
 
 @dataclass(frozen=True)
@@ -4375,13 +4398,15 @@ CASES = [
     # The seams: the kinds that are not taught, and the whole check.
     Case(
         "seams: kinds of command that the check has not been taught",
-        lambda: seamed("01.2", "01.3", "01.4", "06.3", "06.4"),
+        lambda: seamed("01.2", "01.3", "01.4", "04.9", "06.3", "06.4"),
         (
             "docs/orchestration/work-list.md:10: seams: `01.2` builds `layout hook`, and the check has not been taught "
             "where to find a command of this kind, of a unit that writes in `pipeline/`",
             "`01.3` builds `node`, and the check has not been taught",
             "`01.4` builds `node`, and the check has not been taught where to find a command of this kind, of a unit "
             "that writes in `pipeline/`, `src-tauri/`",
+            "`04.9` builds `spell_next`, and the check has not been taught where to find a command of this kind, of a "
+            "unit that writes in `crates/lesson/`, `pipeline/`",
             "`06.3` builds `speech install`, and the check has not been taught",
             "`06.4` builds `judge`, and the check has not been taught",
         ),
@@ -4399,6 +4424,16 @@ CASES = [
             lambda root: seams.check(root, {"06.2"}),
         ),
         ("`06.1` builds `track`, and the text gives it", "`06.2` builds `clip_tone`, and `OPERATIONS`"),
+    ),
+    Case(
+        "seams: a unit of the pipeline in flight, held to the parser of the repository's own package",
+        lambda: seams_of_a_repository(
+            "import argparse\n\n\ndef parser():\n"
+            "    made = argparse.ArgumentParser()\n"
+            "    made.add_subparsers().add_parser('fetch').add_argument('source')\n"
+            "    return made\n"
+        ),
+        ("requires `SOURCE` of `pipeline fetch`", "`01.4` builds `node`, and the check has not been taught"),
     ),
     Case("seams: nothing to read", lambda: with_nothing(seams.check)),
     # An error inside the gate.
