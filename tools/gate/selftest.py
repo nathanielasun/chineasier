@@ -13,6 +13,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import venv
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -1183,17 +1184,28 @@ def subcommanded(path: str, *arguments: seams.Argument) -> list[Failure]:
     return seamed("01.1", commands={**SUBCOMMANDS, path: list(arguments)})
 
 
-def parser_printed(cli: str, *python: str) -> list[Failure]:
-    """What the gate reads of the parser of a small package `pipeline` whose `cli.py` is this,
-    made by the Python that runs the trial, or by what `python` names: a failure for each
-    argument of each sub-command, or one for the reason why the parser cannot be made."""
+def small_package(folder: Path, files: dict[str, str]) -> None:
+    """Makes `folder` a small project `pipeline` that holds these files, with an environment
+    of the Python that runs the trial, where what is under `src/` is installed as uv installs
+    the pipeline: by its path. Nothing is fetched."""
+    files = {"pyproject.toml": '[project]\nname = "pipeline"\nversion = "0"\nrequires-python = ">=3.11"\n', **files}
+    for name, text in files.items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(text)
+    venv.EnvBuilder(symlinks=True, with_pip=False).create(folder / ".venv")
+    installed = next((folder / ".venv").glob("lib/python*/site-packages"))
+    (installed / "pipeline.pth").write_text(f"{folder / 'src'}\n")
+
+
+def parser_printed(cli: str, beside: dict[str, str] | None = None, tool: str | None = None) -> list[Failure]:
+    """What the gate reads of the parser of a small package `pipeline` whose `cli.py` is this:
+    a failure for each argument of each sub-command, or one for the reason why the parser
+    cannot be made. `beside` are further files of the project's folder. The package's Python
+    is started as the gate starts it, or with `tool`."""
     with tempfile.TemporaryDirectory() as folder:
-        package = Path(folder) / "pipeline"
-        package.mkdir()
-        (package / "__init__.py").write_text("")
-        (package / "cli.py").write_text(cli)
+        small_package(Path(folder), {"src/pipeline/cli.py": cli, **(beside or {})})
         try:
-            commands = seams.read_commands(Path(folder), python or (sys.executable,))
+            commands = seams.read_commands(Path(folder), *([(tool,)] if tool is not None else []))
         except seams.NoParser as error:
             return [Failure("trial", "", 0, f"no parser: {error}")]
     found: list[Failure] = []
@@ -4253,6 +4265,25 @@ CASES = [
         ),
     ),
     Case(
+        "seams: files in the package's folder that have the names of the package and of Python's modules",
+        lambda: parser_printed(
+            "import argparse\n\n\ndef parser():\n"
+            "    made = argparse.ArgumentParser()\n    made.add_argument('--installed')\n    return made\n",
+            beside={
+                "pipeline/__init__.py": "",
+                "pipeline/cli.py": "raise RuntimeError('the folder of the package')\n",
+                "json.py": "raise RuntimeError('the file json.py')\n",
+                "argparse.py": "raise RuntimeError('the file argparse.py')\n",
+            },
+        ),
+        (":0: trial: INSTALLED --installed free.",),
+    ),
+    Case(
+        "seams: a package that asks for a line as it is imported",
+        lambda: parser_printed("input()\n"),
+        ("no parser: EOFError",),
+    ),
+    Case(
         "seams: a package whose import fails",
         lambda: parser_printed("import nothing_of_this_name\n"),
         ("no parser: ModuleNotFoundError: No module named 'nothing_of_this_name'",),
@@ -4274,7 +4305,7 @@ CASES = [
     ),
     Case(
         "seams: the tool that starts the package's Python is not there",
-        lambda: parser_printed("", "no-tool-of-this-name"),
+        lambda: parser_printed("", tool="no-tool-of-this-name"),
         ("no parser: `no-tool-of-this-name` could not be run",),
     ),
     # The seams: the functions of the speech package.

@@ -81,6 +81,10 @@ PIPELINE_SECTION = re.compile(r"^### 3\.1 Pipeline\b.*?(?=^### |\Z)", re.M | re.
 # parser with its arguments, each by the fields of `Argument`. Its name is the one that the
 # parser's help gives it. Sub-commands are an argument by place of the parser that has them,
 # as argparse keeps them.
+#
+# The check takes what is printed as said in good faith. A module that prints a parser of
+# its own making as it is imported, and ends the process, would pass: that is a builder
+# deceiving the gate, and the review of the unit's code is there to find it.
 PRINT_COMMANDS = """\
 import argparse, json
 from pipeline.cli import parser
@@ -386,12 +390,19 @@ def check_seams(seams: list[Seam], commands: Callable[[], Commands], modules: Ma
 def read_commands(folder: Path, python: tuple[str, ...] = (*toolchain.UV, "python")) -> Commands:
     """The sub-commands of the parser that `parser()` of `pipeline.cli` returns, each with its
     arguments. `folder` is the package's, and `python` what runs a line of Python in its
-    environment, offline. Raises `NoParser` with the last line printed where that fails."""
+    environment, offline. Raises `NoParser` with the last line printed where that fails.
+
+    `-I` keeps the folder itself off the path that modules are found on, where `-c` would put
+    it first: a `pipeline/pipeline/` or a `pipeline/json.py` would be read in place of the
+    package that is installed or of Python's own module, which `uv run pipeline` does not do.
+    The lines are given no standard input, so that a package that asks for some as it is
+    imported fails at once and does not wait."""
     try:
         done = subprocess.run(
-            [*python, "-c", PRINT_COMMANDS],
+            [*python, "-I", "-c", PRINT_COMMANDS],
             cwd=folder,
             env=toolchain.offline_environment(),
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             errors="replace",
