@@ -14,7 +14,7 @@ file with the network unused, and every command of these tests runs under `F6_CU
   (the sign that the counter of uploads counts: statements 9 and 11 rest on its being 0 elsewhere);
 - the window of the run stands aside, so that the run goes on while the owner works: its log has one `window` line with
   `placed=aside` whose window cannot take the keyboard (`focusable=0`), stands at the floating level (`level=floating`), stands on every Space (`spaces=all`) and has no title bar (`titled=0`), each read back from the window, and
-  shows no more than a corner of 26 by 26 points (`seen_width` and `seen_height` of 26 or less; the corner asked for is 24 and 2 points are for rounding), and no `window` line with
+  shows a `seen` (as the form defines it) of no more than 26 by 26 points (`seen_width` and `seen_height` of 26 or less; the corner asked for is 24 and 2 points are for rounding), and no `window` line with
   `placed=moved`; it has no `page-hidden` line (a run whose page was hidden has frames that paused and timings that are not sound,
   and is made again: the message says in which leg); and a `stray` line stands just before `done`, counting no key;
 - its folder holds `pad.jsonl` (the pad's own log, which the reckoning reads for statement 18 alone) with played
@@ -188,7 +188,7 @@ class ScriptedRun(unittest.TestCase):
         # Wrong if: a `page-hidden` line stands (the page's frames paused while its window was covered, and the timings after the
         # pause are not sound: the run is to be made again, and the harness is not at fault); or the log has no `window placed=aside`
         # line, or it has more than one, or its window could take the keyboard (`focusable` not 0), stood at another level than
-        # `floating`, did not stand on every Space (`spaces` not `all`), had a title bar (`titled` not 0), or showed more than a corner of 26 by 26 points (`seen_width` or `seen_height` over 26); or a `window
+        # `floating`, did not stand on every Space (`spaces` not `all`), had a title bar (`titled` not 0), or had a `seen`, as the form defines it, of more than 26 by 26 points (`seen_width` or `seen_height` over 26); or a `window
         # placed=moved` line stands; or no `stray` line stands just before `done`, or it counts a key.
         log = seventeen().log()
         for kind, fields in log:
@@ -209,7 +209,7 @@ class ScriptedRun(unittest.TestCase):
         self.assertEqual("all", window.get("spaces"), f"the window did not stand on every Space, or could not be read: {window}")
         for side in ("seen_width", "seen_height"):
             self.assertIn(side, window, window)
-            self.assertLessEqual(float(window[side]), 26.0, f"the window showed more than a corner of 26 by 26 points: {window}")
+            self.assertLessEqual(float(window[side]), 26.0, f"the window's `seen` (as the form defines it) was more than 26 by 26 points: {window}")
         self.assertGreaterEqual(len(log), 2)
         self.assertEqual("done", log[-1][0])
         self.assertEqual("stray", log[-2][0], "a `stray` line stands just before `done`")
