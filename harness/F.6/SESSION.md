@@ -1886,7 +1886,7 @@ screen, with its menu and its keys, and writes none of the four lines at the end
   ordering in or after it, and the `window placed=aside` line says that the placing held); the frame read back; and, only where the
   read-back is within the bound, shown. Where the read-back is over the bound the window is hidden while it is still transparent, so
   that a refused window is never seen.
-- **Only a corner of it is on the screen.** Its upper right corner, which with no title bar is the page's own upper right corner, a square of 24 by 24 points (the corner), lies at the lower left
+- **Only a corner of it is placed on the screen.** Its upper right corner, which with no title bar is the page's own upper right corner, a square of 24 by 24 points (the corner), lies at the lower left
   corner of the main screen's working area (the screen less the menu bar and the Dock), and the rest of the window lies off the
   screen, to the left and below. The part of the window that is seen is `seen`, which is defined here and nowhere else: on the main
   screen, the part of the window's frame that lies on that screen's working area (the screen less the menu bar and the Dock); on any
