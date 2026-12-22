@@ -466,9 +466,12 @@ def test_a_missing_model_is_named_with_the_command_that_brings_it(
 
 def python(script: str, *before: str, **places: str) -> str:
     """What a Python of its own prints, with `places` added to its environment."""
+    # Without the variable that turns the runtime's telemetry off, were it set here: the test
+    # below has to hold without it.
+    kept = {k: v for k, v in os.environ.items() if k != "ORT_DISABLE_TELEMETRY"}
     done = subprocess.run(
         [*before, sys.executable, "-c", script, str(MODELS)],
-        env=os.environ | places,
+        env=kept | places,
         capture_output=True,
         text=True,
         timeout=60,
@@ -481,3 +484,38 @@ def python(script: str, *before: str, **places: str) -> str:
 def test_the_runtime_is_imported_only_when_a_model_is_loaded() -> None:
     script = "import sys; from speech import pitch; print('onnxruntime' in sys.modules)"
     assert python(script).strip() == "False"
+
+
+TRACK_ONCE = """
+import sys
+from pathlib import Path
+import numpy as np
+from speech import pitch
+
+pitch.load(Path(sys.argv[1]))
+phase = 2 * np.pi * 200 * np.arange(8000) / 16000
+wave = 0.4 * np.sin(phase) + 0.2 * np.sin(2 * phase)
+audio = pitch.Audio(wave.astype(np.float32), 16000)
+print(int((pitch.track(audio, pitch.Range(60.0, 600.0)).state == 1).sum()))
+"""
+
+
+def test_loading_and_tracking_leave_nothing_in_the_home_folder(tmp_path: Path) -> None:
+    # A guard for the day `onnxruntime` is raised past 1.28.0. From 1.29.0 its official builds
+    # for macOS send telemetry to its maker, and when they start they write an identifier of
+    # the device and a queue of events in the home folder. Nothing of the program may call the
+    # network, so a runtime that does so must fail here, before anyone runs it for real. Its
+    # network is denied, so that the test itself sends nothing.
+    denied = "(version 1)(allow default)(deny network*)"
+    home = tmp_path / "home"
+    home.mkdir()
+    printed = python(
+        TRACK_ONCE,
+        "sandbox-exec",
+        "-p",
+        denied,
+        HOME=str(home),
+        CFFIXED_USER_HOME=str(home),
+    )
+    assert int(printed) > 40  # of 50 frames
+    assert list(home.rglob("*")) == []
