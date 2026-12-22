@@ -1890,8 +1890,10 @@ screen, with its menu and its keys, and writes none of the four lines at the end
   screen, to the left and below. The part of the window that is seen is `seen`, which is defined here and nowhere else: on the main
   screen, the part of the window's frame that lies on that screen's working area (the screen less the menu bar and the Dock); on any
   other attached screen, the part that lies on that screen's whole frame; `seen` is the largest of these parts, its width and its
-  height in points. So with the Dock shown, the strip of the window behind or beside the Dock, no wider than the corner, is not
-  counted, and a frame brought back onto the main screen is still caught, since the working area is nearly all of it. It is reckoned when the window is placed, again whenever the window's
+  height in points. With the Dock shown at the bottom or the left of the main screen, the corner stands at the lower left of the
+  working area, and the part of the window that lies in the Dock's band is 24 points one way and as long as the Dock is thick the other way (for example 24 by 45 below the square, or
+  64 by 24 beside it). The window floats above ordinary windows but below the Dock, and the Dock draws only as long as its icons, so that strip shows wherever the Dock's own tile does not
+  cover it. `seen` does not count it, and so the bound of 26 does not bound it. With the Dock hidden, the working area is the whole screen and the square is all there is. A frame brought back onto the main screen is still caught, since the working area is nearly all of it. It is reckoned when the window is placed, again whenever the window's
   frame changes, and again whenever the screens change (one is joined, removed or moved). A run does not start its page where more
   than the corner would lie on any screen.
   The run refuses to go on where `seen_width` or `seen_height` is over 26 (the corner and 2 points for the rounding of a frame to
