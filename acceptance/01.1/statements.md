@@ -1,0 +1,13 @@
+# `01.1` Lock and fetch
+
+1. **Every source has a checksum**: the repository's lock file has one entry for each
+   source and model the unit pins, each with all eight fields. The lock's reader refuses
+   each fault of a lock, naming the entry and the field. A new entry, without its checksum
+   and date, is reported by `fetch` and pinned by hand, and a download whose checksum is
+   not the lock's stops `fetch` and leaves nothing under the file's name.
+   - test
+2. **a second `fetch` with the network off succeeds**: the first brings each source and
+   model into its place byte for byte, and the second asks nothing of the network. A kept
+   file that was changed or removed, or a file left by a run cut short, is not taken for
+   the download. The command `pipeline fetch` runs the same on the places of `places.py`.
+   - test
