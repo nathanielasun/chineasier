@@ -28,5 +28,10 @@ extend-select = ["B", "I", "UP"]
 strict = true
 files = ["src", "tests"]
 
+# The one dependency that comes without types.
+[[tool.mypy.overrides]]
+module = "onnxruntime"
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
