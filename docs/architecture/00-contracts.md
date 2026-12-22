@@ -798,7 +798,10 @@ These bind every screen (files 07 and 08).
 - **Shown, not told.** A lesson carries no written instruction. Each way of answering is
   shown once by example, and the example can be played again (file 07).
 - **The only sounds are Mandarin.** There are no sound effects. Nothing sounds but
-  reference clips and the learner's own recording.
+  reference clips and the learner's own recording. The knock that the trackpad gives
+  under a finger on the map (file 08 section 4.8) can be heard, but it is the trackpad's
+  own sound, and neither a sound the program plays nor a sound effect: the owner's
+  decision.
 - **No pointer in a lesson.** A choice is made by touching the trackpad where the thing
   is, and the keyboard does the rest. A mouse is the fallback.
 - **Nothing is mandatory or locked.** The program proposes; the learner chooses. Any item may
