@@ -759,8 +759,8 @@ disc of a route's number, which comes with the first, laps over a corner of the 
 
 | Line | Drawn |
 |---|---|
-| On a route that is shown (4.12) | A ring of Azurite 0.11 units outside the plate, `clamp(0.045 p, 1.5, 3)` px wide, and the tile's number on the route in a disc of Azurite whose centre is the plate's upper right corner. The disc has a radius of `clamp(0.3 p, 7.5, 14)` px, and the number is in Blank, in the Latin face. |
-| Under the finger, or selected | A line of Azurite `clamp(0.11 p, 3, 6)` px wide, whose inner edge is 0.07 units outside the plate. Where the tile is on a shown route too, its ring is not drawn, since the thicker line stands in its place, and its number stays. |
+| On a route that is shown (4.12) | A ring of Azurite 0.11 units outside the plate, 3 px wide at every size, and the tile's number on the route in a disc of Azurite whose centre is the plate's upper right corner. The disc has a radius of `clamp(0.3 p, 7.5, 14)` px, and the number is in Blank, in the Latin face. |
+| Under the finger, or selected | A line of Azurite `clamp(0.11 p, 3, 6)` px wide, whose inner edge is 0.07 units outside the plate. Where the tile is on a shown route too, its ring is not drawn, since the line, at least as wide as the ring and nearer the plate, stands in its place, and its number stays. |
 
 - **Each state is told from every other at a glance**, and not by a thin outline alone. A
   tile with a value is the only plate in a colour of the scale, and a met tile with no
@@ -1759,8 +1759,10 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
    - On a node that is not ready the card shows the later mark, no run starts, and the
      map still holds the pad.
 8. **Destinations.** Setting one rings the tiles of its route and numbers them in the
-   order `learner_set_destination` returned. Dropping it removes the rings. A tile of the
-   route that is selected keeps its number and has no ring. From `squares_px`, an unmet
+   order `learner_set_destination` returned. Dropping it removes the rings. A tile's ring
+   is 3 px wide, with its inner edge 0.11 units outside the plate, at the furthest view,
+   at the middle of `read_px` and at the nearest. A tile of the route that is selected
+   keeps its number and has no ring. From `squares_px`, an unmet
    character of the route that has no tile of its own is ringed inside its word. A
    region's key sets its concept. On a character that no ready word needs, or on a term
    that is held back, the key leaves no destination set and no event in the record, and
