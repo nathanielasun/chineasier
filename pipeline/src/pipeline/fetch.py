@@ -6,7 +6,21 @@ This is the one module of the pipeline that may import a module of the network
 
 from __future__ import annotations
 
+import datetime
+import hashlib
+import http.client
+import os
+import urllib.request
 from pathlib import Path
+from typing import IO
+
+from pipeline import lock
+
+# What a server is told the caller is: a general word, which says nothing of this project.
+_AGENT = "downloader"
+# Seconds that a server may stay silent before the download counts as failed.
+_SILENCE = 60.0
+_BLOCK = 1 << 20
 
 
 class FetchError(Exception):
@@ -22,4 +36,116 @@ def fetch(lock_file: Path, archive: Path, models: Path) -> None:
     entry the two lines to write into it. Raises `lock.LockError` where the lock is at
     fault, before anything is downloaded, and `FetchError` otherwise.
     """
-    raise NotImplementedError
+    read = lock.read(lock_file)
+    kept = [
+        *(
+            (entry, archive / entry.id / entry.version / entry.file)
+            for entry in read.sources
+        ),
+        *((entry, models / entry.file) for entry in read.models),
+    ]
+    unpinned = []
+    for entry, place in kept:
+        _bring(entry, place)
+        if entry.sha256 is None:
+            unpinned.append(entry.id)
+    if unpinned:
+        raise FetchError(
+            "not pinned yet, so write the lines printed above into the lock file: "
+            + ", ".join(unpinned)
+        )
+
+
+def _bring(entry: lock.Entry, place: Path) -> None:
+    """Proves that the entry's file is kept at `place`, downloading it first if nothing is
+    there, and says which of the two it was."""
+    # A link that leads nowhere is something there too, and is not written over.
+    there = os.path.lexists(place)
+    if there:
+        try:
+            found = _checksum(place)
+        except OSError as error:
+            raise FetchError(
+                f"{entry.id}: the kept file cannot be read: {error}"
+            ) from error
+        _hold(entry, found, "kept")
+    else:
+        found = _download(entry, place)
+    print(f"{entry.id}: {'already there' if there else 'downloaded'}", flush=True)
+    if entry.sha256 is None:
+        print(f'sha256 = "{found}"')
+        print(f'retrieved_on = "{datetime.date.today().isoformat()}"', flush=True)
+
+
+def _hold(entry: lock.Entry, found: str, which: str) -> None:
+    """Holds a checksum to the lock's, where the entry has one."""
+    if entry.sha256 is not None and found != entry.sha256:
+        raise FetchError(
+            f"{entry.id}: the checksum of the {which} file differs from the lock's: "
+            f"expected {entry.sha256}, found {found}"
+        )
+
+
+def _checksum(path: Path) -> str:
+    with path.open("rb") as kept:
+        return hashlib.file_digest(kept, "sha256").hexdigest()
+
+
+def _download(entry: lock.Entry, place: Path) -> str:
+    """Downloads into a file beside `place`, which is given the name of `place` only when
+    it has come whole and with the lock's checksum. Returns the checksum."""
+    part = place.with_name(f".{place.name}.part")
+    try:
+        place.parent.mkdir(parents=True, exist_ok=True)
+        # What a run that was cut short left there is thrown away, never continued.
+        part.unlink(missing_ok=True)
+        try:
+            with part.open("xb") as into:
+                found = _receive(entry.url, into)
+                into.flush()
+                os.fsync(into.fileno())
+            _hold(entry, found, "downloaded")
+            # A link, unlike a renaming, fails where the name has been taken meanwhile.
+            os.link(part, place)
+        finally:
+            part.unlink(missing_ok=True)
+    except (OSError, http.client.HTTPException, ValueError) as error:
+        raise FetchError(f"{entry.id}: the download failed: {error}") from error
+    return found
+
+
+class _Redirects(urllib.request.HTTPRedirectHandler):
+    """Holds the address a server sends the download on to by the rule of the lock's."""
+
+    def redirect_request(
+        self,
+        req: urllib.request.Request,
+        fp: IO[bytes],
+        code: int,
+        msg: str,
+        headers: http.client.HTTPMessage,
+        newurl: str,
+    ) -> urllib.request.Request | None:
+        if not lock.is_allowed_address(newurl):
+            raise OSError(f"the server sends the download on to {newurl}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _receive(url: str, into: IO[bytes]) -> str:
+    """Writes what `url` serves into `into` and returns its checksum."""
+    opener = urllib.request.build_opener(_Redirects)
+    request = urllib.request.Request(url, headers={"User-Agent": _AGENT})
+    digest = hashlib.sha256()
+    received = 0
+    with opener.open(request, timeout=_SILENCE) as response:
+        if response.status != 200:
+            raise OSError(f"the server answers with status {response.status}")
+        length = response.headers.get("Content-Length")
+        while block := response.read(_BLOCK):
+            into.write(block)
+            digest.update(block)
+            received += len(block)
+    # A connection closed early ends the reading without an error of its own.
+    if length is not None and received != int(length):
+        raise OSError(f"only {received} of the {length} bytes came")
+    return digest.hexdigest()

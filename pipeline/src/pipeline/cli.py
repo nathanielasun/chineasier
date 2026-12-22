@@ -3,6 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import sys
+
+from pipeline import places
+from pipeline.fetch import FetchError, fetch
+from pipeline.lock import LockError
 
 
 def parser() -> argparse.ArgumentParser:
@@ -26,4 +31,10 @@ def main(arguments: list[str] | None = None) -> int:
     chosen = made.parse_args(arguments)
     if chosen.command is None:
         made.print_help()
+    elif chosen.command == "fetch":
+        try:
+            fetch(places.lock_file(), places.sources(), places.models())
+        except (LockError, FetchError) as error:
+            print(f"pipeline fetch: {error}", file=sys.stderr)
+            return 1
     return 0
