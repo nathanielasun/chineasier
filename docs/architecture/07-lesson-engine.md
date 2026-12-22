@@ -1992,8 +1992,9 @@ sentence, the first already does (file 09 section 4.16). The learner hears it.
   learner has met (4.6). `audio_model` returns the usable frames and the lesson engine
   picks.
 
-**No sound effects.** Nothing sounds in the program but reference clips and the learner's
-own recording: no chime for a right answer, no tone for a wrong one, no click on a key.
+**No sound effects** (file 00 section 12). A lesson plays nothing but reference clips and
+the learner's own recording: no chime for a right answer, no tone for a wrong one, no
+click on a key.
 
 **Fetching ahead.** No step is shown before its pictures and clips are decoded (file 05
 section 4.11). Every step lists, as `ahead`, what the next two turns may need: their
