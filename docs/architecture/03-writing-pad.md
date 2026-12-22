@@ -475,13 +475,14 @@ the finger landed until then. The pad delivers what the system gives and makes u
 nothing for the gap.
 
 **Force on the documented path.** It reports no force per finger. It reports one pressure
-value for the whole pad, and that value exists only once the pad has been pressed down
-to a click. Hands-on test 1 measured it: of 3,271 moving samples of light strokes and
-1,063 of normal ones, none carried a pressure. The value begins at the click, counts
-from 0 within each of the pad's two stages, and starts from 0 again at the second. A
-finger writing lightly, with no click, therefore gives no force at all on this path, and
-the pressure of a click says nothing of the pressure of writing. The pad stores no force
-from this path.
+value for the whole pad, and that value comes only as the pad is pressed down to a
+click. Hands-on test 1 measured it: of 3,271 moving samples of light strokes and 1,063
+of normal ones, none carried a pressure. The value begins as the pad reaches its click:
+in hands-on test 6 every press had a pressure event stamped 3 to 16 ms before the
+click's own down (section 7). It counts from 0 within each of the pad's two stages, and
+starts from 0 again at the second. A finger writing lightly, with no click, therefore
+gives no force at all on this path, and the pressure of a click says nothing of the
+pressure of writing. The pad stores no force from this path.
 
 **The force reader.** Real force while writing lightly is available from the private
 multitouch framework. An open-source weighing tool, TrackWeight, reads it there, and its
