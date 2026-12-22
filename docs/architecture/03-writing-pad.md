@@ -175,7 +175,7 @@ a round trip through the interface.
 |---|---|
 | `pad_begin(attempt_id, mode, characters)` | Opens an empty trace for an attempt and says which characters it will hold. A touch that began before the call is not a stroke of it. It writes into the trace the brush in force (2.1): the three values that are the profile's preferences (2.3), and the others as 4.11 has them. Where there is a force reader, this starts it (4.1). |
 | `pad_stream(channel)` | Opens the channel on which live events arrive (below). |
-| `pad_enter(rect, gestures)` | Starts write mode over the given rectangle of the window. `gestures` says whether two-finger sliding and pinching are passed on (4.1): a lesson does not ask for them, and file 08's map does. Returns the kind and size of the device the pad expects: `mouse` where no trackpad can be read (4.2), and otherwise the trackpad last used. The trackpad itself is settled by the first touch that follows (4.2). While the pad is held it parks the cursor again whenever the window moves or changes size (4.1), so no second call is needed for that. |
+| `pad_enter(rect, gestures)` | Starts write mode over the given rectangle of the window. `gestures` says whether two-finger sliding, pinching and a press of the trackpad are passed on (4.1): a lesson does not ask for them, and file 08's map does. Returns the kind and size of the device the pad expects: `mouse` where no trackpad can be read (4.2), and otherwise the trackpad last used. The trackpad itself is settled by the first touch that follows (4.2). While the pad is held it parks the cursor again whenever the window moves or changes size (4.1), so no second call is needed for that. |
 | `pad_leave()` | Ends write mode. |
 | `pad_knock()` | Has the trackpad give one knock while the pad is held, for file 08's map, which alone asks for one (4.1). |
 | `pad_undo()` / `pad_clear()` | Marks the last stroke, or every stroke of the current character, as removed. Returns how many strokes that was. |
@@ -217,6 +217,7 @@ a round trip through the interface.
 | `cancel` | The same | A touch ends without a lift (below). |
 | `scroll` | `dx` and `dy`, how far the system says the content moves, in points, and `at` | Two fingers slide, where `pad_enter` asked for gestures (4.1). |
 | `magnify` | `by`, the system's change of size since the last such event, so that the new size is the old one times 1 + `by`. `x` and `y`, the point midway between the two touches, as a point of the trace has them. `at`. | Two fingers pinch, where `pad_enter` asked for gestures. |
+| `press` | `at`, the time of the click's down on the core's clock, in milliseconds: the click event's own time, as a touch's `at` is the touch's | The trackpad is pressed down to its click while the pen's touch is down, where `pad_enter` asked for gestures (4.1). The click that the system makes of a tap sends none. |
 | `stroke_checked` | `char`, the character's place in `characters`. `expected`, the number of the reference stroke that was due. `accepted`, true or false. `why`: null, or `direction`, `shape`, `length`, `place` or `order` for a stroke refused (4.7). `misses`, how often this stroke has now been refused. | A stroke ends in `guided` or `trace` mode. |
 | `released` | `reason`: `focus`, `sleep`, `leave` or `error` | Write mode ends. `leave` means that whoever held the pad gave it back with `pad_leave`. On any other reason file 07 pauses the lesson. |
 
@@ -345,19 +346,22 @@ lie outside the layer, and touches would go to whatever view was under it.
 
 **Clicks.** A physical click or tap-to-click still lands where the cursor is parked. The
 capture layer takes every mouse, scroll and gesture event, so no button in the interface
-can be pressed by accident while writing. It does nothing with them, except with the two
-that the map asks for (below).
+can be pressed by accident while writing. It does nothing with them, except with the
+three that the map asks for (below): the events of a slide with two fingers, those of a
+pinch, and the click of a press.
 
 **A touch with the pad pressed is a touch like any other.** A learner may press the pad
 down to a click while touching it. In hands-on test 1 the owner chose that way in 208
 choices of 286 in the first sitting, nearly all by a short click in place, and in 277 of
 284 in the second, where three presses in four were held along a slide and the rest were
 clicks in place. The touch goes on as it was, with the same samples and the same lift,
-and the click is one of the events that the layer takes and does nothing with. So a
-press changes nothing: not a stroke, and not a choice. That is the owner's decision. File
-07 section 4.3 holds the rule for a choice, and says what the owner keeps open there. The
-click that the system makes of a tap, where tap-to-click is on, comes after the lift and
-does nothing either.
+and in writing and in a lesson the click is one of the events that the layer takes and
+does nothing with. So a press changes nothing there: not a stroke, and not a choice. That
+is the owner's decision. File 07 section 4.3 holds the rule for a choice, and says what
+the owner keeps open there. On file 08's map a press is reported (below), and the touch
+goes on as it was all the same. The click that the system makes of a tap, where
+tap-to-click is on, comes after the lift and does nothing, on the map as everywhere else:
+it is passed on nowhere.
 
 The layer also sets a plain pressure behaviour, which is meant to stop a hard press
 from opening Look Up. In hands-on test 1 the view reported the behaviour as set at every
@@ -405,6 +409,30 @@ needs the sheet slid and pinched. Where `pad_enter` was called with `gestures` t
   `magnify` event of a gesture, whichever comes first.
 
 With `gestures` false, as in every lesson, nothing here applies.
+
+**A press, for the map.** A tile of file 08's map is selected by a **press**: the
+trackpad pushed down to its click with the finger on it. Where `pad_enter` was called
+with `gestures` true, the layer passes a press on as a `press` event on the channel
+(3.1), with the time of the click's down as its `at`. The touch under it goes on as it
+was. What a press does on the map is file 08's (its section 4.8).
+
+- **A press is told from a tap by what the trackpad reports.** The click of a press comes
+  while the pen's touch is down, and the pad reports a pressure with it: an event of the
+  pad's own pressure value (below), whose time is at or before that of the click's down.
+  The click that the system makes of a tap has neither. It comes after the lift, and no
+  pressure event comes with it. So the layer sends `press` for a click that has both, and
+  for no other. A light tap is therefore never a press, whatever the system's "Tap to
+  click" is set to.
+- **By the events' own times.** A pressure event can reach the layer after the click it
+  came before, as about half of them did in hands-on test 6 (section 7). So the layer
+  compares the times that the events carry, and not the order in which it received them,
+  and it sends `press` once the pressure event has been seen, though the pen's lift may
+  by then have been delivered. The `at` it sends is that of the click's down all the
+  same. How long the layer waits for a pressure event, the build finds.
+- **No pen, no press.** While two fingers are down no touch is the pen (above), so a click
+  made then sends no `press`.
+
+With `gestures` false no `press` is sent.
 
 **The knock, for the map.** The layer also makes the trackpad knock, a short beat under
 the finger, whenever file 08's map asks for one with `pad_knock` (3.1). What a knock is
@@ -1518,6 +1546,7 @@ is the owner's decision.
 | The cursor comes back after the app is killed: visible, and moving with the trackpad. Hiding and detaching both end with the process (4.1). | Hands-on test 1 found it so: the app was killed outright in write mode, once in a step that chooses and once in the middle of a character, and each time the cursor was seen and moved with no help from a watcher | A small watchdog process, which shows the cursor and attaches it when the app's process ends. Not needed on this system |
 | Parking the cursor again when the window moves keeps touches arriving, with no flash of the cursor | Hands-on test 1 found it so, with the pad held, for a move and a change of size from the keyboard and for going to and from full screen, three times each: every touch asked for arrived, the cursor was parked again within 36 ms, and it was not seen. A change of screen was not tried | Give the pad back when the window moves, and take it again at the next touch on the stage |
 | Where gestures are asked for, the system's scroll and magnify events still reach the layer while the cursor is parked, frozen and hidden | Hands-on test 1 found it so: each of five slides sent 55 to 76 scroll events and coasted on after the lift, and each of five pinches sent 14 to 18 magnify events | The layer works both out from the two touches it sees, and sends the same `scroll` and `magnify` events. Not needed |
+| On the map, a press of the trackpad is told from a light tap by what the trackpad reports: the click of a press comes while the touch is down and with a pressure event stamped at or before the click's down, and the click made of a tap has neither (4.1) | Hands-on test 6 found it so on this machine's trackpad, in its last sitting, with tap-to-click on: each of 112 presses had a pressure event stamped 3 to 16 ms before its click's down, and none of 8 light taps had one. Each tap's click came 5 to 17 ms after its lift. Of the 112 pressure events, 52 were received after the click they came before, which is why the layer goes by the events' own times. The test read the events in a harness of its own, and the layer's `press` is tried when it is built (section 8, step 2) | Not needed on this trackpad. The README's list for the build has the default for one that reports no pressure |
 | One-finger writing rarely triggers a system gesture | Count interruptions over a week of use | Suggest turning the gestures off in System Settings |
 | The grey reference drawn with the brush, at the learner's weight and at the share `reference_share`, which makes it about as wide as an ordinary stroke (4.6), reads well under the ink: as a guide to trace, and as the grade behind a right answer, where the rim of grey round a stroke pressed lightly must not be taken for a stroke off its place | The owner's eye in the first build that draws it, with strokes pressed lightly and firmly at the least weight, the starting one and the greatest | Move `reference_share`; or go back to the printed outline |
 | Ink through a channel to a canvas keeps up with the finger | Hands-on test 1 found it so: the owner saw no lag, with a plain line and with the brush drawn. Section 4.6 has the figures | Live ink in the native layer |
@@ -1571,7 +1600,13 @@ data. The rest follow at step 4.
    fingers sliding send `scroll` events and no `down`, and a pinch sends `magnify` events.
    A second finger that begins as resting and then stops resting sends the same `cancel`,
    and no `up` follows for the pen.
-   With `gestures` false none of the three is sent.
+   With `gestures` true, a click whose down falls within the pen's touch, with a pressure
+   event stamped before it, sends one `press` whose `at` is the time of the click's down,
+   and it sends the same where that pressure event is delivered after the click. A click
+   that follows a lift, as the system makes of a tap, sends none, and neither does a click
+   made with two fingers down.
+   With `gestures` false none of the four is sent: no `cancel` for a second finger, no
+   `scroll`, no `magnify` and no `press`.
 3. **Trace buffer and file.** A removed stroke stays in the file with `removed_at` set.
    The file exists before `pad_finish` returns. Reading a file back gives the same points.
    The file's `brush` holds the profile's three preferences as they stood at `pad_begin`
