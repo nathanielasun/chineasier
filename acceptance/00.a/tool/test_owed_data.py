@@ -512,26 +512,34 @@ class Made(Trees):
         reason = "needs data: data/missing.bin"
         empty = "test, passes on empty code: nothing is done"
         made = self.tree(
-            ["test", empty, empty, "test"],
+            ["test", empty, empty, "test", "test"],
             {
                 "speech/test_one.py": HEAD
                 + skips("test_s001_unmarked", reason)
                 + skips("test_s002_marked", reason)
                 + passes("test_s003_passes")
                 + skips("test_s003_owed", reason)
-                + fails("test_s004_control"),
+                + fails("test_s004_control")
+                + skips("test_s005_other_form", "no model here"),
             },
         )
-        # Without the option the skips are failures. Nothing is asked here of statement 1,
-        # where a failure is what the trial of an empty interface wants.
+
+        def did_not_run(failures: dict[int, list[str]], number: int) -> None:
+            self.assertIn("did not run", " ".join(failures.get(number, [])), f"statement {number}: {failures}")
+
+        # A test that skipped did not run, so it has not failed on empty code: only the
+        # control, which did fail, is what the trial wants from an unmarked statement.
         done, failures, owed = self.gate(made, "--empty", "F.9")
         self.assertEqual(1, done.returncode, said(done))
-        self.assertLessEqual({2, 3}, set(failures), f"{failures}")
-        self.assertNotIn(4, failures)
+        self.assertEqual({1, 2, 3, 5}, set(failures), f"{failures}")
+        did_not_run(failures, 1)
+        did_not_run(failures, 5)
         self.assertEqual({}, owed)
+        # With the option an owed test fails nothing, and a skip of another form still does.
         done, failures, owed = self.gate(made, "--empty", "F.9", "--no-data")
-        self.assertEqual({}, failures)
-        self.assertEqual(0, done.returncode, said(done))
+        self.assertEqual(1, done.returncode, said(done))
+        self.assertEqual({5}, set(failures), f"{failures}")
+        did_not_run(failures, 5)
         self.assertEqual({1, 2, 3}, set(owed))
 
     def test_s048_the_slow_part_writes_no_result_for_a_statement_that_is_owed(self) -> None:
