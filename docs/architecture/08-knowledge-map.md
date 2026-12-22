@@ -1008,7 +1008,9 @@ A **press** is the trackpad pushed down to its click with the finger on it.
   tile under it until it reaches one, and until then the line is on no tile. A lift
   leaves the line where it was. So does a key that moves the view under a finger that
   stays still: the tile and its line move together, and the finger's next point puts the
-  line under the finger. Each sheet keeps its own line.
+  line under the finger. Each sheet keeps its own line. Two things take the line back to
+  a tile it was round before: a second finger (above), and a slip as the pad goes down
+  (below).
 - **Only a press selects.** File 03's layer reports a press with a `press` event (its
   section 4.1), which the map asked for in `pad_enter` with the two gestures. A press
   selects the tile that the line is round at the press's `at`, which is the moment the
@@ -1019,6 +1021,17 @@ A **press** is the trackpad pushed down to its click with the finger on it.
   light tap only moves the line, as any touch does, whatever the system's "Tap to click"
   is set to: a tap would select where the finger lands, and a tile is found by the slide
   and not by where the finger lands (section 7). That is the owner's decision.
+- **A slip as the pad goes down.** Pushing the pad down to its click can roll the finger
+  onto the next tile in the last tenth of a second. So a press looks back, within its own
+  touch. Where the line came onto its tile less than `press_settle_ms` before the press,
+  from a tile on which it had stood in that touch for `press_settle_ms` or more, the
+  press selects the tile the line came from, and the line goes back to that tile. The
+  line then stays there until the finger comes onto a tile other than the one it was
+  taken back from, or the touch ends. The times compared are the press's `at` and the
+  `at` of the points that moved the line. The look back never crosses the beginning of a
+  touch: a press just after a finger lands acts where the finger landed, as any press
+  does. A rest is counted on the tile the line is on, as always. `press_settle_ms` is a
+  value to start from, fitted to one sitting (section 7). That is the owner's decision.
 - **What is no press.** While two fingers are down the first finger's touch has ended, so
   a press made then selects nothing. Pressing harder once the pad has clicked does
   nothing more.
@@ -1088,9 +1101,9 @@ still, the owner marked as felt 3 knocks of 6, where the test asked for 5.
 - **Nothing else knocks.** Not the finger's passing onto paper, where the line stays on
   its tile. Not a press. Not a stop of the view: the nearest view, the furthest, or the
   edge past which the sheet slides no further. Not a change that no point of a touch
-  makes: the line going back when a second finger ends the first finger's touch, a
-  selection that a key or search moves, the item selected on the return from an attempt,
-  or the view moving under a finger that stays still.
+  makes: the line going back at a press, or when a second finger ends the first finger's
+  touch, a selection that a key or search moves, the item selected on the return from an
+  attempt, or the view moving under a finger that stays still.
 - **It is on unless the learner turns it off**, by the preference `map.knock` (2.3),
   which is among the map's settings (file 07 section 4.21).
 - **It is the map's alone**, by the owner's decision: nothing else in the program asks
@@ -1102,7 +1115,8 @@ still, the owner marked as felt 3 knocks of 6, where the test asked for 5.
 **With a pointer.** Where `map_enter` returns `pointer` true, the cursor shows, and it
 stands for the finger. The line is round the tile under the cursor, and on no tile where
 the cursor is over paper. A rest of the cursor on a tile brings its card. A click selects
-the tile under the cursor, at once, and a click on paper lets the selection go. That
+the tile under the cursor, at once and with no look back, and a click on paper lets the
+selection go. That
 holds of the click that the system makes of a tap as well, since the cursor does not move
 when a finger lands: the pointer is the one place where a tap selects. Two fingers or the wheel slide the sheet, and a pinch or
 Command with the wheel changes the distance. Every key is the same.
@@ -1466,6 +1480,7 @@ cells of its place (4.5). A card and the detail view are laid over the sheet.
 | `white_below` | 1/3 | 4.5, 4.6 | Design: the two darkest stops of the scale, on which Ink is hard to read |
 | `family_rest_ms` | 150 ms | 4.8, 4.18 | Set by the owner in hands-on test 6, with a finger on a sheet of 13,000 tiles (section 7). |
 | `knock_gap_ms` | 60 ms | 4.8 | The owner's choice of a value to start from, after a sitting of hands-on test 6 tried three ways of giving a fast crossing: a knock at every tile, a softer pattern for tiles crossed fast, and this. The system's call has no strength, and its patterns felt alike (file 03 section 4.1). A later sitting of hands-on test 6 tries it in use, and may change it (section 7). |
+| `press_settle_ms` | 100 ms | 4.8 | A value to start from. It was fitted to the presses of the last sitting of hands-on test 6, where every value from 80 to 150 ms gave the same counts, and it has not been tried by hand (section 7). |
 | `frontier_cost` | The allowances in force, summed over the three kinds, as `learner_propose` returns them with the loop on offer (file 02 section 4.9) | 4.6 | What the next loop could teach |
 | `lod_char_px` | 28 to 37 px | 4.5 | Own guess: a pitch shape in a quarter under 28 px is no longer a shape. The upper end is a third over the lower, as that of `read_px` is. |
 | `lod_chars_px` | 120 to 160 px | 4.5 | Design, with its upper end a third over the lower as well |
@@ -1635,6 +1650,7 @@ Power Mode it draws thirty (file 07 section 4.22).
 | A route's ring, 3 px wide at every size (4.6), is seen at once at the smallest size at which a tile comes under the finger | Hands-on test 6 found it so, and the owner chose the width there. On a made-up sheet of 13,000 tiles standing still at 6.125 px to a unit, twenty tiles named one at a time and ringed so, whose blocks were 2.2 mm wide on the trackpad at the median, were each found by the finger, in 2.2 s at the median from the tile shown to the lift. Twenty ringed with a ring that grows with `p`, `clamp(0.045 p, 1.5, 3)` px wide and so 1.5 px there, were found 19 times, in 2.7 s. The owner found the thinner ring harder to see. No other size was tried, and no route: the rings stood on named tiles | Not needed: the width is the owner's choice |
 | A rest of `family_rest_ms` is right for a family: a finger sliding across the sheet lights nothing, and one that rests is not kept waiting | Hands-on test 6 found it so at 150 ms. With the pad held and a finger on a sheet of 13,000 tiles, the owner tried rests from 60 to 330 ms over ninety seconds and kept 150 ms, the value of 4.16. At 60 ms families lit under a finger that was still sliding. The owner's use of the first build tries the value again | Change `family_rest_ms` |
 | A knock at each change of the tile under the finger, at most one in `knock_gap_ms` (4.8), is wanted and comes in time: none comes late or too often, and a fast crossing of many tiles feels lighter than tiles reached one at a time | Hands-on test 6: with the pad held, on the made-up sheets of 60,000 and of 13,000 tiles, from the middle of `read_px` to `p_near`, the owner uses the sheets with the knock, crossing tiles slowly and fast, and says whether a knock came late or too often and whether a fast crossing felt lighter. It counts only where twenty knocks or more were given and some changes of tile came under 50 ms after the one before, and it fails where a call took longer than `knock_slow_ms` (file 03 section 4.1) | Change `knock_gap_ms`. Where the knock is not wanted, or the system is too slow to give it, the map has none, as with `map.knock` off |
+| A press that comes less than `press_settle_ms` after the line slipped from a tile it had stood on was meant for that tile (4.8) | Worked out on the presses of the last sitting of hands-on test 6, on a sheet of 13,000 tiles at 6.125 px to a unit, and not tried by hand. Of 88 presses made for a named tile, 83 selected it as the test was sat, where a press acted on the tile the line was round. In three of the five that did not, the line had slipped onto a touching tile 2 to 69 ms before the press, under a finger that had not lifted and had rested 467 to 549 ms on the named tile. With the look back the same presses give 86 right of 88. The other two came 67 and 117 ms after the finger had landed elsewhere, and the look back does not mend them, since it never crosses the beginning of a touch. No right press came sooner than 371 ms after the line last changed. In the free use of that sitting the look back changes no selection, and every value from 80 to 150 ms gives the same counts throughout. The owner's use of the first build tries it | Change `press_settle_ms`; or take the look back out, so that a press acts on the tile the line is round |
 | A family of a hundred words arrives within `fade_ms` with no frame lost | Hands-on test 6, on a made-up family of that size | Build each family's lines when the sheet opens, and not when it is selected |
 | A reply holding every tile and every thread of a large sheet, as JSON, reaches the web view without a visible wait | Hands-on test 6 | Send it in parts, or as bytes, through the binary reply Tauri offers |
 | Marks that half give way to a neighbour do not read as clutter at the furthest view of a large sheet | The owner's judgement in hands-on test 6, on a sheet of 13,000 tiles | A narrower `mark_cover`, so that a mark is there or not |
@@ -1822,6 +1838,15 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      moves the selection, and a press on the selected tile leaves it selected. A touch
      that lifts with no `press`, however short, selects nothing, and neither does a press
      made with two fingers down.
+   - Where the line came onto a tile 50 ms before a press, from a tile on which it had
+     stood for 500 ms in the same touch, the press selects the tile it came from, the line
+     is round that tile again, and no knock is asked for. The line stays there while the
+     finger moves on inside the tile it slipped onto, and moves when the finger comes
+     onto a third tile. Where the line came onto its tile `press_settle_ms` or more before
+     the press, or from a tile on which it had stood for less than `press_settle_ms`, or
+     by the `down` of the touch, the press selects the tile the line is round. With the
+     pointer a click selects the tile under the cursor, however lately the cursor came
+     onto it.
    - A press by a touch that began on paper and has reached no tile leaves nothing
      selected. A press by a touch that went from a tile onto paper selects that tile,
      which the line is still round. A lift, a slide and a second finger let no selection
