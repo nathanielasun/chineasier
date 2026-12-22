@@ -452,10 +452,11 @@ of every request an agent made. An agent sends what it has read so far again wit
 request, and the maker keeps that part ready, so that it is read back at a lower price:
 that is a **cached read**, and nine tokens in ten of the pilot were of that kind. The cost
 is worked out at the list prices above, with a cached read at a tenth of the price of
-reading and the first keeping of a text at one and a quarter times it. That is the maker's
-usual rule, and it is not in the table above, so the dollars are an estimate. A
-subscription is not billed this way, and the figures say where the work went more than
-what was paid.
+reading. The first keeping of a text costs one and a quarter times that price where it is
+kept for five minutes, as the agents' was, and twice that price where it is kept for an
+hour, as the lead's was. That is the maker's usual rule, and it is not in the table above,
+so the dollars are an estimate. A subscription is not billed this way, and the figures say
+where the work went more than what was paid.
 
 | Work | Class | Rounds of repair | Tokens, millions | Of them written | Test writer | Builder | Reviewer | Others | All, in dollars |
 |---|---|---|---|---|---|---|---|---|---|
@@ -464,37 +465,39 @@ what was paid.
 | `06.6`, pitch | hard | 0 | 11.9 | 0.28 | 1.56 | 5.97 | 6.36 | 0.04 | 13.93 |
 | The gate's checks of the seams and of English | | 1 | 13.0 | 0.14 | 0.42 | 10.09 | | 0.85 | 11.36 |
 | For the pilot as a whole | | | 4.4 | 0.07 | | | | 2.64 | 2.64 |
-| All the agents | | | 45.8 | 0.87 | 5.14 | 18.98 | 24.84 | 3.58 | 52.54 |
-| The lead's own session, to the last join and the writing of this section | | | 46.0 | 0.30 | | | | | 56.83 |
+| All the agents, up to the first check of this section | | | 45.8 | 0.87 | 5.14 | 18.98 | 24.84 | 3.58 | 52.54 |
+| The lead's own session, to the same moment | | | 46.0 | 0.30 | | | | | 62.12 |
 
 The columns from the test writer's to the last are dollars. "Others" are the scouts, the
-gate runner, and the agents that read a text and reported on it without a role of
-section 3: a check of the two gate checks, a check of two briefs before they were used,
-and a check of this section against the pilot's records. The row for the pilot as a whole
-holds those last two and three look-ups that served no one unit. The gate's two checks
-were built by one agent on Opus 5.6, which is counted as their builder.
+gate runner, two agents that were asked which model a short name stands for, and the
+agents that read a text and reported on it without a role of section 3: a check of the two
+gate checks, a check of two briefs before they were used, and a check of this section
+against the pilot's records. The row for the pilot as a whole holds those last two and
+the look-ups that served no one unit. The gate's two checks were built by one agent on
+Opus 5.6, which is counted as their builder.
 
 What the figures show is this.
 
-- **A unit cost between 10 and 14 dollars of agents' work**, and between 8 and 12 million
-  tokens. The hard unit, which took no round of repair, cost as much as the dearer of the
-  two routine ones, which took two.
+- **A unit cost between 10 and 14 dollars of agents' work**, and between 7.6 and 11.9
+  million tokens. The hard unit, which took no round of repair, cost as much as the dearer
+  of the two routine ones, which took two.
 - **The reviewer is the largest cost of every unit**, and nearly half of all the agents'
   cost. Five of its seven reads found faults that the gate had passed, twelve findings
   about the code in all, and the two reads that found nothing were the last of their
   units.
-- **The lead cost as much as all its agents together.** Its session is long, and each of
-  its 200 requests read the whole of it again. A lead that hands a long piece of work to
-  an agent, and keeps its own session short, spends less.
-- **A long run by one agent costs more than its length**, for the same reason. The gate's
-  two checks were built by one agent in 48 requests and cost as much as a unit. Work that
-  can be cut into runs with a fresh start is cheaper so.
-- **A round of repair costs as much as a unit's first tests, build and review together,
-  or more.** Each round is a test writer's proofs, a builder's repair and a reviewer's
-  read.
-- **The builder of a hard unit**, at xhigh effort, cost about four times what a routine
-  builder with two repairs did: 5.97 dollars against 1.73 and 1.19. It stopped once of
-  itself, before it wrote code, on finding that a dependency sent telemetry.
+- **The lead cost more than all its agents together.** Each of its 200 requests read again
+  what the session then held, about 230,000 tokens on average, so the length of a session
+  is a cost of its own.
+- **A long run by one agent costs in the same way.** The gate's two checks were built by
+  one agent in 48 requests, over a first task and its repair, and cost as much as a unit.
+- **A round of repair cost between 1.4 and 6.0 dollars**, where a unit's first tests, build
+  and review cost 4.5 dollars for `06.11a` and 5.3 for `01.1`. The two rounds together cost
+  about as much as that first pass for `01.1` and about twice as much for `06.11a`, and
+  most of each round was the reviewer's read.
+- **The builder of a hard unit**, at xhigh effort, cost between three and five times what a
+  routine builder with two repairs did: 5.97 dollars against 1.73 and 1.19. It stopped
+  once before it wrote code, as its brief told it to do if the model's runtime reached for
+  the network, on finding that the runtime sent telemetry.
 - **Look-ups cost almost nothing**: twelve scouts, a tenth of a dollar in all.
 - **The briefs of `01.1` and `06.6` were read by a second model before any agent started
   from them**, for 0.83 dollars. It returned ten findings and the briefs were written
@@ -503,14 +506,18 @@ What the figures show is this.
   keeps for itself. Its role file now gives the line to use, and section 4 gives the run
   to the lead where agents are started by hand.
 - **A working copy passed from one agent to the next as commits on the unit's branch.**
-  An agent that was taken up again for a repair kept what it had read, and needed no new
-  brief.
+  An agent that was taken up again for a repair kept what it had read and needed no new
+  brief. One agent's run grew so long that Claude Code cut what it held down to a summary:
+  the builder of the gate's two checks, during its repair. No unit's builder came to
+  that, and the builder of the largest unit, `06.6`, ended with about 250,000 tokens in
+  view.
 - **The owner was asked nothing while the pilot ran.** What the pilot left for the owner
   goes into the stage's pull request.
 
 The message that Claude Code shows when an agent ends gives one number of tokens. That
-number is the size of the agent's last request, and not the sum of its requests: the lead
-took it for the sum while the pilot ran, and it is about a tenth of it.
+number is the size of the agent's last request, and not the sum of its requests. The lead
+took it for the sum while the pilot ran. Over all the pilot's agents the sums are ten
+times the numbers shown.
 
 The pilot's agents were started by hand, one unit at a time, so it did not try the scripts
 of section 5.
