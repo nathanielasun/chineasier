@@ -25,6 +25,11 @@
 //! with status 4 (`ASIDE_REFUSED`), rather than cover the owner's work. Nothing here moves the window
 //! back, so that it never fights the system.
 //!
+//! A placing is tried unseen: the window is made transparent (AppKit's `alphaValue` 0) before it is
+//! first ordered in, and opaque only once its frame, read back, leaves no more than the corner on
+//! any screen. A window refused at its placing is hidden while it is still transparent, so that it
+//! is never seen.
+//!
 //! Only a scripted run (`Round::All`) reaches this module: `main.rs` calls [`place`] from the
 //! scripted block of `.setup`, [`window_event`] from the window's events where the run is scripted,
 //! and [`stay_awake`] before the event loop where the run is scripted; [`place`] alone watches the
@@ -347,13 +352,22 @@ fn write(app: &AppHandle, text: &str) {
     }
 }
 
-/// The run refuses to go on: the window hidden at once, the terminal told, the frame found written
-/// in a `window` line with `placed=moved`, and the run ended with `ASIDE_REFUSED`, without `done`.
+/// The run refuses to go on: the window made transparent (where it is not already) and hidden at
+/// once, the terminal told, the frame found written in a `window` line with `placed=moved`, and the
+/// run ended with `ASIDE_REFUSED`, without `done`. Main thread.
 fn refuse(app: &AppHandle, window: &Window, found: Rect, seen: (f64, f64)) {
     if REFUSED.swap(true, Ordering::SeqCst) {
         return;
     }
-    let _ = window.hide();
+    match ns_window_of(window) {
+        Ok(ns_window) => {
+            ns_window.setAlphaValue(0.0);
+            ns_window.orderOut(None);
+        }
+        Err(_) => {
+            let _ = window.hide();
+        }
+    }
     say(&format!(
         "the scripted run's window could not be kept aside: it would cover {} by {} points of the screen, so it is hidden and the run ends",
         num(seen.0),
@@ -369,23 +383,37 @@ fn refuse(app: &AppHandle, window: &Window, found: Rect, seen: (f64, f64)) {
 const MOVED_AGAIN_AFTER_ORDERING_IN: bool = false;
 
 /// Places the scripted run's window aside: in `.setup`, on the main thread, once it is built hidden
-/// with no title bar, at the corner and with the page's size ([`asked`]). The window stands on every
-/// Space, cannot be hidden by "Hide Others" nor moved, stands at the floating level, is put (again,
-/// where it is not there) so that only its upper right corner lies on the working area, at the
-/// area's lower left, and is ordered in at the front of its level without taking the keyboard and
-/// without making the application active. Before it is ordered in, AppKit is asked what it would do
-/// with that frame on the main screen (`constrainFrameRect:toScreen:`), and its answer is told on
-/// the terminal, as a diagnosis and not as the decision. The decision is the frame read back once
-/// the window is ordered in: where it shows more of the window than the corner on any screen, the
-/// run refuses to go on; otherwise the `window` line with `placed=aside` is written, directly after
-/// the `power` line.
+/// with no title bar, at the corner and with the page's size ([`asked`]). The placing is tried
+/// unseen: the window is made transparent first, before it is first ordered in. It then stands on
+/// every Space, cannot be hidden by "Hide Others" nor moved, stands at the floating level, is put
+/// (again, where it is not there) so that only its upper right corner lies on the working area, at
+/// the area's lower left, and is ordered in at the front of its level, still transparent, without
+/// taking the keyboard and without making the application active. Before it is ordered in, AppKit is
+/// asked what it would do with that frame on the main screen (`constrainFrameRect:toScreen:`), and
+/// its answer is told on the terminal, as a diagnosis and not as the decision. The decision is the
+/// frame read back once the window is ordered in: where it shows more of the window than the corner
+/// on any screen, the run refuses to go on and the window is hidden while it is still transparent,
+/// so that a refused window is never seen; otherwise, and only then, the window is made opaque and
+/// the `window` line with `placed=aside` is written, directly after the `power` line.
 ///
 /// # Errors
 ///
-/// Where the window or the screens cannot be read.
+/// Where the window or the screens cannot be read; the window is then still transparent.
 pub fn place(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> {
     let plain = window.as_ref().window();
     let ns_window = ns_window_of(&plain)?;
+    // Transparent before anything else. The window was built hidden, so that nothing has ordered it
+    // in yet; where something had, it was seen opaque before its frame was read back, against the
+    // order the run is held to, and the run refuses to go on.
+    let ordered_in_before = ns_window.isVisible();
+    ns_window.setAlphaValue(0.0);
+    if ordered_in_before {
+        let screens = Screens::read(main_thread()?)?;
+        let found = frame_of(ns_window, screens.main_height);
+        say("the scripted run's window was ordered in before it was made transparent");
+        refuse(app, &plain, found, seen(found, &screens.whole));
+        return Ok(());
+    }
     ns_window.setCollectionBehavior(BEHAVIOUR);
     ns_window.setCanHide(false);
     ns_window.setMovable(false);
@@ -435,12 +463,16 @@ pub fn place(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> {
         num(shown.1),
     ));
     if over(shown) {
+        // Hidden while it is still transparent.
         refuse(app, &plain, found, shown);
         return Ok(());
     }
     if let Ok(mut written) = WRITTEN.lock() {
         *written = Some(found);
     }
+    // The one place where the window is made opaque: its frame, read back, leaves no more than the
+    // corner on any screen.
+    ns_window.setAlphaValue(1.0);
     write(app, &line("aside", found, shown, &kind_of(&plain)));
     watch_screens(&plain);
     Ok(())
