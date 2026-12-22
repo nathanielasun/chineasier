@@ -2362,9 +2362,9 @@ at, heard or written, and otherwise to keep out of the way.
 | Paper | `#F3F4F2` | The ground. A neutral near-white with no cream in it, so that the confidence colours read true. |
 | Ink | `#000000` | Every character, every stroke written by the learner or by the program, every symbol. |
 | Guide | `#C8CBC7` | What is there to be written over or looked past: the square's side lines, a character to trace, the model's curve, a carrier syllable's box, a picture wrongly chosen. |
-| Azurite | `#1E5AA8` | The program's hand: the place under the finger, the dot that leads a stroke, the open microphone, what a correction points at, and on the map the plate of a selected tile (file 08 section 4.6). |
+| Azurite | `#1E5AA8` | The program's hand: the place under the finger, the dot that leads a stroke, the open microphone, what a correction points at, and on the map the plate of a selected tile, the cell of a selected sound and the disc of a selected region (file 08 sections 4.5, 4.6 and 4.8). |
 | Ember to Leaf | `#8C2A1E` to `#A9D99C` | The confidence scale, and nothing else. |
-| Blank | `#FFFFFF` | On the map alone (file 08 sections 4.5 and 4.6): the ground of a word or a sound that is unmet, and of a word, a character or a sound known by inference alone; a character or a pitch shape on the dark end of the scale; a character on the plate of a selected tile; and the number on a route's disc. |
+| Blank | `#FFFFFF` | On the map alone (file 08 sections 4.5 and 4.6): the ground of a word or a sound that is unmet, and of a word, a character or a sound known by inference alone; a character or a pitch shape on the dark end of the scale; a character on the plate of a selected tile, and a pitch shape and a spelling on the cell of a selected sound; and the number on a route's disc. |
 
 The scale has seven stops, with values between them interpolated in OKLCH:
 

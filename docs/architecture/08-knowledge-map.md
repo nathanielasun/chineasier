@@ -670,8 +670,9 @@ list takes is on the README's list for the build.
     shape is in Ink, or in Blank where the value is under `white_below`.
   - The table's other two states do not arise on this sheet: its one view has a value for
     every met sound, and the frontier holds words and patterns alone.
-  - A cell on a shown route, and the one under the finger or selected, have round them the
-    lines that 4.6 draws round a plate.
+  - A cell on a shown route, and the one under the finger, have round them the lines that
+    4.6 draws round a plate. A selected cell is drawn as 4.6 draws a selected tile: the
+    cell is Azurite, and its pitch shape and its spelling are in Blank.
   - What 4.6 gives in units and in `p`, a cell takes with its side for the height of a
     plate, which is 1.4 units: for a cell, `p` is its side on the screen, in px, over 1.4.
 - **A small cell is plain.** The pitch shape comes in across `lod_char_px`, which is a
@@ -689,10 +690,11 @@ list takes is on the README's list for the build.
   as the cell. The neutral tone's cell is asked first, where the place has one, and it is
   under every point of its square and of its rim (the table below). A point in a quarter
   with no built sound, and on no neutral tone's cell, is on paper.
-- **A touch selects a cell at every distance**, and a rest plays its sound at every
-  distance. The rule of 4.8 that a tile is selected only where its characters can be
-  read does not hold here: the sheet has no regions to select from further out, and a
-  sound is heard whether or not its shape can be seen.
+- **A cell is under the finger at every distance**, and a rest plays its sound at every
+  distance. A press selects it, as a press selects a tile (4.8). The rule of 4.8 that a
+  tile is under the finger only where its characters can be read does not hold here: the
+  sheet has no regions further out, and a sound is heard whether or not its shape can be
+  seen.
 - **A rest on a cell plays the sound**, after `look_ms`, met or not. For an unmet sound
   that is a look (4.9).
 - **A row or a column has no heading.** The sheet is read by ear.
@@ -712,7 +714,8 @@ list takes is on the README's list for the build.
   the pitch shapes are in full. Where the furthest view is that size or nearer, the sheet
   opens in it, whole.
 - Sliding, pinching, "show more", "go on" and the destination key work as on the meanings
-  sheet, and so does selecting, from every distance as said above. So do the keys for
+  sheet, and so do the line under the finger and selecting by a press, from every distance
+  as said above. So do the keys for
   nearer and further, on the size of a quarter where 4.8 has `p`. Search does not.
 
 **The measures of a cell** are shares of the side of a quarter, so they follow the
@@ -731,7 +734,7 @@ look of this sheet.
 | The third tone's dotted rise | Round dots as wide as the line, with their centres about two of its widths apart, at half the strength of the rest of the shape |
 | A spelling | Set at a size of 0.115 and centred across its cell, with its baseline 0.048 above the cell's lower edge. The neutral tone's is set at 0.075, beneath its dot, with its baseline 0.03 above its cell's lower edge. |
 | A spelling's ink | That of its cell's pitch shape, so an unmet sound's spelling is at `unmet_ink` |
-| The line round the neutral tone's cell, under the finger or selected | Never under 2 px wide, where 4.6 has 3 px for a plate |
+| The line round the neutral tone's cell, under the finger | Never under 2 px wide, where 4.6 has 3 px for a plate |
 
 ### 4.6 What a tile shows
 
@@ -896,8 +899,8 @@ furthest and a nearest view and an opening of its own (4.5).
   begins, so the last mark is gone at the size at which the first character begins to
   show. A picture laid over faint words makes both hard to read. Whatever the two ranges
   become, the upper end of `marks_px` is never over the lower end of `read_px`. One mark
-  is the exception: that of a region that is selected, which stays to show what is
-  selected and goes only as the characters come (4.8).
+  is the exception: that of a region that is under the finger or selected, which stays to
+  show which region that is and goes only as the characters come (4.8).
 - **Further out than `read_px`, a tile is its plate alone**, in the colour and with the
   edge of its state (4.6). The white plates of the unmet words show how far the sheet
   reaches, and the lanes show where one kind of meaning ends and the next begins (4.3). No
@@ -1053,13 +1056,17 @@ A **press** is the trackpad pushed down to its click with the finger on it.
 - **A tile is under the finger only where its characters are at half their strength or
   more** (4.7), which with the values of 4.16 is from 6.125 px to a unit. The tile is the
   one whose block holds the point (4.1).
-- **Further out** no word can be read, and a touch selects the region under it: the
-  smallest whose span holds the point and whose mark is at half its own strength or more
-  (4.7), or failing one the region of the top level there, where it has a mark.
-- **A selected region** is shown by its mark, with a ring of Azurite round it, 3 px wide
-  and 1.5 px outside the disc. The mark is then drawn over every other, at the strength by
-  which characters are absent, which is one less theirs: it stays while the other marks
-  go, and goes as the characters come.
+- **Further out** no word can be read, and a region is under the finger in a tile's
+  place: the smallest whose span holds the point and whose mark is at half its own
+  strength or more (4.7), or failing one the region of the top level there, where it has
+  a mark. A press selects that region, in place of a selected tile, and the keys then act
+  on it. A point with no such region counts as paper, and paper, the slip at a press and
+  letting go are for a region as they are for a tile.
+- **A region under the finger** is shown by its mark, with a ring of Azurite round it,
+  3 px wide and 1.5 px outside the disc. **A selected region** is shown by its mark on a
+  disc of Azurite, where every other mark has a disc of Paper (4.7). Either mark is drawn
+  over every other, at the strength by which characters are absent, which is one less
+  theirs: it stays while the other marks go, and goes as the characters come.
 - **A region's card** shows its marks, which are the pictures of up to `mark_count` of its
   words (4.2), a line inked along the share of its tiles that are met, and a square in the
   colour of the average value, in the view, of those that are. Both are worked out as file
@@ -1163,8 +1170,8 @@ common:
   bar or the card that mentions the pinyin tool, the detail view, which first goes back
   one item (4.10), and a tile's card. The tile stays selected when its card closes.
 - **"Hear"** plays `sound` of `map_item`. For an unmet word or pattern it works only in
-  the detail view, so that a card gives away the meaning alone. A sound's cell plays on
-  a rest instead (4.5).
+  the detail view, so that a card gives away the meaning alone. A sound's cell under the
+  finger plays on a rest (4.5), and "hear" plays the selected cell.
 - **While the candidate bar is open** the keys are file 04's (its section 4.12): letters
   are letters, and none of the keys above is read. Escape with nothing typed closes the
   bar.
@@ -1448,7 +1455,8 @@ characters' own squares, the threads and the marks the same.
 11. The rings of a route, and the rings of its characters (4.12).
 12. The line round the tile under the finger.
 13. The numbers of a route.
-14. The regions' marks, and last the mark of a selected region.
+14. The regions' marks, and last the mark of a region that is under the finger or
+    selected.
 
 On the sounds sheet the neutral tone's cell is drawn out of this order, after the four
 cells of its place (4.5). A card and the detail view are laid over the sheet.
@@ -1789,8 +1797,9 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      gap between them, inside its two corner marks.
    - Each strength is what 4.7 gives for the `p` of the frame: nothing below the lower end
      of its range, full above the upper end, and a half at the middle. In no frame is a
-     region's mark on the stage with a character, but for the mark of a selected region:
-     its strength and the characters' make 1 together in every frame (4.8).
+     region's mark on the stage with a character, but for the mark of a region that is
+     under the finger or selected: its strength and the characters' make 1 together in
+     every frame (4.8).
    - With the sheet slid across the stage at one distance, no strength changes from frame
      to frame, and every tile whose block touches the stage is drawn in every frame.
    - Over a pinch from the furthest view to the nearest in steps of one per cent, no
@@ -1852,12 +1861,15 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      which the line is still round. A lift, a slide and a second finger let no selection
      go. With the pointer, a click on paper leaves nothing selected.
    - A touch at the middle of `read_px` or nearer finds a tile, by the block that holds
-     the point. Further out it selects a region, whose mark is then ringed.
-   - On the sounds sheet a touch in a quarter selects that quarter's cell, on the cell or
-     on the paper beside it. A touch on a neutral tone's cell or on its rim selects that
-     cell, and one in a quarter with no built sound, off such a cell, selects nothing.
-     In the furthest view as in the nearest, a touch selects a cell and a rest of
-     `look_ms` plays its sound (4.5).
+     the point. Further out it finds a region, whose mark is then ringed, and a press
+     selects that region, whose mark then stands on a disc of Azurite.
+   - On the sounds sheet a touch in a quarter puts the line round that quarter's cell, on
+     the cell or on the paper beside it, and a press there selects the cell. A touch on a
+     neutral tone's cell or on its rim finds that cell, and one that begins in a quarter
+     with no built sound, off such a cell, finds nothing. In the furthest view as in the
+     nearest, a touch finds a cell, a rest of `look_ms` plays its sound and a press
+     selects it (4.5). A selected cell is Azurite, with its pitch shape and its spelling
+     in Blank, and "hear" plays its sound.
    - A second finger puts the line back where it was when the touch began, closes a card
      that the touch brought, and leaves a selection that a press made during the touch.
      Two fingers slide the sheet and a pinch changes the distance about the point between
@@ -1904,7 +1916,7 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      line leaves its tile.
    - A touch and "go on" within `look_ms` appends none, and the attempt that follows is
      read as a cold check.
-   - A rest on a met word appends none. Selecting a region, whose card shows its marks,
+   - A rest on a met word appends none. A rest on a region, whose card shows its marks,
      appends none, and so does a family that lights.
    - After a look at a ladder word, a correct `free` answer on it does not move the edge
      (file 02).
