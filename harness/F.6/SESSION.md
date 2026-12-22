@@ -1188,6 +1188,10 @@ session (`scripted=1`) beside any other session; and a session of `round=both` o
 order of the `--session` words decides nothing: the rounds do. A session of round 5c is told by `round=5c` on its
 `session` line, and one of round 5d by `round=5d`, and by nothing else. A session of each of the four rounds may be given together.
 
+**Which session is round 5d's** is one sat on the two marks as "The two marks" has them (under `mark`, in "Round 5d's lines"). The two
+sessions of 22 December 2026, `2026-12-22T13-23-04Z` and `2026-12-22T13-25-31Z`, were sat on the first form of the marks and stopped in
+part 1: neither is round 5d's. They are kept outside the repository as records and are not given to the reckoning.
+
 **What each statement takes from which round.**
 
 | Statements | Parts from |
