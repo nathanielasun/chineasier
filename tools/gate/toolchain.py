@@ -248,7 +248,8 @@ def check(root: Path) -> list[Failure]:
     # The four languages are run at once, and the commands of each one after another.
     with ThreadPoolExecutor(max_workers=len(by_check)) as pool:
         found = list(pool.map(lambda name: check_one(root, name, by_check[name]), by_check))
-    return [failure for failures in found for failure in failures] + check_unread(root) + check_settings(root)
+    failures = [failure for failures in found for failure in failures]
+    return failures + check_unread(root) + check_skipped(root) + check_settings(root)
 
 
 def check_one(root: Path, name: str, listed: list[Command]) -> list[Failure]:
@@ -852,6 +853,101 @@ def unread_by_pytest(package: str, report: str | None, paths: list[str]) -> list
         "among them by default, and a file that holds no test has none to name"
     )
     return [Failure(package, path, 0, message) for path in paths if path not in reported]
+
+
+# ---------------------------------------------------------------------------------------
+# Tests that skip themselves for a fetched file
+# ---------------------------------------------------------------------------------------
+
+# The reason with which a test of pytest says that it skipped itself for a fetched file.
+NEEDS_DATA = re.compile(r"needs data: (data/[A-Za-z0-9._/-]*)")
+
+
+class Unfetched(Failure):
+    """The failure of a package's own test that skipped itself for a file under `data/` which
+    is not there: the one failure that the gate leaves out when it is told `--no-data`."""
+
+
+def skip_reason(case: ElementTree.Element) -> str | None:
+    """The reason with which a case of pytest's report skipped, or nothing where it did not.
+    An expected failure is a `skipped` of the type `pytest.xfail`, and is no skip here."""
+    for child in case:
+        if child.tag == "skipped" and child.get("type") == "pytest.skip":
+            return child.get("message") or ""
+    return None
+
+
+def data_needed(reason: str) -> str | None:
+    """The file that a skip's reason says is needed, where the reason has the form."""
+    match = NEEDS_DATA.fullmatch(reason)
+    if match is None or ".." in match.group(1).split("/"):
+        return None
+    return match.group(1)
+
+
+def is_there(root: Path, path: str) -> bool:
+    """Whether anything is at the path from the top of the tree, a link that leads nowhere
+    too."""
+    return os.path.lexists(root / path)
+
+
+def skip_told(there: list[str], missing: list[str]) -> str:
+    """What a line says of a skip for these files: for those that are there where there are
+    any, else for those that are not."""
+    if there:
+        return "skipped for a file that is there, " + ", ".join(f"`{path}`" for path in there)
+    names = ", ".join(f"`{path}`" for path in missing)
+    return (
+        f"skipped for a file that is not there, {names}: the gate may be told with `--no-data` that this "
+        "tree has nothing fetched"
+    )
+
+
+def check_skipped(root: Path) -> list[Failure]:
+    """A failure for each test of a package's own that skipped itself, by the reports that
+    pytest left. Run after the commands, as `check_unread` is."""
+    return [
+        failure
+        for package in PYTHON_PACKAGES
+        for failure in skipped_in(root, package, read_text(root / package / PYTEST_REPORT))
+    ]
+
+
+def skipped_in(root: Path, package: str, report: str | None) -> list[Failure]:
+    """What `check_skipped` finds in one package's report. A report that is not there or
+    cannot be read says nothing here: `unread_by_pytest` fails it."""
+    try:
+        cases = list(ElementTree.fromstring(report or "").iter("testcase"))
+    except ElementTree.ParseError:
+        return []
+    found: dict[tuple[str, str], Failure] = {}  # The cases of one test give one line.
+    for case in cases:
+        reason = skip_reason(case)
+        if reason is None:
+            continue
+        classname, name = case.get("classname") or "", case.get("name") or ""
+        parts = (f"{classname}.{name}" if classname else name).split("[", 1)[0].split(".")
+        place = MANIFESTS[package]
+        for end in range(len(parts), 0, -1):
+            module = f"{package}/{'/'.join(parts[:end])}.py"
+            if (root / module).is_file():
+                place = module
+                break
+        what = f"the test `{name.split('[', 1)[0]}`"
+        needed = data_needed(reason)
+        kind: type[Failure] = Failure
+        if needed is None:
+            message = (
+                f"{what} skipped, and a package's own test may skip only for a file under `data/` that is not "
+                f"there, when the gate is given `--no-data`: {' '.join(reason.split())}"
+            )
+        elif is_there(root, needed):
+            message = f"{what} {skip_told([needed], [])}"
+        else:
+            message = f"{what} {skip_told([], [needed])}"
+            kind = Unfetched
+        found[place, message] = kind(package, place, 0, message)
+    return list(found.values())
 
 
 def named_under(path: str, entry: str) -> bool:

@@ -16,6 +16,9 @@ printed to standard output.
 What is owed fails nothing and is printed only when `--owed` asks for it, after the
 failures, as lines whose check is `owed`: the tests of the units that are owed.
 
+A test that skips itself for a fetched file fails, unless `--no-data` says that the tree has
+nothing fetched and the file is not there (`units.py`).
+
 At a terminal the gate says what it is doing: where standard error is a terminal, a line
 there names each part of the work as it begins, and one more at the end gives the time it
 took and the verdict in words (`progress.py`). Where it is no terminal, nothing of this is
@@ -114,6 +117,12 @@ def gate(arguments: list[str] | None, told: progress.Progress) -> int:
         help="run the slow tests as well, and write their results",
     )
     parser.add_argument(
+        "--no-data",
+        action="store_true",
+        help="the tree has nothing fetched: a test that skips for a file under data/ which is not there "
+        "does not fail",
+    )
+    parser.add_argument(
         "--checks",
         action="store_true",
         help="print the commands of the tools of each language, one to a line, and run none",
@@ -166,6 +175,8 @@ def gate(arguments: list[str] | None, told: progress.Progress) -> int:
         failures += roles.check(root)
         told.part("the tools of each language, run at once: " + languages)
         failures += toolchain.check(root)
+        if options.no_data:
+            failures = [line for line in failures if not isinstance(line, toolchain.Unfetched)]
         told.part("the seams: each command that a joined unit, or one in flight, builds")
         failures += seams.check(root, in_flight)
         told.part("the licences of the dependencies")
@@ -176,7 +187,9 @@ def gate(arguments: list[str] | None, told: progress.Progress) -> int:
         failures += network.check(root)
         told.part("the English that may not reach the web view")
         failures += english.check(root)
-        report = units.check(root, in_flight, frozenset(options.empty), options.slow, told.part)
+        report = units.check(
+            root, in_flight, frozenset(options.empty), options.slow, told.part, options.no_data
+        )
     except (OSError, UnicodeError) as error:
         print("gate: a file could not be read, and no verdict is given: %s" % error, file=sys.stderr)
         return 2

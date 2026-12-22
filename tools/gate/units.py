@@ -16,18 +16,24 @@ the results are committed after it.
 A test under `pipeline/` or `speech/` that needs a file under `data/` looks for it first, and
 where it is not there skips itself with the reason `needs data: ` and the file's path from
 the top of the tree: letters and digits of ASCII, `.`, `_`, `-` and `/`, beginning `data/`,
-with no part `..`, and nothing after it. The gate then looks for the path itself. Where nothing
-is there, the test counts neither as passed nor as failed, in the trial of an empty interface
-too, and its statement is owed unless one of its tests failed; the slow part writes no result
-for it. Where something is there, the test failed. Every other skip is a failure, among them
-one with a reason of another form, an expected failure, a skip of a whole module, and any
-skip under `tool/`, `rust/` or `web/`.
+with no part `..`, and nothing after it but white space, which pytest leaves out of its report.
+Such a skip fails, so that a tree where a file was not fetched does not pass in silence. Only
+where the gate is told with `--no-data` that the tree has nothing fetched, and it finds nothing
+at the path when it looks itself, is the test owed: it counts neither as passed nor as failed,
+its statement is owed unless one of its tests failed, and the slow part writes no result for
+it. Where something is at the path, the test failed, with the option or without it.
+
+Every other skip is a failure: one with a reason of another form, a skip of a whole module as
+it is collected (`allow_module_level`), and any skip under `tool/`, `rust/` or `web/`. A mark
+over a test or over a module (`pytestmark`) is judged test by test, by its reason. An expected
+failure is no skip. In the trial of an empty interface, a test of pytest that skipped never
+counts as one that failed on empty code: it did not run, and that fails the trial unless the
+test is owed. The tests of a package's own are read by `toolchain.py`.
 """
 
 from __future__ import annotations
 
 import json
-import os
 import re
 import subprocess
 import sys
@@ -81,9 +87,6 @@ PYTHON_NUMBER = re.compile(r"^test_s(\d{3})_\w")
 RUST_NUMBER = re.compile(r"^s(\d{3})_\w")
 WEB_NUMBER = re.compile(r"^s(\d{3}) \S")
 
-# The reason with which a test of pytest says that it skipped itself for a fetched file.
-NEEDS_DATA = re.compile(r"needs data: (data/[A-Za-z0-9._/-]*)")
-
 
 class NoVerdict(Exception):
     """The gate cannot say whether the tests pass: a tool it needs is not there."""
@@ -126,15 +129,16 @@ class Report:
 
 
 @dataclass(frozen=True)
-class Needs:
-    """A test that did not fail, and of which at least one case skipped itself for a file."""
+class Skipped:
+    """A test of pytest of which no case failed and at least one skipped."""
 
-    paths: frozenset[str]
+    paths: frozenset[str]  # The files that its cases skipped themselves for.
+    other: bool = False  # Whether a case skipped with a reason of another form.
 
 
-# What ran a folder's tests gives back: each test's name with whether it passed, or the files
-# it skipped itself for, and an error where the tests could not be run at all.
-Outcome = tuple[dict[str, bool | Needs], str | None]
+# What ran a folder's tests gives back: each test's name with whether it passed, or that it
+# skipped, and an error where the tests could not be run at all.
+Outcome = tuple[dict[str, bool | Skipped], str | None]
 Runner = Callable[[Path, str, str, list[int]], Outcome]
 # What is given a line naming each part of the work as it begins: in the gate, `Progress.part`
 # of `progress.py`, which writes it where standard error is a terminal.
@@ -471,39 +475,26 @@ def read_cargo(printed: str, status: int, last: str) -> Outcome:
     return found, (last if status != 0 and not found else None)
 
 
-def needed_by(case: ElementTree.Element) -> str | None:
-    """The file that one case of pytest's report skipped itself for, or nothing where it did
-    not skip, or skipped for another reason, or also failed."""
-    marks = [child for child in case if child.tag in ("failure", "error", "skipped")]
-    if len(marks) != 1 or marks[0].tag != "skipped" or marks[0].get("type") != "pytest.skip":
-        return None  # An expected failure is a `skipped` of the type `pytest.xfail`.
-    match = NEEDS_DATA.fullmatch(marks[0].get("message") or "")
-    if match is None or ".." in match.group(1).split("/"):
-        return None
-    return match.group(1)
-
-
 def read_junit(text: str) -> Outcome:
     """What became of each test, by pytest's report. The cases of a parametrised test are one
-    test: it failed where one of them did, and otherwise needs every file that one of them
-    skipped itself for."""
-    found: dict[str, bool | Needs] = {}
+    test: it failed where one of them did, and otherwise skipped where one of them did."""
+    found: dict[str, bool | Skipped] = {}
     try:
         cases = list(ElementTree.fromstring(text).iter("testcase"))
     except ElementTree.ParseError:
         return {}, "the report that pytest left could not be read"
     for case in cases:
         name = (case.get("name") or "").split("[", 1)[0]
-        path = needed_by(case)
+        marks = sum(child.tag in ("failure", "error", "skipped") for child in case)
+        reason = toolchain.skip_reason(case)
         before = found.get(name, True)
-        if path is not None:
+        if reason is not None and marks == 1:
             if before is not False:
-                paths = before.paths if isinstance(before, Needs) else frozenset()
-                found[name] = Needs(paths | {path})
-        elif any(child.tag in ("failure", "error", "skipped") for child in case):
-            found[name] = False
+                was = before if isinstance(before, Skipped) else Skipped(frozenset())
+                path = toolchain.data_needed(reason)
+                found[name] = Skipped(was.paths | ({path} if path else set()), was.other or path is None)
         else:
-            found[name] = before
+            found[name] = False if marks else before
     return found, None
 
 
@@ -668,6 +659,7 @@ def check_unit(
     slow: bool,
     run: Runner,
     tell: Teller = untold,
+    no_data: bool = False,
 ) -> Report:
     """Holds one unit's folder to `acceptance/README.md`, and runs its tests. Each folder of
     tests is told as it is run, by the unit's name and the runner's, with its slow tests
@@ -785,15 +777,24 @@ def check_unit(
                 failed.add(test.number)
                 continue
             good = outcomes[test.name]
-            if isinstance(good, Needs):
+            if isinstance(good, Skipped):
                 # The gate looks for each file itself, and trusts nothing the test says beyond
-                # its path. Anything at the path, a link that leads nowhere too, is there.
-                there = sorted(path for path in good.paths if os.path.lexists(root / path))
-                if not there:
+                # its path.
+                there = sorted(path for path in good.paths if toolchain.is_there(root, path))
+                if no_data and not good.other and not there:
                     needed.setdefault(test.number, set()).update(good.paths)
                     continue
-                names = ", ".join(f"`{path}`" for path in there)
-                fail(statement, f"`{test.name}` skipped for a file that is there, {names}")
+                if there or not good.other:
+                    told = toolchain.skip_told(there, sorted(good.paths))
+                else:
+                    told = "skipped"
+                if empty:
+                    message = f"`{test.name}` did not run, so it has not failed on empty code: it {told}"
+                elif there or not good.other:
+                    message = f"`{test.name}` {told}"
+                else:
+                    message = f"`{test.name}` fails"
+                fail(statement, message)
                 passed[test.number] = False
                 failed.add(test.number)
                 continue
@@ -845,13 +846,15 @@ def check_units(
     slow: bool = False,
     run: Runner = run_tests,
     tell: Teller = untold,
+    no_data: bool = False,
 ) -> Report:
     """Holds every unit's folder under `acceptance/` to its rules.
 
     `titles` gives each unit of the work list its entry's title, and `steps` the text of
     its build step where it has one. `tests` names, for a unit in flight, the commit that
     holds its tests, and `empty` the units whose tests are tried before they have code.
-    `tell` is told each folder of tests as it is run.
+    `tell` is told each folder of tests as it is run. `no_data` says that the tree has nothing
+    fetched.
     """
     report = Report()
     tests = tests or {}
@@ -887,6 +890,7 @@ def check_units(
             slow,
             run,
             tell,
+            no_data,
         )
         report.failures += one.failures
         report.owed += one.owed
@@ -899,6 +903,7 @@ def check(
     empty: frozenset[str] = frozenset(),
     slow: bool = False,
     tell: Teller = untold,
+    no_data: bool = False,
 ) -> Report:
     """Runs the checks of the acceptance tests on the repository at `root`, and tells
     `tell` each folder of tests as it is run."""
@@ -908,7 +913,7 @@ def check(
         return Report()  # The checks of the work list say that it is missing.
     entries, _ = worklist.parse(Document(path.name, worklist.WORK_LIST, path.read_text()))
     titles = {entry.name: entry.title for entry in entries}
-    return check_units(root, titles, steps_of(list(titles), architecture), tests, empty, slow, tell=tell)
+    return check_units(root, titles, steps_of(list(titles), architecture), tests, empty, slow, tell=tell, no_data=no_data)
 
 
 def steps_of(names: list[str], architecture: Mapping[str, Document]) -> dict[str, str | None]:
