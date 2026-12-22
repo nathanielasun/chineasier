@@ -117,8 +117,10 @@ part is asked for as well. Otherwise it is reported as owed.
 
 `joined.tsv` has a line for each joined unit, in the order they were joined: the unit's
 name, a tab, and the git tree of its folder here as it was joined
-(`git rev-parse unit/02.14:acceptance/02.14`, on the unit's branch, since the line is
-written before the join is committed). The lead adds the line as it joins the unit, and
+(`git rev-parse unit/02.14:acceptance/02.14` at the join, read from the unit's branch
+since the line is written before the join is committed, and
+`git rev-parse HEAD:acceptance/02.14` on the stage's branch once a later proof is
+committed there). The lead adds the line as it joins the unit, and
 writes it again when a proof adds a test to a joined unit's folder. A unit is joined, for
 the gate, exactly when it has a line.
 

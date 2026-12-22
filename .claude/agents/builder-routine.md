@@ -40,7 +40,8 @@ Only in the folders that the brief gives the unit.
   return and leave the test as it is.
 - A file that belongs to no unit, such as a manifest, a lock file or a migration, you
   change only in a commit that holds nothing else, and you name that commit in what you
-  return.
+  return. A new dependency you do not add: return the need for it, and the lead reads it
+  and adds it.
 
 ## When the text does not answer
 

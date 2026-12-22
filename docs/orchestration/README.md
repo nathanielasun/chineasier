@@ -133,8 +133,7 @@ agent starts another.
 A unit passes through eight **phases**. The table names the role that does the work of
 each, and the condition that ends it. Where the condition is a run of the gate or of the
 tests, the lead makes that run itself when it starts a unit's agents by hand: it starts the
-command in the background and reads the exit status and the lines printed, which costs no
-agent's tokens. Inside a script, which cannot run a command (section 5), the gate runner makes it.
+command in the background and reads the exit status and the lines printed. Inside a script, which cannot run a command (section 5), the gate runner makes it.
 
 | Phase | Who | What happens | It passes when |
 |---|---|---|---|
@@ -185,13 +184,14 @@ unit's interface, and that unit's test writer finds it there.
 can then be built on it. It is **done** when it is joined and nothing of its own is owed.
 A stage's pull request lists what is still owed.
 
-**How a unit is joined.** In the stage's working copy the lead merges the unit's branch
-without committing, adds the unit's line to `acceptance/joined.tsv` (`acceptance/README.md`
+**How a unit is joined.** In the stage's working copy the lead merges the unit's branch,
+which is named `unit/` and the unit's name, without committing, adds the unit's line to `acceptance/joined.tsv` (`acceptance/README.md`
 gives its form), commits the two together, and only then runs the gate. The line holds the tree of the
 unit's folder of tests as the unit's branch has it. The gate holds a
 joined unit's tests to what the last commit holds, so a run made before the commit fails on
 that one line whatever the code is like. If the gate fails on the merged whole, the lead
-takes the join's commit back and merges the stage's branch into the unit's, so that the
+removes the join's commit from the stage's branch, which is not the same as reverting it,
+and merges the stage's branch into the unit's, so that the
 builder has the merged tree in the unit's own working copy for the round of repair
 (section 8). A change made to the
 stage's branch while a unit is being built, such as a dependency or a row of the text,
@@ -226,7 +226,8 @@ that reaches further than the finding did, the reviewer reads that rule before a
 builds it. In the pilot both routine units took a second round of repair, and in both the
 second round took back what the lead's first instruction had asked for beyond the finding:
 that no failure of the log, at any moment, should stop the service or lose an answer,
-where the finding was that the service ended once the reader of its log had gone; and the
+where the finding was that the service ended when it next wrote to its log after the log's
+reader had gone; and the
 removal of every leftover file, where one temporary name had been left behind.
 
 ## 5. A workflow is put together for each unit
@@ -355,7 +356,9 @@ two until a stage with units that do not depend on one another tries more.
 **Files that belong to no unit.** The workspace's manifests and lock files and the
 migrations of the two databases are shared by every unit. A builder that needs a change
 there makes it in its own working copy, in a commit that holds nothing else, and names
-that commit in what it returns. Its gate can then pass. At the join the lead takes the
+that commit in what it returns. Its gate can then pass. A new dependency is the exception: the builder returns the need
+for it, and the lead reads the dependency and adds it (`AGENTS.md`, "A dependency that
+sends"). At the join the lead takes the
 commit, or makes the change another way where two units ask for different things, and
 makes the lock files again from the manifests. The code of file 00's names is shared too.
 Unit `00.b` writes it, and once that unit is joined only the lead changes it: a builder
@@ -550,9 +553,10 @@ beyond, which is one more reason to ask a scout one small question at a time.
    and how long the owner's part took. It also shows what an outline cannot: how a working
    copy passes from one agent to the next, and whether the lightest model runs the gate
    reliably. This outline is corrected from what the pilot shows before the rest is begun.
-   Section 12 has what the pilot measured. What it changed is in sections 4 and 8, in two
-   rules of `AGENTS.md` (a dependency that sends, and no crash report), and in the gate
-   runner's role file.
+   Section 12 has what the pilot measured. What it changed is in sections 2, 4 and 8, in
+   two rules of `AGENTS.md` (a dependency that sends, and no crash report), in
+   `acceptance/README.md`, in the work list's opening, and in the role files of the gate
+   runner and of the two builders.
 6. Stages 1 to 9 in the README's order.
 
 Stage 0 and each later stage have a branch of their own, to which the lead joins the

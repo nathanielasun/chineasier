@@ -12,7 +12,8 @@ here. Two things about how the lines are written:
   `domains hook`.
 
 Some steps are large, as step 14 of file 02 is. None is cut for its size yet: the pilot's
-largest unit was held by one builder, and showed no limit (the outline's section 12).
+largest unit was held by one builder, which did not come to the end of what it could hold
+(the outline's section 12).
 
 `python3 tools/gate` compares every line below with what it points at, and
 `tools/gate/README.md` says what it holds the list to.
