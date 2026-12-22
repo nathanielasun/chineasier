@@ -1013,7 +1013,9 @@ file 07 section 4.1, and the trackpad is the stage, as in a lesson.
 gives a **knock** each time the tile under the finger changes to another tile. A knock is
 one short beat of the trackpad, which the finger feels and the ear can hear. File 03's
 layer makes it when the web view asks with `pad_knock` (its section 4.1). It lets a
-sliding finger feel each word it comes onto.
+sliding finger feel each word it comes onto. Nothing rests on a knock felt by a finger at
+rest: in hands-on test 6, with the pad held and a finger resting still, the owner marked
+as felt 3 knocks of 6, where the test asked for 5.
 
 - **One kind of knock for every tile**, on every sheet, a cell of the sounds sheet
   counting as a tile. Whether a region under the finger further out, or a small tile of
