@@ -291,7 +291,7 @@ mod the_guards {
     #[test]
     fn each_reason_refuses_alone() {
         let cases: [(Entry, &str); 8] = [
-            (Entry { permit: false, ..all() }, "the application was not started with --sitting 5b or 5c"),
+            (Entry { permit: false, ..all() }, "the application was not started with --sitting 5b, 5c or 5d"),
             (Entry { way_out_shown: false, ..all() }, "the page has not shown the way out"),
             (Entry { watcher_ready: false, ..all() }, "the watcher is not running"),
             (Entry { trial_not_back: true, ..all() }, "the pointer did not come back after the trial: close the harness"),
@@ -309,9 +309,9 @@ mod the_guards {
     fn the_first_reason_in_the_order_is_the_one_given() {
         // Each reason in turn, with every later one also refusing: the earlier is given.
         let nothing = Entry::default();
-        assert_eq!(why_refused(&nothing), Some("the application was not started with --sitting 5b or 5c"));
+        assert_eq!(why_refused(&nothing), Some("the application was not started with --sitting 5b, 5c or 5d"));
         let order = [
-            "the application was not started with --sitting 5b or 5c",
+            "the application was not started with --sitting 5b, 5c or 5d",
             "the page has not shown the way out",
             "the watcher is not running",
             "the pointer did not come back after the trial: close the harness",
