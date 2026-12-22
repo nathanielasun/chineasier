@@ -1241,7 +1241,7 @@ reports it with `map_looked` at that moment. File 02 records a `looked` event, a
 then on takes no answer on that node as a sign of what the learner knew before (its
 section 4.11).
 
-- **A quick touch and "go on" is not a look.** The card has not appeared, nothing was
+- **A quick press and "go on" is not a look.** The card has not appeared, nothing was
   given away, and the item is tried cold.
 - **Pale characters on the sheet are not a look.** They say nothing of what a word means
   or how it is said.
@@ -1998,8 +1998,8 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      card `look_ms` after it last moved. A finger that lifts before `look_ms` brings none
      afterwards. A card stays through a press and through a lift, and closes when the
      line leaves its tile.
-   - A touch and "go on" within `look_ms` appends none, and the attempt that follows is
-     read as a cold check.
+   - A press and "go on", made before the finger has rested for `look_ms`, appends none,
+     and the attempt that follows is read as a cold check.
    - A rest on a met word appends none. A rest on a region, whose card shows its marks,
      appends none, and so does a family that lights.
    - After a look at a ladder word, a correct `free` answer on it does not move the edge
