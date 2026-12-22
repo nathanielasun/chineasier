@@ -901,9 +901,9 @@ furthest and a nearest view and an opening of its own (4.5).
 - **Marks and words are never on the stage together.** `marks_px` ends where `read_px`
   begins, so the last mark is gone at the size at which the first character begins to
   show. A picture laid over faint words makes both hard to read. Whatever the two ranges
-  become, the upper end of `marks_px` is never over the lower end of `read_px`. One mark
-  is the exception: that of a region that is under the finger or selected, which stays to
-  show which region that is and goes only as the characters come (4.8).
+  become, the upper end of `marks_px` is never over the lower end of `read_px`. There is
+  one exception: the mark of the region under the finger, and that of a selected region,
+  stay to show which region each is, and go only as the characters come (4.8).
 - **Further out than `read_px`, a tile is its plate alone**, in the colour and with the
   edge of its state, or in Azurite where it is selected (4.6). The white plates of the
   unmet words show how far the sheet reaches, and the lanes show where one kind of
