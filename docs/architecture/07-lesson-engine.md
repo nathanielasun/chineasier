@@ -605,7 +605,10 @@ As file 04 section 4.5 defines it for tiles, so for every choice:
 - A second finger is ignored, as on the pad.
 - **A touch made with the pad pressed down** is a touch like any other, as file 03 has it
   (its section 4.1). It lights as it slides and chooses at its lift, and the attempt's
-  `device` is `trackpad`.
+  `device` is `trackpad`. The press itself changes nothing: on the trackpad a choice in a
+  lesson is made by touch, slide and lift. That is the owner's decision, and the owner
+  keeps open letting a press choose in a lesson as well, to be decided after the map has
+  been used.
 - **A touch the system cancels** is as if it had not been made. A gesture that takes the
   fingers over ends a touch without a lift, and file 03 reports that as `cancel` and not
   as `up`. Nothing is chosen by it, and it is not counted as a choice
@@ -1989,8 +1992,9 @@ sentence, the first already does (file 09 section 4.16). The learner hears it.
   learner has met (4.6). `audio_model` returns the usable frames and the lesson engine
   picks.
 
-**No sound effects.** Nothing sounds in the program but reference clips and the learner's
-own recording: no chime for a right answer, no tone for a wrong one, no click on a key.
+**No sound effects** (file 00 section 12). A lesson plays nothing but reference clips and
+the learner's own recording: no chime for a right answer, no tone for a wrong one, no
+click on a key.
 
 **Fetching ahead.** No step is shown before its pictures and clips are decoded (file 05
 section 4.11). Every step lists, as `ahead`, what the next two turns may need: their
@@ -2466,6 +2470,7 @@ Settings are the one part of the program written in English. They open with Comm
 | | Motion: as the system, or reduced | `lesson.motion` |
 | Pinyin | The pinyin tool. The map's search offers it as well, once (file 08 section 4.14). | `pinyin.use` (file 04) |
 | Map | Use a pointer on the map. It changes nothing in a lesson. | `map.pointer` (file 08 section 4.8) |
+| | The trackpad's knock as the finger comes onto each tile of the map: on or off | `map.knock` (file 08 section 4.8) |
 | Profiles | Create, switch, rename, duplicate, archive, export, import, delete, and a guest | The profile commands of file 02 |
 | About | The content version, the state of the speech service and of its proof, and the credits | |
 

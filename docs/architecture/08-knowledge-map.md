@@ -21,6 +21,7 @@ Decisions taken for this module:
 | Distance | Whatever comes or goes with distance fades across a range of sizes, and nothing changes while the sheet only slides. A sheet opens on words that can be read: whole where it is small enough for that, and otherwise on its middle. It can be seen from further out than holds it whole, so that the regions' pictures, which 4.7 keeps off the stage where words show, with one exception, can always be reached. The sounds sheet opens on the top-left corner of its table (4.5). |
 | Looking | Resting on an unmet tile shows its picture, and opening it shows everything. Either is a look. A look is recorded, and a word that was looked at is never used to find the learner's edge. |
 | The hand | No pointer, as in a lesson: one finger chooses, two fingers slide and pinch the sheet. A setting gives the map an ordinary pointer. It applies to the map alone. |
+| The knock | Each time the tile under the finger changes to another tile, the trackpad knocks once, felt and heard. A fast crossing of many tiles is thinned to fewer knocks. A setting turns it off. Nothing but the map knocks. |
 | Trying | "Go on" on a selected item asks one question on it and comes back to the map. |
 | Steering | A destination, set on any item or region with one key. Its route is ringed and numbered in the program's blue. There is no other way to steer from the map. |
 | One item | Its picture, its characters with their parts, its sound on a key, the met words that use it, and a mark of four segments for ear, eye, hand and voice. No words. |
@@ -102,7 +103,8 @@ through file 02:
 - a destination set or cleared (4.12), an item started over or a restart taken back
   (4.13), and a picture or strokes marked as seeming wrong (4.10), each through file 02's
   own command, which records the event;
-- the preference `map.pointer`, `off` (the default) or `on` (4.8).
+- the preference `map.pointer`, `off` (the default) or `on` (4.8);
+- the preference `map.knock`, `on` (the default) or `off` (4.8).
 
 An item tried from the map is a run of file 07's, which records its attempt (4.11). The
 map also sets file 04's preference `pinyin.mentioned` (4.14). Where the sheet was left,
@@ -143,10 +145,10 @@ The web view also calls these commands of other files directly: `learner_confide
 `learner_propose`, `learner_frontier`, `learner_destinations`, `learner_set_destination`,
 `learner_clear_destination`, `learner_route`, `learner_restart`, `learner_cancel_restart`,
 `learner_flag`, `learner_preference_get` and `learner_preference_set` (file 02);
-`spell_candidates` (file 04); `field_find` (file 09); `pad_stream` and `ink_reference`
-(file 03); `graph_get_strokes` and `graph_get_assets` (file 01), for a character or part
-drawn from its strokes and for a picture; and, to come back from an attempt, the lesson
-commands of file 07.
+`spell_candidates` (file 04); `field_find` (file 09); `pad_stream`, `pad_knock` and
+`ink_reference` (file 03); `graph_get_strokes` and `graph_get_assets` (file 01), for a
+character or part drawn from its strokes and for a picture; and, to come back from an
+attempt, the lesson commands of file 07.
 
 **Shapes.** A field that does not apply is null, and a list with nothing in it is empty.
 `map_leave` and `map_looked` return nothing.
@@ -239,7 +241,7 @@ commands of file 07.
   section 3.3).
 - File 02, besides the commands the web view calls: `learner_confidence`,
   `learner_mark_looked` and `learner_spelled`.
-- File 03: `pad_enter`, `pad_leave`, and the events of `pad_stream`.
+- File 03: `pad_enter`, `pad_leave`, `pad_knock`, and the events of `pad_stream`.
 - File 04: `spell_show`.
 - File 05: `audio_model`.
 - File 07: `lesson_start`.
@@ -759,8 +761,8 @@ disc of a route's number, which comes with the first, laps over a corner of the 
 
 | Line | Drawn |
 |---|---|
-| On a route that is shown (4.12) | A ring of Azurite 0.11 units outside the plate, `clamp(0.045 p, 1.5, 3)` px wide, and the tile's number on the route in a disc of Azurite whose centre is the plate's upper right corner. The disc has a radius of `clamp(0.3 p, 7.5, 14)` px, and the number is in Blank, in the Latin face. |
-| Under the finger, or selected | A line of Azurite `clamp(0.11 p, 3, 6)` px wide, whose inner edge is 0.07 units outside the plate. Where the tile is on a shown route too, its ring is not drawn, since the thicker line stands in its place, and its number stays. |
+| On a route that is shown (4.12) | A ring of Azurite 0.11 units outside the plate, 3 px wide at every size, and the tile's number on the route in a disc of Azurite whose centre is the plate's upper right corner. The disc has a radius of `clamp(0.3 p, 7.5, 14)` px, and the number is in Blank, in the Latin face. |
+| Under the finger, or selected | A line of Azurite `clamp(0.11 p, 3, 6)` px wide, whose inner edge is 0.07 units outside the plate. Where the tile is on a shown route too, its ring is not drawn, since the line, at least as wide as the ring and nearer the plate, stands in its place, and its number stays. |
 
 - **Each state is told from every other at a glance**, and not by a thin outline alone. A
   tile with a value is the only plate in a colour of the scale, and a met tile with no
@@ -1006,6 +1008,38 @@ file 07 section 4.1, and the trackpad is the stage, as in a lesson.
   key press or click on the sheet takes the pad again with `map_enter`.
 - **Where the first touch comes from a trackpad of another shape**, the map lays its
   stage out again, as file 07 does.
+
+**The knock.** While a finger is on the map and the pointer is not in use, the trackpad
+gives a **knock** each time the tile under the finger changes to another tile: each time
+a tile comes under the finger that was not selected just before. That is so as a touch
+begins on a tile other than the one selected, as it slides from one tile onto another,
+and as it slides from paper onto a tile. A touch that begins on the tile already selected
+gives none. A knock is one short beat of the trackpad, which the finger feels and the ear
+can hear. File 03's layer makes it when the web view asks with `pad_knock` (its section
+4.1). It lets a sliding finger feel each word it comes onto. Nothing rests on a knock
+felt by a finger at rest: in hands-on test 6, with the pad held and a finger resting
+still, the owner marked as felt 3 knocks of 6, where the test asked for 5.
+
+- **One kind of knock for every tile**, on every sheet, a cell of the sounds sheet
+  counting as a tile. Whether a region under the finger further out, or a small tile of
+  the detail view (4.10), gives one is on the README's list for the build.
+- **At most one in `knock_gap_ms`.** A change of tile that comes less than `knock_gap_ms`
+  after the last change that gave a knock gives none, and none is given for it later.
+  Both are timed by the `at` of the point that made them, the touch's own time (file 03
+  section 3.1). So a slow slide knocks at every tile, and a fast crossing of many tiles
+  knocks no more than once in `knock_gap_ms`, which is meant to feel lighter (section 7).
+- **Nothing else knocks.** Not the finger's passing onto paper, where no tile is under
+  it. Not a stop of the view: the nearest view, the furthest, or the edge past which the
+  sheet slides no further. Not a change that no finger makes: the selection going back
+  when a second finger ends the first finger's touch, a selection that a key or search
+  moves, or the item selected on the return from an attempt.
+- **It is on unless the learner turns it off**, by the preference `map.knock` (2.3),
+  which is among the map's settings (file 07 section 4.21).
+- **It is the map's alone**, by the owner's decision: nothing else in the program asks
+  for a knock (file 03 section 4.1).
+- **Where file 03's layer has switched the knock off** because the system was slow to
+  make one (its section 4.1), the map asks for none until the program is next started
+  (section 6).
 
 **With a pointer.** Where `map_enter` returns `pointer` true, the cursor shows. The tile
 under it is drawn as the tile under a finger is, a rest on a tile brings its card, a
@@ -1364,6 +1398,7 @@ cells of its place (4.5). A card and the detail view are laid over the sheet.
 | `unmet_ink` | 0.3 | 4.5, 4.6 | Set by the owner, by eye, in hands-on test 6, in the bundled face on a screen of two device px to one CSS px (section 7): plainly paler than Ink, and still a shape on a white plate at the smallest size at which characters are drawn, as a pitch shape is on the white cell of an unmet sound. |
 | `white_below` | 1/3 | 4.5, 4.6 | Design: the two darkest stops of the scale, on which Ink is hard to read |
 | `family_rest_ms` | 150 ms | 4.8, 4.18 | Set by the owner in hands-on test 6, with a finger on a sheet of 13,000 tiles (section 7). |
+| `knock_gap_ms` | 60 ms | 4.8 | The owner's choice of a value to start from, after a sitting of hands-on test 6 tried three ways of giving a fast crossing: a knock at every tile, a softer pattern for tiles crossed fast, and this. The system's call has no strength, and its patterns felt alike (file 03 section 4.1). A later sitting of hands-on test 6 tries it in use, and may change it (section 7). |
 | `frontier_cost` | The allowances in force, summed over the three kinds, as `learner_propose` returns them with the loop on offer (file 02 section 4.9) | 4.6 | What the next loop could teach |
 | `lod_char_px` | 28 to 37 px | 4.5 | Own guess: a pitch shape in a quarter under 28 px is no longer a shape. The upper end is a third over the lower, as that of `read_px` is. |
 | `lod_chars_px` | 120 to 160 px | 4.5 | Design, with its upper end a third over the lower as well |
@@ -1374,10 +1409,11 @@ cells of its place (4.5). A card and the detail view are laid over the sheet.
 The first ten are the pipeline's, in `config.toml`, and the others are the interface's.
 `fade_ms` is file 07's. The measures of what is drawn, which 4.1, 4.5 to 4.8, 4.12, 4.15
 and 4.18 give in units, in quarters of the sounds sheet and in px, are the design's own
-and are not settings. One of them the owner set by eye all the same, with `read_px` and
-`unmet_ink`, in hands-on test 6 and in the bundled face: the height of a character, 0.8
-units (section 7). Where it is changed, no other measure follows it: the lattice, the
-plate, the lane and the squares behind the characters stay as they are.
+and are not settings. Two of them the owner set all the same, in hands-on test 6 (section
+7). One is the height of a character, 0.8 units, set by eye with `read_px` and
+`unmet_ink`, in the bundled face. Where it is changed, no other measure follows it: the
+lattice, the plate, the lane and the squares behind the characters stay as they are. The
+other is the width of a route's ring, 3 px at every size (4.6).
 
 ### 4.17 The shared example
 
@@ -1506,6 +1542,7 @@ Power Mode it draws thirty (file 07 section 4.22).
 | A profile holds a node the content no longer has | It is on no sheet (file 01 section 6). Its history is kept. |
 | The trackpad cannot be read | The map opens with the pointer, and file 03's message says the mouse is in use. |
 | The pad lets go by itself: the window loses focus, or the machine sleeps | The cursor is back and the map works with it. The next key or click takes the pad again (4.8). |
+| The system is slow to make a knock, and file 03's layer switches the knock off (its section 4.1) | The trackpad knocks no more until the program is next started. Nothing is said. |
 | WebGL cannot be started, or its context is lost and does not come back | The sheet is drawn with the fallback of section 5. Nothing is said. |
 | A picture is missing for a mark or a card | The mark is left out. The card shows the later mark. |
 | Nothing can be played for an item that was tried | The card shows the later mark (4.11), and the learner is still on the map. |
@@ -1526,7 +1563,9 @@ Power Mode it draws thirty (file 07 section 4.22).
 | WebGL 2 in the app's web view behaves as in Safari: its largest texture holds a page of the atlas, it makes mipmaps for a texture of one channel, and a lost context comes back after sleep. The atlas takes the pages and the memory that 4.15 works out. | Hands-on test 6, which logs the pages made and the memory they take | Smaller pages; an atlas of four channels; redraw from scratch on return |
 | Scroll and magnify events still arrive while the cursor is frozen and hidden | Hands-on test 1 found it so, with the figures in file 03 section 7 | File 03's layer works them out from the touches (its section 7). Not needed |
 | A tile can be chosen by touch, at the smallest size at which a touch selects a tile (4.8) | Hands-on test 1 found it so by touch, slide and lift, and not by where the finger lands: with tiles 2.6, 3.3, 5.2 and 6.6 mm wide on the pad, 29, 28, 29 and 30 choices of 30 were right, in 1.4 to 1.8 s at the median. The finger first landed 14 to 27 mm from the tile at the median, and every choice was made by sliding. Tiles drawn with their characters were not tried. Hands-on test 6 asks the same of this sheet. | Raise `read_px`; or select on lift only after a rest |
+| A route's ring, 3 px wide at every size (4.6), is seen at once at the smallest size at which a touch selects a tile | Hands-on test 6 found it so, and the owner chose the width there. On a made-up sheet of 13,000 tiles standing still at 6.125 px to a unit, twenty tiles named one at a time and ringed so, whose blocks were 2.2 mm wide on the trackpad at the median, were each found by the finger, in 2.2 s at the median from the tile shown to the lift. Twenty ringed with a ring that grows with `p`, `clamp(0.045 p, 1.5, 3)` px wide and so 1.5 px there, were found 19 times, in 2.7 s. The owner found the thinner ring harder to see. No other size was tried, and no route: the rings stood on named tiles | Not needed: the width is the owner's choice |
 | A rest of `family_rest_ms` is right for a family: a finger sliding across the sheet lights nothing, and one that rests is not kept waiting | Hands-on test 6 found it so at 150 ms. With the pad held and a finger on a sheet of 13,000 tiles, the owner tried rests from 60 to 330 ms over ninety seconds and kept 150 ms, the value of 4.16. At 60 ms families lit under a finger that was still sliding. The owner's use of the first build tries the value again | Change `family_rest_ms` |
+| A knock at each change of the tile under the finger, at most one in `knock_gap_ms` (4.8), is wanted and comes in time: none comes late or too often, and a fast crossing of many tiles feels lighter than tiles reached one at a time | Hands-on test 6: with the pad held, on the made-up sheets of 60,000 and of 13,000 tiles, from the middle of `read_px` to `p_near`, the owner uses the sheets with the knock, crossing tiles slowly and fast, and says whether a knock came late or too often and whether a fast crossing felt lighter. It counts only where twenty knocks or more were given and some changes of tile came under 50 ms after the one before, and it fails where a call took longer than `knock_slow_ms` (file 03 section 4.1) | Change `knock_gap_ms`. Where the knock is not wanted, or the system is too slow to give it, the map has none, as with `map.knock` off |
 | A family of a hundred words arrives within `fade_ms` with no frame lost | Hands-on test 6, on a made-up family of that size | Build each family's lines when the sheet opens, and not when it is selected |
 | A reply holding every tile and every thread of a large sheet, as JSON, reaches the web view without a visible wait | Hands-on test 6 | Send it in parts, or as bytes, through the binary reply Tauri offers |
 | Marks that half give way to a neighbour do not read as clutter at the furthest view of a large sheet | The owner's judgement in hands-on test 6, on a sheet of 13,000 tiles | A narrower `mark_cover`, so that a mark is there or not |
@@ -1719,6 +1758,16 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      restores the selection as any second finger does.
    - With `map.pointer` on, `map_enter` does not call `pad_enter`, and the cursor shows.
      Turning it on changes nothing in a lesson.
+   - A slide along a row of tiles, with the changes of tile 100 ms apart, asks for one
+     knock at each change, on the meanings sheet and on the sounds sheet. With the
+     changes 20 ms apart it asks for one at the first change and then one at each change
+     that comes `knock_gap_ms` or more after the last that knocked, and none for the
+     changes between, by the `at` of the points. A touch that begins on a tile other than
+     the selected one asks for a knock, and one that begins on the selected tile asks for
+     none. A finger that slides from paper onto a tile asks for one. A finger that passes
+     onto paper, a slide or a pinch that brings the view to a stop, a second finger, an
+     arrow key, search and the return from an attempt ask for none. With `map.knock` off,
+     and with the pointer, nothing asks for a knock. No step of a lesson asks for one.
    - After a `released` event with the reason `focus`, the map works with the pointer,
      and the next key press takes the pad again.
    - On the meanings sheet, where the furthest view and the nearest leave room for it, a
@@ -1759,8 +1808,10 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
    - On a node that is not ready the card shows the later mark, no run starts, and the
      map still holds the pad.
 8. **Destinations.** Setting one rings the tiles of its route and numbers them in the
-   order `learner_set_destination` returned. Dropping it removes the rings. A tile of the
-   route that is selected keeps its number and has no ring. From `squares_px`, an unmet
+   order `learner_set_destination` returned. Dropping it removes the rings. A tile's ring
+   is 3 px wide, with its inner edge 0.11 units outside the plate, at the furthest view,
+   at the middle of `read_px` and at the nearest. A tile of the route that is selected
+   keeps its number and has no ring. From `squares_px`, an unmet
    character of the route that has no tile of its own is ringed inside its word. A
    region's key sets its concept. On a character that no ready word needs, or on a term
    that is held back, the key leaves no destination set and no event in the record, and

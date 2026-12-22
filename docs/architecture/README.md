@@ -466,7 +466,8 @@ Designed in full in [08-knowledge-map.md](08-knowledge-map.md). In outline:
 - **Distance.** Whatever comes or goes with distance fades across a range of sizes, and
   nothing changes while the sheet only slides. A sheet opens on words that can be read.
 - **The hand.** No pointer: one finger chooses, and two fingers slide and pinch the
-  sheet. A setting gives the map, and only the map, an ordinary pointer.
+  sheet. A setting gives the map, and only the map, an ordinary pointer. The trackpad
+  knocks under the finger as it comes onto each tile, unless a setting turns that off.
 - **Looking.** Resting on an unmet tile shows its picture, and opening it shows
   everything. That is recorded, and such a word is never used to find the learner's
   edge. It is still taught in full.
@@ -627,7 +628,8 @@ Each architecture file names its fallback in case its test fails.
    word's family lights, which the owner sets. It also logs the largest texture the web
    view allows and whether it makes mipmaps for the glyph atlas, what happens to the
    drawing after sleep, and how long the reply that holds every tile and thread takes to
-   arrive (file 08 section 7).
+   arrive (file 08 section 7). The owner also tries in use the trackpad's knock under a
+   sliding finger (file 08 sections 4.8 and 7).
 7. Texts written by models (file 09): the briefs of the first step, of 150 words, given to
    a candidate writer, with the share of its passages that end accepted; and candidate
    reviewers put through `texts prove` for both of its tasks: for `read`, on sentences by
@@ -711,6 +713,7 @@ the files (`AGENTS.md`, rule 7).
 | What the map's card and its detail view show for an item their tables have no row for: a part, a character or part chosen inside its word, a term that is not ready, and the left wing of a grammar word, a pattern, a sound or a shape-only piece | File 08 sections 4.9 and 4.10 | A part is shown as a character is. A character or part has a card with the picture of its hint, or file 07's empty mark where it has none. A term that is not ready shows its English with the later mark. The left wing holds the later mark for a grammar word, as its card does, and is empty for a pattern, a sound or a shape-only piece. |
 | A sound is started over on the map while the pinyin tool is on, so that it tracks `spell` as well | File 08 section 4.13, file 02 section 4.16 | The sounds sheet starts a sound over in `oral` alone. The sound stays met, with the lowest colour, and its spelling is still reviewed. |
 | How far an arrow key slides the map's sheet when nothing is selected, and whether the sheet follows a selection that an arrow key moves to a tile off the stage | File 08 section 4.8 | A third of the stage's width or height for each press. The sheet slides with the selection, in the same step, as far as brings the whole tile onto the stage. |
+| Whether the trackpad knocks when the region under the finger changes, further out than a touch finds a tile, and when the finger comes onto another small tile of an item's detail view | File 08 sections 4.8 and 4.10 | It does not: the knock is for the tiles of a sheet and the cells of the sounds sheet. Hands-on test 6 tries it on made-up meanings sheets alone. |
 | Whether Tab shows the map's next sheet with a fade, and what the fade of a cut is with motion reduced | File 08 sections 4.8 and 4.12 | The next sheet is shown as a cut is, with its fade. With reduced motion a cut has no fade, and the one view gives way to the other at once. |
 | On the map's sounds sheet: where the one quarter stands in the nearest view, how far the sheet slides past the edges of the table, and which of the two printed orders of the columns `layout.sound_columns` takes | File 08 sections 4.5 and 4.16 | The nearest view is a size and no place: a pinch or a press of nearer comes to it about its own point, and no quarter is brought to the middle of the stage's square. The sheet slides until the centre of the stage is on an edge of the table, and no further. The columns take the order of the charts made for learners, which begins with a, o and e, and not that of the reference table, which begins with the vowel of zhi: no row that the opening shows has a sound in that column, so the table would seem to begin one place in from the stage's corner. Both orders are said here from memory, as the drawing that the owner reviewed had them, and each is checked against a printed table of its kind when the list is written. |
 | Where the lines of a pitch shape run inside its box, which file 07 gives in words, for the one drawing that a lesson and the map's sounds sheet both show | File 07 section 4.15, file 08 section 4.5 | As the drawing of the sounds sheet that the owner reviewed had them, in shares of the box's side, across and then down from its upper left corner. The first tone is level, from (0.08, 0.2) to (0.92, 0.2). The second is straight, from (0.1, 0.56) to (0.9, 0.12), and so is the fourth, from (0.18, 0.14) to (0.88, 0.9). The third is a curve from (0.05, 0.52) down to the floor at (0.44, 0.92), then a line along the floor to (0.62, 0.92), and from there its dotted rise, which bends up to (0.96, 0.5). |

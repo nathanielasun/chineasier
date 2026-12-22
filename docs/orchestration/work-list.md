@@ -530,7 +530,7 @@ has shown how much one builder holds.
 ### `03.1` Capture layer
 
 - reads: 03: 3.1, 4.1, 4.2, 4.4, 5, 6
-- builds: `pad_enter`, `pad_leave`, `pad_stream`
+- builds: `pad_enter`, `pad_leave`, `pad_stream`, `pad_knock`
 - writes: `crates/trackpad/`, `src-tauri/`, `harness/03.1/`
 - needs: `F.1`
 - class: hard, by hand
@@ -953,7 +953,7 @@ has shown how much one builder holds.
   07: 4.1, 4.2
 - builds: `map_enter`, `map_leave`
 - calls: 02: `learner_preference_get`, `learner_preference_set`; 03: `pad_enter`,
-  `pad_leave`, `pad_stream`
+  `pad_leave`, `pad_stream`, `pad_knock`
 - writes: `app/`, `src-tauri/`, `harness/08.4/`
 - needs: `F.1`, `02.14`, `03.1`, `07.1`, `08.3`
 - waits: `08.5`, `08.6`, `04.11`
