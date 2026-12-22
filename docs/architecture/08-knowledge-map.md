@@ -16,11 +16,11 @@ Decisions taken for this module:
 | One-character words | A character and its one-character word are one tile. |
 | What a tile is | A plate as long as its word, with paper between it and its neighbours. Its characters stand in one line, and every character on the sheet is of one size, whatever the length of its word. Every plate has one height, so how common a word is shows in one way alone: by how near the middle it stands. Every word that has a tile (4.1) has it from the first day. |
 | What a tile shows | A met word's plate takes its confidence colour. An unmet word is a white plate with pale characters. A word the program would teach next is a white plate with black characters and a thin black edge. A sound's cell is drawn as a plate is, with its pitch shape where a plate has its characters (4.5). |
-| Threads | A thread joins two words written with a same character. At rest only the short ones between neighbours show, faintly. A selected word lights the whole family of each of its characters, which is every word written with that character, in the program's blue. |
+| Threads | A thread joins two words written with a same character. At rest only the short ones between neighbours show, faintly. The word under a resting finger lights the whole family of each of its characters, which is every word written with that character, in the program's blue. |
 | Pictures | One picture marks a region from far out, and the region's card shows three. A picture appears on a card beside a tile. A region has no name. A field keeps its English name (file 09). |
 | Distance | Whatever comes or goes with distance fades across a range of sizes, and nothing changes while the sheet only slides. A sheet opens on words that can be read: whole where it is small enough for that, and otherwise on its middle. It can be seen from further out than holds it whole, so that the regions' pictures, which 4.7 keeps off the stage where words show, with one exception, can always be reached. The sounds sheet opens on the top-left corner of its table (4.5). |
 | Looking | Resting on an unmet tile shows its picture, and opening it shows everything. Either is a look. A look is recorded, and a word that was looked at is never used to find the learner's edge. |
-| The hand | No pointer, as in a lesson: one finger chooses, two fingers slide and pinch the sheet. A setting gives the map an ordinary pointer. It applies to the map alone. |
+| The hand | No pointer, as in a lesson. One finger moves a blue line from tile to tile, and a press of the trackpad selects the tile the line is round. Two fingers slide and pinch the sheet. A setting gives the map an ordinary pointer. It applies to the map alone. |
 | The knock | Each time the tile under the finger changes to another tile, the trackpad knocks once, felt and heard. A fast crossing of many tiles is thinned to fewer knocks. A setting turns it off. Nothing but the map knocks. |
 | Trying | "Go on" on a selected item asks one question on it and comes back to the map. |
 | Steering | A destination, set on any item or region with one key. Its route is ringed and numbered in the program's blue. There is no other way to steer from the map. |
@@ -762,14 +762,30 @@ disc of a route's number, which comes with the first, laps over a corner of the 
 | Line | Drawn |
 |---|---|
 | On a route that is shown (4.12) | A ring of Azurite 0.11 units outside the plate, 3 px wide at every size, and the tile's number on the route in a disc of Azurite whose centre is the plate's upper right corner. The disc has a radius of `clamp(0.3 p, 7.5, 14)` px, and the number is in Blank, in the Latin face. |
-| Under the finger, or selected | A line of Azurite `clamp(0.11 p, 3, 6)` px wide, whose inner edge is 0.07 units outside the plate. Where the tile is on a shown route too, its ring is not drawn, since the line, at least as wide as the ring and nearer the plate, stands in its place, and its number stays. |
+| Under the finger (4.8) | A line of Azurite `clamp(0.11 p, 3, 6)` px wide, whose inner edge is 0.07 units outside the plate. Where the tile is on a shown route too, its ring is not drawn, since the line, at least as wide as the ring and nearer the plate, stands in its place, and its number stays. |
+
+**A selected tile is the blue plate** (4.8). Its whole plate is Azurite, whatever its
+state. Its characters are in Blank, and so are a pattern's corner marks and the dots of
+its gap, at a strength of `min(1, 2 × s)`, where `s` is the strength of the characters by
+`read_px` (4.7). So they are in full from the middle of that range, which is the furthest
+distance at which a tile comes under the finger (4.8), and in full whether the word is met
+or not. The edge or the band inside its plate, and the squares behind its characters, are
+not drawn while it is selected. A selected tile that is also under the finger has the
+line round the blue plate. On a shown route a selected tile keeps its number and its
+ring, round the blue plate. Under the finger the line stands in the ring's place, as the
+table has it. The ring round an unmet character inside a selected word (4.12) is drawn in
+Blank. The owner chose the blue plate in hands-on test 6, twice, over a ring of Azurite
+inside the plate's edge.
 
 - **Each state is told from every other at a glance**, and not by a thin outline alone. A
   tile with a value is the only plate in a colour of the scale, and a met tile with no
   value the only grey one. An inferred tile is white with a broad band of colour, and a
   tile on the frontier white with a thin black edge. An unmet tile and one on the frontier
   differ twice over: pale characters and no edge, against black characters and an edge. On
-  a new profile the frontier is the only black on the sheet.
+  a new profile the frontier is the only black on the sheet. A selected tile is the one
+  exception, for as long as it is selected: the blue plate covers its state, so it shows
+  neither its value nor that it is on the frontier, and nothing else on the sheet shows
+  them for it.
 - **Filled means answered, hollow means inferred.** A plate filled with a colour of the
   scale holds a value that the learner's own answers gave. A white plate with a band of
   that colour holds one that rests on inference alone.
@@ -963,30 +979,64 @@ furthest and a nearest view and an opening of its own (4.5).
 ### 4.8 The hand and the keys
 
 **Without a pointer**, which is how the map opens. The sheet is drawn on the stage of
-file 07 section 4.1, and the trackpad is the stage, as in a lesson.
+file 07 section 4.1, and the trackpad is the stage, as in a lesson. A tile has two states
+here, and it can be in both at once or in neither. The tile **under the finger** is the
+one that the line of Azurite of 4.6 is round, and a touch puts the line there. The
+**selected** tile is the one that a press chose, and it is drawn as the blue plate (4.6).
+A **press** is the trackpad pushed down to its click with the finger on it.
 
-1. Touch anywhere. The tile under the finger is selected, and what was selected before
-   no longer is.
-2. Slide. The selection follows the finger.
+1. Touch anywhere. The line is round the tile under the finger.
+2. Slide. The line follows the finger.
 3. Rest for `look_ms` on one tile. Its card appears beside it (4.9).
-4. Lift. What was selected just before the lift stays selected, and its card stays if it
-   had appeared. Where that was paper, nothing is selected. The lift's own position is
-   not read, as in a lesson (file 07 section 4.3).
+4. Press. The tile under the finger is selected, and what was selected before no longer
+   is.
+5. Lift. The line stays where it was, and a card stays if it had appeared. A lift selects
+   nothing. Its own position is not read, as in a lesson (file 07 section 4.3).
 
 - **Two fingers slide the sheet, and a pinch brings it nearer or further.** File 03's
   capture layer passes both on as `scroll` and `magnify` events (its section 4.1), since
   the map asked for them in `pad_enter`. A second finger ends the first finger's touch
-  with `cancel`. The selection then goes back to what it was when that touch began, and
-  a card the touch brought is closed, so a slide or a pinch chooses nothing.
+  with `cancel`. The line then goes back to where it was when that touch began, and a
+  card the touch brought is closed, so a slide or a pinch moves no line. A selection that
+  a press made during that touch stays.
 - **The web view works out which tile is under a touch**, from the points on the pad's
   channel and from where the sheet stands. Nothing chosen on the map is evidence, so the
   core need not decide it, as it must in a lesson.
+- **The line changes only at a point of a touch.** The `down` of a touch and each of its
+  `move` events put the line round the tile under that point. Over the paper between
+  tiles the line stays on the tile it was last on. A touch that begins on paper has no
+  tile under it until it reaches one, and until then the line is on no tile. A lift
+  leaves the line where it was. So does a key that moves the view under a finger that
+  stays still: the tile and its line move together, and the finger's next point puts the
+  line under the finger. Each sheet keeps its own line.
+- **Only a press selects.** File 03's layer reports a press with a `press` event (its
+  section 4.1), which the map asked for in `pad_enter` with the two gestures. A press
+  selects the tile that the line is round at the press's `at`, which is the moment the
+  pad went down: the event can reach the web view after points that are later than it,
+  and those do not count. The tile stays selected as the finger goes on, slides or lifts.
+  A press on another tile moves the selection there, and a press on the selected tile
+  leaves it selected. A touch with no press selects nothing, however short it is. A
+  light tap only moves the line, as any touch does, whatever the system's "Tap to click"
+  is set to: a tap would select where the finger lands, and a tile is found by the slide
+  and not by where the finger lands (section 7). That is the owner's decision.
+- **What is no press.** While two fingers are down the first finger's touch has ended, so
+  a press made then selects nothing. Pressing harder once the pad has clicked does
+  nothing more.
 - **One item is selected at a time on each sheet.** Changing the view leaves the
   selection alone, and each sheet keeps its own. Back from an attempt, the item that
   was tried is selected, with no card.
-- **A touch selects a tile where its characters are at half their strength or more**
-  (4.7), which with the values of 4.16 is from 6.125 px to a unit. The tile is the one
-  whose block holds the point (4.1).
+- **A rest is of a finger that is down.** A rest of `look_ms` on one tile brings that
+  tile's card, whether or not a tile is selected. The clock of a rest starts at the
+  `down` of a touch, and starts again each time the line changes tile and at each
+  movement of the finger over paper. So a finger that crosses paper brings no card, and
+  one that stops on the paper beside a tile rests on that tile. A lift ends a rest:
+  nothing that had not appeared by then appears afterwards.
+- **A card closes** when the line leaves its tile, by Escape (below), or when a second
+  finger ends the touch that brought it. Paper keeps the line, and so keeps the card. A
+  press neither brings a card nor closes one, and a lift leaves a card that had appeared.
+- **A tile is under the finger only where its characters are at half their strength or
+  more** (4.7), which with the values of 4.16 is from 6.125 px to a unit. The tile is the
+  one whose block holds the point (4.1).
 - **Further out** no word can be read, and a touch selects the region under it: the
   smallest whose span holds the point and whose mark is at half its own strength or more
   (4.7), or failing one the region of the top level there, where it has a mark.
@@ -1001,23 +1051,27 @@ file 07 section 4.1, and the trackpad is the stage, as in a lesson.
   that the card speaks of what is in front of the learner. A region with nothing met has
   an empty line and an empty square, and one whose met tiles have no value in the view has
   an empty square.
-- **A selection that rests lights its families**, after `family_rest_ms` (4.18). That is
-  sooner than the card comes, so the threads are seen first.
+- **The tile under the finger lights its families**, once the line has been round it for
+  `family_rest_ms` (4.18). That is sooner than the card comes, so the threads are seen
+  first.
 - **Where the pad lets go by itself**, with a `released` event for any reason but
   `leave` (file 03), the cursor is back, and the map goes on with the pointer. The next
-  key press or click on the sheet takes the pad again with `map_enter`.
+  key press or click on the sheet takes the pad again with `map_enter`. Such a click
+  takes the pad and does nothing more: it selects nothing.
 - **Where the first touch comes from a trackpad of another shape**, the map lays its
   stage out again, as file 07 does.
 
 **The knock.** While a finger is on the map and the pointer is not in use, the trackpad
-gives a **knock** each time the tile under the finger changes to another tile: each time
-a tile comes under the finger that was not selected just before. That is so as a touch
-begins on a tile other than the one selected, as it slides from one tile onto another,
-and as it slides from paper onto a tile. A touch that begins on the tile already selected
-gives none. A knock is one short beat of the trackpad, which the finger feels and the ear
-can hear. File 03's layer makes it when the web view asks with `pad_knock` (its section
-4.1). It lets a sliding finger feel each word it comes onto. Nothing rests on a knock
-felt by a finger at rest: in hands-on test 6, with the pad held and a finger resting
+gives a **knock** each time the tile under the finger changes to another tile: each time a
+point of a touch brings the line onto a tile that it was not round just before. That is so
+as a touch begins on a tile other than the one the line was left on, and as it slides from
+one tile onto another, straight across or by way of paper. A touch that begins on the tile
+the line is already round gives none, and neither does a finger that comes back from paper
+onto the tile it left, since the line never left that tile. Whether a tile is selected
+makes no difference. A knock is one short beat of the trackpad, which the finger feels and
+the ear can hear. File 03's layer makes it when the web view asks with `pad_knock` (its
+section 4.1). It lets a sliding finger feel each word it comes onto. Nothing rests on a
+knock felt by a finger at rest: in hands-on test 6, with the pad held and a finger resting
 still, the owner marked as felt 3 knocks of 6, where the test asked for 5.
 
 - **One kind of knock for every tile**, on every sheet, a cell of the sounds sheet
@@ -1028,11 +1082,12 @@ still, the owner marked as felt 3 knocks of 6, where the test asked for 5.
   Both are timed by the `at` of the point that made them, the touch's own time (file 03
   section 3.1). So a slow slide knocks at every tile, and a fast crossing of many tiles
   knocks no more than once in `knock_gap_ms`, which is meant to feel lighter (section 7).
-- **Nothing else knocks.** Not the finger's passing onto paper, where no tile is under
-  it. Not a stop of the view: the nearest view, the furthest, or the edge past which the
-  sheet slides no further. Not a change that no finger makes: the selection going back
-  when a second finger ends the first finger's touch, a selection that a key or search
-  moves, or the item selected on the return from an attempt.
+- **Nothing else knocks.** Not the finger's passing onto paper, where the line stays on
+  its tile. Not a press. Not a stop of the view: the nearest view, the furthest, or the
+  edge past which the sheet slides no further. Not a change that no point of a touch
+  makes: the line going back when a second finger ends the first finger's touch, a
+  selection that a key or search moves, the item selected on the return from an attempt,
+  or the view moving under a finger that stays still.
 - **It is on unless the learner turns it off**, by the preference `map.knock` (2.3),
   which is among the map's settings (file 07 section 4.21).
 - **It is the map's alone**, by the owner's decision: nothing else in the program asks
@@ -1041,10 +1096,13 @@ still, the owner marked as felt 3 knocks of 6, where the test asked for 5.
   make one (its section 4.1), the map asks for none until the program is next started
   (section 6).
 
-**With a pointer.** Where `map_enter` returns `pointer` true, the cursor shows. The tile
-under it is drawn as the tile under a finger is, a rest on a tile brings its card, a
-click selects, two fingers or the wheel slide the sheet, and a pinch or Command with the
-wheel changes the distance. Every key is the same.
+**With a pointer.** Where `map_enter` returns `pointer` true, the cursor shows, and it
+stands for the finger. The line is round the tile under the cursor, and on no tile where
+the cursor is over paper. A rest of the cursor on a tile brings its card. A click selects
+the tile under the cursor, at once. That holds of the click that the system makes of a
+tap as well, since the cursor does not move when a finger lands: the pointer is the one
+place where a tap selects. Two fingers or the wheel slide the sheet, and a pinch or
+Command with the wheel changes the distance. Every key is the same.
 
 **Keys**, read by position as file 07's are, one for each hand where the action is
 common:
@@ -1066,10 +1124,15 @@ common:
 | Close what is open (below). With nothing open, leave the map. | Escape | Escape |
 | Leave the map | `M` | `M` |
 
+- **The keys that act on an item act on the selected one**: "go on", "hear", "show more"
+  and the destination key. With nothing selected they do nothing, as a key with nothing to
+  act on does in a lesson (file 07 section 4.2), though a tile is under the finger and its
+  card is open.
 - **An arrow key** moves the selection to the nearest tile that lies within 45 degrees
   of its direction. A selection moved by a key brings no card: "show more" opens the
-  item. The arrow keys are also how a tile of a thin sub-region near the middle is reached
-  without a fine finger.
+  item. With nothing selected an arrow key slides the sheet, though a tile is under the
+  finger. The arrow keys are also how a tile of a thin sub-region near the middle is
+  reached without a fine finger: a press on a neighbour, and then the arrows.
 - **Nearer and further** multiply and divide `p` by `zoom_step` at each press, about the
   centre of the stage, and never past the furthest view or the nearest (4.7).
 - **A key that moves the camera does it by a step**: the frame after the press draws the
@@ -1097,7 +1160,8 @@ common:
 
 ### 4.9 The card and the look
 
-**The card** is a small piece of paper beside a tile, laid over the sheet.
+**The card** is a small piece of paper beside the tile under the finger, laid over the
+sheet. Section 4.8 says when it comes and when it closes.
 
 | The item | Its card shows |
 |---|---|
@@ -1310,12 +1374,12 @@ fields sheet. The sounds sheet is small, and the same scene draws it.
 
 | Batch | Holds | Changes when |
 |---|---|---|
-| Plates | A rounded rectangle for each tile: its place, its size, its colour, and the colour and width of its edge. The shader rounds the corners, from the size. | A view change or an answer rewrites colours, and moves nothing |
+| Plates | A rounded rectangle for each tile: its place, its size, its colour, and the colour and width of its edge. The shader rounds the corners, from the size. | A view change, an answer or a change of the selection rewrites colours, and moves nothing |
 | Characters | A glyph for each slot that holds a character: its place, its glyph in the atlas, and two inks, the one it has on its plate and the one it has on its own square, so that the move from one to the other (4.6) rebuilds nothing | As the plates do |
 | Characters' own squares | A small rounded rectangle for each character of a word of two characters or more | As the plates do |
 | Stitches | A line for each stitch | Never |
 | Pattern signs | The corner marks and the dots of a gap, as lines and points with widths in px. They are not glyphs. | Never |
-| What follows the selection and the route | A family's threads, bars and knots, the rings and numbers of a route, the line round the selected tile, and the regions' marks. They are few. | The selection or the route changes |
+| What follows the finger, the selection and the route | A family's threads, bars and knots, the rings and numbers of a route, the line round the tile under the finger, and the regions' marks. They are few. | The tile under the finger, the selection or the route changes |
 
 A trial sheet of 13,000 tiles held 13,000 plates, 29,089 characters, at most 28,237
 characters' own squares, 28,134 threads of which 376 were stitches, and 47 marks. The
@@ -1365,7 +1429,7 @@ characters' own squares, the threads and the marks the same.
 9. The characters, the dots of a gap and the corner marks.
 10. A family's bars, then its knots.
 11. The rings of a route, and the rings of its characters (4.12).
-12. The line round the selected tile.
+12. The line round the tile under the finger.
 13. The numbers of a route.
 14. The regions' marks, and last the mark of a selected region.
 
@@ -1447,11 +1511,13 @@ other is the width of a route's ring, 3 px at every size (4.6).
 - **The parts.** "Show more" on 好 opens its view, where 女 and 子 stand beneath it. In the
   view of 你, 亻 stands beside the one-off piece. 亻 is never asked on its own, so its
   square is hollow, and the piece is in Ink on paper. None of them is on the sheet.
-- **Trying.** In the writing view the learner selects 好 and presses Return. `map_try`
+- **Trying.** In the writing view the learner presses the trackpad on 好, which selects
+  it, and presses Return. `map_try`
   takes `write` on `char:好`, file 07 asks for 好 by hand, and the answer is wrong. Back
   on the map the tile's colour moves toward red.
 - **A destination.** The learner pinches out, finds the picture of a computer among the
-  marks, goes nearer, rests on 电脑 and presses `D`. Its plate is ringed and numbered.
+  marks, goes nearer, presses the trackpad on 电脑 and then presses `D`. Its plate is
+  ringed and numbered.
   Nearer in, from 28 px to a unit, 电 and 脑 are each ringed inside it, since neither has
   been met and neither has a tile of its own here.
 
@@ -1493,21 +1559,21 @@ are built of shared characters.
   met and at 0.3 otherwise, times the strength of the characters at that distance (4.7):
   stitches come in with the words. They are few, about one word in sixteen on a trial
   sheet of the first day's size, and are an accent on the sheet and not a web over it.
-- **A selected word lights its families.** When a tile is selected and the selection has
-  rested on it for `family_rest_ms`, the family of each of its characters comes in over
-  `fade_ms`. Three things are drawn, all in Azurite:
+- **The word under the finger lights its families.** When the line has been round a tile
+  for `family_rest_ms`, the family of each of its characters comes in over `fade_ms`.
+  Three things are drawn, all in Azurite:
   - every thread of the family, `clamp(0.1 p, 1.5, 2.5)` px wide with round ends, at 0.9
     of full strength where both its words are met and at 0.5 otherwise, under the plates,
     so that a thread runs in the gutters and the lanes and never over a word;
   - a **bar** under the shared character in every other tile of the family, 0.6 units long
     and 0.58 units below the centre of the slot, `clamp(0.07 p, 1.5, 3)` px wide with
     round ends;
-  - a **knot** where a thread meets a plate other than the selected one: a dot with a
-    radius of `clamp(0.09 p, 1.75, 3)` px, on the edge of the plate at the point where the
-    thread leaves it.
+  - a **knot** where a thread meets a plate other than that of the tile under the finger:
+    a dot with a radius of `clamp(0.09 p, 1.75, 3)` px, on the edge of the plate at the
+    point where the thread leaves it.
 - **The rest is there so that a finger sliding across the sheet lights nothing.** When the
-  selection changes, the families that showed go out over `fade_ms`. At most one
-  selection's families are arriving and one's leaving. With reduced motion they appear and
+  line changes tile, the families that showed go out over `fade_ms`. At most one tile's
+  families are arriving and one's leaving. With reduced motion they appear and
   go at once, still after the rest.
 - **Far out**, where the characters are not in full (4.7), a family's threads are drawn
   once more over the plates, at the strength by which the characters are absent, so that
@@ -1563,7 +1629,7 @@ Power Mode it draws thirty (file 07 section 4.22).
 | WebGL 2 in the app's web view behaves as in Safari: its largest texture holds a page of the atlas, it makes mipmaps for a texture of one channel, and a lost context comes back after sleep. The atlas takes the pages and the memory that 4.15 works out. | Hands-on test 6, which logs the pages made and the memory they take | Smaller pages; an atlas of four channels; redraw from scratch on return |
 | Scroll and magnify events still arrive while the cursor is frozen and hidden | Hands-on test 1 found it so, with the figures in file 03 section 7 | File 03's layer works them out from the touches (its section 7). Not needed |
 | A tile can be chosen by touch, at the smallest size at which a touch selects a tile (4.8) | Hands-on test 1 found it so by touch, slide and lift, and not by where the finger lands: with tiles 2.6, 3.3, 5.2 and 6.6 mm wide on the pad, 29, 28, 29 and 30 choices of 30 were right, in 1.4 to 1.8 s at the median. The finger first landed 14 to 27 mm from the tile at the median, and every choice was made by sliding. Tiles drawn with their characters were not tried. Hands-on test 6 asks the same of this sheet. | Raise `read_px`; or select on lift only after a rest |
-| A route's ring, 3 px wide at every size (4.6), is seen at once at the smallest size at which a touch selects a tile | Hands-on test 6 found it so, and the owner chose the width there. On a made-up sheet of 13,000 tiles standing still at 6.125 px to a unit, twenty tiles named one at a time and ringed so, whose blocks were 2.2 mm wide on the trackpad at the median, were each found by the finger, in 2.2 s at the median from the tile shown to the lift. Twenty ringed with a ring that grows with `p`, `clamp(0.045 p, 1.5, 3)` px wide and so 1.5 px there, were found 19 times, in 2.7 s. The owner found the thinner ring harder to see. No other size was tried, and no route: the rings stood on named tiles | Not needed: the width is the owner's choice |
+| A route's ring, 3 px wide at every size (4.6), is seen at once at the smallest size at which a tile comes under the finger | Hands-on test 6 found it so, and the owner chose the width there. On a made-up sheet of 13,000 tiles standing still at 6.125 px to a unit, twenty tiles named one at a time and ringed so, whose blocks were 2.2 mm wide on the trackpad at the median, were each found by the finger, in 2.2 s at the median from the tile shown to the lift. Twenty ringed with a ring that grows with `p`, `clamp(0.045 p, 1.5, 3)` px wide and so 1.5 px there, were found 19 times, in 2.7 s. The owner found the thinner ring harder to see. No other size was tried, and no route: the rings stood on named tiles | Not needed: the width is the owner's choice |
 | A rest of `family_rest_ms` is right for a family: a finger sliding across the sheet lights nothing, and one that rests is not kept waiting | Hands-on test 6 found it so at 150 ms. With the pad held and a finger on a sheet of 13,000 tiles, the owner tried rests from 60 to 330 ms over ninety seconds and kept 150 ms, the value of 4.16. At 60 ms families lit under a finger that was still sliding. The owner's use of the first build tries the value again | Change `family_rest_ms` |
 | A knock at each change of the tile under the finger, at most one in `knock_gap_ms` (4.8), is wanted and comes in time: none comes late or too often, and a fast crossing of many tiles feels lighter than tiles reached one at a time | Hands-on test 6: with the pad held, on the made-up sheets of 60,000 and of 13,000 tiles, from the middle of `read_px` to `p_near`, the owner uses the sheets with the knock, crossing tiles slowly and fast, and says whether a knock came late or too often and whether a fast crossing felt lighter. It counts only where twenty knocks or more were given and some changes of tile came under 50 ms after the one before, and it fails where a call took longer than `knock_slow_ms` (file 03 section 4.1) | Change `knock_gap_ms`. Where the knock is not wanted, or the system is too slow to give it, the map has none, as with `map.knock` off |
 | A family of a hundred words arrives within `fade_ms` with no frame lost | Hands-on test 6, on a made-up family of that size | Build each family's lines when the sheet opens, and not when it is selected |
@@ -1692,8 +1758,12 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
    - A tile whose value is `inferred` is a white plate with a band of the scale's colour.
      A tile with no value in the view is a plate of Guide: a pattern in the writing view
      is.
-   - A selected tile that is inferred, or on the frontier, still shows its own edge inside
-     the line of the selection. One on a shown route keeps its number and has no ring.
+   - A selected tile is a plate of Azurite with its characters in Blank, in full from the
+     middle of `read_px`, whatever its state and whether it is met or not. One that is
+     inferred, or on the frontier, shows no band and no edge while it is selected, and a
+     word of two characters shows no square behind a character. Its own colours are back
+     when the selection moves. One on a shown route keeps its number and its ring, and has
+     the line in the ring's place while it is under the finger (4.6).
    - Every character on the sheet has one height. A word of four characters has a plate
      4.4 units long, and its characters are as high as a one-character word's.
    - A pattern that uses two short words shows them in one line with the three dots of a
@@ -1716,11 +1786,11 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
    - No part is drawn on the sheet, at any distance.
    - A stitch shows only in the gutter between its two plates. Its strength is that of the
      characters, times 0.6 where both its words are met and 0.3 otherwise.
-   - A tile selected for `family_rest_ms` lights the family of each of its characters:
-     every thread of it beneath the plates, a bar under the shared character in each other
-     tile, and a knot where a thread meets another plate. A selection that moves on sooner
-     lights none. With reduced motion a family comes and goes at once, after the same
-     rest.
+   - A tile that the line has been round for `family_rest_ms` lights the family of each of
+     its characters: every thread of it beneath the plates, a bar under the shared
+     character in each other tile, and a knot where a thread meets another plate. A line
+     that moves on sooner lights none. With reduced motion a family comes and goes at
+     once, after the same rest.
    - With the word 好 and its character both met, from `squares_px` the square behind 好 in
      你好 has the colour of the tile 好 in every view.
    - The sounds sheet has no heading. With the pinyin tool off no cell shows a spelling.
@@ -1740,22 +1810,31 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      square, and with a quarter at the upper end of `lod_char_px`. A made-up table small
      enough for its furthest view to be that size or nearer opens whole (4.5).
 4. **The hand.** With the pad taken:
-   - A touch selects the tile under it, a slide moves the selection, and a lift keeps
-     what was selected just before it (4.8). Where that was paper, nothing is selected.
-   - A touch at the middle of `read_px` or nearer selects a tile, by the block that holds
+   - A touch puts the line round the tile under it, a slide moves the line, and a lift
+     leaves it where it was: none of them selects (4.8). Over paper the line stays on the
+     tile it was last on, and a touch that begins on paper has the line on no tile until
+     it reaches one.
+   - A `press` selects the tile that the line was round at the press's `at`, though the
+     event is delivered after later points that moved the line. A press on another tile
+     moves the selection, and a press on the selected tile leaves it selected. A touch
+     that lifts with no `press`, however short, selects nothing, and neither does a press
+     made with two fingers down.
+   - A touch at the middle of `read_px` or nearer finds a tile, by the block that holds
      the point. Further out it selects a region, whose mark is then ringed.
    - On the sounds sheet a touch in a quarter selects that quarter's cell, on the cell or
      on the paper beside it. A touch on a neutral tone's cell or on its rim selects that
      cell, and one in a quarter with no built sound, off such a cell, selects nothing.
      In the furthest view as in the nearest, a touch selects a cell and a rest of
      `look_ms` plays its sound (4.5).
-   - A second finger restores the selection the touch began with. Two fingers slide the
-     sheet and a pinch changes the distance about the point between them.
-   - A touch whose last point lies inside a tile leaves that tile selected, though its
-     `up` carries a position half a millimetre outside it, where there is paper: the
+   - A second finger puts the line back where it was when the touch began, closes a card
+     that the touch brought, and leaves a selection that a press made during the touch.
+     Two fingers slide the sheet and a pinch changes the distance about the point between
+     them.
+   - A touch whose last point lies inside a tile leaves the line round that tile, though
+     its `up` carries a position half a millimetre outside it, inside the next tile: the
      lift's own position is not read.
    - A second finger that begins as resting, and stops resting while the first is down,
-     restores the selection as any second finger does.
+     puts the line back as any second finger does.
    - With `map.pointer` on, `map_enter` does not call `pad_enter`, and the cursor shows.
      Turning it on changes nothing in a lesson.
    - A slide along a row of tiles, with the changes of tile 100 ms apart, asks for one
@@ -1763,23 +1842,34 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      changes 20 ms apart it asks for one at the first change and then one at each change
      that comes `knock_gap_ms` or more after the last that knocked, and none for the
      changes between, by the `at` of the points. A touch that begins on a tile other than
-     the selected one asks for a knock, and one that begins on the selected tile asks for
-     none. A finger that slides from paper onto a tile asks for one. A finger that passes
-     onto paper, a slide or a pinch that brings the view to a stop, a second finger, an
-     arrow key, search and the return from an attempt ask for none. With `map.knock` off,
+     the one the line is round asks for a knock, and one that begins on the tile the line
+     is round asks for none, whether or not that tile is selected. A finger that slides
+     across paper onto another tile asks for one, and one that comes back from paper onto
+     the tile it left asks for none. A finger that passes onto paper, a press, a slide or
+     a pinch that brings the view to a stop, a second finger, an arrow key, search and the
+     return from an attempt ask for none. With `map.knock` off,
      and with the pointer, nothing asks for a knock. No step of a lesson asks for one.
    - After a `released` event with the reason `focus`, the map works with the pointer,
-     and the next key press takes the pad again.
+     and the next key press takes the pad again. So does the next click on the sheet,
+     which selects nothing.
    - On the meanings sheet, where the furthest view and the nearest leave room for it, a
      press of nearer multiplies `p` by `zoom_step` and a press of further divides it, and
      no press takes `p` past either. With nothing selected, a press of an arrow key slides
-     the sheet. The frame after any of these presses draws the sheet at its new distance
-     or in its new place, no frame draws it between the two, and nothing fades (4.8).
+     the sheet, though a tile is under the finger. The frame after any of these presses
+     draws the sheet at its new distance or in its new place, no frame draws it between
+     the two, and nothing fades (4.8).
+   - With nothing selected, "go on", "hear", "show more" and the destination key do
+     nothing, though a tile is under the finger and its card is open.
    - Escape closes the topmost of the key card, the bar, the detail view and a card,
      one at a time, and leaves the map only with none open.
 5. **The look.**
    - A rest of `look_ms` on an unmet word shows its card and appends one `looked` event
-     at that moment. A second rest appends none.
+     at that moment, with a tile selected or with none. A second rest appends none.
+   - A finger that takes longer than `look_ms` to cross the paper between two tiles
+     brings no card, and one that stops on the paper beside a tile brings that tile's
+     card `look_ms` after it last moved. A finger that lifts before `look_ms` brings none
+     afterwards. A card stays through a press and through a lift, and closes when the
+     line leaves its tile.
    - A touch and "go on" within `look_ms` appends none, and the attempt that follows is
      read as a cold check.
    - A rest on a met word appends none. Selecting a region, whose card shows its marks,
@@ -1811,8 +1901,9 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
    order `learner_set_destination` returned. Dropping it removes the rings. A tile's ring
    is 3 px wide, with its inner edge 0.11 units outside the plate, at the furthest view,
    at the middle of `read_px` and at the nearest. A tile of the route that is selected
-   keeps its number and has no ring. From `squares_px`, an unmet
-   character of the route that has no tile of its own is ringed inside its word. A
+   keeps its number and its ring, and one that is under the finger keeps its number and
+   has the line and no ring. From `squares_px`, an unmet character of the route that has
+   no tile of its own is ringed inside its word, in Blank where that word is selected. A
    region's key sets its concept. On a character that no ready word needs, or on a term
    that is held back, the key leaves no destination set and no event in the record, and
    the card shows the later mark. A sound on a route is ringed on the sounds sheet.
