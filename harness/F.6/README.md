@@ -316,8 +316,13 @@ trackpad tap or click anything.
   system to tap. In round 5d it plays its clicks inside the harness: made-up clicks, and their
   pressure, go into the application's own functions that take the trackpad's clicks, and no
   event is ever posted to the system. It makes no leg of yours and writes no answer. It never
-  goes to full screen and never puts the laptop to sleep. Its session is marked as scripted
-  and gives no result: the reckoning only prints its numbers.
+  goes to full screen and never puts the laptop to sleep. An agent or the gate may make such a
+  run while you work, and all you may see of it, for a few minutes, is a small square at the
+  lower left corner of the screen, in front of your windows: it takes no key and can be left
+  alone, it cannot be moved or quit from the keyboard, and it goes by itself when the run ends.
+  A click on it makes the harness the active application, with nothing in it to type into,
+  until you click back into your own window. Its session is marked as scripted and gives no
+  result: the reckoning only prints its numbers.
 - `harness/F.6/app/target/release/f6-harness --sheets-out DIR` writes the three made-up
   sheets, `day`, `mid` and `full`, into DIR as `day.json`, `mid.json` and `full.json` in the
   form of `SESSION.md`, prints their `sheet` lines, and ends without opening a window.
