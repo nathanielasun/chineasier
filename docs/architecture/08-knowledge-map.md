@@ -999,14 +999,15 @@ furthest and a nearest view and an opening of its own (4.5).
     for a key. That is so with nothing selected and the line on no tile, or on a tile
     whose middle is off the stage: no glide goes to a tile that is only under the finger.
 - **Which of the four holds** is settled at the first event of a pinch, and holds until
-  the pinch ends, and for a key at its press. What is asked is where the tile's middle
-  is, and not its whole block, so that a tile kept in place does not leave its case as it
-  grows past the edge of the stage. A region counts as a tile here, selected or under the
-  finger, by the middle of its mark, for as long as the mark shows, and one whose mark
-  has gone counts as none. A slide with two fingers stays free, and changes no selection.
-  That a change of distance goes by the selected tile, and with none selected by the tile
-  under the finger, is the owner's decision: a sheet that grew about another point took
-  the tile away from the eye.
+  the pinch ends, and for a key at its press, but for a press during a glide, which
+  belongs to that glide (below). What is asked is where the tile's middle is, and not its
+  whole block, so that a tile kept in place does not leave its case as it grows past the
+  edge of the stage. A region counts as a tile here, selected or under the finger, by the
+  middle of its mark, for as long as the mark shows, and one whose mark has gone counts
+  as none. A slide with two fingers stays free, and changes no selection. That a change
+  of distance goes by the selected tile, and with none selected by the tile under the
+  finger, is the owner's decision: a sheet that grew about another point took the tile
+  away from the eye.
 - **The glide** is the one movement of the view that the clock drives. It brings a
   selected tile that is off the stage to the centre while the distance changes.
   - **By a key**, the distance and the place move together over `glide_ms`, by the smooth
