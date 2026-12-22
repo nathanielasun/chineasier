@@ -16,7 +16,7 @@ Decisions taken for this module:
 | One-character words | A character and its one-character word are one tile. |
 | What a tile is | A plate as long as its word, with paper between it and its neighbours. Its characters stand in one line, and every character on the sheet is of one size, whatever the length of its word. Every plate has one height, so how common a word is shows in one way alone: by how near the middle it stands. Every word that has a tile (4.1) has it from the first day. |
 | What a tile shows | A met word's plate takes its confidence colour. An unmet word is a white plate with pale characters. A word the program would teach next is a white plate with black characters and a thin black edge. A sound's cell is drawn as a plate is, with its pitch shape where a plate has its characters (4.5). |
-| Threads | A thread joins two words written with a same character. At rest only the short ones between neighbours show, faintly. The word under a resting finger lights the whole family of each of its characters, which is every word written with that character, in the program's blue. |
+| Threads | A thread joins two words written with a same character. At rest only the short ones between neighbours show, faintly. A selected word lights the whole family of each of its characters, which is every word written with that character, in the program's blue, and keeps it lit. With no word selected, the word under a resting finger does. |
 | Pictures | One picture marks a region from far out, and the region's card shows three. A picture appears on a card beside a tile. A region has no name. A field keeps its English name (file 09). |
 | Distance | Whatever comes or goes with distance fades across a range of sizes, and nothing changes while the sheet only slides. A sheet opens on words that can be read: whole where it is small enough for that, and otherwise on its middle. It can be seen from further out than holds it whole, so that the regions' pictures, which 4.7 keeps off the stage where words show, with one exception, can always be reached. The sounds sheet opens on the top-left corner of its table (4.5). |
 | Looking | Resting on an unmet tile shows its picture, and opening it shows everything. Either is a look. A look is recorded, and a word that was looked at is never used to find the learner's edge. |
@@ -1045,11 +1045,12 @@ A **press** is the trackpad pushed down to its click with the finger on it.
   selection alone, and each sheet keeps its own. Back from an attempt, the item that
   was tried is selected, with no card.
 - **A rest is of a finger that is down.** A rest of `look_ms` on one tile brings that
-  tile's card, whether or not a tile is selected. The clock of a rest starts at the
-  `down` of a touch, and starts again each time the line changes tile and at each
-  movement of the finger over paper. So a finger that crosses paper brings no card, and
-  one that stops on the paper beside a tile rests on that tile. A lift ends a rest:
-  nothing that had not appeared by then appears afterwards.
+  tile's card, whether or not a tile is selected, and a rest of `family_rest_ms` lights
+  its families where no tile is selected (4.18). The clock of a rest starts at the `down`
+  of a touch, and starts again each time the line changes tile and at each movement of
+  the finger over paper. So a finger that crosses paper brings no card and lights no
+  family, and one that stops on the paper beside a tile rests on that tile. A lift ends
+  a rest: nothing that had not appeared by then appears afterwards.
 - **A card closes** when the line leaves its tile, by Escape (below), or when a second
   finger ends the touch that brought it. Paper keeps the line, and so keeps the card. A
   press neither brings a card nor closes one, and a lift leaves a card that had appeared.
@@ -1074,9 +1075,9 @@ A **press** is the trackpad pushed down to its click with the finger on it.
   that the card speaks of what is in front of the learner. A region with nothing met has
   an empty line and an empty square, and one whose met tiles have no value in the view has
   an empty square.
-- **The tile under the finger lights its families**, once the line has been round it for
-  `family_rest_ms` (4.18). That is sooner than the card comes, so the threads are seen
-  first.
+- **A selected tile lights its families**, at once and for as long as it is selected.
+  With no tile selected, a rest of `family_rest_ms` lights those of the tile under the
+  finger (4.18). That is sooner than the card comes, so the threads are seen first.
 - **Where the pad lets go by itself**, with a `released` event for any reason but
   `leave` (file 03), the cursor is back, and the map goes on with the pointer. The next
   key press or click on the sheet takes the pad again with `map_enter`. Such a click
@@ -1532,22 +1533,22 @@ other is the width of a route's ring, 3 px at every size (4.6).
   greeting, and `map_looked` records a `looked` event for `word:你好:ni3hao3`. When the
   reading search next reaches 你好 on its ladder, it checks the next word along instead.
 - **After a loop** that taught 你好 and 好, both plates take their colours. When the
-  learner rests on 好, its family lights in blue after 150 ms: a thread runs beneath the
-  plates to 你好 and on to every other word written with 好, with a bar under the 好 in
-  each. Nearer in, from 28 px to a unit, 你 and 好 in 你好 each come to stand on a square
-  of their own colour, and the square behind 好 is the colour of the tile 好.
+  learner rests on 好, with nothing selected, its family lights in blue after 150 ms: a
+  thread runs beneath the plates to 你好 and on to every other word written with 好, with
+  a bar under the 好 in each. Nearer in, from 28 px to a unit, 你 and 好 in 你好 each come
+  to stand on a square of their own colour, and the square behind 好 is the colour of the
+  tile 好.
 - **The parts.** "Show more" on 好 opens its view, where 女 and 子 stand beneath it. In the
   view of 你, 亻 stands beside the one-off piece. 亻 is never asked on its own, so its
   square is hollow, and the piece is in Ink on paper. None of them is on the sheet.
-- **Trying.** In the writing view the learner presses the trackpad on 好, which selects
-  it, and presses Return. `map_try`
-  takes `write` on `char:好`, file 07 asks for 好 by hand, and the answer is wrong. Back
-  on the map the tile's colour moves toward red.
+- **Trying.** In the writing view the learner presses the trackpad on 好, which selects it:
+  its plate turns blue, and its family stays lit wherever the finger goes. The learner
+  presses Return. `map_try` takes `write` on `char:好`, file 07 asks for 好 by hand, and the
+  answer is wrong. Back on the map the tile's colour moves toward red.
 - **A destination.** The learner pinches out, finds the picture of a computer among the
-  marks, goes nearer, presses the trackpad on 电脑 and then presses `D`. Its plate is
-  ringed and numbered.
-  Nearer in, from 28 px to a unit, 电 and 脑 are each ringed inside it, since neither has
-  been met and neither has a tile of its own here.
+  marks, goes nearer, presses the trackpad on 电脑 and then presses `D`. Its plate is ringed
+  and numbered. Nearer in, from 28 px to a unit, 电 and 脑 are each ringed inside it, since
+  neither has been met and neither has a tile of its own here.
 
 ### 4.18 Threads
 
@@ -1587,22 +1588,36 @@ are built of shared characters.
   met and at 0.3 otherwise, times the strength of the characters at that distance (4.7):
   stitches come in with the words. They are few, about one word in sixteen on a trial
   sheet of the first day's size, and are an accent on the sheet and not a web over it.
-- **The word under the finger lights its families.** When the line has been round a tile
-  for `family_rest_ms`, the family of each of its characters comes in over `fade_ms`.
-  Three things are drawn, all in Azurite:
+- **One tile's families are lit at a time**: the family of each of its characters. Which
+  tile that is turns on whether a tile is selected (4.8).
+  - **With a tile selected**, they are that tile's. They come in as it is selected, over
+    `fade_ms`, however it was selected: by a press, by an arrow key, by search or on the
+    return from an attempt. They stay wherever the finger goes, and whether or not the
+    tile is on the stage, so that the words it is joined to can be followed across the
+    sheet. The tile under the finger lights nothing of its own meanwhile. They go out
+    when the selection moves or is let go.
+  - **With no tile selected**, they are those of the tile under the finger, once a finger
+    has rested on it for `family_rest_ms` (4.8). They go out as the line changes tile, and
+    they stay after a lift, as the line does.
+  - A selected tile that has no family lights nothing, and no other tile lights anything
+    while it is selected. A region has no family, and while one is selected the families
+    are lit as with nothing selected.
+  - That a selected tile keeps its families is the owner's decision: families that changed
+    under the finger while another tile stood selected misled (section 7).
+- **What is drawn.** Three things, all in Azurite:
   - every thread of the family, `clamp(0.1 p, 1.5, 2.5)` px wide with round ends, at 0.9
     of full strength where both its words are met and at 0.5 otherwise, under the plates,
     so that a thread runs in the gutters and the lanes and never over a word;
   - a **bar** under the shared character in every other tile of the family, 0.6 units long
     and 0.58 units below the centre of the slot, `clamp(0.07 p, 1.5, 3)` px wide with
     round ends;
-  - a **knot** where a thread meets a plate other than that of the tile under the finger:
-    a dot with a radius of `clamp(0.09 p, 1.75, 3)` px, on the edge of the plate at the
-    point where the thread leaves it.
-- **The rest is there so that a finger sliding across the sheet lights nothing.** When the
-  line changes tile, the families that showed go out over `fade_ms`. At most one tile's
-  families are arriving and one's leaving. With reduced motion they appear and
-  go at once, still after the rest.
+  - a **knot** where a thread meets a plate other than that of the tile whose families
+    are lit: a dot with a radius of `clamp(0.09 p, 1.75, 3)` px, on the edge of the plate
+    at the point where the thread leaves it.
+- **The rest is there so that a finger sliding across the sheet lights nothing.** A
+  selection needs none, since a press is no slide. Families that go out do so over
+  `fade_ms`, and at most one tile's families are arriving and one's leaving. With reduced
+  motion they appear and go at once, after the rest where there is one.
 - **Far out**, where the characters are not in full (4.7), a family's threads are drawn
   once more over the plates, at the strength by which the characters are absent, so that
   they are not lost among thousands of plates. They cover no word, since the characters
@@ -1658,7 +1673,7 @@ Power Mode it draws thirty (file 07 section 4.22).
 | Scroll and magnify events still arrive while the cursor is frozen and hidden | Hands-on test 1 found it so, with the figures in file 03 section 7 | File 03's layer works them out from the touches (its section 7). Not needed |
 | A tile can be chosen by touch, at the smallest size at which a touch selects a tile (4.8) | Hands-on test 1 found it so by touch, slide and lift, and not by where the finger lands: with tiles 2.6, 3.3, 5.2 and 6.6 mm wide on the pad, 29, 28, 29 and 30 choices of 30 were right, in 1.4 to 1.8 s at the median. The finger first landed 14 to 27 mm from the tile at the median, and every choice was made by sliding. Tiles drawn with their characters were not tried. Hands-on test 6 asks the same of this sheet. | Raise `read_px`; or select on lift only after a rest |
 | A route's ring, 3 px wide at every size (4.6), is seen at once at the smallest size at which a tile comes under the finger | Hands-on test 6 found it so, and the owner chose the width there. On a made-up sheet of 13,000 tiles standing still at 6.125 px to a unit, twenty tiles named one at a time and ringed so, whose blocks were 2.2 mm wide on the trackpad at the median, were each found by the finger, in 2.2 s at the median from the tile shown to the lift. Twenty ringed with a ring that grows with `p`, `clamp(0.045 p, 1.5, 3)` px wide and so 1.5 px there, were found 19 times, in 2.7 s. The owner found the thinner ring harder to see. No other size was tried, and no route: the rings stood on named tiles | Not needed: the width is the owner's choice |
-| A rest of `family_rest_ms` is right for a family: a finger sliding across the sheet lights nothing, and one that rests is not kept waiting | Hands-on test 6 found it so at 150 ms. With the pad held and a finger on a sheet of 13,000 tiles, the owner tried rests from 60 to 330 ms over ninety seconds and kept 150 ms, the value of 4.16. At 60 ms families lit under a finger that was still sliding. The owner's use of the first build tries the value again | Change `family_rest_ms` |
+| A rest of `family_rest_ms` is right for a family: a finger sliding across the sheet lights nothing, and one that rests is not kept waiting | Hands-on test 6 found it so at 150 ms. With the pad held and a finger on a sheet of 13,000 tiles, the owner tried rests from 60 to 330 ms over ninety seconds and kept 150 ms, the value of 4.16. At 60 ms families lit under a finger that was still sliding. In the test's last sitting a tile selected by a press kept no families of its own: over 133 s of free use with one tile selected, for 44 s of which that tile was wholly off the stage, 108 of the 115 families that lit were another tile's, and the owner found that misleading. So the rest now lights a family only where no tile is selected (4.18). The owner's use of the first build tries the value again | Change `family_rest_ms` |
 | A knock at each change of the tile under the finger, at most one in `knock_gap_ms` (4.8), is wanted and comes in time: none comes late or too often | Hands-on test 6 found it so, at 60 ms. With the pad held, the owner used the made-up sheets of 13,000 and of 60,000 tiles for 75 s each, from the middle of `read_px` to `p_near`, crossing tiles slowly and fast. The tile under the finger changed 676 times. 438 of the changes gave a knock, and 238 came less than `knock_gap_ms` after a change that had given one and gave none: 200 and 91 on the first sheet, 238 and 147 on the second. A knock was asked for 13 ms after its touch's own time at the median and 23 ms at the most, and no call took longer than 71 microseconds, where `knock_slow_ms` allows 50 ms (file 03 section 4.1). The owner answered that no knock came late and that there were not too many | Not needed: the owner kept the knock and the value. Where the system is too slow to give a knock, the map has none, as with `map.knock` off |
 | A press that comes less than `press_settle_ms` after the line slipped from a tile it had stood on was meant for that tile (4.8) | Worked out on the presses of the last sitting of hands-on test 6, on a sheet of 13,000 tiles at 6.125 px to a unit, and not tried by hand. Of 88 presses made for a named tile, 83 selected it as the test was sat, where a press acted on the tile the line was round. In three of the five that did not, the line had slipped onto a touching tile 2 to 69 ms before the press, under a finger that had not lifted and had rested 467 to 549 ms on the named tile. With the look back the same presses give 86 right of 88. The other two came 67 and 117 ms after the finger had landed elsewhere, and the look back does not mend them, since it never crosses the beginning of a touch. No right press came sooner than 371 ms after the line last changed. In the free use of that sitting the look back changes no selection, and every value from 80 to 150 ms gives the same counts throughout. The owner's use of the first build tries it | Change `press_settle_ms`; or take the look back out, so that a press acts on the tile the line is round |
 | A family of a hundred words arrives within `fade_ms` with no frame lost | Hands-on test 6, on a made-up family of that size | Build each family's lines when the sheet opens, and not when it is selected |
@@ -1816,11 +1831,18 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
    - No part is drawn on the sheet, at any distance.
    - A stitch shows only in the gutter between its two plates. Its strength is that of the
      characters, times 0.6 where both its words are met and 0.3 otherwise.
-   - A tile that the line has been round for `family_rest_ms` lights the family of each of
-     its characters: every thread of it beneath the plates, a bar under the shared
-     character in each other tile, and a knot where a thread meets another plate. A line
-     that moves on sooner lights none. With reduced motion a family comes and goes at
-     once, after the same rest.
+   - With no tile selected, a rest of `family_rest_ms` on a tile lights the family of each
+     of its characters: every thread of it beneath the plates, a bar under the shared
+     character in each other tile, and a knot where a thread meets another plate. A rest
+     that ends sooner lights none. The families go out as the line changes tile, and stay
+     when the finger lifts. With reduced motion a family comes and goes at once, after
+     the same rest.
+   - A tile lights its families as it is selected, with no rest, whether by a press, by
+     an arrow key, by search or on the return from an attempt. They stay while a rest is
+     made on other tiles, none of which lights anything, and while the sheet is slid
+     until the selected tile is off the stage. They go out when the selection moves or is
+     let go. A selected tile with no family lights nothing, and neither does any other
+     tile then. With a region selected, families are lit as with nothing selected.
    - With the word 好 and its character both met, from `squares_px` the square behind 好 in
      你好 has the colour of the tile 好 in every view.
    - The sounds sheet has no heading. With the pinyin tool off no cell shows a spelling.

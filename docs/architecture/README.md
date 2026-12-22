@@ -451,8 +451,9 @@ Designed in full in [08-knowledge-map.md](08-knowledge-map.md). In outline:
   character and its one-character word are one tile. Sounds have a second sheet, laid out
   as the usual table of syllables.
 - **Threads.** A thread joins two words written with a same character. At rest the short
-  ones between neighbours show faintly, and the word under a resting finger lights the
-  whole family of each of its characters in the program's blue.
+  ones between neighbours show faintly. A selected word lights the whole family of each
+  of its characters in the program's blue and keeps it lit, and with no word selected
+  the word under a resting finger does.
 - **A place never changes.** A region of meaning is a wedge round the middle of the
   sheet, and a lane of paper parts the regions of the top level. Each word takes the free
   block of its region nearest the middle, commonest first, so the sheet grows outward and
