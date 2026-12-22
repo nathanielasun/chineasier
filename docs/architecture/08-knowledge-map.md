@@ -1072,12 +1072,12 @@ down to its click with the finger on it.
   gestures. A press selects the tile that the line is round at the press's `at`, which is
   the moment the pad went down, with the one exception of a slip (below). The event can
   reach the web view after points that are later than its `at`, and those do not count.
-  The tile stays selected as the finger goes on,
-  slides or lifts. A press on another tile moves the selection there, and a press on the
-  selected tile leaves it selected. A touch with no press selects nothing, however short
-  it is. A light tap only moves the line, as any touch does, whatever the system's "Tap to
-  click" is set to: a tap would select where the finger lands, and a tile is found by the
-  slide and not by where the finger lands (section 7). That is the owner's decision.
+  The tile stays selected as the finger goes on, slides or lifts. A press on another tile
+  moves the selection there, and a press on the selected tile leaves it selected. A touch
+  with no press selects nothing, however short it is. A light tap only moves the line, as
+  any touch does, whatever the system's "Tap to click" is set to: a tap would select
+  where the finger lands, and a tile is found by the slide and not by where the finger
+  lands (section 7). That is the owner's decision.
 - **A slip as the pad goes down.** Pushing the pad down to its click can roll the finger
   onto the next tile in the last tenth of a second. So a press looks back, within its own
   touch. Where the line came onto its tile less than `press_settle_ms` before the press,
@@ -1938,8 +1938,8 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
    - With no tile selected, a rest of `family_rest_ms` on a tile lights the family of each
      of its characters: every thread of it beneath the plates, a bar under the shared
      character in each other tile, and a knot where a thread meets another plate. A rest
-     that ends sooner lights none. The families go out as the line leaves the tile.
-     With reduced motion a family comes and goes at once, after the same rest.
+     that ends sooner lights none. The families go out as the line leaves the tile. With
+     reduced motion a family comes and goes at once, after the same rest.
    - A tile lights its families as it is selected, with no rest, however it is selected
      (4.18): here, by a click. They stay while a rest is made on other tiles, none of
      which lights anything, and they stay when the sheet is slid so far that the selected
@@ -2077,8 +2077,8 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
    - A finger that takes longer than `look_ms` to cross the paper between two tiles
      brings no card, and one that goes from a tile onto the paper and stops there brings
      that tile's card `look_ms` after it last moved. A finger that lifts before `look_ms`
-     brings none afterwards. A card stays through a press and through a lift, and closes when the
-     line leaves its tile.
+     brings none afterwards. A card stays through a press and through a lift, and closes
+     when the line leaves its tile.
    - A press and "go on", made before the finger has rested for `look_ms`, appends none,
      and the attempt that follows is read as a cold check.
    - A rest on a met word appends none. A rest on a region, whose card shows its marks,
