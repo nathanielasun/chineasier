@@ -43,8 +43,8 @@ during the build".
 built, reviewed and joined to the rest. A unit is named by its file and step: `02.14` is
 step 14 of file 02. A step is cut into parts, lettered from `a`, where its file divides it
 between two stages: file 06 divides its step 11, which gives `06.11a` and `06.11b`. A step
-that proves too large for one builder to hold is cut in the same way, and the pilot shows
-how large that is (section 13). A part is a unit.
+that proves too large for one builder to hold is cut in the same way. The pilot did not show
+how large that is: its largest unit, `06.6`, was held by one builder (section 12). A part is a unit.
 
 Nine pieces of work have no build step behind them: the seven feasibility tests, the
 scaffold of stage 0, and the shared names of file 00 written as code. Each has an entry in
@@ -134,7 +134,7 @@ A unit passes through eight **phases**. The table names the role that does the w
 each, and the condition that ends it. Where the condition is a run of the gate or of the
 tests, the lead makes that run itself when it starts a unit's agents by hand: it starts the
 command in the background and reads the exit status and the lines printed, which costs no
-tokens. Inside a script, which cannot run a command (section 5), the gate runner makes it.
+agent's tokens. Inside a script, which cannot run a command (section 5), the gate runner makes it.
 
 | Phase | Who | What happens | It passes when |
 |---|---|---|---|
@@ -187,10 +187,13 @@ A stage's pull request lists what is still owed.
 
 **How a unit is joined.** In the stage's working copy the lead merges the unit's branch
 without committing, adds the unit's line to `acceptance/joined.tsv` (`acceptance/README.md`
-gives its form), commits the two together, and only then runs the gate. The gate holds a
+gives its form), commits the two together, and only then runs the gate. The line holds the tree of the
+unit's folder of tests as the unit's branch has it. The gate holds a
 joined unit's tests to what the last commit holds, so a run made before the commit fails on
 that one line whatever the code is like. If the gate fails on the merged whole, the lead
-takes the join's commit back, and the unit goes to a round of repair. A change made to the
+takes the join's commit back and merges the stage's branch into the unit's, so that the
+builder has the merged tree in the unit's own working copy for the round of repair
+(section 8). A change made to the
 stage's branch while a unit is being built, such as a dependency or a row of the text,
 reaches the unit's working copy by a merge of the stage's branch into the unit's.
 
@@ -345,7 +348,8 @@ How many run at once is set by the machine more than by the runner. Each working
 compiles the Rust core for itself, and an M1 with 16 GB will not do that six times over.
 The pilot did not measure it. Its three units were built one after another, beside one other
 session of the owner's that compiled and ran a harness on the same machine, and the gate's
-quick part took between 104 and 137 seconds from first to last. The starting width stays
+quick part took about two minutes in a working copy already compiled: between 104 and 137
+seconds in the lead's runs. The starting width stays
 two until a stage with units that do not depend on one another tries more.
 
 **Files that belong to no unit.** The workspace's manifests and lock files and the

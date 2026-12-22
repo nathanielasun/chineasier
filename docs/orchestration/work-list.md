@@ -11,8 +11,8 @@ here. Two things about how the lines are written:
   arguments. A hook has the word after its name: the `domains` hook of file 09 is
   `domains hook`.
 
-Some steps are large, as step 14 of file 02 is. None is cut for its size before the pilot
-has shown how much one builder holds.
+Some steps are large, as step 14 of file 02 is. None is cut for its size yet: the pilot's
+largest unit was held by one builder, and showed no limit (the outline's section 12).
 
 `python3 tools/gate` compares every line below with what it points at, and
 `tools/gate/README.md` says what it holds the list to.
