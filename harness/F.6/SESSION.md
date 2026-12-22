@@ -1802,9 +1802,11 @@ Numbers, the rule's: `choices` (the count of the sixty), `right`, `timed` and `m
 - where a session of round 5c is given: `c_heavy_choices`, `c_heavy_right` and `c_heavy_median_ms`, which are 5c's statement 13
   figures `heavy_choices`, `heavy_right` and `heavy_median_ms` of that session (choosing by lift).
 
-It **holds** where `right` is at least 57 (at least nineteen in twenty of the sixty, in whole numbers: `right` times 20 at least 19
-times `choices`) and `median_ms` is under 3000 (strictly); it **fails** where those parts are there and one is the other way. Where a
-session of 5c is given, the note says "Round 5c's figures beside it come from {stamp} on {commit}." with the 5c session's stamp and
+It **holds** where `median_ms` is under 3000 (strictly) and at least one choice is timed; it **fails** where those parts are there and
+it is not so. Where no choice is timed there is no median, and the statement fails. `right` and `choices` are numbers only, which
+no rule holds. Round 5d asked as well that at least 57 of the sixty be right, and that half failed (statement 21's words), so its
+note says, first and whatever sessions are given and whatever the verdict: "Round 5d asked as well that at least 57 of the sixty choices pick the named tile, and 54 did: that half failed (session 2026-12-22T19-36-44Z, commit d4022b4), and the design was changed on it (file 08 section 4.8)." Where a
+session of 5c is given, the note says after it "Round 5c's figures beside it come from {stamp} on {commit}." with the 5c session's stamp and
 commit. In a scripted run the command prints every number above as far as its lines give it.
 
 **A scripted run is not held to the owner's counts.** Its legs of 5d have two choices each, not twenty, so in a scripted run statement 21

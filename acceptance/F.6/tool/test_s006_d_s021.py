@@ -2,7 +2,8 @@
 
 The sessions are those of `f6_sessions_d`, whose sixty choices (`click-mid-1`, `click-mid-2` and `click-full`) are worked out by hand in
 that module's head: 57 right, 59 timed, a median of 1,650 ms, and a count for each candidate of its own. Each test says in one line
-which wrong reckoning it catches. All fail until the builder writes the reckoning of 5d (the command refuses a session of 5d now).
+which wrong reckoning it catches. The rule holds the median alone: the count of right choices is reported, since the half that asked for
+57 of the sixty failed in the owner's sitting (statement 21's words).
 """
 
 from __future__ import annotations
@@ -16,6 +17,20 @@ from f6_sessions_c import COMMIT_C, STAMP_C, good_c
 from f6_sessions_d import SPECIAL, STAMP_D, good_d, session_d, with_changes
 
 LEGS = ("click-mid-1", "click-mid-2", "click-full")
+# The sentence the note says first, whatever sessions are given (SESSION.md, "Statement 21"): the half that failed, with the
+# session and the commit of the sitting it failed in. These are the words of the statement and no figure of a made-up log.
+FAILED = (
+    "Round 5d asked as well that at least 57 of the sixty choices pick the named tile, and 54 did: that half failed "
+    "(session 2026-12-22T19-36-44Z, commit d4022b4), and the design was changed on it (file 08 section 4.8)."
+)
+
+
+def none_right() -> dict[str, dict[int, dict[str, object]]]:
+    """Every one of the sixty wrong: each picks the neighbour, and the tap-to-click, which picks its target whatever it says,
+    has a `why` that picks nothing."""
+    out: dict[str, dict[int, dict[str, object]]] = {leg: {n: {"picked": "X"} for n in range(1, 21)} for leg in LEGS}
+    out["click-mid-2"][5] = {"why": "no_touch", "picked": None, "effect": "none"}
+    return out
 
 
 def times(ms: float, **but: float) -> dict[str, dict[int, dict[str, object]]]:
@@ -84,10 +99,34 @@ class Statement21(Reckoned):
             mark_seen=1, mark_kept=2,
         )  # fmt: skip
 
-    def test_s006_s021_57_of_the_sixty_hold_and_56_fail(self) -> None:
-        # Wrong if: the least is 56, or 58, or a share of the timed ones.
-        s21 = self.form(self.only_d(with_changes({"click-mid-1": {1: {"picked": "X"}}})), "s021", "fails", S21)
-        self.numbers_are(s21, right=56)
+    def test_s006_s021_the_count_of_right_choices_decides_nothing(self) -> None:
+        # Wrong if: a least count of right choices is still held (57, or any other), so that 56 or none right fails, or the count
+        # is no longer reported.
+        s21 = self.form(self.only_d(with_changes({"click-mid-1": {1: {"picked": "X"}}})), "s021", "holds", S21)
+        self.numbers_are(s21, choices=60, right=56)
+        s21 = self.form(self.only_d(with_changes(none_right())), "s021", "holds", S21)
+        self.numbers_are(s21, choices=60, right=0, timed=59, median_ms=1650)
+
+    def test_s006_s021_a_session_with_no_timed_choice_fails_and_does_not_hold_on_a_median_of_0(self) -> None:
+        # Wrong if: the 0 that stands for no median is read as a median under 3,000. All sixty are made with two fingers down.
+        gone = dict(fingers=2, why="fingers", picked=None, effect="none", lift=None)
+        changes = {leg: {n: dict(gone) for n in range(1, 21)} for leg in LEGS}
+        s21 = self.form(self.only_d(with_changes(changes)), "s021", "fails", S21)
+        self.numbers_are(s21, choices=60, right=0, timed=0, median_ms=0)
+
+    def test_s006_s021_the_note_says_first_that_the_half_on_the_count_failed_whatever_the_verdict(self) -> None:
+        # Wrong if: the note lacks the sentence, words it otherwise, says it only where the count is short or the verdict is one
+        # way, or puts the figures of 5c before it.
+        five_c = f"Round 5c's figures beside it come from {STAMP_C} on {COMMIT_C}."
+        for label, parts, verdict in (("holds", good_d(), "holds"), ("fails", with_changes(times(3000)), "fails")):
+            with self.subTest(label):
+                out = self.only_d(parts)
+                self.assertIn("s021", out.results, out.describe())
+                self.assertEqual(verdict, out.results["s021"]["verdict"])
+                self.assertTrue(self.note(out, "s021").startswith(FAILED), self.note(out, "s021"))
+        note = self.note(self.go([(STAMP_C, good_c()), (STAMP_D, good_d())]), "s021")
+        self.assertTrue(note.startswith(FAILED), note)
+        self.assertIn(five_c, note[len(FAILED):], note)
 
     def test_s006_s021_a_median_of_2999_holds_and_3000_fails(self) -> None:
         # Wrong if: the limit is 2,999 or 3,001, or inclusive.
@@ -195,11 +234,11 @@ class Statement21(Reckoned):
                 self.numbers_are(s21, choices=60, right=57, click_mid_1_choices=20, click_mid_1_right=19)
         # Two whole standings that differ: the last is read, not the first.
         worse = with_changes({leg: {1: {"picked": "X"}}})[leg]
-        for first, last, verdict, right in ((whole, worse, "fails", 56), (worse, whole, "holds", 57)):
-            with self.subTest(verdict=verdict):
+        for first, last, right in ((whole, worse, 56), (worse, whole, 57)):
+            with self.subTest(right=right):
                 parts = good_d()
                 parts[leg] = first + last
-                s21 = self.form(self.only_d(parts), "s021", verdict, S21)
+                s21 = self.form(self.only_d(parts), "s021", "holds", S21)
                 self.numbers_are(s21, choices=60, right=right, click_mid_1_choices=20)
 
     def test_s006_s021_a_session_of_5c_beside_it_adds_the_heavier_ring_figures_and_a_note(self) -> None:
