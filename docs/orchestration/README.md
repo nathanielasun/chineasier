@@ -117,8 +117,8 @@ lead has none, since it is the session itself.
 The efforts of the reviewer and of the routine builder follow the maker's advice: high for
 Mythos 5.2, above which the gains are uneven, and medium for Sonnet 5.5 on coding work
 with tools. For Opus 5.5 the maker advises starting at medium and raising the effort where
-a gain is measured. The owner has set xhigh for a hard unit, and the pilot measures what
-that costs (section 13). Sonnet 5.5 and Opus 5.5 held the builders' and the test writer's
+a gain is measured. The owner has set xhigh for a hard unit, and section 12 has what
+that cost in the pilot. Sonnet 5.5 and Opus 5.5 held the builders' and the test writer's
 roles until Sonnet 5.6 and Opus 5.6 came, on 21 December 2026. The new models took those
 roles at the same efforts, by the owner's decision and not by any advice read for them.
 The gate runner works at low effort, since it runs a command and hands on what was
@@ -436,15 +436,49 @@ Sonnet 5.5 did. A subscription meters use in its own way, and in the same order.
 | Sonnet 5.6 | 2.00 | 10.00 | Builder of a routine unit, and test writer |
 | Haiku 5.5 | 0.10 | 0.50 | Scout and gate runner |
 
-What a unit will cost is not known, and no figure is given here for it. Four things keep
-it down: a brief that points at sections; tests written first, so that a fault is found by
-the gate and not by a second review; look-ups by the cheapest model; and a limit of two
-rounds of repair. The pilot's first job is to put a number on a unit, by role.
+Four things keep a unit's cost down: a brief that points at sections; tests written first,
+so that a fault is found by the gate and not by a second review; look-ups by the cheapest
+model; and a limit of two rounds of repair.
 
-The builder of a hard unit costs twice as much for each token as the builder of a routine
-one, and at xhigh effort it is likely to spend more of them. So the number of hard units
-decides much of the bill, and one of the pilot's three units is a hard one, so that this
-is measured.
+**What the pilot measured.** The pilot was run on 22 December 2026, in under three hours
+by the clock, on units `06.11a`, `01.1` and `06.6`, with the two checks of the gate that
+stage 1 needed first. The figures are tokens in millions, as the runner reported them for
+each run of an agent, reading and writing together, so no price is worked out from them. A
+run that takes an agent up again counts what it read before a second time. The lead's own
+tokens are the session's, and are not in the table.
+
+| Work | Class | Rounds of repair | Test writer | Builder | Reviewer | Scouts and other readers | All |
+|---|---|---|---|---|---|---|---|
+| `06.11a`, the service | routine | 2 | 0.29 | 0.36 | 0.46 | 0.02 | 1.12 |
+| `01.1`, lock and fetch | routine | 2 | 0.38 | 0.34 | 0.47 | 0.17 | 1.36 |
+| `06.6`, pitch | hard | 0 | 0.27 | 0.57 | 0.19 | 0.28 | 1.32 |
+| The gate's checks of the seams and of English | | 1 | 0.09 | 0.43 | | 0.16 | 0.68 |
+| Look-ups for the pilot as a whole | | | | | | 0.16 | 0.16 |
+| All | | | 1.03 | 1.70 | 1.11 | 0.79 | 4.64 |
+
+So a unit cost between 1.1 and 1.4 million tokens, and what the pilot shows of where they
+went is this.
+
+- **A round of repair costs about as much as the first build.** Each round is a test
+  writer's proofs, a builder's repair and a reviewer's read. The two routine units took two
+  rounds each, and the hard unit, which took none, cost no more than they did.
+- **The reviewer is a routine unit's largest cost**, at three reads of about 0.15 million
+  each. Five of its seven reads found faults that the gate had passed, thirteen findings
+  about the code in all, and the two reads that found nothing were the last of their
+  units.
+- **The builder of a hard unit**, at xhigh effort, spent 0.57 million tokens in three runs,
+  against about 0.35 million for a routine builder with two repairs. It stopped once of
+  itself, before it wrote code, on finding that a dependency sent telemetry, and that
+  stop was worth more than the tokens.
+- **A plan cross-checked before use saves a round.** The briefs of `01.1` and `06.6` were
+  read by a second model before any agent started from them, for 0.16 million tokens, and
+  ten faults were mended there, among them a pitch model that the plan loaded from a
+  package where the text has it pinned in the lock.
+- **The owner was asked nothing while the pilot ran.** What it left for the owner is in the
+  report that closed it and in the stage's pull request.
+
+The pilot's agents were started by hand, one unit at a time, so it did not try the scripts
+of section 5.
 
 Haiku 5.5's price holds for a request of up to 100,000 tokens and is five times that
 beyond, which is one more reason to ask a scout one small question at a time.
@@ -474,6 +508,7 @@ beyond, which is one more reason to ask a scout one small question at a time.
    and how long the owner's part took. It also shows what an outline cannot: how a working
    copy passes from one agent to the next, and whether the lightest model runs the gate
    reliably. This outline is corrected from what the pilot shows before the rest is begun.
+   Section 12 has what the pilot measured, and sections 4 and 8 what it changed.
 6. Stages 1 to 9 in the README's order.
 
 Stage 0 and each later stage have a branch of their own, to which the lead joins the
