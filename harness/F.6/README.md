@@ -318,7 +318,8 @@ trackpad tap or click anything.
   event is ever posted to the system. It makes no leg of yours and writes no answer. It never
   goes to full screen and never puts the laptop to sleep. An agent or the gate may make such a
   run while you work, and all you may see of it, for a few minutes, is a small square at the
-  lower left corner of the screen, in front of your windows: it takes no key and can be left
+  lower left corner of the screen (just above the Dock, or just right of it, where the Dock is
+  shown there), in front of your windows: it takes no key and can be left
   alone, it cannot be moved or resized, nor quit from the keyboard, and it goes by itself when
   the run ends.
   A click on it makes the harness the active application, with nothing in it to type into,
