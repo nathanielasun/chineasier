@@ -1795,9 +1795,10 @@ in that sitting the owner chose how a selected tile looks (4.6). The owner has c
 test's sittings. No sitting tried what the owner decided after the last of them, so the
 build of the sheet has still to try it. That a press alone selects, and looks back after
 a slip, is tried on the sheet as built by the check made by hand in section 8, step 4.
-The selected tile that keeps its families, the point that a change of distance keeps and
-the glide are held by the other checks of that step, and how they serve is for the
-owner's use of the first build, as the rows above say. No sitting tried the selecting of
+The selected tile that keeps its families, the point that a change of distance keeps, the
+glide and Escape's letting a selection go are held by the other checks of that step, and
+the wait of a tile that was just tried before it turns blue by a check of step 7. How
+they serve is for the owner's use of the first build. No sitting tried the selecting of
 a region either, and the look of a selected region (4.8) is untried.
 
 **The trial** that this file quotes figures from, as those of a trial sheet or a trial
