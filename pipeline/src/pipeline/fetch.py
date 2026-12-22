@@ -12,6 +12,7 @@ import fcntl
 import hashlib
 import http.client
 import os
+import shutil
 import urllib.request
 from collections.abc import Iterator
 from pathlib import Path
@@ -54,7 +55,9 @@ def fetch(lock_file: Path, archive: Path, models: Path) -> None:
     ]
     with _alone(archive):
         unpinned = []
-        for entry, place in kept:
+        for number, (entry, place) in enumerate(kept):
+            # A source's folder is this command's own. The models folder is shared.
+            _put_aside(entry, place, own_folder=number < len(read.sources))
             _bring(entry, place)
             if entry.sha256 is None:
                 unpinned.append(entry.id)
@@ -84,6 +87,34 @@ def _alone(archive: Path) -> Iterator[None]:
         except OSError as error:
             raise FetchError(f"the archive cannot be locked: {error}") from error
         yield
+
+
+def _part(place: Path) -> Path:
+    """The name a download for `place` is written under until it is whole and proven."""
+    return place.with_name(f".{place.name}.part")
+
+
+def _put_aside(entry: lock.Entry, place: Path, own_folder: bool) -> None:
+    """Removes what a dead run left beside `place`: in a source's folder whatever is not
+    the kept file, and in a folder shared with others the temporary name alone. Only one
+    run is at work, so none of it is in use."""
+    try:
+        if not own_folder:
+            _part(place).unlink(missing_ok=True)
+        elif place.parent.is_dir():
+            for other in place.parent.iterdir():
+                # By the name and not the file: a second name of the kept file goes too,
+                # and the kept file stays however the disk has its capitals.
+                if other.name.casefold() == place.name.casefold():
+                    continue
+                if other.is_dir() and not other.is_symlink():
+                    shutil.rmtree(other)
+                else:
+                    other.unlink()
+    except OSError as error:
+        raise FetchError(
+            f"{entry.id}: what an earlier run left cannot be removed: {error}"
+        ) from error
 
 
 def _bring(entry: lock.Entry, place: Path) -> None:
@@ -124,11 +155,9 @@ def _checksum(path: Path) -> str:
 def _download(entry: lock.Entry, place: Path) -> str:
     """Downloads into a file beside `place`, which is given the name of `place` only when
     it has come whole and with the lock's checksum. Returns the checksum."""
-    part = place.with_name(f".{place.name}.part")
+    part = _part(place)
     try:
         place.parent.mkdir(parents=True, exist_ok=True)
-        # What a run that was cut short left there is thrown away, never continued.
-        part.unlink(missing_ok=True)
         try:
             with part.open("xb") as into:
                 found = _receive(entry.url, into)
