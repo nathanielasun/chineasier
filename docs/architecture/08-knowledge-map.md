@@ -1186,10 +1186,12 @@ asked for 5.
 stands for the finger. The line is round the tile under the cursor, and on no tile where
 the cursor is over paper. A rest of the cursor on a tile brings its card. A click selects
 the tile under the cursor, at once and with no look back, and a click on paper lets the
-selection go. That
-holds of the click that the system makes of a tap as well, since the cursor does not move
-when a finger lands: the pointer is the one place where a tap selects. Two fingers or the wheel slide the sheet, and a pinch or
-Command with the wheel changes the distance. Every key is the same.
+selection go. That holds of the click that the system makes of a tap as well, since the
+cursor does not move when a finger lands: the pointer is the one place where a tap
+selects. Two fingers or the wheel slide the sheet, and a pinch or Command with the wheel
+changes the distance. Command with the wheel counts as a pinch for the point that a
+change of distance keeps, with the cursor standing for the point between the fingers
+(4.7). Every key is the same.
 
 **Keys**, read by position as file 07's are, one for each hand where the action is
 common:
