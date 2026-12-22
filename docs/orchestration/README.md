@@ -208,6 +208,14 @@ could check. A test settles a finding in a way that a second reader's agreement 
 On the last branch of the architecture, 59 commits left 20 faults, the 17 that corrected
 them left 5, and the 5 that corrected those left none.
 
+**What a repair is asked to do.** The lead's instruction for a repair is the smallest
+change that closes the finding. Where the lead answers a finding with a rule of its own
+that reaches further than the finding did, the reviewer reads that rule before a builder
+builds it. In the pilot both routine units took a second round of repair, and in both the
+second round took back what the lead's first instruction had asked for beyond the finding:
+a log that could never fail, where one line had been lost, and the removal of every
+leftover file, where one temporary name had been left behind.
+
 ## 5. A workflow is put together for each unit
 
 **A workflow** is a script that starts agents and decides, from what each returns, which
