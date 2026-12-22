@@ -185,6 +185,15 @@ unit's interface, and that unit's test writer finds it there.
 can then be built on it. It is **done** when it is joined and nothing of its own is owed.
 A stage's pull request lists what is still owed.
 
+**How a unit is joined.** In the stage's working copy the lead merges the unit's branch
+without committing, adds the unit's line to `acceptance/joined.tsv` (`acceptance/README.md`
+gives its form), commits the two together, and only then runs the gate. The gate holds a
+joined unit's tests to what the last commit holds, so a run made before the commit fails on
+that one line whatever the code is like. If the gate fails on the merged whole, the lead
+takes the join's commit back, and the unit goes to a round of repair. A change made to the
+stage's branch while a unit is being built, such as a dependency or a row of the text,
+reaches the unit's working copy by a merge of the stage's branch into the unit's.
+
 **A failure after the join.** The gate can fail for a unit that is already joined: when a
 later unit is joined, when the slow part is run, or when the sweep at the end of a stage
 finds a fault (section 5). The failing test is then the proof. The lead says which unit
