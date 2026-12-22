@@ -1124,9 +1124,10 @@ down to its click with the finger on it.
   card, the slip at a press and letting go are for a region as they are for a tile.
 - **A region under the finger** is shown by its mark, with a ring of Azurite round it,
   3 px wide and 1.5 px outside the disc. **A selected region** is shown by its mark on a
-  disc of Azurite, where every other mark has a disc of Paper (4.7). Either mark is drawn
-  over every other, at the strength by which characters are absent, which is one less
-  theirs: it stays while the other marks go, and goes as the characters come.
+  disc of Azurite, where every other mark has a disc of Paper (4.7). Both are drawn over
+  every other mark, and the one under the finger over the selected one, at the strength
+  by which characters are absent, which is one less theirs: each stays while the other
+  marks go, and goes as the characters come.
 - **A region's card** shows its marks, which are the pictures of up to `mark_count` of its
   words (4.2), a line inked along the share of its tiles that are met, and a square in the
   colour of the average value, in the view, of those that are. Both are worked out as file
@@ -1544,8 +1545,8 @@ characters' own squares, the threads and the marks the same.
 11. The rings of a route, and the rings of its characters (4.12).
 12. The line round the tile under the finger.
 13. The numbers of a route.
-14. The regions' marks, and last the mark of a region that is under the finger or
-    selected.
+14. The regions' marks, then the mark of a selected region, and last that of the region
+    under the finger.
 
 On the sounds sheet the neutral tone's cell is drawn out of this order, after the four
 cells of its place (4.5). A card and the detail view are laid over the sheet.
