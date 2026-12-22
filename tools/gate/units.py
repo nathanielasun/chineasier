@@ -25,10 +25,12 @@ it. Where something is at the path, the test failed, with the option or without 
 
 Every other skip is a failure: one with a reason of another form, a skip of a whole module as
 it is collected (`allow_module_level`), and any skip under `tool/`, `rust/` or `web/`. A mark
-over a test or over a module (`pytestmark`) is judged test by test, by its reason. An expected
-failure is no skip. In the trial of an empty interface, a test of pytest that skipped never
-counts as one that failed on empty code: it did not run, and that fails the trial unless the
-test is owed. The tests of a package's own are read by `toolchain.py`.
+over a test or over a module (`pytestmark`) is judged test by test, by its reason. A test that
+pytest reports as an expected failure is no skip: under `acceptance/` it fails, with `--no-data`
+or without, and among a package's own tests it is left to pass. In the trial of an empty
+interface, a test of pytest that skipped never counts as one that failed on empty code: it did
+not run, and that fails the trial unless the test is owed. The tests of a package's own are read
+by `toolchain.py`.
 """
 
 from __future__ import annotations
