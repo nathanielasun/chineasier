@@ -6386,8 +6386,13 @@ function freeScriptD(mid, full, cameras) {
     [7700, press("w")],
     [7900, touch(7900, "ended", onMid(a))],
     [8100, press("m")],
-    // Step 15: a touch kept down across the change of sheet at 10 s.
+    // Step 15: a touch kept down across the change of sheet at 10 s, with three presses: the first, on B,
+    // held across the change (its down before it, its up after it and before the next down, so that the
+    // up writes no line: the lead's decision R1 of round 5d's repair); the second while the touch has not
+    // moved since the change; the third, with no pressure, once it has moved onto `full`.
     [9600, touch(9600, "began", onMid(b))],
+    [9800, click(9800, "down")],
+    [10100, click(10100, "up")],
     [10150, click(10150, "down")],
     [10260, click(10260, "up")],
     [10300, touch(10300, "moved", () => centre(full, row[0]))],
