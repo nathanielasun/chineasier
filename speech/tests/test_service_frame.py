@@ -35,6 +35,8 @@ service.OPERATIONS["prints"] = prints
 service.OPERATIONS["native"] = native
 service.OPERATIONS["much"] = much
 service.OPERATIONS["raises"] = raises
+service.OPERATIONS["sys_exit"] = lambda request: sys.exit("left")
+service.OPERATIONS["exit"] = lambda request: exit(3)
 service.OPERATIONS["no_json"] = lambda request: {"score": float("nan")}
 service.OPERATIONS["no_type"] = lambda request: {"value": object()}
 sys.exit(service.main(["speech"]))
@@ -136,6 +138,14 @@ def test_started_wrongly_with_nobody_reading_its_log_it_ends_with_status_2() -> 
     finally:
         os.close(writing)
     assert (done.returncode, done.stdout) == (2, b"")
+
+
+def test_an_operation_that_exits_is_the_operations_failure() -> None:
+    # `exit` also closes `sys.stdin`, and the requests are still read after it.
+    answers, _ = served(request("sys_exit"), request("exit"), request("ping"))
+    assert [a["ok"] for a in answers] == [False, False, True]
+    errors = [(a["error"]["code"], a["error"]["message"]) for a in answers[:2]]
+    assert errors == [("speech.internal", "left"), ("speech.internal", "3")]
 
 
 # Starts the service on the pipes it was given itself, and waits to be killed.

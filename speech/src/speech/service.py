@@ -59,8 +59,10 @@ def main(arguments: list[str] | None = None) -> int:
     scorers = [{"name": name, "version": version} for name, version in SCORERS.items()]
     try:
         _send(messages, {"ready": True, "scorers": scorers, "memory_mb": _memory_mb()})
-        for line in sys.stdin.buffer:
-            _write(messages, _answer(line))
+        # A reader of its own: `exit`, which a library may call, closes `sys.stdin`.
+        with open(0, "rb", closefd=False) as requests:
+            for line in requests:
+                _write(messages, _answer(line))
     except BrokenPipeError:
         pass  # Nobody reads the answers any more, so there is nothing left to do.
     return 0
@@ -201,6 +203,6 @@ def _answer(line: bytes) -> bytes:
     # holds nothing between requests that a failure could have spoiled, so it goes on.
     try:
         return _encode({"id": request_id, "ok": True, **operation(request)})
-    except Exception as error:  # noqa: BLE001, whatever an operation raises
+    except (Exception, SystemExit) as error:  # noqa: BLE001, a library may `exit`
         traceback.print_exc()
         return _refusal(request_id, "speech.internal", str(error), None)
