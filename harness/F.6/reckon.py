@@ -442,7 +442,8 @@ class Session:
         #: The `taps-off` lines: at most one in a session.
         self.taps_off: list[dict[str, str]] = []
         #: Round 5d's `click` lines (each edge) and `lift` lines, wherever they stand, in the order of the file, each kind
-        #: alone and the two together with their keyword; and its `wrong` lines.
+        #: alone and the two together with their keyword, the `show` line with `sheet=full` of the leg `free` among the
+        #: two in its place (`lifts_parting` reads where free changed the sheet); and its `wrong` lines.
         self.clicks: list[dict[str, str]] = []
         self.lifts: list[dict[str, str]] = []
         self.clicks_and_lifts: list[tuple[str, dict[str, str]]] = []
@@ -550,6 +551,8 @@ class Session:
             elif keyword in ("show", "wrong"):
                 if keyword == "wrong":
                     self.wrongs.append(found)
+                if keyword == "show" and leg is not None and leg.name == "free" and found.get("sheet") == "full":
+                    self.clicks_and_lifts.append((keyword, found))
                 if leg is not None:
                     {"show": leg.shows, "wrong": leg.wrongs}[keyword].append(found)
             elif keyword in ("click", "lift"):
@@ -2108,14 +2111,22 @@ def for_the_lead_d(d: Session, c: Session | None) -> list[str]:
 def lifts_parting(d: Session) -> int:
     """The `lift` lines of 5d's legs whose `after_click` names a click that picked a tile and whose `left` is another
     tile than it picked. The click is the last `click` line with that `n` and `edge=down` before the lift, as the lines
-    stand in the log."""
+    stand in the log. A lift of `free` whose `after_click` names a click that stands before the leg's `show` line with
+    `sheet=full`, while the lift stands after that line, is left out: the script cleared that click's pick at the change
+    of sheet, so that no pick of it was left for the lift to part from (SESSION.md, section 8)."""
     count = 0
     picked: dict[str, str] = {}
+    #: The clicks that stand before free's `show` line with `sheet=full`, once that line has come.
+    before_change: set[str] = set()
     for keyword, line in d.clicks_and_lifts:
-        if keyword == "click":
+        if keyword == "show":
+            before_change = set(picked)
+        elif keyword == "click":
             if line.get("edge") == "down":
                 picked[line.get("n", "")] = line.get("picked", "none")
         elif line.get("leg", "none") != "none":
+            if line.get("leg") == "free" and line.get("after_click", "none") in before_change:
+                continue
             tile = picked.get(line.get("after_click", "none"), "none")
             left = line.get("left", "none")
             if tile != "none" and left != "none" and left != tile:
