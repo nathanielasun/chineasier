@@ -1014,12 +1014,13 @@ furthest and a nearest view and an opening of its own (4.5).
 
 ### 4.8 The hand and the keys
 
-**Without a pointer**, which is how the map opens. The sheet is drawn on the stage of
-file 07 section 4.1, and the trackpad is the stage, as in a lesson. A tile has two states
-here, and it can be in both at once or in neither. The tile **under the finger** is the
-one that the line of Azurite of 4.6 is round, and a touch puts the line there. The
-**selected** tile is the one that a press chose, and it is drawn as the blue plate (4.6).
-A **press** is the trackpad pushed down to its click with the finger on it.
+**Without a pointer**, which is how the map opens. The sheet is drawn on the stage of file
+07 section 4.1, and the trackpad is the stage, as in a lesson. A tile has two states here,
+and it can be in both at once or in neither. The tile **under the finger** is the one that
+the line of Azurite of 4.6 is round, and a touch puts the line there. The **selected**
+tile is the one that a press chose, or that a key or search did (below), and it is drawn
+as the blue plate (4.6). A **press** is the trackpad pushed down to its click with the
+finger on it.
 
 1. Touch anywhere. The line is round the tile under the finger.
 2. Slide. The line follows the finger.
@@ -1047,16 +1048,18 @@ A **press** is the trackpad pushed down to its click with the finger on it.
   point puts the line under the finger. Each sheet keeps its own line. Two things take the
   line back to a tile it was round before: a second finger (above), and a slip as the pad
   goes down (below).
-- **Only a press selects.** File 03's layer reports a press with a `press` event (its
-  section 4.1), which the map asked for in `pad_enter` with the two gestures. A press
-  selects the tile that the line is round at the press's `at`, which is the moment the
-  pad went down: the event can reach the web view after points that are later than it,
-  and those do not count. The tile stays selected as the finger goes on, slides or lifts.
-  A press on another tile moves the selection there, and a press on the selected tile
-  leaves it selected. A touch with no press selects nothing, however short it is. A
-  light tap only moves the line, as any touch does, whatever the system's "Tap to click"
-  is set to: a tap would select where the finger lands, and a tile is found by the slide
-  and not by where the finger lands (section 7). That is the owner's decision.
+- **Of what the hand does, only a press selects.** Apart from the hand, an arrow key moves
+  the selection (below), search selects the tile it finds (4.14), and the item that was
+  tried is selected on the return from an attempt. File 03's layer reports a press with a
+  `press` event (its section 4.1), which the map asked for in `pad_enter` with the two
+  gestures. A press selects the tile that the line is round at the press's `at`, which is
+  the moment the pad went down: the event can reach the web view after points that are
+  later than it, and those do not count. The tile stays selected as the finger goes on,
+  slides or lifts. A press on another tile moves the selection there, and a press on the
+  selected tile leaves it selected. A touch with no press selects nothing, however short
+  it is. A light tap only moves the line, as any touch does, whatever the system's "Tap to
+  click" is set to: a tap would select where the finger lands, and a tile is found by the
+  slide and not by where the finger lands (section 7). That is the owner's decision.
 - **A slip as the pad goes down.** Pushing the pad down to its click can roll the finger
   onto the next tile in the last tenth of a second. So a press looks back, within its own
   touch. Where the line came onto its tile less than `press_settle_ms` before the press,
