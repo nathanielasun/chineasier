@@ -344,15 +344,24 @@ def _likeliest_path(
     return voiced, path
 
 
+# --- The pitch model ---------------------------------------------------------------------------
+
+
 def swift_f0(model: Path) -> Tracker:
     """Loads the model file, once, and gives the tracker that runs it."""
-    raise NotImplementedError
+    # For hands-on test 2: the model's author advises scaling up a recording whose peak is under
+    # about -35 dB before the model hears it, and `min_level_db` lets quieter takes through.
+    raise NotImplementedError(
+        "the runtime that runs the pitch model is not yet decided"
+    )
 
 
 def load(models: Path) -> tuple[Tracker, Tracker]:
     """The pair that the service tracks with, made from the models folder it is given: SwiftF0
     from `swift_f0.onnx` there, and pYIN."""
-    raise NotImplementedError
+    raise NotImplementedError(
+        "the runtime that runs the pitch model is not yet decided"
+    )
 
 
 # --- The curve ---------------------------------------------------------------------------------
