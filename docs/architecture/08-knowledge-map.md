@@ -1229,8 +1229,11 @@ common:
 
 ### 4.9 The card and the look
 
-**The card** is a small piece of paper beside the tile under the finger, laid over the
-sheet. Section 4.8 says when it comes and when it closes.
+**The card** is a small piece of paper beside a tile, laid over the sheet. A rest brings
+the card of the tile under the finger, and section 4.8 says when that card comes and when
+it closes. The later mark that answers a key which could not act (4.11, 4.12) is shown on
+the card of the selected item. How that card comes and goes where the selected item has
+no card open is on the README's list for the build.
 
 | The item | Its card shows |
 |---|---|
