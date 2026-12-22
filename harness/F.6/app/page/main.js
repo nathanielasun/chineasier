@@ -6579,6 +6579,12 @@ async function countedD(entry) {
     reading(what);
   };
   const pixelAt = (x, y) => Array.from(readPixel(app.renderer, x, y).subarray(0, 3));
+  // The device pixel that holds a point, which `readPixel` takes only where the point lies in its upper half: at
+  // 1 device px inside an edge the difference is a pixel that the ring covers in part.
+  const pixelHolding = (x, y) => {
+    const ratio = window.devicePixelRatio;
+    return Array.from(readDevice(Math.floor(x * ratio), Math.floor(y * ratio), 1).subarray(0, 3));
+  };
   const after = (k) => {
     if (!plan.scripted || !marking || n === 0) return;
     const target = targets[n - 1];
@@ -6605,8 +6611,8 @@ async function countedD(entry) {
       if (first) {
         once("pick-ring", isAzurite(plate.top + width / 2));
         once("pick-ring-width", (what) => {
-          const past = pixelAt(middle, plate.top + width + 0.5);
-          markerCheck(what, node(t), pixelAt(middle, plate.top + width - 0.5), AZURITE, {
+          const past = pixelHolding(middle, plate.top + width + 0.5);
+          markerCheck(what, node(t), pixelHolding(middle, plate.top + width - 0.5), AZURITE, {
             past: colourOf(past),
             past_diff: apartOf(past, AZURITE),
           });
