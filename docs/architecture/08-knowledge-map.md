@@ -1884,12 +1884,12 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      that ends sooner lights none. The families go out as the line changes tile, and stay
      when the finger lifts. With reduced motion a family comes and goes at once, after
      the same rest.
-   - A tile lights its families as it is selected, with no rest, whether by a press, by
-     an arrow key, by search or on the return from an attempt. They stay while a rest is
-     made on other tiles, none of which lights anything, and while the sheet is slid
-     until the selected tile is off the stage. They go out when the selection moves or is
-     let go. A selected tile with no family lights nothing, and neither does any other
-     tile then. With a region selected, families are lit as with nothing selected.
+   - A tile lights its families as it is selected, with no rest, however it is selected
+     (4.18): here, by a click. They stay while a rest is made on other tiles, none of
+     which lights anything, and they stay when the sheet is slid so far that the selected
+     tile is off the stage. They go out when the selection moves or is let go. A selected
+     tile with no family lights nothing, and neither does any other tile then. With a
+     region selected, families are lit as with nothing selected.
    - With the word 好 and its character both met, from `squares_px` the square behind 好 in
      你好 has the colour of the tile 好 in every view.
    - The sounds sheet has no heading. With the pinyin tool off no cell shows a spelling.
@@ -1917,7 +1917,8 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      event is delivered after later points that moved the line. A press on another tile
      moves the selection, and a press on the selected tile leaves it selected. A touch
      that lifts with no `press`, however short, selects nothing, and neither does a press
-     made with two fingers down.
+     made with two fingers down. A tile that a press selects, or an arrow key, lights its
+     families at once, with no rest (4.18).
    - Where the line came onto a tile 50 ms before a press, from a tile on which it had
      stood for 500 ms in the same touch, the press selects the tile it came from, the line
      is round that tile again, and no knock is asked for. The line stays there while the
