@@ -5,7 +5,7 @@
 //! page waits on a frame, so a scripted run whose window the owner's own windows covered stalled
 //! until its clock ended it. Its window therefore keeps the inner size the page had, so that the
 //! stage is the same, floats at the floating level on every Space, can take no key, and lies off
-//! the screen but for its upper right corner: a square of [`CORNER`] points at the lower left
+//! the working area but for its upper right corner: a square of [`CORNER`] points at the lower left
 //! corner of the main screen's working area (the screen less the menu bar and the Dock). Where the
 //! Dock is shown at the bottom or the left, the part of the window in the Dock's band is also on
 //! the screen, 24 points one way and as long as the Dock is thick the other. WebKit keeps drawing
