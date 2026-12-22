@@ -25,6 +25,7 @@ that is not scripted are refused with status 2, and nothing is written.
 A statement that lacks a part has no result, and one line `sNNN no result <part> (...)` names the
 first part missing in the order the statement lists them. A session by hand that was not on mains
 power with Low Power Mode off has no result for those of statements 1, 2 and 15 that draw on it.
+Of a scripted run it reads the last try of each leg: the lines that an `again` line withdraws are left out.
 Of each leg's name the reckoning reads the last leg that is present and was not cut short; a family
 leg, a leg of round 5c that statements 13 and 18 read, and a leg of round 5d, is taken by its `leg` line alone. A
 result is written where no file was there, or where the statement is named in `--replace`; a file
@@ -343,6 +344,34 @@ def frame_of(found: dict[str, str]) -> dict[str, Decimal] | None:
     return frame
 
 
+#: The lines of a withdrawn try that stay (harness/F.6/SESSION.md, "What a reader takes"), with every `tap` line whose
+#: `leg=` names another leg.
+KEPT_OF_A_TRY = ("window", "error", "pad", "answer", "refused", "taps-off")
+
+
+def last_tries(lines: list[str]) -> list[str]:
+    """The lines of a log with each withdrawn try left out: for each `again` line, those from the last `leg` line of the
+    leg it names before it up to it, and itself, but for the lines that stay. A scripted run alone writes `again`, so a
+    log with no such line, as that of every session by hand, comes out as it went in."""
+    out: list[str] = []
+    for raw in lines:
+        words = raw.split()
+        if words[:1] != ["again"]:
+            out.append(raw)
+            continue
+        leg = fields_of(words[1:]).get("leg")
+        starts = [j for j, x in enumerate(out) if (w := x.split())[:1] == ["leg"] and fields_of(w[1:]).get("name") == leg]
+        if not starts:
+            continue
+        withdrawn = out[starts[-1] :]
+        del out[starts[-1] :]
+        for x in withdrawn:
+            w = x.split()
+            if w[:1] and (w[0] in KEPT_OF_A_TRY or (w[0] == "tap" and fields_of(w[1:]).get("leg") != leg)):
+                out.append(x)
+    return out
+
+
 class Leg:
     """A leg: its `leg` line's fields, and every line that belongs to it, from its `leg` line to the
     next `leg` line or `done`, whatever field `leg=` a line carries."""
@@ -412,7 +441,7 @@ class Leg:
 
 
 class Session:
-    """What a log holds, line by line, as SESSION.md reads it."""
+    """What a log holds, line by line, as SESSION.md reads it: of a scripted run, the last try of each leg."""
 
     def __init__(self, text: str, stamp: str = "", folder: Path | None = None) -> None:
         #: The name of the session's folder, the moment it began.
@@ -467,7 +496,7 @@ class Session:
         #: The last `stage` line so far, which a `leg` line keeps.
         stage: dict[str, Decimal] | None = None
         spare_next = False
-        for raw in text.splitlines():
+        for raw in last_tries(text.splitlines()):
             line = raw.strip()
             if not line or line.startswith("#"):
                 continue
