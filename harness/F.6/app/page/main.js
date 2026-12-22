@@ -5831,26 +5831,35 @@ function readBox(plate) {
   return { x0, y0, w, h, ratio, data: readDevice(x0, y0, w, h) };
 }
 
-/** A `marker-check` line of round 5d's two marks; `none` for what could not be read. */
-function markerCheck(what, node, got, expect) {
-  const diff = got && expect ? apartBy(got, expect) : "none";
-  line("marker-check", { what, tile: node, got: got ? got.join(",") : "none", expect: expect ? expect.join(",") : "none", diff });
+/** A colour read back and the colour it is to be, as a `marker-check` line gives them; `none` for what could not be read. */
+const colourOf = (colour) => (colour ? colour.join(",") : "none");
+const apartOf = (got, expect) => (got && expect ? apartBy(got, expect) : "none");
+
+/** A `marker-check` line of round 5d's two marks, with the fields of a second pixel of the same frame where it has one (`more`). */
+function markerCheck(what, node, got, expect, more = {}) {
+  line("marker-check", { what, tile: node, got: colourOf(got), expect: colourOf(expect), diff: apartOf(got, expect), ...more });
 }
 
 /**
  * The line `what` of the blue plate as a whole: of the pixels 1 px or more inside its rounded edge, the one
  * furthest from every mix of Azurite and Blank, which no colour of the scale, no Ink and no Guide is.
  */
-function readRest(what, node, plate, box) {
+function readRest(what, node, plate, box, more = {}) {
   const got = pickColour(box, insidePlate(plate, 1), farFromMixes);
-  markerCheck(what, node, got, got && nearestMix(got));
+  markerCheck(what, node, got, got && nearestMix(got), more);
 }
+
+/** The fields of a still's second pixel: the one `pick-plate` reads, held to Azurite, or `none` where there is no still. */
+const lowFields = (low) => ({ low: colourOf(low), low_expect: colourOf(low && AZURITE), low_diff: apartOf(low, low && AZURITE) });
 
 /**
  * The six readings of the blue plate that a scripted run makes before `marks` (harness/F.6/SESSION.md,
  * `marker-check`): on `scene` at 48 px to a unit, where each character's own square is drawn in full, a
  * still centred on the tile nearest the sheet's middle for each state of a plate, a word with a square of
- * a character's own behind it (which only a word of two characters or more has), and for a pattern.
+ * a character's own behind it (which only a word of two characters or more has), and for a pattern. Each
+ * still is read twice: the plate as a whole (`readRest`), and the pixel that `pick-plate` reads, at the plate's
+ * middle across and 0.15 units above its lower edge, which is to be Azurite, since a Blank plate with Blank
+ * characters is a mix at every pixel.
  */
 function readStates(scene) {
   const tiles = scene.reply.tiles;
@@ -5871,14 +5880,15 @@ function readStates(scene) {
       }
     }
     if (tile < 0) {
-      markerCheck(what, "none", null, null);
+      markerCheck(what, "none", null, null, lowFields(null));
       continue;
     }
     const camera = { cx: scene.ti[tile] + scene.tw[tile] / 2, cy: 2 * scene.tj[tile] + 1, p: P_NEAR };
     scene.marked = tile;
     drawStill(scene, camera);
     const plate = plateOnStage(scene, tile, camera);
-    readRest(what, nodeOf(scene, tile), plate, readBox(plate));
+    const low = Array.from(readPixel(app.renderer, (plate.left + plate.right) / 2, plate.bottom - 0.15 * camera.p).subarray(0, 3));
+    readRest(what, nodeOf(scene, tile), plate, readBox(plate), lowFields(low));
   }
   scene.marked = -1;
 }
