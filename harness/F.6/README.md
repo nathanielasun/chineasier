@@ -12,10 +12,14 @@ sheet as their records, under "Round 5c's session (done)", "Round 5b's session (
 
 1. picking a word with a click of the trackpad, at the smallest size at which a touch selects
    a word;
-2. two ways of marking the word you pick: a lighter plate, and a light blue ring just inside
-   the plate's edge;
+2. two ways of marking the word you pick: the blue plate, where the whole tile turns blue with
+   its characters in white, and the blue ring, which runs just inside the tile's edge;
 3. how the map feels in use, with a tap of the trackpad each time the blue line reaches a new
    word.
+
+A first try at this session, on 22 December, stopped in part 1, since the marks could not be
+found: they were a lighter plate and a light blue ring. This is the session with the marks in
+blue. It is sat whole, from its beginning.
 
 A press of the trackpad picks the word the blue line is on at the moment you press down, even
 if your finger goes on sliding while you hold the press. The blue line now stays on the last
@@ -135,8 +139,8 @@ Build the application. It uses the network for nothing: every crate it needs is 
 release the program itself uses, already on this machine. It builds three programs: the
 harness, `f6-harness`; the watcher, `f6-watcher`, which the harness starts beside itself and
 which you never start; and `f6-restore`, the sixth step of the way out. Build again before the
-session even if you built for round 5c: the harness of round 5d is new. The build takes a
-minute or two.
+session even if you built for round 5c or for the first try at round 5d: the marks are new. The
+build takes a minute or two.
 
     cargo build --release --locked --offline --manifest-path harness/F.6/app/Cargo.toml
 
@@ -175,11 +179,11 @@ whatever the keyboard's layout:
 - **T** holds the pad, where a panel asks for it, and nowhere else: a T pressed on any other
   screen is refused and changes nothing. Press T once and let go.
 - **Escape** lets the pad go and gives the pointer back, at every press.
-- **P** and **R** answer the two questions that ask which mark: P for the lighter plate, and
-  R for the light blue ring.
+- **P** and **R** answer the two questions that ask which mark: P for the blue plate, and R for
+  the blue ring.
 - **W**, in part 3: press it each time a click or a lift lands on a word you did not mean.
-- **M**, in part 3, changes the mark of the picked word between the lighter plate and the
-  light blue ring.
+- **M**, in part 3, changes the mark of the picked word between the blue plate and the blue
+  ring.
 - **=** and **-**, in part 3, bring the sheet nearer and further by a step.
 
 To click is to press the trackpad down until it clicks. A click picks a word only while the
@@ -208,15 +212,16 @@ stretch out leaves its result out too, and the questions that would follow it ar
   close the harness; once it has closed, the watcher watches the pointer for ten seconds and
   gives it back itself if it does not move.
 - **Part 1 of 4: two marks** (about a minute). The sheet of 13,000 words, still. Press T.
-  One word on the sheet is marked, twelve times, one after another: for some words its plate
-  is drawn lighter, and for others a light blue ring runs just inside its edge. Nothing is
-  written beneath the sheet. Touch the trackpad: a thick blue line goes round the word under
-  your finger. Slide until the line is on the marked word, then press the trackpad down until
-  it clicks. The click picks the word, and the next one is marked. Your finger may stay on the
-  trackpad between words. The trackpad taps each time the line reaches a new word. The page
-  gives the pad back by itself after the twelfth. Then one question: which mark was easier to
-  find? Press P for the lighter plate, or R for the light blue ring. The word you pick in parts
-  2 and 3 shows the mark you choose here.
+  One word on the sheet is marked, twelve times, one after another. Some words have the blue
+  plate: the whole tile is blue, with its characters in white. Others have the blue ring, which
+  runs just inside the tile's edge. Nothing is written beneath the sheet. Touch the trackpad: a
+  thick blue line goes round the word under your finger, just outside its tile. Slide until the
+  line is on the marked word, then press the trackpad down until it clicks. The click picks the
+  word, and the next one is marked. Your finger may stay on the trackpad between words. The
+  trackpad taps each time the line reaches a new word. The page gives the pad back by itself
+  after the twelfth. Then one question: which mark was easier to find? Press P for the blue
+  plate, or R for the blue ring. The word you pick in parts 2 and 3 shows the mark you choose
+  here.
 - **Part 2 of 4: named words, picked by a click** (about five and a half minutes, in six
   stretches, each after its own T). The sheet of 13,000 words, still. Press T. A word is named
   twenty times, one after another: its tile gets a thick blue ring, and the word is written
@@ -225,31 +230,31 @@ stretch out leaves its result out too, and the questions that would follow it ar
   it. A click in the first third of a second after a word is named is too soon to count: the
   band beneath the sheet says "Too soon to count: click again.", and your next click is the
   answer. Your finger may stay on the trackpad between words. The word you pick shows the mark
-  you chose in part 1; where you chose the lighter plate, a word that is white or grey shows
-  the light blue ring, since it cannot be drawn lighter. Two fingers and the keys do not move
-  the sheet here. The trackpad taps each time the line reaches a new word. The page gives the
-  pad back by itself after the twentieth. Then, each after its own T: twenty more in the same
-  way; twelve more in the same way; twenty more on the sheet of 60,000 words; six words with
-  the sheet nearer; and six more with the sheet nearer still. The page asks nothing in this
-  part.
+  you chose in part 1: the blue plate, its whole tile blue with its characters in white, or the
+  blue ring just inside its tile's edge. Two fingers and the keys do not move the sheet here.
+  The trackpad taps each time the line reaches a new word. The page gives the pad back by
+  itself after the twentieth. Then, each after its own T: twenty more in the same way; twelve
+  more in the same way; twenty more on the sheet of 60,000 words; six words with the sheet
+  nearer; and six more with the sheet nearer still. The page asks nothing in this part.
 - **Part 3 of 4: use the map** (about two and three quarter minutes). The sheet of 13,000
-  words. Press T. For two and a half minutes, use the sheet as you like: one finger moves the
-  blue line, a click picks a word, and two fingers slide and pinch. The trackpad taps each
-  time the line reaches a new word. When your finger rests, the words that share the
+  words. Press T. For two and a half minutes, use the sheet as you like: one finger moves
+  the blue line, a click picks a word, and two fingers slide and pinch. The trackpad taps
+  each time the line reaches a new word. When your finger rests, the words that share the
   characters of the word under the blue line light up in blue after a moment, as on the map.
-  After a minute and a quarter the page changes by itself from the sheet of 13,000 words to
-  that of 60,000; if your finger is on the trackpad then, the blue line leaves the word, and
-  comes back on the new sheet as your finger moves. Press W each time a click or a lift lands
-  on a word you did not mean. Press M to change the mark of the picked word between the
-  lighter plate and the light blue ring. `=` and `-` bring the sheet nearer and further. The
-  band shows which sheet is shown, the mark in force, and the two keys. The page gives the pad
-  back by itself at the end.
+  Where one of them has the blue plate, that light cannot be seen on it: tell the lead if
+  you miss it there. After a minute and a quarter the page changes by itself from the sheet
+  of 13,000 words to that of 60,000; if your finger is on the trackpad then, the blue line
+  leaves the word, and comes back on the new sheet as your finger moves. Press W each time a
+  click or a lift lands on a word you did not mean. Press M to change the mark of the picked
+  word between the blue plate and the blue ring. `=` and `-` bring the sheet nearer and
+  further. The band shows which sheet is shown, the mark in force, and the two keys. The
+  page gives the pad back by itself at the end.
 - **Part 4 of 4: questions** (about half a minute). Each is answered by Y or N, one at a
   time: did a tap ever come late, after the blue line had already moved on; were there ever
   too many taps; did the blue line ever jump, as you lifted your finger or clicked, in a way
   that seemed wrong; and did a click ever pick a word you did not mean. These four are not
   asked if you left part 3 out. Then the last: which mark should the map keep for a picked
-  word? Press P for the lighter plate, or R for the light blue ring.
+  word? Press P for the blue plate, or R for the blue ring.
 - **The end.** The pad is let go if it is held. The window says that the session is done and
   shows its folder, whose text can be selected and copied with Command and C. Press Return to
   close the harness; the window leaves full screen. The terminal then shows the same folder

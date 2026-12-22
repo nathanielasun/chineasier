@@ -157,8 +157,8 @@ class Clicks(unittest.TestCase):
         self.assertEqual([], B.pick_problems(lines))
 
     def test_s022_each_pick_is_drawn_as_the_mark_in_force_says_and_not_at_all_in_marks_or_where_nothing_is_picked(self) -> None:
-        # Wrong if: `drawn` is not none where `what` is none and in `marks`, or elsewhere not plate where the last `mark` line says plate
-        # and the pick's `plate` is filled, ring otherwise.
+        # Wrong if: `drawn` is not none where `what` is none and in `marks`, or elsewhere not the `which` of the last `mark` line, as
+        # where a pick under the blue plate on a plate that is not filled is still drawn as the ring.
         whole = log()
         self.assertEqual([], B.drawn_problems(five_d(whole), whole))
 
@@ -194,14 +194,14 @@ class PlayedPath(unittest.TestCase):
         self.assertEqual("unknown", clicks[6]["how"])
         self.assertEqual(["press"] * 6, [f["how"] for f in clicks[:6]])
 
-    def test_s022_the_first_and_fourth_clicks_of_free_are_drawn_ring_on_a_plate_not_filled_and_plate_on_a_filled_one(self) -> None:
-        # Wrong if: a pick made under the lighter plate is drawn by the tile's plate and not by its fill: B (not filled) says ring, A
-        # (filled) says plate.
+    def test_s022_the_first_and_fourth_clicks_of_free_are_drawn_plate_on_a_plate_not_filled_and_on_a_filled_one(self) -> None:
+        # Wrong if: a pick made under the blue plate is not drawn with it on a tile whatever its state: B (not filled) and A (filled)
+        # both say plate.
         part = leg("free")
         picks = {f["click_n"]: f for k, f in part if k == "pick" and f.get("by") == "click"}
         clicks = B.downs(part)
         first, fourth = picks[clicks[0]["n"]], picks[clicks[3]["n"]]
-        self.assertEqual(("ring", False), (first["drawn"], first["plate"] == "filled"), first)
+        self.assertEqual(("plate", False), (first["drawn"], first["plate"] == "filled"), first)
         self.assertEqual(("plate", True), (fourth["drawn"], fourth["plate"] == "filled"), fourth)
 
     def test_s022_the_press_along_a_slide_has_one_down_and_one_up_with_a_release_elsewhere_and_a_slide_over_1_mm(self) -> None:
@@ -413,14 +413,16 @@ class ReadersOnMadeUpLogs(unittest.TestCase):
         self.assertTrue(B.pick_problems([pick_line()]), "a pick after no click")
 
     def test_s022_the_reader_of_the_drawing_names_a_pick_drawn_by_the_wrong_mark_and_one_drawn_in_marks(self) -> None:
-        # Wrong if: plate and ring are not told by the last `mark` line and the pick's `plate`, or `marks` and a pick of nothing are drawn.
+        # Wrong if: plate and ring are not told by the last `mark` line alone, whatever the pick's `plate` says, or `marks` and a pick of
+        # nothing are drawn.
         def log_of(mark: str, **more: str) -> tuple[list[Line], list[Line]]:
             pick = pick_line(**{"plate": "filled", "drawn": "plate", **more})
             whole = [("mark", {"which": mark}), pick]
             return [pick], whole
 
         for mark, more, ok in (
-            ("plate", {}, "plate"), ("ring", {}, "ring"), ("plate", {"plate": "empty"}, "ring"), ("plate", {"leg": "marks"}, "none"),
+            *(("plate", {"plate": state}, "plate") for state in ("filled", "guide", "unmet", "inferred", "frontier")),
+            ("ring", {"plate": "filled"}, "ring"), ("ring", {"plate": "unmet"}, "ring"), ("plate", {"leg": "marks"}, "none"),
             ("plate", {"tile": "none", "what": "none"}, "none"),
         ):  # fmt: skip
             with self.subTest(mark=mark, more=more):

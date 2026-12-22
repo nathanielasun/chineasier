@@ -37,8 +37,10 @@ const QUAD = new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]);
 export const SQUARE = 16;
 
 /**
- * The uniforms every batch reads, set once a frame: the camera, the stage, and the values of
- * file 08 sections 4.7 and 4.16 from which every strength and width is worked out.
+ * The uniforms every batch reads, set once a frame: the camera, the stage, the values of file 08
+ * sections 4.7 and 4.16 from which every strength and width is worked out, and round 5d's `uPicked`, the
+ * block on which the blue plate is drawn: (i, j, w, 1), or all zero where none is. The scenes of every
+ * sheet read this one group, so each scene sets `uPicked` anew as it prepares a frame (`Scene.aimPick`).
  */
 export function frameUniforms(PIXI) {
   return new PIXI.UniformGroup({
@@ -50,10 +52,14 @@ export function frameUniforms(PIXI) {
     uSquares: { value: new Float32Array([28, 40]), type: "vec2<f32>" },
     uHeight: { value: 0.92, type: "f32" },
     uUnmet: { value: 0.5, type: "f32" },
+    uPicked: { value: new Float32Array(4), type: "vec4<f32>" },
   });
 }
 
-/** GLSL every vertex shader shares: the camera's mapping, and the strengths and inks. */
+/**
+ * GLSL every vertex shader shares: the camera's mapping, the strengths and inks, and what the blue plate
+ * of round 5d changes of them inside the picked block (harness/F.6/SESSION.md, "The two marks").
+ */
 const VERTEX_COMMON = `
 uniform vec2 uCentre;
 uniform float uP;
@@ -63,6 +69,7 @@ uniform vec2 uRead;
 uniform vec2 uSquares;
 uniform float uHeight;
 uniform float uUnmet;
+uniform vec4 uPicked;
 in vec2 aCorner;
 // A point of the sheet, in units, on the stage, in px from its upper left corner.
 vec2 toStage(vec2 u) { return uStage * 0.5 + (u - uCentre) * uP; }
@@ -86,6 +93,17 @@ vec4 ink(int code) {
 // stitches by read_px; each character's own square by squares_px.
 float readStrength() { return smoothstep(uRead.x, uRead.y, uP); }
 float squaresStrength() { return smoothstep(uSquares.x, uSquares.y, uP); }
+// Whether a point of the sheet, in units, lies inside the block that the blue plate is drawn on.
+bool inPicked(vec2 u) {
+  return uPicked.w > 0.5 && u.x > uPicked.x && u.x < uPicked.x + uPicked.z
+      && u.y > 2.0 * uPicked.y && u.y < 2.0 * uPicked.y + 2.0;
+}
+// An ink on the plate at the point u, at the strength by read_px, sr. On the blue plate it is Blank
+// whatever the ink, in full from the middle of read_px up, the smallest size of round 5d's legs, where sr
+// is one half.
+vec4 inked(vec4 k, vec2 u, float sr) {
+  return inPicked(u) ? vec4(1.0, 1.0, 1.0, min(1.0, 2.0 * sr)) : vec4(k.rgb, k.a * sr);
+}
 `;
 
 /** The head of every fragment shader. */

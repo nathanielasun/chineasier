@@ -58,10 +58,11 @@ import { invoke, line, raw, flush, num } from "./log.js";
 import { ask, sameSheet } from "./reply.js";
 import { makeApplication, readPixel, channels, strength, clamp, PAPER, BLANK } from "./draw.js";
 import { Atlas, HEIGHT as ATLAS_HEIGHT } from "./atlas.js";
-import { KEPT, FAMILY_REST_MS, FADE_MS, marksOf, CLICK_RULE, TAKE_BACK, TAPS_D, AZURITE_LIGHT } from "./kept.js";
+import { KEPT, FAMILY_REST_MS, FADE_MS, marksOf, CLICK_RULE, TAKE_BACK, TAPS_D } from "./kept.js";
 import { drawPictures, pictureSource } from "./marks.js";
-import { Scene, P_NEAR, SQUARES_PX, SLID_KINDS, veiled } from "./scene.js";
+import { Scene, P_NEAR, SQUARES_PX, SLID_KINDS, pickRingPx } from "./scene.js";
 import { frameUniforms } from "./batch.js";
+import { AZURITE, apartBy, nearestMix, insidePlate, inSquares, pickColour, farFromMixes, lightness, nearTo } from "./readings.js";
 import { runTrials, aimAt } from "./trial.js";
 import { HitTable, Finger, touchSelects, padToSheet, sheetToPad, offBlock, takeBack, pickOf, ruleOf, lineAt, pathBetween, cut3 } from "./select.js";
 import { showNamed } from "./named.js";
@@ -1016,14 +1017,13 @@ function liftD(scene, event) {
 /**
  * Changes the pick of `scene` to `tile` (by `ord`, -1 for none) and writes its `pick` line: `by` is
  * `click`, with the click's number, or `script`. `drawn` is `none` where nothing is picked and in
- * `marks`, where the pick is not drawn; elsewhere `plate` where the mark in force is the plate and the
- * tile's plate is filled, and `ring` otherwise.
+ * `marks`, where the pick is not drawn; elsewhere it is the mark in force, whatever the tile's state.
  */
 function setPick(scene, tile, by, clickN, at) {
   scene.picked = tile;
   const what = tile >= 0 ? "tile" : "none";
   const plate = tile >= 0 ? scene.plateWords[tile] : "none";
-  const drawn = what === "none" || running.name === "marks" ? "none" : pickMark.which === "plate" && plate === "filled" ? "plate" : "ring";
+  const drawn = what === "none" || running.name === "marks" ? "none" : pickMark.which;
   line("pick", { at, leg: running.name, what, tile: nodeOf(scene, tile), by, click_n: orNone(clickN), drawn, plate, p: running.camera.p });
 }
 
@@ -1470,12 +1470,12 @@ function drawStill(scene, camera, v = values) {
   app.render();
 }
 
-/** The pixels of a square of `n` device px of the frame just drawn, its upper left at (x0, y0). */
-function readDevice(x0, y0, n) {
+/** The pixels of `w` by `h` device px of the frame just drawn, or a square of `w`, its upper left at (x0, y0). */
+function readDevice(x0, y0, w, h = w) {
   const gl = app.renderer.gl;
-  const out = new Uint8Array(n * n * 4);
+  const out = new Uint8Array(w * h * 4);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.readPixels(x0, gl.drawingBufferHeight - y0 - n, n, n, gl.RGBA, gl.UNSIGNED_BYTE, out);
+  gl.readPixels(x0, gl.drawingBufferHeight - y0 - h, w, h, gl.RGBA, gl.UNSIGNED_BYTE, out);
   app.renderer.resetState();
   return out;
 }
@@ -3159,9 +3159,6 @@ async function looksPart() {
 }
 
 // ---------------------------------------------------------------- the families (round 5b, part 1)
-
-/** Azurite of file 07 section 4.20, `#1E5AA8`, as its three channels. */
-const AZURITE = [30, 90, 168];
 
 /** How long a family leg keeps a family in full before it lets the tile go, in ms. */
 const KEPT_IN_FULL_MS = 600;
@@ -5627,10 +5624,11 @@ async function sessionD(face) {
   show(
     "Round 5d",
     `<p>This session tries three things on the map: picking a word with a click at the smallest size; two
-     ways of marking the word you pick, a lighter plate and a light blue ring just inside its edge; and how
-     the map feels in use, with a tap each time the blue line reaches a new word. A press of the trackpad
-     picks the word the blue line is on at the moment you press down, even if your finger goes on sliding
-     while you hold the press. The blue line now stays on the last word while your finger crosses empty
+     ways of marking the word you pick; and how the map feels in use, with a tap each time the blue line
+     reaches a new word. One way of marking is the blue plate: the whole tile turns blue, with its
+     characters in white. The other is the blue ring, which runs just inside the tile's edge. A press of the
+     trackpad picks the word the blue line is on at the moment you press down, even if your finger goes on
+     sliding while you hold the press. The blue line now stays on the last word while your finger crosses empty
      space, and lifting your finger usually no longer moves it onto a word you only brushed. It takes about
      twelve minutes.</p>
      <p>At times the pointer will be frozen and hidden. The way out is on the sheet, and the band beneath
@@ -5766,7 +5764,8 @@ function setMark(which, by, at = "none", leg = "none") {
  * Part 0, the start of round 5d: its lines where the round starts its own session (the `kept` line,
  * and one reply of each of `mid` and `full`, their scenes built and drawn once and their two `index`
  * lines), and the two marks drawn once on each sheet, off the stage, so that no frame of a leg is the
- * first to draw with their programs. A scripted run has the scenes from its parts of 5b.
+ * first to draw with their programs. A scripted run has the scenes from its parts of 5b, and reads the
+ * blue plate back here on a tile of each state (`readStates`).
  */
 async function startD() {
   part = "start";
@@ -5780,12 +5779,17 @@ async function startD() {
     await makeIndexes();
   }
   for (const name of ["mid", "full"]) warmMarks(scenes[name]);
+  if (plan.scripted) {
+    readStates(scenes.mid);
+    await flush();
+  }
   return true;
 }
 
 /**
  * Draws `scene` twice outside any leg, with round 5d's two marks on a filled plate far off the stage:
- * the lighter plate and then the light blue ring, so that the graphics chip has made their programs.
+ * the blue plate, which the scene's own programs draw, and then the blue ring, so that the graphics
+ * chip has drawn with every program that a mark needs.
  */
 function warmMarks(scene) {
   const camera = { cx: 0, cy: 0, p: MIDDLE_OF_READ };
@@ -5808,6 +5812,77 @@ function warmMarks(scene) {
   scene.marked = -1;
 }
 
+/** The plate of `tile` on the stage at `camera`, in px, as the shaders place it (4.1): 0.3 units inside its block. */
+function plateOnStage(scene, tile, camera) {
+  const x = (u) => stage.width / 2 + (u - camera.cx) * camera.p;
+  const y = (u) => stage.height / 2 + (u - camera.cy) * camera.p;
+  const i = scene.ti[tile];
+  const j2 = 2 * scene.tj[tile];
+  return { left: x(i + 0.3), top: y(j2 + 0.3), right: x(i + scene.tw[tile] - 0.3), bottom: y(j2 + 1.7), radius: 0.2 * camera.p };
+}
+
+/** The device px of the frame just drawn that hold `plate`, as `pickColour` takes them. */
+function readBox(plate) {
+  const ratio = window.devicePixelRatio;
+  const x0 = Math.floor(plate.left * ratio);
+  const y0 = Math.floor(plate.top * ratio);
+  const w = Math.ceil(plate.right * ratio) - x0;
+  const h = Math.ceil(plate.bottom * ratio) - y0;
+  return { x0, y0, w, h, ratio, data: readDevice(x0, y0, w, h) };
+}
+
+/** A `marker-check` line of round 5d's two marks; `none` for what could not be read. */
+function markerCheck(what, node, got, expect) {
+  const diff = got && expect ? apartBy(got, expect) : "none";
+  line("marker-check", { what, tile: node, got: got ? got.join(",") : "none", expect: expect ? expect.join(",") : "none", diff });
+}
+
+/**
+ * The line `what` of the blue plate as a whole: of the pixels 1 px or more inside its rounded edge, the one
+ * furthest from every mix of Azurite and Blank, which no colour of the scale, no Ink and no Guide is.
+ */
+function readRest(what, node, plate, box) {
+  const got = pickColour(box, insidePlate(plate, 1), farFromMixes);
+  markerCheck(what, node, got, got && nearestMix(got));
+}
+
+/**
+ * The six readings of the blue plate that a scripted run makes before `marks` (harness/F.6/SESSION.md,
+ * `marker-check`): on `scene` at 48 px to a unit, where each character's own square is drawn in full, a
+ * still centred on the tile nearest the sheet's middle for each state of a plate, a word with a square of
+ * a character's own behind it (which only a word of two characters or more has), and for a pattern.
+ */
+function readStates(scene) {
+  const tiles = scene.reply.tiles;
+  const states = ["filled", "guide", "unmet", "frontier", "inferred"];
+  const wanted = states.map((state) => [state, (k) => scene.plateWords[k] === state && scene.tileSquares[k].length > 0]);
+  wanted.push(["pattern", (k) => tiles[k].kind === "pattern"]);
+  scene.markedWith = "plate";
+  for (const [name, fits] of wanted) {
+    const what = `pick-state-${name}`;
+    let tile = -1;
+    let least = Infinity;
+    for (let k = 0; k < scene.count; k++) {
+      if (!fits(k)) continue;
+      const d = Math.hypot(scene.ti[k] + scene.tw[k] / 2, 2 * scene.tj[k] + 1);
+      if (d < least) {
+        least = d;
+        tile = k;
+      }
+    }
+    if (tile < 0) {
+      markerCheck(what, "none", null, null);
+      continue;
+    }
+    const camera = { cx: scene.ti[tile] + scene.tw[tile] / 2, cy: 2 * scene.tj[tile] + 1, p: P_NEAR };
+    scene.marked = tile;
+    drawStill(scene, camera);
+    const plate = plateOnStage(scene, tile, camera);
+    readRest(what, nodeOf(scene, tile), plate, readBox(plate));
+  }
+  scene.marked = -1;
+}
+
 /** A count and its ordinal as the panels of round 5d write them, in lower case. */
 const COUNT_WORDS = { 1: ["one", "first"], 2: ["two", "second"], 6: ["six", "sixth"], 12: ["twelve", "twelfth"], 20: ["twenty", "twentieth"] };
 const countWords = (n) => COUNT_WORDS[n] ?? [String(n), `${n}th`];
@@ -5815,8 +5890,12 @@ const capital = (word) => word.charAt(0).toUpperCase() + word.slice(1);
 /** The count of targets of a leg's entry in this session. */
 const countOf = (entry) => (plan.scripted ? entry.scripted : entry.count);
 
+/** What the two questions of `markAnswer` say of their keys. */
+const MARK_KEYS_D =
+  "Press <kbd>P</kbd> for the blue plate (the whole tile blue, its characters white), or <kbd>R</kbd> for the blue ring (just inside the tile's edge).";
+
 /**
- * A question answered by P (1, the lighter plate) or R (2, the light blue ring), its text saying so:
+ * A question answered by P (1, the blue plate) or R (2, the blue ring), its text saying so:
  * `mark_seen` and `mark_kept`. A scripted run passes it by `scripted` and writes no answer.
  */
 async function markAnswer(name, title, text, scripted) {
@@ -5843,19 +5922,20 @@ async function marksD(entry) {
   drawStill(scenes[entry.sheet], { cx: 0, cy: 0, p: entry.p });
   const ran = await padLeg(
     title,
-    `<p>Press <kbd>T</kbd> to hold the pad. One word on the sheet is marked, ${count} times, one after another. For some
-     words its plate is drawn lighter; for others a light blue ring runs just inside its edge. Nothing is written
-     beneath the sheet. Touch the trackpad: a thick blue line goes round the word under your finger. Slide until the
-     line is on the marked word, then press the trackpad down until it clicks. The click picks the word, and the next
-     one is marked. Your finger may stay on the trackpad between words. The trackpad taps each time the line reaches a
-     new word. The page gives the pad back by itself after the ${nth}.</p>`,
+    `<p>Press <kbd>T</kbd> to hold the pad. One word on the sheet is marked, ${count} times, one after another. Some
+     words have the blue plate: the whole tile is blue, with its characters in white. Others have the blue ring, which
+     runs just inside the tile's edge. Nothing is written beneath the sheet. Touch the trackpad: a thick blue line goes
+     round the word under your finger, just outside its tile. Slide until the line is on the marked word, then press the
+     trackpad down until it clicks. The click picks the word, and the next one is marked. Your finger may stay on the
+     trackpad between words. The trackpad taps each time the line reaches a new word. The page gives the pad back by
+     itself after the ${nth}.</p>`,
     () => countedD(entry),
   );
   if (ran) {
     const value = await markAnswer(
       "mark_seen",
       title,
-      "<p>Which mark was easier to find? Press <kbd>P</kbd> for the lighter plate, or <kbd>R</kbd> for the light blue ring.</p>",
+      `<p>Which mark was easier to find? ${MARK_KEYS_D}</p>`,
       "p",
     );
     setMark(value === 1 ? "plate" : "ring", "answer");
@@ -5875,12 +5955,15 @@ function clickPanel(entry) {
   const many = capital(count);
   switch (entry.leg) {
     case "click-mid-1": {
-      const mark = pickMark.which === "plate" ? "the lighter plate, or the light blue ring where the word is white or grey" : "the light blue ring";
+      const mark =
+        pickMark.which === "plate"
+          ? "the blue plate, the mark you chose: its whole tile turns blue, with its characters in white"
+          : "the blue ring, the mark you chose, just inside its tile's edge";
       return `<p>Press <kbd>T</kbd> to hold the pad. A word is named ${count} times, one after another: its tile gets a thick
        blue ring, and the word is written beneath the sheet. Slide until the blue line is on the ringed tile, and click.
        The first click after a word is named is your answer, so click only when the line is where you want it. Your
-       finger may stay on the trackpad between words. The word you pick shows ${mark}, the mark you chose. Two fingers
-       and the keys do not move the sheet here. The page gives the pad back by itself after the ${nth}.</p>`;
+       finger may stay on the trackpad between words. The word you pick shows ${mark}. Two
+       fingers and the keys do not move the sheet here. The page gives the pad back by itself after the ${nth}.</p>`;
     }
     case "click-full":
       return `<p>${many} more, on the sheet of 60,000 words. Press <kbd>T</kbd> to hold the pad.</p>`;
@@ -6065,7 +6148,7 @@ function playedD(name, scene, hit, camera, targets, excluded, distance, player) 
  * named before on the sheet, each `apart` from the one before at the leg's size (`apartAt`); those of
  * `click-tempt` place by place as each is shown, in an order drawn first (`temptPlace`, `temptOrder`).
  * Each pen message is kept from a target's showing, for the choice's `first_at`, `first`, `slid` and
- * `off`. A scripted run plays its paths (`playedD`) and, in `marks`, reads back its five pixels.
+ * `off`. A scripted run plays its paths (`playedD`) and, in `marks`, reads its two marks back.
  */
 async function countedD(entry) {
   const name = entry.leg;
@@ -6283,43 +6366,53 @@ async function countedD(entry) {
   };
 
   /**
-   * A scripted run reads back, in `marks`, the five pixels of its two marks (harness/F.6/SESSION.md,
-   * `marker-check`), each in the frame that first draws it so: P on the first target before any touch
-   * and once the line is on it, at the plate's middle across 0.15 units above its lower edge, its fill
-   * veiled; R on the second before the touch that finds it and once the line is on it, 1 px below the
-   * plate's upper edge, in the middle of the ring's width; and with the line on it the line's own pixel,
-   * 0.07 p + 1.5 px above that edge, Azurite.
+   * A scripted run reads its two marks back in `marks`, by eight lines (harness/F.6/SESSION.md,
+   * `marker-check`), each in the frame that first draws its case. Of P, on the first target, before any
+   * touch: a pixel 0.15 units above the plate's lower edge, the lightest pixel where its characters are, and
+   * the plate as a whole (`readRest`); and the first of them again once the line is on it. Of R, on the
+   * second, before the touch that finds it: a pixel in the middle of the ring's width at the plate's upper
+   * edge, and the pixel within the ring nearest to the plate's own colour; and, once the line is on it, the
+   * first of them again and the line's own pixel, 0.07 p + 1.5 px above that edge.
    */
-  const read = {};
-  const stageX = (x) => stage.width / 2 + (x - camera.cx) * p;
-  const stageY = (y) => stage.height / 2 + (y - camera.cy) * p;
-  const readAt = (what, t, sx, sy, expect) => {
-    if (read[what]) return;
-    read[what] = true;
-    const got = readPixel(app.renderer, sx, sy);
-    const diff = Math.max(...expect.map((c, q) => Math.abs(got[q] - c)));
-    line("marker-check", { what, tile: node(t), got: Array.from(got.subarray(0, 3)).join(","), expect: expect.join(","), diff });
+  const read = new Set();
+  const once = (what, reading) => {
+    if (read.has(what)) return;
+    read.add(what);
+    reading(what);
   };
+  const pixelAt = (x, y) => Array.from(readPixel(app.renderer, x, y).subarray(0, 3));
   const after = (k) => {
     if (!plan.scripted || !marking || n === 0) return;
     const target = targets[n - 1];
     const t = target.tile;
     if (scene.marked !== t) return;
-    const first = phase === "showing" && k === shownFrame;
     const on = scene.selected === t;
-    const x = stageX(scene.ti[t] + scene.tw[t] / 2);
-    const top = stageY(2 * scene.tj[t] + 0.3);
+    const first = phase === "showing" && k === shownFrame && !on;
+    if (!first && !on) return;
+    const plate = plateOnStage(scene, t, camera);
+    const middle = (plate.left + plate.right) / 2;
+    const isAzurite = (y) => (what) => markerCheck(what, node(t), pixelAt(middle, y), AZURITE);
     if (target.mark === "plate") {
-      const low = stageY(2 * scene.tj[t] + 1.7 - 0.15);
-      const expect = channels(veiled(scene.plates[t].colour));
-      if (first && !on) readAt("pick-plate", t, x, low, expect);
-      if (on) readAt("pick-plate-line", t, x, low, expect);
+      const low = plate.bottom - 0.15 * p;
+      if (on) once("pick-plate-line", isAzurite(low));
+      if (!first) return;
+      once("pick-plate", isAzurite(low));
+      const box = readBox(plate);
+      const y = (plate.top + plate.bottom) / 2;
+      const centres = tiles[t].slots.flatMap((slot, s) => (slot === null ? [] : [[plate.left + (0.7 + s) * p, y]]));
+      once("pick-plate-char", (what) => markerCheck(what, node(t), pickColour(box, inSquares(centres, 0.8 * p), lightness), channels(BLANK)));
+      once("pick-plate-rest", (what) => readRest(what, node(t), plate, box));
     } else {
-      const light = channels(AZURITE_LIGHT);
-      if (first && !on) readAt("pick-ring", t, x, top + 1, light);
+      const width = pickRingPx(p);
+      if (first) {
+        once("pick-ring", isAzurite(plate.top + width / 2));
+        const own = channels(scene.plates[t].colour);
+        const inside = insidePlate(plate, width + 0.5);
+        once("pick-ring-inside", (what) => markerCheck(what, node(t), pickColour(readBox(plate), inside, nearTo(own)), own));
+      }
       if (on) {
-        readAt("pick-ring-line", t, x, top + 1, light);
-        readAt("pick-line-outer", t, x, top - (0.07 * p + 1.5), AZURITE);
+        once("pick-ring-line", isAzurite(plate.top + width / 2));
+        once("pick-line-outer", isAzurite(plate.top - (0.07 * p + 1.5)));
       }
     }
   };
@@ -6504,9 +6597,9 @@ async function freeD(entry) {
      new word. After a minute and a quarter the page changes by itself from the sheet of 13,000 words to that of
      60,000; if your finger is on the trackpad then, the blue line leaves the word, and comes back on the new sheet as
      your finger moves. Press <kbd>W</kbd> each time a click or a lift lands on a word you did not mean. Press
-     <kbd>M</kbd> to change the mark of the picked word between the lighter plate and the light blue ring.
-     <kbd>=</kbd> and <kbd>-</kbd> bring the sheet nearer and further. The page gives the pad back by itself at the
-     end.</p>`,
+     <kbd>M</kbd> to change the mark of the picked word between the blue plate, the whole tile blue with its characters
+     in white, and the blue ring just inside the tile's edge. <kbd>=</kbd> and <kbd>-</kbd> bring the sheet nearer and
+     further. The page gives the pad back by itself at the end.</p>`,
     () => freeLegD(entry),
   );
   return true;
@@ -6605,7 +6698,7 @@ async function freeLegD(entry) {
       },
       path: () => ({ ...hands.camera }),
       band: () =>
-        `${shown === full ? "60,000" : "13,000"} words. Mark: ${pickMark.which === "plate" ? "lighter plate" : "light blue ring"}. W: a click or lift that went wrong. M: change the mark.`,
+        `${shown === full ? "60,000" : "13,000"} words. Mark: ${pickMark.which === "plate" ? "blue plate" : "blue ring"}. W: a click or lift that went wrong. M: change the mark.`,
       extra: tapsFieldsD(),
     });
   } finally {
@@ -6637,7 +6730,7 @@ async function questionsD(entry) {
   await markAnswer(
     "mark_kept",
     title,
-    "<p>Which mark should the map keep for a picked word? Press <kbd>P</kbd> for the lighter plate, or <kbd>R</kbd> for the light blue ring.</p>",
+    `<p>Which mark should the map keep for a picked word? ${MARK_KEYS_D}</p>`,
     "r",
   );
   return true;

@@ -17,6 +17,25 @@ LEGS_D = ("marks", "click-mid-1", "click-mid-2", "click-tempt", "click-full", "c
 NOTHING_PICKED = ("fingers", "no_record", "no_touch", "leg")
 RULES = ("at_press", "back300")
 
+AZURITE = (30, 90, 168)
+BLANK = (255, 255, 255)
+INK = (0, 0, 0)
+# Each reading of the two marks (SESSION.md, "Round 5d's lines", `marker-check`): what its `expect` is to be (a colour, `mix` for
+# a mix of Azurite and Blank, `own` for the plate's own colour) and the greatest `diff` that is right.
+PICK_STATES = tuple(f"pick-state-{s}" for s in ("filled", "guide", "unmet", "frontier", "inferred", "pattern"))
+MARK_READINGS: dict[str, tuple[tuple[int, int, int] | str, int]] = {
+    "pick-plate": (AZURITE, 0),
+    "pick-plate-line": (AZURITE, 0),
+    "pick-plate-char": (BLANK, 124),
+    "pick-plate-rest": ("mix", 2),
+    "pick-ring": (AZURITE, 0),
+    "pick-ring-line": (AZURITE, 0),
+    "pick-ring-inside": ("own", 2),
+    "pick-line-outer": (AZURITE, 0),
+    **{name: ("mix", 2) for name in PICK_STATES},
+}
+PICK_IN_MARKS = tuple(n for n in MARK_READINGS if n not in PICK_STATES)
+
 
 def d_lines(log: list[Line]) -> list[Line]:
     """The lines of round 5d's legs, each leg from its `leg` line to the line before the next `leg` line, in the log's order (the
@@ -154,8 +173,8 @@ def pick_problems(lines: list[Line]) -> list[str]:
 
 
 def drawn_problems(lines: list[Line], log: list[Line]) -> list[str]:
-    """Each `pick` line's `drawn`: `none` where its `what` is `none` and in `marks`, else `plate` where the last `mark` line before it
-    (in the whole log) says `which=plate` and its own `plate` is `filled`, `ring` otherwise."""
+    """Each `pick` line's `drawn`: `none` where its `what` is `none` and in `marks`, else the `which` of the last `mark` line before it
+    (in the whole log), whatever its own `plate` says. Before any `mark` line the mark is `ring`."""
     out = []
     last_mark = "ring"
     seen = {id(f) for _, f in lines}
@@ -164,9 +183,61 @@ def drawn_problems(lines: list[Line], log: list[Line]) -> list[str]:
             last_mark = f.get("which", last_mark)
         if kind != "pick" or id(f) not in seen:
             continue
-        want = "none" if (f.get("what") == "none" or f.get("leg") == "marks") else ("plate" if last_mark == "plate" and f.get("plate") == "filled" else "ring")
+        want = "none" if (f.get("what") == "none" or f.get("leg") == "marks") else last_mark
         if f.get("drawn") != want:
             out.append(f"pick at {f.get('at')} leg={f.get('leg')}: drawn={f.get('drawn')}, wanted {want}")
+    return out
+
+
+def channels_of(text: str | None) -> tuple[int, int, int] | None:
+    """`r,g,b` as three numbers from 0 to 255, or nothing where it is not that."""
+    parts = (text or "").split(",")
+    if len(parts) != 3 or not all(p.isdigit() and int(p) <= 255 for p in parts):
+        return None
+    return (int(parts[0]), int(parts[1]), int(parts[2]))
+
+
+def apart(a: tuple[int, int, int], b: tuple[int, int, int]) -> int:
+    """The greatest difference of a channel between two colours."""
+    return max(abs(x - y) for x, y in zip(a, b))
+
+
+def from_mix(colour: tuple[int, int, int]) -> float:
+    """How far a colour is from the nearest mix of Azurite and Blank, `a` in steps of 1/255, by the greatest channel difference."""
+    return min(max(abs(x + k / 255 * (y - x) - c) for x, y, c in zip(AZURITE, BLANK, colour)) for k in range(256))
+
+
+def reading_problems(found: list[dict[str, str]], names: tuple[str, ...]) -> list[str]:
+    """The `marker-check` lines of the two marks: exactly one line of each name in `names` and none of another; `got` and `expect`
+    colours; `diff` the greatest channel difference of the two, worked out here, and within the name's bound; and `expect` held to
+    what it is to be (`MARK_READINGS`), so that the page cannot pass by naming the colour it finds. A character on the blue plate
+    is read nearer Blank than Ink as well."""
+    out = []
+    got_names = sorted(f.get("what", "?") for f in found)
+    if got_names != sorted(names):
+        out.append(f"the readings are {got_names}, wanted one each of {sorted(names)}")
+    for f in found:
+        what = f.get("what", "?")
+        if what not in MARK_READINGS:
+            continue
+        wanted, bound = MARK_READINGS[what]
+        got, expect = channels_of(f.get("got")), channels_of(f.get("expect"))
+        if got is None or expect is None:
+            out.append(f"{what}: got={f.get('got')} expect={f.get('expect')}, no reading was made")
+            continue
+        diff = apart(got, expect)
+        if f.get("diff") != str(diff):
+            out.append(f"{what}: diff={f.get('diff')}, but got and expect differ by {diff}")
+        if diff > bound:
+            out.append(f"{what}: got={f.get('got')} is {diff} from expect={f.get('expect')}, over {bound}")
+        if isinstance(wanted, tuple) and expect != wanted:
+            out.append(f"{what}: expect={f.get('expect')}, wanted {','.join(map(str, wanted))}")
+        if wanted == "mix" and from_mix(expect) > 1:
+            out.append(f"{what}: expect={f.get('expect')} is no mix of Azurite and Blank")
+        if wanted == "own" and apart(expect, AZURITE) < 100:
+            out.append(f"{what}: expect={f.get('expect')} is within 100 of Azurite, so it is not the plate's own colour")
+        if what == "pick-plate-char" and apart(got, BLANK) >= apart(got, INK):
+            out.append(f"{what}: got={f.get('got')} is not nearer Blank than Ink")
     return out
 
 

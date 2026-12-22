@@ -779,7 +779,7 @@ The line is written as the next target is shown, 500 ms after the click, or at t
 
 **`answer name=<name> value=<number>`.** Only in a session by hand, as before, and still a number. The new names, each 1 for Y and 0 for N unless said otherwise:
 
-- `mark_seen`: 1 for P (the lighter plate) and 2 for R (the ring). Asked after `marks`, and only where it was not left out.
+- `mark_seen`: 1 for P (the blue plate) and 2 for R (the blue ring). Asked after `marks`, and only where it was not left out.
 - `mark_kept`: 1 or 2, in the same way. Always asked, last.
 - `line_jumped`: whether the blue line ever jumped at a lift or a click in a way that seemed wrong.
 - `click_wrong`: whether a click ever picked a word not meant.
@@ -789,23 +789,44 @@ The four Y/N answers are asked only where free use was sat. `trial_vanished` and
 
 `answer name=mark_kept value=2`
 
-**`marker-check what=<what> tile=<node> got=<r,g,b> expect=<r,g,b> diff=<n>`.** 5b's line, in a scripted run alone, with five more values of `what`, read in round 5d's `marks` (the plan's section 4). In each, `diff` is the greatest difference of a channel between `got` and `expect`.
+**`marker-check what=<what> tile=<node> got=<r,g,b> expect=<r,g,b> diff=<n>`.** 5b's line, in a scripted run alone, with fourteen more values of `what`: eight read in round 5d's `marks`, and six read before it. A session by hand writes none. In each, `got` is the colour of a pixel read back, `expect` the colour it is to be, and `diff` the greatest difference of a channel between the two. A **mix** of Azurite and Blank is `A + a × (B − A)` with one `a` from 0 to 1 for all three channels, A being Azurite `30,90,168` and B Blank `255,255,255`; the mix nearest a pixel is found with `a` in steps of 1/255, as the one whose greatest difference of a channel from the pixel is least.
+
+**In `marks`**, each in the frame that first draws its case. The first target has P and the second R ("The two marks", under `mark`).
 
 | `what` | Read on | At | `expect` | Right at |
 |---|---|---|---|---|
-| `pick-plate` | the first target, with the lighter plate, before any touch | the plate's middle across, 0.15 units above its lower edge | the target's colour veiled, each channel `c + 0.35 × (255 − c)` rounded | `diff` of 1 or less |
-| `pick-plate-line` | the same target, once the line is on it | the same point | the same colour | `diff` of 1 or less |
-| `pick-ring` | the second target, with the ring, before the touch that finds it | the plate's middle across, 1 px below its upper edge (the middle of the ring's width, the plate being filled) | `142,172,212` | `diff` of 1 or less |
-| `pick-ring-line` | the same target, once the line is on it | the same point | `142,172,212` | `diff` of 1 or less |
-| `pick-line-outer` | the same target, once the line is on it | the plate's middle across, 0.07 p + 1.5 px above its upper edge, inside the line | `30,90,168` | `diff` 0 |
+| `pick-plate` | the first target, before any touch | the pixel at the plate's middle across, 0.15 units above its lower edge | `30,90,168` | `diff` 0 |
+| `pick-plate-line` | the same target, once the line is on it | the same pixel | `30,90,168` | `diff` 0 |
+| `pick-plate-char` | the first target, with `pick-plate` | the lightest pixel in the boxes of its characters (0.8 units square about each one's centre): the one whose least channel is greatest | `255,255,255` | `diff` of 124 or less |
+| `pick-plate-rest` | the first target, with `pick-plate` | of all device pixels 1 px or more inside the plate's rounded edge, the one furthest from every mix of Azurite and Blank | the mix nearest to it | `diff` of 2 or less |
+| `pick-ring` | the second target, before the touch that finds it | the pixel at the plate's middle across, half the ring's width below its upper edge | `30,90,168` | `diff` 0 |
+| `pick-ring-line` | the same target, once the line is on it | the same pixel | `30,90,168` | `diff` 0 |
+| `pick-ring-inside` | the second target, with `pick-ring` | of all device pixels 0.5 px or more inside the ring's inner edge, the one nearest to the plate's own colour | the plate's own colour | `diff` of 2 or less |
+| `pick-line-outer` | the second target, with `pick-ring-line` | the plate's middle across, 0.07 p + 1.5 px above its upper edge, inside the line | `30,90,168` | `diff` 0 |
 
-So a scripted run writes five.
+Both marks lie wholly inside the plate, so at `pick-line-outer` only the line under the finger can be blue.
 
-`marker-check what=pick-ring-line tile=w:2207 got=142,172,212 expect=142,172,212 diff=0`
+**Before `marks`**, in the start of round 5d and before the `leg` line of `marks`: six still frames of the sheet `mid` at 48 px to a unit, outside every leg, each centred on its tile with P on it and read once, as `pick-plate-rest` is read and right at the same `diff` of 2 or less. No `leg`, `frame`, `mark` or `pick` line goes with them. The tile of each is the one of `mid` nearest the sheet's middle that is as this table says:
+
+| `what` | The tile |
+|---|---|
+| `pick-state-filled`, `pick-state-guide`, `pick-state-unmet`, `pick-state-frontier`, `pick-state-inferred` | a word of two characters or more, with at least one square behind a character of its own, whose plate is in the state the name ends in, as `plate=` of a `target` line words it |
+| `pick-state-pattern` | a pattern, whatever its state |
+
+Where the page finds no such tile, it writes the line with `tile=none got=none expect=none diff=none`, which is not right.
+
+So a scripted run writes eight in `marks` and six before it.
+
+`marker-check what=pick-ring-line tile=w:2207 got=30,90,168 expect=30,90,168 diff=0`
 
 **`played what=clicks leg=<name> n=<n>`.** The `played` line of 5b, with one value more for `what`: a batch of played clicks, written as the page asks `play_clicks`. A played click down that has its pressure is played with it (the plan's section 3).
 
 ### The new lines, in the order they first appear
+
+**The two marks.** A picked tile is marked in one of two ways, which `which=` of a `mark` line, `mark=` of a `target` line and `drawn=` of a `pick` line name `plate` and `ring`. Azurite is `#1E5AA8` and Blank `#FFFFFF`.
+
+- `plate` is P, **the blue plate**. The tile's plate is filled with Azurite over its whole area, whatever the tile's state: a plate with a scale value, a met tile with no value, an unmet tile, a tile on the frontier, an inferred tile, and a pattern's tile. Nothing in a colour of the scale shows on it, and no edge, band or square behind a character. Its characters, and a pattern's corner marks and dots, are drawn in Blank at full strength from 6.125 px to a unit up, the smallest size of round 5d's legs, `unmet_ink` not applied.
+- `ring` is R, **the blue ring**: a ring just inside the plate's edge, flush with it on every tile, in Azurite at full strength, `clamp(0.3 p, 2, 3)` px wide at `p` px to a unit, which is 2 px at 6.125 and 3 px from 10 up.
 
 **`mark which=<plate or ring> by=<start, answer or key> at=<ms or none> leg=<name or none>`.** The mark of the pick in force. It is written:
 
@@ -869,7 +890,7 @@ An up never picks.
 - It is written directly after the `click` line whose effect is `select`, `move` or `clear` (`by=click`), with `tile` that click's `picked` (`none` for `clear`) and `click_n` its `n`, and after no other `click` line.
 - It is also written where the page's script clears the pick: at the start of every leg of 5d, in its first frame and before the leg takes any message of the pen, before each target of `marks` and of the `click-*` legs, and as `free` changes the sheet (`by=script`, `click_n=none`). Nothing is written where there was nothing to clear.
 - `plate` is the state of the picked tile's plate, as on a `target` line, and `none` where `what=none`.
-- `drawn` is the mark drawn on the picked tile as the line is written. It is `none` where `what=none` and in `marks`, where the pick is not drawn. Elsewhere it is `plate` where the mark in force, which the last `mark` line before it names, is `plate` and `plate=filled`, and `ring` otherwise.
+- `drawn` is the mark drawn on the picked tile as the line is written. It is `none` where `what=none` and in `marks`, where the pick is not drawn. Elsewhere it is the mark in force, the `which` of the last `mark` line before it, whatever `plate` says.
 
 `pick at=33120.6 leg=click-mid-1 what=tile tile=w:4411 by=click click_n=57 drawn=plate plate=filled p=6.125`
 
@@ -1101,7 +1122,7 @@ A session of `round=5d` holds, in this order:
 
 A leg cut short is followed by its `pad on=0` line with a number for `at`. Then, where the owner runs it again, comes a `pad on=1 cause=key at=none` line and the whole leg once more, `free` with both its halves. Where the owner leaves it out, none of its answers follow. A `taps-off why=slow` line may stand wherever a reply said so, and after it no tap is asked for. A `refused` line may stand wherever the owner pressed T where no panel asked for it. No `reply` line, `shader-check`, `look`, `press`, `stop`, `early-touch` or `events-60k` is written in 5d.
 
-A scripted run (`round=all`) holds 5a's, 5b's and 5c's lines as before, its one `trackpad` line, among its start lines, carrying the two new fields. Then come round 5d's lines in the order above, with the played paths of the plan's section 9. It writes no `kept` line for round 5d: the `kept` line that stands at the start of 5c's parts ("The order of a session of round 5c") stands for it, and a session of 5d by hand writes one (item 1 of that order, with `family_rest_ms=150`). It has no `pad on=1` line and no `answer` line. It has `played` lines of touches and clicks, `panel` lines, every `tap` line with `made=0` and `why=no_pad`, and the five `marker-check` lines of `marks`. Its `free` has halves of 10 s and 5 s, so its `show` line of `full` has `at=10000.0`. Its `mark` lines follow the keys it plays: `mark_seen` is passed by P, so a `mark which=plate by=answer` line, and its M a `mark which=ring by=key` line. The `click` lines of its `click-tempt` say `rule=back300`, and every other `click` line of its 5d legs `rule=at_press`, so that clicks are played under each value while `CLICK_RULE` is `at_press`.
+A scripted run (`round=all`) holds 5a's, 5b's and 5c's lines as before, its one `trackpad` line, among its start lines, carrying the two new fields. Then come round 5d's lines in the order above, with the played paths of the plan's section 9. It writes no `kept` line for round 5d: the `kept` line that stands at the start of 5c's parts ("The order of a session of round 5c") stands for it, and a session of 5d by hand writes one (item 1 of that order, with `family_rest_ms=150`). It has no `pad on=1` line and no `answer` line. It has `played` lines of touches and clicks, `panel` lines, every `tap` line with `made=0` and `why=no_pad`, and the six `marker-check` lines of the start of round 5d and the eight of `marks`. Its `free` has halves of 10 s and 5 s, so its `show` line of `full` has `at=10000.0`. Its `mark` lines follow the keys it plays: `mark_seen` is passed by P, so a `mark which=plate by=answer` line, and its M a `mark which=ring by=key` line. The `click` lines of its `click-tempt` say `rule=back300`, and every other `click` line of its 5d legs `rule=at_press`, so that clicks are played under each value while `CLICK_RULE` is `at_press`.
 
 ## The legs
 
@@ -1166,6 +1187,10 @@ session (`scripted=1`) beside any other session; and a session of `round=both` o
 (its sentence says that it is of all the rounds and was not scripted: only a scripted run is). The
 order of the `--session` words decides nothing: the rounds do. A session of round 5c is told by `round=5c` on its
 `session` line, and one of round 5d by `round=5d`, and by nothing else. A session of each of the four rounds may be given together.
+
+**Which session is round 5d's** is one sat on the two marks as "The two marks" has them (under `mark`, in "Round 5d's lines"). The two
+sessions of 22 December 2026, `2026-12-22T13-23-04Z` and `2026-12-22T13-25-31Z`, were sat on the first form of the marks and stopped in
+part 1: neither is round 5d's. They are kept outside the repository as records and are not given to the reckoning.
 
 **What each statement takes from which round.**
 
@@ -1912,14 +1937,14 @@ screen, with its menu and its keys, and writes none of the four lines at the end
 
 **What the scripted run must exercise**, in round 5d's part of one session of `round=all`, under `F6_CURSOR_TRAP=1`. The terms used: a "slide and click" is a played touch put down three tiles to the left of the target, moved to its centre in three steps 100 ms apart, resting 400 ms, then a played click down with its pressure, its up 110 ms later, and the touch's up 35 ms after that. Every played click down has its pressure but the tap-to-click of `click-mid-2` and the last click of `free`. "Past an edge by d" means to a point d mm outside a block, across a side that it shares with a neighbour. Where a path below rests "by a side", it rests at a point 0.5 mm inside that shared side, so that its path to the side and past it is 0.55 mm, under 1.5, whatever the length of the word.
 
-- **`marks`:** P then R, each found by a slide and click, with the five readings.
+- **`marks`:** P then R, each found by a slide and click, with the eight readings.
 - **`click-mid-1`:** the first target by a slide and click. The second is made where the take-back from the press parts from the rule in force. The touch rests 400 ms on the target by its side shared with a neighbour, moves in three steps over 150 ms to 0.05 mm past that side into the neighbour, and clicks 100 ms later. Its `at_press` is the neighbour and its `back300` the target. Under `at_press`, in force here, it picks the neighbour, and the choice is wrong. The lift after it acts and leaves the line on the target, so the pick and the line part after the lift, as the owner may see them part.
 - **`click-mid-2`:** two targets, two clicks.
   1. The first target, from its showing: a slide as in a slide and click, but at the 300th ms of its rest a second played touch is put down 2 tiles away, and the click comes 100 ms after it. The second touch cancels the first by the pen's rule. The click has `how=press`, `fingers=2` and `why=fingers`, and is the first choice, which picks nothing. Both touches lift 35 ms after the click's up.
   2. The second target is shown 500 ms after that click. 600 ms after its showing, a played touch of 48 ms is put down on its centre. 8 ms after that touch's up comes a click without pressure, with its up 14 ms later. With no touch live and no pressure, it has `how=tap`, its `lift_n` names the short touch's lift, whose `up_at` is 8 ms before the click's `down_at`, and it picks the target, as the second choice.
 - **`click-tempt`:** played under the value of `CLICK_RULE` that the other legs are not played under, `back300` while `CLICK_RULE` is `at_press`, so that the scripted run plays clicks under each value (section 2). An `edge` target by a slide and click: both rules pick it. Then a `touching` target, next to the tile the line was left on. A touch goes down on that tile by the side it shares with the target, rests 400 ms, moves over 200 ms to 0.05 mm inside the target's block, and clicks 50 ms later. Its `at_press` is the target and its `back300` the first tile. Under `back300` the take-back acts, picks the first tile, and the choice is wrong. This puts the take-back's known danger in the log, under the rule that would carry it.
 - **`click-full`, `click-12` and `click-48`:** each target by a slide and click.
-- **`free`:** in a scripted run its halves are 10 s and 5 s. The page's script finds, near the stage's centre on `mid`, tiles A and B in one row with paper between them, and a tile N that shares a side with A. A's plate is filled with a scale value and B's is not, so that the picks of steps 6 and 13, made under the lighter plate, say `drawn=ring` on B and `drawn=plate` on A. Each point is reckoned at the camera of its time. Then, from the leg's first frame:
+- **`free`:** in a scripted run its halves are 10 s and 5 s. The page's script finds, near the stage's centre on `mid`, tiles A and B in one row with paper between them, and a tile N that shares a side with A. A's plate is filled with a scale value and B's is not, so that the picks of steps 6 and 13, made under the blue plate, try it on both: each says `drawn=plate`. Each point is reckoned at the camera of its time. Then, from the leg's first frame:
   1. a `down` on A, at 500 ms;
   2. moves onto the paper, at 800 ms;
   3. back onto A, at 1,100 ms: no `select` line and no `pass` line;
@@ -1937,7 +1962,7 @@ screen, with its menu and its keys, and writes none of the four lines at the end
   15. a touch put down on B at 9,600 ms that stays down across the change of sheet at 10,000 ms, with three presses: the first held across the change, the second made while the touch has not moved since it, the third after it has moved onto `full`. The touch's `down` puts the line on B (`select … by=down` and its `pass`, as in step 1). The pick in force is A's, made at step 13: the keys W and M of step 14 change no pick.
      1. At 9,800 ms, with the touch resting on B (200 ms old: a young touch), a click down with its pressure: the press held across the change. Its up is not played until after the change (below). The down writes:
         - `click n=N+4 leg=free edge=down … how=press fingers=1 pressure_ms=0 early=0 before=A at_press=B raw=B earlier=B young=1 path_mm=0 depth_mm=0 since_ms=200 cam=0 rule=at_press back300=B back150=B back100=B longest=B lift_n=none picked=B effect=move why=none p=<the size after step 12's key =>`, where N is the number of the first click of `free` (step 6), so that the held press is the fifth click of the leg. `young=1` because the touch has no sample 300 ms before the press and its window is cut to its first sample, and so `earlier`, `path_mm` 0 and `depth_mm` 0 (the only sample lies inside B's block). `back300` is `at_press` since `earlier` is not another tile. `since_ms` is the press's time less the `down`'s, about 200, since the `down` changed the line from A to B. `longest` is read over the touch's record alone, where the line stood on B throughout. The test holds none of `since_ms`, `longest` and `p` to a value;
-        - directly after it, `pick … leg=free what=tile tile=B by=click click_n=N+4 drawn=ring plate=<B's plate, not filled> p=<the same>`: the mark in force after step 14's M is `ring`, and B's plate is not filled, so it is `ring` whichever way it is told;
+        - directly after it, `pick … leg=free what=tile tile=B by=click click_n=N+4 drawn=ring plate=<B's plate, not filled> p=<the same>`: the mark in force after step 14's M is `ring`;
         - no `tap` line, no `family` line and no `select` line (a click asks for no tap, lights no family and does not move the line). `pad.jsonl` holds a `pressure` line and a `click` line with `edge=down` at the same `t`.
      2. At 10,000 ms the page changes the sheet. It clears the line and the pick with, in this order, `select … leg=free what=none tile=none by=script` (B to nothing), `pick … leg=free what=none tile=none by=script click_n=none drawn=none plate=none` (B to nothing), and then `show sheet=full at=10000.0 p=6.125`. It forgets the down in hand (item 8 of the pick) and the last lift (item 7), and empties the touch's record, keeping the touch in hand. These last write no line.
      3. At 10,100 ms the up of the press of part 1 (100 ms after the change, 50 ms before the next click's down). It writes no line in `session.log`: no `click … edge=up` line of number N+4 stands anywhere in the log, and no `lift` line comes of it, as the touch has not lifted. `pad.jsonl` holds its `click` line with `edge=up` (and `stage_max` 1). The test reads the pad's `click` lines, and the up lies after the down of part 1 and before the down of part 4.
@@ -1978,12 +2003,12 @@ parts of 5d to be played (its list is in "What a scripted run must show"). The c
   `move` where `picked` is another tile than `before`, `keep` where it is `before`, `clear` where `picked` is `none` and `before` is a
   tile, and `none` otherwise. A `pick` line with `by=click` whose `tile` is the click's `picked` (`none` for `clear`) and whose
   `click_n` is the click's `n` stands directly after each `click` line whose effect is `select`, `move` or `clear`, and after no other
-  `click` line. Each `pick` line's `drawn` is `none` where its `what` is `none` and in `marks`, and elsewhere `plate` where the last `mark`
-  line before it says `which=plate` and the `pick` line's own `plate` is `filled`, and `ring` otherwise.
+  `click` line. Each `pick` line's `drawn` is `none` where its `what` is `none` and in `marks`, and elsewhere the `which` of the last `mark`
+  line before it, whatever the `pick` line's own `plate` says.
 - The played clicks of `free` give, in their order, the effects `select`, `keep`, `clear`, `select`, `move`, `none` and `select`,
   the fifth the press held across the change of sheet, the sixth with `why=no_record`, the last with `how=unknown`, and every
   other with `how=press`; its first and fourth picks, made
-  under the lighter plate, say `drawn=ring` (on B, a plate that is not filled) and `drawn=plate` (on A, a filled one). `free`'s played
+  under the blue plate, both say `drawn=plate`, the first on B, a plate that is not filled, and the fourth on A, a filled one. `free`'s played
   press along a slide has one `click` line with `edge=down` and one with `edge=up` (the same `n`) whose `at_release` differs from the
   down's `at_press` and whose `slid_mm` is more than 1. The touch kept down across the change of sheet writes, at its first move onto a
   tile of `full`, a `select` line with `by=move` and `what=tile`, after the `show` line of `full`; and before that `show` line the page's
@@ -2128,8 +2153,8 @@ first named tile, in the first frame that draws it (`ring`), and of the line rou
 selected (`selected`). `expect` is Azurite, and `diff` the greatest difference of a channel between `got` and
 it. Right is `diff=0`.
 `marker-check what=ring tile=w00417 got=30,90,168 expect=30,90,168 diff=0`
-Round 5d's `marks` writes five more (`pick-plate`, `pick-plate-line`, `pick-ring`, `pick-ring-line` and `pick-line-outer`: "Round
-5d's lines", under `marker-check`), of which the first four are right at a `diff` of 1 or less and `pick-line-outer` at 0.
+Round 5d writes fourteen more, six in its start and eight in `marks`; "Round 5d's lines", under `marker-check`, names them and says
+what is right.
 Round 5c's `named-rings-1` and `named-rings-2` write four more of these each (`ring-heavy`, `ring-heavy-outer`,
 `ring-thin` and `ring-thin-outer`; "Round 5c's lines", under `marker-check`), of which `ring-thin-outer` is right at a
 `diff` of 100 or more and not at 0.

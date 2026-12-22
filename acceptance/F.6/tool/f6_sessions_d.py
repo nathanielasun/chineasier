@@ -184,7 +184,7 @@ class LegWriter:
         )
         if effect in ("select", "move", "clear"):
             out.append(
-                f"pick at={fmt(at)} leg={name} what=tile tile={picked} by=click click_n={k} drawn=plate plate=filled p={fmt(p)}"
+                f"pick at={fmt(at)} leg={name} what=tile tile={picked} by=click click_n={k} drawn={'none' if name == 'marks' else 'plate'} plate=filled p={fmt(p)}"
             )
         if row["up"]:
             release = "none" if row["at_release"] is None else tile(row["at_release"], name, n)  # type: ignore[arg-type]

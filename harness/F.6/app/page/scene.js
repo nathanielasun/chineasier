@@ -6,10 +6,10 @@
 
 import { Batch, intoSquares, runsIn } from "./batch.js";
 import * as S from "./shaders.js";
-import { GUIDE, BLANK, scaleColour, strength, channels, clamp } from "./draw.js";
+import { GUIDE, BLANK, scaleColour, strength, clamp } from "./draw.js";
 import { marksOf, ownStrengths } from "./marks.js";
 import { Lights, LINE_FLOATS } from "./families.js";
-import { PICK_VEIL, AZURITE_LIGHT } from "./kept.js";
+import { PICK_RING } from "./kept.js";
 
 /** File 08 section 4.16's values that the owner does not set. */
 export const P_NEAR = 48;
@@ -51,18 +51,8 @@ export function plateWord(state) {
   return "unmet";
 }
 
-/**
- * A colour veiled toward Blank by `by`, as the lighter plate is drawn (the plan of round 5d, section 4):
- * each sRGB channel c becomes `c + by × (255 − c)`, rounded to a whole of 255.
- */
-export function veiled(colour, by = PICK_VEIL) {
-  const [r, g, b] = channels(colour).map((c) => Math.round(c + by * (255 - c)));
-  return (r << 16) | (g << 8) | b;
-}
-
-/** Azurite, `#1E5AA8`, and Azurite light, `#8EACD4`, as the marker shader's `uInk` takes them. */
-const INK_AZURITE = [30 / 255, 90 / 255, 168 / 255];
-const INK_AZURITE_LIGHT = channels(AZURITE_LIGHT).map((c) => c / 255);
+/** The width of the blue ring, round 5d's mark R, in px at `p` px to a unit (`PICK_RING`). */
+export const pickRingPx = (p) => clamp(PICK_RING.share * p, PICK_RING.least, PICK_RING.most);
 
 /** A character's own square for its state, or null where it has none (an unmet character). */
 function squareOf(state) {
@@ -137,12 +127,12 @@ export class Scene {
      */
     this.picked = -1;
     /**
-     * Round 5d's two marks (the plan of round 5d, section 4), each `plate` (P, the lighter plate) or
-     * `ring` (R, the light blue ring just inside the plate's edge), which the page sets: `marked`, by
+     * Round 5d's two marks (harness/F.6/SESSION.md, "The two marks"), each `plate` (P, the blue plate) or
+     * `ring` (R, the blue ring just inside the plate's edge), which the page sets: `marked`, by
      * `ord` or -1, the target of the leg `marks`, drawn with `markedWith`, its own mark; and the pick,
      * drawn with `pickedWith`, the mark in force, where `pickShown`, which is false in `marks`, whose
-     * pick is not drawn. P is drawn only on a plate filled with a scale value; on any other plate R
-     * stands in its place. The marked target is drawn in place of the pick where both are set.
+     * pick is not drawn. Either is drawn on every tile, whatever its state. The marked target is drawn in
+     * place of the pick where both are set.
      */
     this.marked = -1;
     this.markedWith = "ring";
@@ -155,14 +145,12 @@ export class Scene {
     this.ringHeavy = null;
     this.selLine = null;
     /**
-     * Round 5d's marks as drawn (`addMarkers`): `pickRing`, R, one more line of the marker shader, and
-     * `pickPlate`, P, a batch of one plate drawn with the plates' shaders, whose one instance is written
-     * where its tile or colour changes (`aimPick`); and what the frame draws of them, `pickDrawn`, `plate`,
-     * `ring` or `none`, on `pickTile`.
+     * Round 5d's marks as drawn: `pickRing`, R, one more line of the marker shader (`addMarkers`); P has
+     * no batch of its own, being the picked tile's own plate, characters and signs in P's colours, by the
+     * uniform `uPicked` (`aimPick`); and what the frame draws of them, `pickDrawn`, `plate`, `ring` or
+     * `none`, on `pickTile`.
      */
     this.pickRing = null;
-    this.pickPlate = null;
-    this.pickPlateHolds = { tile: -1, colour: -1 };
     this.pickDrawn = "none";
     this.pickTile = -1;
     /** Round 5b's families as they light and go out (`addFamilies`), or null. */
@@ -432,18 +420,15 @@ export class Scene {
    * Round 5c adds the heavier ring (the plan of round 5c, section 7): its inner edge 0.11 units
    * outside the plate, where the ring of 4.6 stands, and 3 px wide at every size.
    *
-   * Round 5d adds its two marks (the plan of round 5d, section 4), each one draw: R, the light blue ring,
-   * one more line of the same shaders in Azurite light, its `uLine` set each frame by `aimPickRing`; and
-   * P, the lighter plate, a batch of one plate drawn with the plates' own shaders, whose one instance is
-   * the picked plate with its fill veiled (`aimPick`). Each line's colour is its own `uInk`: Azurite for
-   * the three lines of rounds 5b and 5c.
+   * Round 5d adds its mark R, the blue ring, one more line of the same shaders inside the plate, its
+   * `uLine` set each frame by `aimPickRing`. Its other mark, P, the blue plate, is no line and has no draw
+   * of its own (`aimPick`).
    */
   addMarkers(renderer) {
-    const marker = (name, line, ink = INK_AZURITE) => {
+    const marker = (name, line) => {
       const group = new this.PIXI.UniformGroup({
         uBox: { value: new Float32Array(4), type: "vec4<f32>" },
         uLine: { value: new Float32Array(line), type: "vec4<f32>" },
-        uInk: { value: new Float32Array(ink), type: "vec3<f32>" },
       });
       const batch = new Batch(this.PIXI, {
         name: `${this.name}-${name}`,
@@ -463,19 +448,7 @@ export class Scene {
     this.ring = marker("ring", [0.11, 0.045, 1.5, 3]);
     this.ringHeavy = marker("ring-heavy", [0.11, 0, 3, 3]);
     this.selLine = marker("selected", [0.07, 0.11, 3, 6]);
-    this.pickRing = marker("pick-ring", [0, 0, 2, 2], INK_AZURITE_LIGHT);
-    this.pickPlate = new Batch(this.PIXI, {
-      name: `${this.name}-pick-plate`,
-      means: this.batchMeans,
-      texels: 1,
-      data: new Float32Array(4),
-      count: 1,
-      vertex: S.PLATE_VERTEX,
-      fragment: S.BOX_FRAGMENT,
-      frame: this.frame,
-    });
-    this.added.push(this.pickPlate);
-    this.pickPlate.prime(renderer);
+    this.pickRing = marker("pick-ring", [0, 0, 2, 2]);
     renderer.resetState();
   }
 
@@ -523,34 +496,34 @@ export class Scene {
   }
 
   /**
-   * Round 5d's R on `tile`, or on nothing where it is -1, at the frame's `p` (the plan of round 5d,
-   * section 4): its block, and its `uLine`, `[−(e + w)/p, 0, w, w]`. w, the ring's width, is
-   * `clamp(0.16 p, 2, 4.5)` px; e, the plate's own edge, is `clamp(0.16 p, 1.5, 4.5)` on an inferred
-   * plate (kind 1), `clamp(0.08 p, 1, 2)` on the frontier (kind 2), and 0 on any other, so that the
-   * inferred band and the frontier's edge of Ink stay whole outside the ring.
+   * Round 5d's R on `tile`, or on nothing where it is -1, at the frame's `p`: its block, and its `uLine`,
+   * `[−w/p, 0, w, w]`, w being the ring's width (`pickRingPx`). The ring stands flush with the plate's edge
+   * on every tile, so it covers the edge of Ink of a tile on the frontier, and an inferred tile's band as
+   * far as the ring is wide.
    */
   aimPickRing(tile) {
     this.aimMarker(this.pickRing, tile);
     if (tile < 0) return;
     const p = this.frame.uniforms.uP;
-    const w = clamp(0.16 * p, 2, 4.5);
-    const kind = this.plates[tile].kind;
-    const e = kind === 1 ? clamp(0.16 * p, 1.5, 4.5) : kind === 2 ? clamp(0.08 * p, 1, 2) : 0;
+    const w = pickRingPx(p);
     const line = this.pickRing.group.uniforms.uLine;
-    line[0] = -(e + w) / p;
+    line[0] = -w / p;
     line[1] = 0;
     line[2] = w;
     line[3] = w;
   }
 
   /**
-   * What the frame draws of round 5d's marks, set as it is prepared, once `p` is (the plan of round 5d,
-   * section 4): the marked target with its own mark where there is one, else the pick with the mark in
-   * force where the pick is shown, else nothing; P only on a plate filled with a scale value, and R in
-   * its place on any other. P's one instance, the plate with its fill veiled (`veiled`), is written to
-   * the graphics chip only where its tile or its colour changes.
+   * What the frame draws of round 5d's marks, set as it is prepared, once `p` is: the marked target with its
+   * own mark where there is one, else the pick with the mark in force where the pick is shown, else nothing.
+   * Under P, `uPicked` names the tile's block, by which the shaders draw the block's own plate in Azurite,
+   * its characters and signs in Blank, and none of its squares. A change of the pick writes no buffer.
+   * `uPicked` is cleared first, whatever the scene has: every sheet's scene reads the one group of
+   * uniforms, and a block left on by another sheet would be drawn on this one.
    */
   aimPick() {
+    const block = this.frame.uniforms.uPicked;
+    block.fill(0);
     if (!this.pickRing) return;
     let tile = -1;
     let which = "none";
@@ -561,19 +534,14 @@ export class Scene {
       tile = this.picked;
       which = this.pickedWith;
     }
-    if (which === "plate" && this.plateWords[tile] !== "filled") which = "ring";
     this.pickTile = tile;
     this.pickDrawn = tile >= 0 ? which : "none";
     this.aimPickRing(this.pickDrawn === "ring" ? tile : -1);
     if (this.pickDrawn !== "plate") return;
-    const colour = veiled(this.plates[tile].colour);
-    const holds = this.pickPlateHolds;
-    if (holds.tile !== tile || holds.colour !== colour) {
-      this.pickPlate.store.set([this.ti[tile], this.tj[tile], this.tw[tile] * 4 + this.plates[tile].kind, colour]);
-      this.pickPlate.send(1);
-      holds.tile = tile;
-      holds.colour = colour;
-    }
+    block[0] = this.ti[tile];
+    block[1] = this.tj[tile];
+    block[2] = this.tw[tile];
+    block[3] = 1;
   }
 
   /** Sends every batch's buffers and textures to the graphics chip. */
@@ -593,11 +561,10 @@ export class Scene {
     if (sr > 0) d.stitches = this.stitchesBatch.draw(renderer, runs.stitches);
     // 4, the families' threads, those leaving and then those arriving.
     if (lights) lights.drawThreads(renderer, false);
+    // The plates, the blue plate of round 5d among them (`aimPick`); and then round 5d's other mark, the
+    // ring, straight after them and before all that is drawn on them.
     d.plates = this.platesBatch.draw(renderer, runs.plates);
-    // Round 5d's mark, P or R (`aimPick`), straight after the plates and before all that is drawn on
-    // them, so that it hides nothing.
-    if (this.pickDrawn === "plate") this.pickPlate.drawWhole(renderer);
-    else if (this.pickDrawn === "ring") this.pickRing.batch.drawWhole(renderer);
+    if (this.pickDrawn === "ring") this.pickRing.batch.drawWhole(renderer);
     // 7, where the characters are not in full, the threads once more over the plates, at the
     // strength by which the characters are absent, which the shader gives from `p`.
     if (lights && sr < 1) lights.drawThreads(renderer, true);
