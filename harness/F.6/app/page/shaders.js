@@ -5,6 +5,9 @@
 
 import { FRAGMENT_HEAD } from "./batch.js";
 
+/** Azurite of file 07 section 4.20, `#1E5AA8`, the program's hand, as GLSL's colour. */
+const AZURITE = "vec3(30.0, 90.0, 168.0) / 255.0";
+
 /** A rounded box's signed distance, in px: negative inside. */
 const ROUND_BOX = `
 float roundBox(vec2 p, vec2 half_, float r) {
@@ -18,7 +21,8 @@ float roundBox(vec2 p, vec2 half_, float r) {
  * the colour is 0xRRGGBB, and kind is 0 for a plate filled with the colour, 1 for a Blank plate
  * with a band of the colour `clamp(0.16 p, 1.5, 4.5)` px wide (a value inferred), and 2 for a
  * Blank plate with an edge of Ink `clamp(0.08 p, 1, 2)` px wide (the frontier). The plate stands
- * 0.3 units inside its block, with corners of radius 0.2 units.
+ * 0.3 units inside its block, with corners of radius 0.2 units. The plate of the block `uPicked`, round
+ * 5d's blue plate, is filled with Azurite whatever its kind, with no band and no edge.
  */
 export const PLATE_VERTEX = `
 out vec2 vLocal;
@@ -54,6 +58,10 @@ void main() {
     vFill = vec3(1.0);
     vEdge = vec4(0.0, 0.0, 0.0, clamp(0.08 * uP, 1.0, 2.0));
   }
+  if (uPicked.w > 0.5 && I0.xy == uPicked.xy) {
+    vFill = ${AZURITE};
+    vEdge = vec4(0.0);
+  }
 }`;
 
 /**
@@ -80,7 +88,7 @@ void main() {
  * whose own node is met. One texel an instance: (x, y, colour, kind), the slot's centre in
  * units, and kind 0 for a square filled with the colour, 1 for a Blank square with a band of the
  * colour (a value inferred). The square is 0.96 units on a side, with corners of radius 0.14
- * units, at the strength by `squares_px`.
+ * units, at the strength by `squares_px`. None is drawn on the blue plate.
  */
 export const SQUARE_VERTEX = `
 out vec2 vLocal;
@@ -97,7 +105,7 @@ void main() {
   float room = 1.0 / uRatio;
   vec2 a = c - half_ - room;
   vec2 b = c + half_ + room;
-  if (vAlpha <= 0.0 || offStage(a, b)) { gl_Position = OUTSIDE; return; }
+  if (vAlpha <= 0.0 || offStage(a, b) || inPicked(I0.xy)) { gl_Position = OUTSIDE; return; }
   vec2 s = mix(a, b, aCorner);
   gl_Position = toClip(s);
   vLocal = s - c;
@@ -118,7 +126,8 @@ void main() {
  * (x, y, cell, inks), the slot's centre in units, the glyph's cell on the page, and its two
  * inks as the code of the ink on its plate and four times the code of the ink on its own
  * square (0 Ink, 1 Blank, 2 Ink at `unmet_ink`). The ink moves from the one to the other as
- * the squares come, and the glyph is drawn at the strength by `read_px`. The quad is the
+ * the squares come, and the glyph is drawn at the strength by `read_px`; on the blue plate it is
+ * Blank whatever its inks, by `inked`. The quad is the
  * glyph's cell, scaled with the height of a character; the one instance `uSolid` is drawn with
  * the atlas's solid cell instead (statement 11), and none where it is -1.
  * `uAtlas` is (cells to a row, the cell's side in texels, the page's side in texels, the solid
@@ -146,7 +155,7 @@ void main() {
   vUv = (vec2(col, row) + aCorner) * uAtlas.y / uAtlas.z;
   int codes = int(I0.w + 0.5);
   vec4 k = mix(ink(codes & 3), ink(codes >> 2), squaresStrength());
-  vInk = vec4(k.rgb, k.a * sr);
+  vInk = inked(k, I0.xy, sr);
 }`;
 
 export const CHAR_FRAGMENT = `${FRAGMENT_HEAD}
@@ -203,7 +212,8 @@ void main() {
 
 /**
  * A pattern's signs (4.6): its two corner marks and the three dots of each gap, in the ink of
- * its characters, at the strength by `read_px`. One texel an instance: (x, y, kind, ink), with
+ * its characters, at the strength by `read_px`, and in Blank on the blue plate as they are (`inked`).
+ * One texel an instance: (x, y, kind, ink), with
  * kind 0 for the mark by the plate's upper left corner, (x, y) the point where its two lines
  * meet, 0.13 units inside the plate's corner; 1 for the mark by its lower right corner; and 2
  * for a gap, (x, y) its slot's centre. A mark's lines are 0.3 units long and `clamp(0.05 p, 1,
@@ -243,8 +253,7 @@ void main() {
   if (sr <= 0.0 || offStage(a, b)) { gl_Position = OUTSIDE; return; }
   vLocal = mix(lo, hi, aCorner);
   gl_Position = toClip(c + vLocal * turn);
-  vec4 k = ink(int(I0.w + 0.5));
-  vInk = vec4(k.rgb, k.a * sr);
+  vInk = inked(ink(int(I0.w + 0.5)), I0.xy, sr);
 }`;
 
 export const SIGN_FRAGMENT = `${FRAGMENT_HEAD}
@@ -297,9 +306,6 @@ void main() {
   if (a <= 0.0) discard;
   finalColor = vec4(vec3(0xC8, 0xCB, 0xC7) / 255.0 * a, a);
 }`;
-
-/** Azurite of file 07 section 4.20, `#1E5AA8`, the program's hand, as GLSL's colour. */
-const AZURITE = "vec3(30.0, 90.0, 168.0) / 255.0";
 
 /**
  * A line round one tile's plate, drawn from uniforms alone, so that moving it writes no buffer

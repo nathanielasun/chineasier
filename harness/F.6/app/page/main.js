@@ -60,7 +60,7 @@ import { makeApplication, readPixel, channels, strength, clamp, PAPER, BLANK } f
 import { Atlas, HEIGHT as ATLAS_HEIGHT } from "./atlas.js";
 import { KEPT, FAMILY_REST_MS, FADE_MS, marksOf, CLICK_RULE, TAKE_BACK, TAPS_D, AZURITE_LIGHT } from "./kept.js";
 import { drawPictures, pictureSource } from "./marks.js";
-import { Scene, P_NEAR, SQUARES_PX, SLID_KINDS, veiled } from "./scene.js";
+import { Scene, P_NEAR, SQUARES_PX, SLID_KINDS } from "./scene.js";
 import { frameUniforms } from "./batch.js";
 import { runTrials, aimAt } from "./trial.js";
 import { HitTable, Finger, touchSelects, padToSheet, sheetToPad, offBlock, takeBack, pickOf, ruleOf, lineAt, pathBetween, cut3 } from "./select.js";
@@ -1016,14 +1016,13 @@ function liftD(scene, event) {
 /**
  * Changes the pick of `scene` to `tile` (by `ord`, -1 for none) and writes its `pick` line: `by` is
  * `click`, with the click's number, or `script`. `drawn` is `none` where nothing is picked and in
- * `marks`, where the pick is not drawn; elsewhere `plate` where the mark in force is the plate and the
- * tile's plate is filled, and `ring` otherwise.
+ * `marks`, where the pick is not drawn; elsewhere it is the mark in force, whatever the tile's state.
  */
 function setPick(scene, tile, by, clickN, at) {
   scene.picked = tile;
   const what = tile >= 0 ? "tile" : "none";
   const plate = tile >= 0 ? scene.plateWords[tile] : "none";
-  const drawn = what === "none" || running.name === "marks" ? "none" : pickMark.which === "plate" && plate === "filled" ? "plate" : "ring";
+  const drawn = what === "none" || running.name === "marks" ? "none" : pickMark.which;
   line("pick", { at, leg: running.name, what, tile: nodeOf(scene, tile), by, click_n: orNone(clickN), drawn, plate, p: running.camera.p });
 }
 
@@ -5785,7 +5784,8 @@ async function startD() {
 
 /**
  * Draws `scene` twice outside any leg, with round 5d's two marks on a filled plate far off the stage:
- * the lighter plate and then the light blue ring, so that the graphics chip has made their programs.
+ * the blue plate, which the scene's own programs draw, and then the light blue ring, so that the graphics
+ * chip has drawn with every program that a mark needs.
  */
 function warmMarks(scene) {
   const camera = { cx: 0, cy: 0, p: MIDDLE_OF_READ };
@@ -6285,8 +6285,8 @@ async function countedD(entry) {
   /**
    * A scripted run reads back, in `marks`, the five pixels of its two marks (harness/F.6/SESSION.md,
    * `marker-check`), each in the frame that first draws it so: P on the first target before any touch
-   * and once the line is on it, at the plate's middle across 0.15 units above its lower edge, its fill
-   * veiled; R on the second before the touch that finds it and once the line is on it, 1 px below the
+   * and once the line is on it, at the plate's middle across 0.15 units above its lower edge, Azurite;
+   * R on the second before the touch that finds it and once the line is on it, 1 px below the
    * plate's upper edge, in the middle of the ring's width; and with the line on it the line's own pixel,
    * 0.07 p + 1.5 px above that edge, Azurite.
    */
@@ -6311,9 +6311,8 @@ async function countedD(entry) {
     const top = stageY(2 * scene.tj[t] + 0.3);
     if (target.mark === "plate") {
       const low = stageY(2 * scene.tj[t] + 1.7 - 0.15);
-      const expect = channels(veiled(scene.plates[t].colour));
-      if (first && !on) readAt("pick-plate", t, x, low, expect);
-      if (on) readAt("pick-plate-line", t, x, low, expect);
+      if (first && !on) readAt("pick-plate", t, x, low, AZURITE);
+      if (on) readAt("pick-plate-line", t, x, low, AZURITE);
     } else {
       const light = channels(AZURITE_LIGHT);
       if (first && !on) readAt("pick-ring", t, x, top + 1, light);
