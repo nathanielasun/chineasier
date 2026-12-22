@@ -2466,6 +2466,7 @@ Settings are the one part of the program written in English. They open with Comm
 | | Motion: as the system, or reduced | `lesson.motion` |
 | Pinyin | The pinyin tool. The map's search offers it as well, once (file 08 section 4.14). | `pinyin.use` (file 04) |
 | Map | Use a pointer on the map. It changes nothing in a lesson. | `map.pointer` (file 08 section 4.8) |
+| | The trackpad's knock as the finger comes onto each tile of the map: on or off | `map.knock` (file 08 section 4.8) |
 | Profiles | Create, switch, rename, duplicate, archive, export, import, delete, and a guest | The profile commands of file 02 |
 | About | The content version, the state of the speech service and of its proof, and the credits | |
 
