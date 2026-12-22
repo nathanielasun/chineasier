@@ -112,16 +112,6 @@ sha256 = "5b801605428d47feec8c7ec5c60cf80278523cb2c9ae1cf5122013d01e3a304a"
 licence = "MIT"
 retrieved_on = "2026-12-22"
 
-[[source]]
-id = "dong-chinese"
-name = "Dong Chinese character dictionary, as the npm package dong-chinese-dictionary-data carries it"
-version = "1.20251225.1"
-url = "https://registry.npmjs.org/dong-chinese-dictionary-data/-/dong-chinese-dictionary-data-1.20251225.1.tgz"
-file = "dong-chinese-dictionary-data-1.20251225.1.tgz"
-sha256 = "1a15aa0d3ff56d8f215d3e7ae64c85f7aeec7178894001a8d189faa06c02138b"
-licence = "The package's own code is MIT. The data keeps its source's licence, which a look-up read as CC BY-SA 4.0; not yet read from the source's own page"
-retrieved_on = "2026-12-22"
-
 [[model]]
 id = "swift-f0"
 name = "SwiftF0 pitch model"
