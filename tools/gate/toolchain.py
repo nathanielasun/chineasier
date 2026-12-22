@@ -64,6 +64,9 @@ from documents import Failure
 PROGRAM_CRATES = ("chineasier", "contracts", "graph", "learner", "lesson", "ink", "trackpad")
 ACCEPTANCE_CRATES = "acceptance-*"
 PYTHON_PACKAGES = ("pipeline", "speech")
+# What runs a tool in the environment of the Python package in whose folder it is started,
+# with nothing fetched and nothing installed. `seams.py` starts the pipeline's Python with it.
+UV = ("uv", "run", "--offline", "--no-sync")
 # Where vitest leaves its report, inside `app/`, and pytest its report in JUnit's XML,
 # inside each Python package. Git ignores both folders: `app/.vitest/` by its name, and
 # `.pytest_cache/`, pytest's own folder, wherever it is.
@@ -118,17 +121,16 @@ def commands() -> list[Command]:
         ),
         Command("web", ("pnpm", "exec", "vitest", "run", "--reporter=json", f"--outputFile={VITEST_REPORT}"), "app"),
     ]
-    uv = ("uv", "run", "--offline", "--no-sync")
     # pytest leaves a report of every test it ran, which `check_unread` holds the files of
     # tests against; and it runs what it collected even where a file of tests cannot be
     # collected, so that the report names every file that it could.
     pytest = ("pytest", "--tb=line", "-q", "-p", "no:cacheprovider", "--continue-on-collection-errors")
     for package in PYTHON_PACKAGES:
         found += [
-            Command(package, (*uv, "ruff", "format", "--check", "."), package),
-            Command(package, (*uv, "ruff", "check", "--output-format=concise", "."), package),
-            Command(package, (*uv, "mypy"), package),
-            Command(package, (*uv, *pytest, f"--junitxml={PYTEST_REPORT}"), package),
+            Command(package, (*UV, "ruff", "format", "--check", "."), package),
+            Command(package, (*UV, "ruff", "check", "--output-format=concise", "."), package),
+            Command(package, (*UV, "mypy"), package),
+            Command(package, (*UV, *pytest, f"--junitxml={PYTEST_REPORT}"), package),
         ]
     return found
 

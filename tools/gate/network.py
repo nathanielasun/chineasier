@@ -42,7 +42,7 @@ import json
 import re
 import subprocess
 from collections import deque
-from collections.abc import Mapping, Set
+from collections.abc import Iterator, Mapping, Set
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -709,19 +709,26 @@ def check_modules(root: Path) -> list[Failure]:
 
 
 def check_sources(root: Path) -> list[Failure]:
-    """`check_addresses` on every file of `SOURCES` that git tracks or would track, but those
-    that are a picture, a font or a sound by their names (`NOT_TEXT`)."""
+    """`check_addresses` on every file of `SOURCES` that git tracks or would track and that
+    is text."""
     failures: list[Failure] = []
-    for path in toolchain.files_of(root, list(SOURCES)):
-        if path.lower().endswith(NOT_TEXT):
-            continue
-        text, unread = read(root, path)
+    for path, text, unread in texts(root, list(SOURCES)):
         failures += unread + check_addresses(path, text)
     return failures
 
 
-def read(root: Path, path: str) -> tuple[str, list[Failure]]:
-    """The text of one of the files that the check reads, and a failure that names it where it
+def texts(root: Path, folders: list[str], check: str = CHECK) -> Iterator[tuple[str, str, list[Failure]]]:
+    """Each file of the folders that git tracks or would track, but those that are a picture,
+    a font or a sound by their names (`NOT_TEXT`), with what `read` gives of it for the check
+    of the name `check`. `english.py` reads the web view's files with it."""
+    for path in toolchain.files_of(root, folders):
+        if not path.lower().endswith(NOT_TEXT):
+            text, unread = read(root, path, check)
+            yield path, text, unread
+
+
+def read(root: Path, path: str, check: str = CHECK) -> tuple[str, list[Failure]]:
+    """The text of one of the files that a check reads, and a failure that names it where it
     cannot be read or is not UTF-8: the check would otherwise pass over what it holds. A file
     that is not UTF-8 is read all the same, each byte that is not taken as a mark of its own,
     so that one stray byte hides nothing else in it. A file that git tracks and that is no
@@ -732,10 +739,10 @@ def read(root: Path, path: str) -> tuple[str, list[Failure]]:
         return "", []
     except OSError as error:
         message = f"the file cannot be read, so the check cannot tell what it holds: {error.strerror or error}"
-        return "", [Failure(CHECK, path, 0, message)]
+        return "", [Failure(check, path, 0, message)]
     try:
         return data.decode("utf-8"), []
     except UnicodeDecodeError as error:
         line = data.count(b"\n", 0, error.start) + 1
         message = "the file is not UTF-8: a byte on this line cannot be read as text, and could hide what the check looks for"
-        return data.decode("utf-8", errors="replace"), [Failure(CHECK, path, line, message)]
+        return data.decode("utf-8", errors="replace"), [Failure(check, path, line, message)]

@@ -14,8 +14,7 @@ The reason is then on standard error, one line of it for an exception, and nothi
 printed to standard output.
 
 What is owed fails nothing and is printed only when `--owed` asks for it, after the
-failures, as lines whose check is `owed`: the tests of the units that are owed, then the
-checks that section 6 of the outline gives the gate and that are not built yet (`owed.py`).
+failures, as lines whose check is `owed`: the tests of the units that are owed.
 
 At a terminal the gate says what it is doing: where standard error is a terminal, a line
 there names each part of the work as it begins, and one more at the end gives the time it
@@ -24,10 +23,11 @@ written, and standard output is the same either way.
 
 `docs/orchestration/README.md` section 6 says what the gate decides and which parts it
 gains as the program is built. Today it has the checks of the documents, of the work
-list, of the role files and of the acceptance tests, and those that the scaffold brought:
-the tools of each language, the licences of the dependencies, what is kept out of git,
-and the network. `--checks` prints the commands of the tools of each language, and runs
-none.
+list, of the role files, of the acceptance tests and of the seams, which are the commands
+that one unit builds and another calls, those that the scaffold brought, which are the
+tools of each language, the licences of the dependencies, what is kept out of git, and the
+network, and the check that no English for an everyday word reaches the web view.
+`--checks` prints the commands of the tools of each language, and runs none.
 """
 
 import sys
@@ -49,13 +49,14 @@ from dataclasses import asdict
 from pathlib import Path
 
 import documents
+import english
 import errors
 import kept_out
 import licences
 import network
-import owed
 import progress
 import roles
+import seams
 import selftest
 import toolchain
 import units
@@ -97,7 +98,8 @@ def gate(arguments: list[str] | None, told: progress.Progress) -> int:
         action="append",
         default=[],
         metavar="UNIT=COMMIT",
-        help="for a unit that is not joined yet, the commit that holds its acceptance tests",
+        help="for a unit that is not joined yet, the commit that holds its acceptance tests; "
+        "the unit is held to its seams as well",
     )
     parser.add_argument(
         "--empty",
@@ -164,12 +166,16 @@ def gate(arguments: list[str] | None, told: progress.Progress) -> int:
         failures += roles.check(root)
         told.part("the tools of each language, run at once: " + languages)
         failures += toolchain.check(root)
+        told.part("the seams: each command that a joined unit, or one in flight, builds")
+        failures += seams.check(root, in_flight)
         told.part("the licences of the dependencies")
         failures += licences.check(root)
         told.part("what is kept out of git")
         failures += kept_out.check(root)
         told.part("the network")
         failures += network.check(root)
+        told.part("the English that may not reach the web view")
+        failures += english.check(root)
         report = units.check(root, in_flight, frozenset(options.empty), options.slow, told.part)
     except (OSError, UnicodeError) as error:
         print("gate: a file could not be read, and no verdict is given: %s" % error, file=sys.stderr)
@@ -180,7 +186,7 @@ def gate(arguments: list[str] | None, told: progress.Progress) -> int:
     failures += report.failures
     told.found(len(failures))
 
-    printed = failures + (report.owed + owed.check(root) if options.owed else [])
+    printed = failures + (report.owed if options.owed else [])
     if options.json:
         print(json.dumps([asdict(line) for line in printed], ensure_ascii=False, indent=2))
     else:

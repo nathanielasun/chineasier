@@ -656,30 +656,70 @@ class ResultsOfOtherTrees(unittest.TestCase):
 
 
 class OwedByTheGate(unittest.TestCase):
-    def test_s043_owed_prints_a_line_of_the_check_owed_for_each_of_the_two_checks(self) -> None:
+    """Every check that section 6 of the outline names is built, so none is owed. The two that
+    were owed, the seams and the English boundary, are each given a fault to find, so that a
+    gate that only stopped calling them owed does not pass."""
+
+    def lines(self, folder: Path, *arguments: str) -> tuple[int, list[dict]]:
+        done = gate_patched(folder, ["--json", *arguments])
+        self.assertIn(done.returncode, (0, 1), said(done))
+        return done.returncode, json.loads(done.stdout)
+
+    def test_s043_owed_prints_no_line_for_a_check_of_section_6(self) -> None:
         with Copy() as folder:
             without_any_tests(folder)
-            done = gate_patched(folder, ["--owed", "--json"])
-            self.assertIn(done.returncode, (0, 1), said(done))
-            lines = [line for line in json.loads(done.stdout) if line["check"] == "owed"]
-            about = [line for line in lines if "section 6" in line["message"]]
-            self.assertEqual(2, len(about), f"{lines}")
-            texts = [line["message"].lower() for line in about]
-            self.assertEqual(1, len([t for t in texts if "seam" in t]), texts)
-            self.assertEqual(1, len([t for t in texts if "english" in t or "everyday" in t]), texts)
+            _, lines = self.lines(folder, "--owed")
+            owed = [line["message"].lower() for line in lines if line["check"] == "owed"]
+            for word in ("section 6", "seam", "english", "everyday"):
+                self.assertEqual([], [t for t in owed if word in t], f"a line of the check owed speaks of {word!r}")
 
-    def test_s043_without_owed_those_lines_are_not_printed_and_nothing_fails_for_them(self) -> None:
+    def test_s043_the_check_of_the_seams_runs_and_finds_a_command_that_is_missing(self) -> None:
+        # `06.11a` builds the speech service's operation `ping`. The service's table is written
+        # into the copy, so that the test holds whether or not that unit has been built.
+        service = "speech/src/speech/service.py"
         with Copy() as folder:
             without_any_tests(folder)
-            done = gate_patched(folder, ["--json"])
-            self.assertIn(done.returncode, (0, 1), said(done))
-            self.assertEqual([], [line for line in json.loads(done.stdout) if line["check"] == "owed"])
 
-    def test_s043_the_gates_readme_says_in_a_sentence_that_they_are_owed(self) -> None:
+            def about(table: str) -> tuple[int, list[dict]]:
+                write(folder, service, f"OPERATIONS: dict[str, object] = {table}\n")
+                run(["git", "add", "--", service], cwd=folder)
+                status, lines = self.lines(folder, "--tests", "06.11a=HEAD")
+                return status, [
+                    line for line in lines if line["check"] == "seams" and "`06.11a` builds `ping`" in line["message"]
+                ]
+
+            _, there = about('{"ping": len}')
+            self.assertEqual([], there, "the command is in the code, and the check says it is not")
+            status, missing = about("{}")
+            self.assertEqual(1, status)
+            self.assertEqual(1, len(missing), f"no line of the check seams for the missing command: {missing}")
+
+    def test_s043_the_check_of_the_english_boundary_runs_and_finds_a_column_named_under_app_src(self) -> None:
+        relative = "app/src/lib/odd.ts"
+        with Copy() as folder:
+            without_any_tests(folder)
+            _, clean = self.lines(folder)
+            self.assertEqual([], [line for line in clean if line["check"] == "english"])
+            write(folder, relative, "export const gloss_en = 1;\n")
+            run(["git", "add", "--", relative], cwd=folder)
+            status, lines = self.lines(folder)
+            self.assertEqual(1, status)
+            found = [(line["path"], line["line"]) for line in lines if line["check"] == "english"]
+            self.assertEqual([(relative, 1)], found)
+
+    def test_s043_without_owed_no_line_of_the_check_owed_is_printed(self) -> None:
+        with Copy() as folder:
+            without_any_tests(folder)
+            _, lines = self.lines(folder)
+            self.assertEqual([], [line for line in lines if line["check"] == "owed"])
+
+    def test_s043_the_gates_readme_has_both_checks_and_calls_neither_owed(self) -> None:
         text = " ".join((ROOT / "tools" / "gate" / "README.md").read_text().split())
+        for name in ("`seams`", "`english`"):
+            self.assertIn(name, text, f"tools/gate/README.md names no check {name}")
         sentences = re.split(r"(?<=[.!?])\s", text)
-        found = [s for s in sentences if "owed" in s and "section 6" in s and "seam" in s.lower()]
-        self.assertTrue(found, "no sentence of tools/gate/README.md says that the seams and the English boundary are owed")
+        called_owed = [s for s in sentences if "owed" in s and re.search(r"seam|english|everyday", s, re.I)]
+        self.assertEqual([], called_owed, "tools/gate/README.md still says that a check which is built is owed")
 
 
 # ---------------------------------------------------------------------------------------
