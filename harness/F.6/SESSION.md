@@ -1900,7 +1900,7 @@ screen, with its menu and its keys, and writes none of the four lines at the end
   whole pixels): it hides the window, says so on the terminal, writes a `window` line with `placed=moved` and the frame found, and ends
   with status 4, without a `done` line. A window that the system moves or resizes after it was placed writes a `window` line with
   `placed=moved` where its frame differs from the last one written, and is hidden and ends the run with status 4 where `seen` is
-  then over 26; the run never moves it back.
+  then over 26; the run never moves it back. After the placing, a frame that came to lie in the Dock's band alone would have a `seen` of 0 by 0 and would not be refused.
 - **The page drops the input of the person at the machine and counts it.** Every key, scroll, pinch, click and context menu that
   comes to the page from a person, and not from the script, is stopped before the page acts on it. The script's own keys and events
   are not stopped. The counts are written in the `stray` line.
