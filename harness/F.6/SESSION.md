@@ -1850,7 +1850,7 @@ lines of 5d's legs to the rules of "Round 5d's rules" ("What statements 17 and 2
 `atlas` line follow it (`cell=92 glyph_px=76.8 pages=3`).
 
 A scripted run's window stands aside (the next section), and so its log has one `window` line with `placed=aside`, which says that its
-window stood aside (`seen_width` and `seen_height` of 24 or less, `level=floating`, `focusable=0`), and no `window` line with
+window stood aside (`seen_width` and `seen_height` of 26 or less, the corner asked for being 24 and 2 points allowed for rounding, `level=floating`, `focusable=0`), and no `window` line with
 `placed=moved`. It has no `page-hidden` line: a run whose page was hidden for a moment has frames that paused and timings that are not
 sound, so it fails and is made again. It has a `stray` line just before `done`, whose `keys` is 0. A scripted run ends with one of
 these statuses: 0, where it went through every part and wrote `done`; 3, where its own clock of 420 seconds ended it; 4, where its
