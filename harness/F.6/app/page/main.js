@@ -50,7 +50,8 @@
 // and restored, then lost and made again, by WebGL's own extension. It never goes to full
 // screen and never puts the machine to sleep. Its window stands aside while the owner works
 // (`aside.rs`): the page drops every key, scroll, pinch and click that the person at the machine
-// gives it, and counts them for its `stray` line. `--sleep` makes the sleep part alone.
+// gives it, counts them for its `stray` line, and writes a `page-hidden` line whenever WebKit
+// stops showing it. `--sleep` makes the sleep part alone.
 
 import { reading } from "./count.js";
 import { invoke, line, raw, flush, num } from "./log.js";
@@ -278,6 +279,39 @@ function tick() {
 }
 
 document.addEventListener("visibilitychange", tick);
+
+/** The page's clock at the `page-hidden` line of the page hidden now, and null while the page is shown. */
+let hiddenAt = null;
+
+/**
+ * The page's visibility, in a scripted run alone (harness/F.6/SESSION.md, "The window of a scripted run
+ * stands aside"): where the web view stops showing the page, no frame comes until it is shown again, so
+ * the page writes a `page-hidden` line at once, with the page's own clock, the leg that runs or `none` and
+ * the part that `pad.jsonl`'s lines carry, and tells the terminal; and where the page is shown again after
+ * it, a `page-shown` line with the time it was hidden. Either line is sent at once with the lines kept so
+ * far, in their order, without waiting for a frame, so that it stands in the log even in a run that then
+ * stalls; while the page is hidden no frame is drawn, so the sending costs none. `main` puts it in place
+ * once the plan says that the run is scripted, and calls it once there where the page is already hidden.
+ */
+function pageSeen() {
+  const at = performance.now();
+  if (document.visibilityState === "hidden") {
+    if (hiddenAt !== null) return;
+    hiddenAt = at;
+    const leg = running ? running.name : "none";
+    line("page-hidden", { at, leg, part: padPart });
+    tell(
+      `page-hidden at=${num(at)} leg=${leg} part=${padPart}: the page was hidden in ${leg === "none" ? `the part ${part}` : `the leg ${leg}`}, and no frame comes until it is seen again`,
+    );
+  } else {
+    if (hiddenAt === null) return;
+    const after = at - hiddenAt;
+    hiddenAt = null;
+    line("page-shown", { at, after_ms: after });
+    tell(`page-shown at=${num(at)} after_ms=${num(after)}: the page is seen again`);
+  }
+  flush().catch(() => {});
+}
 
 // ---------------------------------------------------------------- the page's furniture
 
@@ -6726,9 +6760,11 @@ async function main() {
   await openChannel();
   plan = await invoke("harness_plan", { width: window.innerWidth, height: window.innerHeight });
   // A scripted run's window stands aside while the owner works (`aside.rs`): the page stops and counts the
-  // person's input. Nothing of it in any other run.
+  // person's input, and says when it is hidden. Nothing of it in any other run.
   if (plan.scripted) {
     guardStray();
+    document.addEventListener("visibilitychange", pageSeen);
+    if (document.visibilityState === "hidden") pageSeen();
   }
   await startLines();
   // The owner's sittings of 5b, 5c and 5d alone, before any panel asks for anything: never a scripted
