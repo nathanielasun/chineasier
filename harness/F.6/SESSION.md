@@ -961,6 +961,8 @@ Every distance is in millimetres of the trackpad. Across, a fraction is multipli
    Measured so, a change of camera within the window is not taken for a movement of the finger. In `free` the camera can change while a finger is down, by the keys `=` and `-` and by a slide's momentum. The line written says `cam=1` where the camera of the frame on the stage at T is not that of the window's first sample, and `cam=0` otherwise.
 5. The take-back acts where all four of these hold: `earlier` is a tile; `earlier` differs from `shown`; `path_mm` is under 1.5; and `depth_mm` is under 0.2. Where it acts it gives `earlier`, and otherwise it gives `shown`.
 
+   A touch younger than the window is held to the same rule. Its window is cut to the touch's first sample (step 3), so `earlier` is the tile the line stood on after that sample, and where the finger has crept onto a neighbour within the touch, by a path under 1.5 mm and a depth under 0.2 mm, the take-back acts and gives the tile the touch began on, with `young=1` on its line. Only an empty record (step 1) does not act.
+
 This is the readers' replay exactly: `window` and `out_mm` in `sitting-5c-rule-scripts/rules.py`, which keep the whole touch and clamp a young touch to its first sample, and `final_checks.py`, whose test is `depth < E and path < X`. The replay took one camera for each touch. Where the camera stood still within the window, as it did in every named leg, the per-sample camera gives the same figures. So the figures of 5c are figures of this rule: 99 right of 100, and 3 acts in 148 lifts. W, X and E stand in `page/kept.js` as `TAKE_BACK` and are starting values (Q125).
 
 What E means on the sheet, at each size:
