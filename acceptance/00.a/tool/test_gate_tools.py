@@ -154,18 +154,19 @@ class Checks(unittest.TestCase):
 
     def _faulted(self, files: dict[str, str], check: str, appended: bool = False) -> None:
         """Puts a fault into a copy where setup has been run. With `appended`, each text is
-        added to the end of the file, which must be there already."""
+        added to the end of the file, which must be there already. A copy has nothing
+        fetched, which the gate is told."""
         folder = set_up_copy()
         reset(folder)
         without_own_tests(folder)
         try:
-            _, before = gate_failures(folder)
+            _, before = gate_failures(folder, "--no-data")
             self.assertEqual([], [f for f in before if f["check"] == check], "the copy fails before the fault")
             for relative, text in files.items():
                 if appended:
                     text = (folder / relative).read_text() + text
                 write(folder, relative, text)
-            status, after = gate_failures(folder)
+            status, after = gate_failures(folder, "--no-data")
             self.assertEqual(1, status)
             mine = [f for f in after if f["check"] == check]
             self.assertTrue(mine, f"no line of check {check!r} for the fault")
@@ -245,7 +246,7 @@ class Checks(unittest.TestCase):
         without_own_tests(folder)
         try:
             lines = self._put_unit_f6(folder, passing=False)
-            status, failures = gate_failures(folder, "--tests", f"F.6={self._commit(folder)}")
+            status, failures = gate_failures(folder, "--no-data", "--tests", f"F.6={self._commit(folder)}")
             mine = [f for f in failures if f["path"].startswith("acceptance/F.6")]
             self.assertEqual(1, status)
             for number in (1, 2, 3, 4):
@@ -263,7 +264,7 @@ class Checks(unittest.TestCase):
         without_own_tests(folder)
         try:
             self._put_unit_f6(folder, passing=True)
-            _, failures = gate_failures(folder, "--tests", f"F.6={self._commit(folder)}")
+            _, failures = gate_failures(folder, "--no-data", "--tests", f"F.6={self._commit(folder)}")
             mine = [f for f in failures if f["path"].startswith("acceptance/F.6")]
             self.assertEqual([], mine)
         finally:
