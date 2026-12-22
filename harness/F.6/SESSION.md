@@ -779,7 +779,7 @@ The line is written as the next target is shown, 500 ms after the click, or at t
 
 **`answer name=<name> value=<number>`.** Only in a session by hand, as before, and still a number. The new names, each 1 for Y and 0 for N unless said otherwise:
 
-- `mark_seen`: 1 for P (the lighter plate) and 2 for R (the ring). Asked after `marks`, and only where it was not left out.
+- `mark_seen`: 1 for P (the blue plate) and 2 for R (the blue ring). Asked after `marks`, and only where it was not left out.
 - `mark_kept`: 1 or 2, in the same way. Always asked, last.
 - `line_jumped`: whether the blue line ever jumped at a lift or a click in a way that seemed wrong.
 - `click_wrong`: whether a click ever picked a word not meant.
@@ -806,6 +806,11 @@ So a scripted run writes five.
 **`played what=clicks leg=<name> n=<n>`.** The `played` line of 5b, with one value more for `what`: a batch of played clicks, written as the page asks `play_clicks`. A played click down that has its pressure is played with it (the plan's section 3).
 
 ### The new lines, in the order they first appear
+
+**The two marks.** A picked tile is marked in one of two ways, which `which=` of a `mark` line, `mark=` of a `target` line and `drawn=` of a `pick` line name `plate` and `ring`. Azurite is `#1E5AA8` and Blank `#FFFFFF`.
+
+- `plate` is P, **the blue plate**. The tile's plate is filled with Azurite over its whole area, whatever the tile's state: a plate with a scale value, a met tile with no value, an unmet tile, a tile on the frontier, an inferred tile, and a pattern's tile. Nothing in a colour of the scale shows on it, and no edge, band or square behind a character. Its characters, and a pattern's corner marks and dots, are drawn in Blank at full strength from 6.125 px to a unit up, the smallest size of round 5d's legs, `unmet_ink` not applied.
+- `ring` is R, **the blue ring**: a ring just inside the plate's edge, flush with it on every tile, in Azurite at full strength, `clamp(0.3 p, 2, 3)` px wide at `p` px to a unit, which is 2 px at 6.125 and 3 px from 10 up.
 
 **`mark which=<plate or ring> by=<start, answer or key> at=<ms or none> leg=<name or none>`.** The mark of the pick in force. It is written:
 
