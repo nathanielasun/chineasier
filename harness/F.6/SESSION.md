@@ -1856,6 +1856,9 @@ sound, so it fails and is made again. It has a `stray` line just before `done`, 
 these statuses: 0, where it went through every part and wrote `done`; 3, where its own clock of 420 seconds ended it; 4, where its
 window could not be kept aside, so that it ended rather than cover the screen (the next section), with no `done` line; and 87, where
 the cursor's guard ended it, which never happens in a run that is right.
+Where the run's clock ends it (status 3), the clock asks the application to end, and the process ends by itself, with status 3, no later
+than five seconds after the clock has asked, even if the application's main thread does not answer; this holds in a scripted run
+alone, and a sitting's end is as it was. A scripted run holds no pointer, so nothing is left to give back when it ends so.
 
 ### The window of a scripted run stands aside
 
