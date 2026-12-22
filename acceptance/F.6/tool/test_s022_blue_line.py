@@ -103,7 +103,7 @@ class Clicks(unittest.TestCase):
     def test_s022_each_click_down_names_a_rule_at_press_or_back300(self) -> None:
         # Wrong if: a click line has no `rule`, or one that is neither value.
         lines = five_d(log())
-        self.assertGreaterEqual(len(B.downs(lines)), 20, "round 5d's legs hold click lines")
+        self.assertTrue(B.downs(lines), "round 5d's legs hold click lines")
         self.assertEqual([], B.click_rule_problems(lines))
 
     def test_s022_the_back300_of_a_click_is_the_take_back_from_its_own_fields_and_none_where_no_path_was_read(self) -> None:
@@ -171,6 +171,14 @@ class Clicks(unittest.TestCase):
 
 
 class PlayedPath(unittest.TestCase):
+    def test_s022_the_click_downs_of_5d_s_legs_are_the_played_paths_19(self) -> None:
+        # Wrong if: a click is played that the path does not give, or one is missing: marks 2, click-mid-1 2, click-mid-2 2, click-tempt 2,
+        # click-full 2, click-12 1, click-48 1 and free 7, 19 in all.
+        whole = log()
+        played = {"marks": 2, "click-mid-1": 2, "click-mid-2": 2, "click-tempt": 2, "click-full": 2, "click-12": 1, "click-48": 1, "free": 7}
+        self.assertEqual(19, sum(played.values()))
+        self.assertEqual(19, len(B.downs(five_d(whole))), {name: len(B.downs(leg(name, whole))) for name in played})
+
     def test_s022_the_played_clicks_of_free_give_the_effects_select_keep_clear_select_none_select_in_order(self) -> None:
         # Wrong if: a played click of `free` is missing, or its effect is other than the path of steps 6, 7, 9, 13 and 15 gives.
         clicks = B.downs(leg("free"))
@@ -265,7 +273,8 @@ class PlayedPath(unittest.TestCase):
 class PadJsonl(unittest.TestCase):
     def test_s022_each_click_down_has_the_t_of_a_click_line_of_pad_jsonl_and_each_press_a_pressure_line_before_it(self) -> None:
         # Wrong if: a `click` line's `down_at` is not the `t` of a `click` line of `pad.jsonl` (to 0.05 ms: the log writes at most three decimals, as `num()` of `log.js` has it), or a
-        # click with `how=press` has no `pressure` line of `pad.jsonl` whose `t` is within the 50 ms before it, or after it.
+        # click with `how=press` has no `pressure` line of `pad.jsonl` whose `t` is within the 50 ms before it, or more than 0.05 ms after it
+        # (a played press has its pressure at its click's own `t`, and the log's `down_at` is cut to three decimals, so it may lie just below).
         downs_ = B.downs(five_d(log()))
         pad = pad_lines(seventeen().folder())
         clicks = [float(x["t"]) for x in pad if x.get("kind") == "click" and "t" in x]
@@ -277,7 +286,7 @@ class PadJsonl(unittest.TestCase):
                 at = float(f["down_at"])
                 self.assertTrue([t for t in clicks if abs(t - at) <= 0.05], f"no click line of pad.jsonl at {at}")
                 if f["how"] == "press":
-                    self.assertTrue([t for t in pressures if 0 <= at - t <= 50], f"no pressure line within 50 ms before {at}")
+                    self.assertTrue([t for t in pressures if -0.05 <= at - t <= 50], f"no pressure line within 50 ms before {at}, or 0.05 ms after it")
 
 
 # ---------------------------------------------------------------------------------------

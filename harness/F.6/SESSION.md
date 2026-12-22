@@ -1948,7 +1948,8 @@ parts of 5d to be played (its list is in "What a scripted run must show"). The c
 - No `tap` line of round 5d's legs has a `cause` other than `tile`, and every `taps` line of them says `form=3 gap_ms=60 stops=0`.
 - Each `click` line with `edge=down` of the log has, as its `down_at`, the `t` of a `click` line of `pad.jsonl` (equal to within
   0.05 ms, since the log writes at most three decimals: `num()` in the page's `log.js` prints `toFixed(3)` with its trailing zeros left off), and each one with `how=press` a `pressure` line of `pad.jsonl` whose `t` is at most 50
-  ms before that `t` (and not after it).
+  ms before that `t`, or at most 0.05 ms after it: a played press has its pressure at the same `t` as its click, and the log's `down_at`
+  is written to three decimals, so that it may lie a little below the pressure's `t`.
 
 **The static check** of statement 17 gains names found nowhere in `src/`, its binaries and `page/`: `mouseEventWithType`,
 `otherEventWithType`, `mouseEventWithEventRef` and `CGEventCreateMouseEvent`, so that a mouse event made and handed to a view by
