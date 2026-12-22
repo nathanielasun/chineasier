@@ -1251,9 +1251,10 @@ opening it is a look.
 - **A spelling** is written under the characters, in the Latin face, where `map_item`
   returns one. Outside a spelling lesson a spelling is seen here and under a cell of the
   sounds sheet (4.5), and nowhere else.
-- **A character, a part or a small tile in the view** is chosen as a tile on the sheet
-  is: touch, slide, lift. Lifting on one opens that item in the view's place. Escape
-  goes back one item, and then to the sheet.
+- **A character, a part or a small tile in the view** is chosen as a choice in a lesson
+  is (file 07 section 4.3): touch, slide, lift. Lifting on one opens that item in the
+  view's place, and no press is needed, as none is in a lesson. That is the owner's
+  decision for now. Escape goes back one item, and then to the sheet.
 - **"Mark as seeming wrong"** works as in a lesson (file 07 section 4.18), on the picture
   or the strokes shown, through `learner_flag`.
 - **A route** to an unmet item is shown along the bottom of the square: the unmet nodes
