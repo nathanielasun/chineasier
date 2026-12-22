@@ -17,8 +17,9 @@
 //!                                    given, and otherwise under the repository's
 //!                                    data/harness/F.6/; its window stands aside while the
 //!                                    owner works: a corner of 24 points at the lower left of
-//!                                    the screen, in front, on every desktop, and the rest off
-//!                                    the screen; it never takes the keyboard (`aside.rs`)
+//!                                    the main screen's working area, in front, on every
+//!                                    desktop, and the rest off the working area (but for the
+//!                                    Dock's band, see `aside.rs`); it never takes the keyboard
 //! f6-harness --sheets-out DIR        writes the three made-up sheets into DIR as day.json,
 //!                                    mid.json and full.json, and ends, opening no window
 //! ```
@@ -788,7 +789,8 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
             f6_harness::commands::setup(app.handle(), &window)?;
             if scripted {
                 // A scripted run's window keeps the inner size the page had, and stands aside: only
-                // a corner of it lies on the screen, so that WebKit, which stops a page's frames while
+                // a corner of it lies on the working area (and, where the Dock is shown, the part in
+                // the Dock's band: `aside.rs`), so that WebKit, which stops a page's frames while
                 // its window is wholly covered, keeps drawing while the owner works in front of it. It
                 // goes to no full screen.
                 aside::place(app.handle(), &window)?;
