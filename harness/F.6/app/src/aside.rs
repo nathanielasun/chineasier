@@ -223,11 +223,11 @@ fn refuse(app: &AppHandle, window: &Window, found: Rect, seen: (f64, f64)) {
 
 /// Places the scripted run's window aside: in `.setup`, on the main thread, once its size is set.
 /// The window cannot be resized, stands on every Space, cannot be hidden by "Hide Others" nor moved,
-/// is put so that only its upper right corner lies on the working area, at the area's lower left,
-/// and is ordered in at the front of its level without taking the keyboard and without making the
-/// application active. Its frame is then read back: where the system put more of it on the screen
-/// than the corner, the run refuses to go on; otherwise the `window` line with `placed=aside` is
-/// written, directly after the `power` line.
+/// stands at the floating level, is put so that only its upper right corner lies on the working
+/// area, at the area's lower left, and is ordered in at the front of its level without taking the
+/// keyboard and without making the application active. Its frame is then read back: where the
+/// system put more of it on the screen than the corner, the run refuses to go on; otherwise the
+/// `window` line with `placed=aside` is written, directly after the `power` line.
 ///
 /// # Errors
 ///
@@ -241,6 +241,9 @@ pub fn place(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> {
     ns_window.setCollectionBehavior(BEHAVIOUR);
     ns_window.setCanHide(false);
     ns_window.setMovable(false);
+    // AppKit's floating level, 3: the builder's `always_on_top` sets tao's own constant, which is
+    // the floating level's key in Core Graphics, 5, and not the level.
+    ns_window.setLevel(NSFloatingWindowLevel);
     let work = work_area(&plain)?;
     let frame = frame_of(&plain)?;
     let (left, top) = corner(work, (frame.width, frame.height));
