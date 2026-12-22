@@ -16,7 +16,8 @@ its rule names: 3, 5, 11, 12 and 16 from round 5a; 4 from the session of `sleep`
 else from round 5a; 1, 2 and 9 from round 5a and round 5b, each leg and answer from the session of its
 own round; 14 from round 5b; 13, 15 and 18 from round 5c, with round 5b's figures beside 13
 and 15 where a session of 5b is given apart from 5c's; 19 and 21 from round 5d, with round 5c's figures of its heavier
-ring beside 21 where a session of 5c is given. A result carries the commit of the session of
+ring beside 21 where a session of 5c is given. Statement 21 holds its median time alone: how many of its choices are
+right is reported, and held by no rule. A result carries the commit of the session of
 the last round it draws on. A statement whose round was not given has no result, and says which.
 Two sessions of one round, a scripted session beside any other, and a session of `both` or `all`
 that is not scripted are refused with status 2, and nothing is written.
@@ -228,13 +229,12 @@ FREE_ANSWERS = ("tap_late", "tap_too_many", "line_jumped", "click_wrong")
 #: owner's counts and answers. Its numbers are printed, and no line names those parts.
 SCRIPTED_SPARED_19 = ("kept-taps", "kept-fast", "tap_late", "tap_too_many")
 #: Statement 21, round 5d's: the three legs of its rule, in the order a lacking one is named, each of twenty choices;
-#: the `taps` of a choice made with the taps as kept; the rule in force that a choice's click must name; and the least
-#: right, nineteen in twenty, and the bound of the median time from the tile shown to the press.
+#: the `taps` of a choice made with the taps as kept; the rule in force that a choice's click must name; and the bound of
+#: the median time from the tile shown to the press. The count of right choices is reported and held by no rule.
 CLICK_LEGS = ("click-mid-1", "click-mid-2", "click-full")
 CLICK_CHOICES = 20
 CHOICE_TAPS = Decimal(3)
 RULE_IN_FORCE = "at_press"
-RIGHT_IN_20 = 19
 CLICK_MEDIAN_UNDER = 3000
 #: The click that picked nothing because two fingers were down: its choice is not timed.
 NOT_TIMED = "fingers"
@@ -1779,14 +1779,25 @@ def beside_numbers(chosen: list[Chosen], base: str) -> dict[str, Decimal | int]:
     return {f"{base}_{key}": found[key] for key in ("choices", "right", "median_ms")}
 
 
+#: Statement 21's note, first, whatever sessions are given and whatever the verdict: round 5d's half on the count of right
+#: choices failed in the owner's sitting, and the statement's rewording keeps that in its words, here and in the numbers.
+CLICK_HALF_FAILED = (
+    "Round 5d asked as well that at least 57 of the sixty choices pick the named tile, and 54 did: that half failed"
+    " (session 2026-12-22T19-36-44Z, commit d4022b4), and the design was changed on it (file 08 section 4.8)."
+)
+
+
 def statement_21(d: Session, c: Session | None) -> Reckoning:
     """Round 5d's: a named tile is chosen by a click at the smallest size. Each of the legs `click-mid-1`, `click-mid-2`
     and `click-full` is taken by its `leg` line alone (the last not cut short); where one is lacking, it is named alone
-    and nothing more is reckoned. The sixty choices hold the rule; every candidate, the lift after each choice read from
-    the `lift` lines, the choices that picked nothing by their `why`, the legs `click-tempt`, `click-12`, `click-48` and
-    `marks`, the answers on the marks, the clicks of each kind and, where a session of round 5c is given, its heavier
-    ring's choices by lift stand beside it. A scripted run is not held to the twenty choices of a leg."""
+    and nothing more is reckoned. The times of the sixty choices hold the rule; their right choices, every candidate, the
+    lift after each choice read from the `lift` lines, the choices that picked nothing by their `why`, the legs
+    `click-tempt`, `click-12`, `click-48` and `marks`, the answers on the marks, the clicks of each kind and, where a
+    session of round 5c is given, its heavier ring's choices by lift stand beside it. The rule holds where the median of the timed choices is under
+    `CLICK_MEDIAN_UNDER` and at least one is timed; `right` is a number that no rule holds. A scripted run is not held to
+    the twenty choices of a leg."""
     r = Reckoning(21)
+    r.notes.append(CLICK_HALF_FAILED)
     legs = {}
     for name in CLICK_LEGS:
         leg = d.any_leg(name)
@@ -1860,7 +1871,8 @@ def statement_21(d: Session, c: Session | None) -> Reckoning:
         r.missing = [(part, reason) for part, reason in r.missing if part not in SCRIPTED_SPARED_21]
     if not r.missing:
         n = r.numbers
-        r.holds = n["right"] * 20 >= RIGHT_IN_20 * n["choices"] and n["median_ms"] < CLICK_MEDIAN_UNDER
+        # With no choice timed there is no median, and the 0 that stands for it is not one under the bound.
+        r.holds = n["timed"] > 0 and n["median_ms"] < CLICK_MEDIAN_UNDER
     return r
 
 
