@@ -415,9 +415,9 @@ def swift_f0(model: Path) -> Tracker:
 def load(models: Path) -> tuple[Tracker, Tracker]:
     """The pair that the service tracks with, made from the models folder it is given: SwiftF0
     from `swift_f0.onnx` there, and pYIN."""
-    raise NotImplementedError(
-        "the runtime that runs the pitch model is not yet decided"
-    )
+    global _loaded
+    _loaded = (swift_f0(models / "swift_f0.onnx"), pyin)
+    return _loaded
 
 
 # --- The curve ---------------------------------------------------------------------------------

@@ -4,7 +4,10 @@ tests of unit 06.6 see only from outside. Every sound is made from numbers."""
 from __future__ import annotations
 
 import math
+import os
 import shutil
+import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -423,8 +426,7 @@ def test_track_without_a_pair_uses_the_loaded_one(
 
 
 def test_a_voice_that_breaks_into_uneven_pulses_is_creak() -> None:
-    # Made with pYIN in both places, since the other tracker is not here to be asked: it says
-    # that a rattle is loud enough by the level, and unread by a tracker, to be marked.
+    # On the real pair: the rattle is loud enough by the level, and unread by the trackers.
     draw: Callable[[float, float], float] = np.random.default_rng(4).uniform
     ring = times(0.02)
     pulse = np.exp(-ring / 0.005) * np.sin(2 * np.pi * 600 * ring)
@@ -435,7 +437,47 @@ def test_a_voice_that_breaks_into_uneven_pulses_is_creak() -> None:
         at += draw(0.75, 1.25) / 45  # 45 pulses a second, more or less
     rattle = 0.5 * rattle[: round(0.2 * RATE)] / np.abs(rattle).max()
     wave = np.concatenate([steady(110.0, 0.2), rattle, steady(100.0, 0.2)])
-    curve = pitch.track(sound(wave), VOICES, trackers=(pitch.pyin, pitch.pyin))
+    pair = (pitch.swift_f0(MODEL), pitch.pyin)
+    curve = pitch.track(sound(wave), VOICES, trackers=pair)
     assert (curve.state[2:18] == State.TRACKED).all()
     assert (curve.state[22:38] == State.CREAK).all()
     assert (curve.state[42:58] == State.TRACKED).all()
+
+
+def test_load_makes_the_pair_and_keeps_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(pitch, "_loaded", None)
+    pair = pitch.load(MODELS)
+    assert pitch._loaded is pair
+    assert pair[1] is pitch.pyin
+    curve = pitch.track(sound(steady(200.0, 0.2)), VOICES)
+    assert (curve.state[2:-2] == State.TRACKED).all()
+
+
+def test_a_missing_model_is_named_with_the_command_that_brings_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(pitch, "_loaded", None)
+    with pytest.raises(FileNotFoundError) as raised:
+        pitch.load(tmp_path)
+    assert str(tmp_path / "swift_f0.onnx") in str(raised.value)
+    assert "uv run pipeline fetch" in str(raised.value)
+    assert pitch._loaded is None
+
+
+def python(script: str, *before: str, **places: str) -> str:
+    """What a Python of its own prints, with `places` added to its environment."""
+    done = subprocess.run(
+        [*before, sys.executable, "-c", script, str(MODELS)],
+        env=os.environ | places,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    return done.stdout
+
+
+def test_the_runtime_is_imported_only_when_a_model_is_loaded() -> None:
+    script = "import sys; from speech import pitch; print('onnxruntime' in sys.modules)"
+    assert python(script).strip() == "False"
