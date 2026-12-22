@@ -779,6 +779,8 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
     if scripted {
         app.set_activation_policy(tauri::ActivationPolicy::Accessory);
     }
+    // A scripted run holds an activity against App Nap for its life (`aside.rs`).
+    let _awake = scripted.then(aside::stay_awake);
     let returned = app.run_return(|_, event| {
         if let tauri::RunEvent::Exit = event {
             // The pad let go, the watcher told that the end is chosen, and every line of the

@@ -16,14 +16,17 @@
 //! system.
 //!
 //! Only a scripted run (`Round::All`) reaches this module: `main.rs` calls [`place`] from the
-//! scripted block of `.setup`, and [`window_event`] from the window's events where the run is
-//! scripted. A sitting reaches none of it.
+//! scripted block of `.setup`, [`window_event`] from the window's events where the run is scripted,
+//! and [`stay_awake`] before the event loop where the run is scripted. A sitting reaches none of it.
 //! Nothing here calls on the pointer, and nothing makes or sends an event of any kind.
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use objc2::rc::Retained;
+use objc2::runtime::{NSObjectProtocol, ProtocolObject};
 use objc2_app_kit::{NSFloatingWindowLevel, NSWindow, NSWindowCollectionBehavior};
+use objc2_foundation::{NSActivityOptions, NSProcessInfo, ns_string};
 use tauri::{AppHandle, LogicalPosition, Manager as _, WebviewWindow, Window, WindowEvent};
 
 use crate::{ASIDE_REFUSED, Harness, end, say};
@@ -286,6 +289,18 @@ pub fn window_event(window: &Window, event: &WindowEvent) {
         }
         write(app, &line("moved", found, shown, &kind_of(window)));
     }
+}
+
+/// An activity begun as user-initiated and latency-critical, held for the scripted run's life: App
+/// Nap would otherwise slow the timers of an application that is not in front and whose only part on
+/// the screen is a still corner. It keeps the machine from idle sleep while the run lasts, and leaves
+/// the display to dim and sleep, and the screen to lock, as the owner set them.
+#[must_use]
+pub fn stay_awake() -> Retained<ProtocolObject<dyn NSObjectProtocol>> {
+    NSProcessInfo::processInfo().beginActivityWithOptions_reason(
+        NSActivityOptions::UserInitiated | NSActivityOptions::LatencyCritical,
+        ns_string!("a scripted run draws its frames while its window stands aside"),
+    )
 }
 
 #[cfg(test)]
