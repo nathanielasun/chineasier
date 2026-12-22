@@ -405,10 +405,6 @@ DYING = r"""
 import os, signal, sys
 from speech import service
 
-def aborts(*args, **kwargs):
-    os.write(2, b"the last words\n")
-    os.abort()
-
 def is_killed(*args, **kwargs):
     print("the last words", file=sys.stderr, flush=True)
     os.kill(os.getpid(), signal.SIGKILL)
@@ -417,13 +413,14 @@ def exits(*args, **kwargs):
     os.write(2, b"the last words\n")
     os._exit(3)
 
-service.OPERATIONS["aborts"] = aborts
 service.OPERATIONS["is_killed"] = is_killed
 service.OPERATIONS["exits"] = exits
 sys.exit(service.main([sys.argv[1]]))
 """
 
-DEATHS = {"aborts": -signal.SIGABRT, "is_killed": -signal.SIGKILL, "exits": 3}
+# No death here is one the system writes a crash report of, as it does of an abort: the
+# gate runs these on a machine that somebody is using.
+DEATHS = {"is_killed": -signal.SIGKILL, "exits": 3}
 
 
 @pytest.mark.parametrize("op", DEATHS)
