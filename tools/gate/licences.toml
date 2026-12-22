@@ -44,9 +44,3 @@ allowed = [
 # name = "example"
 # licence = "CC-BY-4.0"
 # reason = "Data used while building, of which nothing is in the program."
-
-[[exception]]
-where = "speech"
-name = "flatbuffers"
-licence = "Apache-2.0"
-reason = "Its metadata writes the licence as `Apache 2.0`, which is no SPDX identifier, and its classifiers name none. The LICENSE file inside the package, version 26.12.11, is the Apache License, Version 2.0, read by the lead on 22 December 2026. It comes with onnxruntime."
