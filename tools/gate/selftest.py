@@ -1202,6 +1202,7 @@ def parser_printed(cli: str, *python: str) -> list[Failure]:
             if argument.name != "HELP":
                 said = [argument.name, *argument.options, "required" if argument.required else "free"]
                 said += ["sub-command"] if argument.steps else []
+                said += [f"group {argument.one_of}"] if argument.one_of else []
                 found.append(Failure("trial", path, 0, " ".join(said) + "."))
     return found
 
@@ -4155,6 +4156,29 @@ CASES = [
         ("requires `--store` of `pipeline clips`",),
     ),
     Case(
+        "seams: a sub-command that requires one of a group of options, and another option",
+        lambda: subcommanded(
+            "fetch",
+            seams.Argument("ALL", ("--all",), False, one_of=1),
+            seams.Argument("ONE", ("--one",), False, one_of=1),
+            seams.Argument("STORE", ("--store",)),
+        ),
+        ("requires `--store` and one of `--all`, `--one` of `pipeline fetch`, which a call may leave out",),
+    ),
+    Case(
+        "seams: a sub-command that requires one of a group, where the text gives one of them",
+        lambda: subcommanded(
+            "review clips",
+            seams.Argument("SPEAKER", ("--speaker",), False, one_of=1),
+            seams.Argument("LEARNER", ("--learner",), False, one_of=1),
+        ),
+    ),
+    Case(
+        "seams: a group of sub-commands that requires one of a group of options",
+        lambda: subcommanded("clips", *GROUP, seams.Argument("ALL", ("--all",), False, one_of=1)),
+        ("requires one of `--all` of `pipeline clips`",),
+    ),
+    Case(
         "seams: a group of sub-commands that takes an argument by place, which it requires",
         lambda: subcommanded("clips", HELP, seams.Argument("STORE"), *GROUP[1:]),
         ("`01.1` builds `clips ingest`, and the parser of `pipeline/src/pipeline/cli.py` has `pipeline clips` take `STORE` by place",),
@@ -4210,6 +4234,10 @@ CASES = [
             "    ingest.add_argument('voice')\n"
             "    ingest.add_argument('limit', nargs='?')\n"
             "    ingest.add_argument('-p', '--pace', required=True)\n"
+            "    ingest.add_mutually_exclusive_group().add_argument('--dry')\n"
+            "    group = ingest.add_mutually_exclusive_group(required=True)\n"
+            "    group.add_argument('--all', action='store_true')\n"
+            "    group.add_argument('--one')\n"
             "    return made\n"
         ),
         (
@@ -4219,6 +4247,9 @@ CASES = [
             "clips ingest:0: trial: VOICE required.",
             "clips ingest:0: trial: LIMIT free.",
             "clips ingest:0: trial: PACE -p --pace required.",
+            "clips ingest:0: trial: DRY --dry free.",
+            "clips ingest:0: trial: ALL --all free group 1.",
+            "clips ingest:0: trial: ONE --one free group 1.",
         ),
     ),
     Case(

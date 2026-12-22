@@ -21,7 +21,8 @@ section 3 of its file writes the command. Three kinds are taught.
   The code is read by making the parser that `parser()` of `CLI` returns. The path exists,
   its arguments by place open with those of the text, in their order, each option of the
   text exists, and nothing is required that the text does not give, by this sub-command or
-  by a parser above it on the path. A parser above takes nothing by place but the
+  by a parser above it on the path, whether as one argument or as one of a group of which a
+  call must give one. A parser above takes nothing by place but the
   sub-command, since a word of the call would be taken for it. Any other option or argument
   passes, since the text does not list them all in one place.
 - **A function of the speech package** (`FUNCTION`): the unit writes in `speech/`, and
@@ -85,12 +86,14 @@ import argparse, json
 from pipeline.cli import parser
 
 def walk(made, path, found):
+    groups = [group._group_actions for group in made._mutually_exclusive_groups if group.required]
     found[" ".join(path)] = [
         {
             "name": action.metavar if isinstance(action.metavar, str) else action.dest.upper(),
             "options": list(action.option_strings),
             "required": bool(action.required),
             "steps": isinstance(action, argparse._SubParsersAction),
+            "one_of": next((number for number, group in enumerate(groups, 1) if action in group), 0),
         }
         for action in made._actions
     ]
@@ -127,6 +130,9 @@ class Argument:
     options: tuple[str, ...] = ()  # empty for an argument given by place
     required: bool = True
     steps: bool = False  # whether it is the place of the next word of the path
+    # The number of the group it is in, where a call must give one of the group, or 0.
+    # argparse calls no argument of such a group required.
+    one_of: int = 0
 
 
 # The arguments of each sub-command, by its path: `clips ingest`. The empty path is that of
@@ -194,11 +200,20 @@ def listing(names: Iterable[str]) -> str:
 def unmet(shown: str, arguments: list[Argument], given: list[Argument]) -> str | None:
     """What the parser of the sub-command `shown` requires beyond the arguments that a call
     gives it, as the text writes the command."""
-    needs = [argument for argument in arguments if argument.required and argument not in given]
+
+    def names(some: list[Argument]) -> str:
+        return listing(argument.options[-1] if argument.options else argument.name for argument in some)
+
+    single = [argument for argument in arguments if argument.required and argument not in given]
+    needs = [names(single)] if single else []
+    for number in sorted({argument.one_of for argument in arguments} - {0, *(argument.one_of for argument in given)}):
+        needs.append("one of " + names([argument for argument in arguments if argument.one_of == number]))
     if not needs:
         return None
-    names = listing(argument.options[-1] if argument.options else argument.name for argument in needs)
-    return f"the parser of `{CLI}` requires {names} of `{shown}`, which a call may leave out as the text writes the command"
+    return (
+        f"the parser of `{CLI}` requires {' and '.join(needs)} of `{shown}`, which a call may leave out as the "
+        "text writes the command"
+    )
 
 
 def wrong_subcommand(written: str, commands: Commands) -> str | None:
