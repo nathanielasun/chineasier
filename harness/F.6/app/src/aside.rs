@@ -12,9 +12,10 @@
 //! The window has no title bar, since AppKit brings a titled window back onto the screen when it
 //! is ordered in (the first trial read its frame back at the screen's upper left) and leaves a
 //! borderless one where it is put. Its frame is then its inner area, and the corner on the screen
-//! is the page's own upper right corner. `main.rs` builds it hidden, already at the corner, with
-//! the size [`asked`] gives: the inner size the page had in the titled window, which AppKit fitted
-//! to the working area.
+//! is the page's own upper right corner. `main.rs` builds it hidden, already at the corner,
+//! unresizable (a borderless window of tao keeps an edge that can be dragged unless it is built
+//! so), with the size [`asked`] gives: the inner size the page had in the titled window, which
+//! AppKit fitted to the working area.
 //!
 //! The part of the window that is seen is `seen`: the largest part of the window's frame that lies
 //! on the whole frame of any one attached screen (the menu bar and the Dock count as screen here),

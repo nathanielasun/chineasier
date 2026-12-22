@@ -756,14 +756,18 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
             // A scripted run's window is built with no title bar and no shadow, with the inner size
             // the page had and already at the corner, and hidden, so that it is placed before it is
             // seen; it neither takes the keyboard nor makes the application active, can never become
-            // the key window, and floats, at the level that `aside::place` sets (`aside.rs`). Every
-            // other start's window is as it was.
+            // the key window, and floats, at the level that `aside::place` sets (`aside.rs`). It is
+            // built unresizable: tao gives a borderless window an edge that can be dragged unless it
+            // is built so, and leaves that edge out of the window's style as it makes the window,
+            // with the inner size as asked and no call after. Every other start's window is as it
+            // was.
             let window = if scripted {
                 let frame = aside::asked((WINDOW_WIDTH, WINDOW_HEIGHT))?;
                 window
                     .inner_size(frame.width, frame.height)
                     .position(frame.left, frame.top)
                     .decorations(false)
+                    .resizable(false)
                     .shadow(false)
                     .visible(false)
                     .focused(false)
