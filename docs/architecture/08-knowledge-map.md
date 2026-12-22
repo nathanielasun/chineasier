@@ -1038,7 +1038,7 @@ down to its click with the finger on it.
 2. Slide. The line follows the finger.
 3. Rest for `look_ms` on one tile. Its card appears beside it (4.9).
 4. Press. The tile under the finger is selected, and what was selected before no longer
-   is.
+   is. A slip as the pad goes down is the one exception (below).
 5. Lift. The line stays where it was, and a card stays if it had appeared. A lift selects
    nothing. Its own position is not read, as in a lesson (file 07 section 4.3).
 
@@ -1068,8 +1068,9 @@ down to its click with the finger on it.
   tried is selected on the return from an attempt. File 03's layer reports a press with a
   `press` event (its section 4.1), which the map asked for in `pad_enter` with the two
   gestures. A press selects the tile that the line is round at the press's `at`, which is
-  the moment the pad went down: the event can reach the web view after points that are
-  later than it, and those do not count. The tile stays selected as the finger goes on,
+  the moment the pad went down, with the one exception of a slip (below). The event can
+  reach the web view after points that are later than its `at`, and those do not count.
+  The tile stays selected as the finger goes on,
   slides or lifts. A press on another tile moves the selection there, and a press on the
   selected tile leaves it selected. A touch with no press selects nothing, however short
   it is. A light tap only moves the line, as any touch does, whatever the system's "Tap to
