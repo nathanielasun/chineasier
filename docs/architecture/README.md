@@ -623,18 +623,32 @@ Each architecture file names its fallback in case its test fails.
    strokes should meet (file 03 section 4.8).
 6. The map at full size, in the app's own web view and worked by hand: made-up sheets of
    up to 60,000 tiles, placed and drawn as file 08 has them, in the bundled Chinese face.
-   It shows five things. Speed: frame times logged while the sheet is slid and pinched,
-   on mains power with Low Power Mode off, since on the battery in that mode a page
-   draws thirty frames a second (file 07 section 4.22).
-   Steadiness: nothing blinks or comes late, and nothing appears or goes while the sheet
-   only slides. Reading: the owner reads the bundled face at the smallest size at which
-   characters are drawn, and sets that size, the height of a character and how pale an
-   unmet word is. A named tile found by the finger. And the rest before a selected
-   word's family lights, which the owner sets. It also logs the largest texture the web
-   view allows and whether it makes mipmaps for the glyph atlas, what happens to the
-   drawing after sleep, and how long the reply that holds every tile and thread takes to
-   arrive (file 08 section 7). The owner also tries in use the trackpad's knock under a
-   sliding finger (file 08 sections 4.8 and 7).
+   The test has been sat, and it showed the five things it had to show.
+   - Speed: the sheet was slid and pinched at a steady 60 frames a second, with frame
+     times logged, on mains power with Low Power Mode off, since on the battery in that
+     mode a page draws thirty frames a second (file 07 section 4.22).
+   - Steadiness: nothing blinked or came late, and nothing appeared or went while the
+     sheet only slid.
+   - Reading: the owner read the bundled face at the smallest size at which characters
+     are drawn, and set that size, the height of a character and how pale an unmet word
+     is.
+   - A named tile was found by the finger, with a route's ring round it, and chosen at
+     the lift.
+   - The owner set the rest before the family of the word under a resting finger lights.
+   - The web view's largest texture holds a page of the glyph atlas and it makes the
+     atlas's mipmaps, the drawing was there after sleep, and the reply that holds every
+     tile and thread arrived without a visible wait.
+   - The owner tried in use the trackpad's knock under a sliding finger, and kept it
+     (file 08 sections 4.8 and 7).
+   - Choosing a tile by a press, which the owner asked for during the test, was tried in
+     its last sitting and fell short of the nineteen in twenty that were asked. The owner
+     then decided that a light tap selects nothing and that a press forgives a slip.
+     Neither has been tried by hand, and a check made by hand tries them on the sheet as
+     built (file 08 section 8, step 4). In that sitting the owner also chose how a
+     selected tile looks.
+
+   The figures are in section 7 of file 08, and those that tell a press from a tap in
+   section 7 of file 03.
 7. Texts written by models (file 09): the briefs of the first step, of 150 words, given to
    a candidate writer, with the share of its passages that end accepted; and candidate
    reviewers put through `texts prove` for both of its tasks: for `read`, on sentences by
@@ -722,7 +736,7 @@ the files (`AGENTS.md`, rule 7).
 | A region of the map that is selected when its mark has gone, as the characters came | File 08 section 4.8 | Its selection is let go, since nothing would then show it. |
 | The later mark that answers "go on" or the destination key on the map, where nothing could be started or set and the selected item has no card open: its tile was selected with no rest, by a press, a key or search, or is not the tile under the finger | File 08 sections 4.9, 4.11 and 4.12 | A card comes beside the selected tile for the mark alone, with no picture and no English on it, so it is no look. Escape closes it, and so does a change of the selection. |
 | The name of a region of the fields sheet that is under the finger or selected, where file 08 gives a picture's disc a ring or makes it Azurite | File 09 section 4.9, file 08 section 4.8 | The ring is drawn round the name's ground, and a selected region's name is in Blank on a ground of Azurite. |
-| Whether the trackpad knocks when the region under the finger changes, further out than a touch finds a tile, and when the finger comes onto another small tile of an item's detail view | File 08 sections 4.8 and 4.10 | It does not: the knock is for the tiles of a sheet and the cells of the sounds sheet. Hands-on test 6 tries it on made-up meanings sheets alone. |
+| Whether the trackpad knocks when the region under the finger changes, further out than a touch finds a tile, and when the finger comes onto another small tile of an item's detail view | File 08 sections 4.8 and 4.10 | It does not: the knock is for the tiles of a sheet and the cells of the sounds sheet. Hands-on test 6 tried the knock on made-up meanings sheets alone. |
 | How far the map's meanings sheet may slide past its edge, which no file says, and what gives way where that limit and the point that a change of distance keeps in place disagree | File 08 section 4.7 | The limit gives way. |
 | The keys for nearer and further while the map's detail view is open | File 08 sections 4.8 and 4.10 | They do nothing. |
 | A press of the trackpad or an arrow key during a glide of the map's sheet | File 08 section 4.7 | It acts as it would on the view at the glide's end. |
