@@ -6,11 +6,14 @@ This is the one module of the pipeline that may import a module of the network
 
 from __future__ import annotations
 
+import contextlib
 import datetime
+import fcntl
 import hashlib
 import http.client
 import os
 import urllib.request
+from collections.abc import Iterator
 from pathlib import Path
 from typing import IO
 
@@ -21,6 +24,10 @@ _AGENT = "downloader"
 # Seconds that a server may stay silent before the download counts as failed.
 _SILENCE = 60.0
 _BLOCK = 1 << 20
+# The file in the archive's folder that a run holds its lock on. It is never deleted, since
+# a run that locked a file of the same name made anew would not see this one's lock. No
+# source's folder has its name, as no plain name begins with a full stop.
+_RUN_LOCK = ".fetch.lock"
 
 
 class FetchError(Exception):
@@ -34,7 +41,8 @@ def fetch(lock_file: Path, archive: Path, models: Path) -> None:
     A source is kept at `{archive}/{id}/{version}/{file}` and a model file at
     `{models}/{file}`. One line for each entry is printed on standard output, and for a new
     entry the two lines to write into it. Raises `lock.LockError` where the lock is at
-    fault, before anything is downloaded, and `FetchError` otherwise.
+    fault, before anything is written or downloaded, and `FetchError` otherwise, and at
+    once where another `fetch` is at work on the archive.
     """
     read = lock.read(lock_file)
     kept = [
@@ -44,16 +52,38 @@ def fetch(lock_file: Path, archive: Path, models: Path) -> None:
         ),
         *((entry, models / entry.file) for entry in read.models),
     ]
-    unpinned = []
-    for entry, place in kept:
-        _bring(entry, place)
-        if entry.sha256 is None:
-            unpinned.append(entry.id)
-    if unpinned:
-        raise FetchError(
-            "not pinned yet, so write the lines printed above into the lock file: "
-            + ", ".join(unpinned)
-        )
+    with _alone(archive):
+        unpinned = []
+        for entry, place in kept:
+            _bring(entry, place)
+            if entry.sha256 is None:
+                unpinned.append(entry.id)
+        if unpinned:
+            raise FetchError(
+                "not pinned yet, so write the lines printed above into the lock file: "
+                + ", ".join(unpinned)
+            )
+
+
+@contextlib.contextmanager
+def _alone(archive: Path) -> Iterator[None]:
+    """Holds the run's lock on the archive, or raises `FetchError` at once where another
+    run holds it. The system drops the lock when its holder ends, however it ends."""
+    try:
+        archive.mkdir(parents=True, exist_ok=True)
+        held = (archive / _RUN_LOCK).open("a")
+    except OSError as error:
+        raise FetchError(f"the archive cannot be used: {error}") from error
+    with held:
+        try:
+            fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise FetchError(
+                f"another fetch is at work on {archive}, so this one did nothing"
+            ) from error
+        except OSError as error:
+            raise FetchError(f"the archive cannot be locked: {error}") from error
+        yield
 
 
 def _bring(entry: lock.Entry, place: Path) -> None:
