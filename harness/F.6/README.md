@@ -317,7 +317,7 @@ trackpad tap or click anything.
   pressure, go into the application's own functions that take the trackpad's clicks, and no
   event is ever posted to the system. It makes no leg of yours and writes no answer. It never
   goes to full screen and never puts the laptop to sleep. An agent or the gate may make such a
-  run while you work, and all you may see of it, for a few minutes, is a small square at the
+  run while you work, and what you may see of it, for a few minutes, is a small square at the
   lower left corner of the screen, in front of your windows. Where the Dock is kept shown, the
   square stands at the corner just above the Dock or just right of it, and a strip of the
   window lies below or beside it, in the Dock's band: 24 points wide one way and as long as the
