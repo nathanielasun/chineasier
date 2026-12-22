@@ -1884,7 +1884,11 @@ screen, with its menu and its keys, and writes none of the four lines at the end
   that a refused window is never seen.
 - **Only a corner of it is on the screen.** Its upper right corner, which with no title bar is the page's own upper right corner, a square of 24 by 24 points (the corner), lies at the lower left
   corner of the main screen's working area (the screen less the menu bar and the Dock), and the rest of the window lies off the
-  screen, to the left and below. The part of the window that lies on the working area is `seen`: its width and its height, in points.
+  screen, to the left and below. The part of the window that is seen is `seen`: the largest part of the window's frame that lies on
+  the whole frame of any one attached screen (the menu bar and the Dock count as screen here, and the main screen's working area
+  does not limit it), its width and its height, in points. It is reckoned when the window is placed, again whenever the window's
+  frame changes, and again whenever the screens change (one is joined, removed or moved). A run does not start its page where more
+  than the corner would lie on any screen.
   The run refuses to go on where `seen_width` or `seen_height` is over 26 (the corner and 2 points for the rounding of a frame to
   whole pixels): it hides the window, says so on the terminal, writes a `window` line with `placed=moved` and the frame found, and ends
   with status 4, without a `done` line. A window that the system moves or resizes after it was placed writes a `window` line with
@@ -2137,8 +2141,8 @@ Every number in them is written as the form's numbers are, with at most three de
 **`window placed=<aside or moved> left=<pt> top=<pt> width=<pt> height=<pt> seen_width=<pt> seen_height=<pt> level=floating focusable=0 spaces=all`.**
 No field of it is a time. `left` and `top` are the upper left of the window's frame in points, measured from the upper left of the main
 screen with `top` growing downward, so that each is negative where the frame lies left of or above the screen. For a working area at 0 and 0 of 1440 by 900 points and a
-frame of 1440 by 900 the corner puts the frame at `left=-1416` and `top=876`. `width` and `height` are the frame's size. `seen_width` and `seen_height` are the size of `seen` (the part of the frame on
-the working area), 0 on a side where they do not meet. `level=floating` says that the window is at the floating level, `focusable=0`
+frame of 1440 by 900 the corner puts the frame at `left=-1416` and `top=876`. `width` and `height` are the frame's size. `seen_width` and `seen_height` are the size of `seen` (the largest part of the frame that lies on the whole frame of any one attached
+screen, not on the main screen's working area alone), 0 on a side where they do not meet. `level=floating` says that the window is at the floating level, `focusable=0`
 that it cannot take the keyboard, and `spaces=all` that it stands on every Space. `placed=aside` is written once, directly after the
 `power` line, when the window has been placed and its `seen` is within 26 on each side. `placed=moved` is written when the frame
 changes after that, or when the window could not be placed (above), and carries the frame then found; where it stands, the run's
