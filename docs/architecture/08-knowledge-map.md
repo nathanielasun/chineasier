@@ -716,9 +716,10 @@ list takes is on the README's list for the build.
 - Sliding, pinching, "show more", "go on" and the destination key work as on the meanings
   sheet, and so do the line under the finger and selecting by a press, from every distance
   as said above. So do the keys for nearer and further, on the size of a quarter where
-  4.8 has `p`. Search does not. A change of distance keeps a selected cell where it
-  stands, or brings it to the centre of the stage, as 4.7 has it for a selected tile, by
-  the middle of the cell.
+  4.8 has `p`. Search does not. A change of distance goes by a cell as 4.7 has it go by a
+  tile, by the middle of the cell: it keeps a selected cell where it stands, or brings it
+  to the centre of the stage, and with none selected it keeps the cell under the finger
+  where it stands.
 
 **The measures of a cell** are shares of the side of a quarter, so they follow the
 distance, and the three in px are the least a width may be. They are the design's own
@@ -987,16 +988,22 @@ furthest and a nearest view and an opening of its own (4.5).
   - **With a tile selected whose middle is off the stage**, no point is kept. The view
     moves so that the tile's middle comes to the centre of the stage while the distance
     changes, by the glide below.
-  - **With nothing selected**, the point between the fingers for a pinch, and the centre
-    of the stage for a key.
-- **Which of the three holds** is settled at the first event of a pinch, and holds until
+  - **With nothing selected, and the line on a tile whose middle is on the stage**, that
+    middle. The tile may be one that the last touch left the line on. For a pinch it is
+    the tile the line was round before the pinch's first finger came down, since the
+    second finger puts the line back there (4.8).
+  - **Otherwise**, the point between the fingers for a pinch, and the centre of the stage
+    for a key. That is so with nothing selected and the line on no tile, or on a tile
+    whose middle is off the stage: no glide goes to a tile that is only under the finger.
+- **Which of the four holds** is settled at the first event of a pinch, and holds until
   the pinch ends, and for a key at its press. What is asked is where the tile's middle
-  is, and not its whole block, so that a tile kept in place does not leave the first case
-  as it grows past the edge of the stage. A selected region counts as a tile here, by the
-  middle of its mark, for as long as the mark shows, and one whose mark has gone counts
-  as nothing selected. A slide with two fingers stays free, and changes no selection.
-  That a change of distance goes by the selected tile is the owner's decision: a sheet
-  that grew about another point took the selected tile away from the eye.
+  is, and not its whole block, so that a tile kept in place does not leave its case as it
+  grows past the edge of the stage. A region counts as a tile here, selected or under the
+  finger, by the middle of its mark, for as long as the mark shows, and one whose mark
+  has gone counts as none. A slide with two fingers stays free, and changes no selection.
+  That a change of distance goes by the selected tile, and with none selected by the tile
+  under the finger, is the owner's decision: a sheet that grew about another point took
+  the tile away from the eye.
 - **The glide** is the one movement of the view that the clock drives. It brings a
   selected tile that is off the stage to the centre while the distance changes.
   - **By a key**, the distance and the place move together over `glide_ms`, by the smooth
@@ -1959,8 +1966,8 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      in Blank, and "hear" plays its sound.
    - A second finger puts the line back where it was when the touch began, closes a card
      that the touch brought, and leaves a selection that a press made during the touch.
-     Two fingers slide the sheet, and with nothing selected a pinch changes the distance
-     about the point between them.
+     Two fingers slide the sheet, and with nothing selected and the line on no tile a
+     pinch changes the distance about the point between them.
    - A touch whose last point lies inside a tile leaves the line round that tile, though
      its `up` carries a position half a millimetre outside it, inside the next tile: the
      lift's own position is not read.
@@ -1990,11 +1997,17 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      middle of the selected tile on the stage, the frame after any of these presses draws
      the sheet at its new distance or in its new place, no frame draws it between the
      two, and nothing fades (4.8).
-   - With nothing selected, a press of nearer or further keeps the centre of the stage in
-     place. With a tile selected whose middle is on the stage, a press of nearer or
-     further keeps that middle in place, and so does a pinch, wherever the fingers are
-     and though the tile's block comes to reach past the edge of the stage during it. A
-     slide with two fingers changes no selection (4.7).
+   - With nothing selected and the line on no tile, a press of nearer or further keeps
+     the centre of the stage in place. With nothing selected and the line on a tile whose
+     middle is on the stage, a press of nearer or further keeps that middle in place,
+     though the finger has lifted, and so does a pinch, which goes by the tile the line
+     was round before its first finger came down. Where that tile's middle is off the
+     stage, a press keeps the centre of the stage in place and a pinch the point between
+     the fingers, and nothing glides. With a tile selected whose middle is on the stage,
+     a press of nearer or further keeps that middle in place, whatever tile is under the
+     finger, and so does a pinch, wherever the fingers are and though the tile's block
+     comes to reach past the edge of the stage during it. A slide with two fingers
+     changes no selection (4.7).
    - With a tile selected whose middle is off the stage, a press of nearer brings that
      middle to the centre of the stage and `p` to its new value together, over
      `glide_ms`, by the smooth step, with frames between. Three presses, each made during
@@ -2006,8 +2019,9 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      motion the view is there in the frame after the press. Search and a destination set
      from the detail view are cuts, and no glide follows them (4.12, 4.14).
    - On the sounds sheet a selected cell is kept in place, or brought to the centre, as a
-     tile is. Further out a selected region counts by the middle of its mark, and one
-     whose mark has gone counts as nothing selected.
+     tile is, and with none selected the cell under the finger is kept in place. Further
+     out a region counts by the middle of its mark, selected or under the finger, and one
+     whose mark has gone counts as none.
    - With nothing selected, "go on", "hear", "show more" and the destination key do
      nothing, though a tile is under the finger and its card is open.
    - Escape closes the topmost of the key card, the bar, the detail view and a card,
