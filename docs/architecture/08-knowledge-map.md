@@ -1374,10 +1374,11 @@ cells of its place (4.5). A card and the detail view are laid over the sheet.
 The first ten are the pipeline's, in `config.toml`, and the others are the interface's.
 `fade_ms` is file 07's. The measures of what is drawn, which 4.1, 4.5 to 4.8, 4.12, 4.15
 and 4.18 give in units, in quarters of the sounds sheet and in px, are the design's own
-and are not settings. One of them the owner set by eye all the same, with `read_px` and
-`unmet_ink`, in hands-on test 6 and in the bundled face: the height of a character, 0.8
-units (section 7). Where it is changed, no other measure follows it: the lattice, the
-plate, the lane and the squares behind the characters stay as they are.
+and are not settings. Two of them the owner set all the same, in hands-on test 6 (section
+7). One is the height of a character, 0.8 units, set by eye with `read_px` and
+`unmet_ink`, in the bundled face. Where it is changed, no other measure follows it: the
+lattice, the plate, the lane and the squares behind the characters stay as they are. The
+other is the width of a route's ring, 3 px at every size (4.6).
 
 ### 4.17 The shared example
 
@@ -1526,6 +1527,7 @@ Power Mode it draws thirty (file 07 section 4.22).
 | WebGL 2 in the app's web view behaves as in Safari: its largest texture holds a page of the atlas, it makes mipmaps for a texture of one channel, and a lost context comes back after sleep. The atlas takes the pages and the memory that 4.15 works out. | Hands-on test 6, which logs the pages made and the memory they take | Smaller pages; an atlas of four channels; redraw from scratch on return |
 | Scroll and magnify events still arrive while the cursor is frozen and hidden | Hands-on test 1 found it so, with the figures in file 03 section 7 | File 03's layer works them out from the touches (its section 7). Not needed |
 | A tile can be chosen by touch, at the smallest size at which a touch selects a tile (4.8) | Hands-on test 1 found it so by touch, slide and lift, and not by where the finger lands: with tiles 2.6, 3.3, 5.2 and 6.6 mm wide on the pad, 29, 28, 29 and 30 choices of 30 were right, in 1.4 to 1.8 s at the median. The finger first landed 14 to 27 mm from the tile at the median, and every choice was made by sliding. Tiles drawn with their characters were not tried. Hands-on test 6 asks the same of this sheet. | Raise `read_px`; or select on lift only after a rest |
+| A route's ring, 3 px wide at every size (4.6), is seen at once at the smallest size at which a touch selects a tile | Hands-on test 6 found it so, and the owner chose the width there. On a made-up sheet of 13,000 tiles standing still at 6.125 px to a unit, twenty tiles named one at a time and ringed so, whose blocks were 2.2 mm wide on the trackpad at the median, were each found by the finger, in 2.2 s at the median from the tile shown to the lift. Twenty ringed with a ring that grows with `p`, `clamp(0.045 p, 1.5, 3)` px wide and so 1.5 px there, were found 19 times, in 2.7 s. The owner found the thinner ring harder to see. No other size was tried, and no route: the rings stood on named tiles | Not needed: the width is the owner's choice |
 | A rest of `family_rest_ms` is right for a family: a finger sliding across the sheet lights nothing, and one that rests is not kept waiting | Hands-on test 6 found it so at 150 ms. With the pad held and a finger on a sheet of 13,000 tiles, the owner tried rests from 60 to 330 ms over ninety seconds and kept 150 ms, the value of 4.16. At 60 ms families lit under a finger that was still sliding. The owner's use of the first build tries the value again | Change `family_rest_ms` |
 | A family of a hundred words arrives within `fade_ms` with no frame lost | Hands-on test 6, on a made-up family of that size | Build each family's lines when the sheet opens, and not when it is selected |
 | A reply holding every tile and every thread of a large sheet, as JSON, reaches the web view without a visible wait | Hands-on test 6 | Send it in parts, or as bytes, through the binary reply Tauri offers |
