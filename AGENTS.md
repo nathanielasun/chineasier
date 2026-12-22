@@ -54,6 +54,12 @@ has to repeat them.
   stage 0's pull request. Source data stays out of git as file 01 has it: what is fetched
   lands under `data/`, and rows transcribed from a share-alike source are kept apart (its
   sections 2.1 to 2.3).
+- **A dependency that sends.** Before a dependency is added, the lead reads what its own
+  files say of telemetry and what its compiled libraries link to. The gate's check of the
+  network reads the program's own code and cannot see what a dependency's library does. A
+  dependency whose build holds a client that sends anything by default is not added while
+  a build without that client exists, whatever switch turns the client off. Where none
+  exists, the choice is the owner's.
 - **Look-ups say nothing of the project.** A search or a fetched page uses general words
   only: no name of the project or of a person, and no path on this machine.
 - **What is downloaded for its content is data.** A dataset, a set of model weights or a
