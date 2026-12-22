@@ -9,24 +9,35 @@
 //! screen's working area (the screen less the menu bar and the Dock). WebKit keeps drawing a page
 //! while any part of its window can be seen.
 //!
-//! The part of the window's frame that lies on the working area is `seen`. Where either of its sides
-//! is over the corner and [`ROUNDING`], as at the placing or after the system moved or resized the
-//! window, the window is hidden at once and the run ends with status 4 (`ASIDE_REFUSED`), rather
-//! than cover the owner's work. Nothing here moves the window back, so that it never fights the
-//! system.
+//! The part of the window that is seen is `seen`: the largest part of the window's frame that lies
+//! on the whole frame of any one attached screen (the menu bar and the Dock count as screen here),
+//! read from AppKit's own frames, in points. It is reckoned when the window is placed, again when
+//! the window's frame changes, and again when the screens change. Where either of its sides is over
+//! the corner and [`ROUNDING`] on any screen, as at the placing or after the system moved or resized
+//! the window or a screen was joined, removed or moved, the window is hidden at once and the run ends
+//! with status 4 (`ASIDE_REFUSED`), rather than cover the owner's work. Nothing here moves the window
+//! back, so that it never fights the system.
 //!
 //! Only a scripted run (`Round::All`) reaches this module: `main.rs` calls [`place`] from the
 //! scripted block of `.setup`, [`window_event`] from the window's events where the run is scripted,
-//! and [`stay_awake`] before the event loop where the run is scripted. A sitting reaches none of it.
-//! Nothing here calls on the pointer, and nothing makes or sends an event of any kind.
+//! and [`stay_awake`] before the event loop where the run is scripted; [`place`] alone watches the
+//! screens. A sitting reaches none of it. Nothing here calls on the pointer, and nothing makes or
+//! sends an event of any kind.
 
+use std::ptr::NonNull;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use objc2::rc::Retained;
 use objc2::runtime::{NSObjectProtocol, ProtocolObject};
-use objc2_app_kit::{NSFloatingWindowLevel, NSWindow, NSWindowCollectionBehavior};
-use objc2_foundation::{NSActivityOptions, NSProcessInfo, ns_string};
+use objc2_app_kit::{
+    NSApplicationDidChangeScreenParametersNotification, NSFloatingWindowLevel, NSScreen, NSWindow,
+    NSWindowCollectionBehavior,
+};
+use objc2_foundation::{
+    MainThreadMarker, NSActivityOptions, NSNotification, NSNotificationCenter, NSProcessInfo,
+    NSRect, ns_string,
+};
 use tauri::{AppHandle, LogicalPosition, Manager as _, WebviewWindow, Window, WindowEvent};
 
 use crate::{ASIDE_REFUSED, Harness, end, say};
@@ -67,24 +78,49 @@ pub fn corner(work: Rect, frame: (f64, f64)) -> (f64, f64) {
     )
 }
 
-/// The width and height of the part of `frame` that lies on `work`, 0 on a side where they do not
-/// meet.
+/// The width and height of the part of `frame` that lies on `area`, 0 by 0 where they do not meet:
+/// a frame that lies beside a screen, level with it, has no part on it, however far the two run
+/// side by side.
 #[must_use]
-pub fn seen(frame: Rect, work: Rect) -> (f64, f64) {
+pub fn part(frame: Rect, area: Rect) -> (f64, f64) {
     let side = |from: f64, length: f64, area_from: f64, area_length: f64| {
         ((from + length).min(area_from + area_length) - from.max(area_from)).max(0.0)
     };
-    (
-        side(frame.left, frame.width, work.left, work.width),
-        side(frame.top, frame.height, work.top, work.height),
-    )
+    let width = side(frame.left, frame.width, area.left, area.width);
+    let height = side(frame.top, frame.height, area.top, area.height);
+    if width > 0.0 && height > 0.0 {
+        (width, height)
+    } else {
+        (0.0, 0.0)
+    }
 }
 
-/// Whether `seen` shows more of the window than the corner and the room for rounding: the run then
-/// refuses to go on.
+/// Whether a part of the window shows more of it than the corner and the room for rounding: the
+/// run then refuses to go on.
 #[must_use]
 pub fn over(seen: (f64, f64)) -> bool {
     seen.0 > CORNER + ROUNDING || seen.1 > CORNER + ROUNDING
+}
+
+/// `seen`: the largest part of `frame` that lies on the whole frame of any one of `screens`, by its
+/// area, 0 by 0 where it lies on none. A part that is [`over`] the bound on any screen is taken
+/// before any that is not, so that `seen` is over the bound exactly where the window shows more
+/// than the corner on some screen, even where that part is a thin strip smaller than the corner.
+#[must_use]
+pub fn seen(frame: Rect, screens: &[Rect]) -> (f64, f64) {
+    screens
+        .iter()
+        .map(|&screen| part(frame, screen))
+        .fold((0.0, 0.0), |kept, found| {
+            let rank = |p: (f64, f64)| (over(p), p.0 * p.1);
+            let (kept_over, kept_area) = rank(kept);
+            let (found_over, found_area) = rank(found);
+            if (found_over, found_area) > (kept_over, kept_area) {
+                found
+            } else {
+                kept
+            }
+        })
 }
 
 /// A number as the log writes it (SESSION.md, and `num()` in `page/log.js`): a whole number as it
@@ -133,37 +169,59 @@ fn ns_window_of(window: &Window) -> tauri::Result<&NSWindow> {
     Ok(unsafe { &*pointer.cast::<NSWindow>() })
 }
 
-/// The main screen's working area, in points: the screen less the menu bar and the Dock, from the
-/// upper left of the main screen. The main screen is the one whose upper left the window's position
-/// is measured from; where it cannot be had, the screen the window stands on.
-fn work_area(window: &Window) -> tauri::Result<Rect> {
-    let monitor = match window.primary_monitor()? {
-        Some(monitor) => Some(monitor),
-        None => window.current_monitor()?,
-    };
-    let monitor = monitor.ok_or_else(|| {
-        tauri::Error::Anyhow(std::io::Error::other("the window stands on no screen").into())
-    })?;
-    let scale = monitor.scale_factor();
-    let area = monitor.work_area();
-    Ok(Rect {
-        left: f64::from(area.position.x) / scale,
-        top: f64::from(area.position.y) / scale,
-        width: f64::from(area.size.width) / scale,
-        height: f64::from(area.size.height) / scale,
-    })
+/// The attached screens as AppKit gives them, in points, measured from the upper left of the main
+/// screen (the first of AppKit's screens, the one with the menu bar, whose lower left is AppKit's
+/// origin and whose upper left is where the window's position is measured from).
+struct Screens {
+    /// The main screen's height: AppKit measures upward from its lower left.
+    main_height: f64,
+    /// The main screen's working area: the screen less the menu bar and the Dock.
+    work: Rect,
+    /// The whole frame of every attached screen, the main screen's first.
+    whole: Vec<Rect>,
 }
 
-/// The window's frame, in points, from the upper left of the main screen.
-fn frame_of(window: &Window) -> tauri::Result<Rect> {
-    let scale = window.scale_factor()?;
-    let position = window.outer_position()?;
-    let size = window.outer_size()?;
-    Ok(Rect {
-        left: f64::from(position.x) / scale,
-        top: f64::from(position.y) / scale,
-        width: f64::from(size.width) / scale,
-        height: f64::from(size.height) / scale,
+impl Screens {
+    /// Reads the screens. Main thread.
+    fn read(mtm: MainThreadMarker) -> tauri::Result<Self> {
+        let screens = NSScreen::screens(mtm);
+        let main = screens.firstObject().ok_or_else(|| {
+            tauri::Error::Anyhow(std::io::Error::other("no screen is attached").into())
+        })?;
+        let main_height = main.frame().size.height;
+        Ok(Self {
+            main_height,
+            work: top_left(main.visibleFrame(), main_height),
+            whole: screens
+                .iter()
+                .map(|screen| top_left(screen.frame(), main_height))
+                .collect(),
+        })
+    }
+}
+
+/// A rectangle of AppKit's, whose origin is its lower left measured upward from the main screen's
+/// lower left, as a [`Rect`] measured from the main screen's upper left.
+fn top_left(rect: NSRect, main_height: f64) -> Rect {
+    Rect {
+        left: rect.origin.x,
+        top: main_height - (rect.origin.y + rect.size.height),
+        width: rect.size.width,
+        height: rect.size.height,
+    }
+}
+
+/// The window's frame as AppKit holds it, in points, from the upper left of the main screen.
+fn frame_of(ns_window: &NSWindow, main_height: f64) -> Rect {
+    top_left(ns_window.frame(), main_height)
+}
+
+/// The main thread's marker, or an error where the caller is not on the main thread.
+fn main_thread() -> tauri::Result<MainThreadMarker> {
+    MainThreadMarker::new().ok_or_else(|| {
+        tauri::Error::Anyhow(
+            std::io::Error::other("the window is placed from the main thread alone").into(),
+        )
     })
 }
 
@@ -244,13 +302,15 @@ pub fn place(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> {
     // AppKit's floating level, 3: the builder's `always_on_top` sets tao's own constant, which is
     // the floating level's key in Core Graphics, 5, and not the level.
     ns_window.setLevel(NSFloatingWindowLevel);
-    let work = work_area(&plain)?;
-    let frame = frame_of(&plain)?;
-    let (left, top) = corner(work, (frame.width, frame.height));
+    let mtm = main_thread()?;
+    let screens = Screens::read(mtm)?;
+    let frame = frame_of(ns_window, screens.main_height);
+    let (left, top) = corner(screens.work, (frame.width, frame.height));
     window.set_position(LogicalPosition::new(left, top))?;
     ns_window.orderFrontRegardless();
-    let found = frame_of(&plain)?;
-    let shown = seen(found, work);
+    let screens = Screens::read(mtm)?;
+    let found = frame_of(ns_window, screens.main_height);
+    let shown = seen(found, &screens.whole);
     if over(shown) {
         refuse(app, &plain, found, shown);
         return Ok(());
@@ -259,28 +319,41 @@ pub fn place(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> {
         *written = Some(found);
     }
     write(app, &line("aside", found, shown, &kind_of(&plain)));
+    watch_screens(&plain);
     Ok(())
 }
 
 /// A scripted run's window's events: where the system moved or resized the window, or changed its
-/// scale, after it was placed, a `window` line with `placed=moved` is written where the frame
-/// differs from the last one written, and the run refuses to go on where `seen` is then over the
-/// bound. The window is never moved back. Every other event is left.
+/// scale, after it was placed, the window is looked at again ([`look_again`]). Every other event is
+/// left.
 pub fn window_event(window: &Window, event: &WindowEvent) {
-    if !matches!(
+    if matches!(
         event,
         WindowEvent::Moved(_) | WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. }
-    ) || REFUSED.load(Ordering::SeqCst)
-    {
+    ) {
+        look_again(window);
+    }
+}
+
+/// Once the window is placed, and until the run refuses to go on: its frame and the screens are
+/// read again, a `window` line with `placed=moved` is written where the frame differs from the last
+/// one written, and the run refuses to go on where `seen` is then over the bound on any screen. The
+/// window is never moved back. Main thread; elsewhere it does nothing.
+fn look_again(window: &Window) {
+    if REFUSED.load(Ordering::SeqCst) {
         return;
     }
     let Some(last) = WRITTEN.lock().ok().and_then(|written| *written) else {
         return;
     };
-    let (Ok(found), Ok(work)) = (frame_of(window), work_area(window)) else {
+    let (Ok(mtm), Ok(ns_window)) = (main_thread(), ns_window_of(window)) else {
         return;
     };
-    let shown = seen(found, work);
+    let Ok(screens) = Screens::read(mtm) else {
+        return;
+    };
+    let found = frame_of(ns_window, screens.main_height);
+    let shown = seen(found, &screens.whole);
     let app = window.app_handle();
     if over(shown) {
         refuse(app, window, found, shown);
@@ -292,6 +365,28 @@ pub fn window_event(window: &Window, event: &WindowEvent) {
         }
         write(app, &line("moved", found, shown, &kind_of(window)));
     }
+}
+
+/// Looks at the window again whenever the screens change (one joined, removed or moved, or the
+/// main screen's working area changed), as AppKit tells the application: a screen joined beside the
+/// main one may lie where the rest of the window lies. The observer is kept for the process's life.
+/// Main thread, once the window is placed.
+fn watch_screens(window: &Window) {
+    let window = window.clone();
+    let changed = block2::RcBlock::new(move |_: NonNull<NSNotification>| look_again(&window));
+    // SAFETY: the name is AppKit's own notification name, posted for the application with no
+    // object; the block takes the notification and returns nothing, as the method asks, and holds
+    // only a handle to the window, which may be sent between threads. `look_again` does nothing off
+    // the main thread.
+    let observer = unsafe {
+        NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(
+            Some(NSApplicationDidChangeScreenParametersNotification),
+            None,
+            None,
+            &changed,
+        )
+    };
+    std::mem::forget(observer);
 }
 
 /// An activity begun as user-initiated and latency-critical, held for the scripted run's life: App
@@ -319,53 +414,128 @@ mod tests {
         }
     }
 
+    /// This laptop's one screen: 1440 by 900 points, its working area the whole of it.
+    const MAIN: Rect = Rect {
+        left: 0.0,
+        top: 0.0,
+        width: 1_440.0,
+        height: 900.0,
+    };
+
     #[test]
-    fn the_corner_of_a_window_as_large_as_the_working_area_is_a_square_of_24() {
-        let work = rect(0.0, 0.0, 1_440.0, 900.0);
-        let (left, top) = corner(work, (1_440.0, 900.0));
+    fn on_one_screen_the_corner_of_the_window_is_a_square_of_24() {
+        let (left, top) = corner(MAIN, (1_440.0, 868.0));
         assert_eq!((left, top), (-1_416.0, 876.0));
-        let frame = rect(left, top, 1_440.0, 900.0);
-        assert_eq!(seen(frame, work), (24.0, 24.0));
-        assert!(!over(seen(frame, work)));
+        let frame = rect(left, top, 1_440.0, 868.0);
+        assert_eq!(seen(frame, &[MAIN]), (24.0, 24.0));
+        assert!(!over(seen(frame, &[MAIN])));
     }
 
     #[test]
-    fn a_dock_on_the_left_moves_the_corner_right_by_its_width() {
+    fn a_dock_on_the_left_moves_the_corner_right_by_its_width_and_counts_as_screen() {
         let work = rect(64.0, 0.0, 1_376.0, 900.0);
-        let (left, top) = corner(work, (1_440.0, 900.0));
+        let (left, top) = corner(work, (1_440.0, 868.0));
         assert_eq!((left, top), (-1_352.0, 876.0));
-        assert_eq!(seen(rect(left, top, 1_440.0, 900.0), work), (24.0, 24.0));
+        // The Dock is screen: beside the working area the window lies behind the Dock too, so
+        // that the part seen on the whole screen is 88 wide and 24 high, and the run refuses.
+        assert_eq!(seen(rect(left, top, 1_440.0, 868.0), &[MAIN]), (88.0, 24.0));
+        assert!(over(seen(rect(left, top, 1_440.0, 868.0), &[MAIN])));
     }
 
     #[test]
     fn a_menu_bar_and_a_dock_below_put_the_corner_just_above_the_dock() {
         // The working area of a screen of 1440 by 900 with a menu bar of 24 and a Dock of 70 below.
         let work = rect(0.0, 24.0, 1_440.0, 806.0);
-        let (left, top) = corner(work, (1_440.0, 900.0));
+        let (left, top) = corner(work, (1_440.0, 868.0));
         assert_eq!((left, top), (-1_416.0, 806.0));
-        assert_eq!(seen(rect(left, top, 1_440.0, 900.0), work), (24.0, 24.0));
+        // The Dock is screen: below the working area the window's 24 points of width lie on it too,
+        // so that the part seen on the whole screen is 24 wide and 94 high, and the run refuses.
+        assert_eq!(seen(rect(left, top, 1_440.0, 868.0), &[MAIN]), (24.0, 94.0));
+        assert!(over(seen(rect(left, top, 1_440.0, 868.0), &[MAIN])));
     }
 
     #[test]
-    fn a_frame_put_back_onto_the_screen_is_refused() {
-        let work = rect(0.0, 0.0, 1_440.0, 900.0);
-        // Wholly on the screen, as a window centred there.
-        assert_eq!(seen(rect(0.0, 0.0, 1_440.0, 900.0), work), (1_440.0, 900.0));
-        assert!(over(seen(rect(0.0, 0.0, 1_440.0, 900.0), work)));
-        // Pulled right by AppKit so that more of the title bar shows.
-        assert!(over(seen(rect(-1_380.0, 876.0, 1_440.0, 900.0), work)));
+    fn a_screen_to_the_left_on_which_the_rest_of_the_window_lies_is_refused() {
+        let frame = rect(-1_416.0, 876.0, 1_440.0, 868.0);
+        let left = rect(-1_920.0, 0.0, 1_920.0, 1_080.0);
+        // On the main screen the corner alone; on the screen to the left, all of the window's width
+        // that lies off the main screen, from its top to the screen's bottom.
+        assert_eq!(part(frame, MAIN), (24.0, 24.0));
+        assert_eq!(part(frame, left), (1_416.0, 204.0));
+        assert_eq!(seen(frame, &[MAIN, left]), (1_416.0, 204.0));
+        assert!(over(seen(frame, &[MAIN, left])));
+    }
+
+    #[test]
+    fn a_screen_below_on_which_the_rest_of_the_window_lies_is_refused() {
+        let frame = rect(-1_416.0, 876.0, 1_440.0, 868.0);
+        let below = rect(0.0, 900.0, 1_440.0, 900.0);
+        assert_eq!(part(frame, below), (24.0, 844.0));
+        assert_eq!(seen(frame, &[MAIN, below]), (24.0, 844.0));
+        assert!(over(seen(frame, &[MAIN, below])));
+    }
+
+    #[test]
+    fn a_screen_to_the_right_leaves_the_corner_as_it_is() {
+        let frame = rect(-1_416.0, 876.0, 1_440.0, 868.0);
+        let right = rect(1_440.0, 0.0, 1_920.0, 1_080.0);
+        // Level with the window's top but beside it: no part of the window lies on it.
+        assert_eq!(part(frame, right), (0.0, 0.0));
+        assert_eq!(seen(frame, &[MAIN, right]), (24.0, 24.0));
+        assert!(!over(seen(frame, &[MAIN, right])));
+    }
+
+    #[test]
+    fn a_frame_brought_back_onto_the_screen_is_refused() {
+        // Wholly on the screen, as the system put the titled window of the first trial.
+        assert_eq!(
+            seen(rect(0.0, 0.0, 1_440.0, 868.0), &[MAIN]),
+            (1_440.0, 868.0)
+        );
+        assert!(over(seen(rect(0.0, 0.0, 1_440.0, 868.0), &[MAIN])));
+        // Pulled right so that more of its width shows.
+        assert!(over(seen(rect(-1_380.0, 876.0, 1_440.0, 868.0), &[MAIN])));
         // Pushed up so that more than the corner's height shows.
-        assert!(over(seen(rect(-1_416.0, 850.0, 1_440.0, 900.0), work)));
+        assert!(over(seen(rect(-1_416.0, 850.0, 1_440.0, 868.0), &[MAIN])));
         // Within the room for rounding, and just past it.
-        assert!(!over(seen(rect(-1_414.0, 874.0, 1_440.0, 900.0), work)));
-        assert!(over(seen(rect(-1_413.5, 876.0, 1_440.0, 900.0), work)));
+        assert!(!over(seen(rect(-1_414.0, 874.0, 1_440.0, 868.0), &[MAIN])));
+        assert!(over(seen(rect(-1_413.5, 876.0, 1_440.0, 868.0), &[MAIN])));
     }
 
     #[test]
-    fn a_frame_that_misses_the_working_area_sees_nothing() {
-        let work = rect(0.0, 0.0, 1_440.0, 900.0);
-        assert_eq!(seen(rect(-2_000.0, 1_000.0, 1_440.0, 900.0), work), (0.0, 0.0));
-        assert_eq!(seen(rect(-1_440.0, 900.0, 1_440.0, 900.0), work), (0.0, 0.0));
+    fn a_thin_strip_over_the_bound_on_one_screen_is_seen_before_a_larger_corner() {
+        let frame = rect(-1_416.0, 876.0, 1_440.0, 868.0);
+        // A screen whose top edge meets the window's bottom 1 point deep, 30 points of it wide.
+        let strip = rect(-1_416.0, 1_743.0, 30.0, 500.0);
+        assert_eq!(part(frame, strip), (30.0, 1.0));
+        assert_eq!(seen(frame, &[MAIN, strip]), (30.0, 1.0));
+        assert!(over(seen(frame, &[MAIN, strip])));
+    }
+
+    #[test]
+    fn a_frame_on_no_screen_sees_nothing() {
+        assert_eq!(
+            seen(rect(-2_000.0, 1_000.0, 1_440.0, 868.0), &[MAIN]),
+            (0.0, 0.0)
+        );
+        assert_eq!(
+            seen(rect(-1_440.0, 900.0, 1_440.0, 868.0), &[MAIN]),
+            (0.0, 0.0)
+        );
+        assert_eq!(seen(rect(0.0, 0.0, 1_440.0, 868.0), &[]), (0.0, 0.0));
+    }
+
+    #[test]
+    fn a_rectangle_of_appkit_is_measured_from_the_main_screen_s_upper_left() {
+        // The window of the example: its lower left 1744 points below the main screen's top.
+        let appkit = NSRect::new(
+            objc2_foundation::NSPoint::new(-1_416.0, -844.0),
+            objc2_foundation::NSSize::new(1_440.0, 868.0),
+        );
+        assert_eq!(
+            top_left(appkit, 900.0),
+            rect(-1_416.0, 876.0, 1_440.0, 868.0)
+        );
     }
 
     #[test]
@@ -382,10 +552,14 @@ mod tests {
 
     #[test]
     fn the_window_line_is_in_the_form_of_the_example() {
-        let work = rect(0.0, 0.0, 1_440.0, 900.0);
         let frame = rect(-1_416.0, 876.0, 1_440.0, 900.0);
         assert_eq!(
-            line("aside", frame, seen(frame, work), "level=floating focusable=0 spaces=all"),
+            line(
+                "aside",
+                frame,
+                seen(frame, &[MAIN]),
+                "level=floating focusable=0 spaces=all"
+            ),
             "window placed=aside left=-1416 top=876 width=1440 height=900 seen_width=24 seen_height=24 level=floating focusable=0 spaces=all"
         );
     }
