@@ -1466,9 +1466,9 @@ fields sheet. The sounds sheet is small, and the same scene draws it.
   tile in script. The marks are the exception: each mark's strength depends on the marks
   before it, so the script works them out and gives each mark one number.
 - **Only two things change a strength by the clock and not by `p`**: a family arriving or
-  leaving (4.18), and a colour moving after an attempt (4.6), each for `fade_ms`. One
-  thing more runs on the clock, and it changes no strength: the fade of a cut, in which
-  one view of the whole stage gives way to another over `fade_ms` (4.7). A route set from
+  leaving (4.18), and a colour moving after an attempt (4.6), each for `fade_ms`. The
+  fade of a cut runs on the clock too and changes no strength: in it one view of the
+  whole stage gives way to another over `fade_ms` (4.7). A route set from
   the detail view is shown by a cut (4.12), and so is a tile taken from the search
   (4.14). A key that moves the camera does it by a step, which is one frame and has no
   fade (4.8), with one exception: where the selected tile is off the stage, nearer and
