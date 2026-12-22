@@ -52,6 +52,14 @@ export const PICK_VEIL = 0.35;
 export const AZURITE_LIGHT = 0x8eacd4;
 
 /**
+ * The taps of every leg of round 5d (the owner's answer Q127; the plan of round 5d, sections 1 and 6):
+ * form 3, a fast crossing thinned to a tap each `gap_ms` at most, for every word; `slow_ms` and `soft`,
+ * which form 3 never uses, written so that every `taps` line says what 5c's lines said of them; and no
+ * tap at the stops. No key of 5d changes them.
+ */
+export const TAPS_D = Object.freeze({ form: 3, gapMs: 60, slowMs: 100, stops: false, main: "alignment", soft: "levelChange" });
+
+/**
  * The ends of `marks_px` and `p_far` that follow `read_px` (file 08 section 4.16): `marks_px`
  * ends where `read_px` begins, its lower end is two thirds of its upper end, and `p_far` is that
  * lower end. From KEPT, they are 3.5 to 5.25, and 3.5.
