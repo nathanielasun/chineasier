@@ -6,12 +6,23 @@
 
 from __future__ import annotations
 
+import json
+import os
+import resource
+import sys
+import traceback
 from collections.abc import Callable
+
+from speech.contracts import boundary_error
+
+# The scorers the package has, each name with its version, `major.minor` (file 00 section
+# 10). The unit that builds a scorer adds it here, and the first line lists what is here.
+SCORERS: dict[str, str] = {}
 
 
 def ping(request: dict[str, object]) -> dict[str, object]:
     """The fields that the answer to a `ping` adds to `id` and `ok` (section 3.3)."""
-    raise NotImplementedError
+    return {"memory_mb": _memory_mb()}
 
 
 # The operations the service has, each by its name in a request. A later unit adds its own
@@ -24,4 +35,88 @@ def main(arguments: list[str] | None = None) -> int:
 
     With no `arguments`, those of the process are taken.
     """
-    raise NotImplementedError
+    if arguments is None:
+        arguments = sys.argv[1:]
+    # The folder is for the units that load a model from it. Nothing here reads it.
+    if len(arguments) != 1:
+        print("usage: python -m speech DIR", file=sys.stderr)
+        return 2
+    messages = _take_standard_output()
+    scorers = [{"name": name, "version": version} for name, version in SCORERS.items()]
+    try:
+        _send(messages, {"ready": True, "scorers": scorers, "memory_mb": _memory_mb()})
+        for line in sys.stdin.buffer:
+            _write(messages, _answer(line))
+    except BrokenPipeError:
+        pass  # Nobody reads the answers any more, so there is nothing left to do.
+    return 0
+
+
+def _memory_mb() -> float:
+    """The greatest resident memory the process has reached, in megabytes of 2**20 bytes.
+
+    macOS gives the figure in bytes, and the standard library has no current one there.
+    """
+    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2**20
+
+
+def _take_standard_output() -> int:
+    """Keeps standard output for messages alone (file 00 section 9).
+
+    Returns a new descriptor for it, and turns the old one to standard error, so that what
+    an operation or a library of one prints, from Python or from native code, is logged.
+    It stays so until the process ends.
+    """
+    messages = os.dup(1)
+    os.dup2(2, 1)
+    sys.stdout = sys.stderr
+    return messages
+
+
+def _encode(message: dict[str, object]) -> bytes:
+    """A message as one line. A number that JSON cannot hold, such as NaN, is refused."""
+    return json.dumps(message, allow_nan=False).encode("ascii") + b"\n"
+
+
+def _write(descriptor: int, line: bytes) -> None:
+    """Writes the whole line at once, past any buffer."""
+    rest = memoryview(line)
+    while rest:
+        rest = rest[os.write(descriptor, rest) :]
+
+
+def _send(descriptor: int, message: dict[str, object]) -> None:
+    _write(descriptor, _encode(message))
+
+
+def _refusal(request_id: str | None, code: str, message: str, detail: object) -> bytes:
+    """The answer to a request that failed (section 3.3)."""
+    error = boundary_error(code, message, detail)
+    return _encode({"id": request_id, "ok": False, "error": error})
+
+
+def _answer(line: bytes) -> bytes:
+    """The line that answers one line of input."""
+    try:
+        request = json.loads(line.decode("utf-8"))
+    except ValueError, RecursionError:
+        request = None
+    if not isinstance(request, dict):
+        request = {}
+    request_id, op = request.get("id"), request.get("op")
+    if not isinstance(request_id, str):
+        request_id = None
+    if request_id is None or not isinstance(op, str):
+        words = "the line is not a JSON object with a text `id` and a text `op`"
+        return _refusal(request_id, "speech.bad_request", words, None)
+    operation = OPERATIONS.get(op)
+    if operation is None:
+        words = f"the service has no operation {op!r}"
+        return _refusal(request_id, "speech.unknown_op", words, {"op": op})
+    # An answer that cannot be written as JSON is the operation's failure too. The service
+    # holds nothing between requests that a failure could have spoiled, so it goes on.
+    try:
+        return _encode({"id": request_id, "ok": True, **operation(request)})
+    except Exception as error:  # noqa: BLE001, whatever an operation raises
+        traceback.print_exc()
+        return _refusal(request_id, "speech.internal", str(error), None)
