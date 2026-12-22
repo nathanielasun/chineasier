@@ -24,7 +24,6 @@ import errors
 import kept_out
 import licences
 import network
-import owed
 import progress
 import roles
 import seams
@@ -4313,8 +4312,6 @@ CASES = [
         ("`06.1` builds `track`, and the text gives it", "`06.2` builds `clip_tone`, and `OPERATIONS`"),
     ),
     Case("seams: nothing to read", lambda: with_nothing(seams.check)),
-    # What the outline asks of the gate, and the gate does not do yet.
-    Case("owed: every check of section 6 is built", lambda: with_nothing(owed.check)),
     # An error inside the gate.
     Case(
         "errors: an exception raised in one of the gate's files",

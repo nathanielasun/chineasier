@@ -14,9 +14,7 @@ The reason is then on standard error, one line of it for an exception, and nothi
 printed to standard output.
 
 What is owed fails nothing and is printed only when `--owed` asks for it, after the
-failures, as lines whose check is `owed`: the tests of the units that are owed, then the
-checks that section 6 of the outline gives the gate and that are not built yet, of which
-there is none today (`owed.py`).
+failures, as lines whose check is `owed`: the tests of the units that are owed.
 
 At a terminal the gate says what it is doing: where standard error is a terminal, a line
 there names each part of the work as it begins, and one more at the end gives the time it
@@ -56,7 +54,6 @@ import errors
 import kept_out
 import licences
 import network
-import owed
 import progress
 import roles
 import seams
@@ -189,7 +186,7 @@ def gate(arguments: list[str] | None, told: progress.Progress) -> int:
     failures += report.failures
     told.found(len(failures))
 
-    printed = failures + (report.owed + owed.check(root) if options.owed else [])
+    printed = failures + (report.owed if options.owed else [])
     if options.json:
         print(json.dumps([asdict(line) for line in printed], ensure_ascii=False, indent=2))
     else:
