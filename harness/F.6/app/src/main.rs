@@ -29,7 +29,9 @@
 //! beside any other word.
 //!
 //! A session's last line on the standard output, at every end of the window, is the full
-//! path of the session's folder and nothing else.
+//! path of the session's folder and nothing else; but where a scripted run's main thread has not
+//! answered its clock, the process ends by itself with status 3 and writes nothing, not even that
+//! line (`end_now`).
 //!
 //! The pad, carried from unit F.1, is the library `f6_harness` (`src/lib.rs`, `src/pad/`). What
 //! the process is, a run with the pad (`--sitting 5b`, `--sitting 5c` or `--sitting 5d`) or
@@ -222,14 +224,16 @@ const WINDOW_HEIGHT: f64 = 900.0;
 const SCRIPTED_LIMIT: Duration = Duration::from_secs(420);
 /// The status of a scripted run that the clock ended.
 const ENDED_BY_THE_CLOCK: i32 = 3;
-/// A scripted run's process ends by itself this long after its clock asked the application to end,
-/// even where the main thread does not answer, so that a hung main thread cannot leave the corner
-/// on the screen and the session's lock held (harness/F.6/SESSION.md, "What a scripted run must
-/// show"). A scripted run holds no pointer, so nothing is left to give back.
+/// A scripted run's process ends by itself no later than this after its clock asked the application
+/// to end, even where the main thread does not answer, and writes nothing as it does so, so that a
+/// hung main thread or a blocked standard output cannot leave the corner on the screen and the
+/// session's lock held (harness/F.6/SESSION.md, "What a scripted run must show"). A scripted run
+/// holds no pointer, so nothing is left to give back.
 const SCRIPTED_GRACE: Duration = Duration::from_secs(5);
 /// Taken once, by whichever ends a scripted run's process: the main thread, once its event loop has
-/// returned, or the run's clock, [`SCRIPTED_GRACE`] after it asked the application to end. The
-/// other then leaves the end to it, so that the two never end the process at once.
+/// returned, or the clock's own end, [`SCRIPTED_GRACE`] after the clock went off and so no later
+/// than that after it asked the application to end. The other then leaves the end to it, so that
+/// the two never end the process at once.
 static PROCESS_ENDED: AtomicBool = AtomicBool::new(false);
 /// The status of a scripted run whose window could not be kept aside (`aside.rs`): it ends rather
 /// than cover the owner's screen.
@@ -254,14 +258,15 @@ fn end(app: &AppHandle, code: i32) {
     app.exit(code);
 }
 
-/// Ends a scripted run's process at once with `code`, from the clock's thread, where the main thread
-/// has not answered the clock: the session's folder is printed first, as the last line at every end
-/// of the window, and then no handler of the process's end is run, so that nothing that a main
-/// thread which does not answer holds can keep the process from ending. The session's log is
-/// written line by line; of the pad's log, a line that its thread has not yet written is lost, as
-/// in a process killed outright (`pad/log.rs`).
-fn end_now(folder: &Path, code: i32) -> ! {
-    println!("{}", folder.display());
+/// Ends a scripted run's process at once with `code`, from the clock's own end, where the main
+/// thread has not answered the clock (harness/F.6/SESSION.md, "What a scripted run must show"). It
+/// writes nothing, not even the session's folder: a main thread that does not answer may be the one
+/// that holds the standard output, or the standard output may be blocked, and a write would then
+/// keep the process from ending. No handler of the process's end is run either, so that nothing that
+/// such a main thread holds can keep the process from ending. The session's log is written line by
+/// line; of the pad's log, a line that its thread has not yet written is lost, as in a process
+/// killed outright (`pad/log.rs`).
+fn end_now(code: i32) -> ! {
     // SAFETY: `_exit` ends the process at once and returns to nothing; it runs no code of this
     // process, and the session's lock, a lock on an open file, goes with the process.
     unsafe { libc::_exit(code) }
@@ -693,8 +698,6 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
         power,
         panel,
     };
-    // The session's folder, for the clock of a scripted run, which may end the process itself.
-    let clock_folder = folder.clone();
     // A scripted run has no menu, so that no key of a menu acts on it, and does not make itself the
     // active application as it starts (`aside.rs`). In every other start both are true, their
     // default.
@@ -790,18 +793,23 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
                     std::thread::sleep(SCRIPTED_LIMIT);
+                    // The clock's own end is set going first, on a thread of its own: the process
+                    // ends by itself, with the clock's status and writing nothing, once the main
+                    // thread has had `SCRIPTED_GRACE` to answer; where it answered, it ends the
+                    // process itself, and the clock's end does nothing. Set going before the clock
+                    // says anything, so that a standard output that is blocked, which would hold
+                    // the line below, cannot keep the process from ending.
+                    std::thread::spawn(|| {
+                        std::thread::sleep(SCRIPTED_GRACE);
+                        if !PROCESS_ENDED.swap(true, Ordering::SeqCst) {
+                            end_now(ENDED_BY_THE_CLOCK);
+                        }
+                    });
                     say(&format!(
                         "the scripted run ended by the clock after {} s",
                         SCRIPTED_LIMIT.as_secs()
                     ));
                     end(&handle, ENDED_BY_THE_CLOCK);
-                    // The process ends by itself, with the clock's status, once the main thread
-                    // has had `SCRIPTED_GRACE` to answer; where it answered, it ends the process
-                    // itself, and nothing more is done here.
-                    std::thread::sleep(SCRIPTED_GRACE);
-                    if !PROCESS_ENDED.swap(true, Ordering::SeqCst) {
-                        end_now(&clock_folder, ENDED_BY_THE_CLOCK);
-                    }
                 });
             }
             Ok(())
