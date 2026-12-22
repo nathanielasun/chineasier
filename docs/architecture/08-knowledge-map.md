@@ -108,8 +108,8 @@ through file 02:
 
 An item tried from the map is a run of file 07's, which records its attempt (4.11). The
 map also sets file 04's preference `pinyin.mentioned` (4.14). Where the sheet was left,
-how far in, which view was showing and what was selected are held in memory while the
-program runs, and are not kept after it.
+how far in, which view was showing, what was selected and the tile the line was left on
+are held in memory while the program runs, and are not kept after it.
 
 ### 2.4 Settings
 
