@@ -177,7 +177,7 @@ a round trip through the interface.
 | `pad_stream(channel)` | Opens the channel on which live events arrive (below). |
 | `pad_enter(rect, gestures)` | Starts write mode over the given rectangle of the window. `gestures` says whether two-finger sliding and pinching are passed on (4.1): a lesson does not ask for them, and file 08's map does. Returns the kind and size of the device the pad expects: `mouse` where no trackpad can be read (4.2), and otherwise the trackpad last used. The trackpad itself is settled by the first touch that follows (4.2). While the pad is held it parks the cursor again whenever the window moves or changes size (4.1), so no second call is needed for that. |
 | `pad_leave()` | Ends write mode. |
-| `pad_knock()` | Has the trackpad give one knock, for file 08's map, which alone asks for one (4.1). |
+| `pad_knock()` | Has the trackpad give one knock while the pad is held, for file 08's map, which alone asks for one (4.1). |
 | `pad_undo()` / `pad_clear()` | Marks the last stroke, or every stroke of the current character, as removed. Returns how many strokes that was. |
 | `pad_next()` | Marks the current character done and starts the next. Refused on the last character, which `pad_finish` ends. |
 | `pad_finish(prompt)` | Marks the last character done, writes the trace file, and returns its path and the attempt's signals. Refused before the last character. `prompt` is what the pad cannot see for itself: when the prompt reached the screen, and how long its first presentation ran. The pad counts `first_action_ms` from the first and writes both into the trace (2.1). |
@@ -203,9 +203,8 @@ a round trip through the interface.
   holds the seven of 4.9 under their names. After "don't know" its `first_action_ms` is
   null, since no time of the prompt was given: nothing is timed from a "don't know".
   `pad_abort` returns `{ path }`.
-- `pad_knock` returns `{ on }`. `on` is true where the knock was given, and false where
-  the knock is switched off until the program is next started (4.1), in which case none
-  was given.
+- `pad_knock` returns `{ on }`. `on` is false where the knock is switched off until the
+  program is next started, and true otherwise, whether or not the pad is held (4.1).
 - `pad_strokes()` returns a list of `{ char, points }`, as the trace's `strokes` have
   them, in the order written.
 - `open`, of `pad_help`, is true or false.
@@ -413,9 +412,16 @@ for, and when the map asks for one, are file 08's (its section 4.8). The pad nev
 for one itself: writing has no knock, and neither has any choice of a lesson.
 
 - **The call.** A knock is AppKit's haptic feedback, the one documented call by which a
-  program makes the trackpad give a beat. The call takes one of three patterns and no
-  strength. The three felt alike in hands-on test 6, and the layer gives every knock the
-  same one. It is made at once, and not held for the screen's next drawing.
+  program makes the trackpad give a beat: the default performer of
+  `NSHapticFeedbackManager`, asked to perform a pattern with the performance time `now`,
+  so that the beat is made at once and not held for the screen's next drawing. The call
+  takes one of three patterns, `generic`, `alignment` and `levelChange`, and no
+  strength. The three felt alike in hands-on test 6, so any of them would do. The layer
+  gives every knock `alignment`, the pattern that the harness of that test uses where
+  the three are found alike.
+- **Only while the pad is held.** A call of `pad_knock` while the pad is not held gives
+  no knock, and is not refused. The map asks for one only while it holds the pad (file 08
+  section 4.8), so such a call is one that crossed the pad's letting go.
 - **A slow call switches the knock off.** The call is made on the main thread, on which
   every touch also reaches the layer, so a call that held the thread up would hold the
   touches up with it. A call that takes more than `knock_slow_ms` therefore switches the
@@ -1546,7 +1552,8 @@ data. The rest follow at step 4.
    held, touches still arrive and the cursor stays hidden, and a key pressed after the
    return from full screen reaches the web view. The app attaches the cursor
    once at every start: started with the cursor left detached, by a test hook, it moves
-   again. `pad_knock` gives one knock and returns `on` true. The rule that switches the
+   again. `pad_knock` gives one knock and returns `on` true while the pad is held, and
+   gives none and returns `on` true while it is not. The rule that switches the
    knock off is tried as a function of two things given to it, how long a call took and
    whether it was the first since the program started: a first call leaves the knock on
    however long it took, a later call of more than `knock_slow_ms` switches it off, and
