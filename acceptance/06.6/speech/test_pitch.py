@@ -16,6 +16,7 @@ the same frames, so each of the test's trackers asks `pyin` how many there are.
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import functools
 import math
 import re
@@ -784,3 +785,140 @@ def test_s003_mark_creak_marks_the_part_afresh() -> None:
     found = marked(curve, first, len(curve.state) - 1)
     check(found, first, SHORT, State.DROPPED)
     check(found, 10 + LONG, 10, State.TRACKED)
+
+
+# --- What the review found no test to hold ---------------------------------------------------
+
+
+def test_s001_the_loaded_pair_is_two_trackers_and_not_one_twice() -> None:
+    # File 06 section 4.5: "Two trackers that must agree". Two unrelated methods differ by
+    # some amount at nearly every frame, so their readings of one glide are equal at most
+    # here and there. One method in both places gives the same numbers throughout.
+    glide = GLIDES["up"]
+    with time_limit():
+        first, second = (
+            tracker(glide.audio(), glide.search, FRAME_MS) for tracker in loaded_pair()
+        )
+        at_ms = np.arange(len(first)) * FRAME_MS
+        inner = (at_ms >= EDGE_MS) & (at_ms <= glide.seconds * 1000 - EDGE_MS)
+        assert first.shape == second.shape
+        assert np.mean(first[inner] != second[inner]) > 0.5
+
+
+# An octave in a quarter of a second, 48 semitones a second.
+FAST_GLIDES = {
+    "up": Glide(150.0, 300.0, 0.25, 48_000, Range(90.0, 400.0)),
+    "down": Glide(300.0, 150.0, 0.25, 48_000, Range(90.0, 400.0)),
+}
+
+
+@pytest.mark.parametrize("name", FAST_GLIDES)
+def test_s001_track_follows_an_octave_in_a_quarter_of_a_second(name: str) -> None:
+    glide = FAST_GLIDES[name]
+    with time_limit():
+        curve = pitch.track(glide.audio(), glide.search, trackers=loaded_pair())
+        check_frame_count(len(curve.state), glide, FRAME_MS)
+        inner = check_against_truth(curve.hz, glide, FRAME_MS, "the curve")
+        assert (curve.state[inner] == State.TRACKED).all()
+
+
+def curve_of(
+    a: np.ndarray, b: np.ndarray, search: Range, frame_ms: float = FRAME_MS
+) -> Curve:
+    """`track` on a steady loud tone of as many frames of `frame_ms` as there are readings,
+    with two trackers that read `a` and `b`. Unlike `run`, it asks nothing of what the curve
+    keeps of the readings."""
+    step = round(frame_ms * RATE / 1000)
+    samples = len(a) * step + step // 2
+    wave = 0.5 * voice(np.full(samples, TONE_HZ), RATE)
+    return pitch.track(
+        Audio(wave.astype(np.float32), RATE),
+        search,
+        Params(frame_ms=frame_ms),
+        trackers=(scripted(a), scripted(b)),
+    )
+
+
+def test_s002_a_reading_outside_the_range_is_no_reading() -> None:
+    # Under statement 2, since it is about which frames keep a reading. A reading over
+    # `high_hz` or under `low_hz` is none, in the curve and in `readings`, and the other
+    # tracker's is kept. The bounds are inside. The pairs with one reading outside are
+    # close enough to agree, so that a range that is not looked at gives a tracked frame.
+    # They all come before any tracked voice and are far from `creak_ratio`, so that no
+    # rule of creak has a say in their state.
+    low, high = 100.0, 400.0
+    outside = [
+        (high + 1, high - 1),
+        (high - 1, high + 1),
+        (low - 1, low + 1),
+        (low + 1, low - 1),
+    ]
+    bounds = [(low, low), (high, high)]
+    each = 5
+    a, b = (
+        np.repeat([pair[which] for pair in outside + bounds], each) for which in (0, 1)
+    )
+    curve = curve_of(a, b, Range(low, high))
+
+    for which, made_to_read in enumerate((a, b)):
+        kept = np.where(
+            (made_to_read >= low) & (made_to_read <= high), made_to_read, np.nan
+        )
+        np.testing.assert_array_equal(curve.readings[which][: len(a)], kept)
+    unkept = len(outside) * each
+    assert (curve.state[:unkept] == State.UNVOICED).all()
+    assert np.isnan(curve.hz[:unkept]).all()
+    assert (curve.state[unkept : len(a)] == State.TRACKED).all()
+    np.testing.assert_allclose(curve.hz[unkept : len(a)], a[unkept:], rtol=1e-9)
+
+
+# --- Creak's length is time, at other values of `frame_ms` -----------------------------------
+
+
+def frames_that_last(milliseconds: float, frame_ms: float) -> int:
+    """The fewest frames of `frame_ms` that last this long, a run of n frames lasting n
+    times `frame_ms`."""
+    return math.ceil(milliseconds / frame_ms - 1e-9)
+
+
+# A break of the voicing one frame short of `creak_min_ms`, and the shortest that lasts it.
+# At 20 ms no run lasts exactly 30 ms: the shortest that is long enough lasts 40.
+LENGTHS = [
+    pytest.param(frame_ms, short, state, id=f"{frame_ms:g}ms-{state.name}")
+    for frame_ms in (5.0, 20.0)
+    for short, state in ((1, State.UNVOICED), (0, State.CREAK))
+]
+
+
+@pytest.mark.parametrize(("frame_ms", "short", "state"), LENGTHS)
+def test_s003_track_measures_a_stretch_of_creak_in_time(
+    frame_ms: float, short: int, state: State
+) -> None:
+    frames = frames_that_last(CREAK_MIN_MS, frame_ms) - short
+    read = np.concatenate(
+        [np.full(20, TONE_HZ), np.full(frames, NONE), np.full(20, TONE_HZ)]
+    )
+    curve = curve_of(read, read, Range(60.0, 600.0), frame_ms)
+    assert curve.frame_ms == frame_ms
+    check(curve, 0, 20, State.TRACKED)
+    check(curve, 20, frames, state)
+    check(curve, 20 + frames, 20, State.TRACKED)
+
+
+@pytest.mark.parametrize(("frame_ms", "short", "state"), LENGTHS)
+def test_s003_mark_creak_measures_a_stretch_of_creak_in_time(
+    frame_ms: float, short: int, state: State
+) -> None:
+    frames = frames_that_last(CREAK_MIN_MS, frame_ms) - short
+    curve = dataclasses.replace(
+        made(
+            Frames(20, 200.0, 200.0, -20.0),
+            Frames(frames, NONE, NONE, -20.0),
+            Frames(20, 200.0, 200.0, -20.0),
+        ),
+        frame_ms=frame_ms,
+    )
+    found = pitch.mark_creak(curve, 0, len(curve.state) - 1, Params(frame_ms=frame_ms))
+    check(found, 0, 20, State.TRACKED)
+    check(found, 20, frames, state)
+    check(found, 20 + frames, 20, State.TRACKED)
