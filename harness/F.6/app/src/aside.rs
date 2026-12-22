@@ -384,11 +384,6 @@ fn refuse(app: &AppHandle, window: &Window, found: Rect, seen: (f64, f64)) {
     end(app, ASIDE_REFUSED);
 }
 
-/// Whether the window is moved to the corner again once it is ordered in, as well as before: the
-/// placing that decision 12 of the brief tries second, where AppKit brings the borderless window
-/// back onto the screen when it is ordered in.
-const MOVED_AGAIN_AFTER_ORDERING_IN: bool = false;
-
 /// Places the scripted run's window aside: in `.setup`, on the main thread, once it is built hidden
 /// with no title bar, at the corner and with the page's size ([`asked`]). The placing is tried
 /// unseen: the window is made transparent first, before it is first ordered in. It then stands on
@@ -438,11 +433,10 @@ pub fn place(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> {
         width: built.width,
         height: built.height,
     };
-    let to_corner = || {
-        ns_window.setFrameTopLeftPoint(NSPoint::new(left, screens.main_height - top));
-    };
+    // The window is moved before it is ordered in, where it was not built at the corner: the placing
+    // that AppKit keeps for a borderless window (the first of decision 12's placings, which held).
     if built != wanted {
-        to_corner();
+        ns_window.setFrameTopLeftPoint(NSPoint::new(left, screens.main_height - top));
     }
     let before = frame_of(ns_window, screens.main_height);
     let would = top_left(
@@ -458,9 +452,6 @@ pub fn place(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> {
         told(would),
     ));
     ns_window.orderFrontRegardless();
-    if MOVED_AGAIN_AFTER_ORDERING_IN {
-        to_corner();
-    }
     let screens = Screens::read(mtm)?;
     let found = frame_of(ns_window, screens.main_height);
     let shown = seen(found, &screens.whole);
