@@ -1198,15 +1198,14 @@ common:
 - **Nearer and further** multiply and divide `p` by `zoom_step` at each press, and never
   past the furthest view or the nearest. Section 4.7 says which point of the sheet they
   keep in place.
-- **A key that moves the camera does it by a step**: the frame after the press draws the
-  sheet at its new distance or in its new place. The two are not eased into each other,
-  since a sheet that grows or slides with no finger on the pad is not among the things
-  that file 07 lets move by themselves (its section 4.20). A step has no fade either: it
-  shows the same part of the sheet, larger, smaller or moved along, so the eye keeps its
-  place. A cut, which shows another part of the sheet, has one (4.12). This holds of an
-  arrow key that slides the sheet, and of nearer and further with one exception, which
-  file 07 lets move: with a tile selected that is off the stage, they bring it to the
-  centre by the glide of 4.7.
+- **A key that moves the camera does it by a step**, but for the glide named below: the
+  frame after the press draws the sheet at its new distance or in its new place. The two
+  are not eased into each other: of the movements of the sheet, file 07 lets only that
+  glide go by itself (its section 4.20). A step has no fade either: it shows the same
+  part of the sheet, larger, smaller or moved along, so the eye keeps its place. A cut,
+  which shows another part of the sheet, has one (4.12). This holds of an arrow key that
+  slides the sheet, and of nearer and further with one exception: with a tile selected
+  that is off the stage, they bring it to the centre by the glide of 4.7.
 - **Escape** closes one thing at a time, the topmost first: the key card, the candidate
   bar or the card that mentions the pinyin tool, the detail view, which first goes back
   one item (4.10), and a tile's card. The tile stays selected when its card closes.
@@ -1428,16 +1427,18 @@ fields sheet. The sounds sheet is small, and the same scene draws it.
   the small program that the graphics chip runs for each thing of a batch, and not tile by
   tile in script. The marks are the exception: each mark's strength depends on the marks
   before it, so the script works them out and gives each mark one number.
-- **Only two things change a strength by the clock**: a family arriving or leaving (4.18),
-  and a colour moving after an attempt (4.6), each for `fade_ms`. One thing more runs on
-  the clock, and it changes no strength: the fade of a cut, in which one view of the whole
-  stage gives way to another over `fade_ms` (4.7). A route set from the detail view is
-  shown by a cut (4.12), and so is a tile taken from the search (4.14). A key that moves
-  the camera does it by a step, which is one frame and has no fade (4.8). So one thing
-  alone moves the camera by the clock: the glide that brings a selected tile onto the
-  stage as the distance changes, over `glide_ms` (4.7). Each of the two views of a cut,
+- **Only two things change a strength by the clock and not by `p`**: a family arriving or
+  leaving (4.18), and a colour moving after an attempt (4.6), each for `fade_ms`. One
+  thing more runs on the clock, and it changes no strength: the fade of a cut, in which
+  one view of the whole stage gives way to another over `fade_ms` (4.7). A route set from
+  the detail view is shown by a cut (4.12), and so is a tile taken from the search
+  (4.14). A key that moves the camera does it by a step, which is one frame and has no
+  fade (4.8), with one exception: where the selected tile is off the stage, nearer and
+  further start the glide of 4.7. That glide, which brings such a tile to the centre of
+  the stage as the distance changes, over `glide_ms`, is the one thing that moves the
+  camera by the clock, whether a key or a pinch began it. Each of the two views of a cut,
   the frame of a step and each frame of a glide has the strengths that its own `p` gives,
-  as any other frame has.
+  as any other frame has: where the clock moves `p` in a glide, the strengths follow `p`.
 
 **The batches.** A batch is many things of one kind that the scene draws in one call.
 
