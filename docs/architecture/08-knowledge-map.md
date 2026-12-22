@@ -1132,8 +1132,8 @@ down to its click with the finger on it.
   an empty line and an empty square, and one whose met tiles have no value in the view has
   an empty square.
 - **A selected tile lights its families**, at once and for as long as it is selected
-  (4.18). Where a rest lights them (above), that rest is shorter than the card's, so the
-  threads are seen first.
+  (4.18). With no tile selected, the rest that lights a tile's families (above) is
+  shorter than the card's, so the threads are seen first.
 - **Where the pad lets go by itself**, with a `released` event for any reason but
   `leave` (file 03), the cursor is back, and the map goes on with the pointer. The next
   key press or click on the sheet takes the pad again with `map_enter`. Such a click
