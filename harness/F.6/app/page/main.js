@@ -48,14 +48,28 @@ import { invoke, line, raw, flush, num } from "./log.js";
 import { ask, sameSheet } from "./reply.js";
 import { makeApplication, readPixel, channels, strength, clamp, PAPER, BLANK } from "./draw.js";
 import { Atlas, HEIGHT as ATLAS_HEIGHT } from "./atlas.js";
-import { KEPT, FAMILY_REST_MS, FADE_MS, marksOf, CLICK_RULE, TAKE_BACK } from "./kept.js";
+import { KEPT, FAMILY_REST_MS, FADE_MS, marksOf, CLICK_RULE, TAKE_BACK, TAPS_D } from "./kept.js";
 import { drawPictures, pictureSource } from "./marks.js";
 import { Scene, P_NEAR, SQUARES_PX, SLID_KINDS } from "./scene.js";
 import { frameUniforms } from "./batch.js";
 import { runTrials, aimAt } from "./trial.js";
 import { HitTable, Finger, touchSelects, padToSheet, sheetToPad, offBlock, takeBack, pickOf, ruleOf, lineAt, pathBetween, cut3 } from "./select.js";
 import { showNamed } from "./named.js";
-import { chooseTargets, onStage, apart, ringTargets, SEED_C } from "./choices.js";
+import {
+  chooseTargets,
+  onStage,
+  apart,
+  ringTargets,
+  SEED_C,
+  MARK_SEED,
+  CLICK_SEED,
+  apartAt,
+  markTargets,
+  temptStream,
+  temptOrder,
+  temptPlace,
+  sharingSide,
+} from "./choices.js";
 import { FamilyIndex } from "./families.js";
 import { Taps, PATTERNS, MAIN_UNCHOSEN, probeGaps, kindSchedule } from "./taps.js";
 
@@ -843,8 +857,11 @@ const pickMark = { which: "ring" };
  * The leg of round 5d that runs, from its first frame to its last, or null (`beginD`): `{ name, entry,
  * shown, onClick, onLift }`. `entry` is the leg's entry among round 5d's parts, which `ruleOf` reads;
  * `shown()`, where given, is the `shown_at` of the target in hand on the application's clock, or null
- * where no target is in hand; `onClick(down)` and `onLift(lift)`, where given, are the leg's own, called
- * once a click down's lines or a lift's are written. The leg's scene is `touchLeg.scene`.
+ * where no target is in hand, or `Infinity` while a target is drawn and its clock not yet known, so that
+ * a click then is early; `onClick(down)` and `onLift(lift)`, where given, are the leg's own, called once
+ * a click down's lines or a lift's are written, each with its number `n`, its `at` on the leg's clock and
+ * what its line holds (`pickOf`'s fields and `early` for a click; `upAt`, `left`, `acted` and
+ * `afterClick` for a lift). The leg's scene is `touchLeg.scene`.
  */
 let dLeg = null;
 
@@ -905,7 +922,7 @@ function liftD(scene, event) {
   });
   if (r.acted) select(scene, r.gives, "lift", at);
   clicks.lastLift = { n, upAt: event.at, left: r.gives };
-  if (dLeg.onLift) dLeg.onLift({ n, upAt: event.at, left: r.gives, acted: r.acted, afterClick: finger.clicked });
+  if (dLeg.onLift) dLeg.onLift({ n, at, upAt: event.at, left: r.gives, acted: r.acted, afterClick: finger.clicked });
 }
 
 /**
@@ -1030,7 +1047,7 @@ function clickDown(message) {
   clicks.down = { n, downAt: T, touch: inHand ? finger.touch : null, scene, late: 0 };
   if (inHand) finger.clicked = n;
   if (r.effect === "select" || r.effect === "move" || r.effect === "clear") setPick(scene, r.picked, "click", n, at);
-  if (scene !== null && d.onClick) d.onClick({ n, downAt: T, early, ...r });
+  if (scene !== null && d.onClick) d.onClick({ n, at, downAt: T, early, ...r });
 }
 
 /**
@@ -2830,7 +2847,8 @@ async function startParts(face) {
 
 /**
  * Round 5a's session (`--sitting 5a`), or a scripted run's, in the parts of the plan of round
- * five, section 2; a scripted run then goes on to round 5b's parts, and then to round 5c's. A
+ * five, section 2; a scripted run then goes on to round 5b's parts, then to round 5c's, and then
+ * to round 5d's. A
  * scripted run shows each panel for a moment and passes it through the same function as the key;
  * it makes no leg of the owner's, writes no answer, never goes to full screen and never sleeps, and
  * ends by itself.
@@ -2879,6 +2897,7 @@ async function session(face) {
     await makeIndexes();
     if (!(await roundBParts())) return;
     if (!(await roundCParts())) return;
+    if (!(await roundDParts())) return;
   }
   await done();
 }
@@ -3843,15 +3862,15 @@ const TOO_SOON = "Too soon to count: lift, and touch again.";
 /**
  * Puts the band's words for a touch that came too soon beneath the named word (`on`), or takes them
  * away, which leaves the band as it was. The leg's frames call it after their counted work, as they
- * write the band of every leg.
+ * write the band of every leg. Round 5d's legs give their own words, for a click (`TOO_SOON_D`).
  */
-function sayTooSoon(on) {
+function sayTooSoon(on, text = TOO_SOON) {
   const band = element("note");
   const said = band.querySelector(".soon");
   if (on && !said) {
     const words = document.createElement("span");
     words.className = "soon";
-    words.textContent = TOO_SOON;
+    words.textContent = text;
     band.appendChild(words);
     band.className = "shown";
   } else if (!on && said) {
@@ -5480,6 +5499,945 @@ async function namedTapsC() {
       }),
   );
   await slowNotice(title);
+  return true;
+}
+
+// ---------------------------------------------------------------- round 5d
+
+/**
+ * The parts of round 5d (the plan of round 5d, section 5), each an entry that `roundDParts` runs in
+ * turn, after round 5c's in a scripted run: `part`, the number of the part that `pad.jsonl` is told (0
+ * the start and its trial, 1 to 4 the parts); `run(entry)`, which gives `false` where it has ended the
+ * session itself; and, for a leg of targets, its `leg`, its `sheet`, its size `p`, and its count of
+ * targets by hand (`count`) and in a scripted run (`scripted`, the plan's section 6). `click-tempt`'s
+ * entry carries `scriptedRule: "other"`, which `ruleOf` alone reads: a scripted run plays that leg's
+ * clicks under the value of `CLICK_RULE` that the other legs are not played under (section 9), and in
+ * the owner's sitting every leg runs on `CLICK_RULE`.
+ */
+const ROUND_D_PARTS = [
+  { part: 0, run: startD },
+  { part: 0, run: wayOutC },
+  { part: 1, leg: "marks", sheet: "mid", p: MIDDLE_OF_READ, count: 12, scripted: 2, run: marksD },
+  { part: 2, leg: "click-mid-1", sheet: "mid", p: MIDDLE_OF_READ, count: 20, scripted: 2, run: clickLegD },
+  { part: 2, leg: "click-mid-2", sheet: "mid", p: MIDDLE_OF_READ, count: 20, scripted: 2, run: clickLegD },
+  { part: 2, leg: "click-tempt", sheet: "mid", p: MIDDLE_OF_READ, count: 12, scripted: 2, scriptedRule: "other", run: clickLegD },
+  { part: 2, leg: "click-full", sheet: "full", p: MIDDLE_OF_READ, count: 20, scripted: 2, run: clickLegD },
+  { part: 2, leg: "click-12", sheet: "mid", p: 12, count: 6, scripted: 1, run: clickLegD },
+  { part: 2, leg: "click-48", sheet: "mid", p: 48, count: 6, scripted: 1, run: clickLegD },
+  { part: 3, leg: "free", run: freeD },
+  { part: 4, run: questionsD },
+];
+
+/** The four parts of round 5d, as its panels count them. */
+const PARTS_D = 4;
+const partTitleD = (n, what) => `Part ${n} of ${PARTS_D}: ${what}`;
+/** What the band says beneath the named word from an early click until the next click (the lead's D15). */
+const TOO_SOON_D = "Too soon to count: click again.";
+/** `free`'s halves and length: 75 s a sheet by hand, and 10 s and 5 s in a scripted run (the plan's section 9). */
+const FREE_HALF_MS = 75000;
+const FREE_S = 150;
+const SCRIPTED_FREE_HALF_MS = 10000;
+const SCRIPTED_FREE_S = 15;
+/** A scripted run's click: its up 110 ms after its down, and the touch's up 35 ms after that (a "slide and click"). */
+const PLAYED_CLICK_MS = 110;
+const PLAYED_LIFT_AFTER_MS = 35;
+/** Where a played path rests by a side: 0.5 mm inside it, in mm of the trackpad (the plan's section 9). */
+const BY_SIDE_MM = 0.5;
+
+/**
+ * How many draws of targets round 5d's legs have made in this session: the attempt's number of the
+ * last. It counts on across 5d's legs, from 1 for `marks`, and each run of a leg again draws anew.
+ */
+let attemptD = 0;
+/** The tiles of `full` named in this session; those of `mid` are `namedBefore`, which rounds 5b and 5c fill too. */
+const namedFull = new Set();
+const namedOn = (scene) => (scene.name === "mid" ? namedBefore : namedFull);
+/** Whether `free` came to its end, without which the four questions of part 4 are not asked. */
+let freeRan = false;
+
+/**
+ * Round 5d's parts, in turn, and then its end, whose number `pad.jsonl` is told (5). Gives whether they
+ * all came to their end.
+ */
+async function roundDParts() {
+  await flush();
+  for (const entry of ROUND_D_PARTS) {
+    if ((await entry.run(entry)) === false) return false;
+  }
+  await setPadPart(5);
+  return true;
+}
+
+/**
+ * Round 5d begins (the plan of round 5d, section 5, part 0): every leg from here on runs on `KEPT`,
+ * the rest of 150 ms and the taps of `TAPS_D`, the band shows the pad's line, the frame lines count the
+ * taps asked for, the page takes the channel's clicks, and the mark of the pick is the ring until
+ * `mark_seen`. The `kept` line is written where the round starts its own session; a scripted run has
+ * round 5c's, of the same values, and writes none more.
+ */
+function beginRoundD(ownSession) {
+  if (ownSession) keptLine();
+  Object.assign(values, KEPT);
+  familyRestMs = FAMILY_REST_MS;
+  padBand.on = true;
+  showHold();
+  tapsCounted.on = true;
+  clicks.on = true;
+  setTapsD();
+  pickMark.which = "ring";
+  for (const name of ["mid", "full"]) if (scenes[name]) scenes[name].pickedWith = "ring";
+}
+
+/** The taps of round 5d, `TAPS_D`, put in force: no key of 5d changes them. */
+function setTapsD() {
+  taps.form = TAPS_D.form;
+  taps.slowMs = TAPS_D.slowMs;
+  taps.gapMs = TAPS_D.gapMs;
+  taps.stops = TAPS_D.stops;
+  taps.main = TAPS_D.main;
+  taps.soft = TAPS_D.soft;
+}
+
+/** The fields that each `leg` line of round 5d gains: the taps in force. */
+const tapsFieldsD = () => ({ form: taps.form, slow_ms: taps.slowMs, gap_ms: taps.gapMs, stops: taps.stops ? 1 : 0 });
+
+/** The `taps … by=start` line that begins every leg of round 5d. */
+function tapsLineD() {
+  line("taps", { ...tapsFieldsD(), main: taps.main, soft: taps.soft ?? "none", at: 0, by: "start" });
+}
+
+/**
+ * The mark of the pick changed to `which` (`plate` or `ring`) or written again, with its `mark` line:
+ * `by` is `start` (at a leg's start, `at` 0), `answer` (after `mark_seen`, with `at` and `leg` none) or
+ * `key` (M in `free`). The scenes draw the pick with it from their next frame, and no `pick` line is
+ * written for it.
+ */
+function setMark(which, by, at = "none", leg = "none") {
+  pickMark.which = which;
+  for (const name of ["mid", "full"]) if (scenes[name]) scenes[name].pickedWith = which;
+  line("mark", { which, by, at, leg });
+}
+
+/**
+ * Part 0, the start of round 5d: its lines where the round starts its own session (the `kept` line,
+ * and one reply of each of `mid` and `full`, their scenes built and drawn once and their two `index`
+ * lines), and the two marks drawn once on each sheet, off the stage, so that no frame of a leg is the
+ * first to draw with their programs. A scripted run has the scenes from its parts of 5b.
+ */
+async function startD() {
+  part = "start";
+  await setPadPart(0);
+  const ownSession = !indexes.mid || !indexes.full;
+  beginRoundD(ownSession);
+  await flush();
+  if (ownSession) {
+    await replyOnce(["mid", "full"]);
+    await makeScenes(["mid", "full"]);
+    await makeIndexes();
+  }
+  for (const name of ["mid", "full"]) warmMarks(scenes[name]);
+  return true;
+}
+
+/**
+ * Draws `scene` twice outside any leg, with round 5d's two marks on a filled plate far off the stage:
+ * the lighter plate and then the light blue ring, so that the graphics chip has made their programs.
+ */
+function warmMarks(scene) {
+  const camera = { cx: 0, cy: 0, p: MIDDLE_OF_READ };
+  let far = -1;
+  let most = -1;
+  for (let k = 0; k < scene.count; k++) {
+    if (scene.plateWords[k] !== "filled") continue;
+    const d = Math.abs(scene.ti[k]) + Math.abs(2 * scene.tj[k]);
+    if (d > most) {
+      most = d;
+      far = k;
+    }
+  }
+  if (far < 0) return;
+  scene.marked = far;
+  for (const which of ["plate", "ring"]) {
+    scene.markedWith = which;
+    drawStill(scene, camera);
+  }
+  scene.marked = -1;
+}
+
+/** A count and its ordinal as the panels of round 5d write them, in lower case. */
+const COUNT_WORDS = { 1: ["one", "first"], 2: ["two", "second"], 6: ["six", "sixth"], 12: ["twelve", "twelfth"], 20: ["twenty", "twentieth"] };
+const countWords = (n) => COUNT_WORDS[n] ?? [String(n), `${n}th`];
+const capital = (word) => word.charAt(0).toUpperCase() + word.slice(1);
+/** The count of targets of a leg's entry in this session. */
+const countOf = (entry) => (plan.scripted ? entry.scripted : entry.count);
+
+/**
+ * A question answered by P (1, the lighter plate) or R (2, the light blue ring), its text saying so:
+ * `mark_seen` and `mark_kept`. A scripted run passes it by `scripted` and writes no answer.
+ */
+async function markAnswer(name, title, text, scripted) {
+  show(title, text, "low");
+  const k = await key(["p", "r"], scripted);
+  const value = k === "p" ? 1 : 2;
+  answer(name, value);
+  await flush();
+  return value;
+}
+
+/**
+ * Part 1, two marks (the plan of round 5d, section 5): `mid` still on its middle at 6.125 px to a unit,
+ * `marks` with its hold, and after it, where it was not left out, `mark_seen`, whose mark is the pick's
+ * in parts 2 and 3, with its `mark … by=answer` line. A scripted run passes the question by P.
+ */
+async function marksD(entry) {
+  part = "marks";
+  await setPadPart(entry.part);
+  const title = partTitleD(1, "two marks");
+  const [count, nth] = countWords(countOf(entry));
+  drawStill(scenes[entry.sheet], { cx: 0, cy: 0, p: entry.p });
+  const ran = await padLeg(
+    title,
+    `<p>Press <kbd>T</kbd> to hold the pad. One word on the sheet is marked, ${count} times, one after another. For some
+     words its plate is drawn lighter; for others a light blue ring runs just inside its edge. Nothing is written
+     beneath the sheet. Touch the trackpad: a thick blue line goes round the word under your finger. Slide until the
+     line is on the marked word, then press the trackpad down until it clicks. The click picks the word, and the next
+     one is marked. Your finger may stay on the trackpad between words. The trackpad taps each time the line reaches a
+     new word. The page gives the pad back by itself after the ${nth}.</p>`,
+    () => countedD(entry),
+  );
+  if (ran) {
+    const value = await markAnswer(
+      "mark_seen",
+      title,
+      "<p>Which mark was easier to find? Press <kbd>P</kbd> for the lighter plate, or <kbd>R</kbd> for the light blue ring.</p>",
+      "p",
+    );
+    setMark(value === 1 ? "plate" : "ring", "answer");
+    await flush();
+  }
+  return true;
+}
+
+/**
+ * The panel of each leg of part 2 (the plan of round 5d, section 5), word for word, with its counts:
+ * `click-mid-1`'s says what the part asks and names the mark the owner chose; each later one says how
+ * many more, and where.
+ */
+function clickPanel(entry) {
+  const [count, nth] = countWords(countOf(entry));
+  const many = capital(count);
+  switch (entry.leg) {
+    case "click-mid-1": {
+      const mark = pickMark.which === "plate" ? "the lighter plate, or the light blue ring where the word is white or grey" : "the light blue ring";
+      return `<p>Press <kbd>T</kbd> to hold the pad. A word is named ${count} times, one after another: its tile gets a thick
+       blue ring, and the word is written beneath the sheet. Slide until the blue line is on the ringed tile, and click.
+       The first click after a word is named is your answer, so click only when the line is where you want it. Your
+       finger may stay on the trackpad between words. The word you pick shows ${mark}, the mark you chose. Two fingers
+       and the keys do not move the sheet here. The page gives the pad back by itself after the ${nth}.</p>`;
+    }
+    case "click-full":
+      return `<p>${many} more, on the sheet of 60,000 words. Press <kbd>T</kbd> to hold the pad.</p>`;
+    case "click-12":
+      return `<p>${many} ${countOf(entry) === 1 ? "word" : "words"} with the sheet nearer. Press <kbd>T</kbd> to hold the pad.</p>`;
+    case "click-48":
+      return `<p>${many} more, with the sheet nearer still. Press <kbd>T</kbd> to hold the pad.</p>`;
+    default:
+      return `<p>${many} more, in the same way. Press <kbd>T</kbd> to hold the pad.</p>`;
+  }
+}
+
+/**
+ * Part 2, named words picked by a click (the plan of round 5d, section 5), one leg an entry, each with
+ * its own panel and hold: the leg's sheet still on its middle at its size behind the panel, and then the
+ * leg. The page asks nothing in this part.
+ */
+async function clickLegD(entry) {
+  part = "named clicks";
+  await setPadPart(entry.part);
+  drawStill(scenes[entry.sheet], { cx: 0, cy: 0, p: entry.p });
+  await padLeg(partTitleD(2, "named words, picked by a click"), clickPanel(entry), () => countedD(entry));
+  return true;
+}
+
+/**
+ * The point of the trackpad `mm` across the side `side` (from `sideWith`) at `camera`: inside the first
+ * block where it is negative, beyond its side where it is positive, at the side's middle.
+ */
+function acrossSide(side, mm, camera) {
+  const s = sheetToPad(side.x, side.y, camera, stage);
+  return { x: s.x + (side.dx * mm) / plan.pad_width_mm, y: s.y + (side.dy * mm) / plan.pad_height_mm };
+}
+
+/**
+ * The side that the block of `a` shares with the block of `b`, as seen from `a`: the middle of the
+ * shared stretch (`x`, `y`, in units) and the way out of `a` across it (`dx`, `dy`), or null where they
+ * share none. Blocks share a side where they meet end to end in one row, or stand in rows next to each
+ * other with spans across that overlap.
+ */
+function sideWith(scene, a, b) {
+  const ai = scene.ti[a];
+  const aw = scene.tw[a];
+  const aj = scene.tj[a];
+  const bi = scene.ti[b];
+  const bw = scene.tw[b];
+  const bj = scene.tj[b];
+  if (aj === bj && ai + aw === bi) return { x: ai + aw, y: 2 * aj + 1, dx: 1, dy: 0 };
+  if (aj === bj && bi + bw === ai) return { x: ai, y: 2 * aj + 1, dx: -1, dy: 0 };
+  const lo = Math.max(ai, bi);
+  const hi = Math.min(ai + aw, bi + bw);
+  if (lo < hi && bj === aj - 1) return { x: (lo + hi) / 2, y: 2 * aj, dx: 0, dy: -1 };
+  if (lo < hi && bj === aj + 1) return { x: (lo + hi) / 2, y: 2 * aj + 2, dx: 0, dy: 1 };
+  return null;
+}
+
+/**
+ * The tile that shares a side with `t`, and the side, preferring one in its own row (a side across
+ * which a finger moves along the row), or null where none does.
+ */
+function neighbourOf(scene, hit, t, not = -1) {
+  const found = sharingSide(scene, hit, t)
+    .filter((k) => k !== not)
+    .map((k) => ({ tile: k, side: sideWith(scene, t, k) }))
+    .filter((x) => x.side !== null);
+  found.sort((u, v) => Math.abs(u.side.dy) - Math.abs(v.side.dy));
+  return found[0] ?? null;
+}
+
+/**
+ * What a scripted run plays in a counted leg of round 5d (the plan of round 5d, section 9), as the
+ * touches and clicks of a `Player`, each target's from the leg's time of its showing. A "slide and
+ * click": a touch down three tiles to the left of the target (to its right where the left lies off the
+ * stage, and nearer where both do), three moves 100 ms apart to its centre, a rest of 400 ms, a click
+ * down with its pressure, its up 110 ms later and the touch's up 35 ms after that; every target but:
+ *
+ * - `click-mid-1`'s second, where the take-back from the press parts from the rule in force: a touch
+ *   resting 400 ms 0.5 mm inside the side the target shares with a neighbour, three moves over 150 ms to
+ *   0.05 mm past it, and the click 100 ms later. A second target with no neighbour is replaced, before
+ *   the leg, by the first tile that may be named, has one, and stands `apart` from the first.
+ * - `click-mid-2`'s first, a slide and click with a second touch put down two tiles away at the 300th ms
+ *   of the rest, the click 100 ms after it and both touches lifted 35 ms after its up; and its second, a
+ *   touch of 48 ms on the centre 600 ms after the showing, then a click with no pressure 8 ms after the
+ *   touch's up, its up 14 ms later: a tap-to-click.
+ * - `click-tempt`'s `touching` target: a touch down 0.5 mm inside the side that its `from` shares with
+ *   it, a rest of 400 ms, three moves over 200 ms to 0.05 mm inside the target, and the click 50 ms later.
+ *
+ * Gives `steps(n, at, target)`, which adds them to `player`.
+ */
+function playedD(name, scene, hit, camera, targets, excluded, distance, player) {
+  const pad = (x, y) => sheetToPad(x, y, camera, stage);
+  const touch = (at, id, phase, point) => ({ at, id, phase, x: point.x, y: point.y });
+  const centre = (t) => ({ x: scene.ti[t] + scene.tw[t] / 2, y: 2 * scene.tj[t] + 1 });
+  const clickAt = (at, pressure = true, up = PLAYED_CLICK_MS) => [
+    { at, click: "down", pressure },
+    { at: at + up, click: "up" },
+  ];
+  /** Where on the stage a touch may go down, in units either side of the camera's centre. */
+  const room = stage.width / 2 / camera.p - 1;
+  const slideFrom = (t) => {
+    const c = centre(t);
+    const reach = 3 * scene.tw[t];
+    const left = c.x - camera.cx + room;
+    const right = camera.cx + room - c.x;
+    if (left >= reach) return { x: c.x - reach, y: c.y };
+    if (right >= reach) return { x: c.x + reach, y: c.y };
+    return left >= right ? { x: c.x - left, y: c.y } : { x: c.x + right, y: c.y };
+  };
+  const slide = (t, at, second = false) => {
+    const c = centre(t);
+    const from = slideFrom(t);
+    const touches = [touch(at + 400, 1, "began", pad(from.x, from.y))];
+    for (let s = 1; s <= 3; s++) touches.push(touch(at + 400 + 100 * s, 1, "moved", pad(from.x + ((c.x - from.x) * s) / 3, c.y)));
+    if (!second) {
+      const click = at + 700 + 400;
+      touches.push(touch(click + PLAYED_CLICK_MS + PLAYED_LIFT_AFTER_MS, 1, "ended", pad(c.x, c.y)));
+      return { touches, clicks: clickAt(click) };
+    }
+    // A second touch two tiles away at the 300th ms of the rest; the click 100 ms after it.
+    const other = { x: c.x + (from.x < c.x ? 2 : -2) * scene.tw[t], y: c.y };
+    const click = at + 700 + 300 + 100;
+    const up = click + PLAYED_CLICK_MS + PLAYED_LIFT_AFTER_MS;
+    touches.push(touch(at + 1000, 2, "began", pad(other.x, other.y)));
+    touches.push(touch(up, 1, "ended", pad(c.x, c.y)), touch(up, 2, "ended", pad(other.x, other.y)));
+    return { touches, clicks: clickAt(click) };
+  };
+  /** A touch resting by `side`, moved across it to `depth` mm past it over `moveMs`, and clicked `clickAfter` ms later. */
+  const across = (side, at, depth, moveMs, clickAfter) => {
+    const touches = [touch(at + 400, 1, "began", acrossSide(side, -BY_SIDE_MM, camera))];
+    for (let s = 1; s <= 3; s++) {
+      touches.push(touch(at + 800 + (moveMs * s) / 3, 1, "moved", acrossSide(side, -BY_SIDE_MM + ((BY_SIDE_MM + depth) * s) / 3, camera)));
+    }
+    const click = at + 800 + moveMs + clickAfter;
+    touches.push(touch(click + PLAYED_CLICK_MS + PLAYED_LIFT_AFTER_MS, 1, "ended", acrossSide(side, depth, camera)));
+    return { touches, clicks: clickAt(click) };
+  };
+  if (name === "click-mid-1" && targets.length >= 2 && neighbourOf(scene, hit, targets[1].tile) === null) {
+    const instead = onStage(scene, stage, camera, excluded).find(
+      (t) => neighbourOf(scene, hit, t) !== null && apart(scene, t, targets[0].tile, distance),
+    );
+    if (instead !== undefined) {
+      excluded.delete(targets[1].tile);
+      excluded.add(instead);
+      targets[1].tile = instead;
+    }
+  }
+  return (n, at, target) => {
+    const t = target.tile;
+    let path;
+    if (name === "click-mid-1" && n === 2 && neighbourOf(scene, hit, t) !== null) {
+      path = across(neighbourOf(scene, hit, t).side, at, 0.05, 150, 100);
+    } else if (name === "click-mid-2" && n === 1) {
+      path = slide(t, at, true);
+    } else if (name === "click-mid-2" && n === 2) {
+      const c = pad(centre(t).x, centre(t).y);
+      path = { touches: [touch(at + 600, 1, "began", c), touch(at + 648, 1, "ended", c)], clicks: clickAt(at + 656, false, 14) };
+    } else if (target.tempt === "touching" && sideWith(scene, target.from, t) !== null) {
+      // From the line's tile into the target: 0.05 mm inside the target is 0.05 mm past the side.
+      path = across(sideWith(scene, target.from, t), at, 0.05, 200, 50);
+    } else {
+      path = slide(t, at);
+    }
+    player.add(path.touches);
+    player.clicks(path.clicks);
+  };
+}
+
+/**
+ * A counted leg of round 5d (the plan of round 5d, sections 5 and 6): `marks` or one of the six
+ * `click-*` legs, its sheet still on its middle at its size, its targets named one at a time, and the
+ * first click 300 ms or more after a target was shown (`shown_at`, the application's clock once the
+ * frame that draws it was presented) its choice. In `marks` each target carries its own mark, P or R,
+ * which the scene draws in place of the pick, and nothing is written in the band; in the others each is
+ * ringed heavy and named in the band, and the pick is drawn with the mark in force. An early click picks
+ * as any click does, is no choice, and has the band say so until the next click. A choice's target is
+ * taken away at once, and 500 ms after its click the pick is cleared by the page's script and the next
+ * target shown; its `choice` line is written then, or at the leg's end after the last. The line is not
+ * cleared between targets. The targets are drawn with the leg's seed and the attempt's number, none
+ * named before on the sheet, each `apart` from the one before at the leg's size (`apartAt`); those of
+ * `click-tempt` place by place as each is shown, in an order drawn first (`temptPlace`, `temptOrder`).
+ * Each pen message is kept from a target's showing, for the choice's `first_at`, `first`, `slid` and
+ * `off`. A scripted run plays its paths (`playedD`).
+ */
+async function countedD(entry) {
+  const name = entry.leg;
+  const scene = scenes[entry.sheet];
+  const hit = indexes[entry.sheet].hit;
+  const tiles = scene.reply.tiles;
+  const p = entry.p;
+  const camera = { cx: 0, cy: 0, p };
+  const count = countOf(entry);
+  const distance = apartAt(p);
+  const excluded = namedOn(scene);
+  attemptD += 1;
+  const attempt = attemptD;
+  const marking = name === "marks";
+  const tempting = name === "click-tempt";
+  /** The targets in the order they are named, each `{ tile, mark, tempt, from }`: `click-tempt`'s as each is shown. */
+  const targets = [];
+  let kinds = null;
+  let stream = null;
+  if (marking) {
+    const fit = (t) => scene.plateWords[t] === "filled" && scene.values[t] !== null;
+    const chosen = chooseTargets(scene, stage, camera, count, attempt, excluded, MARK_SEED, { fit, apart: distance });
+    // A scripted run calls no `markTargets`: its first tile takes P and its second R.
+    const marked = plan.scripted ? chosen.map((tile, k) => ({ tile, mark: k % 2 === 0 ? "plate" : "ring" })) : markTargets(scene, chosen, attempt, distance);
+    for (const x of marked) targets.push({ tile: x.tile, mark: x.mark, tempt: "none", from: -1 });
+  } else if (tempting) {
+    stream = temptStream(attempt);
+    // A scripted run draws no order: its two places are an edge and then a touching one.
+    kinds = plan.scripted ? ["edge", "touching"].slice(0, count) : temptOrder(stream, count);
+  } else {
+    for (const tile of chooseTargets(scene, stage, camera, count, attempt, excluded, CLICK_SEED, { apart: distance })) {
+      targets.push({ tile, mark: "none", tempt: "none", from: -1 });
+    }
+  }
+  for (const t of targets) excluded.add(t.tile);
+  const total = tempting ? kinds.length : targets.length;
+  const player = plan.scripted ? new Player(name) : null;
+  const played = player ? playedD(name, scene, hit, camera, targets, excluded, distance, player) : null;
+  const mmAcross = plan.pad_width_mm / stage.width;
+  const mmDown = plan.pad_height_mm / stage.height;
+  const node = (t) => nodeOf(scene, t);
+  let n = 0;
+  /** `next` (no target in hand, until `restUntil`), `showing`, `asking` (the clock asked) or `waiting`. */
+  let phase = "next";
+  let shownFrame = -1;
+  let shownAt = null;
+  let restUntil = 0;
+  let finished = false;
+  /** The pen's messages since the target in hand was drawn, each `{ at, x, y, line }`; the last point touched before it. */
+  let pens = [];
+  let lastPoint = null;
+  let pointAtShowing = null;
+  let lineAtShowing = -1;
+  /** The choice made and not yet written: its line's fields to `tempt`, its click's `down_at`, and the first lift after it. */
+  let pending = null;
+  let tooSoon = false;
+  let tooSoonShown = false;
+
+  const writeChoice = () => {
+    if (pending === null) return;
+    const lift = pending.lift;
+    line("choice", {
+      ...pending.fields,
+      lift_left: lift ? node(lift.left) : "none",
+      lift_acted: lift ? (lift.acted ? 1 : 0) : "none",
+      lift_ms: lift ? lift.upAt - pending.downAt : "none",
+    });
+    pending = null;
+  };
+
+  const hideTarget = () => {
+    if (marking) scene.marked = -1;
+    else showNamed(scene, -1, family);
+  };
+
+  /** The next target drawn, the pick of the one before cleared first; or the leg's end after the last. */
+  const showNext = (k, at) => {
+    writeChoice();
+    if (n === total) {
+      finished = true;
+      return;
+    }
+    clearPick(scene, at);
+    if (tempting) {
+      const lineTile = scene.selected >= 0 ? scene.selected : clicks.lastLift !== null ? clicks.lastLift.left : -1;
+      const before = targets.length > 0 ? targets[targets.length - 1].tile : -1;
+      const placed = temptPlace(scene, stage, camera, kinds[n], stream(), { hit, excluded, before, line: lineTile, distance });
+      if (placed === null) {
+        finished = true;
+        return;
+      }
+      targets.push({ tile: placed.tile, mark: "none", tempt: placed.tempt, from: placed.from });
+      excluded.add(placed.tile);
+    }
+    n += 1;
+    const target = targets[n - 1];
+    if (marking) {
+      scene.marked = target.tile;
+      scene.markedWith = target.mark;
+    } else {
+      showNamed(scene, target.tile, family, "heavy");
+    }
+    phase = "showing";
+    shownFrame = k;
+    pens = [];
+    pointAtShowing = lastPoint;
+    lineAtShowing = scene.selected;
+  };
+
+  const shown = (asked, at) => {
+    if (asked !== n || phase !== "asking") return;
+    shownAt = at;
+    const target = targets[n - 1];
+    const t = target.tile;
+    const w = scene.tw[t];
+    line("target", {
+      n,
+      leg: name,
+      tile: node(t),
+      chars: tiles[t].slots.filter((slot) => slot !== null).length,
+      w,
+      h: 2,
+      mm_w: w * p * mmAcross,
+      mm_h: 2 * p * mmDown,
+      shown_at: shownAt,
+      p,
+      ring: marking ? "none" : "heavy",
+      mark: target.mark,
+      tempt: target.tempt,
+      from: node(target.from),
+      plate: scene.plateWords[t],
+      value: orNone(scene.values[t]),
+    });
+    phase = "waiting";
+    if (played) played(n, sinceLegBegan(), target);
+  };
+
+  const ahead = (k, at) => {
+    if (k === 0) {
+      tapsLineD();
+      if (!marking) setMark(pickMark.which, "start", 0, name);
+    }
+    if (phase === "next" && at >= restUntil) {
+      showNext(k, at);
+    } else if (phase === "showing" && k > shownFrame) {
+      // This frame's callback comes after the frame that drew the target was presented.
+      phase = "asking";
+      const asked = n;
+      coreNow().then((t) => shown(asked, t));
+    }
+    if (player) player.frame(at);
+  };
+
+  /** The `shown_at` of the target in hand for a click: `Infinity` while its clock is not yet known, so that a click then is early. */
+  const shownOf = () => (phase === "waiting" ? shownAt : phase === "showing" || phase === "asking" ? Infinity : null);
+
+  const onClickD = (down) => {
+    // No target in hand: the click picks as any does, is no choice, and leaves the band as it was.
+    if (phase === "next") return;
+    tooSoon = down.early === 1;
+    if (tooSoon || phase !== "waiting") return;
+    const target = targets[n - 1];
+    const t = target.tile;
+    const T = down.downAt;
+    const within = pens.filter((m) => m.at > shownAt && m.at <= T);
+    const before = pens.filter((m) => m.at <= shownAt);
+    const first = within.length > 0 ? within[0] : null;
+    const lineAtShown = before.length > 0 ? before[before.length - 1].line : lineAtShowing;
+    const point = first ?? (before.length > 0 ? before[before.length - 1] : pointAtShowing);
+    let off = null;
+    if (point !== null) {
+      const spot = padToSheet(point.x, point.y, camera, stage);
+      off = offBlock(spot.x, spot.y, scene.ti[t], scene.tj[t], scene.tw[t]);
+    }
+    pending = {
+      fields: {
+        n,
+        leg: name,
+        target: node(t),
+        selected: node(down.picked),
+        right: down.picked === t ? 1 : 0,
+        how: "click",
+        shown_at: shownAt,
+        first_at: first ? first.at : "none",
+        end_at: T,
+        time_ms: T - shownAt,
+        slid: within.some((m) => m.line !== lineAtShown) ? 1 : 0,
+        first: first ? node(first.line) : "none",
+        off_units: off === null ? "none" : off,
+        off_mm: off === null ? "none" : off * p * mmAcross,
+        p,
+        ring: marking ? "none" : "heavy",
+        taps: TAPS_D.form,
+        click_n: down.n,
+        at_press: node(down.atPress),
+        back_differs: down.back300 >= 0 && down.back300 !== down.atPress ? 1 : 0,
+        mark: target.mark,
+        tempt: target.tempt,
+      },
+      downAt: T,
+      lift: null,
+    };
+    hideTarget();
+    phase = "next";
+    restUntil = down.at + AFTER_CHOICE_MS;
+  };
+
+  const onLiftD = (lift) => {
+    if (pending !== null && pending.lift === null) pending.lift = lift;
+  };
+
+  const hook = (event) => {
+    if (phase !== "next") pens.push({ at: event.at, x: event.x, y: event.y, line: scene.selected });
+    if (event.kind === "down" || event.kind === "move") lastPoint = { x: event.x, y: event.y };
+  };
+
+  showNamed(scene, -1, family);
+  scene.marked = -1;
+  scene.pickShown = !marking;
+  try {
+    await leg(name, scene, {
+      secs: 0,
+      hand: true,
+      pFrom: p,
+      pTo: p,
+      roundB: true,
+      touch: { select: true, hook, taps: true },
+      roundD: { entry, shown: shownOf, onClick: onClickD, onLift: onLiftD },
+      before: ahead,
+      extra: tapsFieldsD(),
+      path: () => (finished ? null : camera),
+      // The band keeps the named word; it gains, and then loses, the words of an early click.
+      band: () => {
+        if (tooSoon !== tooSoonShown) {
+          tooSoonShown = tooSoon;
+          sayTooSoon(tooSoon, TOO_SOON_D);
+        }
+        return null;
+      },
+    });
+  } finally {
+    scene.marked = -1;
+    scene.pickShown = true;
+    showNamed(scene, -1, family);
+  }
+  // A leg cut short after a choice: its line, which no later showing wrote.
+  writeChoice();
+  await flush();
+}
+
+/**
+ * The tiles of `free`'s played path (the plan of round 5d, section 9), on `scene` at `camera`: A and B,
+ * word tiles wholly on the stage in one row with paper between them, A's plate filled with a scale value
+ * and B's not, the pair nearest the stage's centre; the middle of the paper between them; and N, a tile
+ * that shares a side with A, other than B, in A's row where one does, with that side. Null where none is
+ * found.
+ */
+function freeTiles(scene, camera) {
+  const hit = indexes[scene.name].hit;
+  const words = onStage(scene, stage, camera, new Set());
+  const isWord = new Set(words);
+  const found = [];
+  for (const a of words) {
+    if (scene.plateWords[a] !== "filled" || scene.values[a] === null) continue;
+    const y = 2 * scene.tj[a] + 1;
+    for (const dir of [1, -1]) {
+      const edge = dir > 0 ? scene.ti[a] + scene.tw[a] : scene.ti[a];
+      let gap = 0;
+      while (gap < 6 && hit.at(edge + dir * (gap + 0.5), y) < 0) gap += 1;
+      const b = hit.at(edge + dir * (gap + 0.5), y);
+      if (gap < 1 || b < 0 || !isWord.has(b) || scene.plateWords[b] === "filled") continue;
+      const neighbour = neighbourOf(scene, hit, a, b);
+      if (neighbour === null) continue;
+      const far = Math.hypot(scene.ti[a] + scene.tw[a] / 2 - camera.cx, y - camera.cy);
+      found.push({ a, b, n: neighbour.tile, side: neighbour.side, paper: { x: edge + (dir * gap) / 2, y }, far });
+    }
+  }
+  found.sort((u, v) => u.far - v.far);
+  return found[0] ?? null;
+}
+
+/**
+ * What a scripted run plays in `free` (the plan of round 5d, section 9), each step at its time from the
+ * leg's first frame, each point reckoned at the camera of its time: the touches and clicks through a
+ * `Player`, and the keys `=`, W and M by `play`, each with its `played` line. The change of sheet at
+ * 10 s is the leg's own. Gives the function the leg calls before each frame, or null where the tiles of
+ * the path are not found.
+ */
+function freeScriptD(mid, full, cameras) {
+  const found = freeTiles(mid, cameras.mid);
+  const row = rowOfTiles(full, cameras.full, 3);
+  if (found === null || row.length < 3) {
+    tell(`free: no tiles A and B with paper between them on mid (${found === null}), or no row of three on full (${row.length})`);
+    return null;
+  }
+  const player = new Player("free");
+  const { a, b, side } = found;
+  /** A point of the sheet on the trackpad at the camera of now. */
+  const at = (x, y) => sheetToPad(x, y, hands.camera, stage);
+  const centre = (scene, t) => at(scene.ti[t] + scene.tw[t] / 2, 2 * scene.tj[t] + 1);
+  const touch = (ms, phase, point) => () => player.add([{ at: ms, id: 1, phase, x: point().x, y: point().y }]);
+  const click = (ms, edge, pressure = true) => () => player.clicks([{ at: ms, click: edge, pressure }]);
+  const press = (k) => () => {
+    play(k);
+    line("played", { what: "key", leg: "free", n: 1 });
+  };
+  const onMid = (t) => () => centre(mid, t);
+  const paper = () => at(found.paper.x, found.paper.y);
+  const bySide = (mm) => () => acrossSide(side, mm, hands.camera);
+  /** B to A over 300 ms, in three moves, each point between their centres. */
+  const towardA = (s) => () => {
+    const from = centre(mid, b);
+    const to = centre(mid, a);
+    return { x: from.x + ((to.x - from.x) * s) / 3, y: from.y + ((to.y - from.y) * s) / 3 };
+  };
+  const steps = [
+    [500, touch(500, "began", onMid(a))],
+    [800, touch(800, "moved", paper)],
+    [1100, touch(1100, "moved", onMid(a))],
+    [1400, touch(1400, "moved", paper)],
+    [1700, touch(1700, "moved", onMid(b))],
+    [2100, click(2100, "down")],
+    [2210, click(2210, "up")],
+    [2500, click(2500, "down")],
+    [2600, touch(2600, "moved", towardA(1))],
+    [2700, touch(2700, "moved", towardA(2))],
+    [2800, touch(2800, "moved", towardA(3))],
+    [2900, click(2900, "up")],
+    [2950, touch(2950, "ended", onMid(a))],
+    [3300, touch(3300, "began", paper)],
+    [3700, click(3700, "down")],
+    [3810, click(3810, "up")],
+    [3900, touch(3900, "ended", paper)],
+    // Step 10: by A's side shared with N, across it by 0.05 mm, and lifted: the take-back acts.
+    [4200, touch(4200, "began", bySide(-BY_SIDE_MM))],
+    [4650, touch(4650, "moved", bySide(-BY_SIDE_MM + 0.55 / 3))],
+    [4700, touch(4700, "moved", bySide(-BY_SIDE_MM + (2 * 0.55) / 3))],
+    [4750, touch(4750, "moved", bySide(0.05))],
+    [4850, touch(4850, "ended", bySide(0.05))],
+    // Step 11: the same to a depth of 0.5 mm: it does not act.
+    [5200, touch(5200, "began", bySide(-BY_SIDE_MM))],
+    [5650, touch(5650, "moved", bySide(-BY_SIDE_MM + 1 / 3))],
+    [5700, touch(5700, "moved", bySide(-BY_SIDE_MM + 2 / 3))],
+    [5750, touch(5750, "moved", bySide(0.5))],
+    [5850, touch(5850, "ended", bySide(0.5))],
+    [6200, touch(6200, "began", onMid(a))],
+    [6550, press("=")],
+    [6700, touch(6700, "ended", onMid(a))],
+    [7000, touch(7000, "began", onMid(a))],
+    [7500, click(7500, "down")],
+    [7610, click(7610, "up")],
+    [7700, press("w")],
+    [7900, touch(7900, "ended", onMid(a))],
+    [8100, press("m")],
+    // Step 15: a touch kept down across the change of sheet at 10 s.
+    [9600, touch(9600, "began", onMid(b))],
+    [10150, click(10150, "down")],
+    [10260, click(10260, "up")],
+    [10300, touch(10300, "moved", () => centre(full, row[0]))],
+    [10700, click(10700, "down", false)],
+    [10810, click(10810, "up")],
+    [10900, touch(10900, "moved", () => centre(full, row[1]))],
+    [11100, touch(11100, "moved", () => centre(full, row[2]))],
+    [11500, touch(11500, "ended", () => centre(full, row[2]))],
+  ];
+  let next = 0;
+  return (k, now) => {
+    while (next < steps.length && steps[next][0] <= now) {
+      steps[next][1]();
+      next += 1;
+    }
+    player.frame(now);
+  };
+}
+
+/**
+ * Part 3, the map in use (the plan of round 5d, section 5): `mid` on its middle at 6.125 px to a unit
+ * behind the panel, and `free` with its hold. Gives true; `freeRan` says whether the leg came to its end.
+ */
+async function freeD(entry) {
+  part = "free";
+  await setPadPart(entry.part);
+  drawStill(scenes.mid, { cx: 0, cy: 0, p: MIDDLE_OF_READ });
+  freeRan = await padLeg(
+    partTitleD(3, "use the map"),
+    `<p>Press <kbd>T</kbd> to hold the pad. For two and a half minutes, use the sheet as you like: one finger moves the
+     blue line, a click picks a word, and two fingers slide and pinch. The trackpad taps each time the line reaches a
+     new word. After a minute and a quarter the page changes by itself from the sheet of 13,000 words to that of
+     60,000; if your finger is on the trackpad then, the blue line leaves the word, and comes back on the new sheet as
+     your finger moves. Press <kbd>W</kbd> each time a click or a lift lands on a word you did not mean. Press
+     <kbd>M</kbd> to change the mark of the picked word between the lighter plate and the light blue ring.
+     <kbd>=</kbd> and <kbd>-</kbd> bring the sheet nearer and further. The page gives the pad back by itself at the
+     end.</p>`,
+    () => freeLegD(entry),
+  );
+  return true;
+}
+
+/**
+ * `free` (the plan of round 5d, sections 5 and 6): an owner's leg with the pad held, of two fixed
+ * halves, `mid` and then `full`, each opening on its middle at 6.125 px to a unit with its own camera,
+ * moved by two fingers within 6.125 to 48 and held on the disc of the sheet's reach, `=` and `-` as in
+ * `owner-taps`; one finger moves the line, a click picks, every passing goes through the rule of the
+ * taps of `TAPS_D`, and families light after 150 ms. At the first half's end the page changes the sheet:
+ * the line and the pick of `mid` cleared, the touch in hand kept with its record emptied
+ * (`clearForSheetD`), and `full` shown, with its `show` line. W writes a `wrong` line naming the last
+ * click down or lift of the leg, and M changes the mark of the pick, with its `mark` line; their
+ * listener is added as the leg begins and removed as it ends, and takes no repeat and no key held with
+ * Command, Control or Option. The band's second line gives the sheet, the mark and the two keys.
+ */
+async function freeLegD(entry) {
+  const mid = scenes.mid;
+  const full = scenes.full;
+  const cameras = { mid: { cx: 0, cy: 0, p: MIDDLE_OF_READ }, full: { cx: 0, cy: 0, p: MIDDLE_OF_READ } };
+  const half = plan.scripted ? SCRIPTED_FREE_HALF_MS : FREE_HALF_MS;
+  let shown = mid;
+  let changed = false;
+  // `full` is not the leg's scene until the change: its line and its pick, which `click-full` left, are put on
+  // nothing here, with no line, as `owner-taps` put both sheets' selections, so that the second half opens with
+  // neither and its first click picks from nothing.
+  full.selected = -1;
+  full.picked = -1;
+  for (const scene of [mid, full]) scene.lights.reset(-1);
+  setHands(mid, cameras.mid, MIDDLE_OF_READ, P_NEAR, true);
+  hands.keys = true;
+  /** The last click down or lift of the leg, `{ what, n, at }`, which W names; null before either. */
+  let last = null;
+  const showLine = (at) => line("show", { sheet: shown.name, at, p: hands.camera.p });
+  const change = (at) => {
+    clearForSheetD(shown, at);
+    shown = full;
+    touchLeg.scene = full;
+    setHands(full, cameras.full, MIDDLE_OF_READ, P_NEAR, true);
+    full.lights.reset(full.selected);
+    showLine(at);
+  };
+  const onKey = (event) => {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
+    const k = keyOf(event.code);
+    if (k !== "w" && k !== "m") return;
+    event.preventDefault();
+    const at = sinceLegBegan();
+    if (k === "w") {
+      line("wrong", {
+        at,
+        leg: "free",
+        after: last === null ? "none" : last.what,
+        n: last === null ? "none" : last.n,
+        ago_ms: last === null ? "none" : at - last.at,
+      });
+    } else {
+      setMark(pickMark.which === "plate" ? "ring" : "plate", "key", at, "free");
+    }
+  };
+  const script = plan.scripted ? freeScriptD(mid, full, cameras) : null;
+  try {
+    await leg("free", () => shown, {
+      secs: plan.scripted ? SCRIPTED_FREE_S : FREE_S,
+      hand: true,
+      pFrom: MIDDLE_OF_READ,
+      pTo: P_NEAR,
+      roundB: true,
+      moves: true,
+      families: true,
+      touch: { select: true, hook: null, taps: true },
+      roundD: {
+        entry,
+        shown: null,
+        onClick: (down) => {
+          last = { what: "click", n: down.n, at: down.at };
+        },
+        onLift: (lift) => {
+          last = { what: "lift", n: lift.n, at: lift.at };
+        },
+      },
+      before: (k, at) => {
+        if (k === 0) {
+          tapsLineD();
+          setMark(pickMark.which, "start", 0, "free");
+          showLine(0);
+          window.addEventListener("keydown", onKey);
+        }
+        if (!changed && at >= half) {
+          changed = true;
+          change(at);
+        }
+        if (script) script(k, at);
+      },
+      path: () => ({ ...hands.camera }),
+      band: () =>
+        `${shown === full ? "60,000" : "13,000"} words. Mark: ${pickMark.which === "plate" ? "lighter plate" : "light blue ring"}. W: a click or lift that went wrong. M: change the mark.`,
+      extra: tapsFieldsD(),
+    });
+  } finally {
+    window.removeEventListener("keydown", onKey);
+    hands.keys = false;
+    hands.disc = null;
+  }
+  for (const scene of [mid, full]) scene.lights.reset(-1);
+}
+
+/**
+ * Part 4, the questions (the plan of round 5d, section 5): where `free` came to its end, `tap_late`,
+ * `tap_too_many`, `line_jumped` and `click_wrong`, each by Y or N; then always `mark_kept`, by P or R. A
+ * scripted run passes the first four by N and the last by R.
+ */
+async function questionsD(entry) {
+  part = "questions";
+  await setPadPart(entry.part);
+  const title = partTitleD(4, "questions");
+  if (freeRan) {
+    await question("tap_late", title, "<p>Did a tap ever come late, after the blue line had already moved on?</p>");
+    await question("tap_too_many", title, "<p>Were there ever too many taps?</p>");
+    await question("line_jumped", title, "<p>Did the blue line ever jump, as you lifted your finger or clicked, in a way that seemed wrong?</p>");
+    await question("click_wrong", title, "<p>Did a click ever pick a word you did not mean?</p>");
+  }
+  await markAnswer(
+    "mark_kept",
+    title,
+    "<p>Which mark should the map keep for a picked word? Press <kbd>P</kbd> for the lighter plate, or <kbd>R</kbd> for the light blue ring.</p>",
+    "r",
+  );
   return true;
 }
 
