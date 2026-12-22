@@ -264,7 +264,7 @@ class PlayedPath(unittest.TestCase):
 
 class PadJsonl(unittest.TestCase):
     def test_s022_each_click_down_has_the_t_of_a_click_line_of_pad_jsonl_and_each_press_a_pressure_line_before_it(self) -> None:
-        # Wrong if: a `click` line's `down_at` is not the `t` of a `click` line of `pad.jsonl` (to 0.05 ms: the log writes two decimals), or a
+        # Wrong if: a `click` line's `down_at` is not the `t` of a `click` line of `pad.jsonl` (to 0.05 ms: the log writes at most three decimals, as `num()` of `log.js` has it), or a
         # click with `how=press` has no `pressure` line of `pad.jsonl` whose `t` is within the 50 ms before it, or after it.
         downs_ = B.downs(five_d(log()))
         pad = pad_lines(seventeen().folder())
