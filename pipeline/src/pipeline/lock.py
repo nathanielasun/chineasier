@@ -13,7 +13,9 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 from urllib.parse import urlsplit
 
-_PLAIN_VERSION = re.compile(r"[A-Za-z0-9._-]+")
+# A name that can name a folder or a file and can never lead out of its place. None begins
+# with a full stop, so that a temporary name that does is never an entry's own file.
+_PLAIN = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9._-]*")
 _CHECKSUM = re.compile(r"[0-9a-f]{64}")
 _DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 # The two fields that a new entry is written without (file 01 section 2.1).
@@ -62,11 +64,12 @@ def read(path: Path) -> Lock:
     seen: set[str] = set()
     sources = _entries(written, "source", seen)
     models = _entries(written, "model", seen)
+    # macOS's disk takes two names that differ only by capitals for one.
     files: set[str] = set()
     for model in models:
-        if model.file in files:
+        if model.file.casefold() in files:
             raise LockError(f"{model.id}: field file names another model's file")
-        files.add(model.file)
+        files.add(model.file.casefold())
     return Lock(sources, models)
 
 
@@ -104,9 +107,9 @@ def _entries(
         if not isinstance(table, dict):
             raise LockError(f"{kind} entry {number} is not a table")
         entry = _entry(f"{kind} entry {number}", table)
-        if entry.id in seen:
+        if entry.id.casefold() in seen:
             raise LockError(f"{entry.id}: field id is that of an earlier entry")
-        seen.add(entry.id)
+        seen.add(entry.id.casefold())
         entries.append(entry)
     return tuple(entries)
 
@@ -118,6 +121,8 @@ def _entry(position: str, table: dict[str, object]) -> Entry:
     ident = table["id"]
     if not isinstance(ident, str):
         raise LockError(f"{position} ({ident!r}): field id is not a text")
+    if not _PLAIN.fullmatch(ident):
+        raise LockError(f"{position}: field id is no plain name: {ident!r}")
 
     names = [field.name for field in fields(Entry)]
     for name in table:
@@ -135,11 +140,13 @@ def _entry(position: str, table: dict[str, object]) -> Entry:
             raise LockError(f"{ident}: field {name} is not a text")
         texts[name] = value
 
+    for name in ("name", "licence"):
+        if not texts[name]:
+            raise LockError(f"{ident}: field {name} is empty")
     version, file = texts["version"], texts["file"]
-    if not _PLAIN_VERSION.fullmatch(version) or version in (".", ".."):
-        raise LockError(f"{ident}: field version is no plain name: {version!r}")
-    if file in ("", ".", "..") or "/" in file or "\0" in file:
-        raise LockError(f"{ident}: field file is no plain file name: {file!r}")
+    for name in ("version", "file"):
+        if not _PLAIN.fullmatch(texts[name]):
+            raise LockError(f"{ident}: field {name} is no plain name: {texts[name]!r}")
     if not is_allowed_address(texts["url"]):
         raise LockError(f"{ident}: field url is no https: address: {texts['url']!r}")
     sha256, retrieved_on = texts.get("sha256"), texts.get("retrieved_on")
