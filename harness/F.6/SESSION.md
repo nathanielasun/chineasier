@@ -1881,7 +1881,7 @@ screen, with its menu and its keys, and writes none of the four lines at the end
   `shown_width` and `shown_height`, the stage's width and height are unchanged). With no title bar the window's frame and its inner
   area are the same size, and so a scripted run's `frame_width` and `frame_height` on the `screen` line are 0.
 - **A placing is tried unseen.** The window is transparent (alpha 0) from before it is first ordered in, and it is made opaque
-  (alpha 1) only once its frame, read back, leaves no more than 26 points on each side on any attached screen. The order the run is
+  (alpha 1) only once its frame, read back, has a `seen` (defined below) of no more than 26 points on each side. The order the run is
   held to is: made transparent; ordered in and placed (the form does not say whether the move to the corner comes before the
   ordering in or after it, and the `window placed=aside` line says that the placing held); the frame read back; and, only where the
   read-back is within the bound, shown. Where the read-back is over the bound the window is hidden while it is still transparent, so
