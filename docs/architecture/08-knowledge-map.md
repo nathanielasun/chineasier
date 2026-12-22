@@ -905,11 +905,12 @@ furthest and a nearest view and an opening of its own (4.5).
   is the exception: that of a region that is under the finger or selected, which stays to
   show which region that is and goes only as the characters come (4.8).
 - **Further out than `read_px`, a tile is its plate alone**, in the colour and with the
-  edge of its state (4.6). The white plates of the unmet words show how far the sheet
-  reaches, and the lanes show where one kind of meaning ends and the next begins (4.3). No
-  line is drawn between regions. At the furthest view of a sheet of 13,000 tiles a plate
-  is under 3 px tall, and a tile on the frontier, or one whose value is inferred, can
-  hardly be told there from an unmet one. They are told apart from nearer.
+  edge of its state, or in Azurite where it is selected (4.6). The white plates of the
+  unmet words show how far the sheet reaches, and the lanes show where one kind of
+  meaning ends and the next begins (4.3). No line is drawn between regions. At the
+  furthest view of a sheet of 13,000 tiles a plate is under 3 px tall, and a tile on the
+  frontier, or one whose value is inferred, can hardly be told there from an unmet one.
+  They are told apart from nearer.
 - **`read_px` was set by eye, in the face the sheet is drawn in.** In hands-on test 6 the
   owner read the sheet in the bundled Chinese face of file 07, on a screen of two device
   px to one CSS px, and set the range, and `unmet_ink` and the height of a character with
@@ -1858,10 +1859,11 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
    - A pattern that uses two short words shows them in one line with the three dots of a
      gap between them, inside its two corner marks.
    - Each strength is what 4.7 gives for the `p` of the frame: nothing below the lower end
-     of its range, full above the upper end, and a half at the middle. In no frame is a
-     region's mark on the stage with a character, but for the mark of a region that is
-     under the finger or selected: its strength and the characters' make 1 together in
-     every frame (4.8).
+     of its range, full above the upper end, and a half at the middle, but for the
+     characters, corner marks and dots of a selected tile, which are in full at the middle
+     of `read_px` (4.6). In no frame is a region's mark on the stage with a character,
+     but for the mark of a region that is under the finger or selected: its strength and
+     the characters' make 1 together in every frame (4.8).
    - With the sheet slid across the stage at one distance, no strength changes from frame
      to frame, and every tile whose block touches the stage is drawn in every frame.
    - Over a pinch from the furthest view to the nearest in steps of one per cent, no
@@ -2041,11 +2043,11 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
    the card shows the later mark. A sound on a route is ringed on the sounds sheet.
 9. **Starting over.** A hold shorter than `restart_hold_ms` records nothing. A full hold
    in the writing view on 好 records one `restart` naming `char:好` and its writing
-   skills. The tile then shows the lowest colour of the scale in the writing view and
-   keeps its others. The same key then records a `restart_cancelled`. After a written
-   answer on 好, the key starts over again and cannot take the first back. In the
-   reading view, where that restart names no skill, the key starts over and takes
-   nothing back.
+   skills. The tile then has the lowest colour of the scale in the writing view, which
+   its plate shows once the tile is no longer selected, and keeps its others. The same
+   key then records a `restart_cancelled`. After a written answer on 好, the key starts
+   over again and cannot take the first back. In the reading view, where that restart
+   names no skill, the key starts over and takes nothing back.
 10. **Search.** With the tool off, the first press shows the card once and never again,
     and not at all where `pinyin.mentioned` is already set. With the tool on, typing `nih`
     offers 你好 once its spelling has been shown, and Space puts its tile at the centre,
