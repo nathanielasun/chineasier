@@ -136,3 +136,34 @@ def test_started_wrongly_with_nobody_reading_its_log_it_ends_with_status_2() -> 
     finally:
         os.close(writing)
     assert (done.returncode, done.stdout) == (2, b"")
+
+
+# Starts the service on the pipes it was given itself, and waits to be killed.
+PARENT = """\
+import subprocess, sys, time
+subprocess.Popen([sys.executable, "-m", "speech", "speech"])
+time.sleep(3600)
+"""
+
+
+def test_it_says_on_its_log_that_it_ends_because_its_parent_is_gone() -> None:
+    with subprocess.Popen(
+        [sys.executable, "-c", PARENT],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    ) as parent:
+        assert parent.stdout and parent.stderr
+        # A service that stays is ended by the end of its input.
+        watchdog = threading.Timer(30, parent.kill)
+        watchdog.start()
+        try:
+            assert json.loads(parent.stdout.readline())["ready"] is True
+            parent.kill()
+            # The end of the stream is the end of the service, which holds it last.
+            logged = parent.stderr.read().decode()
+        finally:
+            watchdog.cancel()
+    assert logged == (
+        "speech: the process that started the service is gone, so it ends\n"
+    )

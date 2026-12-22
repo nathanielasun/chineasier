@@ -11,6 +11,7 @@ import contextlib
 import json
 import os
 import resource
+import select
 import sys
 import threading
 import time
@@ -45,14 +46,16 @@ def main(arguments: list[str] | None = None) -> int:
     """
     parent = os.getppid()
     messages = _take_standard_output()
-    _take_log()
+    standard_error = _take_log()
     if arguments is None:
         arguments = sys.argv[1:]
     # The folder is for the units that load a model from it. Nothing here reads it.
     if len(arguments) != 1:
         print("usage: python -m speech DIR", file=sys.stderr)
         return 2
-    threading.Thread(target=_end_with_parent, args=(parent,), daemon=True).start()
+    threading.Thread(
+        target=_end_with_parent, args=(parent, standard_error), daemon=True
+    ).start()
     scorers = [{"name": name, "version": version} for name, version in SCORERS.items()]
     try:
         _send(messages, {"ready": True, "scorers": scorers, "memory_mb": _memory_mb()})
@@ -63,16 +66,23 @@ def main(arguments: list[str] | None = None) -> int:
     return 0
 
 
-def _end_with_parent(parent: int) -> None:
+def _end_with_parent(parent: int, standard_error: int) -> None:
     """Ends the process once the one that started it is gone (section 4.11).
 
     Its input may stay open then, since `uv run` stands between the core and Python. An
     orphan is handed to process 1, so a parent of 1 means it was gone before the first
     look. The look comes five times in each `shutdown_ms`, and the end is immediate,
     since the thread that reads the input cannot be woken and nobody is left to answer.
+    It is said first on standard error itself, past the log's pipe, which the end would
+    not let empty. The line is written only where there is room for it at once, so that a
+    reader that has stopped reading does not keep the service from ending.
     """
     while parent != 1 and os.getppid() == parent:
         time.sleep(SHUTDOWN_MS / 5 / 1000)
+    with contextlib.suppress(OSError, ValueError):
+        if select.select([], [standard_error], [], 0)[1]:
+            line = b"speech: the process that started the service is gone, so it ends\n"
+            os.write(standard_error, line)
     os._exit(0)
 
 
@@ -97,7 +107,7 @@ def _take_standard_output() -> int:
     return messages
 
 
-def _take_log() -> None:
+def _take_log() -> int:
     """Puts a pipe of the service's own between what writes the log and standard error.
 
     Whoever reads standard error may go away at any time, and a write would then fail: in
@@ -109,6 +119,8 @@ def _take_log() -> None:
     The thread needs Python's lock, so native code that holds the lock while it writes more
     than the pipe holds would wait for good. And what is still in the pipe when the process
     is killed or crashes is lost.
+
+    Returns a descriptor for standard error itself.
     """
     standard_error = os.dup(2)
     reading, writing = os.pipe()
@@ -119,7 +131,8 @@ def _take_log() -> None:
         target=_copy_log, args=(reading, standard_error), daemon=True
     )
     copier.start()
-    atexit.register(_end_log, copier, standard_error)
+    atexit.register(_end_log, copier)
+    return standard_error
 
 
 def _copy_log(reading: int, standard_error: int) -> None:
@@ -128,7 +141,7 @@ def _copy_log(reading: int, standard_error: int) -> None:
             _write(standard_error, chunk)
 
 
-def _end_log(copier: threading.Thread, standard_error: int) -> None:
+def _end_log(copier: threading.Thread) -> None:
     """Lets the copying finish as the process ends, so that the log is whole.
 
     It waits a fifth of `shutdown_ms` at the most: a reader of standard error that has
