@@ -44,6 +44,7 @@ def main(arguments: list[str] | None = None) -> int:
 
     With no `arguments`, those of the process are taken.
     """
+    _open_closed_streams()
     parent = os.getppid()
     messages = _take_standard_output()
     standard_error = _take_log()
@@ -94,6 +95,19 @@ def _memory_mb() -> float:
     macOS gives the figure in bytes, and the standard library has no current one there.
     """
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2**20
+
+
+def _open_closed_streams() -> None:
+    """Opens on `/dev/null` whichever of descriptors 0, 1 and 2 the service was given
+    closed, so that nothing it opens later lands on one of those numbers, where it would
+    be taken for that stream: the messages' descriptor for standard error, say.
+    """
+    for stream in (0, 1, 2):
+        try:
+            os.fstat(stream)
+        except OSError:
+            # The lowest free number is taken, which is this one.
+            os.set_inheritable(os.open(os.devnull, os.O_RDWR), True)
 
 
 def _take_standard_output() -> int:
