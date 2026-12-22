@@ -15,7 +15,8 @@ printed to standard output.
 
 What is owed fails nothing and is printed only when `--owed` asks for it, after the
 failures, as lines whose check is `owed`: the tests of the units that are owed, then the
-check that section 6 of the outline gives the gate and that is not built yet (`owed.py`).
+checks that section 6 of the outline gives the gate and that are not built yet, of which
+there is none today (`owed.py`).
 
 At a terminal the gate says what it is doing: where standard error is a terminal, a line
 there names each part of the work as it begins, and one more at the end gives the time it
@@ -25,8 +26,9 @@ written, and standard output is the same either way.
 `docs/orchestration/README.md` section 6 says what the gate decides and which parts it
 gains as the program is built. Today it has the checks of the documents, of the work
 list, of the role files, of the acceptance tests and of the seams, which are the commands
-that one unit builds and another calls, and those that the scaffold brought: the tools of
-each language, the licences of the dependencies, what is kept out of git, and the network.
+that one unit builds and another calls, those that the scaffold brought, which are the
+tools of each language, the licences of the dependencies, what is kept out of git, and the
+network, and the check that no English for an everyday word reaches the web view.
 `--checks` prints the commands of the tools of each language, and runs none.
 """
 
@@ -49,6 +51,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 import documents
+import english
 import errors
 import kept_out
 import licences
@@ -174,6 +177,8 @@ def gate(arguments: list[str] | None, told: progress.Progress) -> int:
         failures += kept_out.check(root)
         told.part("the network")
         failures += network.check(root)
+        told.part("the English that may not reach the web view")
+        failures += english.check(root)
         report = units.check(root, in_flight, frozenset(options.empty), options.slow, told.part)
     except (OSError, UnicodeError) as error:
         print("gate: a file could not be read, and no verdict is given: %s" % error, file=sys.stderr)

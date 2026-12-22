@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import documents
+import english
 import errors
 import kept_out
 import licences
@@ -396,26 +397,6 @@ def uncommitted_after(changes: dict[str, str]) -> list[Failure]:
             (root / name).write_text(text)
         reason = units.uncommitted(root)
     return [Failure("trial", "", 0, reason)] if reason is not None else []
-
-
-# An outline whose section 6 names the check that the gate does not do yet, and whose
-# section 7 names it again, where it is not looked for.
-OWED_OUTLINE = (
-    "# Outline\n\n## 6. The gate\n\n"
-    "- **The tests**: each unit's own.\n"
-    "- **The standing rules**: no English for an everyday word passes the boundary.\n\n"
-    "## 7. Afterwards\n\n- Again, no English for an everyday word.\n"
-)
-
-
-def owed_by_the_gate(outline: str | None) -> list[Failure]:
-    """What the gate owes of section 6, in a tree whose outline is this, or has none."""
-    with tempfile.TemporaryDirectory() as folder:
-        root = Path(folder)
-        if outline is not None:
-            (root / owed.OUTLINE).parent.mkdir(parents=True)
-            (root / owed.OUTLINE).write_text(outline)
-        return owed.check(root)
 
 
 def with_nothing(check: Callable[[Path], list[Failure]]) -> list[Failure]:
@@ -4071,6 +4052,48 @@ CASES = [
             }
         ),
     ),
+    # The English that may not reach the web view.
+    Case(
+        "english: the two columns, by their own names and as the bindings give them, in code and in a comment",
+        lambda: sources_holding(
+            {
+                "app/src/lib/bindings.ts": "export type Concept = {\n  id: string,\n  labelEn: string,\n};\n",
+                "app/src/lib/Card.svelte": "<!-- word.gloss_en -->\n<p>{word.glossEn}</p>\n",
+                "app/src/routes/map.ts": 'const column = "label_en";\n',
+            },
+            english.check,
+        ),
+        (
+            "app/src/lib/bindings.ts:3: english: `labelEn` names `concept.label_en`, which the Rust core never sends",
+            "app/src/lib/Card.svelte:1: english: `gloss_en` names `word.gloss_en`, of which the Rust core sends",
+            "app/src/lib/Card.svelte:2: english: `glossEn` names `word.gloss_en`",
+            "app/src/routes/map.ts:1: english: `label_en` names `concept.label_en`",
+        ),
+    ),
+    Case(
+        "english: the shown English of a technical word, other names, and the columns outside the web view",
+        lambda: sources_holding(
+            {
+                "app/src/lib/term.ts": "export const shown = [term.english, term.unmarked, item.shown_english];\n",
+                "app/src/lib/other.ts": "const gloss_english = 1, labelEnd = 2, my_label_en = 3;\n",
+                "app/notes.ts": "// label_en stays in the core.\n",
+                "crates/graph/src/lib.rs": "pub struct Concept { label_en: String }\n",
+                "pipeline/src/pipeline/review.py": 'COLUMN = "gloss_en"\n',
+            },
+            english.check,
+        ),
+    ),
+    Case(
+        "english: a file that is not UTF-8, with a column after the stray byte, and a picture, which is not read",
+        lambda: sources_holding(
+            {
+                "app/src/lib/odd.ts": b"// \xff\nword.gloss_en;\n",
+                "app/src/lib/assets/mark.png": b"\x89PNG\xff label_en",
+            },
+            english.check,
+        ),
+        ("app/src/lib/odd.ts:1: english: the file is not UTF-8", "app/src/lib/odd.ts:2: english: `gloss_en` names"),
+    ),
     # The seams: the sub-commands of the pipeline.
     Case("seams: units whose commands are all there", lambda: seamed("01.1", "06.1", "06.2")),
     Case(
@@ -4291,16 +4314,7 @@ CASES = [
     ),
     Case("seams: nothing to read", lambda: with_nothing(seams.check)),
     # What the outline asks of the gate, and the gate does not do yet.
-    Case(
-        "owed: the check of section 6 that is not built, on the line that names it",
-        lambda: owed_by_the_gate(OWED_OUTLINE),
-        ("docs/orchestration/README.md:6: owed: section 6 gives the gate a check that no English for an everyday word",),
-    ),
-    Case(
-        "owed: the check, where there is no outline to find its line in",
-        lambda: owed_by_the_gate(None),
-        ("docs/orchestration/README.md:0: owed: section 6 gives the gate a check that no English",),
-    ),
+    Case("owed: every check of section 6 is built", lambda: with_nothing(owed.check)),
     # An error inside the gate.
     Case(
         "errors: an exception raised in one of the gate's files",

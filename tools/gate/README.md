@@ -18,13 +18,8 @@ gains as the program is built. Today it has the checks of the documents, of the 
 list, of the role files, of the acceptance tests and of the seams, which are the commands
 that one unit builds and another calls; the tools of each language; and the standing rules
 of `AGENTS.md` that a script can check: the licences of the dependencies, what is kept out
-of git, and the network. This file says how its code is laid out.
-
-One check that `docs/orchestration/README.md` section 6 gives the gate is not built yet,
-the check that no English for an everyday word passes the boundary that file 01 section 3.3
-sets, and so `--owed` prints a line of the check `owed` for it, naming that section, until
-the check is there (`owed.py`). It is to be built before the first unit of stage 1 that
-builds a command is joined.
+of git, the network, and that no English for an everyday word reaches the web view. This
+file says how its code is laid out.
 
 The tools of each language need the dependencies installed, which `python3 tools/setup`
 does from the lock files. The gate itself installs nothing and uses no network.
@@ -42,23 +37,24 @@ until the end could be taken for stuck. So where its standard error is a termina
 gate writes a line there, beginning `gate: `, as each part of its work begins, naming the
 part: whether every change is committed (with `--slow` alone), whether the dependencies
 are installed, its own trials, the documents, the work list, the role files, the tools of
-each language (run at once, so that one line names them all), the seams, the licences, what
-is kept out of git, the network, and then each folder of a unit's tests as it is run, by the
-unit's name and the folder's, as `the acceptance tests of 00.b under rust/`, with
-`, the slow ones among them` added where slow tests are among those run. When it ends it
-writes one more line, with its verdict in words and the time it took: `passed in 1 minute
-32 seconds: everything holds`, `failed in 4.2 seconds: 3 things do not hold`, or `no
-verdict is given, after 4.2 seconds, for the reason above`. Under a minute the time is in
-seconds to a tenth, and otherwise in minutes and seconds. A command that does no work,
-`--checks` or one that is not understood, writes none of this. Nothing of it goes to
-standard output, and where standard error is no terminal, as for a script, an agent or
-the gate runner, nothing of it is written at all: what they read, with `--json` or
-without, is byte for byte what it was (`progress.py`).
+each language (run at once, so that one line names them all), the seams, the licences,
+what is kept out of git, the network, the English that may not reach the web view, and
+then each folder of a unit's tests as it is run, by the unit's name and the folder's, as
+`the acceptance tests of 00.b under rust/`, with `, the slow ones among them` added where
+slow tests are among those run. When it ends it writes one more line, with its verdict in
+words and the time it took: `passed in 1 minute 32 seconds: everything holds`, `failed in
+4.2 seconds: 3 things do not hold`, or `no verdict is given, after 4.2 seconds, for the
+reason above`. Under a minute the time is in seconds to a tenth, and otherwise in minutes
+and seconds. A command that does no work, `--checks` or one that is not understood,
+writes none of this. Nothing of it goes to standard output, and where standard error is
+no terminal, as for a script, an agent or the gate runner, nothing of it is written at
+all: what they read, with `--json` or without, is byte for byte what it was
+(`progress.py`).
 
 | Option | Does |
 |---|---|
 | `--json` | Prints what it would print as a JSON list. |
-| `--owed` | Prints what is owed as well, after the failures, as lines whose check is `owed`: the tests of the units that are owed, then the check of section 6 of the outline that the gate does not do yet. What is owed never changes the status. |
+| `--owed` | Prints what is owed as well, after the failures, as lines whose check is `owed`: the tests of the units that are owed, then the checks of section 6 of the outline that the gate does not do yet, of which there is none today. What is owed never changes the status. |
 | `--tests UNIT=COMMIT` | Names the commit that holds the acceptance tests of a unit in flight: one that is not joined yet, or a joined one whose folder has gained a test for a finding under repair. The unit's folder under `acceptance/` must be what that commit holds, and for that unit the record of joined units is not consulted. The commands that the unit builds are held to the text as a joined unit's are (`seams.py`). It may be given once for each such unit. A join is checked without it. |
 | `--empty UNIT` | Tries the unit's tests before the unit has code, as the Tests phase asks: a test must fail, unless its statement is marked as passing on empty code, and then it must pass. A slow test is tried so only with `--slow`, and is otherwise reported as owed. |
 | `--slow` | Runs the slow tests as well, and writes each one's result under `tools/gate/results/`, naming the commit it was made on. It gives no verdict, and runs nothing, where the tree holds a change outside `tools/gate/results/` that is not committed, since the results would name a commit that the tree is not. Without it, a slow test's stored result is read only where nothing outside `tools/gate/results/` differs between the commit it names and the tree as it stands; otherwise, or where the repository does not know that commit, the test is owed and fails nothing. The lead runs the slow part on the head that a stage's pull request offers, and commits the results last. |
@@ -69,7 +65,7 @@ without, is byte for byte what it was (`progress.py`).
 | `__main__.py` | The command. It asks `toolchain.py` whether the dependencies are installed, runs the trials, then the checks, and prints the failures. It tells `progress.py` each part of the work as it begins, and the status it ends with. |
 | `progress.py` | What the gate says at a terminal: `Progress` writes a line on standard error for each part of the work that it is told of, and one at the end with the verdict in words and the time since it was made, all where standard error is a terminal, and nothing where it is not. Its line of the end is written only once `begin` says that the command was understood and its work begins. |
 | `errors.py` | The one line that the gate prints, with status 2, for an exception it does not expect: what was raised, and where, as the innermost place and, where that is outside the gate's files, the innermost place among them. |
-| `owed.py` | The checks that section 6 of the outline gives the gate and that are not built yet, today the English boundary alone, each as a line of what is owed on the line of the section that names it. A line goes when its check comes. |
+| `owed.py` | The checks that section 6 of the outline gives the gate and that are not built yet, today none, each as a line of what is owed on the line of the section that names it. A line goes when its check comes. |
 | `documents.py` | The checks of the documents, which `docs/architecture/README.md` lists under "How the architecture files will be checked". |
 | `worklist.py` | The checks of the work list, `docs/orchestration/work-list.md`: each thing an entry points at is there. |
 | `roles.py` | The checks of the role files in `.claude/agents/`. Each opens with a block of fields between two lines of three dashes. The runner reads that block as YAML, and the gate holds it to one way of writing a field: its name, a colon, a space and a plain value, all on one line. Anything else that YAML allows fails, so that the gate reads what the runner reads. Each file states its name, its description, its model, its effort and its tools, and no other field. The model and the effort are those that the outline's table of roles gives its role. A model is written by its family, as `opus`, or in full with the version that the table gives, as `claude-opus-5-6`. Every tool is on a list, kept in this file, of those that start no agent. That is all the gate holds of a role's rights. It does not hold what the outline says a role may change, as that a reviewer writes no code, and it reads a tool's name and not what the tool can be made to do: a role with a shell can write a file or start a program. A role's own text forbids those, and whoever changes a role file reads its tools. |
@@ -81,6 +77,7 @@ without, is byte for byte what it was (`progress.py`).
 | `licences.toml` | The licences a dependency may carry, and the exceptions. The lead writes it, and `licences.py` reads it. |
 | `kept_out.py` | The check `kept out`: no file that git tracks is under `data/`, which `.gitignore` keeps out of git (file 00 section 8, file 01 sections 2.1 and 2.2). |
 | `network.py` | The check `network`. The content security policy of `src-tauri/tauri.conf.json` is set, has a `default-src`, and names no host. A policy that restricts nothing fails, as one that is empty or has no `default-src` does, or one of a shape that Tauri does not read, such as `"app": null` or a directive that gives null, and so does one that allows a scheme of the network whole (`https:`) or `*`. The policy for development (`devCsp`), where there is one, is held to the same, except that it may name `localhost` and the names that end in `.localhost`. The policy is read from `src-tauri/tauri.conf.json` alone, so no other file in `src-tauri/` that Tauri reads as configuration may be among those git tracks, whatever it holds: `tauri.conf.json5` and `Tauri.toml`, which Tauri reads where `tauri.conf.json` is missing, and the file of each platform in its three forms, such as `tauri.macos.conf.json`, which Tauri lays over it, so that the program would be built with a policy that is not the one checked. The names are those of tauri-utils' `src/config/parse.rs`, held the same in capitals and small letters, as macOS's disk holds them by default. No crate of its list of those that speak to the network, `mio` and `socket2` among them, is among the workspace's dependencies, unless its table of exceptions names it with a reason; a failure names the path by which the crate is required. The dependencies are read for the one target that the program is built for, macOS on Apple silicon (`docs/architecture/README.md`): a crate that the lock file holds for another platform only, as Tauri requires `reqwest` on Android and iOS alone, is never built into the program. They are the crates of Cargo's own resolution for that target, `cargo tree --target aarch64-apple-darwin`, which works the features out for it alone; each is one that a member of the workspace reaches (`built`) in what `cargo metadata --filter-platform aarch64-apple-darwin` prints, which gives the path of a failure. The metadata alone would not do: it leaves out the edges declared for another platform but works the features out across all of them, so `reqwest`, required on Android and iOS, turns on tokio's `net`, and the metadata gives tokio edges to `mio` and `socket2` that no build for macOS compiles. A crate that the target's resolution holds and the metadata does not reach fails, since the two readings disagree, and so does a resolution that cannot be run or read. The licence check reads every platform. No Python module of `pipeline/` or `speech/` imports a module of its list of those of the network, at the top or inside a function: the sockets (`socket`, `ssl`), the clients and servers of a protocol, among them `socketserver` and `http.server`, and `huggingface_hub`, which fetches models. That holds for every file but those it lists as allowed to import one: today the pipeline's `fetch.py`. No address of a scheme of the network names a host other than `localhost`, or none, in the program's own sources under `app/src/`, `src-tauri/src/` and `crates/`, in `src-tauri/tauri.conf.json` or under `src-tauri/capabilities/`, comments included; a loopback number such as `127.0.0.1` is such a host. The names of the XML namespaces that a page uses, such as `http://www.w3.org/2000/svg`, pass when they are written whole. A file of those the check reads, the configuration, the Python modules and the sources, that cannot be read or is not UTF-8 fails by name: it is read all the same, each stray byte taken as a mark of its own, so that one byte hides no address and no import in the rest of the file. A file of the sources that is a picture, a font or a sound by its name is not text, and is not read: `.png`, `.jpg`, `.jpeg`, `.webp`, `.avif`, `.gif`, `.ico`, `.woff`, `.woff2`, `.ttf`, `.otf`, `.flac`, `.wav`, `.mp3`, `.ogg` and `.opus`, in small letters or capitals, as a component may import a picture from `app/src/lib/assets/`. Every other file must be UTF-8, an `.svg` among them. |
+| `english.py` | The check `english`: no file under `app/src/` that git tracks or would track names `label_en` or `gloss_en`, the two columns that hold English for a word of everyday vocabulary, or `labelEn` or `glossEn`, the form that the generated bindings give a field, in code or in a comment. A name is matched as a whole word. File 01 section 3.3 has the rule, by which neither column crosses from the Rust core to the web view as it is. `app/src/lib/bindings.ts` is among the files, and holds every type that crosses. The check does not find English that crosses under another name: the tests of the units that build the commands of file 01 section 3.3 and of file 09 section 3 try what each command sends. Nor does it read the review pages of the pipeline, which name a concept in English for the curator (file 00 section 12) and are no part of the web view. The files are read as `network.py` reads the program's sources, so a picture, a font or a sound is not read, and any other file that is not UTF-8 fails by name. |
 | `selftest.py` | A trial for each check: a small text with one fault put in, and the failure that must come back. A trial of the acceptance tests makes a small repository for itself. The trials are run several at a time. |
 
 **A check is tried before it is trusted.** The gate runs every trial each time, before the

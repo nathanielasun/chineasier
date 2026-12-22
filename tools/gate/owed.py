@@ -1,10 +1,8 @@
 """What the outline asks of the gate, and the gate does not do yet. Check name: `owed`.
 
-`docs/orchestration/README.md` section 6 gives the gate a check that no English for an
-everyday word passes the boundary that file 01 section 3.3 sets. It is not built yet. Until
-it is, `--owed` prints a line for it, as for any other thing owed: it fails nothing. It is
-to be built before the first unit of stage 1 that builds a command is joined, and its line
-goes from `NOT_BUILT` when it comes.
+Until a check that `docs/orchestration/README.md` section 6 gives the gate is built,
+`--owed` prints a line for it, as for any other thing owed: it fails nothing. The line goes
+from `NOT_BUILT` when the check comes. Today every check of the section is built.
 """
 
 from __future__ import annotations
@@ -19,13 +17,7 @@ SECTION = "## 6."
 
 # Each check that section 6 gives the gate and that is not built: words of the section's
 # line that names it, by which the line is found, and what is owed.
-NOT_BUILT = (
-    (
-        "no English for an everyday word",
-        "section 6 gives the gate a check that no English for an everyday word passes the boundary that file 01 "
-        "section 3.3 sets, and the check is not built yet",
-    ),
-)
+NOT_BUILT: tuple[tuple[str, str], ...] = ()
 
 
 def check(root: Path) -> list[Failure]:
