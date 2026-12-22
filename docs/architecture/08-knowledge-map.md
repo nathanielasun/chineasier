@@ -1010,12 +1010,15 @@ file 07 section 4.1, and the trackpad is the stage, as in a lesson.
   stage out again, as file 07 does.
 
 **The knock.** While a finger is on the map and the pointer is not in use, the trackpad
-gives a **knock** each time the tile under the finger changes to another tile. A knock is
-one short beat of the trackpad, which the finger feels and the ear can hear. File 03's
-layer makes it when the web view asks with `pad_knock` (its section 4.1). It lets a
-sliding finger feel each word it comes onto. Nothing rests on a knock felt by a finger at
-rest: in hands-on test 6, with the pad held and a finger resting still, the owner marked
-as felt 3 knocks of 6, where the test asked for 5.
+gives a **knock** each time the tile under the finger changes to another tile: each time
+a tile comes under the finger that was not selected just before. That is so as a touch
+begins on a tile other than the one selected, as it slides from one tile onto another,
+and as it slides from paper onto a tile. A touch that begins on the tile already selected
+gives none. A knock is one short beat of the trackpad, which the finger feels and the ear
+can hear. File 03's layer makes it when the web view asks with `pad_knock` (its section
+4.1). It lets a sliding finger feel each word it comes onto. Nothing rests on a knock
+felt by a finger at rest: in hands-on test 6, with the pad held and a finger resting
+still, the owner marked as felt 3 knocks of 6, where the test asked for 5.
 
 - **One kind of knock for every tile**, on every sheet, a cell of the sounds sheet
   counting as a tile. Whether a region under the finger further out, or a small tile of
@@ -1759,10 +1762,12 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      knock at each change, on the meanings sheet and on the sounds sheet. With the
      changes 20 ms apart it asks for one at the first change and then one at each change
      that comes `knock_gap_ms` or more after the last that knocked, and none for the
-     changes between, by the `at` of the points. A finger that passes onto paper, a slide
-     or a pinch that brings the view to a stop, a second finger, an arrow key, search and
-     the return from an attempt ask for none. With `map.knock` off, and with the
-     pointer, nothing asks for a knock. No step of a lesson asks for one.
+     changes between, by the `at` of the points. A touch that begins on a tile other than
+     the selected one asks for a knock, and one that begins on the selected tile asks for
+     none. A finger that slides from paper onto a tile asks for one. A finger that passes
+     onto paper, a slide or a pinch that brings the view to a stop, a second finger, an
+     arrow key, search and the return from an attempt ask for none. With `map.knock` off,
+     and with the pointer, nothing asks for a knock. No step of a lesson asks for one.
    - After a `released` event with the reason `focus`, the map works with the pointer,
      and the next key press takes the pad again.
    - On the meanings sheet, where the furthest view and the nearest leave room for it, a
