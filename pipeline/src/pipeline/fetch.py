@@ -12,7 +12,6 @@ import fcntl
 import hashlib
 import http.client
 import os
-import shutil
 import urllib.request
 from collections.abc import Iterator
 from pathlib import Path
@@ -55,9 +54,8 @@ def fetch(lock_file: Path, archive: Path, models: Path) -> None:
     ]
     with _alone(archive):
         unpinned = []
-        for number, (entry, place) in enumerate(kept):
-            # A source's folder is this command's own. The models folder is shared.
-            _put_aside(entry, place, own_folder=number < len(read.sources))
+        for entry, place in kept:
+            _put_aside(entry, place)
             _bring(entry, place)
             if entry.sha256 is None:
                 unpinned.append(entry.id)
@@ -94,23 +92,20 @@ def _part(place: Path) -> Path:
     return place.with_name(f".{place.name}.part")
 
 
-def _put_aside(entry: lock.Entry, place: Path, own_folder: bool) -> None:
-    """Removes what a dead run left beside `place`: in a source's folder whatever is not
-    the kept file, and in a folder shared with others the temporary name alone. Only one
-    run is at work, so none of it is in use."""
+def _put_aside(entry: lock.Entry, place: Path) -> None:
+    """Removes the temporary name for `place`, which only a dead run can have left, since
+    one run is at work. This is all that `fetch` ever removes: another file may be the only
+    copy of a source, whatever its name and wherever its folder leads. A link under that
+    name is removed and what it leads to is left; a folder under it is not this command's,
+    and stops the run."""
+    part = _part(place)
     try:
-        if not own_folder:
-            _part(place).unlink(missing_ok=True)
-        elif place.parent.is_dir():
-            for other in place.parent.iterdir():
-                # By the name and not the file: a second name of the kept file goes too,
-                # and the kept file stays however the disk has its capitals.
-                if other.name.casefold() == place.name.casefold():
-                    continue
-                if other.is_dir() and not other.is_symlink():
-                    shutil.rmtree(other)
-                else:
-                    other.unlink()
+        if part.is_dir() and not part.is_symlink():
+            raise FetchError(
+                f"{entry.id}: {part} is a folder, under the name a download is written "
+                "to, and is left as it is"
+            )
+        part.unlink(missing_ok=True)
     except OSError as error:
         raise FetchError(
             f"{entry.id}: what an earlier run left cannot be removed: {error}"
