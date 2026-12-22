@@ -1022,6 +1022,9 @@ A **press** is the trackpad pushed down to its click with the finger on it.
 - **What is no press.** While two fingers are down the first finger's touch has ended, so
   a press made then selects nothing. Pressing harder once the pad has clicked does
   nothing more.
+- **A press with the line on no tile lets the selection go**, at once, and nothing is
+  then selected. That is a press by a touch that began on paper and has reached no tile.
+  No lift, no slide and no second finger lets a selection go.
 - **One item is selected at a time on each sheet.** Changing the view leaves the
   selection alone, and each sheet keeps its own. Back from an attempt, the item that
   was tried is selected, with no card.
@@ -1099,9 +1102,9 @@ still, the owner marked as felt 3 knocks of 6, where the test asked for 5.
 **With a pointer.** Where `map_enter` returns `pointer` true, the cursor shows, and it
 stands for the finger. The line is round the tile under the cursor, and on no tile where
 the cursor is over paper. A rest of the cursor on a tile brings its card. A click selects
-the tile under the cursor, at once. That holds of the click that the system makes of a
-tap as well, since the cursor does not move when a finger lands: the pointer is the one
-place where a tap selects. Two fingers or the wheel slide the sheet, and a pinch or
+the tile under the cursor, at once, and a click on paper lets the selection go. That
+holds of the click that the system makes of a tap as well, since the cursor does not move
+when a finger lands: the pointer is the one place where a tap selects. Two fingers or the wheel slide the sheet, and a pinch or
 Command with the wheel changes the distance. Every key is the same.
 
 **Keys**, read by position as file 07's are, one for each hand where the action is
@@ -1819,6 +1822,10 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      moves the selection, and a press on the selected tile leaves it selected. A touch
      that lifts with no `press`, however short, selects nothing, and neither does a press
      made with two fingers down.
+   - A press by a touch that began on paper and has reached no tile leaves nothing
+     selected. A press by a touch that went from a tile onto paper selects that tile,
+     which the line is still round. A lift, a slide and a second finger let no selection
+     go. With the pointer, a click on paper leaves nothing selected.
    - A touch at the middle of `read_px` or nearer finds a tile, by the block that holds
      the point. Further out it selects a region, whose mark is then ringed.
    - On the sounds sheet a touch in a quarter selects that quarter's cell, on the cell or
