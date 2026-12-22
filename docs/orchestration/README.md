@@ -257,7 +257,9 @@ say, and no reader's opinion stands in for it.
   them.
 - **The seams**: every command that a joined unit builds, by the work list, exists in the
   code under the name, and with the arguments, that section 3 of its file gives it. A
-  script reads both.
+  script reads both. It holds a unit that is not joined yet to the same, from the
+  moment the gate is given that unit's tests, so that a builder sees a wrong name before
+  the join.
 - **The standing rules** (section 9), as far as a script can check them: the program as it
   runs calls nothing on the network; no English for an everyday word passes the boundary
   that file 01 section 3.3 sets; every dependency's licence is on the list of those
@@ -280,8 +282,8 @@ machine's failure, and is not counted as a round of repair.
 
 The gate is begun before the first unit, with the checks of the documents, of the work
 list and of the role files. It gains each language's tools with the scaffold, and each
-unit's tests with the unit. A check that this section names and that the gate does not
-do yet is reported as owed, by its name, until it is built.
+unit's tests with the unit. It does every check that this section names. A check added
+to this section is built in the change that adds it.
 
 ## 7. When a unit is stuck, and when the text is at fault
 
