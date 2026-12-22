@@ -171,8 +171,9 @@ pub fn num(value: f64) -> String {
 }
 
 /// The `window` line: `placed` is `aside` or `moved`, `frame` the window's frame as found, `seen`
-/// its part on the working area, and `kind` the level, the keyboard and the Spaces as read back from
-/// the window (`level=floating focusable=0 spaces=all` where all is as it is set).
+/// its largest part on any screen, and `kind` the level, the keyboard, the Spaces and the title bar
+/// as read back from the window (`level=floating focusable=0 spaces=all titled=0` where all is as it
+/// is set).
 #[must_use]
 pub fn line(placed: &str, frame: Rect, seen: (f64, f64), kind: &str) -> String {
     format!(
@@ -314,10 +315,15 @@ fn main_thread() -> tauri::Result<MainThreadMarker> {
     })
 }
 
-/// The level, the keyboard and the Spaces as read back from the window, for its `window` line.
+/// The level, the keyboard, the Spaces and the title bar as read back from the window itself, for
+/// its `window` line (SESSION.md): `level` is `floating` where the window's level is AppKit's
+/// floating level, or else the level's number; `focusable` is 1 where the window can become the key
+/// window and 0 where it cannot; `spaces` is `all` where the window stands on every Space and
+/// `current` where it does not; `titled` is 1 where the window has a title bar and 0 where it has
+/// none; and each is `none` where the window could not be read.
 fn kind_of(window: &Window) -> String {
     let Ok(ns_window) = ns_window_of(window) else {
-        return "level=none focusable=none spaces=none".to_owned();
+        return "level=none focusable=none spaces=none titled=none".to_owned();
     };
     let level = ns_window.level();
     let level = if level == NSFloatingWindowLevel {
@@ -325,7 +331,7 @@ fn kind_of(window: &Window) -> String {
     } else {
         level.to_string()
     };
-    let focusable = i32::from(ns_window.canBecomeKeyWindow() || ns_window.canBecomeMainWindow());
+    let focusable = i32::from(ns_window.canBecomeKeyWindow());
     let spaces = if ns_window
         .collectionBehavior()
         .contains(NSWindowCollectionBehavior::CanJoinAllSpaces)
@@ -334,7 +340,8 @@ fn kind_of(window: &Window) -> String {
     } else {
         "current"
     };
-    format!("level={level} focusable={focusable} spaces={spaces}")
+    let titled = i32::from(ns_window.styleMask().contains(NSWindowStyleMask::Titled));
+    format!("level={level} focusable={focusable} spaces={spaces} titled={titled}")
 }
 
 /// Writes `text` into the session's log, and on the terminal.
@@ -417,8 +424,9 @@ pub fn place(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> {
     ns_window.setCollectionBehavior(BEHAVIOUR);
     ns_window.setCanHide(false);
     ns_window.setMovable(false);
-    // AppKit's floating level, 3: the builder's `always_on_top` sets tao's own constant, which is
-    // the floating level's key in Core Graphics, 5, and not the level.
+    // AppKit's floating level, 3, set by AppKit's own setter alone: the builder's `always_on_top`
+    // would set tao's own constant, which is the floating level's key in Core Graphics, 5, and not
+    // the level, so the window is built without it.
     ns_window.setLevel(NSFloatingWindowLevel);
     let mtm = main_thread()?;
     let screens = Screens::read(mtm)?;
@@ -732,15 +740,16 @@ mod tests {
 
     #[test]
     fn the_window_line_is_in_the_form_of_the_example() {
-        let frame = rect(-1_416.0, 876.0, 1_440.0, 900.0);
+        // SESSION.md's example: a frame of 1440 by 868, which with no title bar is the page's.
+        let frame = rect(-1_416.0, 876.0, 1_440.0, 868.0);
         assert_eq!(
             line(
                 "aside",
                 frame,
                 seen(frame, &[MAIN]),
-                "level=floating focusable=0 spaces=all"
+                "level=floating focusable=0 spaces=all titled=0"
             ),
-            "window placed=aside left=-1416 top=876 width=1440 height=900 seen_width=24 seen_height=24 level=floating focusable=0 spaces=all"
+            "window placed=aside left=-1416 top=876 width=1440 height=868 seen_width=24 seen_height=24 level=floating focusable=0 spaces=all titled=0"
         );
     }
 

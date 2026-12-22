@@ -732,7 +732,8 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
             // A scripted run's window is built with no title bar and no shadow, with the inner size
             // the page had and already at the corner, and hidden, so that it is placed before it is
             // seen; it neither takes the keyboard nor makes the application active, can never become
-            // the key window, and floats (`aside.rs`). Every other start's window is as it was.
+            // the key window, and floats, at the level that `aside::place` sets (`aside.rs`). Every
+            // other start's window is as it was.
             let window = if scripted {
                 let frame = aside::asked((WINDOW_WIDTH, WINDOW_HEIGHT))?;
                 window
@@ -743,7 +744,6 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
                     .visible(false)
                     .focused(false)
                     .focusable(false)
-                    .always_on_top(true)
             } else {
                 window.inner_size(WINDOW_WIDTH, WINDOW_HEIGHT).center()
             }
