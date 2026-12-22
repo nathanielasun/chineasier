@@ -4361,6 +4361,11 @@ CASES = [
         ("gives it `step`, `quiet` with no default, so the call that the text writes is not a whole one",),
     ),
     Case(
+        "seams: a function that is there as `async def`",
+        lambda: seamed("06.1", modules={PITCH: "async " + SPEECH[PITCH]}),
+        ("`06.1` builds `track`, and `speech/src/speech/pitch.py` line 1 defines it with `async def`, so that a plain call",),
+    ),
+    Case(
         "seams: two functions of one name",
         lambda: seamed("06.1", modules={**SPEECH, "speech/src/speech/other.py": "\n" + SPEECH[PITCH]}),
         ("2 functions of that name are defined under `speech/src/speech/`, where one is looked for: `speech/src/speech/pitch.py` line 1, `speech/src/speech/other.py` line 2",),

@@ -29,8 +29,8 @@ section 3 of its file writes the command. Three kinds are taught.
 - **A function of the speech package** (`FUNCTION`): the unit writes in `speech/` alone,
   and section 3 writes the name with brackets after it, as `track(audio, range)`. The first
   such place gives the arguments. One function of that name is defined at the top level of
-  a module under `MODULES`, its parameters open with those of the text, in their order,
-  and any other has a default.
+  a module under `MODULES`, and not with `async def`; its parameters open with those of the
+  text, in their order, and any other has a default.
 - **An operation of the speech service** (`OPERATION`): the unit writes in `speech/` alone,
   and section 3 writes the name with no brackets and as one word, as `ping`. The operation
   is a key of the dictionary `OPERATIONS`, which `SERVICE` writes out in place at its top
@@ -281,14 +281,15 @@ def wrong_function(written: str, modules: Mapping[str, str]) -> str | None:
     """Holds a function of the speech package to the text, by the modules' own source."""
     name, _, rest = written.partition("(")
     wanted = list(split_arguments(rest.removesuffix(")")))
-    found: list[tuple[str, ast.FunctionDef]] = []
+    found: list[tuple[str, ast.FunctionDef | ast.AsyncFunctionDef]] = []
     unread: list[str] = []
     for path, text in modules.items():
         tree = tree_of(text)
         if tree is None:
             unread.append(path)
             continue
-        found += [(path, node) for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == name]
+        functions = [node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))]
+        found += [(path, node) for node in functions if node.name == name]
     if not found:
         wrong = f"no module under `{MODULES}/` defines a function of that name at its top level"
         return wrong + (f", and {listing(unread)} cannot be read as Python" if unread else "")
@@ -298,6 +299,8 @@ def wrong_function(written: str, modules: Mapping[str, str]) -> str | None:
 
     path, node = found[0]
     where = f"`{path}` line {node.lineno}"
+    if isinstance(node, ast.AsyncFunctionDef):
+        return f"{where} defines it with `async def`, so that a plain call, as the text writes it, gives no result"
     by_place = [*node.args.posonlyargs, *node.args.args]
     have = [parameter.arg for parameter in by_place]
     if have[: len(wanted)] != wanted:
