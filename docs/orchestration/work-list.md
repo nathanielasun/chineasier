@@ -262,7 +262,7 @@ largest unit was held by one builder, which did not come to the end of what it c
 - builds: `judge`
 - writes: `speech/`
 - needs: `06.6`
-- waits: `06.5`, `06.14`
+- waits: `06.5`, `06.9`, `06.14`
 - class: routine
 
 ### `06.11a` The service
