@@ -171,26 +171,28 @@ class Clicks(unittest.TestCase):
 
 
 class PlayedPath(unittest.TestCase):
-    def test_s022_the_click_downs_of_5d_s_legs_are_the_played_paths_19(self) -> None:
+    def test_s022_the_click_downs_of_5d_s_legs_are_the_played_paths_19_and_free_s_are_7(self) -> None:
         # Wrong if: a click is played that the path does not give, or one is missing: marks 2, click-mid-1 2, click-mid-2 2, click-tempt 2,
-        # click-full 2, click-12 1, click-48 1 and free 7, 19 in all.
+        # click-full 2, click-12 1, click-48 1 and free 7 (steps 6, 7, 9, 13 and the three presses of step 15), 19 in all.
         whole = log()
         played = {"marks": 2, "click-mid-1": 2, "click-mid-2": 2, "click-tempt": 2, "click-full": 2, "click-12": 1, "click-48": 1, "free": 7}
         self.assertEqual(19, sum(played.values()))
         self.assertEqual(19, len(B.downs(five_d(whole))), {name: len(B.downs(leg(name, whole))) for name in played})
+        self.assertEqual(7, len(B.downs(leg("free", whole))))
 
-    def test_s022_the_played_clicks_of_free_give_the_effects_select_keep_clear_select_none_select_in_order(self) -> None:
-        # Wrong if: a played click of `free` is missing, or its effect is other than the path of steps 6, 7, 9, 13 and 15 gives.
+    def test_s022_the_played_clicks_of_free_give_the_effects_select_keep_clear_select_move_none_select_in_order(self) -> None:
+        # Wrong if: a played click of `free` is missing, or its effect is other than the path of steps 6, 7, 9, 13 and 15 gives (the fifth
+        # click is the press held across the change of sheet, which moves the pick from A to B).
         clicks = B.downs(leg("free"))
-        self.assertEqual(["select", "keep", "clear", "select", "none", "select"], [f["effect"] for f in clicks])
+        self.assertEqual(["select", "keep", "clear", "select", "move", "none", "select"], [f["effect"] for f in clicks])
 
-    def test_s022_the_fifth_click_of_free_has_why_no_record_the_last_how_unknown_and_the_others_how_press(self) -> None:
+    def test_s022_the_sixth_click_of_free_has_why_no_record_the_last_how_unknown_and_the_others_how_press(self) -> None:
         # Wrong if: the click while the touch has not moved since the change of sheet picks (it has no record), or the click with no
         # pressure played is not `unknown` (it is a press: reckoned as one), or another is not a press.
         clicks = B.downs(leg("free"))
-        self.assertEqual("no_record", clicks[4]["why"])
-        self.assertEqual("unknown", clicks[5]["how"])
-        self.assertEqual(["press"] * 5, [f["how"] for f in clicks[:5]])
+        self.assertEqual(["none"] * 5 + ["no_record", "none"], [f["why"] for f in clicks])
+        self.assertEqual("unknown", clicks[6]["how"])
+        self.assertEqual(["press"] * 6, [f["how"] for f in clicks[:6]])
 
     def test_s022_the_first_and_fourth_clicks_of_free_are_drawn_ring_on_a_plate_not_filled_and_plate_on_a_filled_one(self) -> None:
         # Wrong if: a pick made under the lighter plate is drawn by the tile's plate and not by its fill: B (not filled) says ring, A
@@ -221,6 +223,31 @@ class PlayedPath(unittest.TestCase):
         self.assertTrue([f for k, f in before if k == "select" and f.get("by") == "script" and f.get("what") == "none"], "the line cleared by the script")
         self.assertTrue([f for k, f in before if k == "pick" and f.get("by") == "script" and f.get("what") == "none"], "the pick cleared by the script")
         self.assertTrue([f for k, f in after if k == "select" and f.get("by") == "move" and f.get("what") == "tile"], "the first move onto `full`")
+
+    def test_s022_the_press_held_across_the_change_of_sheet_has_its_down_line_and_no_up_line_with_both_edges_in_pad_jsonl_and_the_log_no_error(self) -> None:
+        # Wrong if: the press of step 15 held across the change (the fifth click down of `free`, at 9,800 ms, its up at 10,100 ms) writes
+        # a `click` line with `edge=up` of its number (the down in hand was to be forgotten at the change, so the up has none), or another
+        # click of `free` lacks its up, or `pad.jsonl` lacks either edge of the press, or its up is not between its down and the next click's
+        # down, or came before the change of sheet (so that it was not held across it), or the log holds an `error` line.
+        whole = log()
+        part = leg("free", whole)
+        clicks = B.downs(part)
+        self.assertEqual(7, len(clicks), "the seven click downs of `free`")
+        held, after = clicks[4], clicks[5]
+        show = next(f for k, f in part if k == "show" and f.get("sheet") == "full")
+        self.assertLess(float(held["at"]), float(show["at"]), "its down comes before the change of sheet")
+        ups = [f["n"] for k, f in part if k == "click" and f.get("edge") == "up"]
+        self.assertNotIn(held["n"], ups, "the up that comes after the change writes no line")
+        self.assertEqual(sorted(f["n"] for i, f in enumerate(clicks) if i != 4), sorted(ups), "each other click down of `free` has its one up")
+        pad = [x for x in pad_lines(seventeen().folder()) if x.get("kind") == "click" and "t" in x]
+        down_t = float(held["down_at"])
+        self.assertTrue([x for x in pad if x.get("edge") == "down" and abs(float(x["t"]) - down_t) <= 0.05], "pad.jsonl holds the press's down")
+        between = [float(x["t"]) for x in pad if x.get("edge") == "up" and down_t < float(x["t"]) < float(after["down_at"])]
+        self.assertEqual(1, len(between), "pad.jsonl holds the press's up, after its down and before the next click's down")
+        # The up on the page's clock, from the next click's own `at` and `down_at`: after the `show` line of `full`.
+        up_at = float(after["at"]) - (float(after["down_at"]) - between[0])
+        self.assertGreater(up_at, float(show["at"]), "the up comes after the change of sheet")
+        self.assertEqual([], [f for k, f in whole if k == "error"], "the log holds no `error` line")
 
     def test_s022_click_mid_2_first_choice_is_made_with_two_fingers_and_picks_nothing_its_second_is_a_tap_to_click(self) -> None:
         # Wrong if: the first choice's click is not `how=press fingers=2 why=fingers effect=none`, or the second is not `how=tap` with a
