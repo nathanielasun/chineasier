@@ -580,9 +580,10 @@ Each architecture file names its fallback in case its test fails.
    - Ink keeps up with the finger, and a tap of Shift is reported cleanly.
    - Touches at the corners and edges arrive as touches and not as resting.
    - A place on the ring of the stage (files 04 and 07), one word in a paragraph of 150
-     characters set on the stage (file 09) and a tile on the map (file 08) are each
+     characters set on the stage (file 09) and a tile on the map (file 08) were each
      chosen by touch, slide and lift. A word or a tile is found by the slide, and not by
-     where the finger first lands.
+     where the finger first lands. On the map the tile so found is selected by a press
+     (file 08 section 4.8).
    - Scrolling and pinching still arrive while the cursor is frozen (file 08).
    - The trackpad was held through a whole loop, and through the window being moved,
      resized and taken to and from full screen from the keyboard.
