@@ -4,7 +4,9 @@ tests of unit 06.6 see only from outside. Every sound is made from numbers."""
 from __future__ import annotations
 
 import math
+import shutil
 from collections.abc import Callable
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -18,6 +20,10 @@ Floats = NDArray[np.float64]
 RATE = 16_000
 VOICES = Range(60.0, 600.0)
 NONE = math.nan
+
+# Brought by `uv run pipeline fetch`, from `pipeline/`.
+MODELS = Path(__file__).resolve().parents[2] / "data" / "speech" / "models"
+MODEL = MODELS / "swift_f0.onnx"
 
 
 def sound(samples: Floats, rate: int = RATE) -> Audio:
@@ -240,6 +246,99 @@ def test_a_range_holds_a_pitch() -> None:
     for low, high in ((0.0, 400.0), (400.0, 90.0), (200.0, 200.0), (NONE, 200.0)):
         with pytest.raises(ValueError):
             Range(low, high)
+
+
+# --- SwiftF0 -----------------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def swift() -> pitch.Tracker:
+    return pitch.swift_f0(MODEL)
+
+
+@pytest.mark.parametrize("rate", [16_000, 44_100, 48_000])
+def test_swift_f0_reads_stand_for_the_frames_own_instants(
+    swift: pitch.Tracker, rate: int
+) -> None:
+    # The model is off by a little that depends on the pitch, and that is the same on a glide
+    # up and on the same glide down. What is left when the two are set against each other is
+    # what comes of a reading that stands for an earlier instant or a later one.
+    low, high, seconds = 150.0, 300.0, 0.5
+    slope = 12 / seconds  # semitones a second
+    at = np.arange(50) / 100
+    inner = slice(5, 46)
+    off = []
+    for start, end in ((low, high), (high, low)):
+        wave = 0.5 * voice(
+            start * (end / start) ** (times(seconds, rate) / seconds), rate
+        )
+        read = swift(sound(wave, rate), VOICES, 10.0)
+        assert len(read) == 50
+        error = 12 * np.log2(read / (start * (end / start) ** (at / seconds)))[inner]
+        assert np.abs(error).max() < 0.25
+        off.append(error.mean())
+    late_ms = (off[0] - off[1]) / 2 / slope * 1000
+    assert abs(late_ms) < 1.0
+
+
+def test_swift_f0_is_carried_to_the_frames_along_the_logarithm(
+    swift: pitch.Tracker,
+) -> None:
+    # At 16 ms the frames are the model's own steps, and at 8 ms every other one lies half-way
+    # between two. The voice stops and starts again, so that some lie beside a step unread.
+    wave = np.concatenate([steady(150.0, 0.2), silence(0.1), steady(220.0, 0.2)])
+    steps = swift(sound(wave), VOICES, 16.0)
+    halves = swift(sound(wave), VOICES, 8.0)
+    np.testing.assert_allclose(halves[::2], steps, rtol=1e-12)
+    between = halves[1::2][: len(steps) - 1]
+    np.testing.assert_allclose(between, np.sqrt(steps[:-1] * steps[1:]), rtol=1e-12)
+    beside = np.isnan(steps[:-1]) != np.isnan(steps[1:])
+    assert beside.sum() >= 3
+    assert np.isnan(between[beside]).all()
+
+
+def test_swift_f0_reads_a_voice_up_to_the_end_of_the_sound(
+    swift: pitch.Tracker,
+) -> None:
+    # Whatever part of the model's step the end falls in, and one answer for each frame.
+    for samples in range(8000, 8256, 32):
+        audio = sound(steady(140.0, samples / RATE))
+        read = swift(audio, VOICES, 10.0)
+        assert len(read) == len(pitch.pyin(audio, VOICES, 10.0))
+        assert semitones(read[2:-2], 140.0).max() < 0.25
+
+
+@pytest.mark.parametrize("weight", [0.0, 1e-5])
+def test_swift_f0_reads_nothing_in_silence(swift: pitch.Tracker, weight: float) -> None:
+    # Nor in noise too faint to be a voice. By its confidence alone the model finds voice in
+    # both of these when it is searched over all the pitches it knows.
+    noise = np.random.default_rng(1).normal(size=16_000) * weight
+    for search in (VOICES, Range(46.875, 2093.75)):
+        assert np.isnan(swift(sound(noise), search, 10.0)).all()
+
+
+def test_swift_f0_reads_nothing_where_the_range_is_not_the_models(
+    swift: pitch.Tracker,
+) -> None:
+    audio = sound(steady(200.0, 0.2))
+    for search in (Range(20.0, 40.0), Range(3000.0, 4000.0), Range(300.0, 600.0)):
+        assert np.isnan(swift(audio, search, 10.0)).all()
+    assert semitones(swift(audio, Range(20.0, 4000.0), 10.0)[2:-2], 200.0).max() < 0.25
+
+
+def test_swift_f0_answers_for_sounds_shorter_than_its_step(
+    swift: pitch.Tracker,
+) -> None:
+    for samples, frames in ((0, 0), (1, 1), (160, 1), (161, 2), (256, 2)):
+        assert len(swift(sound(np.full(samples, 0.1)), VOICES, 10.0)) == frames
+
+
+def test_the_model_is_loaded_once(tmp_path: Path) -> None:
+    copy = tmp_path / "swift_f0.onnx"
+    shutil.copyfile(MODEL, copy)
+    tracker = pitch.swift_f0(copy)
+    copy.unlink()
+    assert np.isfinite(tracker(sound(steady(200.0, 0.2)), VOICES, 10.0)).any()
 
 
 # --- The states, and creak ---------------------------------------------------------------------

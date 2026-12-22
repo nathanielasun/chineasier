@@ -347,13 +347,69 @@ def _likeliest_path(
 # --- The pitch model ---------------------------------------------------------------------------
 
 
+# The model answers once for every 256 samples of its sound, and answer k stands for the instant
+# of sample 256 * k: on glides, up and down, to within a quarter of a millisecond.
+MODEL_STEP = 256
+
+# The model's answers count as voice from this confidence on. This and the rule for silence are
+# its author's, from `core.py` and the README of the package `swift-f0` 0.3.0: where a frame's
+# own 256 samples all stay under this peak there is no voice, whatever the confidence, since
+# digital silence is nothing the model was taught, and it can answer with voice at random.
+MODEL_VOICED = 0.5
+MODEL_SILENT = 0.001
+
+
 def swift_f0(model: Path) -> Tracker:
     """Loads the model file, once, and gives the tracker that runs it."""
-    # For hands-on test 2: the model's author advises scaling up a recording whose peak is under
-    # about -35 dB before the model hears it, and `min_level_db` lets quieter takes through.
-    raise NotImplementedError(
-        "the runtime that runs the pitch model is not yet decided"
+    if not model.is_file():
+        raise FileNotFoundError(
+            f"{model} is missing: bring it with `uv run pipeline fetch` from `pipeline/`"
+        )
+    # Imported here, so that what tracks nothing does not wait for it or hold it in memory.
+    import onnxruntime
+
+    # One thread, on the processor alone: the same sound gives the same curve.
+    options = onnxruntime.SessionOptions()
+    options.intra_op_num_threads = 1
+    options.inter_op_num_threads = 1
+    session = onnxruntime.InferenceSession(
+        model, options, providers=["CPUExecutionProvider"]
     )
+
+    def read(audio: Audio, range: Range, frame_ms: float) -> NDArray[np.float64]:
+        at = _frames(audio, frame_ms, TRACK_RATE)
+        sound = _at_track_rate(audio).astype(np.float32)
+        # Silence up to a whole step and for one more, so that one of the model's answers
+        # stands at the end of the sound or after it. Without it the last 32 to 48 ms of a voice
+        # that runs to the end are not read, and with it 20 at the most.
+        steps = -(-len(sound) // MODEL_STEP) + 1
+        sound = np.pad(sound, (0, steps * MODEL_STEP - len(sound)))
+        # For hands-on test 2: the model's author advises scaling up a recording whose peak is
+        # under about -35 dB before the model hears it, and `min_level_db` lets quieter takes
+        # through.
+        pitch, confidence = session.run(
+            ["pitch", "confidence"],
+            {
+                "audio": sound[None, :],
+                "fmin": np.array(range.low_hz, dtype=np.float32),
+                "fmax": np.array(range.high_hz, dtype=np.float32),
+            },
+        )
+        peak = np.abs(sound).reshape(steps, MODEL_STEP).max(axis=1)
+        voiced = (confidence[0] >= MODEL_VOICED) & (peak >= MODEL_SILENT)
+        tone = np.log2(np.where(voiced, pitch[0], np.nan))
+        # From the model's steps to the curve's: along a straight line in the logarithm between
+        # the two answers about a frame, and none where either is none. A frame that stands on
+        # an answer has that one alone.
+        before, past = np.divmod(at, MODEL_STEP)
+        after = before + (past > 0)
+        share = past / MODEL_STEP
+        reading: NDArray[np.float64] = 2 ** (
+            tone[before] * (1 - share) + tone[after] * share
+        )
+        return reading
+
+    return read
 
 
 def load(models: Path) -> tuple[Tracker, Tracker]:
