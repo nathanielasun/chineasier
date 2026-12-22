@@ -5624,10 +5624,11 @@ async function sessionD(face) {
   show(
     "Round 5d",
     `<p>This session tries three things on the map: picking a word with a click at the smallest size; two
-     ways of marking the word you pick, a lighter plate and a light blue ring just inside its edge; and how
-     the map feels in use, with a tap each time the blue line reaches a new word. A press of the trackpad
-     picks the word the blue line is on at the moment you press down, even if your finger goes on sliding
-     while you hold the press. The blue line now stays on the last word while your finger crosses empty
+     ways of marking the word you pick; and how the map feels in use, with a tap each time the blue line
+     reaches a new word. One way of marking is the blue plate: the whole tile turns blue, with its
+     characters in white. The other is the blue ring, which runs just inside the tile's edge. A press of the
+     trackpad picks the word the blue line is on at the moment you press down, even if your finger goes on
+     sliding while you hold the press. The blue line now stays on the last word while your finger crosses empty
      space, and lifting your finger usually no longer moves it onto a word you only brushed. It takes about
      twelve minutes.</p>
      <p>At times the pointer will be frozen and hidden. The way out is on the sheet, and the band beneath
@@ -5889,6 +5890,10 @@ const capital = (word) => word.charAt(0).toUpperCase() + word.slice(1);
 /** The count of targets of a leg's entry in this session. */
 const countOf = (entry) => (plan.scripted ? entry.scripted : entry.count);
 
+/** What the two questions of `markAnswer` say of their keys. */
+const MARK_KEYS_D =
+  "Press <kbd>P</kbd> for the blue plate (the whole tile blue, its characters white), or <kbd>R</kbd> for the blue ring (just inside the tile's edge).";
+
 /**
  * A question answered by P (1, the blue plate) or R (2, the blue ring), its text saying so:
  * `mark_seen` and `mark_kept`. A scripted run passes it by `scripted` and writes no answer.
@@ -5917,19 +5922,20 @@ async function marksD(entry) {
   drawStill(scenes[entry.sheet], { cx: 0, cy: 0, p: entry.p });
   const ran = await padLeg(
     title,
-    `<p>Press <kbd>T</kbd> to hold the pad. One word on the sheet is marked, ${count} times, one after another. For some
-     words its plate is drawn lighter; for others a light blue ring runs just inside its edge. Nothing is written
-     beneath the sheet. Touch the trackpad: a thick blue line goes round the word under your finger. Slide until the
-     line is on the marked word, then press the trackpad down until it clicks. The click picks the word, and the next
-     one is marked. Your finger may stay on the trackpad between words. The trackpad taps each time the line reaches a
-     new word. The page gives the pad back by itself after the ${nth}.</p>`,
+    `<p>Press <kbd>T</kbd> to hold the pad. One word on the sheet is marked, ${count} times, one after another. Some
+     words have the blue plate: the whole tile is blue, with its characters in white. Others have the blue ring, which
+     runs just inside the tile's edge. Nothing is written beneath the sheet. Touch the trackpad: a thick blue line goes
+     round the word under your finger, just outside its tile. Slide until the line is on the marked word, then press the
+     trackpad down until it clicks. The click picks the word, and the next one is marked. Your finger may stay on the
+     trackpad between words. The trackpad taps each time the line reaches a new word. The page gives the pad back by
+     itself after the ${nth}.</p>`,
     () => countedD(entry),
   );
   if (ran) {
     const value = await markAnswer(
       "mark_seen",
       title,
-      "<p>Which mark was easier to find? Press <kbd>P</kbd> for the lighter plate, or <kbd>R</kbd> for the light blue ring.</p>",
+      `<p>Which mark was easier to find? ${MARK_KEYS_D}</p>`,
       "p",
     );
     setMark(value === 1 ? "plate" : "ring", "answer");
@@ -5949,12 +5955,15 @@ function clickPanel(entry) {
   const many = capital(count);
   switch (entry.leg) {
     case "click-mid-1": {
-      const mark = pickMark.which === "plate" ? "the lighter plate, or the light blue ring where the word is white or grey" : "the light blue ring";
+      const mark =
+        pickMark.which === "plate"
+          ? "the blue plate, the mark you chose: its whole tile turns blue, with its characters in white"
+          : "the blue ring, the mark you chose, just inside its tile's edge";
       return `<p>Press <kbd>T</kbd> to hold the pad. A word is named ${count} times, one after another: its tile gets a thick
        blue ring, and the word is written beneath the sheet. Slide until the blue line is on the ringed tile, and click.
        The first click after a word is named is your answer, so click only when the line is where you want it. Your
-       finger may stay on the trackpad between words. The word you pick shows ${mark}, the mark you chose. Two fingers
-       and the keys do not move the sheet here. The page gives the pad back by itself after the ${nth}.</p>`;
+       finger may stay on the trackpad between words. The word you pick shows ${mark}. Two
+       fingers and the keys do not move the sheet here. The page gives the pad back by itself after the ${nth}.</p>`;
     }
     case "click-full":
       return `<p>${many} more, on the sheet of 60,000 words. Press <kbd>T</kbd> to hold the pad.</p>`;
@@ -6588,9 +6597,9 @@ async function freeD(entry) {
      new word. After a minute and a quarter the page changes by itself from the sheet of 13,000 words to that of
      60,000; if your finger is on the trackpad then, the blue line leaves the word, and comes back on the new sheet as
      your finger moves. Press <kbd>W</kbd> each time a click or a lift lands on a word you did not mean. Press
-     <kbd>M</kbd> to change the mark of the picked word between the lighter plate and the light blue ring.
-     <kbd>=</kbd> and <kbd>-</kbd> bring the sheet nearer and further. The page gives the pad back by itself at the
-     end.</p>`,
+     <kbd>M</kbd> to change the mark of the picked word between the blue plate, the whole tile blue with its characters
+     in white, and the blue ring just inside the tile's edge. <kbd>=</kbd> and <kbd>-</kbd> bring the sheet nearer and
+     further. The page gives the pad back by itself at the end.</p>`,
     () => freeLegD(entry),
   );
   return true;
@@ -6689,7 +6698,7 @@ async function freeLegD(entry) {
       },
       path: () => ({ ...hands.camera }),
       band: () =>
-        `${shown === full ? "60,000" : "13,000"} words. Mark: ${pickMark.which === "plate" ? "lighter plate" : "light blue ring"}. W: a click or lift that went wrong. M: change the mark.`,
+        `${shown === full ? "60,000" : "13,000"} words. Mark: ${pickMark.which === "plate" ? "blue plate" : "blue ring"}. W: a click or lift that went wrong. M: change the mark.`,
       extra: tapsFieldsD(),
     });
   } finally {
@@ -6721,7 +6730,7 @@ async function questionsD(entry) {
   await markAnswer(
     "mark_kept",
     title,
-    "<p>Which mark should the map keep for a picked word? Press <kbd>P</kbd> for the lighter plate, or <kbd>R</kbd> for the light blue ring.</p>",
+    `<p>Which mark should the map keep for a picked word? ${MARK_KEYS_D}</p>`,
     "r",
   );
   return true;
