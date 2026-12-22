@@ -1071,8 +1071,9 @@ pushed down to its click with the finger on it.
   taken back from, or the touch ends. The times compared are the press's `at` and the
   `at` of the points that moved the line. The look back never crosses the beginning of a
   touch: a press just after a finger lands acts where the finger landed, as any press
-  does. A rest is counted on the tile the line is on, as always. `press_settle_ms` is a
-  value to start from, fitted to one sitting (section 7). That is the owner's decision.
+  does. A rest is counted on the tile the line is on, as always. That a press looks back
+  is the owner's decision. `press_settle_ms` is a value to start from, fitted to one
+  sitting (section 7).
 - **What is no press.** While two fingers are down the first finger's touch has ended, so
   a press made then selects nothing. Pressing harder once the pad has clicked does
   nothing more.
