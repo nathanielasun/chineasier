@@ -40,7 +40,6 @@ PINNED_SOURCES = [
     "subtlex",
     "chise",
     "cnchar",
-    "dong-chinese",
 ]
 PINNED_MODELS = ["swift-f0"]
 ADDRESS = "https://example.invalid/a.txt"
