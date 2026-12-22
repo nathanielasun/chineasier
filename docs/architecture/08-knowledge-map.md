@@ -1232,7 +1232,7 @@ common:
   part of the sheet, larger, smaller or moved along, so the eye keeps its place. A cut,
   which shows another part of the sheet, has one (4.12). This holds of an arrow key that
   slides the sheet, and of nearer and further with one exception: with a tile selected
-  that is off the stage, they bring it to the centre by the glide of 4.7.
+  whose middle is off the stage, they bring it to the centre by the glide of 4.7.
 - **Escape** closes one thing at a time, the topmost first: the key card, the candidate
   bar or the card that mentions the pinyin tool, the detail view, which first goes back
   one item (4.10), and a card on the sheet. Closing a card changes no selection. With
@@ -1473,15 +1473,15 @@ fields sheet. The sounds sheet is small, and the same scene draws it.
 - **Only two things change a strength by the clock and not by `p`**: a family arriving or
   leaving (4.18), and a colour moving after an attempt (4.6), each for `fade_ms`. The
   fade of a cut runs on the clock too and changes no strength: in it one view of the
-  whole stage gives way to another over `fade_ms` (4.7). A route set from
-  the detail view is shown by a cut (4.12), and so is a tile taken from the search
-  (4.14). A key that moves the camera does it by a step, which is one frame and has no
-  fade (4.8), with one exception: where the selected tile is off the stage, nearer and
-  further start the glide of 4.7. That glide, which brings such a tile to the centre of
-  the stage as the distance changes, over `glide_ms`, is the one thing that moves the
-  camera by the clock, whether a key or a pinch began it. Each of the two views of a cut,
-  the frame of a step and each frame of a glide has the strengths that its own `p` gives,
-  as any other frame has: where the clock moves `p` in a glide, the strengths follow `p`.
+  whole stage gives way to another over `fade_ms` (4.7). A route set from the detail view
+  is shown by a cut (4.12), and so is a tile taken from the search (4.14). A key that
+  moves the camera does it by a step, which is one frame and has no fade (4.8), with one
+  exception: where the middle of the selected tile is off the stage, nearer and further
+  start the glide of 4.7. That glide, which brings such a tile to the centre of the stage
+  as the distance changes, over `glide_ms`, is the one thing that moves the camera by the
+  clock, whether a key or a pinch began it. Each of the two views of a cut, the frame of
+  a step and each frame of a glide has the strengths that its own `p` gives, as any other
+  frame has: where the clock moves `p` in a glide, the strengths follow `p`.
 
 **The batches.** A batch is many things of one kind that the scene draws in one call.
 
