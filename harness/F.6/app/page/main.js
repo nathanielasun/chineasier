@@ -48,9 +48,9 @@ import { invoke, line, raw, flush, num } from "./log.js";
 import { ask, sameSheet } from "./reply.js";
 import { makeApplication, readPixel, channels, strength, clamp, PAPER, BLANK } from "./draw.js";
 import { Atlas, HEIGHT as ATLAS_HEIGHT } from "./atlas.js";
-import { KEPT, FAMILY_REST_MS, FADE_MS, marksOf, CLICK_RULE, TAKE_BACK, TAPS_D } from "./kept.js";
+import { KEPT, FAMILY_REST_MS, FADE_MS, marksOf, CLICK_RULE, TAKE_BACK, TAPS_D, AZURITE_LIGHT } from "./kept.js";
 import { drawPictures, pictureSource } from "./marks.js";
-import { Scene, P_NEAR, SQUARES_PX, SLID_KINDS } from "./scene.js";
+import { Scene, P_NEAR, SQUARES_PX, SLID_KINDS, veiled } from "./scene.js";
 import { frameUniforms } from "./batch.js";
 import { runTrials, aimAt } from "./trial.js";
 import { HitTable, Finger, touchSelects, padToSheet, sheetToPad, offBlock, takeBack, pickOf, ruleOf, lineAt, pathBetween, cut3 } from "./select.js";
@@ -5915,7 +5915,7 @@ function playedD(name, scene, hit, camera, targets, excluded, distance, player) 
  * named before on the sheet, each `apart` from the one before at the leg's size (`apartAt`); those of
  * `click-tempt` place by place as each is shown, in an order drawn first (`temptPlace`, `temptOrder`).
  * Each pen message is kept from a target's showing, for the choice's `first_at`, `first`, `slid` and
- * `off`. A scripted run plays its paths (`playedD`).
+ * `off`. A scripted run plays its paths (`playedD`) and, in `marks`, reads back its five pixels.
  */
 async function countedD(entry) {
   const name = entry.leg;
@@ -6132,6 +6132,48 @@ async function countedD(entry) {
     if (event.kind === "down" || event.kind === "move") lastPoint = { x: event.x, y: event.y };
   };
 
+  /**
+   * A scripted run reads back, in `marks`, the five pixels of its two marks (harness/F.6/SESSION.md,
+   * `marker-check`), each in the frame that first draws it so: P on the first target before any touch
+   * and once the line is on it, at the plate's middle across 0.15 units above its lower edge, its fill
+   * veiled; R on the second before the touch that finds it and once the line is on it, 1 px below the
+   * plate's upper edge, in the middle of the ring's width; and with the line on it the line's own pixel,
+   * 0.07 p + 1.5 px above that edge, Azurite.
+   */
+  const read = {};
+  const stageX = (x) => stage.width / 2 + (x - camera.cx) * p;
+  const stageY = (y) => stage.height / 2 + (y - camera.cy) * p;
+  const readAt = (what, t, sx, sy, expect) => {
+    if (read[what]) return;
+    read[what] = true;
+    const got = readPixel(app.renderer, sx, sy);
+    const diff = Math.max(...expect.map((c, q) => Math.abs(got[q] - c)));
+    line("marker-check", { what, tile: node(t), got: Array.from(got.subarray(0, 3)).join(","), expect: expect.join(","), diff });
+  };
+  const after = (k) => {
+    if (!plan.scripted || !marking || n === 0) return;
+    const target = targets[n - 1];
+    const t = target.tile;
+    if (scene.marked !== t) return;
+    const first = phase === "showing" && k === shownFrame;
+    const on = scene.selected === t;
+    const x = stageX(scene.ti[t] + scene.tw[t] / 2);
+    const top = stageY(2 * scene.tj[t] + 0.3);
+    if (target.mark === "plate") {
+      const low = stageY(2 * scene.tj[t] + 1.7 - 0.15);
+      const expect = channels(veiled(scene.plates[t].colour));
+      if (first && !on) readAt("pick-plate", t, x, low, expect);
+      if (on) readAt("pick-plate-line", t, x, low, expect);
+    } else {
+      const light = channels(AZURITE_LIGHT);
+      if (first && !on) readAt("pick-ring", t, x, top + 1, light);
+      if (on) {
+        readAt("pick-ring-line", t, x, top + 1, light);
+        readAt("pick-line-outer", t, x, top - (0.07 * p + 1.5), AZURITE);
+      }
+    }
+  };
+
   showNamed(scene, -1, family);
   scene.marked = -1;
   scene.pickShown = !marking;
@@ -6145,6 +6187,7 @@ async function countedD(entry) {
       touch: { select: true, hook, taps: true },
       roundD: { entry, shown: shownOf, onClick: onClickD, onLift: onLiftD },
       before: ahead,
+      after,
       extra: tapsFieldsD(),
       path: () => (finished ? null : camera),
       // The band keeps the named word; it gains, and then loses, the words of an early click.
