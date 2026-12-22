@@ -13,35 +13,36 @@ that is neither joined nor in flight is not looked at.
 Where a command is looked for depends on the folder that the unit writes in, and on how
 section 3 of its file writes the command. Three kinds are taught.
 
-- **A sub-command of the pipeline** (`PIPELINE`): the unit writes in `pipeline/`, and the
-  tables of section 3.1 of its file, which is headed "Pipeline", give the command. The
-  cell is read word by word: a word in small letters is a step of the path of
+- **A sub-command of the pipeline** (`PIPELINE`): the unit writes in `pipeline/`, alone or
+  among other folders, and the tables of section 3.1 of its file, which is headed
+  "Pipeline", give the command. So `build` of `01.9`, which writes in `src-tauri/` too, is
+  one. The cell is read word by word: a word in small letters is a step of the path of
   sub-commands, a word in capitals an argument given by place, which a call may leave out
   where it stands in square brackets, and a word that begins with two hyphens an option.
   The code is read by making the parser that `parser()` of `CLI` returns. The path exists,
   its arguments by place open with those of the text, in their order, each option of the
   text exists, and nothing is required that the text does not give, by this sub-command or
   by a parser above it on the path, whether as one argument or as one of a group of which a
-  call must give one. A parser above takes nothing by place but the
-  sub-command, since a word of the call would be taken for it. Any other option or argument
-  passes, since the text does not list them all in one place.
-- **A function of the speech package** (`FUNCTION`): the unit writes in `speech/`, and
-  section 3 writes the name with brackets after it, as `track(audio, range)`. The first
+  call must give one. A parser above takes nothing by place but the sub-command, since a
+  word of the call would be taken for it. Any other option or argument passes, since the
+  text does not list them all in one place.
+- **A function of the speech package** (`FUNCTION`): the unit writes in `speech/` alone,
+  and section 3 writes the name with brackets after it, as `track(audio, range)`. The first
   such place gives the arguments. One function of that name is defined at the top level of
   a module under `MODULES`, its parameters open with those of the text, in their order,
   and any other has a default.
-- **An operation of the speech service** (`OPERATION`): the unit writes in `speech/`, and
-  section 3 writes the name with no brackets and as one word, as `ping`. The operation is
-  a key of the dictionary `OPERATIONS`, which `SERVICE` writes out in place at its top
+- **An operation of the speech service** (`OPERATION`): the unit writes in `speech/` alone,
+  and section 3 writes the name with no brackets and as one word, as `ping`. The operation
+  is a key of the dictionary `OPERATIONS`, which `SERVICE` writes out in place at its top
   level. The check sets that convention, so that a script can read which operations the
   service has. The fields of a request are given in prose, and are not held: the unit's
   tests try them.
 
 Every other kind (`UNTAUGHT`) fails, so that no command passes unseen because the gate did
-not know its kind: a hook of the pipeline's `build`, a command of a unit that writes in
-`crates/`, `src-tauri/` or `app/`, and one of a unit that writes in `speech/` and in another
-of these, where a name with brackets may be a command of the Rust core. The check is taught
-the kind before the unit is joined.
+not know its kind: a hook of the pipeline's `build`, and whatever a unit that writes in
+`crates/`, `src-tauri/` or `app/` builds, but for the sub-commands of the pipeline above.
+That holds of a unit that writes in `speech/` too, since a name with brackets may then be a
+command of the Rust core. The check is taught the kind before the unit is joined.
 """
 
 from __future__ import annotations
