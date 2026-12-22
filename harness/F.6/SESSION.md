@@ -789,7 +789,7 @@ The four Y/N answers are asked only where free use was sat. `trial_vanished` and
 
 `answer name=mark_kept value=2`
 
-**`marker-check what=<what> tile=<node> got=<r,g,b> expect=<r,g,b> diff=<n>`.** 5b's line, in a scripted run alone, with fourteen more values of `what`: eight read in round 5d's `marks`, and six read before it. A session by hand writes none. In each, `got` is the colour of a pixel read back, `expect` the colour it is to be, and `diff` the greatest difference of a channel between the two. A **mix** of Azurite and Blank is `A + a × (B − A)` with one `a` from 0 to 1 for all three channels, A being Azurite `30,90,168` and B Blank `255,255,255`; the mix nearest a pixel is found with `a` in steps of 1/255, as the one whose greatest difference of a channel from the pixel is least.
+**`marker-check what=<what> tile=<node> got=<r,g,b> expect=<r,g,b> diff=<n>`.** 5b's line, in a scripted run alone, with fifteen more values of `what`: nine read in round 5d's `marks`, and six read before it. A session by hand writes none. In each, `got` is the colour of a pixel read back, `expect` the colour it is to be, and `diff` the greatest difference of a channel between the two. A **mix** of Azurite and Blank is `A + a × (B − A)` with one `a` from 0 to 1 for all three channels, A being Azurite `30,90,168` and B Blank `255,255,255`; the mix nearest a pixel is found with `a` in steps of 1/255, as the one whose greatest difference of a channel from the pixel is least.
 
 **In `marks`**, each in the frame that first draws its case. The first target has P and the second R ("The two marks", under `mark`).
 
@@ -800,22 +800,25 @@ The four Y/N answers are asked only where free use was sat. `trial_vanished` and
 | `pick-plate-char` | the first target, with `pick-plate` | the lightest pixel in the boxes of its characters (0.8 units square about each one's centre): the one whose least channel is greatest | `255,255,255` | `diff` of 124 or less |
 | `pick-plate-rest` | the first target, with `pick-plate` | of all device pixels 1 px or more inside the plate's rounded edge, the one furthest from every mix of Azurite and Blank | the mix nearest to it | `diff` of 2 or less |
 | `pick-ring` | the second target, before the touch that finds it | the pixel at the plate's middle across, half the ring's width below its upper edge | `30,90,168` | `diff` 0 |
+| `pick-ring-width` | the second target, with `pick-ring`, before the touch; its line is the one with `past` (below) | `got`: the plate's middle across, the ring's width less 0.5 px below its upper edge; `past`: the same column, the width plus 0.5 px below that edge | `30,90,168` | `diff` 0, and `past_diff` of 40 or more |
 | `pick-ring-line` | the same target, once the line is on it | the same pixel | `30,90,168` | `diff` 0 |
 | `pick-ring-inside` | the second target, with `pick-ring` | of all device pixels 0.5 px or more inside the ring's inner edge, the one nearest to the plate's own colour | the plate's own colour | `diff` of 2 or less |
 | `pick-line-outer` | the second target, with `pick-ring-line` | the plate's middle across, 0.07 p + 1.5 px above its upper edge, inside the line | `30,90,168` | `diff` 0 |
 
 Both marks lie wholly inside the plate, so at `pick-line-outer` only the line under the finger can be blue.
 
-**Before `marks`**, in the start of round 5d and before the `leg` line of `marks`: six still frames of the sheet `mid` at 48 px to a unit, outside every leg, each centred on its tile with P on it and read once, as `pick-plate-rest` is read and right at the same `diff` of 2 or less. No `leg`, `frame`, `mark` or `pick` line goes with them. The tile of each is the one of `mid` nearest the sheet's middle that is as this table says:
+`pick-ring-width` holds the blue ring's width, which the other readings of the ring leave open, a ring wider than it is to be passing them. Its line carries two pixels of one frame, and its shape is `marker-check what=pick-ring-width tile=<node> got=<r,g,b> expect=30,90,168 diff=<n> past=<r,g,b> past_diff=<n>`: `got` lies just inside the ring's inner edge and is to read Azurite; `past` lies just beyond it, on the plate, and `past_diff`, its greatest difference of a channel from Azurite, is 40 or more. At 6.125 px to a unit the ring is 2 px wide, so the two lie 1.5 px and 2.5 px below the plate's upper edge. A character's ink over the past point would read as not Azurite too, so the reading holds a wide ring on the tile's ground and not under ink.
+
+**Before `marks`**, in the start of round 5d and before the `leg` line of `marks`: six still frames of the sheet `mid` at 48 px to a unit, outside every leg, each centred on its tile with P on it, and read twice from its one frame: as `pick-plate-rest` is read, into `got`, `expect` and `diff`, and at the pixel that `pick-plate` reads (the plate's middle across, 0.15 units above its lower edge), into `low`, `low_expect` and `low_diff`. The line is `marker-check what=pick-state-<s> tile=<node> got=<r,g,b> expect=<r,g,b> diff=<n> low=<r,g,b or none> low_expect=<30,90,168 or none> low_diff=<n or none>`. It is right only where `diff` is 2 or less and `low_diff` is 0: the first reading alone would pass a Blank plate with Blank characters. No `leg`, `frame`, `mark` or `pick` line goes with them. The tile of each is the one of `mid` nearest the sheet's middle that is as this table says:
 
 | `what` | The tile |
 |---|---|
 | `pick-state-filled`, `pick-state-guide`, `pick-state-unmet`, `pick-state-frontier`, `pick-state-inferred` | a word of two characters or more, with at least one square behind a character of its own, whose plate is in the state the name ends in, as `plate=` of a `target` line words it |
 | `pick-state-pattern` | a pattern, whatever its state |
 
-Where the page finds no such tile, it writes the line with `tile=none got=none expect=none diff=none`, which is not right.
+Where the page finds no such tile, it writes the line with `tile=none got=none expect=none diff=none low=none low_expect=none low_diff=none`, which is not right.
 
-So a scripted run writes eight in `marks` and six before it.
+So a scripted run writes nine in `marks` and six before it.
 
 `marker-check what=pick-ring-line tile=w:2207 got=30,90,168 expect=30,90,168 diff=0`
 
@@ -2184,7 +2187,7 @@ first named tile, in the first frame that draws it (`ring`), and of the line rou
 selected (`selected`). `expect` is Azurite, and `diff` the greatest difference of a channel between `got` and
 it. Right is `diff=0`.
 `marker-check what=ring tile=w00417 got=30,90,168 expect=30,90,168 diff=0`
-Round 5d writes fourteen more, six in its start and eight in `marks`; "Round 5d's lines", under `marker-check`, names them and says
+Round 5d writes fifteen more, six in its start and nine in `marks`; "Round 5d's lines", under `marker-check`, names them and says
 what is right.
 Round 5c's `named-rings-1` and `named-rings-2` write four more of these each (`ring-heavy`, `ring-heavy-outer`,
 `ring-thin` and `ring-thin-outer`; "Round 5c's lines", under `marker-check`), of which `ring-thin-outer` is right at a

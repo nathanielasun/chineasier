@@ -37,8 +37,8 @@ file with the network unused, and every command of these tests runs under `F6_CU
   clicks;
 - the lines the run writes to check itself say right, each with at least one of its kind (`scroll-check` of a slide
   right and one down, `pinch-check` about a point off the stage's middle, `flip-check`, `hit-check`, `played-outside`,
-  `marker-check` with the four readings of 5c's rings in each ring leg, the eight readings of 5d's marks in `marks` and the six
-  of the blue plate before it,
+  `marker-check` with the four readings of 5c's rings in each ring leg, the nine readings of 5d's marks in `marks` and the six
+  of the blue plate before it, each of which reads Azurite at the pixel of `pick-plate` too,
   `family-check`; SESSION.md, "The lines of a scripted run alone");
 - the harness's source holds the calls on the pointer in `src/pad/cursor.rs` alone, and holds nowhere any call that
   posts an event to the system, makes a mouse, key or scroll event, taps the system's events, or hides, locks or moves
@@ -554,8 +554,9 @@ class SelfChecks(unittest.TestCase):
             with self.subTest(line=f):
                 self.assertEqual("0", f.get("diff"), f)
 
-    def test_s017_the_eight_readings_of_the_marks_in_marks_find_the_blue_plate_its_white_characters_and_the_blue_ring(self) -> None:
-        # Wrong if: `marks` has not exactly one line of each of the eight; the picked plate does not read Azurite, with and without the
+    def test_s017_the_nine_readings_of_the_marks_in_marks_find_the_blue_plate_its_white_characters_and_the_blue_ring(self) -> None:
+        # Wrong if: `marks` has not exactly one line of each of the nine; the pixel just past the ring's inner edge is within 40 of
+        # Azurite (a ring wider than it is to be); the picked plate does not read Azurite, with and without the
         # line; a character on it does not read nearer Blank than Ink (124 or less from Blank); a pixel inside the plate's edge is no
         # mix of Azurite and Blank; the ring or the line's own pixel does not read Azurite; no pixel inside the ring reads the plate's
         # own colour; an `expect` is other than the form's; a `diff` is not that of its `got` and `expect`; a reading of the marks
@@ -565,7 +566,7 @@ class SelfChecks(unittest.TestCase):
         found = [f for k, f in part if k == "marker-check" and f.get("what", "").startswith("pick-")]
         self.assertEqual([], B.reading_problems(found, B.PICK_IN_MARKS))
         in_log = [f for k, f in log if k == "marker-check" and f.get("what", "") in B.PICK_IN_MARKS]
-        self.assertEqual(len(B.PICK_IN_MARKS), len(in_log), "the eight stand in `marks` and nowhere else")
+        self.assertEqual(len(B.PICK_IN_MARKS), len(in_log), "the nine stand in `marks` and nowhere else")
         marked = {f["mark"]: f["tile"] for k, f in part if k == "target"}
         for f in found:
             with self.subTest(what=f["what"]):
@@ -575,7 +576,7 @@ class SelfChecks(unittest.TestCase):
     def test_s017_the_blue_plate_is_read_on_a_tile_of_each_state_and_on_a_pattern_before_marks(self) -> None:
         # Wrong if: the log has not exactly one line of each of the six; one found no tile (`got=none`); a pixel inside a picked
         # plate is no mix of Azurite and Blank (a scale's colour, a square, a band or an Ink edge left showing); an `expect` is no
-        # such mix; a line stands after the `leg` line of `marks`; or two of the six were read on one tile.
+        # such mix; the pixel that `pick-plate` reads is not Azurite (a plate left unfilled, or filled with Blank); a line stands after the `leg` line of `marks`; or two of the six were read on one tile.
         log = seventeen().log()
         at = [i for i, (k, f) in enumerate(log) if k == "marker-check" and f.get("what", "").startswith("pick-state-")]
         found = [log[i][1] for i in at]
@@ -623,16 +624,19 @@ class ReadersOnMadeUpReadings(unittest.TestCase):
             "pick-plate-char": ("180,200,226", "255,255,255", "75"), "pick-plate-rest": ("143,174,212", "143,173,212", "1"),
             "pick-ring": ("30,90,168", "30,90,168", "0"), "pick-ring-line": ("30,90,168", "30,90,168", "0"),
             "pick-ring-inside": ("175,191,104", "175,191,104", "0"), "pick-line-outer": ("30,90,168", "30,90,168", "0"),
+            "pick-ring-width": ("30,90,168", "30,90,168", "0"),
         }  # fmt: skip
         out = {w: {"what": w, "got": g, "expect": e, "diff": d} for w, (g, e, d) in right.items()}
+        out["pick-ring-width"].update(past="175,191,104", past_diff="145")
         for name, fields in changed.items():
             out[name.replace("_", "-")].update(fields)
         return list(out.values())
 
     def test_s017_the_reader_of_the_readings_passes_the_right_ones_and_names_each_fault(self) -> None:
-        # Wrong if: eight right readings are named, or one missing, one twice, the lighter plate of the first form with `diff=0`, a
+        # Wrong if: nine right readings are named, or one missing, one twice, the lighter plate of the first form with `diff=0`, a
         # character not drawn or drawn in Ink, a scale's colour left on the plate, a ring that fills the plate, a wrong `diff`, no
-        # reading, or a diff over its bound is passed.
+        # reading, a diff over its bound, a ring so wide that the pixel past it reads Azurite or nearly, or a line of the width with
+        # no `past` is passed.
         self.assertEqual([], B.reading_problems(self.lines(), B.PICK_IN_MARKS))
         right = self.lines()
         self.assertTrue(B.reading_problems(right[1:], B.PICK_IN_MARKS), "one missing")
@@ -648,16 +652,29 @@ class ReadersOnMadeUpReadings(unittest.TestCase):
             "a diff that is not got less expect": self.lines(pick_line_outer={"got": "31,90,168"}),
             "no reading": self.lines(pick_ring_line={"got": "none", "expect": "none", "diff": "none"}),
             "over its bound": self.lines(pick_plate_rest={"got": "146,173,212", "diff": "3"}),
+            "a wide ring": self.lines(pick_ring_width={"past": "30,90,168", "past_diff": "0"}),
+            "a wide ring's edge": self.lines(pick_ring_width={"past": "69,90,168", "past_diff": "39"}),
+            "a past_diff that is not past less Azurite": self.lines(pick_ring_width={"past_diff": "146"}),
+            "no past": self.lines(pick_ring_width={"past": "none", "past_diff": "none"}),
         }.items():  # fmt: skip
             with self.subTest(fault=name):
                 self.assertTrue(B.reading_problems(faulty, B.PICK_IN_MARKS), name)
 
     def test_s017_the_reader_of_the_readings_holds_the_six_states_to_their_names_and_to_a_mix(self) -> None:
         # Wrong if: six right readings are named, or a state missing, or one with no tile found, is passed.
-        six = [{"what": w, "got": "30,90,168", "expect": "30,90,168", "diff": "0"} for w in B.PICK_STATES]
+        six = [{"what": w, "got": "30,90,168", "expect": "30,90,168", "diff": "0", "low": "30,90,168", "low_expect": "30,90,168",
+                "low_diff": "0"} for w in B.PICK_STATES]  # fmt: skip
         self.assertEqual([], B.reading_problems(six, B.PICK_STATES))
         self.assertTrue(B.reading_problems(six[:5], B.PICK_STATES))
         self.assertTrue(B.reading_problems(six[:5] + [{"what": B.PICK_STATES[5], "got": "none", "expect": "none", "diff": "none"}], B.PICK_STATES))
+        for name, fields in {
+            "a Blank plate with Blank characters": dict(got="255,255,255", expect="255,255,255", low="255,255,255", low_diff="225"),
+            "a low_diff that is not low less Azurite": dict(low="31,90,168"),
+            "a low_expect that is the colour found": dict(low="255,255,255", low_expect="255,255,255"),
+            "no second reading": dict(low="none", low_expect="none", low_diff="none"),
+        }.items():
+            with self.subTest(fault=name):
+                self.assertTrue(B.reading_problems(six[:5] + [{**six[5], **fields}], B.PICK_STATES), name)
 
 
 class Reckoning(unittest.TestCase):

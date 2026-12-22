@@ -29,11 +29,13 @@ MARK_READINGS: dict[str, tuple[tuple[int, int, int] | str, int]] = {
     "pick-plate-char": (BLANK, 124),
     "pick-plate-rest": ("mix", 2),
     "pick-ring": (AZURITE, 0),
+    "pick-ring-width": (AZURITE, 0),  # and `past`, just beyond the ring's inner edge, is `PAST_LEAST` or more from Azurite
     "pick-ring-line": (AZURITE, 0),
     "pick-ring-inside": ("own", 2),
     "pick-line-outer": (AZURITE, 0),
     **{name: ("mix", 2) for name in PICK_STATES},
 }
+PAST_LEAST = 40
 PICK_IN_MARKS = tuple(n for n in MARK_READINGS if n not in PICK_STATES)
 
 
@@ -211,7 +213,8 @@ def reading_problems(found: list[dict[str, str]], names: tuple[str, ...]) -> lis
     """The `marker-check` lines of the two marks: exactly one line of each name in `names` and none of another; `got` and `expect`
     colours; `diff` the greatest channel difference of the two, worked out here, and within the name's bound; and `expect` held to
     what it is to be (`MARK_READINGS`), so that the page cannot pass by naming the colour it finds. A character on the blue plate
-    is read nearer Blank than Ink as well."""
+    is read nearer Blank than Ink as well. A line of a still (`PICK_STATES`) is held besides to its `low` pixel being Azurite, and
+    `pick-ring-width` to its `past` pixel not being."""
     out = []
     got_names = sorted(f.get("what", "?") for f in found)
     if got_names != sorted(names):
@@ -238,7 +241,31 @@ def reading_problems(found: list[dict[str, str]], names: tuple[str, ...]) -> lis
             out.append(f"{what}: expect={f.get('expect')} is within 100 of Azurite, so it is not the plate's own colour")
         if what == "pick-plate-char" and apart(got, BLANK) >= apart(got, INK):
             out.append(f"{what}: got={f.get('got')} is not nearer Blank than Ink")
+        if what in PICK_STATES:
+            out += low_problems(what, f)
+        if what == "pick-ring-width":
+            out += past_problems(what, f)
     return out
+
+
+def low_problems(what: str, f: dict[str, str]) -> list[str]:
+    """A still's second pixel, the one `pick-plate` reads: `low_expect` Azurite, `low_diff` that of `low` from it, and 0."""
+    low, expect = channels_of(f.get("low")), channels_of(f.get("low_expect"))
+    if low is None or expect != AZURITE:
+        return [f"{what}: low={f.get('low')} low_expect={f.get('low_expect')}, a reading of Azurite is wanted"]
+    diff = apart(low, expect)
+    out = [f"{what}: low_diff={f.get('low_diff')}, but low and low_expect differ by {diff}"] if f.get("low_diff") != str(diff) else []
+    return out + ([f"{what}: low={f.get('low')} is not Azurite: the plate is not filled with it"] if diff else [])
+
+
+def past_problems(what: str, f: dict[str, str]) -> list[str]:
+    """The pixel just beyond the ring's inner edge: `past_diff` that of `past` from Azurite, and `PAST_LEAST` or more."""
+    past = channels_of(f.get("past"))
+    if past is None:
+        return [f"{what}: past={f.get('past')}, no reading was made"]
+    diff = apart(past, AZURITE)
+    out = [f"{what}: past_diff={f.get('past_diff')}, but past differs from Azurite by {diff}"] if f.get("past_diff") != str(diff) else []
+    return out + ([f"{what}: past={f.get('past')} is {diff} from Azurite, under {PAST_LEAST}: the ring is wider than it is to be"] if diff < PAST_LEAST else [])
 
 
 def choice_problems(lines: list[Line]) -> list[str]:
