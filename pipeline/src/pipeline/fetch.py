@@ -41,9 +41,9 @@ def fetch(lock_file: Path, archive: Path, models: Path) -> None:
 
     A source is kept at `{archive}/{id}/{version}/{file}` and a model file at
     `{models}/{file}`. One line for each entry is printed on standard output, and for a new
-    entry the two lines to write into it. Raises `lock.LockError` where the lock is at
-    fault, before anything is written or downloaded, and `FetchError` otherwise, and at
-    once where another `fetch` is at work on the archive.
+    entry the two lines to write into it and the file's size. Raises `lock.LockError` where
+    the lock is at fault, before anything is written or downloaded, and `FetchError`
+    otherwise, and at once where another `fetch` is at work on the archive.
     """
     read = lock.read(lock_file)
     kept = [
@@ -135,7 +135,10 @@ def _bring(entry: lock.Entry, place: Path) -> None:
     print(f"{entry.id}: {'already there' if there else 'downloaded'}", flush=True)
     if entry.sha256 is None:
         print(f'sha256 = "{found}"')
-        print(f'retrieved_on = "{datetime.date.today().isoformat()}"', flush=True)
+        print(f'retrieved_on = "{datetime.date.today().isoformat()}"')
+        # A server that gives no length and closes early cannot be told from a whole file,
+        # so a person holds the size to a published one. A comment, if pasted with the rest.
+        print(f"# size: {place.stat().st_size} bytes", flush=True)
 
 
 def _hold(entry: lock.Entry, found: str, which: str) -> None:
