@@ -17,12 +17,15 @@
 //! so), with the size [`asked`] gives: the inner size the page had in the titled window, which
 //! AppKit fitted to the working area.
 //!
-//! The part of the window that is seen is `seen`: the largest part of the window's frame that lies
-//! on the whole frame of any one attached screen (the menu bar and the Dock count as screen here),
-//! read from AppKit's own frames, in points. It is reckoned when the window is placed, again when
-//! the window's frame changes, and again when the screens change. Where either of its sides is over
-//! the corner and [`ROUNDING`] on any screen, as at the placing or after the system moved or resized
-//! the window or a screen was joined, removed or moved, the window is hidden at once and the run ends
+//! The part of the window that is seen is `seen` ([`seen`], as SESSION.md defines it in that one
+//! place): on the main screen, the part of the window's frame that lies on its working area; on any
+//! other attached screen, the part that lies on that screen's whole frame; the largest of these,
+//! read from AppKit's own frames, in points. So with the Dock shown, the strip of the window behind
+//! or beside the Dock is not counted, and a frame brought back onto the main screen is still caught,
+//! the working area being nearly all of it. It is reckoned when the window is placed, again when the
+//! window's frame changes, and again when the screens change. Where either of its sides is over the
+//! corner and [`ROUNDING`] on any screen, as at the placing or after the system moved or resized the
+//! window or a screen was joined, removed or moved, the window is hidden at once and the run ends
 //! with status 4 (`ASIDE_REFUSED`), rather than cover the owner's work. Nothing here moves the window
 //! back, so that it never fights the system.
 //!
@@ -133,15 +136,18 @@ pub fn over(seen: (f64, f64)) -> bool {
     seen.0 > CORNER + ROUNDING || seen.1 > CORNER + ROUNDING
 }
 
-/// `seen`: the largest part of `frame` that lies on the whole frame of any one of `screens`, by its
-/// area, 0 by 0 where it lies on none. A part that is [`over`] the bound on any screen is taken
-/// before any that is not, so that `seen` is over the bound exactly where the window shows more
-/// than the corner on some screen, even where that part is a thin strip smaller than the corner.
+/// `seen` (SESSION.md, "The window of a scripted run stands aside", which defines it there alone):
+/// the part of `frame` that lies on the main screen's working area `work` (the screen less the menu
+/// bar and the Dock), and the part that lies on the whole frame of each of `others`, every other
+/// attached screen; the largest of these by its area, 0 by 0 where it lies on none. A part that is
+/// [`over`] the bound is taken before any that is not, so that `seen` is over the bound exactly
+/// where the window shows more than the corner on some screen, even where that part is a thin strip
+/// smaller than the corner.
 #[must_use]
-pub fn seen(frame: Rect, screens: &[Rect]) -> (f64, f64) {
-    screens
-        .iter()
-        .map(|&screen| part(frame, screen))
+pub fn seen(frame: Rect, work: Rect, others: &[Rect]) -> (f64, f64) {
+    std::iter::once(work)
+        .chain(others.iter().copied())
+        .map(|area| part(frame, area))
         .fold((0.0, 0.0), |kept, found| {
             let rank = |p: (f64, f64)| (over(p), p.0 * p.1);
             let (kept_over, kept_area) = rank(kept);
@@ -209,10 +215,11 @@ struct Screens {
     main: Retained<NSScreen>,
     /// The main screen's height: AppKit measures upward from its lower left.
     main_height: f64,
-    /// The main screen's working area: the screen less the menu bar and the Dock.
+    /// The main screen's working area: the screen less the menu bar and the Dock. `seen` is
+    /// reckoned against it on the main screen.
     work: Rect,
-    /// The whole frame of every attached screen, the main screen's first.
-    whole: Vec<Rect>,
+    /// The whole frame of every other attached screen, against which `seen` is reckoned on each.
+    others: Vec<Rect>,
 }
 
 impl Screens {
@@ -225,13 +232,19 @@ impl Screens {
         let main_height = main.frame().size.height;
         Ok(Self {
             work: top_left(main.visibleFrame(), main_height),
-            whole: screens
+            others: screens
                 .iter()
+                .skip(1)
                 .map(|screen| top_left(screen.frame(), main_height))
                 .collect(),
             main,
             main_height,
         })
+    }
+
+    /// `seen` of `frame` on these screens ([`seen`]).
+    fn seen(&self, frame: Rect) -> (f64, f64) {
+        seen(frame, self.work, &self.others)
     }
 }
 
@@ -414,7 +427,7 @@ pub fn place(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> {
         let screens = Screens::read(main_thread()?)?;
         let found = frame_of(ns_window, screens.main_height);
         say("the scripted run's window was ordered in before it was made transparent");
-        refuse(app, &plain, found, seen(found, &screens.whole));
+        refuse(app, &plain, found, screens.seen(found));
         return Ok(());
     }
     ns_window.setCollectionBehavior(BEHAVIOUR);
@@ -455,7 +468,7 @@ pub fn place(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> {
     ns_window.orderFrontRegardless();
     let screens = Screens::read(mtm)?;
     let found = frame_of(ns_window, screens.main_height);
-    let shown = seen(found, &screens.whole);
+    let shown = screens.seen(found);
     say(&format!(
         "the scripted run's window: read back {} once ordered in, of which {} by {} on a screen",
         told(found),
@@ -508,7 +521,7 @@ fn look_again(window: &Window) {
         return;
     };
     let found = frame_of(ns_window, screens.main_height);
-    let shown = seen(found, &screens.whole);
+    let shown = screens.seen(found);
     let app = window.app_handle();
     if over(shown) {
         refuse(app, window, found, shown);
@@ -603,47 +616,62 @@ mod tests {
     }
 
     #[test]
-    fn on_one_screen_the_corner_of_the_window_is_a_square_of_24() {
+    fn on_one_screen_with_no_dock_the_corner_of_the_window_is_a_square_of_24() {
         let (left, top) = corner(MAIN, (1_440.0, 868.0));
         assert_eq!((left, top), (-1_416.0, 876.0));
         let frame = rect(left, top, 1_440.0, 868.0);
-        assert_eq!(seen(frame, &[MAIN]), (24.0, 24.0));
-        assert!(!over(seen(frame, &[MAIN])));
+        assert_eq!(seen(frame, MAIN, &[]), (24.0, 24.0));
+        assert!(!over(seen(frame, MAIN, &[])));
     }
 
     #[test]
-    fn a_dock_on_the_left_moves_the_corner_right_by_its_width_and_counts_as_screen() {
+    fn a_dock_on_the_left_moves_the_corner_right_and_the_strip_behind_it_is_not_seen() {
         let work = rect(64.0, 0.0, 1_376.0, 900.0);
         let (left, top) = corner(work, (1_440.0, 868.0));
         assert_eq!((left, top), (-1_352.0, 876.0));
-        // The Dock is screen: beside the working area the window lies behind the Dock too, so
-        // that the part seen on the whole screen is 88 wide and 24 high, and the run refuses.
-        assert_eq!(seen(rect(left, top, 1_440.0, 868.0), &[MAIN]), (88.0, 24.0));
-        assert!(over(seen(rect(left, top, 1_440.0, 868.0), &[MAIN])));
+        let frame = rect(left, top, 1_440.0, 868.0);
+        // Beside the working area the window lies behind the Dock too, so that on the whole screen
+        // 88 points of its width lie; on the main screen `seen` is reckoned against the working
+        // area, on which the corner alone lies.
+        assert_eq!(part(frame, MAIN), (88.0, 24.0));
+        assert_eq!(seen(frame, work, &[]), (24.0, 24.0));
+        assert!(!over(seen(frame, work, &[])));
     }
 
     #[test]
-    fn a_menu_bar_and_a_dock_below_put_the_corner_just_above_the_dock() {
+    fn a_dock_below_puts_the_corner_above_it_and_the_strip_behind_it_is_not_seen() {
         // The working area of a screen of 1440 by 900 with a menu bar of 24 and a Dock of 70 below.
         let work = rect(0.0, 24.0, 1_440.0, 806.0);
         let (left, top) = corner(work, (1_440.0, 868.0));
         assert_eq!((left, top), (-1_416.0, 806.0));
-        // The Dock is screen: below the working area the window's 24 points of width lie on it too,
-        // so that the part seen on the whole screen is 24 wide and 94 high, and the run refuses.
-        assert_eq!(seen(rect(left, top, 1_440.0, 868.0), &[MAIN]), (24.0, 94.0));
-        assert!(over(seen(rect(left, top, 1_440.0, 868.0), &[MAIN])));
+        let frame = rect(left, top, 1_440.0, 868.0);
+        // Below the working area the window's 24 points of width lie behind the Dock too, so that on
+        // the whole screen 94 points of its height lie; on the working area, the corner alone.
+        assert_eq!(part(frame, MAIN), (24.0, 94.0));
+        assert_eq!(seen(frame, work, &[]), (24.0, 24.0));
+        assert!(!over(seen(frame, work, &[])));
+    }
+
+    #[test]
+    fn a_part_that_lies_on_the_dock_alone_is_not_seen() {
+        // A Dock of 70 below: a frame whose corner lies on the Dock, under the working area.
+        let work = rect(0.0, 24.0, 1_440.0, 806.0);
+        let frame = rect(-1_416.0, 830.0, 1_440.0, 868.0);
+        assert_eq!(part(frame, MAIN), (24.0, 70.0));
+        assert_eq!(seen(frame, work, &[]), (0.0, 0.0));
     }
 
     #[test]
     fn a_screen_to_the_left_on_which_the_rest_of_the_window_lies_is_refused() {
         let frame = rect(-1_416.0, 876.0, 1_440.0, 868.0);
         let left = rect(-1_920.0, 0.0, 1_920.0, 1_080.0);
-        // On the main screen the corner alone; on the screen to the left, all of the window's width
-        // that lies off the main screen, from its top to the screen's bottom.
+        // On the main screen's working area the corner alone; on the whole frame of the screen to
+        // the left, all of the window's width that lies off the main screen, from its top to the
+        // screen's bottom.
         assert_eq!(part(frame, MAIN), (24.0, 24.0));
         assert_eq!(part(frame, left), (1_416.0, 204.0));
-        assert_eq!(seen(frame, &[MAIN, left]), (1_416.0, 204.0));
-        assert!(over(seen(frame, &[MAIN, left])));
+        assert_eq!(seen(frame, MAIN, &[left]), (1_416.0, 204.0));
+        assert!(over(seen(frame, MAIN, &[left])));
     }
 
     #[test]
@@ -651,8 +679,8 @@ mod tests {
         let frame = rect(-1_416.0, 876.0, 1_440.0, 868.0);
         let below = rect(0.0, 900.0, 1_440.0, 900.0);
         assert_eq!(part(frame, below), (24.0, 844.0));
-        assert_eq!(seen(frame, &[MAIN, below]), (24.0, 844.0));
-        assert!(over(seen(frame, &[MAIN, below])));
+        assert_eq!(seen(frame, MAIN, &[below]), (24.0, 844.0));
+        assert!(over(seen(frame, MAIN, &[below])));
     }
 
     #[test]
@@ -661,25 +689,43 @@ mod tests {
         let right = rect(1_440.0, 0.0, 1_920.0, 1_080.0);
         // Level with the window's top but beside it: no part of the window lies on it.
         assert_eq!(part(frame, right), (0.0, 0.0));
-        assert_eq!(seen(frame, &[MAIN, right]), (24.0, 24.0));
-        assert!(!over(seen(frame, &[MAIN, right])));
+        assert_eq!(seen(frame, MAIN, &[right]), (24.0, 24.0));
+        assert!(!over(seen(frame, MAIN, &[right])));
     }
 
     #[test]
-    fn a_frame_brought_back_onto_the_screen_is_refused() {
+    fn a_frame_brought_back_onto_the_main_screen_is_refused() {
         // Wholly on the screen, as the system put the titled window of the first trial.
         assert_eq!(
-            seen(rect(0.0, 0.0, 1_440.0, 868.0), &[MAIN]),
+            seen(rect(0.0, 0.0, 1_440.0, 868.0), MAIN, &[]),
             (1_440.0, 868.0)
         );
-        assert!(over(seen(rect(0.0, 0.0, 1_440.0, 868.0), &[MAIN])));
+        assert!(over(seen(rect(0.0, 0.0, 1_440.0, 868.0), MAIN, &[])));
+        // Brought back with the Dock shown, below or on the left: the working area is nearly all of
+        // the screen, so it is caught all the same.
+        let below = rect(0.0, 24.0, 1_440.0, 806.0);
+        assert_eq!(
+            seen(rect(0.0, 24.0, 1_440.0, 868.0), below, &[]),
+            (1_440.0, 806.0)
+        );
+        assert!(over(seen(rect(0.0, 24.0, 1_440.0, 868.0), below, &[])));
+        let beside = rect(64.0, 0.0, 1_376.0, 900.0);
+        assert_eq!(
+            seen(rect(0.0, 0.0, 1_440.0, 868.0), beside, &[]),
+            (1_376.0, 868.0)
+        );
+        assert!(over(seen(rect(0.0, 0.0, 1_440.0, 868.0), beside, &[])));
         // Pulled right so that more of its width shows.
-        assert!(over(seen(rect(-1_380.0, 876.0, 1_440.0, 868.0), &[MAIN])));
+        assert!(over(seen(rect(-1_380.0, 876.0, 1_440.0, 868.0), MAIN, &[])));
         // Pushed up so that more than the corner's height shows.
-        assert!(over(seen(rect(-1_416.0, 850.0, 1_440.0, 868.0), &[MAIN])));
+        assert!(over(seen(rect(-1_416.0, 850.0, 1_440.0, 868.0), MAIN, &[])));
         // Within the room for rounding, and just past it.
-        assert!(!over(seen(rect(-1_414.0, 874.0, 1_440.0, 868.0), &[MAIN])));
-        assert!(over(seen(rect(-1_413.5, 876.0, 1_440.0, 868.0), &[MAIN])));
+        assert!(!over(seen(
+            rect(-1_414.0, 874.0, 1_440.0, 868.0),
+            MAIN,
+            &[]
+        )));
+        assert!(over(seen(rect(-1_413.5, 876.0, 1_440.0, 868.0), MAIN, &[])));
     }
 
     #[test]
@@ -688,21 +734,25 @@ mod tests {
         // A screen whose top edge meets the window's bottom 1 point deep, 30 points of it wide.
         let strip = rect(-1_416.0, 1_743.0, 30.0, 500.0);
         assert_eq!(part(frame, strip), (30.0, 1.0));
-        assert_eq!(seen(frame, &[MAIN, strip]), (30.0, 1.0));
-        assert!(over(seen(frame, &[MAIN, strip])));
+        assert_eq!(seen(frame, MAIN, &[strip]), (30.0, 1.0));
+        assert!(over(seen(frame, MAIN, &[strip])));
     }
 
     #[test]
     fn a_frame_on_no_screen_sees_nothing() {
         assert_eq!(
-            seen(rect(-2_000.0, 1_000.0, 1_440.0, 868.0), &[MAIN]),
+            seen(rect(-2_000.0, 1_000.0, 1_440.0, 868.0), MAIN, &[]),
             (0.0, 0.0)
         );
         assert_eq!(
-            seen(rect(-1_440.0, 900.0, 1_440.0, 868.0), &[MAIN]),
+            seen(rect(-1_440.0, 900.0, 1_440.0, 868.0), MAIN, &[]),
             (0.0, 0.0)
         );
-        assert_eq!(seen(rect(0.0, 0.0, 1_440.0, 868.0), &[]), (0.0, 0.0));
+        let left = rect(-1_920.0, 0.0, 1_920.0, 1_080.0);
+        assert_eq!(
+            seen(rect(-4_000.0, 0.0, 1_440.0, 868.0), MAIN, &[left]),
+            (0.0, 0.0)
+        );
     }
 
     #[test]
@@ -738,7 +788,7 @@ mod tests {
             line(
                 "aside",
                 frame,
-                seen(frame, &[MAIN]),
+                seen(frame, MAIN, &[]),
                 "level=floating focusable=0 spaces=all titled=0"
             ),
             "window placed=aside left=-1416 top=876 width=1440 height=868 seen_width=24 seen_height=24 level=floating focusable=0 spaces=all titled=0"
