@@ -28,8 +28,8 @@ Decisions taken for this module:
 
 **Owns**
 
-- The `trackpad` crate: reading absolute touches, controlling the cursor, and the Tauri
-  plugin that exposes them.
+- The `trackpad` crate: reading absolute touches, controlling the cursor, making the
+  trackpad knock for file 08's map, and the Tauri plugin that exposes them.
 - The `ink` crate: the trace buffer, the stroke trace file, and the handwriting scorer.
 - The pad's behaviour in the interface: geometry, write mode, keys, live ink, the three
   modes, and what feedback is shown after an answer.
@@ -177,6 +177,7 @@ a round trip through the interface.
 | `pad_stream(channel)` | Opens the channel on which live events arrive (below). |
 | `pad_enter(rect, gestures)` | Starts write mode over the given rectangle of the window. `gestures` says whether two-finger sliding and pinching are passed on (4.1): a lesson does not ask for them, and file 08's map does. Returns the kind and size of the device the pad expects: `mouse` where no trackpad can be read (4.2), and otherwise the trackpad last used. The trackpad itself is settled by the first touch that follows (4.2). While the pad is held it parks the cursor again whenever the window moves or changes size (4.1), so no second call is needed for that. |
 | `pad_leave()` | Ends write mode. |
+| `pad_knock()` | Has the trackpad give one knock, for file 08's map, which alone asks for one (4.1). |
 | `pad_undo()` / `pad_clear()` | Marks the last stroke, or every stroke of the current character, as removed. Returns how many strokes that was. |
 | `pad_next()` | Marks the current character done and starts the next. Refused on the last character, which `pad_finish` ends. |
 | `pad_finish(prompt)` | Marks the last character done, writes the trace file, and returns its path and the attempt's signals. Refused before the last character. `prompt` is what the pad cannot see for itself: when the prompt reached the screen, and how long its first presentation ran. The pad counts `first_action_ms` from the first and writes both into the trace (2.1). |
@@ -202,6 +203,9 @@ a round trip through the interface.
   holds the seven of 4.9 under their names. After "don't know" its `first_action_ms` is
   null, since no time of the prompt was given: nothing is timed from a "don't know".
   `pad_abort` returns `{ path }`.
+- `pad_knock` returns `{ on }`. `on` is true where the knock was given, and false where
+  the knock is switched off until the program is next started (4.1), in which case none
+  was given.
 - `pad_strokes()` returns a list of `{ char, points }`, as the trace's `strokes` have
   them, in the order written.
 - `open`, of `pad_help`, is true or false.
@@ -401,6 +405,22 @@ needs the sheet slid and pinched. Where `pad_enter` was called with `gestures` t
   `magnify` event of a gesture, whichever comes first.
 
 With `gestures` false, as in every lesson, nothing here applies.
+
+**The knock, for the map.** The layer also makes the trackpad knock, a short beat under
+the finger, whenever file 08's map asks for one with `pad_knock` (3.1). What a knock is
+for, and when the map asks for one, are file 08's (its section 4.8). The pad never asks
+for one itself: writing has no knock, and neither has any choice of a lesson.
+
+- **The call.** A knock is AppKit's haptic feedback, the one documented call by which a
+  program makes the trackpad give a beat. The call takes one of three patterns and no
+  strength. The three felt alike in hands-on test 6, and the layer gives every knock the
+  same one. It is made at once, and not held for the screen's next drawing.
+- **A slow call switches the knock off.** The call is made on the main thread, on which
+  every touch also reaches the layer, so a call that held the thread up would hold the
+  touches up with it. A call that takes more than `knock_slow_ms` therefore switches the
+  knock off until the program is next started, and `pad_knock` then gives none. The first
+  call after the program starts is not held to that, since the system may make itself
+  ready in it.
 
 **Coordinates and time.** AppKit's position has its origin at the lower left; the pad flips
 `y` to match file 00. The device size arrives in points and is converted to millimetres.
@@ -1397,6 +1417,7 @@ is the owner's decision.
 | `pause_ms`, `stall_speed`, `stall_ms` | 1000 ms, 2 mm/s, 400 ms | 4.9 | Own guess. In hands-on test 1 the owner's strokes held 138 gaps of over 12 ms between points, the longest 1.1 s, with 0.06 mm moved across them |
 | `lookover_max_ms` | 1000 ms | 4.9 | Own guess, set equal to `pause_ms`: a look of a second is a look, and longer is thinking |
 | `stale_touch_ms` | 2000 ms | 6 | Own guess. It is acted on only when the next contact begins, since a finger held still is silent: for 5.5 s in hands-on test 1 |
+| `knock_slow_ms` | 50 ms | 4.1 | The guard of the harness of hands-on test 6, which is three frames of the display at 60 a second |
 
 ### 4.12 The shared example
 
@@ -1524,7 +1545,13 @@ data. The rest follow at step 4.
    held, touches still arrive and the cursor stays hidden, and a key pressed after the
    return from full screen reaches the web view. The app attaches the cursor
    once at every start: started with the cursor left detached, by a test hook, it moves
-   again.
+   again. `pad_knock` gives one knock and returns `on` true. The rule that switches the
+   knock off is tried as a function of two things given to it, how long a call took and
+   whether it was the first since the program started: a first call leaves the knock on
+   however long it took, a later call of more than `knock_slow_ms` switches it off, and
+   one of exactly `knock_slow_ms` does not. Once it is off, every call gives no knock and
+   returns `on` false, until the program is next started. Writing an answer and running a
+   lesson ask for no knock.
 2. **Pen and strays.** With a palm set down after the finger, or marked as resting, one
    finger still draws one stroke per contact, and the palm appears only as stray touches.
    A touch that is ended and begun again at the same place 17 ms later gives one touch:
