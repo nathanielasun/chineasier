@@ -342,7 +342,10 @@ joined: it goes back to a builder with the merged tree, as a round of repair (se
 
 How many run at once is set by the machine more than by the runner. Each working copy
 compiles the Rust core for itself, and an M1 with 16 GB will not do that six times over.
-The pilot measures it. The starting width is two.
+The pilot did not measure it. Its three units were built one after another, beside one other
+session of the owner's that compiled and ran a harness on the same machine, and the gate's
+quick part took between 104 and 137 seconds from first to last. The starting width stays
+two until a stage with units that do not depend on one another tries more.
 
 **Files that belong to no unit.** The workspace's manifests and lock files and the
 migrations of the two databases are shared by every unit. A builder that needs a change
