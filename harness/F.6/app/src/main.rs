@@ -222,6 +222,15 @@ const WINDOW_HEIGHT: f64 = 900.0;
 const SCRIPTED_LIMIT: Duration = Duration::from_secs(420);
 /// The status of a scripted run that the clock ended.
 const ENDED_BY_THE_CLOCK: i32 = 3;
+/// A scripted run's process ends by itself this long after its clock asked the application to end,
+/// even where the main thread does not answer, so that a hung main thread cannot leave the corner
+/// on the screen and the session's lock held (harness/F.6/SESSION.md, "What a scripted run must
+/// show"). A scripted run holds no pointer, so nothing is left to give back.
+const SCRIPTED_GRACE: Duration = Duration::from_secs(5);
+/// Taken once, by whichever ends a scripted run's process: the main thread, once its event loop has
+/// returned, or the run's clock, [`SCRIPTED_GRACE`] after it asked the application to end. The
+/// other then leaves the end to it, so that the two never end the process at once.
+static PROCESS_ENDED: AtomicBool = AtomicBool::new(false);
 /// The status of a scripted run whose window could not be kept aside (`aside.rs`): it ends rather
 /// than cover the owner's screen.
 const ASIDE_REFUSED: i32 = 4;
@@ -243,6 +252,19 @@ fn end(app: &AppHandle, code: i32) {
     STATUS.store(code, Ordering::SeqCst);
     ENDING.store(true, Ordering::SeqCst);
     app.exit(code);
+}
+
+/// Ends a scripted run's process at once with `code`, from the clock's thread, where the main thread
+/// has not answered the clock: the session's folder is printed first, as the last line at every end
+/// of the window, and then no handler of the process's end is run, so that nothing that a main
+/// thread which does not answer holds can keep the process from ending. The session's log is
+/// written line by line; of the pad's log, a line that its thread has not yet written is lost, as
+/// in a process killed outright (`pad/log.rs`).
+fn end_now(folder: &Path, code: i32) -> ! {
+    println!("{}", folder.display());
+    // SAFETY: `_exit` ends the process at once and returns to nothing; it runs no code of this
+    // process, and the session's lock, a lock on an open file, goes with the process.
+    unsafe { libc::_exit(code) }
 }
 
 /// Prints a line on the terminal the harness was started from, unless the end is asked for.
@@ -671,6 +693,8 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
         power,
         panel,
     };
+    // The session's folder, for the clock of a scripted run, which may end the process itself.
+    let clock_folder = folder.clone();
     // A scripted run has no menu, so that no key of a menu acts on it, and does not make itself the
     // active application as it starts (`aside.rs`). In every other start both are true, their
     // default.
@@ -767,6 +791,13 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
                         SCRIPTED_LIMIT.as_secs()
                     ));
                     end(&handle, ENDED_BY_THE_CLOCK);
+                    // The process ends by itself, with the clock's status, once the main thread
+                    // has had `SCRIPTED_GRACE` to answer; where it answered, it ends the process
+                    // itself, and nothing more is done here.
+                    std::thread::sleep(SCRIPTED_GRACE);
+                    if !PROCESS_ENDED.swap(true, Ordering::SeqCst) {
+                        end_now(&clock_folder, ENDED_BY_THE_CLOCK);
+                    }
                 });
             }
             Ok(())
@@ -791,6 +822,13 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
             f6_harness::log::flush();
         }
     });
+    // A scripted run's clock may already be ending the process, the main thread having answered
+    // later than `SCRIPTED_GRACE`: the end is then the clock's, and the main thread waits for it.
+    if scripted && PROCESS_ENDED.swap(true, Ordering::SeqCst) {
+        loop {
+            std::thread::park();
+        }
+    }
     ENDING.store(true, Ordering::SeqCst);
     // Every line of the pad's log on the disk before the folder is printed.
     f6_harness::log::flush();
