@@ -1878,7 +1878,7 @@ screen, with its menu and its keys, and writes none of the four lines at the end
   borderless one where it is put. It is built unresizable (`.resizable(false)` on the builder, in the scripted branch alone), since a borderless window of this toolkit keeps an edge that can be dragged unless it is built so.
 - **The window keeps the inner size it had**, which is the page's size, so that the stage is the same as before (the `screen` line's
   `shown_width` and `shown_height`, the stage's width and height are unchanged). With no title bar the window's frame and its inner
-  area are the same size.
+  area are the same size, and so a scripted run's `frame_width` and `frame_height` on the `screen` line are 0.
 - **A placing is tried unseen.** The window is transparent (alpha 0) from before it is first ordered in, and it is made opaque
   (alpha 1) only once its frame, read back, leaves no more than 26 points on each side on any attached screen. The order the run is
   held to is: made transparent; ordered in and placed (the form does not say whether the move to the corner comes before the
