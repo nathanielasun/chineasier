@@ -460,12 +460,12 @@ what was paid.
 | Work | Class | Rounds of repair | Tokens, millions | Of them written | Test writer | Builder | Reviewer | Others | All, in dollars |
 |---|---|---|---|---|---|---|---|---|---|
 | `06.11a`, the service | routine | 2 | 8.9 | 0.18 | 1.32 | 1.73 | 11.12 | 0.00 | 14.17 |
-| `01.1`, lock and fetch | routine | 2 | 7.6 | 0.19 | 1.84 | 1.19 | 7.36 | 0.05 | 10.44 |
+| `01.1`, lock and fetch | routine | 2 | 7.6 | 0.20 | 1.84 | 1.19 | 7.36 | 0.05 | 10.44 |
 | `06.6`, pitch | hard | 0 | 11.9 | 0.28 | 1.56 | 5.97 | 6.36 | 0.04 | 13.93 |
 | The gate's checks of the seams and of English | | 1 | 13.0 | 0.14 | 0.42 | 10.09 | | 0.85 | 11.36 |
 | For the pilot as a whole | | | 4.4 | 0.07 | | | | 2.64 | 2.64 |
-| All the agents | | | 45.8 | 0.87 | 5.14 | 18.98 | 24.85 | 3.58 | 52.54 |
-| The lead's own session | | | 46.0 | 0.30 | | | | | 56.83 |
+| All the agents | | | 45.8 | 0.87 | 5.14 | 18.98 | 24.84 | 3.58 | 52.54 |
+| The lead's own session, to the last join and the writing of this section | | | 46.0 | 0.30 | | | | | 56.83 |
 
 The columns from the test writer's to the last are dollars. "Others" are the scouts, the
 gate runner, and the agents that read a text and reported on it without a role of
@@ -487,15 +487,15 @@ What the figures show is this.
   its 200 requests read the whole of it again. A lead that hands a long piece of work to
   an agent, and keeps its own session short, spends less.
 - **A long run by one agent costs more than its length**, for the same reason. The gate's
-  two checks were built in one run of 48 requests and cost as much as a unit. Work that
+  two checks were built by one agent in 48 requests and cost as much as a unit. Work that
   can be cut into runs with a fresh start is cheaper so.
-- **A round of repair costs about as much as a unit's first tests, build and review
-  together.** Each round is a test writer's proofs, a builder's repair and a reviewer's
+- **A round of repair costs as much as a unit's first tests, build and review together,
+  or more.** Each round is a test writer's proofs, a builder's repair and a reviewer's
   read.
 - **The builder of a hard unit**, at xhigh effort, cost about four times what a routine
   builder with two repairs did: 5.97 dollars against 1.73 and 1.19. It stopped once of
   itself, before it wrote code, on finding that a dependency sent telemetry.
-- **Look-ups cost almost nothing**: seventeen of them, a tenth of a dollar in all.
+- **Look-ups cost almost nothing**: twelve scouts, a tenth of a dollar in all.
 - **The briefs of `01.1` and `06.6` were read by a second model before any agent started
   from them**, for 0.83 dollars. It returned ten findings and the briefs were written
   again. The pilot cannot say what that saved: `01.1` still took two rounds of repair.
