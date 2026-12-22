@@ -15,7 +15,7 @@ from __future__ import annotations
 import enum
 import math
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from pathlib import Path
 
@@ -355,6 +355,9 @@ def load(models: Path) -> tuple[Tracker, Tracker]:
     raise NotImplementedError
 
 
+# --- The curve ---------------------------------------------------------------------------------
+
+
 def track(
     audio: Audio,
     range: Range,
@@ -370,4 +373,43 @@ def track(
 def mark_creak(curve: Curve, first: int, last: int, params: Params = Params()) -> Curve:
     """Marks the frames from `first` to `last` afresh, from the curve's own `readings` and
     `level_db`, against the loudest among them, and leaves the frames outside as they were."""
-    raise NotImplementedError
+    if not 0 <= first <= last < len(curve.state):
+        raise ValueError(f"no frames {first} to {last} in {len(curve.state)}")
+    part = slice(first, last + 1)
+    hz, state = curve.hz.copy(), curve.state.copy()
+    hz[part], state[part] = _states(
+        curve.readings[:, part], curve.level_db[part], curve.frame_ms, params
+    )
+    return replace(curve, hz=hz, state=state)
+
+
+def _states(
+    readings: NDArray[np.float64],
+    level_db: NDArray[np.float64],
+    frame_ms: float,
+    params: Params,
+) -> tuple[NDArray[np.float64], NDArray[np.uint8]]:
+    """The value and the state of each frame of a stretch, from the two readings and the level
+    of each (section 4.5)."""
+    both = np.isfinite(readings).all(axis=0)
+    apart = np.abs(12 * np.log2(readings[0] / readings[1]))
+    agreed = both & (apart <= params.tracker_agree)
+    state = np.where(both, State.DROPPED, State.UNVOICED).astype(np.uint8)
+    state[agreed] = State.TRACKED
+    hz = np.where(agreed, np.sqrt(readings[0] * readings[1]), np.nan)
+
+    # The frames that would be creak if enough of them came together. Two readings that agree
+    # are a pitch, whatever their ratio.
+    low, high = readings.min(axis=0), readings.max(axis=0)
+    halved = ~agreed & (low <= params.creak_ratio * high)
+    loud = level_db >= level_db.max(initial=-np.inf) - params.creak_level_db
+    start = 0  # the frame after the last that was no candidate
+    broke = False  # whether that last one was tracked, so that a voice may have broken
+    for frame in range(len(state) + 1):
+        ended = frame == len(state)
+        if not ended and loud[frame] and (halved[frame] or broke and not both[frame]):
+            continue
+        if (frame - start) * frame_ms >= params.creak_min_ms:
+            state[start:frame] = State.CREAK
+        start, broke = frame + 1, not ended and bool(agreed[frame])
+    return hz, state

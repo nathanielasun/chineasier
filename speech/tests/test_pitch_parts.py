@@ -10,7 +10,7 @@ import pytest
 from numpy.typing import NDArray
 
 from speech import pitch
-from speech.pitch import Audio, Params, Range
+from speech.pitch import Audio, Curve, Params, Range, State
 
 Floats = NDArray[np.float64]
 
@@ -228,3 +228,46 @@ def test_a_range_holds_a_pitch() -> None:
     for low, high in ((0.0, 400.0), (400.0, 90.0), (200.0, 200.0), (NONE, 200.0)):
         with pytest.raises(ValueError):
             Range(low, high)
+
+
+# --- The states, and creak ---------------------------------------------------------------------
+
+
+def curve_of(a: list[float], b: list[float]) -> Curve:
+    count = len(a)
+    return Curve(
+        10.0,
+        np.full(count, np.nan),
+        np.zeros(count, dtype=np.uint8),
+        np.full(count, -20.0),
+        np.array([a, b]),
+    )
+
+
+def test_readings_that_agree_are_a_pitch_and_never_creak() -> None:
+    # With settings under which an octave is both agreement and a ratio low enough.
+    curve = curve_of([200.0] * 8, [100.0] * 8)
+    marked = pitch.mark_creak(curve, 0, 7, Params(tracker_agree=12.0))
+    assert (marked.state == State.TRACKED).all()
+
+
+def test_mark_creak_counts_time_by_the_curves_own_step() -> None:
+    # The step in the settings is of a curve still to be made, and here is another one.
+    curve = curve_of([200.0, NONE, NONE, NONE], [200.0, NONE, NONE, NONE])
+    marked = pitch.mark_creak(curve, 0, 3, Params(frame_ms=1.0))
+    assert (marked.state[1:] == State.CREAK).all()
+
+
+def test_mark_creak_leaves_the_curve_it_is_given_alone() -> None:
+    curve = curve_of([200.0, NONE, NONE, NONE], [200.0, NONE, NONE, NONE])
+    pitch.mark_creak(curve, 0, 3)
+    assert (curve.state == 0).all()
+    assert np.isnan(curve.hz).all()
+
+
+@pytest.mark.parametrize(("first", "last"), [(-1, 2), (0, 4), (3, 2)])
+def test_mark_creak_refuses_frames_that_the_curve_does_not_have(
+    first: int, last: int
+) -> None:
+    with pytest.raises(ValueError):
+        pitch.mark_creak(curve_of([200.0] * 4, [200.0] * 4), first, last)
