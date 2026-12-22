@@ -12,6 +12,11 @@ file with the network unused, and every command of these tests runs under `F6_CU
   every leg that a scripted run makes, a `refused` line for the T it played, no `pad` line with `on=1`, no `answer`
   line, and ends with `done`; and a frame with `fam=1` exists, and every such frame has `uploads` of at least 1
   (the sign that the counter of uploads counts: statements 9 and 11 rest on its being 0 elsewhere);
+- the window of the run stands aside, so that the run goes on while the owner works: its log has one `window` line with
+  `placed=aside` whose window cannot take the keyboard (`focusable=0`), stands at the floating level (`level=floating`) and
+  shows no more than a corner of 24 by 24 points (`seen_width` and `seen_height` of 24 or less), and no `window` line with
+  `placed=moved`; it has no `page-hidden` line (a run whose page was hidden has frames that paused and timings that are not sound,
+  and is made again: the message says in which leg); and a `stray` line stands just before `done`, counting no key;
 - its folder holds `pad.jsonl` (the pad's own log, which the reckoning reads for statement 18 alone) with played
   `touch`, `scroll`, `pressure` and `click` lines, a `tap` line for each `tap` line of the log (each `made=0`,
   `why=no_pad`) and no `cursor` line;
@@ -178,6 +183,35 @@ class ScriptedRun(unittest.TestCase):
         self.assertNotEqual(87, ran.done.returncode, "a call on the pointer ended the run: " + said(ran.done))
         self.assertEqual(0, ran.done.returncode, said(ran.done))
         self.assertLessEqual(ran.seconds, SCRIPTED_LIMIT, "the run is to end by itself within the scripted limit")
+
+    def test_s017_the_window_stood_aside_and_the_page_was_never_hidden(self) -> None:
+        # Wrong if: a `page-hidden` line stands (the page's frames paused while its window was covered, and the timings after the
+        # pause are not sound: the run is to be made again, and the harness is not at fault); or the log has no `window placed=aside`
+        # line, or it has more than one, or its window could take the keyboard (`focusable` not 0), stood at another level than
+        # `floating`, or showed more than a corner of 24 by 24 points (`seen_width` or `seen_height` over 24); or a `window
+        # placed=moved` line stands; or no `stray` line stands just before `done`, or it counts a key.
+        log = seventeen().log()
+        for kind, fields in log:
+            if kind == "page-hidden":
+                self.fail(
+                    f"the page was hidden in the leg {fields.get('leg')} at {fields.get('at')} ms of the page's clock (part {fields.get('part')}): "
+                    "its frames paused and the timings of the run are not sound. The run is to be made again; this does not say "
+                    "that the harness is at fault"
+                )
+        windows = [f for k, f in log if k == "window"]
+        aside = [f for f in windows if f.get("placed") == "aside"]
+        self.assertEqual(1, len(aside), f"one `window placed=aside` line is wanted: {windows}")
+        self.assertEqual([], [f for f in windows if f.get("placed") == "moved"], "the system moved or resized the window during the run")
+        window = aside[0]
+        self.assertEqual("0", window.get("focusable"), f"the window could take the keyboard: {window}")
+        self.assertEqual("floating", window.get("level"), f"the window stood at another level: {window}")
+        for side in ("seen_width", "seen_height"):
+            self.assertIn(side, window, window)
+            self.assertLessEqual(float(window[side]), 24.0, f"the window showed more than a corner of 24 by 24 points: {window}")
+        self.assertGreaterEqual(len(log), 2)
+        self.assertEqual("done", log[-1][0])
+        self.assertEqual("stray", log[-2][0], "a `stray` line stands just before `done`")
+        self.assertEqual("0", log[-2][1].get("keys"), f"a real key reached the page: {log[-2][1]}")
 
     def test_s017_its_last_line_is_a_folder_under_dir_with_a_log(self) -> None:
         # Wrong if: the last line is not the full path of a folder under DIR.
