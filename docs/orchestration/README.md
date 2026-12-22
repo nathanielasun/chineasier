@@ -184,6 +184,14 @@ unit's interface, and that unit's test writer finds it there.
 can then be built on it. It is **done** when it is joined and nothing of its own is owed.
 A stage's pull request lists what is still owed.
 
+**A working copy has the fetched files.** What `pipeline fetch` brings is in no commit, so
+a working copy cut for a unit has none of it. The lead copies `data/` into each working
+copy when it cuts it, the stage's own included. The gate fails a test that skipped for
+want of a fetched file, and can be told with `--no-data` that a tree has nothing fetched
+(`acceptance/README.md`, "A test that needs a fetched file"). No agent gives that option
+to a unit's gate, and the lead gives it to no join: under it a test that needs a file is
+owed and not run, and a unit would be joined untried.
+
 **How a unit is joined.** In the stage's working copy the lead merges the unit's branch,
 which is named `unit/` and the unit's name, without committing, adds the unit's line to `acceptance/joined.tsv` (`acceptance/README.md`
 gives its form), commits the two together, and only then runs the gate. The line holds the tree of the
