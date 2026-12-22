@@ -6,8 +6,10 @@
 //! until its clock ended it. Its window therefore keeps the inner size the page had, so that the
 //! stage is the same, floats at the floating level on every Space, can take no key, and lies off
 //! the screen but for its upper right corner: a square of [`CORNER`] points at the lower left
-//! corner of the main screen's working area (the screen less the menu bar and the Dock). WebKit
-//! keeps drawing a page while any part of its window can be seen.
+//! corner of the main screen's working area (the screen less the menu bar and the Dock). Where the
+//! Dock is shown at the bottom or the left, the part of the window in the Dock's band is also on
+//! the screen, 24 points one way and as long as the Dock is thick the other. WebKit keeps drawing
+//! a page while any part of its window can be seen.
 //!
 //! The window has no title bar, since AppKit brings a titled window back onto the screen when it
 //! is ordered in (the first trial read its frame back at the screen's upper left) and leaves a
@@ -20,18 +22,21 @@
 //! The part of the window that is seen is `seen` ([`seen`], as SESSION.md defines it in that one
 //! place): on the main screen, the part of the window's frame that lies on its working area; on any
 //! other attached screen, the part that lies on that screen's whole frame; the largest of these,
-//! read from AppKit's own frames, in points. So with the Dock shown, the strip of the window behind
-//! or beside the Dock is not counted, and a frame brought back onto the main screen is still caught,
-//! the working area being nearly all of it. It is reckoned when the window is placed, again when the
+//! read from AppKit's own frames, in points. So with the Dock shown at the bottom or the left, the
+//! strip of the window in the Dock's band (24 points one way, as long as the Dock is thick the
+//! other) is not counted, and the bound does not bound it; it shows where the Dock's own tile does
+//! not cover it. A frame brought back onto the main screen is still caught, the working area being
+//! nearly all of it. A frame that came to lie in the Dock's band alone would have a `seen` of 0 by
+//! 0 and would not be refused. It is reckoned when the window is placed, again when the
 //! window's frame changes, and again when the screens change. Where either of its sides is over the
-//! corner and [`ROUNDING`] on any screen, as at the placing or after the system moved or resized the
+//! corner and [`ROUNDING`] in `seen`, as at the placing or after the system moved or resized the
 //! window or a screen was joined, removed or moved, the window is hidden at once and the run ends
 //! with status 4 (`ASIDE_REFUSED`), rather than cover the owner's work. Nothing here moves the window
 //! back, so that it never fights the system.
 //!
 //! A placing is tried unseen: the window is made transparent (AppKit's `alphaValue` 0) before it is
-//! first ordered in, and opaque only once its frame, read back, leaves no more than the corner on
-//! any screen. A window refused at its placing is hidden while it is still transparent, so that it
+//! first ordered in, and opaque only once its frame, read back, has a `seen` of no more than the
+//! corner and [`ROUNDING`]. A window refused at its placing is hidden while it is still transparent, so that it
 //! is never seen.
 //!
 //! Only a scripted run (`Round::All`) reaches this module: `main.rs` calls [`place`] from the
@@ -141,7 +146,7 @@ pub fn over(seen: (f64, f64)) -> bool {
 /// bar and the Dock), and the part that lies on the whole frame of each of `others`, every other
 /// attached screen; the largest of these by its area, 0 by 0 where it lies on none. A part that is
 /// [`over`] the bound is taken before any that is not, so that `seen` is over the bound exactly
-/// where the window shows more than the corner on some screen, even where that part is a thin strip
+/// where the window shows more than the corner on the working area or on another screen, even where that part is a thin strip
 /// smaller than the corner.
 #[must_use]
 pub fn seen(frame: Rect, work: Rect, others: &[Rect]) -> (f64, f64) {
@@ -407,8 +412,8 @@ fn refuse(app: &AppHandle, window: &Window, found: Rect, seen: (f64, f64)) {
 /// taking the keyboard and without making the application active. Before it is ordered in, AppKit is
 /// asked what it would do with that frame on the main screen (`constrainFrameRect:toScreen:`), and
 /// its answer is told on the terminal, as a diagnosis and not as the decision. The decision is the
-/// frame read back once the window is ordered in: where it shows more of the window than the corner
-/// on any screen, the run refuses to go on and the window is hidden while it is still transparent,
+/// frame read back once the window is ordered in: where `seen` is more than the corner
+/// and the room for rounding, the run refuses to go on and the window is hidden while it is still transparent,
 /// so that a refused window is never seen; otherwise, and only then, the window is made opaque and
 /// the `window` line with `placed=aside` is written, directly after the `power` line.
 ///
@@ -483,8 +488,8 @@ pub fn place(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> {
     if let Ok(mut written) = WRITTEN.lock() {
         *written = Some(found);
     }
-    // The one place where the window is made opaque: its frame, read back, leaves no more than the
-    // corner on any screen.
+    // The one place where the window is made opaque: its frame, read back, has a `seen` of no more than the
+    // corner and the room for rounding.
     ns_window.setAlphaValue(1.0);
     write(app, &line("aside", found, shown, &kind_of(&plain)));
     watch_screens(&plain);
@@ -505,7 +510,7 @@ pub fn window_event(window: &Window, event: &WindowEvent) {
 
 /// Once the window is placed, and until the run refuses to go on: its frame and the screens are
 /// read again, a `window` line with `placed=moved` is written where the frame differs from the last
-/// one written, and the run refuses to go on where `seen` is then over the bound on any screen. The
+/// one written, and the run refuses to go on where `seen` is then over the bound. The
 /// window is never moved back. Main thread; elsewhere it does nothing.
 fn look_again(window: &Window) {
     if REFUSED.load(Ordering::SeqCst) {

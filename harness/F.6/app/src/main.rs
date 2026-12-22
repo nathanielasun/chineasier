@@ -224,16 +224,18 @@ const WINDOW_HEIGHT: f64 = 900.0;
 const SCRIPTED_LIMIT: Duration = Duration::from_secs(420);
 /// The status of a scripted run that the clock ended.
 const ENDED_BY_THE_CLOCK: i32 = 3;
-/// A scripted run's process ends by itself no later than this after its clock asked the application
-/// to end, even where the main thread does not answer, and writes nothing as it does so, so that a
-/// hung main thread or a blocked standard output cannot leave the corner on the screen and the
-/// session's lock held (harness/F.6/SESSION.md, "What a scripted run must show"). A scripted run
-/// holds no pointer, so nothing is left to give back.
+/// A scripted run's process ends by itself no later than this after its clock goes off (the thread
+/// that ends it is started before the clock says or asks anything), even where the main thread does
+/// not answer, and writes nothing as it does so, so that a hung main thread or a blocked standard
+/// output cannot leave the window on the screen and the session's lock held. It does nothing once
+/// the main thread has begun its own end: where the event loop has returned and the main thread
+/// ends the run in the ordinary way, nothing watches that end
+/// (harness/F.6/SESSION.md, "What a scripted run must show"). A scripted run holds no pointer, so
+/// nothing is left to give back.
 const SCRIPTED_GRACE: Duration = Duration::from_secs(5);
 /// Taken once, by whichever ends a scripted run's process: the main thread, once its event loop has
-/// returned, or the clock's own end, [`SCRIPTED_GRACE`] after the clock went off and so no later
-/// than that after it asked the application to end. The other then leaves the end to it, so that
-/// the two never end the process at once.
+/// returned, or the clock's own end, [`SCRIPTED_GRACE`] after the clock went off. The other then
+/// leaves the end to it, so that the two never end the process at once.
 static PROCESS_ENDED: AtomicBool = AtomicBool::new(false);
 /// The status of a scripted run whose window could not be kept aside (`aside.rs`): it ends rather
 /// than cover the owner's screen.
