@@ -38,7 +38,7 @@ export const SEED_C = 20261221;
 const RING_SEED = 20261222;
 /** The six orders of two thin rings (`T`) and two heavy (`H`) in a block of four places. */
 const ORDERS = ["TTHH", "THTH", "THHT", "HTTH", "HTHT", "HHTT"];
-/** Round 5d's: the six orders of two lighter plates (`P`) and two light blue rings (`R`), and of two `edge` places (`E`) and two `touching` (`T`). */
+/** Round 5d's: the six orders of two blue plates (`P`) and two blue rings (`R`), and of two `edge` places (`E`) and two `touching` (`T`). */
 const MARK_ORDERS = ["PPRR", "PRPR", "PRRP", "RPPR", "RPRP", "RRPP"];
 const TEMPT_ORDERS = ["EETT", "ETET", "ETTE", "TEET", "TETE", "TTEE"];
 /** How far in from the stage's edge a target's block lies, and how far a target is from the one before, in units. */
@@ -237,7 +237,7 @@ const otherMark = (mark) => (mark === "plate" ? "ring" : "plate");
  * The marks of the leg `marks` of round 5d, and the order its targets are named in (the plan of round
  * 5d, section 6), from `chosen`, the targets that `chooseTargets` gave for attempt `attempt` (plates
  * filled with a scale value), with a generator of its own, `MARK_ORDER_SEED` and the attempt's number.
- * It is `ringTargets` with its two labels the lighter plate (`plate`, P) and the light blue ring
+ * It is `ringTargets` with its two labels the blue plate (`plate`, P) and the blue ring
  * (`ring`, R), its first and third steps as they are, and its second changed:
  *
  * 1. The targets are taken as a set: by the length of their word, each length's tiles by `ord`.

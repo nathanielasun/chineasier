@@ -38,10 +38,13 @@ export const CLICK_RULE = "at_press";
 export const TAKE_BACK = Object.freeze({ w: 300, x: 1.5, e: 0.2 });
 
 /**
- * Azurite light, `#8EACD4`: Azurite and Blank half and half, in sRGB. The colour of the mark R of round
- * 5d, the light blue ring just inside the plate's edge (the plan of round 5d, section 4).
+ * The width of the blue ring, the mark R of round 5d (harness/F.6/SESSION.md, "The two marks"):
+ * `clamp(0.3 p, 2, 3)` px at `p` px to a unit. The share is the room, in units, between a plate's edge and
+ * its characters, so that the ring is as wide as it can be without lying on them until it has its full 3 px,
+ * from 10 px to a unit up. At 6.125 px to a unit, the smallest size of the session, it is 2 px: 3 px there
+ * would cover nine tenths of a tile of one character, and be the blue plate under another name.
  */
-export const AZURITE_LIGHT = 0x8eacd4;
+export const PICK_RING = Object.freeze({ share: 0.3, least: 2, most: 3 });
 
 /**
  * The taps of every leg of round 5d (the owner's answer Q127; the plan of round 5d, sections 1 and 6):

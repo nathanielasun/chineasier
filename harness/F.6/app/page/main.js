@@ -58,9 +58,9 @@ import { invoke, line, raw, flush, num } from "./log.js";
 import { ask, sameSheet } from "./reply.js";
 import { makeApplication, readPixel, channels, strength, clamp, PAPER, BLANK } from "./draw.js";
 import { Atlas, HEIGHT as ATLAS_HEIGHT } from "./atlas.js";
-import { KEPT, FAMILY_REST_MS, FADE_MS, marksOf, CLICK_RULE, TAKE_BACK, TAPS_D, AZURITE_LIGHT } from "./kept.js";
+import { KEPT, FAMILY_REST_MS, FADE_MS, marksOf, CLICK_RULE, TAKE_BACK, TAPS_D } from "./kept.js";
 import { drawPictures, pictureSource } from "./marks.js";
-import { Scene, P_NEAR, SQUARES_PX, SLID_KINDS } from "./scene.js";
+import { Scene, P_NEAR, SQUARES_PX, SLID_KINDS, pickRingPx } from "./scene.js";
 import { frameUniforms } from "./batch.js";
 import { runTrials, aimAt } from "./trial.js";
 import { HitTable, Finger, touchSelects, padToSheet, sheetToPad, offBlock, takeBack, pickOf, ruleOf, lineAt, pathBetween, cut3 } from "./select.js";
@@ -5784,7 +5784,7 @@ async function startD() {
 
 /**
  * Draws `scene` twice outside any leg, with round 5d's two marks on a filled plate far off the stage:
- * the blue plate, which the scene's own programs draw, and then the light blue ring, so that the graphics
+ * the blue plate, which the scene's own programs draw, and then the blue ring, so that the graphics
  * chip has drawn with every program that a mark needs.
  */
 function warmMarks(scene) {
@@ -5816,7 +5816,7 @@ const capital = (word) => word.charAt(0).toUpperCase() + word.slice(1);
 const countOf = (entry) => (plan.scripted ? entry.scripted : entry.count);
 
 /**
- * A question answered by P (1, the lighter plate) or R (2, the light blue ring), its text saying so:
+ * A question answered by P (1, the blue plate) or R (2, the blue ring), its text saying so:
  * `mark_seen` and `mark_kept`. A scripted run passes it by `scripted` and writes no answer.
  */
 async function markAnswer(name, title, text, scripted) {
@@ -6286,8 +6286,8 @@ async function countedD(entry) {
    * A scripted run reads back, in `marks`, the five pixels of its two marks (harness/F.6/SESSION.md,
    * `marker-check`), each in the frame that first draws it so: P on the first target before any touch
    * and once the line is on it, at the plate's middle across 0.15 units above its lower edge, Azurite;
-   * R on the second before the touch that finds it and once the line is on it, 1 px below the
-   * plate's upper edge, in the middle of the ring's width; and with the line on it the line's own pixel,
+   * R on the second before the touch that finds it and once the line is on it, in the middle of the
+   * ring's width at the plate's upper edge, Azurite; and with the line on it the line's own pixel,
    * 0.07 p + 1.5 px above that edge, Azurite.
    */
   const read = {};
@@ -6314,10 +6314,10 @@ async function countedD(entry) {
       if (first && !on) readAt("pick-plate", t, x, low, AZURITE);
       if (on) readAt("pick-plate-line", t, x, low, AZURITE);
     } else {
-      const light = channels(AZURITE_LIGHT);
-      if (first && !on) readAt("pick-ring", t, x, top + 1, light);
+      const half = pickRingPx(p) / 2;
+      if (first && !on) readAt("pick-ring", t, x, top + half, AZURITE);
       if (on) {
-        readAt("pick-ring-line", t, x, top + 1, light);
+        readAt("pick-ring-line", t, x, top + half, AZURITE);
         readAt("pick-line-outer", t, x, top - (0.07 * p + 1.5), AZURITE);
       }
     }

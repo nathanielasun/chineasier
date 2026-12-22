@@ -6,10 +6,10 @@
 
 import { Batch, intoSquares, runsIn } from "./batch.js";
 import * as S from "./shaders.js";
-import { GUIDE, BLANK, scaleColour, strength, channels, clamp } from "./draw.js";
+import { GUIDE, BLANK, scaleColour, strength, clamp } from "./draw.js";
 import { marksOf, ownStrengths } from "./marks.js";
 import { Lights, LINE_FLOATS } from "./families.js";
-import { AZURITE_LIGHT } from "./kept.js";
+import { PICK_RING } from "./kept.js";
 
 /** File 08 section 4.16's values that the owner does not set. */
 export const P_NEAR = 48;
@@ -51,9 +51,8 @@ export function plateWord(state) {
   return "unmet";
 }
 
-/** Azurite, `#1E5AA8`, and Azurite light, `#8EACD4`, as the marker shader's `uInk` takes them. */
-const INK_AZURITE = [30 / 255, 90 / 255, 168 / 255];
-const INK_AZURITE_LIGHT = channels(AZURITE_LIGHT).map((c) => c / 255);
+/** The width of the blue ring, round 5d's mark R, in px at `p` px to a unit (`PICK_RING`). */
+export const pickRingPx = (p) => clamp(PICK_RING.share * p, PICK_RING.least, PICK_RING.most);
 
 /** A character's own square for its state, or null where it has none (an unmet character). */
 function squareOf(state) {
@@ -129,7 +128,7 @@ export class Scene {
     this.picked = -1;
     /**
      * Round 5d's two marks (harness/F.6/SESSION.md, "The two marks"), each `plate` (P, the blue plate) or
-     * `ring` (R, the light blue ring just inside the plate's edge), which the page sets: `marked`, by
+     * `ring` (R, the blue ring just inside the plate's edge), which the page sets: `marked`, by
      * `ord` or -1, the target of the leg `marks`, drawn with `markedWith`, its own mark; and the pick,
      * drawn with `pickedWith`, the mark in force, where `pickShown`, which is false in `marks`, whose
      * pick is not drawn. Either is drawn on every tile, whatever its state. The marked target is drawn in
@@ -421,17 +420,15 @@ export class Scene {
    * Round 5c adds the heavier ring (the plan of round 5c, section 7): its inner edge 0.11 units
    * outside the plate, where the ring of 4.6 stands, and 3 px wide at every size.
    *
-   * Round 5d adds its mark R, the light blue ring, one more line of the same shaders in Azurite light, its
+   * Round 5d adds its mark R, the blue ring, one more line of the same shaders inside the plate, its
    * `uLine` set each frame by `aimPickRing`. Its other mark, P, the blue plate, is no line and has no draw
-   * of its own (`aimPick`). Each line's colour is its own `uInk`: Azurite for the three lines of rounds 5b
-   * and 5c.
+   * of its own (`aimPick`).
    */
   addMarkers(renderer) {
-    const marker = (name, line, ink = INK_AZURITE) => {
+    const marker = (name, line) => {
       const group = new this.PIXI.UniformGroup({
         uBox: { value: new Float32Array(4), type: "vec4<f32>" },
         uLine: { value: new Float32Array(line), type: "vec4<f32>" },
-        uInk: { value: new Float32Array(ink), type: "vec3<f32>" },
       });
       const batch = new Batch(this.PIXI, {
         name: `${this.name}-${name}`,
@@ -451,7 +448,7 @@ export class Scene {
     this.ring = marker("ring", [0.11, 0.045, 1.5, 3]);
     this.ringHeavy = marker("ring-heavy", [0.11, 0, 3, 3]);
     this.selLine = marker("selected", [0.07, 0.11, 3, 6]);
-    this.pickRing = marker("pick-ring", [0, 0, 2, 2], INK_AZURITE_LIGHT);
+    this.pickRing = marker("pick-ring", [0, 0, 2, 2]);
     renderer.resetState();
   }
 
@@ -499,21 +496,18 @@ export class Scene {
   }
 
   /**
-   * Round 5d's R on `tile`, or on nothing where it is -1, at the frame's `p` (the plan of round 5d,
-   * section 4): its block, and its `uLine`, `[−(e + w)/p, 0, w, w]`. w, the ring's width, is
-   * `clamp(0.16 p, 2, 4.5)` px; e, the plate's own edge, is `clamp(0.16 p, 1.5, 4.5)` on an inferred
-   * plate (kind 1), `clamp(0.08 p, 1, 2)` on the frontier (kind 2), and 0 on any other, so that the
-   * inferred band and the frontier's edge of Ink stay whole outside the ring.
+   * Round 5d's R on `tile`, or on nothing where it is -1, at the frame's `p`: its block, and its `uLine`,
+   * `[−w/p, 0, w, w]`, w being the ring's width (`pickRingPx`). The ring stands flush with the plate's edge
+   * on every tile, so it covers the edge of Ink of a tile on the frontier, and an inferred tile's band as
+   * far as the ring is wide.
    */
   aimPickRing(tile) {
     this.aimMarker(this.pickRing, tile);
     if (tile < 0) return;
     const p = this.frame.uniforms.uP;
-    const w = clamp(0.16 * p, 2, 4.5);
-    const kind = this.plates[tile].kind;
-    const e = kind === 1 ? clamp(0.16 * p, 1.5, 4.5) : kind === 2 ? clamp(0.08 * p, 1, 2) : 0;
+    const w = pickRingPx(p);
     const line = this.pickRing.group.uniforms.uLine;
-    line[0] = -(e + w) / p;
+    line[0] = -w / p;
     line[1] = 0;
     line[2] = w;
     line[3] = w;

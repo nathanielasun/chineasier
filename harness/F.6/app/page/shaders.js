@@ -319,11 +319,10 @@ void main() {
  * units, and the line follows it at its distance, so that its corners are rounded by that much more.
  * The one instance reads no data of its own.
  *
- * Round 5d's light blue ring, the mark R (the plan of round 5d, section 4), is drawn by the same
- * shaders inside the plate: its `uLine` is `[−(e + w)/p, 0, w, w]` (`Scene.aimPickRing`), so that the
- * line lies from e + w to e px within the plate's edge, and the quad, which reaches `off + width +
- * 1/uRatio` outside the plate, reaches 1/uRatio where e is 0 and covers the ring wherever e is more.
- * `uInk` is the line's colour: Azurite for the three lines of rounds 5b and 5c, Azurite light for R.
+ * Round 5d's blue ring, the mark R, is drawn by the same shaders inside the plate: its `uLine` is
+ * `[−w/p, 0, w, w]` for a ring w px wide (`Scene.aimPickRing`), so that the line lies from w px within the
+ * plate's edge to the edge itself, and the quad, which reaches `off + width + 1/uRatio` outside the plate,
+ * reaches 1/uRatio. All four lines are Azurite.
  */
 export const MARKER_VERTEX = `
 uniform vec4 uBox;
@@ -349,7 +348,6 @@ void main() {
 }`;
 
 export const MARKER_FRAGMENT = `${FRAGMENT_HEAD}
-uniform vec3 uInk;
 in vec2 vLocal;
 flat in vec2 vHalf;
 flat in float vRadius;
@@ -362,7 +360,7 @@ void main() {
   float ring = abs(d - vBand.x - 0.5 * vBand.y) - 0.5 * vBand.y;
   float a = clamp(0.5 - ring * uRatio, 0.0, 1.0);
   if (a <= 0.0) discard;
-  finalColor = vec4(uInk * a, a);
+  finalColor = vec4(${AZURITE} * a, a);
 }`;
 
 /**
