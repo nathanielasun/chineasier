@@ -239,9 +239,18 @@ CLICK_MEDIAN_UNDER = 3000
 #: The click that picked nothing because two fingers were down: its choice is not timed.
 NOT_TIMED = "fingers"
 #: Statement 21's candidates, each read from the choice's `click` line with `edge=down` but `at_release`, which is read
-#: from its line with `edge=up`; and the reasons a click picked nothing.
-CANDIDATES = ("at_press", "at_release", "back300", "back150", "back100", "longest", "raw")
+#: from its line with `edge=up`, and `slip`, which is reckoned from that line and the leg's `pass` lines (`slip_tile`); and
+#: the reasons a click picked nothing.
+CANDIDATES = ("at_press", "at_release", "back300", "back150", "back100", "longest", "raw", "slip")
 PICKED_NOTHING = ("fingers", "no_record", "no_touch")
+#: The candidate `slip`, the rule the owner adopted after the sitting of round 5d: a press forgives a slip where the line
+#: came onto its tile less than `SLIP_WITHIN` ms before the press, from a tile it had stood on `SLIP_STOOD` ms or more
+#: within that touch; the `pass` line of that change is the one whose `touch_at` differs from the reckoned time by
+#: `SLIP_SAME` at most. The kinds of click that are presses, which alone give it a tile.
+SLIP_WITHIN = 100
+SLIP_STOOD = 100
+SLIP_SAME = Decimal("0.005")
+PRESS_HOWS = ("press", "unknown")
 #: The legs of 5d beside statement 21's rule, the kinds of a tempting target, the two marks, and the kinds of a click.
 CLICK_BESIDE = ("click-tempt", "click-12", "click-48")
 TEMPT = "click-tempt"
@@ -1724,12 +1733,38 @@ def statement_19(d: Session) -> Reckoning:
     return r
 
 
+def slip_tile(click: dict[str, str], passes: list[dict[str, str]], leg: str) -> str | None:
+    """What the candidate `slip` gives for a click, from its `click` line with `edge=down` (empty where there is none) and
+    the `pass` lines of its standing of the leg `leg` (harness/F.6/SESSION.md, "The candidate `slip`"). None where it
+    gives no tile: no line, a click that is no press, or a line that stands on no tile and gives `at_press` none. Else the
+    tile at the press, `X`, unless the line came onto it (`since_ms` before the press, under `SLIP_WITHIN`) by a move from
+    a tile it had stood on `SLIP_STOOD` ms or more (`stood` of the `pass` line of that change), which is then the tile."""
+    if not click or click.get("how") not in PRESS_HOWS:
+        return None
+    at_press = click.get("at_press")
+    since = number(click.get("since_ms", ""))
+    down = number(click.get("down_at", ""))
+    if since is None or since >= SLIP_WITHIN or down is None:
+        return at_press
+    changed = down - since
+    found = None
+    for x in passes:
+        touch_at = number(x.get("touch_at", ""))
+        if x.get("leg") == leg and x.get("tile") == at_press and touch_at is not None and abs(touch_at - changed) <= SLIP_SAME:
+            found = x
+    if found is None or found.get("by") != "move" or found.get("from", "none") == "none":
+        return at_press
+    stood = number(found.get("stood", ""))
+    return at_press if stood is None or stood < SLIP_STOOD else found["from"]
+
+
 class Chosen:
     """A choice of a leg of round 5d, with what the reckoning reads beside its `choice` line: the `click` lines with
     `edge=down` and `edge=up` whose `n` is its `click_n`, and the `lift` line whose `after_click` is that number, each
     looked for among the lines of the leg the choice stands in (an empty down where its line is not there)."""
 
     def __init__(self, leg: Leg, line: dict[str, str]) -> None:
+        self.leg = leg
         self.line = line
         self.target = line.get("target")
         n = line.get("click_n")
@@ -1751,10 +1786,12 @@ class Chosen:
         return self.why != NOT_TIMED
 
     def candidate(self, name: str) -> str | None:
-        """What a candidate gives: `at_release` from the up's line (None where the up never came), each other from the
-        down's."""
+        """What a candidate gives: `at_release` from the up's line (None where the up never came), `slip` from the down's
+        line and the leg's `pass` lines, each other from the down's."""
         if name == "at_release":
             return None if self.up is None else self.up.get("at_release")
+        if name == "slip":
+            return slip_tile(self.down, self.leg.passes, self.leg.name)
         return self.down.get(name)
 
     def hits(self, tile: str | None) -> bool:
@@ -1858,6 +1895,15 @@ def statement_21(d: Session, c: Session | None) -> Reckoning:
     for name in MARK_ANSWERS:
         if name in d.answers:
             r.numbers[name] = d.answers[name]
+    # What the rule the owner adopted would have picked, on every named choice made by a press, and on `free`'s presses.
+    named_legs = [leg for leg in (d.any_leg(name) for name in (MARKS, *CLICK_LEGS, *CLICK_BESIDE)) if leg is not None]
+    pressed = [x for leg in named_legs for x in (Chosen(leg, line) for line in leg.choices) if x.down.get("how") in PRESS_HOWS]
+    r.numbers["slip_press_choices"] = len(pressed)
+    r.numbers["slip_press_right"] = sum(1 for x in pressed if x.hits(x.candidate("slip")))
+    free = d.any_leg(FREE_USE)
+    if free is not None:
+        presses = [x for x in free.clicks if x.get("edge") == "down" and x.get("how") in PRESS_HOWS and x.get("why") == "none"]
+        r.numbers["slip_free_changed"] = sum(1 for x in presses if slip_tile(x, free.passes, free.name) != x.get("picked"))
     # Every click down of round 5d's legs, by its kind.
     downs = [x for x in d.clicks if x.get("edge") == "down" and x.get("leg", "none") != "none"]
     for how in CLICK_HOWS:
