@@ -359,9 +359,9 @@ and in writing and in a lesson the click is one of the events that the layer tak
 does nothing with. So a press changes nothing there: not a stroke, and not a choice. That
 is the owner's decision. File 07 section 4.3 holds the rule for a choice, and says what
 the owner keeps open there. On file 08's map a press is reported (below), and the touch
-goes on as it was all the same. The click that the system makes of a tap, where
-tap-to-click is on, comes after the lift and does nothing, on the map as everywhere else:
-it is passed on nowhere.
+goes on as it was all the same. While the pad is held, the click that the system makes
+of a tap, where tap-to-click is on, comes after the lift and does nothing, on the map as
+in writing and in a lesson: the layer passes it on nowhere.
 
 The layer also sets a plain pressure behaviour, which is meant to stop a hard press
 from opening Look Up. In hands-on test 1 the view reported the behaviour as set at every
