@@ -692,9 +692,9 @@ list takes is on the README's list for the build.
   with no built sound, and on no neutral tone's cell, is on paper.
 - **A cell is under the finger at every distance**, and a rest plays its sound at every
   distance. A press selects it, as a press selects a tile (4.8). The rule of 4.8 that a
-  tile is under the finger only where its characters can be read does not hold here: the
-  sheet has no regions further out, and a sound is heard whether or not its shape can be
-  seen.
+  point of a touch finds a tile only where its characters can be read does not hold here:
+  the sheet has no regions further out, and a sound is heard whether or not its shape can
+  be seen.
 - **A rest on a cell plays the sound**, after `look_ms`, met or not. For an unmet sound
   that is a look (4.9).
 - **A row or a column has no heading.** The sheet is read by ear.
@@ -1113,10 +1113,10 @@ down to its click with the finger on it.
   line, and so keeps the card, and a touch that begins on paper takes the line off its
   tile, and so closes the card. A press neither brings a card nor closes one, and a lift
   leaves a card that had appeared.
-- **A tile is under the finger only where its characters are at half their strength or
-  more** (4.7), which with the values of 4.16 is from 6.125 px to a unit. The tile is the
-  one whose block holds the point (4.1).
-- **Further out** no word can be read, and a region is under the finger in a tile's
+- **A point of a touch finds a tile only where its characters are at half their strength
+  or more** (4.7), which with the values of 4.16 is from 6.125 px to a unit. The tile is
+  the one whose block holds the point (4.1).
+- **Further out** no word can be read, and a point of a touch finds a region in a tile's
   place: the smallest whose span holds the point and whose mark is at half its own
   strength or more (4.7), or failing one the region of the top level there, where it has
   a mark. A press selects that region, in place of a selected tile, and the keys then act
