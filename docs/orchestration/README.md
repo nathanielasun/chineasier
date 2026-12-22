@@ -582,13 +582,13 @@ request.
 
 ## 14. Decided by the owner
 
-Eleven choices in this outline were the owner's to make, and each was put as a numbered
+Twelve choices in this outline were the owner's to make, and each was put as a numbered
 question. The decision is written into the place named in the last column, which is its
 home, and this table only points there.
 
 | Question | Asked | Decided |
 |---|---|---|
-| 59 | Who builds a hard unit | Opus at xhigh effort builds it, and the reviewer reviews it: Opus 5.5 when this was decided, and Opus 5.6 since question 139 (section 3). |
+| 59 | Who builds a hard unit | Opus at xhigh effort builds it, and the reviewer reviews it: Opus 5.5 when this was decided, Opus 5.6 from question 139, and Opus 5.5 again from question 150 (section 3). |
 | 60 | How often the owner reviews and merges | One pull request for each stage, and a large stage in parts (section 10) |
 | 61 | What the lead may run without asking again | Within a stage that the owner has opened: runs of at most ten agents for one unit, for no more units at once than section 8 allows, inside the token target given with the stage (section 10) |
 | 62 | What of the owner's recordings an agent may read | No recording of the voice goes to a hosted model, and none goes into git. A trace of handwriting may be read (`AGENTS.md`, with the standing rules). |
