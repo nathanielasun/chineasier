@@ -94,3 +94,5 @@
    - test
 47. **At a terminal the gate says what it is doing.**
    - test
+48. **A test that skips itself for a file under `data/` that is not there is owed, and for one that is there it fails.**
+   - test
