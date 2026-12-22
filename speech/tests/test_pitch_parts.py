@@ -15,6 +15,7 @@ from speech.pitch import Audio, Params, Range
 Floats = NDArray[np.float64]
 
 RATE = 16_000
+VOICES = Range(60.0, 600.0)
 NONE = math.nan
 
 
@@ -134,6 +135,93 @@ def test_what_the_one_rate_cannot_hold_is_taken_away(rate: int) -> None:
 def test_a_sound_at_the_one_rate_is_left_as_it_is() -> None:
     wave = steady(200.0, 0.1).astype(np.float32)
     np.testing.assert_array_equal(pitch._at_track_rate(Audio(wave, RATE)), wave)
+
+
+# --- pYIN --------------------------------------------------------------------------------------
+
+# The glides of the acceptance tests: from, to, seconds and the range searched.
+GLIDES = {
+    "up": (150.0, 267.0, 0.5, Range(90.0, 400.0)),
+    "down": (267.0, 150.0, 0.5, Range(90.0, 400.0)),
+    "low-up": (95.0, 170.0, 0.6, Range(60.0, 600.0)),
+    "low-down": (170.0, 95.0, 0.6, Range(60.0, 600.0)),
+}
+
+
+@pytest.mark.parametrize("rate", [16_000, 44_100, 48_000])
+@pytest.mark.parametrize("frame_ms", [5.0, 10.0, 20.0])
+@pytest.mark.parametrize("name", GLIDES)
+def test_pyin_follows_a_glide(name: str, frame_ms: float, rate: int) -> None:
+    # The step's own limit is half a semitone. A reading that stood for an instant 5 ms away
+    # would be a tenth of one off, so that is asked here. All frames are read but those of the
+    # first 10 ms, which have less than two periods under them.
+    start, end, seconds, search = GLIDES[name]
+    wave = 0.5 * voice(start * (end / start) ** (times(seconds, rate) / seconds), rate)
+    read = pitch.pyin(sound(wave, rate), search, frame_ms)
+    at = np.arange(len(read)) * frame_ms / 1000
+    late = at >= 0.01
+    assert np.isfinite(read[late & (at <= seconds - 0.01)]).all()
+    got = np.isfinite(read)
+    true = start * (end / start) ** (at / seconds)
+    assert semitones(read[got], true[got]).max() < 0.1
+
+
+@pytest.mark.parametrize("start", [160.0, 300.0])
+def test_pyin_follows_a_fall_of_an_octave_in_a_quarter_of_a_second(
+    start: float,
+) -> None:
+    read = pitch.pyin(
+        sound(0.5 * voice(start * 2 ** (-times(0.25) / 0.25))), VOICES, 10.0
+    )
+    true = start * 2 ** (-np.arange(25) / 25)
+    assert semitones(read[2:-1], true[2:-1]).max() < 0.5
+
+
+@pytest.mark.parametrize("hz", [80.0, 110.0, 150.0, 220.0, 400.0])
+def test_pyin_reads_a_voice_between_silences_and_nothing_beside_it(hz: float) -> None:
+    # A room is never wholly silent. The voice fills frames 20 to 39.
+    room = np.random.default_rng(1).normal(size=9600) * 1e-4
+    wave = np.concatenate([silence(0.2), steady(hz, 0.2), silence(0.2)]) + room
+    read = pitch.pyin(sound(wave), VOICES, 10.0)
+    assert semitones(read[22:38], hz).max() < 0.1
+    assert np.isnan(read[:19]).all()
+    assert np.isnan(read[42:]).all()
+
+
+def test_pyin_reads_a_voice_through_noise() -> None:
+    noise = np.random.default_rng(2).normal(size=8000)
+    wave = steady(120.0, 0.5)
+    wave += noise * np.sqrt(np.square(wave).mean()) / 10  # 20 dB under the voice
+    read = pitch.pyin(sound(wave), VOICES, 10.0)
+    assert semitones(read[1:], 120.0).max() < 0.2
+
+
+def test_pyin_is_not_misled_by_a_second_harmonic_stronger_than_the_first() -> None:
+    at = 2 * np.pi * 130 * times(0.4)
+    wave = 0.1 * np.sin(at) + 0.4 * np.sin(2 * at) + 0.2 * np.sin(3 * at)
+    read = pitch.pyin(sound(wave), VOICES, 10.0)
+    assert semitones(read[1:], 130.0).max() < 0.1
+
+
+@pytest.mark.parametrize(
+    "wave",
+    [
+        np.zeros(8000),
+        np.full(8000, 0.3),
+        np.random.default_rng(3).normal(size=8000) * 0.1,
+    ],
+    ids=["silence", "no-change", "noise"],
+)
+def test_pyin_reads_nothing_where_nothing_repeats(wave: Floats) -> None:
+    assert np.isnan(pitch.pyin(sound(wave), VOICES, 10.0)).all()
+
+
+def test_pyin_reads_only_pitches_of_the_range() -> None:
+    search = Range(150.0, 300.0)
+    for hz in (100.0, 151.0, 299.0, 450.0):
+        read = pitch.pyin(sound(steady(hz, 0.3)), search, 10.0)
+        got = read[np.isfinite(read)]
+        assert ((got >= search.low_hz) & (got <= search.high_hz)).all()
 
 
 def test_a_range_holds_a_pitch() -> None:

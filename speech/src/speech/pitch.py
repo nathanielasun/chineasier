@@ -20,6 +20,7 @@ from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
 from numpy.typing import NDArray
 
 # Both trackers are given the sound at this many samples a second. The pitch model knows no
@@ -170,9 +171,177 @@ def _at_track_rate(audio: Audio) -> NDArray[np.float64]:
     return result
 
 
+# --- pYIN --------------------------------------------------------------------------------------
+
+# The threshold under which a trough of the difference function is taken for the period is not
+# one number: it is spread from 0 to 1 by a prior, the Beta distribution of 2 and this, whose
+# mean is 2 / (2 + THRESHOLD_BETA). The method's authors tried means of 0.1, 0.15 and 0.2. This
+# is the last, which finds the most voice: the other tracker guards against what is not voice.
+THRESHOLD_BETA = 8.0
+
+# What is left of a threshold's weight for the deepest trough, where none is under it.
+NO_TROUGH_SHARE = 0.01
+
+# However well the sound repeats itself, this much is left for the frame being unvoiced all the
+# same. Without it one frame that seems certain, and is wrong, would outweigh any number of good
+# ones about it: the path would give those up to reach it.
+DOUBT = 0.01
+
+# The path runs through pitches this many to the semitone, each voiced or unvoiced.
+BINS = 10
+
+# From frame to frame the voicing changes with this probability,
+VOICING_CHANGE = 0.01
+# and the pitch moves by any interval up to this many semitones a second, the less likely the
+# wider it is. An own guess: five times a fall of an octave in a quarter of a second.
+MOVE_MAX = 250.0
+
+
 def pyin(audio: Audio, range: Range, frame_ms: float) -> NDArray[np.float64]:
-    """The pYIN tracker (Mauch and Dixon, 2014), on numpy alone."""
-    raise NotImplementedError
+    """The pYIN tracker (Mauch and Dixon, 2014), on numpy alone.
+
+    For each frame, the lags at which the sound best repeats itself are candidates for its
+    period, each with a probability. The readings are the candidates that lie on the likeliest
+    path through all the frames.
+    """
+    sound = _at_track_rate(audio)
+    at = _frames(audio, frame_ms, TRACK_RATE)
+    # One lag more than the longest period, so that a trough there has both its neighbours.
+    longest = math.ceil(TRACK_RATE / range.low_hz) + 1
+    weight, hz = _candidates(_normalised_difference(sound, at, longest), range)
+
+    bins = math.ceil(12 * BINS * math.log2(range.high_hz / range.low_hz)) + 1
+    frame, _ = found = np.nonzero(weight)
+    # The lighter first, since of two candidates in one bin the last written gives the pitch.
+    order = np.argsort(weight[found], kind="stable")
+    frame, weights, pitches = frame[order], weight[found][order], hz[found][order]
+    bin_of = np.rint(12 * BINS * np.log2(pitches / range.low_hz)).astype(np.intp)
+    likely = np.zeros((len(at), bins))
+    np.add.at(likely, (frame, bin_of), weights)
+    pitch = np.full((len(at), bins), np.nan)
+    pitch[frame, bin_of] = pitches
+
+    voiced, path = _likeliest_path(likely, round(MOVE_MAX * frame_ms / 1000 * BINS))
+    return np.where(voiced, pitch[np.arange(len(at)), path], np.nan)
+
+
+def _normalised_difference(
+    sound: NDArray[np.float64], at: NDArray[np.intp], longest: int
+) -> NDArray[np.float64]:
+    """YIN's difference function, cumulative mean normalised, of shape (frames, longest + 1):
+    how far the sound about each frame is from itself a lag of so many samples later. It is
+    near 0 where the lag is a period, and about 1 where the sound does not repeat.
+
+    The sound is compared over as many pairs of samples as the longest lag, so the whole window
+    holds two of the longest periods. The pairs of every lag lie evenly about the frame's
+    instant. YIN's first form starts them all at one sample, and its reading then stands for an
+    instant that moves with the pitch.
+
+    Near the ends of the sound the mean is over the pairs that the sound holds. A lag with
+    fewer pairs than it is long is NaN: that is less than two periods of sound.
+    """
+    difference = np.full((len(at), longest + 1), np.nan)
+    difference[:, 0] = 0.0
+    for lag in range(1, min(longest, len(sound) - 1) + 1):
+        squares = np.square(sound[lag:] - sound[:-lag])
+        running = np.concatenate(([0.0], np.cumsum(squares)))
+        # Pair j is of the samples j and j + lag, and its middle lies between them.
+        first = at - (longest + lag) // 2
+        start = np.clip(first, 0, len(squares))
+        end = np.clip(first + longest, 0, len(squares))
+        enough = end - start >= lag
+        start, end = start[enough], end[enough]
+        difference[enough, lag] = (running[end] - running[start]) / (end - start)
+    mean = np.cumsum(difference, axis=1) / np.maximum(np.arange(longest + 1), 1)
+    # Silence is no nearer to itself at one lag than at another.
+    normalised: NDArray[np.float64] = np.ones_like(mean)
+    np.divide(difference, mean, out=normalised, where=mean != 0)
+    return normalised
+
+
+def _candidates(
+    difference: NDArray[np.float64], search: Range
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """The probability that each lag of each frame is the period, and the pitch it stands for.
+
+    YIN takes the first trough that is deeper than a threshold. Here every threshold from 0 to
+    1 is tried at once, and a trough has the prior's weight of those that would take it: the
+    ones between its own depth and that of the deepest trough before it.
+    """
+    before, here, after = difference[:, :-2], difference[:, 1:-1], difference[:, 2:]
+    trough = (here < before) & (here <= after)
+    # The lag is that of the lowest point of the parabola through a trough and its neighbours.
+    # The depth is the trough's own: beside a steep edge, as where a voice stops in the middle of
+    # the window, the parabola's would be far below any point of the function.
+    bend = np.where(trough, before - 2 * here + after, 1.0)
+    shift = np.where(trough, (before - after) / (2 * bend), 0.0)
+    hz = TRACK_RATE / (np.arange(1, difference.shape[1] - 1) + shift)
+    trough &= (hz >= search.low_hz) & (hz <= search.high_hz)
+
+    depth = np.where(trough, np.minimum(here, 1.0), 1.0)
+    deepest = np.minimum.accumulate(depth, axis=1)
+    earlier = np.pad(deepest[:, :-1], ((0, 0), (1, 0)), constant_values=1.0)
+    weight = _prior_under(earlier) - _prior_under(deepest)
+    rows = np.arange(len(depth))
+    lowest = depth.argmin(axis=1)
+    left = _prior_under(depth[rows, lowest]) * NO_TROUGH_SHARE
+    weight[rows, lowest] += np.where(trough[rows, lowest], left, 0.0)
+    return weight, hz
+
+
+def _prior_under(threshold: NDArray[np.float64]) -> NDArray[np.float64]:
+    """The weight that the prior gives to the thresholds under this one."""
+    rest: NDArray[np.float64] = (1 - threshold) ** THRESHOLD_BETA
+    return 1 - rest * (1 + THRESHOLD_BETA * threshold)
+
+
+def _likeliest_path(
+    likely: NDArray[np.float64], reach: int
+) -> tuple[NDArray[np.bool_], NDArray[np.intp]]:
+    """Viterbi's path through the frames: whether each is voiced, and its bin.
+
+    `likely` has the probability of each bin's pitch at each frame. It is believed but for
+    `DOUBT`, and what is then left of 1 is the probability that the frame is unvoiced, whatever
+    the bin: an unvoiced frame has a bin too, which is where the voice would come back. `reach`
+    is how many bins the pitch may move by from a frame to the next.
+    """
+    frames, bins = likely.shape
+    likely = (1 - DOUBT) * likely
+    unvoiced = 1 - likely.sum(axis=1, keepdims=True)
+    seen = np.stack([np.broadcast_to(unvoiced, likely.shape), likely])
+    # A pitch with no candidate is all but impossible, and not wholly, so that its logarithm is
+    # a number.
+    seen = np.log(np.maximum(seen, np.finfo(np.float64).tiny))
+    triangle = reach + 1 - np.abs(np.arange(-reach, reach + 1))
+    move = np.log(triangle / triangle.sum())
+    voicing = np.log([1 - VOICING_CHANGE, VOICING_CHANGE])
+
+    score = np.zeros((2, bins))
+    # Where the best way into each state came from: the voicing, and the bin.
+    came_voicing = np.zeros((frames, 2, bins), dtype=np.int8)
+    came_bin = np.zeros((frames, 2, bins), dtype=np.int32)
+    for frame in range(frames):
+        if frame > 0:
+            padded = np.pad(score, ((0, 0), (reach, reach)), constant_values=-np.inf)
+            moved = sliding_window_view(padded, 2 * reach + 1, axis=1) + move
+            step = moved.argmax(axis=2)
+            best = np.take_along_axis(moved, step[:, :, None], axis=2)[:, :, 0]
+            source = np.arange(bins) + step - reach
+            # Row by row: into unvoiced, into voiced.
+            changed = best[::-1] + voicing[1] > best + voicing[0]
+            score = np.where(changed, best[::-1] + voicing[1], best + voicing[0])
+            came_voicing[frame] = np.where(changed, [[1], [0]], [[0], [1]])
+            came_bin[frame] = np.where(changed, source[::-1], source)
+        score = score + seen[:, frame]
+
+    voiced = np.zeros(frames, dtype=np.bool_)
+    path = np.zeros(frames, dtype=np.intp)
+    if frames > 0:
+        row, at = divmod(int(score.argmax()), bins)
+        for frame in range(frames - 1, -1, -1):
+            voiced[frame], path[frame] = row, at
+            row, at = int(came_voicing[frame, row, at]), int(came_bin[frame, row, at])
+    return voiced, path
 
 
 def swift_f0(model: Path) -> Tracker:
