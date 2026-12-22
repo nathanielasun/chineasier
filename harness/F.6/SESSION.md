@@ -1875,7 +1875,7 @@ screen, with its menu and its keys, and writes none of the four lines at the end
   applications, is left out of the cycle of windows and of Mission Control's rearranging, is not hidden by "Hide Others", and cannot
   be moved or resized by the person.
 - **The window has no title bar** and no border, since the system brings a titled window back onto the screen and leaves a
-  borderless one where it is put. It has no edge to drag, so it is not made unresizable by a call of its own.
+  borderless one where it is put. It is built unresizable (`.resizable(false)` on the builder, in the scripted branch alone), since a borderless window of this toolkit keeps an edge that can be dragged unless it is built so.
 - **The window keeps the inner size it had**, which is the page's size, so that the stage is the same as before (the `screen` line's
   `shown_width` and `shown_height`, the stage's width and height are unchanged). With no title bar the window's frame and its inner
   area are the same size.
