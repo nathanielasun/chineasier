@@ -106,24 +106,37 @@ def offline() -> dict[str, str]:
 
 
 class Child:
-    """A process that leads its own group, with its standard streams on pipes of ours."""
+    """A process that leads its own group, with its standard streams on pipes of ours.
 
-    def __init__(self, words: list[str], cwd: Path, env: dict[str, str]) -> None:
-        self.process = subprocess.Popen(
-            words,
-            cwd=cwd,
-            env=env,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            start_new_session=True,
-        )
+    With `deaf`, the pipe of its standard error has no reader: its reading end is closed
+    before the process starts, so that whatever it writes there fails.
+    """
+
+    def __init__(
+        self, words: list[str], cwd: Path, env: dict[str, str], deaf: bool = False
+    ) -> None:
+        errors = subprocess.PIPE
+        if deaf:
+            reading, errors = os.pipe()
+            os.close(reading)
+        try:
+            self.process = subprocess.Popen(
+                words,
+                cwd=cwd,
+                env=env,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=errors,
+                start_new_session=True,
+            )
+        finally:
+            if deaf:
+                os.close(errors)
         self.lines: queue.Queue[bytes | None] = queue.Queue()
         self.logged: list[bytes] = []
-        self.readers = [
-            threading.Thread(target=self._read_output, daemon=True),
-            threading.Thread(target=self._read_errors, daemon=True),
-        ]
+        self.readers = [threading.Thread(target=self._read_output, daemon=True)]
+        if not deaf:
+            self.readers.append(threading.Thread(target=self._read_errors, daemon=True))
         for reader in self.readers:
             reader.start()
 
@@ -152,7 +165,8 @@ class Child:
         """The next line, which is one JSON object on a line of its own."""
         line = self.line()
         if line is None:
-            self.readers[1].join(SHUTDOWN)
+            for reader in self.readers[1:]:
+                reader.join(SHUTDOWN)
             pytest.fail(f"standard output closed; standard error:\n{self.errors()}")
         assert line.endswith(b"\n"), line
         found = json.loads(line.decode("utf-8"))
@@ -194,7 +208,8 @@ class Child:
         for reader in self.readers:
             reader.join(LIMIT)
         for pipe in (self.process.stdin, self.process.stdout, self.process.stderr):
-            assert pipe is not None
+            if pipe is None:
+                continue  # Standard error that nobody reads.
             with contextlib.suppress(OSError):
                 pipe.close()
 
@@ -207,8 +222,13 @@ def start() -> Iterator[Start]:
     """Starts a child that is ended when the test is."""
     started: list[Child] = []
 
-    def one(words: list[str], cwd: Path, env: dict[str, str] | None = None) -> Child:
-        child = Child(words, cwd, environment() if env is None else env)
+    def one(
+        words: list[str],
+        cwd: Path,
+        env: dict[str, str] | None = None,
+        deaf: bool = False,
+    ) -> Child:
+        child = Child(words, cwd, environment() if env is None else env, deaf)
         started.append(child)
         return child
 
@@ -237,8 +257,16 @@ def a_number(value: object) -> bool:
     return isinstance(value, int | float) and not isinstance(value, bool)
 
 
+def check_fields(answer: dict[str, Any], fields: set[str]) -> None:
+    """The answer has these fields and no other, save `ms`, the time the request took
+    (section 3.3), which a later unit adds: where it is there it is not negative."""
+    assert set(answer) - {"ms"} == fields, answer
+    if "ms" in answer:
+        assert a_number(answer["ms"]) and answer["ms"] >= 0, answer
+
+
 def check_pong(answer: dict[str, Any], id: str) -> None:
-    assert set(answer) == {"id", "ok", "memory_mb"}, answer
+    check_fields(answer, {"id", "ok", "memory_mb"})
     assert answer["id"] == id
     assert answer["ok"] is True
     assert a_number(answer["memory_mb"]), answer
@@ -247,7 +275,7 @@ def check_pong(answer: dict[str, Any], id: str) -> None:
 
 def check_refused(answer: dict[str, Any], id: str | None, code: str) -> dict[str, Any]:
     """An answer that says a request failed. Returns its `error`."""
-    assert set(answer) == {"id", "ok", "error"}, answer
+    check_fields(answer, {"id", "ok", "error"})
     assert answer["id"] == id
     assert answer["ok"] is False
     error = answer["error"]
@@ -298,6 +326,76 @@ def test_s001_started_wrongly_it_writes_no_line_and_ends_with_status_2(
     assert service.process.wait(LIMIT) == 2, service.errors()
     service.readers[1].join(LIMIT)
     assert service.errors().strip(), "how it is used is not written to standard error"
+
+
+def with_more(start: Start, tmp_path: Path, script: str, deaf: bool = False) -> Child:
+    """The service started by a program of the test's, which puts something into one of
+    its tables and then calls `main`. Its first line is not read yet."""
+    words = [sys.executable, "-c", script, str(tmp_path / "speech")]
+    return start(words, tmp_path, deaf=deaf)
+
+
+# No scorer is built yet, so the table is given one from outside.
+WITH_A_SCORER = """\
+import sys
+from speech import service
+
+service.SCORERS["speech.say"] = "0.3"
+sys.exit(service.main([sys.argv[1]]))
+"""
+
+
+def test_s001_the_first_line_lists_each_scorer_of_the_table_with_its_version(
+    start: Start, tmp_path: Path
+) -> None:
+    service = with_more(start, tmp_path, WITH_A_SCORER)
+    first = service.message()
+    assert set(first) == {"ready", "scorers", "memory_mb"}, first
+    assert first["scorers"] == [{"name": "speech.say", "version": "0.3"}], first
+    check_end(service)
+
+
+# The service with two more operations, which print: one as Python code does, and one
+# straight to descriptor 1, as native code of a library does.
+PRINTING = r"""
+import os, sys
+from speech import service
+
+def says(*args, **kwargs):
+    print("said with print")
+    return {}
+
+def writes(*args, **kwargs):
+    os.write(1, b"written to descriptor 1\n")
+    return {}
+
+service.OPERATIONS["says"] = says
+service.OPERATIONS["writes"] = writes
+sys.exit(service.main([sys.argv[1]]))
+"""
+
+
+def check_done(answer: dict[str, Any], id: str) -> None:
+    """The answer to a request that succeeded and adds nothing to `id` and `ok`."""
+    check_fields(answer, {"id", "ok"})
+    assert answer["id"] == id
+    assert answer["ok"] is True, answer
+
+
+def test_s001_what_an_operation_prints_is_on_standard_error_and_not_among_messages(
+    start: Start, tmp_path: Path
+) -> None:
+    service = with_more(start, tmp_path, PRINTING)
+    assert service.message().get("ready") is True
+    # `message` holds each line of standard output to one JSON object.
+    check_done(service.ask("r1", "says"), "r1")
+    check_done(service.ask("r2", "writes"), "r2")
+    check_pong(service.ask("r3", "ping"), "r3")
+    check_end(service)  # No line stands after the answers either.
+    for reader in service.readers:
+        reader.join(LIMIT)
+    assert "said with print" in service.errors(), service.errors()
+    assert "written to descriptor 1" in service.errors(), service.errors()
 
 
 # --- 2. The default command, with the network off --------------------------------------------
@@ -390,7 +488,8 @@ def test_s004_ping_is_answered_with_its_id_and_the_memory(
 def test_s004_the_memory_is_what_the_process_holds(
     start: Start, tmp_path: Path
 ) -> None:
-    service = serving(start, tmp_path)
+    service = start(direct(tmp_path / "speech"), tmp_path)
+    first = service.message()
     answer = service.ask("r1", "ping")
     held = subprocess.run(
         ["ps", "-o", "rss=", "-p", str(service.process.pid)],
@@ -403,6 +502,11 @@ def test_s004_the_memory_is_what_the_process_holds(
     # The greatest it has reached is no less than what it holds now, with some room for
     # the two ways of counting.
     assert answer["memory_mb"] >= 0.9 * now_mb, (answer, now_mb)
+    # Nor is it far more: a figure that is not the process's own, or one in another unit,
+    # is refused. The service does next to nothing before this, so its greatest is near
+    # what it holds.
+    for message in (first, answer):
+        assert message["memory_mb"] <= 2 * now_mb + 5, (message, now_mb)
 
 
 def test_s004_several_requests_are_answered_in_their_order(
@@ -478,4 +582,44 @@ def test_s004_an_operation_that_raises_is_refused_and_the_service_goes_on(
     error = check_refused(child.ask("r9", "raises"), "r9", "speech.internal")
     assert error["message"] == "the words of the failure"
     check_pong(child.ask("r10", "ping"), "r10")
+    check_end(child)
+
+
+def test_s004_requests_followed_at_once_by_the_end_of_input_are_all_answered(
+    start: Start, tmp_path: Path
+) -> None:
+    service = start(direct(tmp_path / "speech"), tmp_path)
+    # Nothing is read before the input is closed, not even the first line.
+    ids = [f"r{number}" for number in range(50)]
+    service.send(*(json.dumps({"id": id, "op": "ping"}) for id in ids))
+    service.close_input()
+    assert service.message().get("ready") is True
+    for id in ids:
+        check_pong(service.message(), id)
+    assert service.line() is None, "a line that answers no request"
+    assert service.process.wait(LIMIT) == 0, service.errors()
+
+
+# The answers do not depend on the log (statement 4, the brief's point 7): these start the
+# service with nobody reading its standard error.
+
+
+def test_s004_with_nobody_reading_its_log_an_operation_that_raises_is_refused(
+    start: Start, tmp_path: Path
+) -> None:
+    child = with_more(start, tmp_path, RAISING, deaf=True)
+    assert child.message().get("ready") is True
+    check_refused(child.ask("r9", "raises"), "r9", "speech.internal")
+    check_pong(child.ask("r10", "ping"), "r10")
+    check_end(child)
+
+
+@pytest.mark.parametrize("op", ["says", "writes"], ids=["print", "descriptor 1"])
+def test_s004_with_nobody_reading_its_log_an_operation_that_prints_is_answered(
+    start: Start, tmp_path: Path, op: str
+) -> None:
+    child = with_more(start, tmp_path, PRINTING, deaf=True)
+    assert child.message().get("ready") is True
+    check_done(child.ask("r1", op), "r1")
+    check_pong(child.ask("r2", "ping"), "r2")
     check_end(child)

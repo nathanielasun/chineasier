@@ -3,8 +3,11 @@
 1. **its first line lists its scorers and versions**: started as `python -m speech DIR`,
    the service writes as its first line of standard output one JSON object with `ready`
    true, `scorers` a list in which each entry has a text `name` and a `version` that
-   reads as a scorer's version, and `memory_mb` a number. Nothing stands before that
-   line, and what it logs is on standard error. Started with no `DIR`, or with more than
+   reads as a scorer's version, and `memory_mb` a number. Each scorer in the service's
+   table `SCORERS` is listed there with its version. Nothing stands before that line,
+   and nothing but messages stands on standard output: what it logs, and what an
+   operation prints, with `print` or by writing to descriptor 1, is on standard error.
+   Started with no `DIR`, or with more than
    one, it writes no line to standard output and ends with status 2.
    - test
 2. **With the network off, and the project's environment made beforehand, the default command starts the service**:
@@ -18,9 +21,13 @@
    has ended within `shutdown_ms` of that.
    - test
 4. **what it holds in memory, which is under `service_mem_max`**: `ping` is answered with
-   the request's `id`, `ok` true and `memory_mb`, a number above 0 and under
-   `service_mem_max`. Several requests on several lines are answered in their order, each
-   with its own `id`. An operation the service does not have, a line that is no request,
+   the request's `id`, `ok` true and `memory_mb`, a number above 0, under
+   `service_mem_max` and in keeping with what the system reports the process to hold.
+   Several requests on several lines are answered in their order, each with its own `id`,
+   also where the input is closed straight after them. An answer may carry `ms`, a number
+   that is not negative, besides the fields named here. An operation the service does not have, a line that is no request,
    and an operation that raises are each answered with `ok` false and `error`, and a
-   `ping` sent after each is still answered.
+   `ping` sent after each is still answered. With nobody reading standard error, an
+   operation that raises is still answered so, one that prints is still answered with
+   `ok` true, the `ping` after either is answered, and the service ends with status 0.
    - test
