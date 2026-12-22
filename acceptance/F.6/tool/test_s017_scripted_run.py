@@ -13,7 +13,7 @@ file with the network unused, and every command of these tests runs under `F6_CU
   line, and ends with `done`; and a frame with `fam=1` exists, and every such frame has `uploads` of at least 1
   (the sign that the counter of uploads counts: statements 9 and 11 rest on its being 0 elsewhere);
 - the window of the run stands aside, so that the run goes on while the owner works: its log has one `window` line with
-  `placed=aside` whose window cannot take the keyboard (`focusable=0`), stands at the floating level (`level=floating`) and
+  `placed=aside` whose window cannot take the keyboard (`focusable=0`), stands at the floating level (`level=floating`), stands on every Space (`spaces=all`; each read back from the window) and
   shows no more than a corner of 26 by 26 points (`seen_width` and `seen_height` of 26 or less; the corner asked for is 24 and 2 points are for rounding), and no `window` line with
   `placed=moved`; it has no `page-hidden` line (a run whose page was hidden has frames that paused and timings that are not sound,
   and is made again: the message says in which leg); and a `stray` line stands just before `done`, counting no key;
@@ -188,7 +188,7 @@ class ScriptedRun(unittest.TestCase):
         # Wrong if: a `page-hidden` line stands (the page's frames paused while its window was covered, and the timings after the
         # pause are not sound: the run is to be made again, and the harness is not at fault); or the log has no `window placed=aside`
         # line, or it has more than one, or its window could take the keyboard (`focusable` not 0), stood at another level than
-        # `floating`, or showed more than a corner of 26 by 26 points (`seen_width` or `seen_height` over 26); or a `window
+        # `floating`, did not stand on every Space (`spaces` not `all`), or showed more than a corner of 26 by 26 points (`seen_width` or `seen_height` over 26); or a `window
         # placed=moved` line stands; or no `stray` line stands just before `done`, or it counts a key.
         log = seventeen().log()
         for kind, fields in log:
@@ -203,8 +203,9 @@ class ScriptedRun(unittest.TestCase):
         self.assertEqual(1, len(aside), f"one `window placed=aside` line is wanted: {windows}")
         self.assertEqual([], [f for f in windows if f.get("placed") == "moved"], "the system moved or resized the window during the run")
         window = aside[0]
-        self.assertEqual("0", window.get("focusable"), f"the window could take the keyboard: {window}")
-        self.assertEqual("floating", window.get("level"), f"the window stood at another level: {window}")
+        self.assertEqual("0", window.get("focusable"), f"the window could take the keyboard, or its state could not be read: {window}")
+        self.assertEqual("floating", window.get("level"), f"the window stood at another level, or its level could not be read: {window}")
+        self.assertEqual("all", window.get("spaces"), f"the window did not stand on every Space, or could not be read: {window}")
         for side in ("seen_width", "seen_height"):
             self.assertIn(side, window, window)
             self.assertLessEqual(float(window[side]), 26.0, f"the window showed more than a corner of 26 by 26 points: {window}")

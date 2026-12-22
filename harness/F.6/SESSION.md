@@ -2138,16 +2138,20 @@ run stands aside", above, says what they are for). They check nothing, the recko
 
 Every number in them is written as the form's numbers are, with at most three decimals, and a minus sign before a negative one.
 
-**`window placed=<aside or moved> left=<pt> top=<pt> width=<pt> height=<pt> seen_width=<pt> seen_height=<pt> level=floating focusable=0 spaces=all`.**
+**`window placed=<aside or moved> left=<pt> top=<pt> width=<pt> height=<pt> seen_width=<pt> seen_height=<pt> level=<floating, a number or none> focusable=<0, 1 or none> spaces=<all, current or none>`.**
 No field of it is a time. `left` and `top` are the upper left of the window's frame in points, measured from the upper left of the main
 screen with `top` growing downward, so that each is negative where the frame lies left of or above the screen. For a working area at 0 and 0 of 1440 by 900 points and a
-frame of 1440 by 900 the corner puts the frame at `left=-1416` and `top=876`. `width` and `height` are the frame's size. `seen_width` and `seen_height` are the size of `seen` (the largest part of the frame that lies on the whole frame of any one attached
-screen, not on the main screen's working area alone), 0 on a side where they do not meet. `level=floating` says that the window is at the floating level, `focusable=0`
-that it cannot take the keyboard, and `spaces=all` that it stands on every Space. `placed=aside` is written once, directly after the
+frame of 1440 by 868 the corner puts the frame at `left=-1416` and `top=876`. `width` and `height` are the frame's size. `seen_width` and `seen_height` are the size of `seen` (the largest part of the frame that lies on the whole frame of any one attached
+screen, not on the main screen's working area alone), 0 on a side where they do not meet. `level`, `focusable` and `spaces` are read back from the window itself after it is placed, and not written from what was asked
+for. `level` is `floating` where the window's level is the floating level, or else the level's number as a whole number, or `none`
+where it could not be read. `focusable` is 1 where the window can become the key window and 0 where it cannot, or `none` where it
+could not be read. `spaces` is `all` where the window stands on every Space, `current` where it stands on the current Space alone, or
+`none` where it could not be read. A run that is right has `level=floating`, `focusable=0` and `spaces=all`: the window floats,
+cannot take the keyboard, and stands on every Space. `placed=aside` is written once, directly after the
 `power` line, when the window has been placed and its `seen` is within 26 on each side. `placed=moved` is written when the frame
 changes after that, or when the window could not be placed (above), and carries the frame then found; where it stands, the run's
 tests fail (statement 17).
-`window placed=aside left=-1416 top=876 width=1440 height=900 seen_width=24 seen_height=24 level=floating focusable=0 spaces=all`
+`window placed=aside left=-1416 top=876 width=1440 height=868 seen_width=24 seen_height=24 level=floating focusable=0 spaces=all`
 
 **`page-hidden at=<ms> leg=<name or none> part=<n>`.** Written at once each time the page's visibility state becomes hidden. `at` is the
 page's own clock, in ms since the page loaded (not counted from a leg's first frame, as a field named `at` is in the legs' lines; this
