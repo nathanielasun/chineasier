@@ -1104,8 +1104,9 @@ down to its click with the finger on it.
   its families where no tile is selected (4.18). The clock of a rest starts at the `down`
   of a touch, and starts again each time the line changes tile and at each movement of
   the finger over paper. So a finger that crosses paper brings no card and lights no
-  family, and one that stops on the paper beside a tile rests on that tile. A lift ends
-  a rest: nothing that had not appeared by then appears afterwards.
+  family, and one that goes from a tile onto the paper beside it and stops there rests
+  on that tile. A lift ends a rest: nothing that had not appeared by then appears
+  afterwards.
 - **A card closes** when the line leaves its tile, by Escape (below), or when a second
   finger ends the touch that brought it. Paper that the finger slides onto keeps the
   line, and so keeps the card, and a touch that begins on paper takes the line off its
@@ -2068,9 +2069,9 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
    - A rest of `look_ms` on an unmet word shows its card and appends one `looked` event
      at that moment, with a tile selected or with none. A second rest appends none.
    - A finger that takes longer than `look_ms` to cross the paper between two tiles
-     brings no card, and one that stops on the paper beside a tile brings that tile's
-     card `look_ms` after it last moved. A finger that lifts before `look_ms` brings none
-     afterwards. A card stays through a press and through a lift, and closes when the
+     brings no card, and one that goes from a tile onto the paper and stops there brings
+     that tile's card `look_ms` after it last moved. A finger that lifts before `look_ms`
+     brings none afterwards. A card stays through a press and through a lift, and closes when the
      line leaves its tile.
    - A press and "go on", made before the finger has rested for `look_ms`, appends none,
      and the attempt that follows is read as a cold check.
