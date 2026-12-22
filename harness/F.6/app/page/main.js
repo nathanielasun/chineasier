@@ -6376,13 +6376,15 @@ async function countedD(entry) {
   };
 
   /**
-   * A scripted run reads its two marks back in `marks`, by eight lines (harness/F.6/SESSION.md,
+   * A scripted run reads its two marks back in `marks`, by nine lines (harness/F.6/SESSION.md,
    * `marker-check`), each in the frame that first draws its case. Of P, on the first target, before any
    * touch: a pixel 0.15 units above the plate's lower edge, the lightest pixel where its characters are, and
    * the plate as a whole (`readRest`); and the first of them again once the line is on it. Of R, on the
    * second, before the touch that finds it: a pixel in the middle of the ring's width at the plate's upper
    * edge, and the pixel within the ring nearest to the plate's own colour; and, once the line is on it, the
-   * first of them again and the line's own pixel, 0.07 p + 1.5 px above that edge.
+   * first of them again and the line's own pixel, 0.07 p + 1.5 px above that edge. One line of R before the
+   * touch, `pick-ring-width`, holds its width with two pixels of the frame: the one 0.5 px inside its inner
+   * edge is to be Azurite, and the one 0.5 px past it is not.
    */
   const read = new Set();
   const once = (what, reading) => {
@@ -6416,6 +6418,13 @@ async function countedD(entry) {
       const width = pickRingPx(p);
       if (first) {
         once("pick-ring", isAzurite(plate.top + width / 2));
+        once("pick-ring-width", (what) => {
+          const past = pixelAt(middle, plate.top + width + 0.5);
+          markerCheck(what, node(t), pixelAt(middle, plate.top + width - 0.5), AZURITE, {
+            past: colourOf(past),
+            past_diff: apartOf(past, AZURITE),
+          });
+        });
         const own = channels(scene.plates[t].colour);
         const inside = insidePlate(plate, width + 0.5);
         once("pick-ring-inside", (what) => markerCheck(what, node(t), pickColour(readBox(plate), inside, nearTo(own)), own));
