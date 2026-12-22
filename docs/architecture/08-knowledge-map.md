@@ -1079,7 +1079,8 @@ pushed down to its click with the finger on it.
   nothing more.
 - **A press with the line on no tile lets the selection go**, at once, and nothing is
   then selected. That is a press by a touch that began on paper and has reached no tile.
-  No lift, no slide and no second finger lets a selection go.
+  Escape lets it go too, once nothing is open (below). No lift, no slide and no second
+  finger lets a selection go.
 - **One item is selected at a time on each sheet.** Changing the view leaves the
   selection alone, and each sheet keeps its own. Back from an attempt, the item that
   was tried is selected, with no card.
@@ -1189,7 +1190,7 @@ common:
 | Nearer, further | `=`, `-` | `=`, `-` |
 | Move the selection; with none, slide the sheet | Arrow keys | Arrow keys |
 | The key card | `` ` `` | `` ` `` |
-| Close what is open (below). With nothing open, leave the map. | Escape | Escape |
+| Close what is open; with nothing open, let the selection go; with nothing selected, leave the map (below) | Escape | Escape |
 | Leave the map | `M` | `M` |
 
 - **The keys that act on an item act on the selected one**: "go on", "hear", "show more"
@@ -1214,7 +1215,12 @@ common:
   that is off the stage, they bring it to the centre by the glide of 4.7.
 - **Escape** closes one thing at a time, the topmost first: the key card, the candidate
   bar or the card that mentions the pinyin tool, the detail view, which first goes back
-  one item (4.10), and a tile's card. The tile stays selected when its card closes.
+  one item (4.10), and a card on the sheet. Closing a card changes no selection. With
+  nothing open and something selected on the sheet that is shown, Escape lets that
+  selection go, and nothing is then selected there: a tile, a region or a sound's cell
+  alike, with the pointer as without. With nothing open and nothing selected, it leaves
+  the map. `M` leaves the map at once, whatever is open or selected. That Escape lets a
+  selection go before it leaves the map is the owner's decision.
 - **"Hear"** plays `sound` of `map_item`. For an unmet word or pattern it works only in
   the detail view, so that a card gives away the meaning alone. A sound's cell under the
   finger plays on a rest (4.5), and "hear" plays the selected cell.
@@ -2005,7 +2011,11 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
    - With nothing selected, "go on", "hear", "show more" and the destination key do
      nothing, though a tile is under the finger and its card is open.
    - Escape closes the topmost of the key card, the bar, the detail view and a card,
-     one at a time, and leaves the map only with none open.
+     one at a time, and closing a card leaves the selection as it was. With none of them
+     open and a tile selected, Escape leaves nothing selected, the tile's families go
+     out, and the map stays open. So it is with a region or a sound's cell selected, and
+     with the pointer. With none open and nothing selected, Escape leaves the map. `M`
+     leaves the map with a card open and a tile selected.
 5. **The look.**
    - A rest of `look_ms` on an unmet word shows its card and appends one `looked` event
      at that moment, with a tile selected or with none. A second rest appends none.
