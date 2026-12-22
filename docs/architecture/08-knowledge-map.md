@@ -18,7 +18,7 @@ Decisions taken for this module:
 | What a tile shows | A met word's plate takes its confidence colour. An unmet word is a white plate with pale characters. A word the program would teach next is a white plate with black characters and a thin black edge. A sound's cell is drawn as a plate is, with its pitch shape where a plate has its characters (4.5). |
 | Threads | A thread joins two words written with a same character. At rest only the short ones between neighbours show, faintly. A selected word lights the whole family of each of its characters, which is every word written with that character, in the program's blue, and keeps it lit. With no word selected, the word under a resting finger does. |
 | Pictures | One picture marks a region from far out, and the region's card shows three. A picture appears on a card beside a tile. A region has no name. A field keeps its English name (file 09). |
-| Distance | Whatever comes or goes with distance fades across a range of sizes, and nothing changes while the sheet only slides. A sheet opens on words that can be read: whole where it is small enough for that, and otherwise on its middle. It can be seen from further out than holds it whole, so that the regions' pictures, which 4.7 keeps off the stage where words show, with one exception, can always be reached. The sounds sheet opens on the top-left corner of its table (4.5). |
+| Distance | Whatever comes or goes with distance fades across a range of sizes, and nothing changes while the sheet only slides. A change of distance keeps a selected tile where it stands on the stage, and brings one that is off the stage to its centre. A sheet opens on words that can be read: whole where it is small enough for that, and otherwise on its middle. It can be seen from further out than holds it whole, so that the regions' pictures, which 4.7 keeps off the stage where words show, with one exception, can always be reached. The sounds sheet opens on the top-left corner of its table (4.5). |
 | Looking | Resting on an unmet tile shows its picture, and opening it shows everything. Either is a look. A look is recorded, and a word that was looked at is never used to find the learner's edge. |
 | The hand | No pointer, as in a lesson. One finger moves a blue line from tile to tile, and a press of the trackpad selects the tile the line is round. Two fingers slide and pinch the sheet. A setting gives the map an ordinary pointer. It applies to the map alone. |
 | The knock | Each time the tile under the finger changes to another tile, the trackpad knocks once, felt and heard. A fast crossing of many tiles is thinned to fewer knocks. A setting turns it off. Nothing but the map knocks. |
@@ -715,8 +715,10 @@ list takes is on the README's list for the build.
   opens in it, whole.
 - Sliding, pinching, "show more", "go on" and the destination key work as on the meanings
   sheet, and so do the line under the finger and selecting by a press, from every distance
-  as said above. So do the keys for
-  nearer and further, on the size of a quarter where 4.8 has `p`. Search does not.
+  as said above. So do the keys for nearer and further, on the size of a quarter where
+  4.8 has `p`. Search does not. A change of distance keeps a selected cell where it
+  stands, or brings it to the centre of the stage, as 4.7 has it for a selected tile, by
+  the middle of the cell.
 
 **The measures of a cell** are shares of the side of a quarter, so they follow the
 distance, and the three in px are the least a width may be. They are the design's own
@@ -884,7 +886,8 @@ furthest and a nearest view and an opening of its own (4.5).
   it moved (4.15).
 - **No strength depends on the clock**, but for the arrival of a family (4.18) and the
   move of a colour after an attempt (4.6). The fade of a cut (4.12) is of the whole stage,
-  and is no strength of a thing on the sheet.
+  and is no strength of a thing on the sheet. In a glide (below) the clock moves `p`, and
+  every strength still follows from `p` in the frame that draws it.
 
 | What | Its strength | Across the range | Measured on |
 |---|---|---|---|
@@ -974,10 +977,40 @@ furthest and a nearest view and an opening of its own (4.5).
   characters, on a made-up sheet of 60,000 tiles. Section 4.15 holds the renderer to both
   loads, every plate further out and every tile the stage touches nearer, and to no
   figure of a trial.
-- **Pinching and the keys** change the distance about the point between the fingers or
-  the centre of the stage. The distance has no fixed stops: `p` may be any number from the
-  furthest view to the nearest. A pinch changes it as the fingers move, and a key by one
-  step for each press (4.8).
+- **Pinching and the keys** change the distance. The distance has no fixed stops: `p` may
+  be any number from the furthest view to the nearest. A pinch changes it as the fingers
+  move, and a key by one step for each press (4.8). A change of distance keeps one point
+  of the sheet where it stands on the stage:
+  - **With a tile selected whose middle is on the stage**, that middle, wherever the
+    fingers are.
+  - **With a tile selected whose middle is off the stage**, no point is kept. The view
+    moves so that the tile's middle comes to the centre of the stage while the distance
+    changes, by the glide below.
+  - **With nothing selected**, the point between the fingers for a pinch, and the centre
+    of the stage for a key.
+- **Which of the three holds** is settled at the first event of a pinch, and holds until
+  the pinch ends, and for a key at its press. What is asked is where the tile's middle
+  is, and not its whole block, so that a tile kept in place does not leave the first case
+  as it grows past the edge of the stage. A selected region counts as a tile here, by the
+  middle of its mark, for as long as the mark shows, and one whose mark has gone counts
+  as nothing selected. A slide with two fingers stays free, and changes no selection.
+  That a change of distance goes by the selected tile is the owner's decision: a sheet
+  that grew about another point took the selected tile away from the eye.
+- **The glide** is the one movement of the view that the clock drives. It brings a
+  selected tile that is off the stage to the centre while the distance changes.
+  - **By a key**, the distance and the place move together over `glide_ms`, by the smooth
+    step above. A press of nearer or further during a glide multiplies or divides the
+    distance that the glide is going to, and not the distance on the stage, so that three
+    presses are three steps. The glide then runs for `glide_ms` from where the view
+    stands, and it still ends with the tile's middle at the centre.
+  - **By a pinch**, the distance follows the fingers as it always does, and the place
+    moves to the centre over `glide_ms` from the pinch's first event. It finishes though
+    the fingers lift sooner.
+  - A touch, or a slide with two fingers, during a glide ends the movement of the place
+    where it stands.
+  - At the nearest view or the furthest the place still moves, though the distance
+    cannot.
+  - With reduced motion the view is put there in one step.
 
 ### 4.8 The hand and the keys
 
@@ -1006,14 +1039,14 @@ A **press** is the trackpad pushed down to its click with the finger on it.
   channel and from where the sheet stands. Nothing chosen on the map is evidence, so the
   core need not decide it, as it must in a lesson.
 - **The line changes only at a point of a touch.** The `down` of a touch and each of its
-  `move` events put the line round the tile under that point. Over the paper between
-  tiles the line stays on the tile it was last on. A touch that begins on paper has no
-  tile under it until it reaches one, and until then the line is on no tile. A lift
-  leaves the line where it was. So does a key that moves the view under a finger that
-  stays still: the tile and its line move together, and the finger's next point puts the
-  line under the finger. Each sheet keeps its own line. Two things take the line back to
-  a tile it was round before: a second finger (above), and a slip as the pad goes down
-  (below).
+  `move` events put the line round the tile under that point. Over the paper between tiles
+  the line stays on the tile it was last on. A touch that begins on paper has no tile
+  under it until it reaches one, and until then the line is on no tile. A lift leaves the
+  line where it was. So does a movement of the view under a finger that stays still, by a
+  key or by the glide of 4.7: the tile and its line move together, and the finger's next
+  point puts the line under the finger. Each sheet keeps its own line. Two things take the
+  line back to a tile it was round before: a second finger (above), and a slip as the pad
+  goes down (below).
 - **Only a press selects.** File 03's layer reports a press with a `press` event (its
   section 4.1), which the map asked for in `pad_enter` with the two gestures. A press
   selects the tile that the line is round at the press's `at`, which is the moment the
@@ -1159,15 +1192,18 @@ common:
   item. With nothing selected an arrow key slides the sheet, though a tile is under the
   finger. The arrow keys are also how a tile of a thin sub-region near the middle is
   reached without a fine finger: a press on a neighbour, and then the arrows.
-- **Nearer and further** multiply and divide `p` by `zoom_step` at each press, about the
-  centre of the stage, and never past the furthest view or the nearest (4.7).
+- **Nearer and further** multiply and divide `p` by `zoom_step` at each press, and never
+  past the furthest view or the nearest. Section 4.7 says which point of the sheet they
+  keep in place.
 - **A key that moves the camera does it by a step**: the frame after the press draws the
-  sheet at its new distance or in its new place. Nothing is eased between the two, since a
-  sheet that grows or slides with no finger on the pad is not among the things that file
-  07 lets move by themselves (its section 4.20). A step has no fade either: it shows the
-  same part of the sheet, larger, smaller or moved along, so the eye keeps its place. A
-  cut, which shows another part of the sheet, has one (4.12). This holds of nearer and
-  further, and of an arrow key that slides the sheet.
+  sheet at its new distance or in its new place. The two are not eased into each other,
+  since a sheet that grows or slides with no finger on the pad is not among the things
+  that file 07 lets move by themselves (its section 4.20). A step has no fade either: it
+  shows the same part of the sheet, larger, smaller or moved along, so the eye keeps its
+  place. A cut, which shows another part of the sheet, has one (4.12). This holds of an
+  arrow key that slides the sheet, and of nearer and further with one exception, which
+  file 07 lets move: with a tile selected that is off the stage, they bring it to the
+  centre by the glide of 4.7.
 - **Escape** closes one thing at a time, the topmost first: the key card, the candidate
   bar or the card that mentions the pinyin tool, the detail view, which first goes back
   one item (4.10), and a tile's card. The tile stays selected when its card closes.
@@ -1315,8 +1351,9 @@ that is one already, `learner_clear_destination`. Several may be active (file 02
   with corners of radius 0.1 units, and `clamp(0.03 p, 1.5, 2.5)` px wide. A part on the
   route is on no sheet, and is seen in the detail view (4.10).
 - **Setting a destination** from the detail view closes the view and shows the sheet at
-  the distance that holds the whole route. This is a cut with a fade over `fade_ms`, since
-  nothing slides across the stage (file 07 section 4.20).
+  the distance that holds the whole route. This is a cut with a fade over `fade_ms`, and
+  not a glide: the glide of 4.7 goes with a change of distance that the learner is
+  making, and a jump to another part of the sheet does not.
 - **Several destinations** each keep their rings. Numbers are shown for one route at a
   time: that of the selected item, where it is a destination or was just tried.
 
@@ -1393,9 +1430,11 @@ fields sheet. The sounds sheet is small, and the same scene draws it.
   the clock, and it changes no strength: the fade of a cut, in which one view of the whole
   stage gives way to another over `fade_ms` (4.7). A route set from the detail view is
   shown by a cut (4.12), and so is a tile taken from the search (4.14). A key that moves
-  the camera does it by a step, which is one frame and has no fade (4.8). So nothing moves
-  the camera by the clock. Each of the two views of a cut, and the frame of a step, has
-  the strengths that its own `p` gives, as any other frame has.
+  the camera does it by a step, which is one frame and has no fade (4.8). So one thing
+  alone moves the camera by the clock: the glide that brings a selected tile onto the
+  stage as the distance changes, over `glide_ms` (4.7). Each of the two views of a cut,
+  the frame of a step and each frame of a glide has the strengths that its own `p` gives,
+  as any other frame has.
 
 **The batches.** A batch is many things of one kind that the scene draws in one call.
 
@@ -1497,6 +1536,7 @@ cells of its place (4.5). A card and the detail view are laid over the sheet.
 | `lod_chars_px` | 120 to 160 px | 4.5 | Design, with its upper end a third over the lower as well |
 | `draw_max` | 60,000 plates | 4.7, 4.15 | The size the sheet is designed for, with room |
 | `zoom_step` | 1.5 times for each press | 4.8 | Design |
+| `glide_ms` | 400 ms | 4.7 | A value to start from: the length of file 07's `shift_ms`. No sitting has tried a glide (section 7). |
 | `restart_hold_ms` | 1,000 ms | 4.13 | Long enough not to happen by a slip |
 
 The first ten are the pipeline's, in `config.toml`, and the others are the interface's.
@@ -1676,6 +1716,7 @@ Power Mode it draws thirty (file 07 section 4.22).
 | A rest of `family_rest_ms` is right for a family: a finger sliding across the sheet lights nothing, and one that rests is not kept waiting | Hands-on test 6 found it so at 150 ms. With the pad held and a finger on a sheet of 13,000 tiles, the owner tried rests from 60 to 330 ms over ninety seconds and kept 150 ms, the value of 4.16. At 60 ms families lit under a finger that was still sliding. In the test's last sitting a tile selected by a press kept no families of its own: over 133 s of free use with one tile selected, for 44 s of which that tile was wholly off the stage, 108 of the 115 families that lit were another tile's, and the owner found that misleading. So the rest now lights a family only where no tile is selected (4.18). The owner's use of the first build tries the value again | Change `family_rest_ms` |
 | A knock at each change of the tile under the finger, at most one in `knock_gap_ms` (4.8), is wanted and comes in time: none comes late or too often | Hands-on test 6 found it so, at 60 ms. With the pad held, the owner used the made-up sheets of 13,000 and of 60,000 tiles for 75 s each, from the middle of `read_px` to `p_near`, crossing tiles slowly and fast. The tile under the finger changed 676 times. 438 of the changes gave a knock, and 238 came less than `knock_gap_ms` after a change that had given one and gave none: 200 and 91 on the first sheet, 238 and 147 on the second. A knock was asked for 13 ms after its touch's own time at the median and 23 ms at the most, and no call took longer than 71 microseconds, where `knock_slow_ms` allows 50 ms (file 03 section 4.1). The owner answered that no knock came late and that there were not too many | Not needed: the owner kept the knock and the value. Where the system is too slow to give a knock, the map has none, as with `map.knock` off |
 | A press that comes less than `press_settle_ms` after the line slipped from a tile it had stood on was meant for that tile (4.8) | Worked out on the presses of the last sitting of hands-on test 6, on a sheet of 13,000 tiles at 6.125 px to a unit, and not tried by hand. Of 88 presses made for a named tile, 83 selected it as the test was sat, where a press acted on the tile the line was round. In three of the five that did not, the line had slipped onto a touching tile 2 to 69 ms before the press, under a finger that had not lifted and had rested 467 to 549 ms on the named tile. With the look back the same presses give 86 right of 88. The other two came 67 and 117 ms after the finger had landed elsewhere, and the look back does not mend them, since it never crosses the beginning of a touch. No right press came sooner than 371 ms after the line last changed. In the free use of that sitting the look back changes no selection, and every value from 80 to 150 ms gives the same counts throughout. The owner's use of the first build tries it | Change `press_settle_ms`; or take the look back out, so that a press acts on the tile the line is round |
+| A glide of `glide_ms`, which brings a selected tile that is off the stage to the centre while the distance changes (4.7), reads as one movement, and is not waited for | The owner's use of the first build. The owner asked for the movement after the last sitting of hands-on test 6, and no sitting has tried it | Change `glide_ms` |
 | A family of a hundred words arrives within `fade_ms` with no frame lost | Hands-on test 6, on a made-up family of that size | Build each family's lines when the sheet opens, and not when it is selected |
 | A reply holding every tile and every thread of a large sheet, as JSON, reaches the web view without a visible wait | Hands-on test 6 | Send it in parts, or as bytes, through the binary reply Tauri offers |
 | Marks that half give way to a neighbour do not read as clutter at the furthest view of a large sheet | The owner's judgement in hands-on test 6, on a sheet of 13,000 tiles | A narrower `mark_cover`, so that a mark is there or not |
@@ -1896,8 +1937,8 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
      in Blank, and "hear" plays its sound.
    - A second finger puts the line back where it was when the touch began, closes a card
      that the touch brought, and leaves a selection that a press made during the touch.
-     Two fingers slide the sheet and a pinch changes the distance about the point between
-     them.
+     Two fingers slide the sheet, and with nothing selected a pinch changes the distance
+     about the point between them.
    - A touch whose last point lies inside a tile leaves the line round that tile, though
      its `up` carries a position half a millimetre outside it, inside the next tile: the
      lift's own position is not read.
@@ -1923,9 +1964,28 @@ because `build` stops without it, and so is the hook of step 2 below, which is w
    - On the meanings sheet, where the furthest view and the nearest leave room for it, a
      press of nearer multiplies `p` by `zoom_step` and a press of further divides it, and
      no press takes `p` past either. With nothing selected, a press of an arrow key slides
-     the sheet, though a tile is under the finger. The frame after any of these presses
-     draws the sheet at its new distance or in its new place, no frame draws it between
-     the two, and nothing fades (4.8).
+     the sheet, though a tile is under the finger. With nothing selected, or with the
+     middle of the selected tile on the stage, the frame after any of these presses draws
+     the sheet at its new distance or in its new place, no frame draws it between the
+     two, and nothing fades (4.8).
+   - With nothing selected, a press of nearer or further keeps the centre of the stage in
+     place. With a tile selected whose middle is on the stage, a press of nearer or
+     further keeps that middle in place, and so does a pinch, wherever the fingers are
+     and though the tile's block comes to reach past the edge of the stage during it. A
+     slide with two fingers changes no selection (4.7).
+   - With a tile selected whose middle is off the stage, a press of nearer brings that
+     middle to the centre of the stage and `p` to its new value together, over
+     `glide_ms`, by the smooth step, with frames between. Three presses, each made during
+     the glide of the one before, end at `p` times `zoom_step` three times over, with the
+     tile's middle at the centre. A pinch moves the place to the centre over `glide_ms`
+     from its first event, while `p` follows the fingers, and the place arrives though
+     the fingers lift sooner. A touch during a glide stops the place where it stands. At
+     the nearest view a press of nearer moves the place and leaves `p`. With reduced
+     motion the view is there in the frame after the press. Search and a destination set
+     from the detail view are cuts, and no glide follows them (4.12, 4.14).
+   - On the sounds sheet a selected cell is kept in place, or brought to the centre, as a
+     tile is. Further out a selected region counts by the middle of its mark, and one
+     whose mark has gone counts as nothing selected.
    - With nothing selected, "go on", "hear", "show more" and the destination key do
      nothing, though a tile is under the finger and its card is open.
    - Escape closes the topmost of the key card, the bar, the detail view and a card,

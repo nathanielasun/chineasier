@@ -2413,11 +2413,14 @@ its own, in the same hand (file 08 section 4.8). No emoji and no icons from a ki
 **Motion.** These move by themselves, and nothing else does: a stroke being written by the
 program; a square's colour shifting; the earlier forms of a character giving way to each
 other; a picture or a correction fading in or out, over `fade_ms`; the ring that marks an
-open microphone or a wait (4.15); and a full character narrowing into its squeezed form or
-a built character coming together (4.16). Nothing bounces, and nothing slides across the
-stage. With reduced motion, set in the system or by `lesson.motion`, strokes appear whole
-and one at a time, a colour changes at once, the earlier forms are stepped through with
-"go on", and a ring or a character is drawn in its end state.
+open microphone or a wait (4.15); a full character narrowing into its squeezed form or a
+built character coming together (4.16); and, on the map, the sheet gliding to a selected
+tile that is off the stage while the learner changes the distance (file 08 section 4.7).
+Nothing bounces, and nothing else slides across the stage. With reduced motion, set in
+the system or by `lesson.motion`, strokes appear whole and one at a time, a colour changes
+at once, the earlier forms are stepped through with "go on", a ring or a character is
+drawn in its end state, and the map's sheet is put in its place in one step. The glide is
+the owner's decision.
 
 **Principles.**
 
