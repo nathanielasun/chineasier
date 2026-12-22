@@ -671,7 +671,14 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
         power,
         panel,
     };
-    let app = tauri::Builder::default()
+    // A scripted run has no menu, so that no key of a menu acts on it, and does not make itself the
+    // active application as it starts (`aside.rs`). In every other start both are true, their
+    // default.
+    let builder = tauri::Builder::default().enable_macos_default_menu(!scripted);
+    #[cfg(target_os = "macos")]
+    let builder = builder.activate_ignoring_other_apps(!scripted);
+    #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
+    let mut app = builder
         .manage(harness)
         .invoke_handler(tauri::generate_handler![
             map_sheet,
@@ -766,6 +773,12 @@ fn run(round: Round, into: Option<PathBuf>) -> tauri::Result<i32> {
             Ok(())
         })
         .build(tauri::generate_context!())?;
+    // A scripted run is an accessory: no icon in the Dock and no menu bar of its own. Applied as the
+    // application launches, before any window exists.
+    #[cfg(target_os = "macos")]
+    if scripted {
+        app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    }
     let returned = app.run_return(|_, event| {
         if let tauri::RunEvent::Exit = event {
             // The pad let go, the watcher told that the end is chosen, and every line of the
