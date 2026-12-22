@@ -68,6 +68,11 @@ has to repeat them.
 - **A builder writes only in its unit's folders**: never in `docs/architecture/`, never in
   a unit's acceptance tests, and in the files that belong to no unit only as the outline's
   section 8 allows.
+- **No test or trial leaves a crash report.** Nothing an agent runs makes the operating
+  system write a crash report: no abort, no fatal error of an interpreter, and no fatal
+  signal other than a kill. Such a report is written into the owner's own folder of logs,
+  outside the repository, where no agent may clean up after itself. A test of what the
+  program does when a child process dies kills the child.
 - **One reason for each commit**, as for the documents.
 - **Pushing, pull requests and merging.** No builder, test writer, reviewer, scout or gate
   runner pushes, opens a pull request or merges. The lead joins units on a stage's branch,
